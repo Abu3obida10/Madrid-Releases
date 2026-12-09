@@ -463,8 +463,12 @@ class AWriterlessFileIsNotADefect(unittest.TestCase):
     day it is right. `stamp_ownerless` says the same fact without claiming a defect in code."""
 
     def _write(self, tmp, name, rows, stamp='2026-12-09T04:00:00Z'):
+        # The container has to be the one that file declares. team_country.json and ys_365_crosswalk.json joined the
+        # reading list on 2026-12-09 (owner, 17:14) with `teams` and `pairs`; a fixture that writes `rows` into them
+        # now fails the shape check, the file stops being compared, and the test would pass on the wrong reason.
+        key = (V.SPECS.get(name) or {}).get('records') or 'rows'
         with open(os.path.join(tmp, name), 'w', encoding='utf-8') as fh:
-            json.dump({'updated_at': stamp, 'rows': rows}, fh, ensure_ascii=False)
+            json.dump({'updated_at': stamp, key: rows}, fh, ensure_ascii=False)
 
     def _warns(self, health, name):
         return {w['check'] for w in health['files'][name]['warnings']}
@@ -472,9 +476,9 @@ class AWriterlessFileIsNotADefect(unittest.TestCase):
     def test_a_file_with_no_writer_reports_ownerless_and_not_frozen(self):
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, 'health'))
-            self._write(tmp, 'team_country.json', [1])
+            self._write(tmp, 'team_country.json', [{'a': 1}])
             gate(tmp)
-            self._write(tmp, 'team_country.json', [1, 2])
+            self._write(tmp, 'team_country.json', [{'a': 1}, {'a': 2}])
             _, second = gate(tmp)
             self.assertIn('stamp_ownerless', self._warns(second, 'team_country.json'))
             self.assertNotIn('stamp_frozen', checks(second, 'team_country.json'))
@@ -484,9 +488,9 @@ class AWriterlessFileIsNotADefect(unittest.TestCase):
         # that did not go through the builder - a patch applied by hand, as on 2026-12-08
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, 'health'))
-            self._write(tmp, 'ys_365_crosswalk.json', [1])
+            self._write(tmp, 'ys_365_crosswalk.json', [{'a': 1}])
             gate(tmp)
-            self._write(tmp, 'ys_365_crosswalk.json', [1, 2])
+            self._write(tmp, 'ys_365_crosswalk.json', [{'a': 1}, {'a': 2}])
             _, second = gate(tmp)
             self.assertIn('stamp_ownerless', self._warns(second, 'ys_365_crosswalk.json'))
             self.assertNotIn('stamp_frozen', checks(second, 'ys_365_crosswalk.json'))

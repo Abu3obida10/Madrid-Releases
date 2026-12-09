@@ -674,6 +674,10 @@ REPORTING_CHECKS = frozenset({
     "live_score_not_centre_score", "live_score_not_compared", "live_score_centre_unverified",
     "disputed_score_published",
     "stale_flag_lies", "metric_above_target", "metric_ratcheted",
+    # Owner 2026-12-09 (parent, 17:19): the worker payload against its own meta. Reported, not blocking, for its
+    # first week - the file it measures is the publisher's, and a gate that stops a publish over a record it does
+    # not own would be stopping it on the wrong thing.
+    "worker_payload_drift",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
@@ -5527,6 +5531,67 @@ def apply_ratchet(base_doc, name, ratchet, baseline_path, stamp=None):
     return moved
 
 
+def check_worker_payload(root):
+    """The dumped worker payload against the sha256 and byte count its own meta records for it.
+
+    Owner 2026-12-09 (parent, 17:19): "6c4ed4b4 != 079f3d78 و 188456 != 185525 - رقم أحمر كل تشغيل لحد ما لين
+    يديبلوي ... بس خلّيه blocking: false في أول أسبوع". Measured that day: worker/madrid-live.deployed was 188456
+    bytes with sha256 6c4ed4b4..., worker/madrid-live.meta.json recorded 185525 bytes and 079f3d78... for the
+    deployed payload, and both claimed build v109. The commit that adds the stale_reason write (3212c63f0) was in
+    the repo and not on the wire, and nothing said so: the build string is hand-written and identical in both
+    copies, so it cannot tell two payloads apart.
+
+    This does not fix that - the worker is the publisher's file - it makes the drift a number in health.json until
+    the publisher derives the build from the payload itself and redeploys. Reported, never blocking for its first
+    week: a gate that stops a publish over a record it does not own would be stopping it on the wrong thing.
+
+    Returns a result entry in the same shape as a validated file, with `records: 0` on purpose - it is a check, not
+    a served file, and it must not be counted as one.
+    """
+    res = {"file": "worker_payload", "status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
+           "fields": {}, "metrics": {}, "errors": [], "warnings": [], "stamp_scan": False}
+    payload = os.path.join(root, "worker", "madrid-live.deployed")
+    meta_path = os.path.join(root, "worker", "madrid-live.meta.json")
+    try:
+        with open(meta_path, encoding="utf-8") as fh:
+            meta = json.load(fh)
+    except Exception:                      # noqa: BLE001 - an unreadable meta is said, not raised
+        add_warning(res, "worker_meta_unreadable", 1,
+                    "worker/madrid-live.meta.json is not readable, so the payload cannot be measured against its "
+                    "own record", [])
+        return res
+    if not os.path.exists(payload):
+        add_warning(res, "worker_payload_absent", 1,
+                    "worker/madrid-live.meta.json describes a payload that is not in the tree", [])
+        return res
+    try:
+        with open(payload, "rb") as fh:
+            raw = fh.read()
+    except Exception as exc:               # noqa: BLE001
+        add_warning(res, "worker_payload_unreadable", 1,
+                    "worker/madrid-live.deployed cannot be read: %s" % str(exc)[:120], [])
+        return res
+    got_sha = hashlib.sha256(raw).hexdigest()
+    got_bytes = len(raw)
+    want_sha = str(meta.get("sha256") or "")
+    want_bytes = meta.get("bytes")
+    res["fields"]["payload_sha256"] = got_sha
+    res["fields"]["meta_sha256"] = want_sha
+    res["fields"]["payload_bytes"] = got_bytes
+    res["fields"]["meta_bytes"] = want_bytes
+    same = (got_sha == want_sha and got_bytes == want_bytes)
+    res["fields"]["payload_matches_meta"] = same
+    if not same:
+        add_error(res, "worker_payload_drift", 1,
+                  "worker/madrid-live.deployed is %d bytes sha256 %s, and worker/madrid-live.meta.json records the "
+                  "deployed payload as %s bytes sha256 %s (deployed_at %s): the copy in the repo is not the copy "
+                  "that is running, and both carry the same build string, so nothing on the wire can tell them "
+                  "apart" % (got_bytes, got_sha[:16], want_bytes, str(want_sha)[:16],
+                             meta.get("deployed_at_utc") or "unrecorded"),
+                  ["madrid-live.deployed"], blocking=False)
+    return res
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Validate the served JSON feeds and write health.json")
     ap.add_argument("--dir", default=".", help="directory holding the served JSON files")
@@ -5731,6 +5796,10 @@ def main(argv=None):
     # write stamp. Until 2026-12-09 the sentence here said "every result, so a served file that starts carrying a
     # stamp is watched the day it appears" while `results` was the twenty files the gate reads and fifty-four
     # published root files carried a stamp: the sentence described the intention, the code watched a fifth of it.
+    # Owner 2026-12-09 (parent, 17:19): the worker's build string cannot be trusted, so the payload is measured
+    # against its own record. This is not a served file: it carries records 0 so nothing counts it as one.
+    results["worker_payload"] = check_worker_payload(a.dir)
+
     for name, extra in stamp_scan_results(a.dir, results).items():
         results[name] = extra
     for name, res in results.items():
@@ -5885,10 +5954,10 @@ def main(argv=None):
             # that nobody has decided its severity yet. An empty list is the honest answer most runs.
             "unclassified": unclassified_of(results, regressions),
         },
-        "reasons": reasons[:40],
+        "reasons": reasons[:80],
         # The same reasons as data: file, check, count, whether it blocks. A script can read the last twenty gate
         # commits without a human opening this file.
-        "reason_fields": reason_fields[:40],
+        "reason_fields": reason_fields[:80],
         "regressions": regressions,
         "reports": reports,
         "match_details_baseline": md_block,

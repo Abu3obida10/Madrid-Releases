@@ -29,7 +29,11 @@ import validate_feeds as V  # noqa: E402
 def row(home=1, away=1, kickoff='2026-12-06T13:30:00Z', read='2026-12-06T15:30:00Z',
         status='finished', scorers=None, absent=None):
     rec = {'match_key': '2026-12-06|13:30|ys:1|ys:2', 'kickoff_utc': kickoff, 'status': status,
-           'score_home': home, 'score_away': away, 'score': {'home': home, 'away': away, 'as_of': read}}
+           'score_home': home, 'score_away': away, 'score': {'home': home, 'away': away, 'as_of': read},
+           # Owner 2026-12-09 (parent 18:07): the read-time ceiling only judges rows whose kickoff the feed can
+           # defend, so this fixture carries the match-page read a verified row carries. The unverified side - a
+           # listing read reporting instead of blocking - is pinned in tests/test_gate_kickoff_confidence.py.
+           'kickoff_source_kind': 'own_read', 'kickoff_source_agreement': 'single_source'}
     if scorers is not None:
         rec['scorers'] = scorers
     if absent is not None:

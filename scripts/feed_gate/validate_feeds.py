@@ -670,6 +670,10 @@ FAILING_CHECKS = frozenset({
 # anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
 # direction of the default does not change - it just says out loud that nobody has classified it yet.
 REPORTING_CHECKS = frozenset({
+    # Owner 2026-12-09 (parent 18:07): a row whose kickoff this feed cannot defend, and a row that carries no status
+    # and no reason. Neither is a violation of the row's own data: the first is a measurement nobody can stand
+    # behind, the second is a sentence the writer owes and has not written. Both name their rows.
+    "kickoff_unverified", "row_without_status_or_note",
     # Owner 2026-12-09 (parent 13:41): reports until the worker stops mapping a suspended match to FT, then it is the
     # proof the fix arrived. It becomes blocking only by a decision, in its own commit.
     "finished_but_not_over",
@@ -889,6 +893,26 @@ STATS_CONFLICT_CEILING = 59
 # gate read a gap of 4 and stopped the publish over a number nobody was at fault for. The ceiling comes down to
 # the number the file carries, in the commit that publishes it: zero, and every early read is a decision again.
 SCORE_READ_BEFORE_END_CEILING = 0
+
+# Owner 2026-12-09 (parent 18:07): a score's read time is measured from the kickoff, so a kickoff this feed cannot
+# defend turns that measurement into a guess - and blocking on a guess is the defect shape we spent the day removing:
+# a number asserting something about a value nobody verified. Measured on the served centre at 16:01Z: the row
+# 2026-12-09|14:30|ys:1868635|ys:102199 carried score_read_minutes 86 while its kickoff came from a listing read
+# (raw clock "06:30 ص" in clock_zone America/Los_Angeles); the fixture's own page says 13:30Z, an hour earlier, which
+# puts the read 145 minutes after kickoff and 25 minutes after the page's own endDate. The score was right and the
+# clock under it was wrong.
+# Blocking needs a kickoff the feed can defend: its own match page (own_read) or two sources that agree
+# (corroborated). Everything else - listing_read, single_source, canon_fallback, carried_from_key, conflicted,
+# no_time - reports under kickoff_unverified instead: "I do not know" is not "in violation".
+KICKOFF_VERIFIED_KINDS = frozenset({"own_read"})
+KICKOFF_VERIFIED_AGREEMENTS = frozenset({"corroborated"})
+
+
+def kickoff_verified(row):
+    """Whether this row's kickoff_utc is one the feed can defend, so a read time measured from it means something."""
+    kind = str(row.get("kickoff_source_kind") or "").strip()
+    agreement = str(row.get("kickoff_source_agreement") or "").strip()
+    return kind in KICKOFF_VERIFIED_KINDS or agreement in KICKOFF_VERIFIED_AGREEMENTS
 # Owner 2026-12-08 (parent 15:32): the gate blocked the centre on `goals_missing_ceiling_stale` while the file
 # carried 2 finished rows with a result and no goal list - سانت جالن × جراسهوبرز and عجمان × يونايتد إف سي -
 # so the ceiling comes down to the number the file carries, in the commit that publishes it. The ratchet only
@@ -1648,6 +1672,19 @@ def check_match_center(res, rows, ctx):
                   if nonempty(r.get("channel_ar")) and r.get("channel_ar") not in by_name]
     add_error(res, "channel_not_in_frequency_file", len(unresolved),
               "channel name in match_center does not resolve in channels_frequencies.json", unresolved)
+    # Owner 2026-12-09 (parent 18:07): "صف من غير حالة لازم يبقى معاه سبب مسمّى ... الفاضي ممنوع." A row with no
+    # status and no reason states nothing, so a reader cannot tell "not read yet" from "unknown", and until now
+    # nothing counted that shape. resolve_status already writes status_unresolved on every statusless row it handles
+    # (measured on the served centre: 8 of 8 at 16:01Z, 7 of 7 at 16:10Z), so this is the counter that makes a gap in
+    # that guarantee visible - not a second writer.
+    unnamed = [(k, r.get("source")) for k, r in rows
+               if not str(r.get("status") or "").strip()
+               and not str(r.get("status_note") or "").strip()
+               and not str(r.get("status_unresolved") or "").strip()]
+    unnamed_named = "; ".join("%s (source %s)" % (k, src or "none") for k, src in unnamed[:6])
+    add_error(res, "row_without_status_or_note", len(unnamed),
+              "rows that carry no status and name no reason: 'not read yet' and 'unknown' are different states and an "
+              "empty row states neither%s" % ((": " + unnamed_named) if unnamed_named else ""), unnamed)
     now = ctx["now"]
     past = [(k, r) for k, r in rows if (parse_iso(r.get("kickoff_utc")) or now) < now]
     res["past_matches"] = len(past)
@@ -1776,8 +1813,21 @@ def check_score_read(res, rows, ctx):
     finished = [(k, r) for k, r in rows
                 if str(r.get("status") or "").strip().lower() == "finished"
                 and isinstance(r.get("score_home"), int) and isinstance(r.get("score_away"), int)]
-    early = [(k, r.get("score_read_minutes"), r.get("score_home"), r.get("score_away")) for k, r in finished
-             if r.get("score_read_before_end")]
+    early_rows = [(k, r) for k, r in finished if r.get("score_read_before_end")]
+    early = [(k, r.get("score_read_minutes"), r.get("score_home"), r.get("score_away")) for k, r in early_rows
+             if kickoff_verified(r)]
+    # Owner 2026-12-09 (parent 18:07): the same rows, minus the ones whose kickoff is a listing read or a single
+    # source. Those are not this check's business: the read time is measured from a clock the feed cannot defend.
+    unverified = [(k, r.get("score_read_minutes"), r.get("kickoff_source_kind"), r.get("kickoff_source_agreement"))
+                  for k, r in early_rows if not kickoff_verified(r)]
+    # The rows are named in the reason itself: a counter says there is something to look at, and the key says where.
+    unverified_named = "; ".join("%s (kickoff %s)" % (k, kind or "no kind") for k, _m, kind, _a in unverified[:6])
+    add_error(res, "kickoff_unverified", len(unverified),
+              "finished rows whose score was read before minute %d and whose kickoff_utc comes from a listing read or "
+              "a single source: the read time is measured from a clock this feed cannot defend, so it reports here "
+              "instead of blocking score_read_before_end_up%s"
+              % (SCORE_READ_FLOOR_MIN_GATE, (": " + unverified_named) if unverified_named else ""),
+              unverified, blocking=False)
     if len(early) > SCORE_READ_BEFORE_END_CEILING:
         add_error(res, "score_read_before_end_up", len(early) - SCORE_READ_BEFORE_END_CEILING,
                   "finished rows whose score was read before minute %d rose above the recorded ceiling of %d (%d "

@@ -366,6 +366,43 @@ WINDOW_H = 24
 # Owner 2026-12-07 (parent): the build reads 24 hours back, the screen shows six. The app reads
 # max_age_minutes and drops anything older, so the file must state the display window, not the build window.
 DISPLAY_MINUTES = 360
+# Owner 2026-12-09 (parent): «نافذة متكيّفة - تبدأ ٣٦٠ دقيقة وتتوسّع لحد ما توصل حد أدنى من الآيتم، بسقف ١٢
+# ساعة، ومتعديش ٢٤ ساعة أبدًا». A fixed wider window would show a headline from eight in the morning at eight at
+# night, and the strip reads as "now" - so the window widens only when the narrow one cannot feed it. Measured
+# 2026-12-09 09:01 Cairo: 39 items inside six hours and seven desks on the strip, while eight desks each held 22
+# to 30 rows inside twenty-four hours - the morning is quiet, the desks are not dead.
+DISPLAY_MINUTES_MAX = 720          # the cap: twelve hours, never the twenty-four the build reads
+DISPLAY_STEPS = (360, 480, 600, 720)
+DISPLAY_FLOOR_ITEMS = 80           # the strip must carry at least this many before the window stops widening
+_DISPLAY_WINDOW = None
+
+
+def display_minutes():
+    """The window this build settled on: DISPLAY_MINUTES unless the strip was too thin and it widened."""
+    return _DISPLAY_WINDOW or DISPLAY_MINUTES
+
+
+def choose_display_minutes(deep, now, floor=None, steps=None, cap=None):
+    """The narrowest window that keeps the strip fed, and how many items it holds.
+
+    Owner 2026-12-09 (parent): widen one step at a time and stop at the first window that reaches the floor, so
+    an ordinary hour stays at six hours and only a thin one reaches twelve. The last step is the cap: a quiet
+    night still ends at twelve hours and never at twenty-four, and the number the build used goes into the file
+    as window_minutes so the gate can say "we widened today" instead of hiding it.
+    """
+    floor = DISPLAY_FLOOR_ITEMS if floor is None else floor
+    steps = DISPLAY_STEPS if steps is None else steps
+    cap = DISPLAY_MINUTES_MAX if cap is None else cap
+    counts = {}
+    for m in steps:
+        if m > cap:
+            break
+        counts[m] = sum(1 for it in (deep or [])
+                        if it.get('published_at') and age_minutes(it['published_at'], now) <= m)
+        if counts[m] >= floor:
+            return m, counts[m], counts
+    widest = max(counts) if counts else DISPLAY_MINUTES
+    return widest, counts.get(widest, 0), counts
 
 # Owner 2026-12-09 (parent): a 429 is a rate limit, not a dead desk. Measured this morning: shorouknews
 # throttled in one build at 06:56Z and read again three minutes later, alarabiya_sport at 06:11 and
@@ -2116,7 +2153,7 @@ def display_count(log_items, name, now):
     strip, and the row looked healthy.
     """
     return sum(1 for l in log_items
-               if l['channel'] == name and age_minutes(l['published_at'], now) <= DISPLAY_MINUTES)
+               if l['channel'] == name and age_minutes(l['published_at'], now) <= display_minutes())
 
 
 OFF_STATE_AR = {'source_refuses_access': 'المصدر رافض الوصول'}
@@ -2371,11 +2408,19 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     order = {it['id']: i for i, it in enumerate(items)}
     items.sort(key=lambda it: it['published_at'], reverse=True)
     deep = items
+    # Owner 2026-12-09 (parent): the window is decided here, on the pool this build actually accepted, and every
+    # number after this line - the filter, the carry, the per-desk display counts and the file's own
+    # max_age_minutes - reads the same value, so the strip and the health block cannot disagree about the window.
+    global _DISPLAY_WINDOW
+    _DISPLAY_WINDOW, _window_items, _window_counts = choose_display_minutes(deep, now)
+    (stats if stats is not None else {}).setdefault('window', {}).update(
+        {'minutes': _DISPLAY_WINDOW, 'floor': DISPLAY_FLOOR_ITEMS, 'items': _window_items,
+         'counts': _window_counts, 'widened': _DISPLAY_WINDOW > DISPLAY_MINUTES})
     # Owner 2026-12-07 (parent): the six-hour rule is enforced here as well as stated in max_age_minutes, so the
     # served file never carries a headline older than the window whether or not the app reads the field yet. The
     # depth is not thrown away: pipeline/news_ticker_log.json keeps every item the filters accepted inside the
     # 24-hour window, and only news.json is cut to the display window and the cap.
-    items = [it for it in deep if age_minutes(it['published_at'], now) <= DISPLAY_MINUTES]
+    items = [it for it in deep if age_minutes(it['published_at'], now) <= display_minutes()]
     # Owner 2026-12-07 (parent): the depth is a guarantee, not best effort. A channel's public t.me preview holds
     # about twenty posts, so a post ages out of the preview long before it leaves the six-hour window, and a source
     # that answered perfectly still loses rows that way. So every item on the previous file that is still inside the
@@ -2396,7 +2441,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     for old in (prev_items or []):
         if not isinstance(old, dict) or old.get('id') in have:
             continue
-        if age_minutes(old.get('published_at'), now) > DISPLAY_MINUTES:
+        if age_minutes(old.get('published_at'), now) > display_minutes():
             continue
         if old.get('id') in raw_dropped:
             continue
@@ -2541,6 +2586,8 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     deep_ids = {it['id'] for it in deep}
     log_items = [l for l in log_items if l['id'] in deep_ids]
     del order
+    # the chosen window belongs to this build: a helper called outside one reads the plain DISPLAY_MINUTES again
+    _DISPLAY_WINDOW = None
     return items, log_items
 
 
@@ -2825,7 +2872,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         except ValueError:
             continue
         _age = (now - _at).total_seconds() / 60.0
-        if _age <= DISPLAY_MINUTES:
+        if _age <= display_minutes():
             _in_window += 1
         if _newest_age_min is None or _age < _newest_age_min:
             _newest_age_min = _age
@@ -3083,7 +3130,7 @@ def main(argv):
         # desk put nothing on the screen.
         feed_health[name]['newest_display'] = max(
             (l['published_at'] for l in log_items
-             if l['channel'] == name and age_minutes(l['published_at'], now) <= DISPLAY_MINUTES), default=None)
+             if l['channel'] == name and age_minutes(l['published_at'], now) <= display_minutes()), default=None)
         feed_health[name]['clips_dropped'] = clips.get(name, 0)
         feed_health[name]['videos_dropped'] = videos.get(name, 0)
         feed_health[name]['entered'] = [{'id': l['id'], 'published_at': l['published_at']}
@@ -3122,7 +3169,10 @@ def main(argv):
            # checked out and pushes onto a newer one, so the run id alone cannot say it.
            'built_from_sha': code_sha(ROOT),
            'newest_item_at': newest,
-           'max_age_minutes': DISPLAY_MINUTES,
+           'max_age_minutes': display_minutes(),
+           # Owner 2026-12-09 (parent): the window this build used, next to the one the app reads. Equal today,
+           # and separate so a gate can say the strip was widened without parsing the items.
+           'window_minutes': display_minutes(),
            'desks_removed': DESKS_REMOVED,
            'note': NOTE,
            'source_health': health_block,

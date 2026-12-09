@@ -155,11 +155,20 @@ class TickerTests(unittest.TestCase):
 
         The build still reads 24 hours so the log and the queue keep the whole day; what is served stops at six.
         """
+        stats = {}
         items, _ = B.build(posts(
             ('2026-12-06T13:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا مساء اليوم'),
-            ('2026-12-06T22:30:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري مساء اليوم')), NOW)
-        self.assertEqual(len(items), 1)
-        self.assertIn('الأهلي', items[0]['title_ar'])
+            ('2026-12-06T22:30:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري مساء اليوم')), NOW, stats=stats)
+        # Owner 2026-12-09 (parent): the window is adaptive, so the guarantee moved with it - nothing older than
+        # the window the file states. Two items cannot feed a strip, so this build widened to the twelve-hour cap
+        # and the eleven-hour headline comes back with it; a fed strip still stops at six, and the test below
+        # pins that half.
+        win = stats['window']['minutes']
+        self.assertEqual(win, B.DISPLAY_MINUTES_MAX)
+        self.assertTrue(stats['window']['widened'])
+        for it in items:
+            self.assertLessEqual(B.age_minutes(it['published_at'], NOW), win)
+        self.assertIn('الأهلي', ' '.join(i['title_ar'] for i in items))
         self.assertEqual(B.age_minutes('2026-12-06T18:00:00Z', NOW), 360)
 
     def test_the_log_keeps_the_day_the_served_file_does_not(self):
@@ -1806,3 +1815,81 @@ class FeedUrlPointsAtTheFeed(unittest.TestCase):
     def test_almountakhab_points_at_a_feed_and_not_a_redirect_page(self):
         urls = {f['name']: f['url'] for f in B.FEEDS}
         self.assertTrue(urls['almountakhab'].endswith('/feed'), urls['almountakhab'])
+
+class AdaptiveWindowTest(unittest.TestCase):
+    """Owner 2026-12-09 (parent): «نافذة متكيّفة - تبدأ ٣٦٠ وتتوسّع لحد ما توصل حد أدنى، بسقف ١٢ ساعة».
+
+    Measured 2026-12-09 09:01 Cairo: 39 items inside six hours and seven desks on the strip, while eight desks
+    each held 22 to 30 rows inside twenty-four hours. The morning is quiet; the desks are not dead. A fixed
+    twelve-hour window would show an eight-in-the-morning headline at eight at night, so the window widens only
+    when six hours cannot feed the strip.
+    """
+
+    def setUp(self):
+        # eighty distinct headlines is not what these tests are about: the floor is lowered so the same
+        # mechanism is exercised on six rows. The production floor is asserted on its own below.
+        self._floor = B.DISPLAY_FLOOR_ITEMS
+        B.DISPLAY_FLOOR_ITEMS = 3
+
+    def tearDown(self):
+        B.DISPLAY_FLOOR_ITEMS = self._floor
+
+    def test_the_production_floor_is_eighty(self):
+        self.assertEqual(self._floor, 80)
+
+    def _item(self, minutes_ago, n=0):
+        at = NOW - B.dt.timedelta(minutes=minutes_ago)
+        return {'published_at': at.strftime('%Y-%m-%dT%H:%M:%SZ'), 'id': 'x%d' % n}
+
+    def test_a_fed_strip_keeps_six_hours(self):
+        deep = [self._item(30, i) for i in range(90)]
+        minutes, n, counts = B.choose_display_minutes(deep, NOW, floor=80)
+        self.assertEqual(minutes, B.DISPLAY_MINUTES)
+        self.assertEqual(n, 90)
+        self.assertEqual(counts, {360: 90})
+
+    def test_a_thin_strip_widens_one_step_at_a_time(self):
+        deep = [self._item(30, i) for i in range(40)] + [self._item(400, 100 + i) for i in range(45)]
+        minutes, n, counts = B.choose_display_minutes(deep, NOW, floor=80)
+        self.assertEqual(minutes, 480)
+        self.assertEqual(n, 85)
+        self.assertEqual(counts[360], 40)
+
+    def test_the_window_never_passes_twelve_hours(self):
+        deep = [self._item(30, i) for i in range(10)] + [self._item(1500, 100 + i) for i in range(10)]
+        minutes, n, _ = B.choose_display_minutes(deep, NOW, floor=80)
+        self.assertEqual(minutes, B.DISPLAY_MINUTES_MAX)
+        self.assertLessEqual(minutes, 720)
+        self.assertEqual(n, 10)      # still thin, and the build says so instead of reaching past the cap
+
+    def test_the_file_states_the_window_it_used(self):
+        rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'مباراة الأهلي وبيراميدز في الدوري المصري رقم %d' % i) for i in range(6)]
+        stats = {}
+        items, _ = B.build({'chan': rows}, NOW, stats=stats)
+        self.assertTrue(items)
+        self.assertEqual(stats['window']['minutes'], B.DISPLAY_MINUTES)
+        self.assertFalse(stats['window']['widened'])
+
+    def test_a_fed_strip_does_not_serve_the_ten_hour_old_headline(self):
+        rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'مباراة الأهلي وبيراميدز في الدوري المصري رقم %d' % i) for i in range(6)]
+        rows.append(((NOW - B.dt.timedelta(minutes=600)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                     'مباراة ريال مدريد وإشبيلية في الليغا منذ عشرة ساعات'))
+        stats = {}
+        items, _ = B.build({'chan': rows}, NOW, stats=stats)
+        self.assertEqual(stats['window']['minutes'], B.DISPLAY_MINUTES)
+        self.assertNotIn('إشبيلية', ' '.join(i['title_ar'] for i in items))
+
+    def test_a_thin_build_keeps_the_ten_hour_old_headline(self):
+        rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'مباراة الأهلي وبيراميدز في الدوري المصري رقم %d' % i) for i in range(2)]
+        rows.append(((NOW - B.dt.timedelta(minutes=600)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                     'مباراة ريال مدريد وإشبيلية في الليغا منذ عشرة ساعات'))
+        stats = {}
+        items, _ = B.build({'chan': rows}, NOW, stats=stats)
+        # two fresh rows cannot reach the floor, so the window widened far enough to take the ten-hour headline
+        self.assertGreater(stats['window']['minutes'], B.DISPLAY_MINUTES)
+        self.assertLessEqual(stats['window']['minutes'], B.DISPLAY_MINUTES_MAX)
+        self.assertTrue(stats['window']['widened'])
+        self.assertIn('إشبيلية', ' '.join(i['title_ar'] for i in items))

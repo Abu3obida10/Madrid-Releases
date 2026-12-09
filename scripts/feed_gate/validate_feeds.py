@@ -5589,7 +5589,7 @@ def main(argv=None):
                     # Owner 2026-12-09 (parent, 16:01): the defect counters ratchet down and never up. This is the
                     # one place the reference moves without a person dispatching a rebaseline, and it can only move
                     # toward zero. Raising an accepted number is still a dispatch with `rebaseline: true`.
-                    base_doc["ratcheted_at"] = health["generated_at"]
+                    base_doc["ratcheted_at"] = now_utc().strftime("%Y-%m-%dT%H:%M:%SZ")
                     with open(a.baseline, "w", encoding="utf-8") as fh:
                         json.dump(base_doc, fh, ensure_ascii=False, indent=1)
                         fh.write("\n")

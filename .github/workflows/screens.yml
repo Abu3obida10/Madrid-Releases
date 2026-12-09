@@ -7,6 +7,13 @@ name: screens
 # from a 1920x1080 x86_64 emulator with the same dp canvas (density 160), and the
 # file names say so. Anything shown to the owner has to carry that label.
 #
+# WHY THE EMULATOR IS CUT OFF THE WORKER: the app polls its live score every 2 s
+# while a followed club plays (1,800 requests an hour). Those requests come out
+# of the free-plan budget the owner's television depends on, and an emulator has
+# no claim on it, so the Worker host is pointed at 127.0.0.1 on the device before
+# the app starts. Fixtures and the static books are read from raw.githubusercontent
+# first, so the screens still show real data; only the live score is absent.
+#
 # WHY THE APK IS MODIFIED: the shipped APK carries arm-only native libraries
 # (libandroidx.graphics.path.so for armeabi-v7a and arm64-v8a). An x86_64
 # emulator refuses it with INSTALL_FAILED_NO_MATCHING_ABIS, so lib/ is dropped
@@ -110,6 +117,22 @@ jobs:
             adb shell wm size 1920x1080
             adb shell wm density 160
             adb install -r "$SHOT_APK"
+            # NOT ONE REQUEST TO THE OWNER'S WORKER. The screenshot APK is the
+            # shipped dex, so its first-choice source is the production Worker
+            # (madrid-live.mostafahassan1582000.workers.dev) and its live score
+            # polls every 2 s while a followed club is playing: 1,800 requests an
+            # hour out of a free-plan budget that the television needs. The
+            # emulator has no business spending it. Point the host at 127.0.0.1
+            # before the app starts: the fixtures and the books are read from
+            # raw.githubusercontent.com first (FeedUrls.book / FeedUrls.raw), so
+            # every screen still draws real data, and only the live score digits
+            # are missing because live_digest.json exists on the Worker alone.
+            adb root >/dev/null 2>&1 || true
+            adb wait-for-device
+            adb shell 'mount -o rw,remount / >/dev/null 2>&1 || true'
+            adb shell 'grep -q "madrid-live.mostafahassan1582000.workers.dev" /etc/hosts 2>/dev/null || echo "127.0.0.1 madrid-live.mostafahassan1582000.workers.dev" >> /etc/hosts'
+            echo "--- hosts as the emulator sees it ---"
+            adb shell 'cat /etc/hosts'
             adb logcat -c
             adb shell am start -W -n "$PACKAGE/$MAIN_ACTIVITY"
             # The home screen paints from the live feed, so give it time to arrive

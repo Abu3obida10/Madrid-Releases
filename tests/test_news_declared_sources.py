@@ -185,15 +185,21 @@ class TheReadCountIsTheVerdict(unittest.TestCase):
     gate. This is that block as a fixture.
     """
 
-    def test_declared_twelve_read_ten_known_two_stale_one_is_red(self):
-        self.assertEqual(len(B.DECLARED_FEEDS), 12, 'the fixture is the 12 declared feeds of 2026-12-09')
+    def test_declared_sources_stale_one_is_red(self):
+        # Owner 2026-12-09 (parent): the counts follow the declared list instead of being typed in beside it.
+        # A test whose name and body carry the number goes red the day a source is added, and then says nothing
+        # about the rule it exists to hold. What is pinned here is the rule, not the size of the denominator:
+        # one desk refuses (known), one answers with nothing new (stale), and the stale one keeps the gate red.
+        # Two desks are overridden below, so read is the declared count minus two - the refused one and the
+        # stale one. Adding a feed moves declared and read together and leaves every assertion below true.
+        declared = len(B.DECLARED_FEEDS)
         rows = all_declared({
             'alaraby_sport': {'ok': False, 'items_kept': 0, 'error': 'source_refuses_access'},
             'filgoal': {'ok': True, 'items_kept': 4, 'items_display': 0},
         })
         h = block(rows)
-        self.assertEqual(h['feeds']['declared'], 12)
-        self.assertEqual(h['feeds']['read'], 10)
+        self.assertEqual(h['feeds']['declared'], declared)
+        self.assertEqual(h['feeds']['read'], declared - 2, 'a refused desk and a stale desk are not reads')
         self.assertEqual(h['feeds']['known'], 2)
         self.assertEqual(h['feeds']['stale'], 1)
         self.assertEqual(h['feeds']['not_read'], 2)

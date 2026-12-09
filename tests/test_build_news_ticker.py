@@ -1332,8 +1332,12 @@ class HealthCannotLie(unittest.TestCase):
         rows = self.rows(alaraby_sport={'ok': False, 'error': '403 Access Denied (Akamai)', 'refused': True})
         block = self.health(rows)
         feeds = block['feeds']
+        # Owner 2026-12-09 (parent): the counts follow the declared list, not a number typed into a test. Adding
+        # a desk to FEEDS is a deliberate change; it should not turn a test red for arithmetic, and it must not
+        # leave the test quietly describing a denominator that no longer exists.
         self.assertEqual((feeds['declared'], feeds['read'], feeds['refused_known'], feeds['stale'],
-                          feeds['failed'], feeds['unexplained']), (12, 11, 1, 0, 0, 0))
+                          feeds['failed'], feeds['unexplained']),
+                         (len(B.DECLARED_FEEDS), len(B.DECLARED_FEEDS) - 1, 1, 0, 0, 0))
         self.assertTrue(block['ok'], 'a recorded refusal is accounted for')
         self.assertTrue(block['degraded'], 'a declared source that refuses us is degraded')
 

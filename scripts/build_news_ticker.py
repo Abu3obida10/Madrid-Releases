@@ -165,6 +165,17 @@ FEEDS = [
     {'name': 'kooora', 'name_ar': 'كووورة',
      'url': 'https://news.google.com/rss/search?q=site:kooora.com&hl=ar&gl=EG&ceid=EG:ar',
      'lang': 'ar', 'publish': True, 'host': 'kooora.com', 'strip_suffix': True},
+    # Owner 2026-12-09 (parent): added on the owner's decision, from a measured read rather than from a guess.
+    # بطولات is a football desk end to end, so `filter_sport` stays off: there is nothing on it for the strict
+    # test to remove, and switching it on would only drop real football whose title names no sport word.
+    # Measured 2026-12-09 04:15Z on site:btolat.com: 100 rows, every one carrying
+    # <source url="https://www.btolat.com">, 90 of them naming a sport term, 21 inside the 360-minute display
+    # window, newest 23:23Z ("تشكيل ريال مدريد المتوقع أمام آرسنال اليوم في دوري أبطال أوروبا"). Every title
+    # ends with " - بطولات", so strip_suffix takes the outlet off and nothing else. The site's own /rss answers
+    # 403, so the mirror is the only road - the same road the other publishing desks use.
+    {'name': 'btolat', 'name_ar': 'بطولات',
+     'url': 'https://news.google.com/rss/search?q=site:btolat.com&hl=ar&gl=EG&ceid=EG:ar',
+     'lang': 'ar', 'publish': True, 'host': 'btolat.com', 'strip_suffix': True},
     {'name': 'alarabiya_sport', 'name_ar': 'العربية - رياضة',
      'url': 'https://news.google.com/rss/search?q=site:alarabiya.net/sport&hl=ar&gl=EG&ceid=EG:ar',
      'lang': 'ar', 'publish': True, 'host': 'alarabiya.net', 'strip_suffix': True},

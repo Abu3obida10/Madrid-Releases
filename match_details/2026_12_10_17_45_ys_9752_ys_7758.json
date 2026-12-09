@@ -9,14 +9,14 @@
  "status": "not_started",
  "score": null,
  "absent": {
-  "referee": "probed_empty",
-  "h2h": "not_read_this_cycle",
+  "referee": "removed_unwitnessed",
   "stats": "not_played",
   "goals": "not_played",
   "venue.city": "the source gives a country id and code, not the city",
   "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
   "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-  "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+  "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+  "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
  },
  "first_read": {
   "reads": [
@@ -406,20 +406,13 @@
   },
   "referee": {
    "state": "checked_absent",
-   "sources": [
-    {
-     "source": "FotMob match page",
-     "key": null,
-     "url": "https://www.fotmob.com/match/6112503",
-     "read_at_utc": "2026-12-09T06:02:06Z",
-     "had": false
-    }
-   ],
+   "sources": [],
    "not_read": [
+    "FotMob match page",
     "filgoal match page",
     "ysscores match page"
    ],
-   "reason": "probed_empty"
+   "reason": "removed_unwitnessed"
   },
   "round": {
    "state": "present"
@@ -431,7 +424,7 @@
    "state": "present"
   },
   "h2h": {
-   "state": "checked_absent"
+   "state": "present"
   },
   "stats": {
    "state": "checked_absent"
@@ -446,5 +439,35 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-09T06:02:27Z"
+ "written_at": "2026-12-09T06:25:34Z",
+ "h2h": {
+  "matches": [],
+  "finished_matches": 0,
+  "no_meetings_ar": "مفيش مواجهات سابقة",
+  "state": "no_rows",
+  "source": "match_h2h.json",
+  "source_url": "https://www.fotmob.com/match/6112503",
+  "read_at_utc": "2026-12-09T06:23:46Z"
+ },
+ "stopped": {
+  "fields": [
+   "coaches.away.name_latin",
+   "coaches.away.source_kind"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
+   "coaches.away.source_kind": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
+   "first_read.why": "this build rebuilt first_read and had no value at this path; the sources read this cycle (no source at all) do not state it",
+   "status_365.status_id": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (no source at all) do not state it",
+   "status_365.value": "this build rebuilt status_365 and had no value at this path; the sources read this cycle (no source at all) do not state it"
+  }
+ },
+ "absent_dropped": {
+  "h2h": "not_read_this_cycle",
+  "coaches.away.name_latin": "the sources read this cycle (no source at all) state coaches but not this value, so the block is published without it",
+  "coaches.away.source_kind": "the sources read this cycle (no source at all) state coaches but not this value, so the block is published without it",
+  "status_365.status_id": "the sources read this cycle (no source at all) do not state status_365 at all",
+  "status_365.value": "the sources read this cycle (no source at all) do not state status_365 at all"
+ }
 }

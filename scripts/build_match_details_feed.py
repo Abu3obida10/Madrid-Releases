@@ -2659,6 +2659,27 @@ def merge_id_fixes(ids, fixes_doc):
     return filled
 
 
+def id_map_written(doc, ids, resolved_now, fixes_filled, stamp=None):
+    """The document this build writes to data/fotmob_match_ids.json, with a stamp for the write that made it.
+
+    `generated_at` is the time this file was last written. It used to be set once, by the resolver, and the builder
+    that rewrote the file every cycle left it alone: the map carried `2026-12-07T23:31:47Z` while its contents were
+    forty seconds old, and every reader that takes that field as the file's age - the details index's source_stamps,
+    its own checked_at_utc, build_match_h2h, build_match_stats, rekey_ys_lineups, resolve_fotmob_team_ids - reported
+    a two day old file. A stamp is the moment its name says, not the moment of the last unrelated thing that happened
+    to it. `resolved_by_build` keeps the detail of what this particular write put in.
+    """
+    out = dict(doc or {})
+    at = stamp or time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    out['ids'] = ids
+    out['generated_at'] = at
+    out['resolved_by_build'] = {
+        'count': resolved_now, 'filled_from_fixes': fixes_filled, 'at_utc': at,
+        'rule': 'written when scripts/resolve_fotmob_ids.one() proved the id against this fixture, or when a '
+                'proved record in data/fotmob_id_fixes.json filled a gap'}
+    return out
+
+
 def id_map_should_write(resolved_now, fixes_filled, write):
     """Whether this build writes data/fotmob_match_ids.json.
 
@@ -4271,13 +4292,7 @@ def main():
               '%d still outside the index because the feed does not follow them'
               % (unread, unread_indexed, unread - unread_indexed))
     if id_map_should_write(resolved_now, _fixes_filled, write):
-        fotmob_map_doc = fotmob_map_doc or {}
-        fotmob_map_doc['ids'] = fotmob_map
-        fotmob_map_doc['resolved_by_build'] = {
-            'count': resolved_now, 'filled_from_fixes': _fixes_filled,
-            'at_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-            'rule': 'written when scripts/resolve_fotmob_ids.one() proved the id against this fixture, or when a '
-                    'proved record in data/fotmob_id_fixes.json filled a gap'}
+        fotmob_map_doc = id_map_written(fotmob_map_doc, fotmob_map, resolved_now, _fixes_filled)
         with open(os.path.join(ROOT, ID_MAP_FILE), 'w', encoding='utf-8') as f:
             json.dump(fotmob_map_doc, f, ensure_ascii=False, indent=1)
         print('id map: %d id(s) resolved, %d filled from %s, written to %s'
@@ -4292,9 +4307,10 @@ def main():
               % (len(id_unresolved), json.dumps(_by, ensure_ascii=False)))
     for _f in ('venue', 'referee', 'stats'):
         _c = cov_counts.get(_f) or {}
-        print('coverage %s: present %d, checked_absent %d, missing %d of %d -> %s_missing %d, '
+        print('coverage %s: present %d, checked_absent %d, not_probed %d, missing %d of %d -> %s_missing %d, '
               '%s_checked_absent %d'
-              % (_f, _c.get('present', 0), _c.get('checked_absent', 0), _c.get('missing', 0),
+              % (_f, _c.get('present', 0), _c.get('checked_absent', 0), _c.get('not_probed', 0),
+                 _c.get('missing', 0),
                  len(index_rows), _f, _c.get('missing', 0), _f, _c.get('checked_absent', 0)))
     for _f in ('venue', 'referee', 'stats'):
         if cov_reasons.get(_f):

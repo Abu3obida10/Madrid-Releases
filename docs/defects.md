@@ -94,3 +94,28 @@ shared state between tests, not a fixed defect.
 Owner 2026-12-09 (parent, 17:24): "متسميهوش «اتصلح» لحد ما يعدّي في الكامل ٣ مرات ورا بعض." It stays open until the
 full suite is green three runs in a row with this file included. Naming it here rather than dropping it from the run
 is the difference between a documented flake and a hidden one.
+
+## A stamp that names a moment the field does not measure
+
+Recorded 2026-12-09. `data/fotmob_match_ids.json` carried `generated_at: 2026-12-07T23:31:47Z` on every served copy
+while the match-details builder rewrote the file's `ids` on every cycle. Measured at 2026-12-09T13:53:42Z: 801 ids,
+2 of them filled by that cycle, and a stamp two days old. The field was written once, by the resolver; the writer that
+replaced the contents never touched it. Six readers take that field as the file's age - the details index's
+`source_stamps` and its `checked_at_utc`, `build_match_h2h.py`, `build_match_stats.py`, `rekey_ys_lineups.py` and
+`resolve_fotmob_team_ids.py` - so all six reported a two day old file that was forty seconds old.
+
+Fixed at the writer: `id_map_written()` sets `generated_at` on every write and `resolved_by_build` keeps the per-write
+detail.
+
+The question is not about this file. Every stamp in the project has to answer "does this measure the moment my name
+says, or a moment next to it?" A stamp set by whoever created the record and left alone by everyone who changed it
+since is an age nobody can read. Counting every stamp in the tree is a separate pass.
+
+## A source's match id published as a FotMob match id
+
+Recorded 2026-12-09. `match_stats.json` fills `fotmob_match_id` from the row's `ys_match_id` under the label
+`ys_id_same_numbering`, which assumes the two sites number matches the same way. On the served file, 68 of the 443
+rows carry a value equal to one of the two `ys:` ids in their own match key - a team id, not a match id. None of the
+68 has stats (39 `not_read`, 29 `fotmob_unreadable`), so removing those ids costs no numbers. The same rule reaches
+30 more unproven rows, 22 of which do have stats. Fix pending the cost being agreed; the ids are removed and
+`resolve_fotmob_ids.py` is left to prove them.

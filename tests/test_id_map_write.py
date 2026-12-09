@@ -43,8 +43,12 @@ class TheWriteItself(unittest.TestCase):
         self.assertIn('if id_map_should_write(resolved_now, _fixes_filled, write):', self.src)
         self.assertNotIn('if resolved_now and write:', self.src)
 
-    def test_the_stamp_names_both_halves(self):
-        self.assertIn("'count': resolved_now, 'filled_from_fixes': _fixes_filled,", self.src)
+    def test_the_stamp_names_both_halves_and_the_write(self):
+        # the document is built by id_map_written: both halves of the change are named, and so is the moment of the
+        # write, because the map's generated_at is the file's age to every reader that takes it
+        self.assertIn('id_map_written(fotmob_map_doc, fotmob_map, resolved_now, _fixes_filled)', self.src)
+        self.assertIn("'count': resolved_now, 'filled_from_fixes': fixes_filled, 'at_utc': at,", self.src)
+        self.assertIn("out['generated_at'] = at", self.src)
 
     def test_the_map_is_written_to_the_constant_a_reader_loads(self):
         self.assertIn("open(os.path.join(ROOT, ID_MAP_FILE), 'w'", self.src)

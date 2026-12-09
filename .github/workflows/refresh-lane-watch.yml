@@ -1,0 +1,65 @@
+name: refresh-lane-watch
+
+# refresh-centre failed seventeen runs in a row from 17:31Z on 2026-12-09 and nothing said so for forty-six minutes.
+# This says so. The signal is the lane's own run history - not the served file's updated_at, which is a content stamp
+# and sits still through any quiet period, so a guard on it would fire every calm night. Two failures in a row is not
+# transient; one is. The check itself is scripts/refresh_lane_watch.py, which is under test.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: refresh-lane-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is the centre lane running?
+        id: watch
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 scripts/refresh_lane_watch.py | tee /tmp/watch.txt
+
+      - name: Say so where a person will see it, naming the step
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.watch.outcome }}
+        run: |
+          set -u
+          open_issue=$(gh issue list --state open --search 'refresh-centre in:title' \
+            --json number --jq '.[0].number // empty')
+          if [ "$OUTCOME" = "failure" ]; then
+            reason=$(cat /tmp/watch.txt 2>/dev/null || echo 'the check produced no message')
+            step=$(sed -n 's/^failing step(s): //p' /tmp/watch.txt 2>/dev/null || true)
+            title="refresh-centre is not publishing"
+            if [ -n "$step" ]; then title="$title: failing step $step"; fi
+            if [ -n "$open_issue" ]; then
+              gh issue comment "$open_issue" --body "$(printf '%s\n\n%s' "$reason" "checked at $(date -u +%Y-%m-%dT%H:%M:%SZ)")"
+            else
+              gh issue create --title "$title" --body "$(printf '%s\n\n%s\n\n%s' \
+                "$reason" \
+                'The centre lane is refresh-centre.yml in this repository. A failed run leaves match_center.json where it was, so the screen keeps showing the last build.' \
+                "This issue closes itself on the first check that finds the lane running again. Checked at $(date -u +%Y-%m-%dT%H:%M:%SZ).")"
+            fi
+            exit 1
+          fi
+          if [ -n "$open_issue" ]; then
+            gh issue close "$open_issue" --comment "The lane is running again as of $(date -u +%Y-%m-%dT%H:%M:%SZ)."
+          fi
+          echo "the lane is running"

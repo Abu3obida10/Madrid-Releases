@@ -681,6 +681,13 @@ def main():
                      'home': h, 'away': aw})
         fixtures.append(base)
 
+    # Owner 2026-12-09 13:41 Cairo (parent): the SofaScore pass fills a side only where 365 published no XI, and the
+    # file the app reads never had it. The payload is a data file written by the browser pass; this build only reads it.
+    import sofascore_overlay
+    _ss, _ss_status, _ss_age = sofascore_overlay.load_payload(os.path.join(ROOT, sofascore_overlay.PAYLOAD_PATH), now)
+    _ss_ever = {(k, sd): ((r.get('first_seen_ever') or {}).get(sd)) for k, r in prev.items() for sd in ('home', 'away')}
+    ss_summary = sofascore_overlay.apply(fixtures, _ss, _ss_status, _ss_age, _ss_ever)
+    print('sofascore overlay: %s' % json.dumps(ss_summary, ensure_ascii=False))
     waiting_counts = mark_waiting(fixtures, now)
     sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if s]
     starters = [p for s in sides for p in s.get('starters') or []]
@@ -703,6 +710,7 @@ def main():
             'read_zero': sum(1 for f in fixtures if f.get('state') == 'read_zero'),
             # of the `none` rows: how many are a wait and how many are not (waiting_why says why on each row)
             'none_waiting': waiting_counts,
+            'sofascore': ss_summary,
             # How many SIDES landed in each of the three states, so an empty parse cannot hide inside `none`.
             'by_xi_state': dict(sorted(_bucket(
                 [{'state': v} for f in fixtures for v in (f.get('xi_state') or {}).values()], 'state').items())),

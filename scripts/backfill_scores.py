@@ -168,7 +168,7 @@ def script_of(s):
     return 'other'
 
 
-COMPETITION_ALIASES = os.path.join(ROOT, 'competition_aliases.json')
+COMPETITION_ALIASES = os.path.join(ROOT, 'data', 'competition_aliases.json')
 _ALIASES = {}
 
 

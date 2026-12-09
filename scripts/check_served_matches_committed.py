@@ -21,6 +21,7 @@ fails teaches everyone to ignore the one that matters. So the verdict is about c
   content differs   same volume of values, different values - a live snapshot, a newer build (warning)
   content lost      the served body carries fewer values than the committed one (failure)
   window mismatch   the two sides cover different periods, so there is nothing to compare (not a failure)
+  not served        the worker answered and refused a file that is committed - published and invisible (failure)
   unparseable       one side is not JSON, so nothing can be compared (failure)
   not measured      the worker did not answer (429, timeout, any transport failure), so nothing was compared
 
@@ -50,7 +51,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKER = os.environ.get('MADRID_WORKER', 'https://madrid-live.mostafahassan1582000.workers.dev').rstrip('/')
 UA = {'User-Agent': 'madrid-served-check'}
 STAMPS = ('updated_at', 'generated_at', 'generated_utc', 'refreshed_at', 'updated')
-FAILING = ('content lost', 'unparseable')
+FAILING = ('content lost', 'unparseable', 'not served')
 UNMEASURED = 'not measured'
 
 
@@ -176,6 +177,11 @@ def window_mismatch(served, committed):
     two-day window: 609 values against 26,958, printed as a failure, and nothing had been lost. Two documents about
     two periods are not a loss - they are not the same comparison. Same family as the byte comparison this check
     already dropped: a verdict has to be about the thing its name says.
+
+    One name, two sources: `ys_lineups.json` is committed by a repo lane and is ALSO composed by the worker from its
+    own live detail state (`ysLineupRows()`, last 12 hours and the next 30) and written to KV. Say which source a
+    line is about - the committed build or the worker's composition - because the name alone will not tell a reader
+    a month from now.
     """
     ws, wc = window_of(served), window_of(committed)
     if not ws or not wc or ws == wc:
@@ -221,6 +227,27 @@ def keyed_verdict(served, committed, sizes):
     return None
 
 
+def refusal(exc):
+    """The worker's own word when it refuses a file, else None.
+
+    Owner 2026-12-09 (parent): a 404 whose body says `unknown_file` is not an outage. The worker answered and
+    refused to serve a file that is committed - a file was published and the app cannot see it, which reads on the
+    screen as a match with no details. A 429 or a timeout is the worker not answering. The two must not share words
+    or an exit code, and a refusal is printed with the file's own path so a reader a month from now knows which one.
+    """
+    try:
+        body = exc.read()
+    except Exception:  # noqa: BLE001
+        return None
+    try:
+        doc = json.loads(body)
+    except Exception:  # noqa: BLE001
+        return None
+    if isinstance(doc, dict) and doc.get('error') == 'unknown_file':
+        return 'unknown_file'
+    return None
+
+
 def compare(pair):
     """None when the two sides agree, else (path, verdict, detail)."""
     path, rel = pair
@@ -228,6 +255,11 @@ def compare(pair):
     try:
         served = get('%s/v1/file/%s' % (WORKER, path))
     except urllib.error.HTTPError as e:
+        why = refusal(e)
+        if why:
+            return (path, 'not served',
+                    'served HTTP %d %s: the worker answered and refuses to serve %s, which is committed (%d bytes) - '
+                    'published and invisible to the app' % (e.code, why, path, len(local)))
         return (path, UNMEASURED, 'served HTTP %d; nothing was compared, committed %d bytes'
                 % (e.code, len(local)))
     except Exception as e:  # noqa: BLE001

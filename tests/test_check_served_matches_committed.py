@@ -214,3 +214,45 @@ class TwoPeriodsAreNotALoss(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ARefusalIsNotAnOutage(unittest.TestCase):
+    """Owner 2026-12-09 (parent): a 404 whose body says `unknown_file` is not an outage. The worker answered and
+    refused a file that is committed - published and invisible, which the app draws as a match with no details. A
+    429 or a timeout is the worker not answering. Different causes, different words, different exit code - and a
+    refusal is printed with the file's own path, because the reader a month from now needs to know which file."""
+
+    def setUp(self):
+        self._get = C.get
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        C.get = self._get
+
+    @staticmethod
+    def _error(code=404, body=b'{"ok":false,"error":"unknown_file"}'):
+        return urllib.error.HTTPError('https://example.invalid/v1/file/x.json', code, 'Not Found', {},
+                                      io.BytesIO(body))
+
+    def test_a_404_that_says_unknown_file_is_a_refusal_and_names_the_file(self):
+        def refuse(url, timeout=60):
+            raise self._error()
+        C.get = refuse
+        verdict = C.compare((BIG, BIG))
+        self.assertEqual(verdict[1], 'not served')
+        self.assertIn(BIG, verdict[2])
+
+    def test_a_429_stays_not_measured(self):
+        def throttled(url, timeout=60):
+            raise _http_error(429)
+        C.get = throttled
+        self.assertEqual(C.compare((BIG, BIG))[1], C.UNMEASURED)
+
+    def test_a_404_with_no_body_is_not_an_accusation(self):
+        def bare(url, timeout=60):
+            raise self._error(body=b'')
+        C.get = bare
+        self.assertEqual(C.compare((BIG, BIG))[1], C.UNMEASURED)
+
+    def test_a_refusal_fails_the_run(self):
+        self.assertIn('not served', C.FAILING)

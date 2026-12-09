@@ -708,6 +708,11 @@ REPORTING_CHECKS = frozenset({
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
+    # Owner 2026-12-09 (parent, 19:28): two checks appeared from other lanes and ran unclassified, which the gate's
+    # own test refuses. They report here so a new signal is never a silent default; the severity belongs to the lane
+    # that writes them - news.json's block to the news lane, lineups_index's dead key to the lineups lane - and
+    # neither is the gate's to make blocking.
+    "news_health_block_disagrees", "index_dead_key",
     "baseline_not_committed", "baseline_without_reason", "details_index_behind_centre",
     "app_channel_with_frequency", "channel_entry_no_id", "channel_entry_no_platform",
     "channel_entry_no_platform_tv", "channel_id_drift", "channel_no_sourced_transponder",

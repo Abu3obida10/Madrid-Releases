@@ -222,6 +222,21 @@ class ALatinChannelNameCostsTheFieldNotTheRow(unittest.TestCase):
         self.assertEqual(len(doc['matches']), 0)
         self.assertEqual(st['held_back'], 1)
 
+    def test_an_empty_field_with_a_latin_name_in_the_lane_publishes(self):
+        """The centre has no name and the channels lane has a Latin one: the row carries that name and publishes.
+
+        An Arabic name in the lane is a field we can fill, so it stays a hold - clearing it would hide a name we have.
+        """
+        built = [row('a|1', channel_ar=None)]
+        doc, st = run(built, published=None, channels={'matches': [{'match_key': 'a|1', 'channel': 'beIN Xtra 7'}]})
+        self.assertEqual(len(doc['matches']), 1)
+        self.assertEqual(doc['matches'][0]['channel_name_unresolved'], 'beIN Xtra 7')
+        self.assertEqual(st['cleared'][0]['value'], 'beIN Xtra 7')
+        doc2, st2 = run([row('a|1', channel_ar=None)], published=None,
+                        channels={'matches': [{'match_key': 'a|1', 'channel': 'بي إن 1'}]})
+        self.assertEqual(len(doc2['matches']), 0, 'an Arabic name in the lane is a field to fill, not to clear')
+        self.assertEqual(st2['held_back'], 1)
+
 
 if __name__ == '__main__':
     unittest.main()

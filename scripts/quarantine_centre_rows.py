@@ -22,6 +22,7 @@ The whole-file tests (tests.test_center_status_vocabulary, tests.test_center_cha
 now prove the file that is about to publish is clean. Exit 0 within budget; exit 1 past it or on an unreadable file.
 """
 import copy
+import re
 import datetime as dt
 import json
 import os
@@ -78,7 +79,7 @@ def _recount(doc):
                         'unclassified': unclassified, 'reasons': reasons}
 
 
-FIELD_ONLY = (checks.LATIN_CHANNEL, checks.PLATFORM_LABEL)
+FIELD_ONLY = frozenset((checks.LATIN_CHANNEL, checks.PLATFORM_LABEL))
 
 
 def _clear_the_field(row, row_failures, src, family):
@@ -89,10 +90,17 @@ def _clear_the_field(row, row_failures, src, family):
     channel and a note saying why. The row keeps the name it does have, so the gap is stated on the row itself.
     """
     tests = {f['test'] for f in row_failures}
-    if not tests or not tests.issubset(FIELD_ONLY):
+    if not tests or not tests.issubset(FIELD_ONLY | {checks.EMPTY_CHANNEL}):
         return None
     fixed = copy.deepcopy(row)
     wanted = str(row.get('channel_ar') or row.get('channel_alt') or '').strip()
+    if not wanted and checks.EMPTY_CHANNEL in tests:
+        # The centre has no name and the channels lane has one that is not Arabic: the row carries that name as the
+        # reason its field is empty. An Arabic name in the registry is a field we can fill, so it stays a hold.
+        known = str((src.get(row.get('match_key')) or {}).get('channel') or '').strip()
+        if not re.search(r'[A-Za-z]', known):
+            return None
+        wanted = known
     fixed['channel_ar'] = None
     fixed['channel_alt'] = None
     fixed['channel_name_unresolved'] = wanted
@@ -127,7 +135,7 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
         if fixed is not None:
             kept.append(fixed)
             cleared.append({'match_key': key, 'field': 'channel_ar',
-                            'value': (r.get('channel_ar') or '').strip(),
+                            'value': fixed.get('channel_name_unresolved'),
                             'writer': r.get('channel_provenance') or None})
             continue
         prev = prev_rows.get(key)

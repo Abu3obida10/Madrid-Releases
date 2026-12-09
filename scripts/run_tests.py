@@ -10,11 +10,15 @@ is reported so its line gets removed instead of rotting.
 """
 import os
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 LIST = os.path.join(HERE, 'known_failures.txt')
+# Owner 2026-12-09 (parent): the run says how many temp dirs it left and fails when the number grows. The ceiling
+# only goes down - it is the count measured on 2026-12-09, and every fix that removes a leak lowers it.
+TEMP_CEILING = os.path.join(HERE, 'known_temp_dirs.txt')
 
 
 def known():
@@ -47,6 +51,38 @@ class Collect(unittest.TestResult):
         self.trace[test.id()] = self._exc_info_to_string(err, test)
 
 
+def _temp_dirs():
+    """The temp directories sitting in the temp directory right now, by name.
+
+    Owner 2026-12-09 (parent): the suite left about 300 of them per run, and at 70,650 the machine answered
+    `OSError: Too many links` and a whole run went red for a reason that had nothing to do with the code. A green
+    that comes from someone cleaning the machine by hand is not a green. This counts them so the run says the
+    number instead of the next person finding it as a mystery failure.
+    """
+    out = set()
+    base = tempfile.gettempdir()
+    try:
+        for name in os.listdir(base):
+            if name.startswith('tmp') and os.path.isdir(os.path.join(base, name)):
+                out.add(name)
+    except OSError:
+        return out
+    return out
+
+
+def temp_ceiling():
+    """The number of temp dirs a run is allowed to leave behind, or None when no ceiling is recorded."""
+    try:
+        with open(TEMP_CEILING, encoding='utf-8') as fh:
+            for line in fh:
+                line = line.split('#', 1)[0].strip()
+                if line.isdigit():
+                    return int(line)
+    except OSError:
+        return None
+    return None
+
+
 def modules(argv):
     sys.path.insert(0, ROOT)
     if argv:
@@ -60,6 +96,8 @@ def modules(argv):
 
 def main(argv):
     names = modules(argv)
+    # only a whole run is judged: one module says nothing about what the others leave behind
+    temp_before = _temp_dirs() if not argv else None
     loader = unittest.TestLoader()
     suite = unittest.TestSuite()
     for name in names:
@@ -85,8 +123,18 @@ def main(argv):
         print('  stale  %s (passing now: take it out of known_failures.txt)' % t)
     for t in new:
         print('\nNEW FAILURE %s\n%s' % (t, result.trace.get(t, '')))
+    leaked, ceiling = [], None
+    if temp_before is not None:
+        leaked = sorted(_temp_dirs() - temp_before)
+        ceiling = temp_ceiling()
+        print('temp dirs left behind: %d (ceiling %s, e.g. %s)'
+              % (len(leaked), 'none recorded' if ceiling is None else ceiling, ', '.join(leaked[:5]) or 'none'))
     if new:
         print('FAILED: %d failure(s) not in scripts/known_failures.txt' % len(new))
+        return 1
+    if ceiling is not None and len(leaked) > ceiling:
+        print('FAILED: %d temp dir(s) left behind, above the recorded %d - a test that makes one has to remove it'
+              % (len(leaked), ceiling))
         return 1
     return 0
 

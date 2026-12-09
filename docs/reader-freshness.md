@@ -97,6 +97,29 @@ The live team numbers are `match_team_numbers.json`, built every 30 minutes by `
 is recorded as dead, not removed: `build_player_stats.py`, `audit_unkeyed.py`, `centre_legacy_map.py` and
 `make_state.py` still name it, and deleting a published file is the owner's call.
 
+## `lineups_index.json`: written every cycle, read by nothing
+
+Owner 2026-12-09 (parent 13:00): recorded as dead, not removed - deleting a published file is the owner's call.
+The app reads `expected_lineups.json` and only that: `feature/lineups/LineupsSection.kt:120` (the asset name), `:235`
+(cache, then fetch), and `ui/screens/MatchDetailScreen.kt:1243` (the same repository). `lineup_type` is read nowhere:
+the screen decides a lineup exists from `home.starters` / `away.starters` being non-empty, and `grep lineups_index`
+over 152 Kotlin files returns nothing.
+
+So the index is written, published and pushed with no reader: `refresh-lineups.yml` rebuilds it every ~9 minutes
+(`index_lineups_window.py --write`), it is in that lane's `git add`, and `file_manifest_guard.py` counts it as a
+served file. Measured on the served copy at 2026-12-09: 589 entries, `updated_at 07:35:12Z`, `lineup_standard 319`,
+`predicted 26` - while `expected_lineups.json` held 53 fixtures with both sides' starters parsed. The index counts 26
+predicted because a live read does not write a shard under `lineups/`: that directory carried 0 files for
+`2026-12-10` and 1 for `2026-12-09`. The half-count is real and is not corrected here; a file nothing reads does not
+need a right count before it needs a reader or a decision.
+
+Its `updated_at` is a content stamp, not a read time: `index_lineups_window.py:392` keeps the marker when the
+comparable content is unchanged and prints `nothing added`. An hours-old stamp there means hours without a new entry,
+never a stopped writer.
+
+Not connected: the app already has a working path to the same fact, and a second source for one fact is the shape
+this note exists to close.
+
 ## A moving `updated_at` is a content stamp, not a read time
 
 Measured 2026-12-09 on a temporary copy of `match_stats.json` (the published file was not touched), through

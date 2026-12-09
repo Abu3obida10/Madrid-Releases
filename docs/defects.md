@@ -19,11 +19,28 @@ scorer names. The four competitions are all non-English, so the first suspect is
 `scripts/feed_gate/validate_feeds.py` gives `match_stats.json` `max_age_min: 240`, and the age it measures comes from
 the file's own marker. `updated_at` on that file is a content stamp (measured 2026-12-09: the same body written again
 keeps it), so a lane that runs every 30 minutes and finds nothing new looks four hours and older to the gate. The file
-now carries `last_read_at` (2026-12-09), which is the field that answers the gate's question; the gate does not read it
-yet.
+writer sets `last_read_at` from its next run (2026-12-09); the published file will not carry the field until a run has
+written it, and the gate does not read it yet.
 
 ## An unregistered root file that nobody owns
 
 `manifest.json` sits at the repository root and is in no table `make_state.py` knows, so every run prints
 `WARNING unregistered root file manifest.json ... LANDED IN THE FALLBACK GROUP`. It is a warning, not a failure, and
 the lane it is attributed to is whichever commit last touched a root file. Recorded, not fixed.
+
+## The lineup row cannot say "not published yet" apart from "read and empty"
+
+Recorded 2026-12-09 (parent 13:00). `expected_lineups.json` writes `state: none` for two different facts:
+
+* the source has not published a lineup yet - the normal state of a fixture hours before kickoff;
+* the page was read and carried no XI - a source that says nothing about a match that is about to start.
+
+Both rows carry `read_mode: live`, a `checked_at` and `source_has_lineups: false`. Nothing on the row separates them,
+so the screen draws one sentence for both and the reader cannot tell "wait" from "this one is a fault". Measured
+2026-12-09 12:59 EET on the served file: 34 rows in this state; 41 rows with no starters in total (34 `none` plus 7
+`not_mapped`); 53 with both sides parsed.
+
+The fix is a field, not a sentence: the sentence is already true for "no XI in the source", and what is missing is the
+state. It is not written today because the distinction is time-based - a page with no XI an hour before kickoff is a
+fault, three days before is normal - so the field needs a threshold agreed before it can be written, and a threshold
+is a policy decision rather than a code one.

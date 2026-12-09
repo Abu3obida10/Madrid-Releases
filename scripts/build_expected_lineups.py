@@ -334,6 +334,34 @@ def unmapped_reason(detail, coverage):
     return reason
 
 
+# Owner 2026-12-09 (parent 13:00): one sentence for seven rows in three different worlds. The app draws this string
+# on the match screen (MatchDetailScreen.kt:1255), so a fixture the source does not carry at all told the reader
+# "no source page has been assigned yet" - a promise that somebody is about to do it. The class was already computed
+# beside the row, in `unmapped[].reason`; the sentence follows it now, and only a class with nothing better to say
+# keeps the old words.
+NOT_MAPPED_REASON_AR = {
+    'source_does_not_cover': 'المصدر اللي بنقرا منه مش بيغطي البطولة دي',
+    'name_variant_in_listing': 'الماتش موجود في قائمة المصدر باسم مختلف، فمفيش صفحة اتطابقت',
+    'names_disagree_at_kickoff': 'مفيش ماتش في قائمة المصدر بنفس الاسمين والساعة',
+    'kickoff_disagrees_with_listing': 'الماتش موجود في القائمة بس بساعة مختلفة',
+    'no_game_near_kickoff': 'مفيش ماتش قريب من الساعة دي في قائمة المصدر',
+    'two_candidates': 'أكتر من ماتش في القائمة يطابق الاسمين',
+    'competition_differs': 'الماتش في القائمة تحت بطولة تانية',
+}
+NOT_MAPPED_REASON_AR_FALLBACK = 'لم تُحدَّد صفحة المصدر لهذه المباراة بعد'
+
+
+def not_mapped_reason_ar(reason):
+    """The sentence the screen draws for a fixture with no source page, chosen by the class the matcher computed.
+
+    A class this map does not name keeps the old sentence: it is true of a fixture nothing has classified yet, and
+    it is the only one that may say "yet". The seven served rows measured 2026-12-09 were five
+    `source_does_not_cover`, one `name_variant_in_listing` and one `names_disagree_at_kickoff`, and all seven drew
+    the "yet" sentence.
+    """
+    return NOT_MAPPED_REASON_AR.get(str(reason or ''), NOT_MAPPED_REASON_AR_FALLBACK)
+
+
 def _bucket(rows, field='reason'):
     """Rows counted by one field, so a run publishes its own coverage instead of leaving it to be discovered."""
     counts = {}
@@ -546,8 +574,9 @@ def main():
             # source does not carry at all. The classification is made against the same day listing that was
             # refused, and it carries the source's own names and kickoff so the row can be checked without the day.
             cov = unmapped_coverage.classify(row, days.get(day) or [], aliases)
+            reason = _reason_class(how, cov.get('coverage'))
             unmapped.append(dict(base, home_ar=row.get('home_ar'), away_ar=row.get('away_ar'),
-                                 reason=_reason_class(how, cov.get('coverage')), detail=how, **cov))
+                                 reason=reason, detail=how, **cov))
             # The fixture still gets a row. Owner 2026-12-07 (parent): a fixture with no sheet has to say there is no
             # sheet yet; it must never read as "there are no lineups today". A reader that only sees it missing from
             # this file cannot tell the two apart.
@@ -555,7 +584,7 @@ def main():
             # with no source page was never read, so it carries no read time - the state and the reason already say
             # why. Stamping the build clock here made 7 unread rows look read in every freshness count.
             fixtures.append(dict(base, state='not_mapped', checked_at=None, source_has_lineups=None,
-                                 reason_ar='لم تُحدَّد صفحة المصدر لهذه المباراة بعد',
+                                 reason_ar=not_mapped_reason_ar(reason),
                                  resolved_by=None, home=None, away=None))
             continue
         game = resolved

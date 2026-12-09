@@ -92,6 +92,18 @@ class TheRepairLandsOnItsRow(unittest.TestCase):
         self.assertEqual(counts["skipped_already_recorded"], 1, counts)
         self.assertEqual(row["kickoff_sources"][0]["url"], "https://example.test/listing")
 
+    def test_a_row_carrying_the_repair_from_an_earlier_build_is_counted_apart(self):
+        # prev_doc carries the entry forward, so the next build applies nothing - but the row does carry the repair,
+        # and a counter that called that "already recorded" would read as if the repair had never worked.
+        row = {"match_key": KEY, "kickoff_utc": VALUE,
+               "kickoff_sources": [{"kind": "own_read", "url": "https://www.ysscores.com/ar/match/6050107/x",
+                                    "read_at_utc": "2026-12-07T06:31:00Z", "value_utc": VALUE,
+                                    "repaired_from_prose": True}]}
+        counts = centre.apply_kickoff_record_repairs([row], shipped())
+        self.assertEqual(counts["applied"], 0, counts)
+        self.assertEqual(counts["carried_repaired"], 1, counts)
+        self.assertEqual(counts["skipped_already_recorded"], 0, counts)
+
     def test_a_row_whose_time_moved_is_not_given_this_page(self):
         # The page was read for 18:15; a row now publishing 19:00 did not get its time there.
         row = {"match_key": KEY, "kickoff_utc": "2026-12-07T19:00:00Z"}

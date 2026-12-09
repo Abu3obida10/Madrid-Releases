@@ -790,7 +790,8 @@ def apply_kickoff_record_repairs(rows, repairs):
     kickoff moves is visible in the file instead of silent.
     """
     counts = {'file': 'data/kickoff_record_repairs.json', 'entries': len(repairs), 'applied': 0,
-              'skipped_already_recorded': 0, 'skipped_value_differs': 0, 'skipped_no_row': 0}
+              'skipped_already_recorded': 0, 'carried_repaired': 0,
+              'skipped_value_differs': 0, 'skipped_no_row': 0}
     seen = set()
     for rec in rows:
         key = str(rec.get('match_key') or '')
@@ -799,7 +800,14 @@ def apply_kickoff_record_repairs(rows, repairs):
             continue
         seen.add(key)
         if rec.get('kickoff_sources'):
-            counts['skipped_already_recorded'] += 1
+            # A row that already carries this very transcription was not recorded by a lane: the previous build put
+            # it there and `prev_doc` carries it forward. Measured 2026-12-09T11:23Z, the first build after this
+            # landed: applied 0, skipped_already_recorded 3 - which reads as if the repair never worked, while all
+            # three rows publish the page it wrote. The two reasons are counted apart for that reason.
+            if any(isinstance(x, dict) and x.get('repaired_from_prose') for x in rec['kickoff_sources']):
+                counts['carried_repaired'] += 1
+            else:
+                counts['skipped_already_recorded'] += 1
             continue
         if not rec.get('kickoff_utc') or str(rep['value_utc']) != str(rec['kickoff_utc']):
             counts['skipped_value_differs'] += 1
@@ -3501,8 +3509,10 @@ def main(argv=None):
     # record; the other 68 unrecorded rows have no page to name and stay unrecorded.
     _repairs = load_kickoff_record_repairs()
     doc['kickoff_record_repairs'] = apply_kickoff_record_repairs(doc['matches'], _repairs)
-    print('kickoff record repairs: %d applied of %d entries (%d already recorded, %d value differs, %d no row)'
+    print('kickoff record repairs: %d applied of %d entries (%d carried from an earlier build, %d already '
+          'recorded by a lane, %d value differs, %d no row)'
           % (doc['kickoff_record_repairs']['applied'], doc['kickoff_record_repairs']['entries'],
+             doc['kickoff_record_repairs']['carried_repaired'],
              doc['kickoff_record_repairs']['skipped_already_recorded'],
              doc['kickoff_record_repairs']['skipped_value_differs'],
              doc['kickoff_record_repairs']['skipped_no_row']))

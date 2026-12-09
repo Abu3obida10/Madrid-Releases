@@ -3216,6 +3216,7 @@ def validate_file(name, path, spec, ctx):
     res["bytes"] = len(raw)
     res["sha256"] = hashlib.sha256(raw).hexdigest()
     res["canon"] = canonical_digest(doc)
+    res["substantive"] = substantive_digest(doc)
     res["source_stamp"] = source_stamp_of(doc)
     rows = rows_of(doc, spec)
     if rows is None:
@@ -3524,6 +3525,41 @@ def content_digest(doc):
     return canonical_digest({k: v for k, v in doc.items() if k not in STAMP_KEYS})
 
 
+# Fields that record when a source was last read, not what it said. Owner 2026-12-09 (parent): match_live.json
+# carries `last_read_utc` beside `updated_at` on purpose - live_from_lane.py:744 says `updated_at` means the content
+# moved, and save_feed writes the body without the read fields - so a commit that moves only a read clock is the
+# stamp doing its job, not lying. A guard that shouts at it turns the next real freeze into more of the same noise.
+READ_FIELDS = ("last_read_utc", "last_read_at", "read_at_utc", "checked_at", "fetched_at",
+               # The same clock, where match_live.json actually keeps it: one read time per row, and the build's
+               # own record of which commit it read. Measured on the 3e8cba9c -> e89e980b pair: 208 row read
+               # clocks, 197 row score read clocks, one top-level read clock, one built_from_sha - and no status
+               # and no score among them. Excluded for the same reason as the five above: they say when the file
+               # was read, not what it says. A name added here is a name the guard stops watching for content.
+               "score_as_of_utc", "as_of", "built_from_sha")
+
+
+def _drop_read_clocks(value):
+    """The document with every read clock removed, at any depth: the clocks sit inside the rows, not on the top."""
+    if isinstance(value, dict):
+        return {k: _drop_read_clocks(v) for k, v in value.items() if k not in READ_FIELDS}
+    if isinstance(value, list):
+        return [_drop_read_clocks(v) for v in value]
+    return value
+
+
+def substantive_digest(doc):
+    """sha256 of the document with its write stamps AND its read clocks removed: what the file says, not when it
+    was written and not when it was last looked at.
+
+    content_digest removes the write stamps and keeps the read clocks, which is right for the revert question - the
+    bytes did come back - and wrong for the frozen-stamp question: a file whose read clock moved while its content
+    stood still has not frozen its stamp, it has used it.
+    """
+    if not isinstance(doc, dict):
+        return canonical_digest(doc)
+    return canonical_digest(_drop_read_clocks({k: v for k, v in doc.items() if k not in STAMP_KEYS}))
+
+
 def digest_history(prev_entry, value, field="contents", limit=DIGEST_HISTORY):
     """The content digests this file has been seen with, oldest first, capped.
 
@@ -3566,6 +3602,23 @@ def _hour_line(run):
             "records": {n: (files.get(n) or {}).get("records") for n in HOURLY_FILES if n in files}}
 
 
+def findings_of(health):
+    """Every error this run raised, in the run record, so a finding survives the run that found it.
+
+    Owner 2026-12-09 (parent): health.json is the newest run and history kept sha/canon/stamps only, so a real
+    stamp_frozen - the gate fired on channels_frequencies.json at 12:02:27Z - left no trace by 12:44Z. A record
+    that cannot answer "when did this file's stamp stop moving" a week later is a snapshot with a longer name.
+    The detail is trimmed: the file, the check, the count and the blocking verdict are what a later reader needs.
+    """
+    out = []
+    for name in sorted((health.get("files") or {})):
+        for e in ((health["files"][name] or {}).get("errors") or []):
+            out.append({"file": name, "check": e.get("check"), "count": e.get("count"),
+                        "blocking": bool(error_blocks(e)),
+                        "detail": str(e.get("detail") or "")[:300]})
+    return out
+
+
 def write_history(path, health, keep=1):
     """Append this run to a bounded history file, so health is a series and not a snapshot.
 
@@ -3594,6 +3647,7 @@ def write_history(path, health, keep=1):
         "ok": health["ok"],
         "errors": health["summary"]["errors"],
         "warnings": health["summary"]["warnings"],
+        "findings": findings_of(health),
         "files": {n: {"records": r.get("records", 0),
                       "complete": r.get("complete", 0),
                       "ratio": r.get("complete_ratio", 0.0),
@@ -3602,6 +3656,7 @@ def write_history(path, health, keep=1):
                       "stamp": r.get("stamp"),
                       "stamps": r.get("stamps"),
                       "content": r.get("content"),
+                      "substantive": r.get("substantive"),
                       "contents": digest_history(prev_run_files.get(n) or {}, r.get("content")),
                       "metrics": {k: v.get("ratio", 0.0) for k, v in (r.get("metrics") or {}).items()}}
                   for n, r in health["files"].items() if r["status"] != "absent"},
@@ -4583,6 +4638,12 @@ def stamp_frozen_findings(res, before):
         return []                          # the file carries no stamp: nothing here can freeze
     if before.get("canon") and before["canon"] == res.get("canon"):
         return []                          # identical data is not a content change at all
+    now_sub, prev_sub = res.get("substantive"), before.get("substantive")
+    if now_sub and prev_sub and now_sub == prev_sub:
+        # The only thing that moved is a read clock (READ_FIELDS). The stamp is not lying: nothing it speaks for
+        # changed. Owner 2026-12-09 (parent): match_live.json keeps updated_at for content and last_read_utc for
+        # the read, and a commit that moves only the second must not read as a frozen first.
+        return []
     content = res.get("content")
     if content and before.get("content") and before["content"] == content:
         return []                          # same data, only the stamp or the formatting moved
@@ -4602,6 +4663,50 @@ def stamp_frozen_findings(res, before):
             out.append((field, prev_stamps[field], now_stamps[field]))
     return out
 
+
+def stamp_scan_results(data_dir, results):
+    """One result entry per published root JSON that carries a write stamp and is not already a result.
+
+    Owner 2026-12-09 (parent): the frozen-stamp loop ran over `results`, and `results` is the twenty files the gate
+    reads. Fifty-four published root files carry a write stamp, so thirty-nine of them were never compared - the
+    list came from the gate's reading list, not from the published set. This builds the missing entries from the
+    directory itself: every root .json whose document carries a write stamp gets one, so the rule that follows is
+    applied to the files that are published rather than to the files the gate happens to read.
+
+    The entry carries the same fields a validated result carries, so nothing downstream needs a second shape: the
+    sha, the canonical and content digests, and the stamps are what the frozen comparison reads. `stamp_scan` says
+    where the entry came from, so a reader of health.json can tell a scanned file from a validated one.
+    """
+    out = {}
+    try:
+        names = sorted(os.listdir(data_dir))
+    except OSError:
+        return out
+    for name in names:
+        if not name.endswith(".json") or name in results:
+            continue
+        try:
+            with open(os.path.join(data_dir, name), "rb") as fh:
+                raw = fh.read()
+            doc = json.loads(raw.decode("utf-8"))
+        except Exception:                      # noqa: BLE001 - a file the gate cannot read is not this check's job
+            continue
+        if not isinstance(doc, dict):
+            continue
+        stamps = stamp_values(doc)
+        if not stamps:
+            continue                           # no stamp: nothing here can freeze
+        out[name] = {"status": "ok", "errors": [], "warnings": [], "metrics": {},
+                     "records": 0, "complete": 0, "complete_ratio": 0.0,
+                     "bytes": len(raw),
+                     "sha256": hashlib.sha256(raw).hexdigest(),
+                     "canon": canonical_digest(doc),
+                     "content": content_digest(doc),
+                     "substantive": substantive_digest(doc),
+                     "stamp": next(iter(stamps.values())),
+                     "stamps": stamps,
+                     "stamp_scan": True}
+    return out
 
 def _block_has_data(block):
     """True when a per-match block carries anything a reader could see.
@@ -5175,7 +5280,12 @@ def main(argv=None):
     # Owner 2026-12-08 (parent): "Extend it to every served file that carries a stamp ... the rule each one gets:
     # bytes changed since the previous run in history.json while the stamp did not, that is a failure, and it
     # names the file and both stamps." This loop is that rule and it is deliberately not a list of file names: it
-    # runs over every result, so a served file that starts carrying a stamp is watched the day it appears.
+    # runs over every result, and `results` is widened just below with every published root file that carries a
+    # write stamp. Until 2026-12-09 the sentence here said "every result, so a served file that starts carrying a
+    # stamp is watched the day it appears" while `results` was the twenty files the gate reads and fifty-four
+    # published root files carried a stamp: the sentence described the intention, the code watched a fifth of it.
+    for name, extra in stamp_scan_results(a.dir, results).items():
+        results[name] = extra
     for name, res in results.items():
         before = prev_files.get(name) or {}
         if res["status"] == "absent" or not before.get("sha") or not res.get("sha256"):

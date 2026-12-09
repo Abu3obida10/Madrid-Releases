@@ -283,3 +283,103 @@ class ThroughTheGate(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class APublishedFileTheGateNeverReads(unittest.TestCase):
+    """Owner 2026-12-09 (parent): the frozen-stamp loop ran over `results`, and `results` is the twenty files the
+    gate reads, while fifty-four published root files carried a write stamp. Thirty-nine of them were never
+    compared. These are the two tests the parent asked for: a stamped file outside the reading list is watched, and
+    a finding that fires is still in the record after the run that found it is gone."""
+
+    def _extra(self, tmp, rows, stamp='2026-12-09T04:00:00Z'):
+        with open(os.path.join(tmp, 'extra_feed.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'schema': 'extra/1', 'updated_at': stamp, 'rows': rows}, fh, ensure_ascii=False)
+
+    def test_a_stamped_file_outside_the_reading_list_is_watched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'health'))
+            self._extra(tmp, [1])
+            _, first = gate(tmp)
+            self.assertIn('extra_feed.json', first['files'])       # in the scan, not in SPECS
+            self.assertNotIn('stamp_frozen', checks(first, 'extra_feed.json'))
+            self._extra(tmp, [1, 2])                               # content moved, stamp stood still
+            _, second = gate(tmp)
+            self.assertEqual(checks(second, 'extra_feed.json').get('stamp_frozen'), 1)
+            reason = [r for r in second['reasons'] if 'stamp_frozen' in r][0]
+            self.assertIn('extra_feed.json', reason)
+
+    def test_the_finding_survives_the_run_after_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'health'))
+            self._extra(tmp, [1])
+            gate(tmp)
+            self._extra(tmp, [1, 2])
+            gate(tmp)                                              # the run that finds it
+            _, third = gate(tmp)                                   # nothing moves after it
+            self.assertNotIn('stamp_frozen', checks(third, 'extra_feed.json'))
+            with open(os.path.join(tmp, 'health', 'history.json'), encoding='utf-8') as fh:
+                hist = json.load(fh)
+            found = [f for r in hist['runs'] for f in (r.get('findings') or [])
+                     if f.get('file') == 'extra_feed.json' and f.get('check') == 'stamp_frozen']
+            self.assertEqual(len(found), 1)                        # the record is the only place it survives
+            self.assertEqual(found[0]['count'], 1)
+
+
+class AReadClockIsNotAContentStamp(unittest.TestCase):
+    """Owner 2026-12-09 (parent): `match_live.json` keeps `updated_at` for the content and `last_read_utc` for the
+    read, on purpose (`live_from_lane.py:744`, and save_feed writes the body without the read fields). A commit that
+    moves only the read clock is the stamp doing its job. A guard that fails it is shouting at the honest case."""
+
+    def test_a_moved_read_clock_is_not_a_finding(self):
+        before = previous({'updated_at': 'S'})
+        before['substantive'] = 'data'
+        res = result('match_live.json', {'updated_at': 'S'}, canon='other')
+        res['substantive'] = 'data'                      # same data, only a read clock moved
+        self.assertEqual(V.stamp_frozen_findings(res, before), [])
+
+    def test_a_real_move_under_a_frozen_stamp_still_fires_with_read_fields_present(self):
+        before = previous({'updated_at': 'S'})
+        before['substantive'] = 'data-a'
+        res = result('match_live.json', {'updated_at': 'S'}, canon='other')
+        res['substantive'] = 'data-b'
+        self.assertEqual([f[0] for f in V.stamp_frozen_findings(res, before)], ['updated_at'])
+
+    def test_a_history_without_the_new_digest_still_uses_the_old_rule(self):
+        # the run that lands this change has no `substantive` in the record before it; the old comparison decides,
+        # and the next run has the witness
+        before = previous({'updated_at': 'S'})
+        res = result('match_live.json', {'updated_at': 'S'}, canon='other')
+        self.assertEqual([f[0] for f in V.stamp_frozen_findings(res, before)], ['updated_at'])
+
+    def test_the_read_fields_are_dropped_and_the_content_is_not(self):
+        a = V.substantive_digest({'updated_at': 'a', 'last_read_utc': 'r1', 'rows': [1]})
+        b = V.substantive_digest({'updated_at': 'b', 'last_read_utc': 'r2', 'rows': [1]})
+        c = V.substantive_digest({'updated_at': 'a', 'last_read_utc': 'r1', 'rows': [1, 2]})
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, c)
+
+    def test_through_the_gate_a_read_clock_move_is_silent_and_a_content_move_is_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'health'))
+
+            def write(rows, read):
+                with open(os.path.join(tmp, 'extra_feed.json'), 'w', encoding='utf-8') as fh:
+                    json.dump({'updated_at': '2026-12-09T04:00:00Z', 'last_read_utc': read,
+                               'rows': rows}, fh, ensure_ascii=False)
+
+            write([1], '2026-12-09T04:00:00Z')
+            gate(tmp)
+            write([1], '2026-12-09T04:05:00Z')                 # only the read clock moved
+            _, second = gate(tmp)
+            self.assertNotIn('stamp_frozen', checks(second, 'extra_feed.json'))
+            write([1, 2], '2026-12-09T04:05:00Z')              # the content moved under a standing stamp
+            _, third = gate(tmp)
+            self.assertEqual(checks(third, 'extra_feed.json').get('stamp_frozen'), 1)
+
+    def test_a_read_clock_nested_in_the_rows_is_dropped_too(self):
+        # match_live.json keeps one read time per row; a top-level-only strip would have failed every honest write
+        a = V.substantive_digest({'updated_at': 'a', 'rows': [{'read_at_utc': 'r1', 'score': {'as_of': 't1', 'h': 1}}]})
+        b = V.substantive_digest({'updated_at': 'a', 'rows': [{'read_at_utc': 'r2', 'score': {'as_of': 't2', 'h': 1}}]})
+        c = V.substantive_digest({'updated_at': 'a', 'rows': [{'read_at_utc': 'r1', 'score': {'as_of': 't1', 'h': 2}}]})
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, c)

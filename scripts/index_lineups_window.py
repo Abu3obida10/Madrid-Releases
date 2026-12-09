@@ -26,7 +26,10 @@ beats a placeholder, and a row that points at a file is never traded for a row t
 prints `index rows | upgraded | downgraded | dropped`, so a row that goes down a rank or loses a file is a number
 on the line instead of a silence.
 
-Usage: index_lineups_window.py [--window 3] [--write] [--today YYYY-MM-DD]
+Usage: index_lineups_window.py [--window 3] [--full] [--write] [--today YYYY-MM-DD]
+
+--full walks every day from today to the last day the centre carries, instead of the window. A scheduled fire
+rebuilds today and tomorrow only, so a row whose slot moved further out was never revisited (owner 2026-12-09).
 """
 import datetime as dt
 import json
@@ -192,13 +195,21 @@ def upgrade_from_tree(entries, on_disk, now):
 
 def main(argv):
     write = '--write' in argv
+    full = '--full' in argv
     days = 3
     if '--window' in argv:
         days = int(argv[argv.index('--window') + 1])
     today = (dt.date.fromisoformat(argv[argv.index('--today') + 1]) if '--today' in argv else cairo_today())
-    window = [(today + dt.timedelta(days=i)).isoformat() for i in range(days)]
 
     feed = json.load(open(CENTER, encoding='utf-8'))
+    if full:
+        # Owner 2026-12-09 (parent): the scheduled fire rebuilds today and tomorrow, so a row whose slot moved to a
+        # date further out was never revisited. Every day from today to the last day the centre carries, and no
+        # day behind today: a finished fixture needs no index row and adding one would be coverage it does not have.
+        window = sorted({(m.get('match_key') or '')[:10] for m in feed.get('matches') or []
+                         if (m.get('match_key') or '')[:10] >= today.isoformat()})
+    else:
+        window = [(today + dt.timedelta(days=i)).isoformat() for i in range(days)]
     index = json.load(open(INDEX, encoding='utf-8'))
     entries = index['matches']
     orig = json.dumps(index, sort_keys=True)  # the content as it was read, to tell a real change from a rerun
@@ -241,6 +252,48 @@ def main(argv):
         followed += 1
     if followed:
         print('index entries followed a moved centre key: %d' % followed)
+
+    # Owner 2026-12-09 (parent): a row whose ids the centre carries under a different slot is the same fixture at a
+    # different time, not a stale key. Measured on the file published at 2026-12-09T03:44Z: 17 rows served a lineup
+    # under a slot the centre does not have - 12 three hours later, 4 three hours earlier, and one on a date the
+    # centre had moved - and the app joins on the key, so those sheets were in the index and never on the screen.
+    # The ids are the fixture; the slot is not. Two slots for one pair is ambiguous and is left alone, counted.
+    by_ids = {}
+    for m in feed.get('matches') or []:
+        k = m.get('match_key') or ''
+        ids = tuple(p for p in k.split('|') if p.startswith('ys:'))
+        if len(ids) == 2:
+            by_ids.setdefault(ids, []).append(k)
+    rekeyed = ambiguous = 0
+    for old in list(entries):
+        if old in centre_keys:
+            continue
+        ids = tuple(p for p in old.split('|') if p.startswith('ys:'))
+        if len(ids) != 2:
+            continue
+        targets = [k for k in by_ids.get(ids, []) if k != old]
+        if len(targets) != 1:
+            if len(targets) > 1:
+                ambiguous += 1
+            continue
+        new = targets[0]
+        if new in entries:
+            before = rank(entries[new])
+            kept, up, lost = merge_kept(entries[new], entries[old], old)
+            entries[new] = kept
+            upgraded += up
+            if rank(kept) < before:
+                downgraded += 1
+            if lost:
+                dropped += 1
+            del entries[old]
+        else:
+            entries[new] = entries.pop(old)
+        rekeyed += 1
+    if rekeyed:
+        print('index entries followed the centre to the slot it carries: %d' % rekeyed)
+    if ambiguous:
+        print('index entries left alone, the centre carries those ids on more than one slot: %d' % ambiguous)
 
     added = {'predicted': 0, 'not_covered': 0}
     on_disk = tree_files(ROOT)

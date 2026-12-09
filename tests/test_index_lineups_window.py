@@ -286,3 +286,81 @@ class UpgradeFromTree(unittest.TestCase):
                        'home': side, 'away': side}, open(os.path.join(root, 'lineups', fn), 'w'))
         got = W.tree_files(root)
         self.assertEqual(got['k']['file'], 'lineups/2026_12_07_18_15_ys_1_ys_2.json')
+
+
+class TheSlotTheCentreCarries(unittest.TestCase):
+    """A row whose ids the centre carries under another slot is the same fixture at a different time.
+
+    Owner 2026-12-09 (parent): measured on the file published at 2026-12-09T03:44Z, 17 rows served a lineup under a
+    slot the centre does not have - 12 three hours later, 4 three hours earlier, one on a date the centre had moved.
+    The app joins on the key, so those sheets were in the index and never on the screen. The ids are the fixture.
+    """
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.d, 'scripts'))
+        self.script = os.path.join(self.d, 'scripts', 'index_lineups_window.py')
+        with open(SCRIPT, encoding='utf-8') as src, open(self.script, 'w', encoding='utf-8') as dst:
+            dst.write(src.read())
+        json.dump({'matches': [
+            {'match_key': '2026-12-07|17:00|ys:1|ys:2'},
+            {'match_key': '2026-12-07|19:00|ys:3|ys:4'},
+            {'match_key': '2026-12-20|19:00|ys:5|ys:6'},
+        ]}, open(os.path.join(self.d, 'match_center.json'), 'w'))
+        json.dump({'fixtures': []}, open(os.path.join(self.d, 'expected_lineups.json'), 'w'))
+
+    def _index(self, entries):
+        json.dump({'schema': 1, 'counts': {'matches': len(entries)}, 'matches': entries},
+                  open(os.path.join(self.d, 'lineups_index.json'), 'w'))
+
+    def _after(self, *args):
+        r = run(self.script, *(args + ('--today', '2026-12-07', '--write')))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.load(open(os.path.join(self.d, 'lineups_index.json')))['matches'], r.stdout
+
+    def test_an_entry_follows_the_centre_to_the_slot_it_carries(self):
+        self._index({'2026-12-07|20:00|ys:3|ys:4': {'file': 'lineups/x.json', 'lineup_type': 'standard'}})
+        idx, out = self._after('--window', '1')
+        self.assertNotIn('2026-12-07|20:00|ys:3|ys:4', idx)
+        self.assertEqual(idx['2026-12-07|19:00|ys:3|ys:4']['file'], 'lineups/x.json')
+        self.assertIn('followed the centre to the slot it carries: 1', out)
+
+    def test_two_slots_for_one_pair_are_left_alone_and_counted(self):
+        json.dump({'matches': [{'match_key': '2026-12-20|19:00|ys:5|ys:6'},
+                               {'match_key': '2026-12-21|19:00|ys:5|ys:6'}]},
+                  open(os.path.join(self.d, 'match_center.json'), 'w'))
+        self._index({'2026-12-20|16:00|ys:5|ys:6': {'file': 'lineups/y.json', 'lineup_type': 'standard'}})
+        idx, out = self._after('--window', '1')
+        self.assertIn('2026-12-20|16:00|ys:5|ys:6', idx)
+        self.assertNotIn('2026-12-20|19:00|ys:5|ys:6', idx)
+        self.assertNotIn('2026-12-21|19:00|ys:5|ys:6', idx)
+        self.assertIn('more than one slot: 1', out)
+
+    def test_an_entry_the_centre_does_not_carry_is_left_where_it_is(self):
+        self._index({'2026-12-07|20:00|ys:9|ys:10': {'file': 'lineups/z.json', 'lineup_type': 'standard'}})
+        idx, _ = self._after('--window', '1')
+        self.assertIn('2026-12-07|20:00|ys:9|ys:10', idx)
+
+    def test_full_reaches_a_day_outside_the_window(self):
+        self._index({})
+        idx, _ = self._after('--full')
+        self.assertEqual(idx['2026-12-20|19:00|ys:5|ys:6']['lineup_type'], 'not_covered')
+
+    def test_full_does_not_add_a_day_behind_today(self):
+        json.dump({'matches': [{'match_key': '2026-12-06|19:00|ys:7|ys:8'},
+                               {'match_key': '2026-12-20|19:00|ys:5|ys:6'}]},
+                  open(os.path.join(self.d, 'match_center.json'), 'w'))
+        self._index({})
+        idx, _ = self._after('--full')
+        self.assertNotIn('2026-12-06|19:00|ys:7|ys:8', idx)
+        self.assertIn('2026-12-20|19:00|ys:5|ys:6', idx)
+
+    def test_a_stale_slot_merges_into_the_row_the_centre_carries(self):
+        # the file published at 03:44Z carried both slots for 12 fixtures: the stale one, and the row the centre
+        # carries. Moving the stale row into an existing row must delete the stale key, not leave the pair.
+        self._index({'2026-12-07|20:00|ys:3|ys:4': {'file': 'lineups/old.json', 'lineup_type': 'standard'},
+                     '2026-12-07|19:00|ys:3|ys:4': {'file': None, 'lineup_type': 'not_covered'}})
+        idx, _ = self._after('--window', '1')
+        self.assertNotIn('2026-12-07|20:00|ys:3|ys:4', idx)
+        self.assertEqual(idx['2026-12-07|19:00|ys:3|ys:4']['file'], 'lineups/old.json')
+        self.assertEqual(idx['2026-12-07|19:00|ys:3|ys:4']['lineup_type'], 'standard')

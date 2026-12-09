@@ -39,6 +39,13 @@ on:
         description: 'Most fixtures one run may read (scheduled runs use 40)'
         required: false
         default: '40'
+      full:
+        # Owner 2026-12-09 (parent): the scheduled fire rebuilds today and tomorrow, and the index rows for fixtures
+        # further out kept a slot the centre had already corrected - 17 of them on 2026-12-09, which is 17 fixtures
+        # whose sheet was in the index and never on the screen. A full run walks every day the centre carries.
+        description: 'Rebuild the whole lineup index from the centre, not just today and tomorrow (true/false)'
+        required: false
+        default: 'false'
   # Owner 2026-12-07: this file landed at 13:00Z with a */15 cron and by 13:34Z GitHub had created zero runs for
   # it, while every other scheduled lane in the repo kept firing. A schedule is not a schedule until it has run,
   # and the credential we hold cannot dispatch it (403, no Actions write). A push is a lever we do hold, so a push
@@ -95,6 +102,12 @@ jobs:
           echo "lineups gate: window ${HOURS}h cap ${MAX} fixtures"
           python3 scripts/lineups_near_kickoff.py --hours "$HOURS" --max "$MAX" \
             --keys /tmp/near.txt --github-output "$GITHUB_OUTPUT"
+          # Owner 2026-12-09 (parent): a full rebuild is not a cost question - it re-reads nothing and answers the
+          # whole centre - so the near-kickoff gate does not decide it. The gate still prints its line above.
+          if [ "${{ github.event.inputs.full || 'false' }}" = "true" ]; then
+            echo "full rebuild requested: the window gate does not decide this run"
+            echo "count=1" >> "$GITHUB_OUTPUT"
+          fi
       - name: Cache period
         id: cache_period
         run: echo "hour=$(date -u +%Y%m%d%H)" >> "$GITHUB_OUTPUT"
@@ -131,6 +144,9 @@ jobs:
           MATCH_PAGE_LOG_IDS: '40'
         run: |
           set -euo pipefail
+          # Owner 2026-12-09 (parent): one place decides whether the index is rebuilt for the window or for every day
+          # the centre carries, so the main build and the retry base can never disagree about it.
+          if [ "${{ github.event.inputs.full || 'false' }}" = "true" ]; then IDX="--full"; else IDX="--window 2"; fi
           git config user.name "madrid-lineups-bot"
           git config user.email "madrid-lineups-bot@users.noreply.github.com"
           # Owner 2026-12-07 (parent): the first attempt used to build on the checkout from job start, which can be
@@ -171,7 +187,7 @@ jobs:
           else
             git checkout -q -- expected_lineups.json
           fi
-          python3 scripts/index_lineups_window.py --write --window 2
+          python3 scripts/index_lineups_window.py --write $IDX
 
           # Owner 2026-12-09 (parent): the index stops reading a fixture the moment it leaves the build window,
           # so a sheet that lands after the whistle is never seen and a predicted XI is never promoted to the
@@ -201,7 +217,7 @@ jobs:
               [ -f /tmp/expected_ok.json ] && cp /tmp/expected_ok.json expected_lineups.json
               # nothing generated is copied back: the index and the shards are rebuilt on this base, so the
               # publisher's entries, its aggregate fields and its checked_at values survive this lane's push
-              python3 scripts/index_lineups_window.py --write --window 2
+              python3 scripts/index_lineups_window.py --write $IDX
 
               # the same look on the retry base, so an entry this run wrote is not lost to a reset
               python3 scripts/lineup_post_whistle.py --write --lookback-hours 48

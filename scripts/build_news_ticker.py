@@ -102,6 +102,10 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
             # measured 2026-12-09 16:54Z, one GET on t.me/s/AlNassr: 13 posts on the preview, 5 inside 24h, 10
             # with real text, 11 of 13 headlines Arabic, newest 15:59Z. Twenty candidate names were tried; this
             # is the only one that carried posts at all.
+            # 2026-12-09 19:01Z, the same page again with the build's own filters: 11 headlines, 11 of them new
+            # after dedupe (0 duplicates), but only 9 pass the short-title and clip filters and most of those 9
+            # are club promotion ("السابعة مساء الغد.. نلتقي") rather than news. A desk is worth what it adds,
+            # not what it posts: read this number again before treating the channel as coverage.
             'AlNassr']
 
 # Owner 2026-12-09 (parent): a channel that cannot yield a post is not a channel that was read, and sitting in the

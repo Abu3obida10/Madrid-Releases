@@ -3763,10 +3763,16 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # `stale` is the first; the second is an ordinary quiet desk, and saying "the desk stopped" about it
             # is the screen claiming something the wire never said. With too little history to measure the
             # rhythm, the honest state is that we do not know - never `stale`.
+            # The threshold never falls below the display window: a line whose age is still inside the window
+            # is on the screen, and calling that desk stopped would be the file contradicting what it shows.
+            # The floor is `display_minutes()` itself rather than a second 120 written here, so the two can
+            # never drift apart; above the floor a desk is stale only when its silence is out of scale with its
+            # own rhythm, because a fast desk quiet for a few posts is news and a slow desk quiet for the same
+            # minutes is not.
             _cadence = source_cadence_minutes(row)
             if _cadence is None or _wire_age is None:
                 _state = 'cadence_unknown'
-            elif _wire_age > _cadence * CADENCE_MARGIN:
+            elif _wire_age > max(_cadence * CADENCE_MARGIN, display_minutes()):
                 _state = 'stale'
             else:
                 _state = 'quiet_on_display'

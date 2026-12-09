@@ -1631,6 +1631,24 @@ class AQuietDeskIsNotAStoppedDesk(unittest.TestCase):
         self.assertEqual([r['name'] for r in block['stale']], ['aljazeera_sport'])
         self.assertEqual([r['name'] for r in block['quiet_on_display']], [])
 
+    def test_a_line_inside_the_display_window_is_never_stale(self):
+        # measured 2026-12-09 on filgoal: it posts every 8 minutes and its newest line was 43 minutes old, so
+        # 3x its rhythm is 24 minutes - inside the window the screen shows. A line that is on the screen cannot
+        # also be reported as a desk that stopped.
+        block = self.health('filgoal', self.desk(8, 43, rows=8))
+        self.assertEqual([r['name'] for r in block['stale']], [])
+        self.assertEqual([r['name'] for r in block['quiet_on_display']], ['filgoal'])
+        block = self.health('filgoal', self.desk(5, B.display_minutes() - 5, rows=8))
+        self.assertEqual([r['name'] for r in block['stale']], [])
+
+    def test_the_floor_is_the_display_window_itself(self):
+        # one number, not two: the threshold a slow desk has to pass is the window the screen shows.
+        self.assertEqual(B.display_minutes(), B.DISPLAY_MINUTES)
+        block = self.health('almountakhab', self.desk(B.display_minutes(), B.display_minutes() + 1, rows=6))
+        self.assertEqual([r['name'] for r in block['quiet_on_display']], ['almountakhab'])
+        block = self.health('almountakhab', self.desk(1, B.display_minutes() + 30, rows=6))
+        self.assertEqual([r['name'] for r in block['stale']], ['almountakhab'])
+
     def test_no_measurable_rhythm_is_cadence_unknown_not_stale(self):
         block = self.health('shorouknews', self.desk(60, 400, rows=2))
         self.assertEqual([r['name'] for r in block['stale']], [])

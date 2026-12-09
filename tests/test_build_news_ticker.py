@@ -587,7 +587,34 @@ class HealthOneVerdict(unittest.TestCase):
         h = self.block({}, {})
         for gone in ('feeds_ok', 'feeds_failed', 'channels_read', 'channels_total', 'feeds_read', 'feeds_total'):
             self.assertNotIn(gone, h)
-        self.assertEqual(h['channels'], {'read': 0, 'total': len(B.CHANNELS)})
+        # Owner 2026-12-09 (parent): `read` counted a page that answered, so it now carries the yielded number
+        # and the two questions are named apart.
+        ch = h['channels']
+        self.assertEqual((ch['declared'], ch['total'], ch['fetched'], ch['yielded'], ch['read'], ch['empty']),
+                         (len(B.CHANNELS), len(B.CHANNELS), 0, 0, 0, []))
+
+    def test_a_channel_page_that_carried_no_post_is_not_a_read(self):
+        # Measured 2026-12-09 01:48 EET on the served file: 26 pages answered, 3 carried nothing, and the block
+        # said read 26/26 with ok true. A page that answers and carries nothing is not a read.
+        h = self.block({'quiet': {'ok': True, 'posts': 0}, 'live': {'ok': True, 'posts': 20}}, self.feeds())
+        ch = h['channels']
+        self.assertEqual((ch['fetched'], ch['yielded'], ch['read']), (2, 1, 1))
+        self.assertEqual(ch['empty'], ['quiet'])
+        self.assertFalse(h['ok'])
+        self.assertEqual([r['state'] for r in h['failed'] if r['name'] == 'quiet'], ['empty'])
+
+    def test_a_declared_channel_that_yielded_keeps_the_gate_green(self):
+        h = self.block({'a': {'ok': True, 'posts': 20}, 'b': {'ok': True, 'posts': 3}}, self.feeds())
+        ch = h['channels']
+        self.assertEqual((ch['declared'], ch['fetched'], ch['yielded'], ch['empty']),
+                         (len(B.CHANNELS), 2, 2, []))
+        self.assertTrue(h['ok'])
+
+    def test_every_removed_channel_is_recorded_with_a_date_and_a_reason(self):
+        self.assertTrue(B.CHANNELS_REMOVED)
+        for row in B.CHANNELS_REMOVED:
+            self.assertTrue(row['name'] and row['decided'] and row['reason'])
+            self.assertNotIn(row['name'], B.CHANNELS)
 
     def test_the_note_does_not_claim_the_file_holds_a_day(self):
         self.assertIn('max_age_minutes', B.NOTE)

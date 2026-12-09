@@ -82,12 +82,29 @@ BYLINES = load_bylines()
 # its source. A channel that posts a goal clip at 21:03 and a transfer line at 21:07 keeps the transfer line.
 # The video test is per post, from the markup the preview page already carries (post_has_video), and the
 # title patterns in clip_reason are the second line for the desks that carry no embed at all.
-CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'matches_today2317260', 'infosat44',
+CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
             'AlwanSports', 'sport_news_6', 'Offsideahdaff',
             'RealMadRIdArabic18', 'RealMadridWorldHD', 'RealMadridNewsHD', 'ReallMadridNews',
             'Madrid50k', 'Akhbar_Alkora', 'mercato077', 'Milan_Arabic', 'Arsenal_Arabic_Channel',
-            'Ahly_News72', 'PSG_Arabic_3', 'GOOL53', 'Satellite2024', 'ZTT9I', 'd_s29',
-            'alnaassrr', 'ml3bcom1', 'MTVLauncher']
+            'Ahly_News72', 'PSG_Arabic_3', 'GOOL53', 'ZTT9I', 'd_s29',
+            'ml3bcom1', 'MTVLauncher']
+
+# Owner 2026-12-09 (parent): a channel that cannot yield a post is not a channel that was read, and sitting in the
+# list it propped up a 26/26 that was never true - the counter asked "did the page answer", never "did it carry
+# anything". Measured 2026-12-09 01:50 EET, one GET per name:
+#   matches_today2317260  t.me/<name> answers the contact page with no subscriber count: the username is gone.
+#   Satellite2024         12,088 subscribers, and t.me/s/<name> answers 302: preview off, the public page is empty.
+#   alnaassrr             28,283 subscribers, same 302: preview off.
+# None of the three can put a line on the strip, so none of them is declared any more. The name, the date and the
+# reason stay here so the removal is a record instead of a quiet deletion.
+CHANNELS_REMOVED = [
+    {'name': 'matches_today2317260', 'decided': '2026-12-09',
+     'reason': 'username gone: t.me/matches_today2317260 answers the contact page with no subscriber count'},
+    {'name': 'Satellite2024', 'decided': '2026-12-09',
+     'reason': 'preview off: t.me/s/Satellite2024 answers 302, so the public page carries no post'},
+    {'name': 'alnaassrr', 'decided': '2026-12-09',
+     'reason': 'preview off: t.me/s/alnaassrr answers 302, so the public page carries no post'},
+]
 UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
 RSS_UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per feed)'
 
@@ -2430,6 +2447,14 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         if not row.get('ok'):
             failed_rows.append({'name': name, 'kind': 'channel', 'state': 'fetch',
                                 'error': row.get('error')})
+            continue
+        # Owner 2026-12-09 (parent): a channel whose page came back with no post is not a success. It is named
+        # here with its own state, so `failed` is not empty while a declared channel puts nothing on the strip,
+        # and `ok` cannot be true on a page that answered and carried nothing.
+        # A row that does not carry the count at all is not evidence of zero, so only an explicit 0 is empty.
+        if row.get('posts') == 0:
+            failed_rows.append({'name': name, 'kind': 'channel', 'state': 'empty',
+                                'error': 'the page answered and carried no post: preview off, or the channel is gone'})
 
     def _row(name, row, state):
         return {'name': name, 'kind': 'feed', 'state': state,
@@ -2506,7 +2531,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             _r['stale_after_hours'] = EMPTY_TO_STALE_HOURS
         known_rows.append(_r)
 
-    channels_failed = [r['name'] for r in failed_rows if r['kind'] == 'channel']
+    channels_failed = [r['name'] for r in failed_rows if r['kind'] == 'channel' and r['state'] != 'empty']
+    channels_empty = [r['name'] for r in failed_rows if r['kind'] == 'channel' and r['state'] == 'empty']
     feeds_failed = [r['name'] for r in failed_rows if r['kind'] == 'feed']
     throttled_feeds = sorted(n for n, v in feed_health.items() if v.get('throttled'))
     # Owner 2026-12-08 (parent): a redirect loop is named in BOTH `redirected` (why the desk is dark) and
@@ -2537,7 +2563,17 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             'refused_known': refused_rows,
             'stale': stale_rows,
             'redirected': redirect_rows,
-            'channels': {'read': len(per) - len(channels_failed), 'total': len(CHANNELS)},
+            # Owner 2026-12-09 (parent): `read` counted the pages that answered, so three channels with zero
+            # posts sat inside a 26/26 while ok said true. The two questions are two fields now: `fetched` is the
+            # page that came back, `yielded` is the page that carried a post, and the zero is named in `empty`
+            # instead of being counted as a read. `read` keeps its name for the screens that already read it and
+            # now carries the yielded number, so an empty channel cannot be counted as read again.
+            'channels': {'declared': len(CHANNELS), 'total': len(CHANNELS),
+                         'fetched': len(per),
+                         'yielded': len(per) - len(channels_failed) - len(channels_empty),
+                         'read': len(per) - len(channels_failed) - len(channels_empty),
+                         'empty': channels_empty, 'failed': channels_failed,
+                         'removed': CHANNELS_REMOVED},
             # the denominator follows FEEDS, so it states how many of those can publish at all: 14 total with
             # 11 publishing and 3 off by design is a different sentence from a clean 14/14.
             # Owner 2026-12-08 (parent): `failed` and `stale` are two different faults and the counters now
@@ -2604,7 +2640,10 @@ def main(argv):
         for row in parsed:
             if len(row) > 3 and row[2]:
                 video_cache[row[2]] = bool(row[3])
-        per[name] = {'ok': True, 'posts': len(parsed), 'name_ar': channel_title(html),
+        # Owner 2026-12-09 (parent): the page answering and the page carrying a post are two different facts.
+        # `yielded` is the second one, and it is the one the health block counts.
+        per[name] = {'ok': True, 'posts': len(parsed), 'yielded': bool(parsed),
+                     'name_ar': channel_title(html),
                      'newest': parsed[0][0] if parsed else None}
     feeds, feed_health = [], {}
     for src in FEEDS:
@@ -2721,7 +2760,9 @@ def main(argv):
     throttled_feeds = sorted(n for n, v in feed_health.items() if v.get('throttled'))
     sources = [{'name': n, 'name_ar': v.get('name_ar') or n, 'url': 'https://t.me/s/%s' % n,
                 'kind': 'telegram',
-                'ok': bool(v.get('ok')), 'items': v.get('items_kept'), 'newest': v.get('newest'),
+                # the row's verdict is the same one the counter states: a page that carried no post is not ok
+                'ok': bool(v.get('ok')) and v.get('posts') != 0,
+                'posts': v.get('posts'), 'items': v.get('items_kept'), 'newest': v.get('newest'),
                 'error': v.get('error')}
                for n, v in sorted(per.items())]
     sources += []  # feeds ride in their own list: the served 'sources' array stays one row per channel
@@ -2744,7 +2785,10 @@ def main(argv):
            'clips_dropped': clips, 'videos_dropped': videos, 'stats': stats,
            'carried': [{'id': it['id'], 'source': it.get('source'), 'published_at': it['published_at']}
                        for it in items if it.get('carried_at')],
-           'counts': {'channels_read': sum(1 for v in per.values() if v.get('ok')),
+           'counts': {'channels_read': sum(1 for v in per.values() if v.get('ok') and v.get('posts') != 0),
+                      'channels_fetched': len(per),
+                      'channels_empty': sorted(n for n, v in per.items() if v.get('ok') and v.get('posts') == 0),
+                      'posts_read': sum((v.get('posts') or 0) for v in per.values()),
                       'channels_failed': sorted(n for n, v in per.items() if not v.get('ok')),
                       'feeds_read': sum(1 for v in feed_health.values()
                                         if v.get('ok') and not v.get('redirect')),

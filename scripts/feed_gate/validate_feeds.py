@@ -654,7 +654,7 @@ REPORTING_CHECKS = frozenset({
     "photo_url_invalid", "photo_placeholder", "placeholder", "played_arithmetic", "points_arithmetic",
     "rank_sequence",
     "referee_missing", "round_missing", "satellite_norad", "satellite_position",
-    "satellite_position_deg", "satellite_position_drift", "score_unlabelled", "score_source_url_wrong",
+    "satellite_position_deg", "satellite_position_drift", "score_unlabelled",
     "scorer_name", "scorer_name_ar_missing", "scorer_name_unknown", "scorer_photo_missing",
     "scorer_rank_sequence", "scorer_side", "scorer_type", "scorer_value",
     "scorers_awaiting_parse", "scorers_empty", "scorers_not_list", "scorers_state",
@@ -2688,14 +2688,22 @@ SOURCE_HOST = {"filgoal": "filgoal.com", "365scores": "365scores.com", "ysscores
 
 
 def check_score_provenance(res, rows, ctx):
-    """Every page a row records has to be the site its label names.
+    """The site that confirmed a value has to be the site its confirming page is on.
 
     Owner 2026-12-07: 75 finished rows labelled one site and carried a verified_url on another, and that mismatch is what
     let a 365scores page order be recorded as a filgoal fact - the two reversed Confederation Cup rows. The repair is not
     a count: each row now says which site its value came from (score.source) and, when a second page was read to confirm
     it, which site that was (score.verified_source). A row passes when the host of verified_url is the site named by
-    verified_source, and the host of source_url is the site named by source. Anything else is a provenance hole, whether
-    or not the value happens to be right."""
+    verified_source. Anything else is a provenance hole, whether or not the value happens to be right.
+
+    Owner 2026-12-09 (parent 15:20): the `source_url` / `source_url_source` half is gone, not repaired. That field is
+    not a statement from the source: scripts/score_provenance.py:63-66 builds it as `site = site_of(url)` and returns
+    `'source_url_source': site`, so it is the same reading taken twice, and comparing it to the host of `source_url`
+    is a comparison that cannot fail. A check that cannot fail is not a check; it is a confirmation wearing a check's
+    clothes, and it read as a defect count for two hours. The honest form of that question - who says this page is on
+    that site - needs the site to come from the source rather than be computed in the same pass. `lane` is not a
+    substitute either: it says who read the page, not which site the page is on. Do not add this half back until
+    `source_url_source` is written by the reader and not derived from the url beside it."""
     import urllib.parse
 
     def site(url):
@@ -2717,7 +2725,7 @@ def check_score_provenance(res, rows, ctx):
     for key, m in rows:
         sc = m.get("score") or {}
         src = (sc.get("source") or "").strip().lower()
-        vu, su = sc.get("verified_url") or "", m.get("source_url") or ""
+        vu = sc.get("verified_url") or ""
         if not src:
             continue
         if vu:
@@ -2727,17 +2735,11 @@ def check_score_provenance(res, rows, ctx):
                 wrong.append("%s says verified_source %s, points at %s" % (key, vs, host))
             elif not vs and host:
                 unlabelled.append("%s says %s, verified_url is %s and no verified_source says so" % (key, src, host))
-        if su:
-            ss = (sc.get("source_url_source") or "").strip().lower() or named_in(src)
-            host = site(su)
-            if ss and host and ss != host:
-                wrong.append("%s says source_url_source %s, source_url is %s" % (key, ss, host))
-            elif not ss and host:
-                unlabelled.append("%s says %s, source_url is %s and no source_url_source says so" % (key, src, host))
-    # Owner 2026-12-09 (parent): "اسم واحد يجمع اتنين هو اللي خلّى «٣١ مشكلة» تطلع «٠ مشكلة»". Two findings, two
-    # names. `unlabelled` is a row that names no site at all - a data boundary, not a wrong value. `wrong` is a row
-    # that names one site and points at another - the provenance hole this check exists for. One name over both
-    # numbers made the second read as 31 cases when it had none.
+        # Owner 2026-12-09 (parent 15:20): the source_url half lived here. It is deleted, not fixed - see the
+        # docstring: source_url_source is derived from the host of source_url, so the comparison was a circle.
+    # Owner 2026-12-09 (parent): "اسم واحد يجمع اتنين هو اللي خلّى «٣١ مشكلة» تطلع «٠ مشكلة»". `unlabelled` is a row
+    # that names no site at all - a data boundary, not a wrong value. `wrong` is a row that names one site and points
+    # at another - the provenance hole this check exists for.
     add_error(res, "score_unlabelled", len(unlabelled),
               "a row names no site for its value while its page belongs to one: the label is 'unstated' or generic, "
               "so a reader cannot tell which site the number came from", unlabelled)

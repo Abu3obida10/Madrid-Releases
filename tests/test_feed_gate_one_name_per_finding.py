@@ -23,7 +23,7 @@ def checks_of(res):
 
 
 def empty_res():
-    return {'errors': [], 'warnings': [], 'fields': {}, 'status': 'ok'}
+    return {'errors': [], 'warnings': [], 'fields': {}, 'status': 'ok', 'metrics': {}, 'sets': {}}
 
 
 class PhotosAreTwoFindings(unittest.TestCase):
@@ -48,10 +48,10 @@ class ScoreProvenanceIsTwoFindings(unittest.TestCase):
     def _row(self, **score):
         return {'score': dict(score), 'source_url': 'https://www.ysscores.com/match/1'}
 
-    def test_a_row_that_names_no_site_is_unlabelled(self):
-        res = empty_res()
-        V.check_score_provenance(res, [('k', self._row(source='live-lane/unstated'))], {})
-        self.assertEqual(checks_of(res), {'score_unlabelled': 1})
+    # Owner 2026-12-09 (parent 15:20): the source_url / source_url_source half of check_score_provenance is gone.
+    # source_url_source is derived from the host of source_url (scripts/score_provenance.py:63-66), so the two can
+    # never disagree and the comparison could never fail. The tests for it went with it: they tested a behaviour
+    # that no longer exists, and a row carrying a page now says nothing about provenance either way.
 
     def test_a_row_that_names_one_site_and_points_at_another_is_wrong(self):
         res = empty_res()
@@ -59,6 +59,11 @@ class ScoreProvenanceIsTwoFindings(unittest.TestCase):
                          'verified_source': 'filgoal'}}
         V.check_score_provenance(res, [('k', row)], {})
         self.assertEqual(checks_of(res), {'score_source_url_wrong': 1})
+
+    def test_a_row_carrying_a_page_and_no_label_is_not_a_finding(self):
+        res = empty_res()
+        V.check_score_provenance(res, [('k', self._row(source='365scores', source_url_source='filgoal'))], {})
+        self.assertEqual(checks_of(res), {})
 
     def test_the_old_name_is_gone(self):
         res = empty_res()

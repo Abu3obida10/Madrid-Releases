@@ -29,7 +29,10 @@ CARD_XY = (500, 340)          # the first match card, when no label can be found
 SETTLE_MIN_S = 7.0            # never shoot a screen younger than this
 SETTLE_MAX_S = 15.0
 
-HOME_MARKERS = ("ريال مدريد", "الأهلي", "مواقيت", "الأربعاء", "الأحد")
+HOME_MARKERS = ("عاجل", "كل التطبيقات")
+# The match detail screen carries the team names too, so a team name cannot mean
+# home: the first version of this sat on the detail screen for every later shot.
+NOT_HOME = ("رجوع", "تفاصيل المباراة")
 DRAWER_LABELS = {"المفضلة", "IPTV", "المصحف", "حصن المسلم", "كل المباريات",
                  "الابتهالات", "تلاوات المشايخ", "إذاعة القرآن", "تحديث البرنامج"}
 
@@ -127,7 +130,10 @@ def texts(nodes, limit=40):
 
 
 def at_home(nodes):
-    joined = " ".join(n["text"] for n in nodes)
+    seen = [n["text"] for n in nodes]
+    joined = " ".join(seen)
+    if any(m in joined for m in NOT_HOME):
+        return False
     return any(m in joined for m in HOME_MARKERS)
 
 

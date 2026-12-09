@@ -188,6 +188,13 @@ SPECS = {
         # confirms. Same age rule as the rest: live now stops a publish, history is reported.
         "disputed_score_path": "confidence.score",
         "disputed_score_values": ("disputed",),
+        # Owner 2026-12-09 (parent 16:01): `stale` is the one flag that could say "this row may be wrong", and on the
+        # served file it reads false on every row whose status text says the match was stopped and on every row whose
+        # own confidence says the score is disputed. Measured at 11:50:32Z: 10 such rows, all stale:false, 1 row
+        # stale:true in the whole file. The worker computes stale only for LIVE rows
+        # (worker/madrid-live.deployed: `stale:(now-(m.lastSeenAt||0))>180e3 && status==='LIVE'`), so a frozen row
+        # cannot ever be stale. That code is the publisher's to change; this check measures the claim.
+        "stale_field": "stale",
         "clock_field": "minute",
         "max_age_min": 120,     # a mirror: the repo copy runs up to an hour behind the worker
         # Exempt from stamp_ahead (parent 2026-12-07): generated_utc is deliberately the lane's own generation
@@ -616,6 +623,7 @@ REPORTING_CHECKS = frozenset({
     # Same owner decision, for the score: severity per row comes from the row's age (see check_live_score_vs_centre).
     "live_score_not_centre_score", "live_score_not_compared", "live_score_centre_unverified",
     "disputed_score_published",
+    "stale_flag_lies",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
@@ -3089,6 +3097,54 @@ def check_disputed_score_published(res, rows, spec, ctx=None):
                   older[:50], blocking=False)
 
 
+def check_stale_flag_honesty(res, rows, spec, ctx=None):
+    """A row that says `stale: false` while its own fields say the row may be wrong.
+
+    Owner 2026-12-09 (parent 16:01): "الفلاج الكدّاب يبان النهاردة، صفر تغيير في السلوك." The worker's `stale` is
+    computed only for rows in play, so a row that stopped mid-match and was never re-read carries `stale: false` by
+    construction - the flag is silent exactly where it was meant to speak. The gate cannot fix that code (the worker
+    deploys from Cloudflare, and the repo holds a dump of the upload, not the source), so it measures the claim: a row
+    that says false while its status text is a stop word or its own confidence marks the score disputed is named.
+
+    Only rows that carry the claim are asked. A row with no `stale` field has not said anything, and inventing a
+    finding for it would make the check about the file's shape instead of the flag's honesty.
+    """
+    field = spec.get("stale_field")
+    if not field:
+        return
+    words = {str(w).lower() for w in (spec.get("not_finished_texts") or ())}
+    disputed = {str(v).lower() for v in (spec.get("disputed_score_values") or ())}
+    conf_path = spec.get("disputed_score_path") or "confidence.score"
+    finished = str(spec.get("finished_status") or "").upper()
+    hits = []
+    for k, r in rows:
+        if r.get(field) is not False:
+            continue
+        text = str(r.get("status_text") or "").strip().lower()
+        conf = str(field_value(r, conf_path) or "").strip().lower()
+        # A row whose status already says the stop (POSTPONED, delayed) is telling the truth: its `stale: false` is
+        # about a row that is not pretending to be a result. Only a row that claims to be finished while its own text
+        # says it was stopped - or one that ships a score it marks disputed - is asked here.
+        stopped_but_finished = str(r.get("status") or "").upper() == finished and text in words
+        if stopped_but_finished or conf in disputed:
+            hits.append(str(k))
+    file_time = file_time_of(ctx)
+    live, history, no_age = split_by_age(hits, rows, spec, file_time)
+    res["metrics"]["stale_flag_lies"] = {"count": len(hits), "live": len(live),
+                                         "history": len(history), "no_age": len(no_age)}
+    if live:
+        add_error(res, "stale_flag_lies", len(live),
+                  "%d row(s) live now say %s: false while their own fields say the row may be wrong: %s"
+                  % (len(live), field, ", ".join(live[:6])), live[:50], blocking=True)
+    older = history + no_age
+    if older:
+        add_error(res, "stale_flag_lies", len(older),
+                  "%d row(s) say %s: false while their own fields say the row may be wrong, all older than %sh "
+                  "(reported, not blocking): %s"
+                  % (len(older), field, spec.get("live_window_hours") or 6, ", ".join(older[:6])),
+                  older[:50], blocking=False)
+
+
 def validate_file(name, path, spec, ctx):
     res = {"file": name, "status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
            "fields": {}, "metrics": {}, "errors": [], "warnings": []}
@@ -3271,6 +3327,8 @@ def validate_file(name, path, spec, ctx):
             check_live_score_vs_centre(res, rows, spec, ctx)
         if spec.get("disputed_score_path"):
             check_disputed_score_published(res, rows, spec, ctx)
+        if spec.get("stale_field"):
+            check_stale_flag_honesty(res, rows, spec, ctx)
         res["clock_field"] = spec.get("clock_field") or "minute"
 
     check_text_hygiene(res, rows, spec)

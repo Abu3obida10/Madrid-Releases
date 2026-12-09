@@ -747,6 +747,82 @@ def carry_fixture_source(rec, src):
     return 'none'
 
 
+REPAIRS_PATH = os.path.join(ROOT, 'data', 'kickoff_record_repairs.json')
+
+
+def load_kickoff_record_repairs(path=None):
+    """The transcribed records, by match_key, from data/kickoff_record_repairs.json.
+
+    Owner 2026-12-09 (parent 13:08): a lane wrote the page and the read time into the channels row's
+    `kickoff_source` prose ("ysscores match page 6050107 JSON-LD startDate ... (read 2026-12-07 06:31Z)"), and
+    `record_source` moves that sentence to `kickoff_source_note` because the field may not carry prose - so a row
+    with a real read behind it published `unrecorded`. The sentence is a record; this file is that record
+    transcribed once, with the page and the read time typed out, instead of a parser guessing at prose.
+
+    An entry that does not name a page, a read time and the value it read is dropped here, so a half-transcribed
+    record never reaches a row. Nothing else is inferred.
+    """
+    path = path or REPAIRS_PATH
+    try:
+        doc = json.load(open(path, encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for e in (doc.get('repairs') or []):
+        if not isinstance(e, dict):
+            continue
+        key = str(e.get('match_key') or '').strip()
+        url = str(e.get('url') or '').strip()
+        if not key or not url.lower().startswith('http'):
+            continue
+        if not e.get('read_at_utc') or not e.get('value_utc'):
+            continue
+        out[key] = dict(e, match_key=key, url=url)
+    return out
+
+
+def apply_kickoff_record_repairs(rows, repairs):
+    """Put a transcribed record on the row it belongs to, and count every reason it was not put there.
+
+    A repair never overwrites a record a row already carries, and never lands on a row whose published time is not
+    the time the page was read for: that row's time came from somewhere else, and naming this page as its source
+    would be the wrong pointer. Both refusals are counted and published, so a repair that stops applying after a
+    kickoff moves is visible in the file instead of silent.
+    """
+    counts = {'file': 'data/kickoff_record_repairs.json', 'entries': len(repairs), 'applied': 0,
+              'skipped_already_recorded': 0, 'skipped_value_differs': 0, 'skipped_no_row': 0}
+    seen = set()
+    for rec in rows:
+        key = str(rec.get('match_key') or '')
+        rep = repairs.get(key)
+        if not rep:
+            continue
+        seen.add(key)
+        if rec.get('kickoff_sources'):
+            counts['skipped_already_recorded'] += 1
+            continue
+        if not rec.get('kickoff_utc') or str(rep['value_utc']) != str(rec['kickoff_utc']):
+            counts['skipped_value_differs'] += 1
+            continue
+        entry = {'kind': rep.get('kind') or 'own_read', 'url': rep['url'],
+                 'read_at_utc': rep['read_at_utc'], 'value_utc': rep['value_utc'],
+                 'repaired_from_prose': True}
+        if rep.get('source'):
+            entry['source'] = rep['source']
+        rec['kickoff_sources'] = [entry]
+        # The field itself may already be there holding None: record_source moved this row's prose into
+        # kickoff_source_note, and its `setdefault` would leave the empty value in place - a kind that says "this row
+        # names a page" would then sit on a row with no page, and source_kind_conflicts would flag it. Measured on
+        # the served file 2026-12-09: 2 of the 3 repaired rows came out own_read with kickoff_source null.
+        if not rec.get('kickoff_source'):
+            rec['kickoff_source'] = rep['url']
+        if not rec.get('kickoff_source_read_at'):
+            rec['kickoff_source_read_at'] = rep['read_at_utc']
+        counts['applied'] += 1
+    counts['skipped_no_row'] = len([k for k in repairs if k not in seen])
+    return counts
+
+
 def apply_live(rec, lv, tick):
     void = tick_void_state(tick)
     # Owner 2026-12-07 (parent 21:15): finished is final here too, and this is the same rule the channels lane
@@ -3420,6 +3496,16 @@ def main(argv=None):
     # Owner 2026-12-08 (parent, 06:05): a source that fills an unannounced time with a slot the competition never
     # plays must not reach the file. This runs after every lane has had its say, so it is the last word on a
     # kickoff: the pinned corrections, then the pinned not-announced rows, then the competition's slot table.
+    # Owner 2026-12-09 (parent 13:08): the record a lane wrote as prose, transcribed once into a page and a read
+    # time, before the policy names every row's kind. Three rows, so the path is proved end to end on a real
+    # record; the other 68 unrecorded rows have no page to name and stay unrecorded.
+    _repairs = load_kickoff_record_repairs()
+    doc['kickoff_record_repairs'] = apply_kickoff_record_repairs(doc['matches'], _repairs)
+    print('kickoff record repairs: %d applied of %d entries (%d already recorded, %d value differs, %d no row)'
+          % (doc['kickoff_record_repairs']['applied'], doc['kickoff_record_repairs']['entries'],
+             doc['kickoff_record_repairs']['skipped_already_recorded'],
+             doc['kickoff_record_repairs']['skipped_value_differs'],
+             doc['kickoff_record_repairs']['skipped_no_row']))
     _kp = kickoff_policy.apply(
         doc['matches'],
         kickoff_policy.load_slots(os.path.join(ROOT, 'data', 'kickoff_slots.json')),

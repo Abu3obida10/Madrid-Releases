@@ -973,6 +973,10 @@ def add_metric(res, check, count, total, detail, sample=None):
 # of event as `no_source` was, so each belongs here; without them the row reads "no written reason" instead of the
 # loss it is.
 UNKNOWN_STATES = ("probed_empty", "not_probed", "no_source",
+                  # a scored match with no goal list, or with fewer goals than the score, is a value that exists
+                  # and the build could not get. Without these here the gate reads the token as "no written
+                  # reason" instead of the gap it is.
+                  "scored_match_without_goal_list", "goals_fewer_than_score",
                   # Owner 2026-12-09 (parent 01:42): the details builder renamed form's first state to name the key
                   # that is missing. Without it here the gate reads the new token as "no written reason".
                   "no_fotmob_team_id",

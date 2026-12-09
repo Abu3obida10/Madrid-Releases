@@ -901,7 +901,10 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
 
 
 # The states that say nothing about why: the gate reads them as an unknown state on a field that went.
-UNKNOWN_STATES = ('probed_empty', 'not_probed', 'no_source')
+UNKNOWN_STATES = ('probed_empty', 'not_probed', 'no_source',
+                  # a scored match with no goal list, or with fewer goals than the score, is a value that exists
+                  # and this build could not get: the same kind of event as probed_empty, and a gap of ours
+                  'scored_match_without_goal_list', 'goals_fewer_than_score')
 # What a state means, in words, for a row that carries the token and lost the sentence beside it.
 DROP_STATE_REASONS = {
     'source_wrong_match': ('read from a page filed under another fixture id, so the value was removed rather '
@@ -1930,6 +1933,68 @@ def goals_reconcile(goals, score):
         return goals, None
     return None, ('the goal list read for this fixture says %d-%d and the score says %d-%d, so the list is not '
                   'published and the score stands' % (got[0], got[1], want[0], want[1]))
+
+
+def goals_absence_from_score(score, goals):
+    """Why the goal list is absent, read from the score this build publishes.
+
+    A reason that describes the previous build is worse than none: a fixture that has just scored still said "the
+    previous build published this and no page read this cycle states it", which is a statement about our own
+    history while the screen shows 1-0 with nothing behind it. The score is the fact this build holds, so the
+    reason is read from it: a goalless draw has no goal list by definition, a match that has scored with no list
+    is a gap on our side, and a list shorter than the score is the same gap with a partial list.
+    """
+    want = goals_wanted(score)
+    if want is None:
+        # no score published: this build cannot say anything about the goals, so the reason it already wrote stands
+        return None
+    scored = want[0] + want[1]
+    have = len(goals or [])
+    if have == 0:
+        return 'no_goals_in_a_0_0' if scored == 0 else 'scored_match_without_goal_list'
+    if scored and have < scored:
+        return 'goals_fewer_than_score'
+    return None
+
+
+GOALS_ABSENT_SENTENCES = {
+    'no_goals_in_a_0_0': 'the score is 0-0, so there are no goals to list',
+    'scored_match_without_goal_list': ('the score says %d-%d and no page read for this fixture states the goal '
+                                       'list, so the block is absent and the gap is ours'),
+    'goals_fewer_than_score': ('the score says %d-%d and the goal list read here names %d goal(s), so the block is '
+                               'not published and the gap is ours'),
+}
+
+
+def apply_goals_absence(doc):
+    """Set the goals reason from the score the row publishes, in the same write.
+
+    Runs on the row as it is about to be published, after the built row and the stopped row have both written
+    their absent map. A fixture that was 0-0 and is 1-0 by the end of the same cycle is exactly the case where a
+    reason inherited from the previous build describes a match that no longer exists, and the reason has to move
+    with the score in that write rather than in the next cycle.
+    """
+    absent = doc.get('absent')
+    if not isinstance(absent, dict):
+        absent = {}
+        doc['absent'] = absent
+    why = goals_absence_from_score(doc.get('score'), doc.get('goals'))
+    if not why:
+        if doc.get('goals'):
+            absent.pop('goals', None)
+            if isinstance(doc.get('absent_reason'), dict):
+                doc['absent_reason'].pop('goals', None)
+        return None
+    absent['goals'] = why
+    want = goals_wanted(doc.get('score'))
+    sentence = GOALS_ABSENT_SENTENCES.get(why)
+    if sentence and want is not None:
+        if why == 'scored_match_without_goal_list':
+            sentence = sentence % (want[0], want[1])
+        elif why == 'goals_fewer_than_score':
+            sentence = sentence % (want[0], want[1], len(doc.get('goals') or []))
+        doc.setdefault('absent_reason', {})['goals'] = sentence
+    return why
 
 
 def stats_block(st):
@@ -3706,6 +3771,7 @@ def main():
         not_probed_on_probed += reconcile_probed_reasons(doc, probed)
         refuse_unwitnessed_return(doc, prev_row, published_doc(mk))
         stale_absent_dropped(doc, doc.get('absent'))
+        apply_goals_absence(doc)
         doc['coverage'] = field_coverage(doc, _cov_sources, _cov_not_read)
         # Owner 2026-12-08 (parent): a proven id earns the row a read, but a read that comes back with nothing at
         # all does not put an entry in the index. The index's population is the fixtures something has been read
@@ -3790,6 +3856,7 @@ def main():
             _kept['stopped'] = dict(doc.get('stopped') or {},
                                     reasons={f: stop_reason(f, _absent_eff, reads) for f in stopped})
             _kept['absent'] = _absent_eff
+            apply_goals_absence(_kept)
             # the stopped row says which of the three states each block is in, from the map it actually publishes
             _kept['coverage'] = field_coverage(_kept, _cov_sources, _cov_not_read)
             docs[mk] = _kept

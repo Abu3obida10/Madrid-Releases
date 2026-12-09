@@ -374,6 +374,10 @@ function staleFlag(row,m,now){
     if(STALE_STOP_WORDS.has(tx)) return {stale:true,reason:'ft_stopped_short',quiet_s};
     return {stale:false,reason:'ft_agreed',quiet_s};
   }
+  // A row built as coverage:'score_only' carries a claim and no evidence: no minute, no score, no event, and no
+  // read behind it. It is exposed by construction, whatever its status word says, and it used to be written
+  // stale:false in the literal that created it - a row born saying it was trustworthy.
+  if(String((row&&row.coverage)||'')==='score_only') return {stale:true,reason:'score_only_no_read',quiet_s};
   return {stale:false,reason:'not_played',quiet_s};
 }
 // Statuses that mean the match is over. ML_FINAL also carries NS and the empty string, which are not an ending, so the
@@ -441,7 +445,13 @@ export class Hub{
       return new Response(JSON.stringify(u.pathname==='/live_ticks.json'?this.ticks(oq,u.searchParams.get('detail')==='1'):this.newsOut()),{headers:{...H,etag}});
     }
     if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
-    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,pub:this.st.pubHash||null,alerts_n:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,ramp:this.st.ramp||null,active:this.st.active,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,health:(()=>{try{const cf=new Set(CFG.channels.map(c=>c.handle));const h={};for(const k of new Set([...Object.keys(this.st.ok||{}),...Object.keys(this.st.att||{}),...cf]))h[k]={configured:cf.has(k),last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};return h;}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,centre_gap:await __centreAudit(),stats_age:await __statsAge(),stats_audit:await __statsAudit(),stats_lane:await __statsLane()},null,1),{headers:H});}
+    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,pub:this.st.pubHash||null,alerts_n:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,ramp:this.st.ramp||null,active:this.st.active,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,health:(()=>{try{
+        const cf=new Set(CFG.channels.map(c=>c.handle));const ch={};
+        for(const k of cf)ch[k]={configured:true,last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};
+        const sr={};
+        for(const k of Object.keys(this.st.ok||{}))if(!cf.has(k))sr[k]={last_success_at:new Date(this.st.ok[k].at).toISOString()};
+        for(const k of Object.keys(this.st.att||{}))if(!cf.has(k))sr[k]=Object.assign(sr[k]||{last_success_at:null},{last_attempt_at:new Date(this.st.att[k]).toISOString()});
+        return {channels:ch,sources:sr};}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,centre_gap:await __centreAudit(),stats_age:await __statsAge(),stats_audit:await __statsAudit(),stats_lane:await __statsLane()},null,1),{headers:H});}
     return new Response('madrid-live',{headers:H});
   }
   ticks(inclOff,wantDetail){
@@ -511,10 +521,31 @@ export class Hub{
       ms[f.key]={held_events:0,minute:null,minute_text:null,minute_at:null,status_text:'Delayed',status:'delayed',status_source:'schedule',
         delayed:true,kickoff_utc:new Date(f.ko).toISOString(),delayed_since_utc:new Date(f.ko+300e3).toISOString(),minutes_past_kickoff:Math.floor(late/60000),
         score_365_folded:null,shootout:null,score_source:null,score_is_current:false,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
-        home_goals:0,away_goals:0,last_event_seq:0,events:[],confidence:{score:'none',baseline:'schedule'},seen_by:[],stale:false,coverage:'score_only'}; }
+        home_goals:0,away_goals:0,last_event_seq:0,events:[],confidence:{score:'none',baseline:'schedule'},seen_by:[],coverage:'score_only'}; }
+    // Every row this file publishes gets its freshness asked again on this run - including the rows this tick never
+    // touched. stale used to be computed only inside the loop over the live map, so 216 published rows carried a
+    // value from whichever read last wrote them (some from 2026-12-06), and the rows built as coverage:'score_only'
+    // were written stale:false by construction. On 2026-12-09 the served file had 0 of 216 rows carrying a
+    // stale_reason: the question was not being asked, and a question that is not asked is not a "no".
+    for(const k of Object.keys(ms)){
+      const __r=ms[k]; if(!__r||typeof __r!=='object') continue;
+      __r.score_read_age_s=(__r.minute_at?Math.max(0,Math.round((now-Date.parse(__r.minute_at))/1000)):null);
+      const __sf=staleFlag(__r,this.st.m&&this.st.m[k],now);
+      __r.stale=!!__sf.stale; __r.stale_reason=__sf.reason; __r.source_quiet_s=__sf.quiet_s;
+    }
     this.decorate(ms,now,wantDetail);
     const lastOk=Math.max(0,...Object.values(this.st.ok).map(x=>x.at||0));
-    const out={schema:1,build:'v109',generated_utc:new Date(now).toISOString(),stale_ms:lastOk?now-lastOk:null,// 2026-12-07 (parent 18:47Z): a score with no age on it reads as a frozen screen. Say where it came from and how old it is.
+    // stale_ms is the age of the reads that produce this file's content, not of every read the worker made. It was
+    // computed from st.ok, which holds channel reads and source reads alike, so one successful channel fetch set the
+    // whole file's age back to zero while every row inside it was hours old. stale_from names what the number
+    // measured, because a number whose subject is unstated is read as the thing the reader was hoping for.
+    const lastRowRead=Math.max(0,...Object.values(ms).map(r=>{
+      if(!r||typeof r!=='object') return 0;
+      const a=(r.lastSeenAt||0);
+      const b=r.minute_at?Date.parse(r.minute_at):0;
+      const c=r.read_at_utc?Date.parse(r.read_at_utc):0;
+      return Math.max(a,b||0,c||0);}));
+    const out={schema:1,build:'v109',generated_utc:new Date(now).toISOString(),stale_ms:lastRowRead?now-lastRowRead:null,stale_from:'row reads: the newest minute_at or read_at_utc across the published rows',// 2026-12-07 (parent 18:47Z): a score with no age on it reads as a frozen screen. Say where it came from and how old it is.
 served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round((now-lastOk)/1000):null,last_poll_utc:lastOk?new Date(lastOk).toISOString():null,paused:!this.st.active,source_degraded:Object.entries(this.st.deg||{}).filter(([,d])=>d&&d.degraded).map(([source,d])=>({source,since:d.degraded.at,why:d.degraded.why,fails:d.fails})),matches:ms}; if(inclOff) out.off_list=off; if(wantDetail&&this.dtUp) out.upcoming=this.dtUp; return out;
   }
   // v8.28 (parent 05:44Z, approved): match_live.json, derived at request time.
@@ -655,7 +686,15 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       }
     }
     const lastOk=Math.max(0,...Object.values(this.st.ok||{}).map(x=>(x&&x.at)||0));
-    const stale_ms=lastOk?now-lastOk:null;
+    // the same rule as live_ticks: this file's content is these rows, so its age is the age of their reads
+    const lastRowRead=Math.max(0,...rows.map(r=>{
+      if(!r||typeof r!=='object') return 0;
+      const a=(r.lastSeenAt||0);
+      const b=r.minute_at?Date.parse(r.minute_at):0;
+      const c=r.read_at_utc?Date.parse(r.read_at_utc):0;
+      return Math.max(a,b||0,c||0);}));
+    const stale_ms=lastRowRead?now-lastRowRead:null;
+    const stale_from='row reads: the newest minute_at or read_at_utc across the published rows';
     const ys_urls_n=__ysApply(rows,this.st.ysu,now);
     const baseAge=src.updated_at?Math.max(0,now-Date.parse(src.updated_at)):null;
     const doc=Object.assign({},src,{updated_at:(src.updated_at||new Date(now).toISOString()),served_utc:new Date(now).toISOString(),derived_at:new Date(now).toISOString(),rows,derive_ms:-1,
@@ -666,8 +705,10 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       // 2026-12-06 (parent 05:56Z): "stale" was computed from the response age, so it read false while the
       // content was 2 h 57 m old - false reassurance, worse than a wrong number. Content staleness now comes
       // from base_age_s and says so in its own name; response_age_s is the lane age and nothing more.
-      stale_ms,content_stale:(baseAge==null?true:baseAge>3600e3),content_stale_after_s:3600,
-      response_age_s:(stale_ms==null?null:Math.round(stale_ms/1000)),
+      stale_ms,stale_from,content_stale:(baseAge==null?true:baseAge>3600e3),content_stale_after_s:3600,
+      // response_age_s is the lane's own age and was derived from stale_ms; the two answer different questions, so
+      // each is now computed from its own source instead of one being read off the other.
+      response_age_s:(lastOk?Math.round((now-lastOk)/1000):null),
       overlay:{rows_touched:touched,rows_added:added,ticks_n:Object.keys(ticks).length,touched_sample:sample,ys_urls_verified:ys_urls_n,ys_urls_cached:(this.st.ysuOk||0),
         base_rows:(src.rows||[]).length,base_fetched_at:base.fetched_at||null,base_err:MLBErr||null,ch_err:CHBErr||null,base_ms}});
     let body=JSON.stringify(doc);

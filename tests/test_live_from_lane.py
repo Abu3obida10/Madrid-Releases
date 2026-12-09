@@ -324,7 +324,7 @@ class ReadAtMovesWithTheRow(unittest.TestCase):
 
 
 class DelayedIsAState(unittest.TestCase):
-    """Owner 2026-12-07 (parent 20:43): the lane says `delayed`; the row must say scheduled + the word.
+    """The lane says `delayed`; the row must say scheduled + the word.
 
     Nine fixtures carried status 'delayed' with status_text 'Delayed' and this mirror had no mapping for the word,
     so the row lost its state instead of carrying it. "Scheduled, later than announced" is information; a null is
@@ -343,7 +343,10 @@ class DelayedIsAState(unittest.TestCase):
         self.assertEqual(r.get('status_note'), 'delayed')
         self.assertIsNone(r.get('minute'))
         self.assertIsNone(r.get('score_home'))
-        self.assertEqual(r.get('read_at_utc'), '2026-12-07T18:44:00Z')
+        # no match page was read for this row, so its read time does not move: a row that was never read stays
+        # null rather than taking the mirror's clock, because a read time that moves without a read describes
+        # something other than itself.
+        self.assertIsNone(r.get('read_at_utc'))
 
     def test_a_delayed_tick_never_writes_a_score_of_zero_zero(self):
         # the lane prints 0-0 with confidence 'none' for a fixture that has not kicked off; that is not a score

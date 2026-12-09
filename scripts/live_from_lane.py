@@ -673,7 +673,9 @@ def apply_lane(live, lane, now_iso):
             if json.dumps(row_content(row), sort_keys=True) != before:
                 row['changed_at_utc'] = now_iso
                 changed += 1
-            touch_read(row, now_iso)
+            # read_at_utc is not touched here: a delayed tick means no match page was read for this fixture, and a
+            # read time that moves without a read is the field describing something other than itself. The row keeps
+            # its last real read, and stays null when it has never had one - absence is honest, a wrong instant is not.
             continue
         else:
             # a status this mirror has no mapping for still gets the shootout rule, and nothing else

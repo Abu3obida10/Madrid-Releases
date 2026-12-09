@@ -1900,7 +1900,7 @@ def nonnull(o, top=True):
     return 0 if o is None else 1
 
 
-def write_attempt(doc, non_null, refused):
+def write_attempt(doc, non_null, refused, before=None, refusals=None):
     """Every doc carries one record of the last attempt to write it, refused or not.
 
     The block has the same keys whether the write was refused or made, so recording a refusal never changes
@@ -1908,7 +1908,17 @@ def write_attempt(doc, non_null, refused):
     the next build - identical but without the block - would look thinner than the file it was replacing and
     be refused forever. A file locked by the record of its own refusal is worse than a silent one.
     """
-    doc['write_attempt'] = {'at': stamp(), 'non_null': non_null, 'refused': bool(refused)}
+    block = {'at': stamp(), 'non_null': non_null, 'refused': bool(refused)}
+    # before and refusals are written only when a write was refused. The block said what the refused build would
+    # have written but not what it would have replaced, so a reader had to recompute the drop to know whether the
+    # guard stopped over ten leaves or ten thousand (2026-12-09: 13071 -> 13061, ten leaves, three hours of file).
+    # refusals counts the attempts refused since the last write that landed, so a guard that keeps stopping says so
+    # on the file instead of looking like one bad cycle.
+    if before is not None:
+        block['before'] = before
+    if refusals is not None:
+        block['refusals'] = refusals
+    doc['write_attempt'] = block
     return doc
 
 
@@ -1924,11 +1934,26 @@ def record_refusal(path, doc, before, after):
         return
     if not isinstance(on_disk, dict):
         return
-    write_attempt(on_disk, after, True)
+    try:
+        refusals = int((on_disk.get('write_attempt') or {}).get('refusals') or 0) + 1
+    except (TypeError, ValueError):
+        refusals = 1
+    write_attempt(on_disk, after, True, before=before, refusals=refusals)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(on_disk, f, ensure_ascii=False, indent=1, sort_keys=False)
     os.replace(tmp, path)
+    # Keep the document that was refused. Without it the rows this build would have dropped cannot be named
+    # afterwards, and the next reader repeats the whole investigation from the sizes (2026-12-09, parent).
+    try:
+        os.makedirs('data', exist_ok=True)
+        kept = os.path.join('data', os.path.basename(path).replace('.json', '') + '.refused.json')
+        with open(kept + '.tmp', 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=False)
+        os.replace(kept + '.tmp', kept)
+        print('  the refused document is kept at %s' % kept)
+    except OSError as e:                                        # noqa: BLE001 - a kept copy is not the guard
+        print('  could not keep the refused document: %s' % e)
     print('REFUSING to write %s: this build would thin the file' % path)
     print('  refusal recorded on the file: %d -> %d' % (before, after))
 

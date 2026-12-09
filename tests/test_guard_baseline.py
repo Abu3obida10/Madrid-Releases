@@ -84,8 +84,9 @@ class TheFourStandingRedsAreWrittenDown(unittest.TestCase):
 
     def test_stats_guard(self):
         got = B.read(os.path.join(ROOT, 'scripts', 'stats_guard.baseline'))
-        self.assertEqual(got.get('no_centre'), 1)
-        self.assertEqual(got.get('dangling_key'), 1)
+        # 2026-12-09 10:10 EET: both recorded on the one Ghazl x Ahly row, rekeyed by hand in 3e11d55e5. Lowered, never raised.
+        self.assertEqual(got.get('no_centre'), 0)
+        self.assertEqual(got.get('dangling_key'), 0)
 
     def test_check_update_manifest(self):
         got = B.read(os.path.join(ROOT, 'scripts', 'check_update_manifest.baseline'))

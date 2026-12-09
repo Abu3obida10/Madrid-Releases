@@ -45,7 +45,10 @@ jobs:
           python3 scripts/make_state.py --check || true
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
-          git add -A
+          # -A takes whatever the build left in the tree, which is what this lane wants - except the lineup
+          # candidate list, rewritten every cycle and ignored on purpose: the ignore is the rule, and this is
+          # the belt for the day someone removes it.
+          git add -A -- . ':(exclude)pipeline/lineup_candidates.json'
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "channels: the served file, built in its own lane"
           # The ref moves under this lane several times a minute: other lanes push on their own cron, and the

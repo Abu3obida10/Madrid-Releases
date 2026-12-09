@@ -1,7 +1,7 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-09T10:17:07Z",
+ "updated_at": "2026-12-09T10:53:48Z",
  "centre_updated_at": "2026-12-09T09:13:30Z",
  "source_stamps": {
   "match_center.json": "2026-12-09T09:13:30Z",
@@ -9,7 +9,7 @@
   "fotmob_match_ids.json": "2026-12-07T23:31:47Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. For a person (referee, coach) the Arabic is written only when a source states it: a rule-built spelling is kept out of name_ar and left as name_ar_generated, with name_ar_absent=not_published. A venue name may be rule-built and says so. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of three states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee) or missing (nothing states why, so it is a defect). coverage_counts adds them up; only missing is a defect count.",
- "centre_age_min": 63,
+ "centre_age_min": 100,
  "coverage_counts": {
   "venue": {
    "present": 778,
@@ -27,8 +27,8 @@
    "missing": 142
   },
   "coaches": {
-   "present": 708,
-   "checked_absent": 81,
+   "present": 709,
+   "checked_absent": 80,
    "missing": 143
   },
   "form": {
@@ -72,7 +72,7 @@
   "coaches": {
    "probed_empty": 3,
    "no_source": 54,
-   "removed_unwitnessed": 24
+   "removed_unwitnessed": 23
   },
   "form": {
    "no_team_page": 36,
@@ -158,7 +158,7 @@
   "venue": 778,
   "referee": 442,
   "round": 656,
-  "coaches": 708,
+  "coaches": 709,
   "form": 620,
   "h2h": 457,
   "stats": 333,
@@ -168,7 +168,7 @@
   "city": 292,
   "probed": 781,
   "matches": 932,
-  "conflicts": 40,
+  "conflicts": 44,
   "renderings": 264
  },
  "source_publication": {
@@ -304,7 +304,7 @@
    },
    "coaches": {
     "fixtures": 27,
-    "with_field": 20,
+    "with_field": 26,
     "state": "published"
    },
    "form": {
@@ -2641,7 +2641,7 @@
    },
    "coaches": {
     "fixtures": 6,
-    "with_field": 5,
+    "with_field": 6,
     "state": "published"
    },
    "form": {
@@ -4623,7 +4623,37 @@
     "goals": "present",
     "teams": "present",
     "players": "present"
-   }
+   },
+   "stopped": {
+    "fields": [
+     "teams.home.next_match.away",
+     "teams.home.next_match.competition",
+     "teams.home.next_match.date",
+     "teams.home.next_match.home",
+     "teams.home.next_match.is_home",
+     "teams.home.next_match.match_url"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+    }
+   },
+   "score": {
+    "home": 4,
+    "away": 1,
+    "source": "ysscores",
+    "side_basis": "ys_team_ids",
+    "as_of": "2026-12-05T23:06:52Z",
+    "ticks_agree": null,
+    "verified_url": "https://www.ysscores.com/ar/match/6831642/x",
+    "verified_at": "2026-12-04T19:20:39Z"
+   },
+   "competition_full_ar": null
   },
   "2026-12-01|13:00|ys:5974|ys:78792": {
    "competition_ar": "كأس العالم تحت 17 سنة",
@@ -4663,7 +4693,37 @@
     "goals": "present",
     "teams": "present",
     "players": "present"
-   }
+   },
+   "stopped": {
+    "fields": [
+     "teams.away.next_match.away",
+     "teams.away.next_match.competition",
+     "teams.away.next_match.date",
+     "teams.away.next_match.home",
+     "teams.away.next_match.is_home",
+     "teams.away.next_match.match_url"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+    }
+   },
+   "score": {
+    "home": 0,
+    "away": 3,
+    "source": "ysscores",
+    "side_basis": "ys_team_ids",
+    "as_of": "2026-12-05T23:06:52Z",
+    "ticks_agree": null,
+    "verified_url": "https://www.ysscores.com/ar/match/6831644/x",
+    "verified_at": "2026-12-04T19:20:41Z"
+   },
+   "competition_full_ar": null
   },
   "2026-12-01|13:30|ys:6593|ys:5966": {
    "competition_ar": "كأس العالم تحت 17 سنة",
@@ -7159,7 +7219,37 @@
     "goals": "present",
     "teams": "present",
     "players": "present"
-   }
+   },
+   "stopped": {
+    "fields": [
+     "teams.home.next_match.away",
+     "teams.home.next_match.competition",
+     "teams.home.next_match.date",
+     "teams.home.next_match.home",
+     "teams.home.next_match.is_home",
+     "teams.home.next_match.match_url"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+    }
+   },
+   "score": {
+    "home": 3,
+    "away": 0,
+    "source": "ysscores",
+    "side_basis": "ys_team_ids",
+    "as_of": "2026-12-05T23:06:52Z",
+    "ticks_agree": null,
+    "verified_url": "https://www.ysscores.com/ar/match/6667260/x",
+    "verified_at": "2026-12-04T19:22:12Z"
+   },
+   "competition_full_ar": null
   },
   "2026-12-03|00:30|ys:10283|ys:9767": {
    "competition_ar": "الدوري البرازيلي",
@@ -7694,7 +7784,37 @@
     "goals": "present",
     "teams": "present",
     "players": "present"
-   }
+   },
+   "stopped": {
+    "fields": [
+     "teams.away.next_match.away",
+     "teams.away.next_match.competition",
+     "teams.away.next_match.date",
+     "teams.away.next_match.home",
+     "teams.away.next_match.is_home",
+     "teams.away.next_match.match_url"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+    }
+   },
+   "score": {
+    "home": 2,
+    "away": 4,
+    "source": "ysscores",
+    "side_basis": "ys_team_ids",
+    "as_of": "2026-12-05T23:06:52Z",
+    "ticks_agree": null,
+    "verified_url": null,
+    "verified_at": null
+   },
+   "competition_full_ar": null
   },
   "2026-12-03|14:40|ys:101916|ys:101915": {
    "competition_ar": "الدوري السعودي",
@@ -7809,7 +7929,37 @@
     "goals": "present",
     "teams": "present",
     "players": "present"
-   }
+   },
+   "stopped": {
+    "fields": [
+     "teams.home.next_match.away",
+     "teams.home.next_match.competition",
+     "teams.home.next_match.date",
+     "teams.home.next_match.home",
+     "teams.home.next_match.is_home",
+     "teams.home.next_match.match_url"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+    }
+   },
+   "score": {
+    "home": 2,
+    "away": 0,
+    "source": "ysscores",
+    "side_basis": "ys_team_ids",
+    "as_of": "2026-12-05T23:06:52Z",
+    "ticks_agree": null,
+    "verified_url": null,
+    "verified_at": null
+   },
+   "competition_full_ar": null
   },
   "2026-12-03|15:00|ys:139526|ys:101757": {
    "competition_ar": "كأس الرابطة المصرية",
@@ -8608,7 +8758,37 @@
     "goals": "present",
     "teams": "present",
     "players": "present"
-   }
+   },
+   "stopped": {
+    "fields": [
+     "teams.home.next_match.away",
+     "teams.home.next_match.competition",
+     "teams.home.next_match.date",
+     "teams.home.next_match.home",
+     "teams.home.next_match.is_home",
+     "teams.home.next_match.match_url"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+    }
+   },
+   "score": {
+    "home": 2,
+    "away": 0,
+    "source": "ysscores",
+    "side_basis": "ys_team_ids",
+    "as_of": "2026-12-04T14:55:38.353Z",
+    "ticks_agree": true,
+    "verified_url": "https://www.ysscores.com/ar/match/6840745/x",
+    "verified_at": "2026-12-04T19:17:45Z"
+   },
+   "competition_full_ar": null
   },
   "2026-12-04|15:00|ys:6593|ys:74659": {
    "competition_ar": "كأس العالم تحت 17 سنة",
@@ -8765,7 +8945,37 @@
     "goals": "present",
     "teams": "present",
     "players": "present"
-   }
+   },
+   "stopped": {
+    "fields": [
+     "teams.home.next_match.away",
+     "teams.home.next_match.competition",
+     "teams.home.next_match.date",
+     "teams.home.next_match.home",
+     "teams.home.next_match.is_home",
+     "teams.home.next_match.match_url"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+    }
+   },
+   "score": {
+    "home": 2,
+    "away": 1,
+    "source": "ysscores",
+    "side_basis": "ys_team_ids",
+    "as_of": "2026-12-04T17:53:12.767Z",
+    "ticks_agree": true,
+    "verified_url": "https://www.ysscores.com/ar/match/6840748/x",
+    "verified_at": "2026-12-04T19:17:45Z"
+   },
+   "competition_full_ar": null
   },
   "2026-12-04|17:00|ys:8637|ys:2166": {
    "competition_ar": "الدوري التركي",
@@ -20664,6 +20874,25 @@
    },
    "absent_reason": {
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
+   },
+   "stopped": {
+    "fields": [
+     "teams.home.next_match.away",
+     "teams.home.next_match.competition",
+     "teams.home.next_match.date",
+     "teams.home.next_match.home",
+     "teams.home.next_match.is_home",
+     "teams.home.next_match.match_url"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+    }
    }
   },
   "2026-11-30|13:30|ys:6589|ys:7795": {
@@ -20909,6 +21138,25 @@
    },
    "absent_reason": {
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated"
+   },
+   "stopped": {
+    "fields": [
+     "teams.away.next_match.away",
+     "teams.away.next_match.competition",
+     "teams.away.next_match.date",
+     "teams.away.next_match.home",
+     "teams.away.next_match.is_home",
+     "teams.away.next_match.match_url"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "teams.away.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "teams.away.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+    }
    }
   },
   "2026-11-30|15:15|ys:6354|ys:1523707": {
@@ -27382,11 +27630,23 @@
    "file": "match_details/2026_12_07_13_00_ys_78792_ys_74659.json",
    "stopped": {
     "fields": [
+     "teams.home.next_match.away",
+     "teams.home.next_match.competition",
+     "teams.home.next_match.date",
+     "teams.home.next_match.home",
+     "teams.home.next_match.is_home",
+     "teams.home.next_match.match_url",
      "venue.capacity",
      "venue.country_code"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
@@ -27467,11 +27727,23 @@
    "file": "match_details/2026_12_07_14_00_ys_5936_ys_5977.json",
    "stopped": {
     "fields": [
+     "teams.away.next_match.away",
+     "teams.away.next_match.competition",
+     "teams.away.next_match.date",
+     "teams.away.next_match.home",
+     "teams.away.next_match.is_home",
+     "teams.away.next_match.match_url",
      "venue.capacity",
      "venue.country_code"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.away.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.away.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
@@ -27488,6 +27760,12 @@
      "goals",
      "status_365.status_id",
      "status_365.value",
+     "teams.away.next_match.away",
+     "teams.away.next_match.competition",
+     "teams.away.next_match.date",
+     "teams.away.next_match.home",
+     "teams.away.next_match.is_home",
+     "teams.away.next_match.match_url",
      "venue.capacity",
      "venue.country_code"
     ],
@@ -27559,10 +27837,22 @@
    "file": "match_details/2026_12_07_15_00_ys_685307_ys_1068865.json",
    "stopped": {
     "fields": [
+     "teams.home.next_match.away",
+     "teams.home.next_match.competition",
+     "teams.home.next_match.date",
+     "teams.home.next_match.home",
+     "teams.home.next_match.is_home",
+     "teams.home.next_match.match_url",
      "venue.country_code"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    },
@@ -27580,6 +27870,12 @@
      "stats",
      "status_365.status_id",
      "status_365.value",
+     "teams.home.next_match.away",
+     "teams.home.next_match.competition",
+     "teams.home.next_match.date",
+     "teams.home.next_match.home",
+     "teams.home.next_match.is_home",
+     "teams.home.next_match.match_url",
      "venue.country_code"
     ],
     "allowed": [],
@@ -27680,11 +27976,23 @@
    "file": "match_details/2026_12_07_16_00_ys_6585_ys_78789.json",
    "stopped": {
     "fields": [
+     "teams.away.next_match.away",
+     "teams.away.next_match.competition",
+     "teams.away.next_match.date",
+     "teams.away.next_match.home",
+     "teams.away.next_match.is_home",
+     "teams.away.next_match.match_url",
      "venue.capacity",
      "venue.country_code"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.away.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "teams.away.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.capacity": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.country_code": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
@@ -27703,6 +28011,12 @@
      "stats",
      "status_365.status_id",
      "status_365.value",
+     "teams.away.next_match.away",
+     "teams.away.next_match.competition",
+     "teams.away.next_match.date",
+     "teams.away.next_match.home",
+     "teams.away.next_match.is_home",
+     "teams.away.next_match.match_url",
      "venue.capacity",
      "venue.country_code"
     ],
@@ -33033,6 +33347,7 @@
    "competition_full_ar": null,
    "dropped": {
     "fields": [
+     "coaches.home.name_latin",
      "referee",
      "status_365.status_id",
      "status_365.value"
@@ -33045,6 +33360,15 @@
    },
    "absent_dropped": {
     "h2h": "not_read_this_cycle"
+   },
+   "stopped": {
+    "fields": [
+     "coaches.home.name_latin"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "coaches.home.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+    }
    }
   },
   "2026-12-11|19:45|ys:8600|ys:9891": {
@@ -36578,7 +36902,7 @@
     "venue": true,
     "referee": false,
     "round": false,
-    "coaches": false,
+    "coaches": true,
     "form": true,
     "h2h": false,
     "stats": false,
@@ -36590,13 +36914,14 @@
    "absent": {
     "referee": "no_source",
     "round": "no_source",
-    "coaches": "removed_unwitnessed",
     "h2h": "not_read_this_cycle",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "not_read_this_cycle",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "status_365.status_id": "the previous build published this field and this cycle read no source that states it",
+    "status_365.value": "the previous build published this field and this cycle read no source that states it"
    },
    "conflicts": 0,
    "probed": true,
@@ -36607,7 +36932,7 @@
     "venue": "present",
     "referee": "checked_absent",
     "round": "checked_absent",
-    "coaches": "checked_absent",
+    "coaches": "present",
     "form": "present",
     "h2h": "checked_absent",
     "stats": "checked_absent",
@@ -36628,7 +36953,6 @@
    "competition_full_ar": null,
    "dropped": {
     "fields": [
-     "coaches",
      "first_read.why",
      "status_365.status_id",
      "status_365.value"
@@ -48451,6 +48775,7 @@
    "competition_full_ar": null,
    "dropped": {
     "fields": [
+     "coaches.away.name_latin",
      "referee",
      "status_365.status_id",
      "status_365.value"
@@ -48460,6 +48785,15 @@
    },
    "absent_reason": {
     "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   },
+   "stopped": {
+    "fields": [
+     "coaches.away.name_latin"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+    }
    }
   },
   "2026-12-20|17:30|ys:8305|ys:8581": {
@@ -53954,7 +54288,18 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "coaches.away.name_latin",
+     "coaches.away.source_kind"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "coaches.away.source_kind": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it"
+    }
+   }
   },
   "2027-01-03|17:30|ys:8696|ys:8315": {
    "competition_ar": "الدوري الإسباني",

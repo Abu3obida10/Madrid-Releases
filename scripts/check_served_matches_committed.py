@@ -24,6 +24,8 @@ fails teaches everyone to ignore the one that matters. So the verdict is about c
   not served        the worker answered and refused a file that is committed - published and invisible (failure)
   live snapshot     a file rebuilt every few minutes, fresh enough: its age is the measure, not its content
   snapshot stale    a live file older than its own ceiling: the writer stopped (failure)
+  derived by the route   the route builds this file itself, so its content is not the question (not a failure)
+  repo copy stale   a route-derived file's repo copy is older than 24 hours: a lane stopped writing it (warning)
   unparseable       one side is not JSON, so nothing can be compared (failure)
   not measured      the worker did not answer (429, timeout, any transport failure), so nothing was compared
 
@@ -63,6 +65,15 @@ FAILING = ('content lost', 'unparseable', 'not served', 'snapshot stale')
 #   match_live.json and cycle_stamp.json  move with the cycle, so an hour of silence is a stopped writer.
 # A live file whose ceiling nobody has established gets an hour rather than being compared by content.
 LIVE_SNAPSHOTS = {'live_ticks.json': 10, 'match_live.json': 60, 'cycle_stamp.json': 60}
+
+# Owner 2026-12-09 (parent): two files exist twice under one name - the repo's copy and the one the route builds
+# from live state. The worker's own comment says which: "derived files the app already parses (ys_lineups.json,
+# match_alerts.json) - built from state the Hub holds and written into the LIVE KV namespace". Comparing their
+# content compares two different artifacts, so it is not a difference and not a loss. What does mean something is
+# how old the repo's own copy is: ys_lineups.json was committed at 00:07Z carrying a generated_utc of 2026-12-05,
+# and match_alerts.json's copy was 18 hours old - a lane that stopped writing shows up there and nowhere else.
+DERIVED_BY_ROUTE = ('ys_lineups.json', 'match_alerts.json')
+REPO_COPY_STALE_HOURS = 24
 UNMEASURED = 'not measured'
 
 
@@ -298,6 +309,21 @@ def live_verdict(path, served, committed, sizes, now=None):
     return (path, 'live snapshot', detail)
 
 
+def derived_verdict(path, served, committed, sizes, now=None):
+    """A file the route builds itself: not comparable by content, but the repo's copy has an age worth reading."""
+    if os.path.basename(path) not in DERIVED_BY_ROUTE:
+        return None
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    minutes = snapshot_age_minutes(committed, now)
+    hours = None if minutes is None else minutes / 60.0
+    detail = ('%s; derived by the route from live state, not comparable with the committed file; the repo copy is %s'
+              % (sizes, 'undated' if hours is None else '%.1f hours old' % hours))
+    if hours is None or hours > REPO_COPY_STALE_HOURS:
+        return (path, 'repo copy stale', '%s; past the %d-hour line, so a lane has stopped writing it'
+                % (detail, REPO_COPY_STALE_HOURS))
+    return (path, 'derived by the route', detail)
+
+
 def compare(pair):
     """None when the two sides agree, else (path, verdict, detail)."""
     path, rel = pair
@@ -330,6 +356,9 @@ def compare(pair):
     if canon(s, True) == canon(c, True):
         return (path, 'stamp only', '%s; served updated %s, committed updated %s'
                 % (sizes, stamp(s), stamp(c)))
+    derived = derived_verdict(path, s, c, sizes)
+    if derived:
+        return derived
     live = live_verdict(path, s, c, sizes)
     if live:
         return live

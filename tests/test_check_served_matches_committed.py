@@ -297,3 +297,36 @@ class ALiveFileIsMeasuredByItsAge(unittest.TestCase):
 
     def test_a_stale_snapshot_fails_the_run(self):
         self.assertIn('snapshot stale', C.FAILING)
+
+
+class ADerivedFileIsNotACopy(unittest.TestCase):
+    """Owner 2026-12-09 (parent): match_alerts.json and ys_lineups.json are built by the route from live state and
+    written into KV - they are not copies of the repo's file, so comparing their content compares two different
+    artifacts. What does mean something is the age of the repo's own copy: a lane that stopped writing shows up
+    there and nowhere else."""
+
+    NOW = datetime.datetime(2026, 12, 9, 2, 25, tzinfo=datetime.timezone.utc)
+
+    def _doc(self, hours_ago):
+        return {'generated_utc': (self.NOW - datetime.timedelta(hours=hours_ago)).strftime('%Y-%m-%dT%H:%M:%SZ')}
+
+    def test_a_derived_file_is_not_compared_by_content(self):
+        verdict = C.derived_verdict('match_alerts.json', {'rows': [1]}, self._doc(2), 'sizes', self.NOW)
+        self.assertEqual(verdict[1], 'derived by the route')
+        self.assertIn('not comparable', verdict[2])
+
+    def test_a_repo_copy_past_the_line_is_a_stale_lane(self):
+        verdict = C.derived_verdict('ys_lineups.json', {'rows': [1]}, self._doc(50), 'sizes', self.NOW)
+        self.assertEqual(verdict[1], 'repo copy stale')
+        self.assertIn('24-hour line', verdict[2])
+
+    def test_an_undated_repo_copy_cannot_prove_it_is_current(self):
+        verdict = C.derived_verdict('match_alerts.json', {}, {'rows': []}, 'sizes', self.NOW)
+        self.assertEqual(verdict[1], 'repo copy stale')
+
+    def test_an_ordinary_file_is_left_to_the_content_comparison(self):
+        self.assertIsNone(C.derived_verdict('match_center.json', {}, self._doc(50), 'sizes', self.NOW))
+
+    def test_a_stale_repo_copy_warns_and_does_not_fail(self):
+        self.assertNotIn('repo copy stale', C.FAILING)
+        self.assertNotIn('derived by the route', C.FAILING)

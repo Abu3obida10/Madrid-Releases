@@ -133,6 +133,52 @@ class Pins(unittest.TestCase):
         counts = KP.apply([_row()], SLOTS, pins)
         self.assertEqual(counts['unmatched_pins'], 1)
 
+    def test_a_date_correcting_pin_keeps_matching_after_the_correction(self):
+        row = _row(match_key='2026-12-15|17:00|ys:189689|ys:8633', date='2026-12-15',
+                   kickoff_utc='2026-12-15T17:00:00Z', home_team_id=189689, away_team_id=8633,
+                   competition_ar='كأس ملك إسبانيا')
+        pins = {'corrections': [{
+            'home_team_id': 189689, 'away_team_id': 8633, 'date': '2026-12-15',
+            'date_original': '2026-12-15', 'date_corrected': '2026-12-17',
+            'date_window': ['2026-12-15', '2026-12-17'],
+            'kickoff_utc': '2026-12-17T20:00:00Z',
+            'evidence': {'source_url': 'https://www.realavilacf.com/x'},
+        }]}
+        first = KP.apply([row], SLOTS, pins)
+        self.assertEqual(first['corrected'], 1)
+        self.assertEqual(first['unmatched_pins'], 0)
+        # The correction moved the row's own date, so a pin keyed on the old date would now find nothing. The
+        # window is what keeps it matching the row it corrected.
+        second = KP.apply([row], SLOTS, pins)
+        self.assertEqual(second['corrected'], 1)
+        self.assertEqual(second['unmatched_pins'], 0)
+        self.assertEqual(row['date'], '2026-12-17')
+        self.assertEqual(row['kickoff_utc'], '2026-12-17T20:00:00Z')
+
+    def test_a_date_correcting_pin_without_a_window_is_counted(self):
+        row = _row(match_key='2026-12-15|17:00|ys:189689|ys:8633', date='2026-12-15',
+                   kickoff_utc='2026-12-15T17:00:00Z', home_team_id=189689, away_team_id=8633,
+                   competition_ar='كأس ملك إسبانيا')
+        pins = {'corrections': [{
+            'home_team_id': 189689, 'away_team_id': 8633, 'date': '2026-12-15',
+            'kickoff_utc': '2026-12-17T20:00:00Z', 'evidence': {}}]}
+        counts = KP.apply([row], SLOTS, pins)
+        self.assertEqual(counts['date_moved_without_window'], 1)
+        # and it is already inert on the next build - that silence is the defect the count exists to expose
+        self.assertEqual(KP.apply([row], SLOTS, pins)['unmatched_pins'], 1)
+
+    def test_published_date_correcting_pins_carry_their_window(self):
+        import json
+        doc = json.load(open(os.path.join(ROOT, 'data', 'kickoff_pins.json'), encoding='utf-8'))
+        moved = [c for c in doc['corrections']
+                 if str(c.get('date') or '')[:10] != str(c.get('kickoff_utc') or '')[:10]]
+        self.assertTrue(moved, 'expected at least one date-correcting pin in the published file')
+        for c in moved:
+            a, b = str(c['date'])[:10], str(c['kickoff_utc'])[:10]
+            self.assertEqual(c.get('date_window'), [min(a, b), max(a, b)], c.get('match_key'))
+            self.assertEqual(c.get('date_original'), a, c.get('match_key'))
+            self.assertEqual(c.get('date_corrected'), b, c.get('match_key'))
+
     def test_the_policy_is_idempotent(self):
         row = _row()
         KP.apply([row], SLOTS, {})

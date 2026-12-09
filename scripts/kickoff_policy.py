@@ -329,7 +329,7 @@ def apply(rows, slots=None, pins=None, now=None):
     pins = pins or {}
     now = now or dt.datetime.now(dt.timezone.utc)
     counts = {'rows': 0, 'corrected': 0, 'pinned_not_announced': 0, 'impossible_slot': 0,
-              'kept': 0, 'unchecked': 0, 'unmatched_pins': 0}
+              'kept': 0, 'unchecked': 0, 'unmatched_pins': 0, 'date_moved_without_window': 0}
 
     matched = set()
     for pin in pins.get('corrections') or []:
@@ -337,6 +337,13 @@ def apply(rows, slots=None, pins=None, now=None):
         if ko is None:
             counts['unmatched_pins'] += 1
             continue
+        pin_date = str(pin.get('date') or '')[:10]
+        if pin_date and ko.strftime('%Y-%m-%d') != pin_date and not pin.get('date_window'):
+            # A correction that moves the date unmakes its own key: the row leaves `date` behind, so a pin matched
+            # on `date` stops matching the row on the next build and the correction survives only because it was
+            # already written into the file. Owner 2026-12-09 (parent, 02:32): every pin that moves a date records
+            # both dates and carries a window covering exactly those two, so the pin keeps matching what it fixed.
+            counts['date_moved_without_window'] += 1
         for rec in rows:
             if not _pin_matches(rec, pin):
                 continue
@@ -463,6 +470,7 @@ def main(argv=None):
     import argparse
     import copy
     import hashlib
+    import sys as _sys
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument('--feed', default='match_channels.json')
@@ -481,9 +489,13 @@ def main(argv=None):
     if counts.get('unmatched_pins'):
         # A pin that found no row is a warning, never silence: a fixture that left its published window means the
         # organiser moved it, and that is exactly the change worth being told about.
-        import sys as _sys
         _sys.stderr.write('WARNING: %d kickoff pin(s) matched no row - a fixture may have moved out of its window\n'
                           % counts['unmatched_pins'])
+    if counts.get('date_moved_without_window'):
+        # The same silence in a different shape: a pin whose own correction moved the row's date can never match
+        # that row again, so nothing checks it on the next build.
+        _sys.stderr.write('WARNING: %d kickoff pin(s) move a date without a date_window - the pin cannot match the '
+                          'row it corrected on the next build\n' % counts['date_moved_without_window'])
     for op in ops:
         print('  %-40s -> %-40s %s' % (op['retired_key'], op['new_key'],
                                        'no time published' if op.get('clear') else 'corrected'))

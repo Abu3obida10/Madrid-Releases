@@ -7,6 +7,7 @@ is not the file teaches everyone to ignore it, and then the day a file really lo
 So the guard has three states - compared and fine, compared and failed, and never compared - and the third one
 exits 2 with its own words.
 """
+import datetime
 import io
 import os
 import sys
@@ -256,3 +257,43 @@ class ARefusalIsNotAnOutage(unittest.TestCase):
 
     def test_a_refusal_fails_the_run(self):
         self.assertIn('not served', C.FAILING)
+
+
+class ALiveFileIsMeasuredByItsAge(unittest.TestCase):
+    """Owner 2026-12-09 (parent): live_ticks.json is rebuilt every three minutes, so comparing its content differs
+    every single run and means nothing - and a warning that fires forever teaches the reader to ignore the one that
+    matters. A live file is measured by how old it is, with a ceiling that comes from its own cadence."""
+
+    NOW = datetime.datetime(2026, 12, 9, 0, 20, tzinfo=datetime.timezone.utc)
+
+    def _doc(self, minutes_ago):
+        return {'generated_utc': (self.NOW - datetime.timedelta(minutes=minutes_ago)).strftime('%Y-%m-%dT%H:%M:%SZ')}
+
+    def test_a_fresh_live_file_is_not_a_difference(self):
+        verdict = C.live_verdict('live_ticks.json', self._doc(2), self._doc(2), 'sizes', self.NOW)
+        self.assertEqual(verdict[1], 'live snapshot')
+
+    def test_a_served_live_file_past_its_ceiling_is_a_failure(self):
+        verdict = C.live_verdict('live_ticks.json', self._doc(45), self._doc(2), 'sizes', self.NOW)
+        self.assertEqual(verdict[1], 'snapshot stale')
+        self.assertIn('served', verdict[2])
+        self.assertIn('10-minute ceiling', verdict[2])
+
+    def test_a_stale_committed_side_counts_too(self):
+        verdict = C.live_verdict('live_ticks.json', self._doc(2), self._doc(45), 'sizes', self.NOW)
+        self.assertEqual(verdict[1], 'snapshot stale')
+        self.assertIn('committed', verdict[2])
+
+    def test_a_live_file_with_no_readable_stamp_cannot_prove_it_is_fresh(self):
+        verdict = C.live_verdict('live_ticks.json', {'rows': []}, self._doc(2), 'sizes', self.NOW)
+        self.assertEqual(verdict[1], 'snapshot stale')
+
+    def test_the_slower_live_files_get_an_hour(self):
+        verdict = C.live_verdict('cycle_stamp.json', self._doc(45), self._doc(45), 'sizes', self.NOW)
+        self.assertEqual(verdict[1], 'live snapshot')
+
+    def test_a_file_that_is_not_live_is_compared_as_before(self):
+        self.assertIsNone(C.live_verdict('match_center.json', self._doc(45), self._doc(2), 'sizes', self.NOW))
+
+    def test_a_stale_snapshot_fails_the_run(self):
+        self.assertIn('snapshot stale', C.FAILING)

@@ -22,6 +22,8 @@ fails teaches everyone to ignore the one that matters. So the verdict is about c
   content lost      the served body carries fewer values than the committed one (failure)
   window mismatch   the two sides cover different periods, so there is nothing to compare (not a failure)
   not served        the worker answered and refused a file that is committed - published and invisible (failure)
+  live snapshot     a file rebuilt every few minutes, fresh enough: its age is the measure, not its content
+  snapshot stale    a live file older than its own ceiling: the writer stopped (failure)
   unparseable       one side is not JSON, so nothing can be compared (failure)
   not measured      the worker did not answer (429, timeout, any transport failure), so nothing was compared
 
@@ -51,7 +53,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKER = os.environ.get('MADRID_WORKER', 'https://madrid-live.mostafahassan1582000.workers.dev').rstrip('/')
 UA = {'User-Agent': 'madrid-served-check'}
 STAMPS = ('updated_at', 'generated_at', 'generated_utc', 'refreshed_at', 'updated')
-FAILING = ('content lost', 'unparseable', 'not served')
+FAILING = ('content lost', 'unparseable', 'not served', 'snapshot stale')
+
+# Owner 2026-12-09 (parent): a live file changes every few minutes by definition, so comparing its content says
+# nothing and says it every run - and a warning that fires forever teaches the reader to ignore the one that
+# matters. A live snapshot is measured by how old it is, with a ceiling that comes from its own cadence:
+#   live_ticks.json  five commits in eleven minutes (00:08, 00:10, 00:13, 00:16, 00:19) - ten minutes of silence is
+#                    a stopped writer, not a slow one;
+#   match_live.json and cycle_stamp.json  move with the cycle, so an hour of silence is a stopped writer.
+# A live file whose ceiling nobody has established gets an hour rather than being compared by content.
+LIVE_SNAPSHOTS = {'live_ticks.json': 10, 'match_live.json': 60, 'cycle_stamp.json': 60}
 UNMEASURED = 'not measured'
 
 
@@ -248,6 +259,45 @@ def refusal(exc):
     return None
 
 
+def live_ceiling(path):
+    """Minutes a live file may be old before it is a failure, or None when the file is not a live snapshot."""
+    return LIVE_SNAPSHOTS.get(os.path.basename(path))
+
+
+def snapshot_age_minutes(doc, now):
+    """How old a document says it is, in minutes, or None when it carries no readable stamp."""
+    raw = stamp(doc)
+    if not isinstance(raw, str):
+        return None
+    try:
+        when = datetime.datetime.fromisoformat(raw.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=datetime.timezone.utc)
+    return (now - when).total_seconds() / 60.0
+
+
+def live_verdict(path, served, committed, sizes, now=None):
+    """The verdict for a live file: how fresh it is, not whether its content moved. None for every other file."""
+    ceiling = live_ceiling(path)
+    if ceiling is None:
+        return None
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    ages = {}
+    for side, doc in (('served', served), ('committed', committed)):
+        ages[side] = snapshot_age_minutes(doc, now)
+    said = ', '.join('%s %s' % (side, 'carries no readable stamp' if age is None else '%.0f min old' % age)
+                     for side, age in ages.items())
+    stale = [side for side, age in ages.items() if age is None or age > ceiling]
+    detail = '%s; %s; a live snapshot is measured by its age, not by whether its content moved (ceiling %d min)' % (
+        sizes, said, ceiling)
+    if stale:
+        return (path, 'snapshot stale', '%s; %s past the %d-minute ceiling: the writer stopped, the file did not '
+                'change' % (detail, ' and '.join(stale), ceiling))
+    return (path, 'live snapshot', detail)
+
+
 def compare(pair):
     """None when the two sides agree, else (path, verdict, detail)."""
     path, rel = pair
@@ -280,6 +330,9 @@ def compare(pair):
     if canon(s, True) == canon(c, True):
         return (path, 'stamp only', '%s; served updated %s, committed updated %s'
                 % (sizes, stamp(s), stamp(c)))
+    live = live_verdict(path, s, c, sizes)
+    if live:
+        return live
     mismatch = window_mismatch(s, c)
     if mismatch:
         return (path, 'window mismatch', '%s; %s' % (sizes, mismatch))

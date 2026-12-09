@@ -324,7 +324,12 @@ def goal_count(scorers, side):
 
 
 def dedupe(scorers):
-    """One goal printed twice is one goal: same side, same player, same minute, same type."""
+    """One goal printed twice is one goal: same side, same player, same minute, same type.
+
+    The key is exactly (side, norm(player_name_ar), minute, type or 'normal'), so a goal is only ever dropped when
+    all four are equal: two different players in one minute are two goals, one player at two minutes is two goals,
+    a penalty and a goal are two entries, and an entry with no name is never dropped at all.
+    """
     out, seen = [], set()
     for e in scorers or []:
         key = (e.get('side'), norm(e.get('player_name_ar')), e.get('minute'), e.get('type') or 'normal')
@@ -1146,6 +1151,42 @@ def _side_counts(row):
     return (home, away)
 
 
+def _goal_identity(e):
+    """What makes two printed goals one goal: side, normalized name, minute, type - the key dedupe() uses."""
+    return (e.get('side'), norm(e.get('player_name_ar')), e.get('minute'), e.get('type') or 'normal')
+
+
+def carry_chalked_off(keep, group):
+    """Every chalked-off goal any copy of this fixture saw, on the one row that survives the collapse.
+
+    c6da1406e collapsed 229 duplicate rows - one row per fixture, which is right - and
+    took 19 disallowed entries with them over 17 fixtures (petrol-asyut x el-mokawloon 0-2 lost two, tottenham x
+    fulham 1-1 lost two, serbia x france 0-1 lost one, and fourteen more). A disallowed goal is not part of the
+    score, so it can never be the reason a copy's list fails to add up, and the copy whose list adds up is not
+    always the copy that saw the goal that was chalked off. So the collapse carries the non-scoring entries over
+    from every copy: the surviving row still prints a list that adds up to its own score, and a chalked-off goal
+    is still shown as one. Nothing that counts in a score is added here, so _side_counts() cannot move.
+
+    Returns (scorers, carried).
+    """
+    scorers = list(keep.get('scorers') or [])
+    seen = set(_goal_identity(e) for e in scorers)
+    carried = 0
+    for other in group:
+        for e in other.get('scorers') or []:
+            if (e.get('type') or 'normal') in SCORING_TYPES:
+                continue
+            key = _goal_identity(e)
+            if key in seen:
+                continue
+            seen.add(key)
+            scorers.append(dict(e))
+            carried += 1
+    if carried:
+        scorers.sort(key=lambda e: (e.get('minute') is None, e.get('minute') or 0, e.get('side') or ''))
+    return scorers, carried
+
+
 def key_sources(doc):
     """(slug-keyed rows, ys-keyed rows) in the file as it stands, so a merge that moves keys says so out loud."""
     slug = ys = 0
@@ -1281,6 +1322,8 @@ def merge_duplicate_fixtures(doc, key_index=None):
         if exact:
             keep = next((r for r in exact if r.get('match_key_source') == 'match_center'), exact[0])
             report['exact'] += 1
+            keep['scorers'], carried = carry_chalked_off(keep, g)
+            report['chalked_off_carried'] = report.get('chalked_off_carried', 0) + carried
         else:
             best = max(g, key=lambda r: len(r.get('scorers') or []))
             keep = dict(best)
@@ -1308,6 +1351,8 @@ def merge_duplicate_fixtures(doc, key_index=None):
                                 'to %d-%d, so the list is withheld' % (now_utc(), len(g), score[0], score[1]))
                 report['withheld'] += 1
             else:
+                keep['scorers'], carried = carry_chalked_off(keep, g)
+                report['chalked_off_carried'] = report.get('chalked_off_carried', 0) + carried
                 keep['note'] = ('merged at %s from %d rows for this fixture; neither carries a final_score, so '
                                 'the longer list is kept and nothing is claimed about the score'
                                 % (now_utc(), len(g)))
@@ -2007,10 +2052,12 @@ def main():
     doc, merged_dup, dup_report = merge_duplicate_fixtures(doc, centre_index)
     if merged_dup:
         print('rows %d | distinct matches %d | duplicates %d | keys by source: slug %d | ys %d | kept an '
-              'exact list %d | list withheld %d | score conflict %d | no score %d | keys kept in legacy_keys %d'
+              'exact list %d | list withheld %d | score conflict %d | no score %d | keys kept in legacy_keys %d | '
+              'chalked-off goals carried over %d'
               % (prev_n, len(doc['rows']), merged_dup, key_sources(doc)[0], key_sources(doc)[1],
                  dup_report['exact'], dup_report['withheld'], dup_report['score_conflict'],
-                 dup_report['no_score'], dup_report.get('keys_kept_in_legacy', 0)))
+                 dup_report['no_score'], dup_report.get('keys_kept_in_legacy', 0),
+                 dup_report.get('chalked_off_carried', 0)))
     fg_goals = None
     if a.filgoal_goals:
         fg_doc = json.load(open(a.filgoal_goals, encoding='utf-8'))

@@ -191,5 +191,37 @@ class TheCountersDescribeTheRowsThatSurvived(unittest.TestCase):
         self.assertEqual(counts['reasons'], {'competition_not_followed': 1, 'unclassified': 0})
 
 
+class ALatinChannelNameCostsTheFieldNotTheRow(unittest.TestCase):
+    """A match that disappears because its channel name is not Arabic is a worse answer than the match with no channel.
+
+    The row keeps the name it does have, in channel_name_unresolved, so the empty field is a stated fact. The check
+    reads that evidence: a row that says it is unresolved without carrying the name is still a failure.
+    """
+
+    def test_the_row_publishes_with_the_field_cleared(self):
+        built = [row('a|1', channel_ar='beIN Xtra 7', channel_provenance='satellite')]
+        doc, st = run(built, published=None)
+        self.assertEqual(len(doc['matches']), 1, 'the row was published')
+        r = doc['matches'][0]
+        self.assertIsNone(r['channel_ar'])
+        self.assertEqual(r['channel_name_unresolved'], 'beIN Xtra 7')
+        self.assertEqual(st['cleared'], [{'match_key': 'a|1', 'field': 'channel_ar',
+                                          'value': 'beIN Xtra 7', 'writer': 'satellite'}])
+        self.assertEqual(st['held_back'], 0)
+
+    def test_a_row_that_says_unresolved_without_the_name_still_fails(self):
+        f = C.row_failures_of(row('a|1', channel_ar=None, channel_name_unresolved=''),
+                              {'a|1': {'match_key': 'a|1', 'channel': 'بي إن 1'}}, FAMILY)
+        self.assertEqual([x['test'] for x in f], [C.EMPTY_CHANNEL])
+        self.assertEqual(C.row_failures_of(row('a|1', channel_ar=None, channel_name_unresolved='beIN Xtra 7'),
+                                           {'a|1': {'match_key': 'a|1', 'channel': 'بي إن 1'}}, FAMILY), [])
+
+    def test_a_row_with_another_failure_is_still_held(self):
+        built = [row('a|1', 'two-source', channel_ar='beIN Xtra 7')]
+        doc, st = run(built, published=None)
+        self.assertEqual(len(doc['matches']), 0)
+        self.assertEqual(st['held_back'], 1)
+
+
 if __name__ == '__main__':
     unittest.main()

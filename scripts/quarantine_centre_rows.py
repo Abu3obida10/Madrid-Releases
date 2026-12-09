@@ -78,6 +78,29 @@ def _recount(doc):
                         'unclassified': unclassified, 'reasons': reasons}
 
 
+FIELD_ONLY = (checks.LATIN_CHANNEL, checks.PLATFORM_LABEL)
+
+
+def _clear_the_field(row, row_failures, src, family):
+    """The row with its channel field cleared, when that is all it is missing; None when it is more than a field.
+
+    A Latin channel name in an Arabic field is a field with no value we can publish - not a row to lose. A match
+    that does not appear because its channel name is unresolved is a worse answer than the same match with an empty
+    channel and a note saying why. The row keeps the name it does have, so the gap is stated on the row itself.
+    """
+    tests = {f['test'] for f in row_failures}
+    if not tests or not tests.issubset(FIELD_ONLY):
+        return None
+    fixed = copy.deepcopy(row)
+    wanted = str(row.get('channel_ar') or row.get('channel_alt') or '').strip()
+    fixed['channel_ar'] = None
+    fixed['channel_alt'] = None
+    fixed['channel_name_unresolved'] = wanted
+    if checks.row_failures_of(fixed, src, family):
+        return None
+    return fixed
+
+
 def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
     """Return (doc, state). No I/O, so the decision is testable on documents.
 
@@ -94,11 +117,18 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
     for r in (prev_doc or {}).get('matches') or []:
         prev_rows.setdefault(r.get('match_key'), r)
     before = {r.get('match_key'): r for r in (old_state or {}).get('rows') or []}
-    kept, rows = [], []
+    kept, rows, cleared = [], [], []
     for r in doc.get('matches') or []:
         key = r.get('match_key')
         if key not in failures:
             kept.append(r)
+            continue
+        fixed = _clear_the_field(r, failures[key], src, family)
+        if fixed is not None:
+            kept.append(fixed)
+            cleared.append({'match_key': key, 'field': 'channel_ar',
+                            'value': (r.get('channel_ar') or '').strip(),
+                            'writer': r.get('channel_provenance') or None})
             continue
         prev = prev_rows.get(key)
         usable = prev is not None and not checks.row_failures_of(prev, src, family)
@@ -117,7 +147,7 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
     rows.sort(key=lambda x: x['match_key'] or '')
     over = [r['match_key'] for r in rows
             if (now - _parse(r['first_seen'])).total_seconds() > MAX_HOURS * 3600]
-    state = {'schema': 1, 'max_rows': MAX_ROWS, 'max_hours': MAX_HOURS,
+    state = {'schema': 1, 'max_rows': MAX_ROWS, 'max_hours': MAX_HOURS, 'cleared': cleared,
              'held_back': len(rows), 'not_published': sum(1 for r in rows if r['held'] == HELD_UNPUBLISHED),
              'over_budget': len(rows) > MAX_ROWS or bool(over), 'rows_over_hours': over, 'rows': rows}
     return doc, state

@@ -74,7 +74,13 @@ def row_failures_of(r, src, family):
     if 'broadcasts' in r:
         bad(BROADCASTS_ARRAY, {'broadcasts': True}, 'the flat channel fields the app reads')
     ch = (r.get('channel_ar') or '').strip()
-    if not ch:
+    unresolved = str(r.get('channel_name_unresolved') or '').strip()
+    if not ch and unresolved:
+        # The channel is known and its Arabic name is not: the row says so and carries the name it does have, so an
+        # empty field here is a stated fact, not a missing one. A row that says it is unresolved without the name is
+        # still a failure - the evidence has to be on the row.
+        pass
+    elif not ch:
         if key in family:
             if r.get('channel_state') != 'family_only' or not r.get('channel_lead'):
                 bad(FAMILY_ROW, {'channel_state': r.get('channel_state')},

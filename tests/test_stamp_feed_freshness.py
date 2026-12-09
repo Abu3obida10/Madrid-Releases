@@ -41,5 +41,45 @@ class TheStampMovesOnAQuietCycle(unittest.TestCase):
             self.assertEqual(doc['matches'], rows)
 
 
+class TheStampIsRefusedOnAFailedCycle(unittest.TestCase):
+    """A marker that moves when nothing was read says "updated" while the source was never asked."""
+
+    def _log(self, d, rounds):
+        import os
+        os.makedirs(os.path.join(d, 'pipeline'), exist_ok=True)
+        path = os.path.join(d, 'pipeline', 'ys_fetch_log.json')
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump({'rounds': rounds}, f)
+        return path
+
+    def test_a_round_that_errored_blocks_the_stamp(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = self._log(d, [{'at': '2026-12-09T17:00:00Z', 'pages': 0, 'first_error': '403 from ysscores'}])
+            ok, why = S.fetch_round_ok(path)
+            self.assertFalse(ok)
+            self.assertIn('403', why)
+
+    def test_a_round_that_read_no_page_blocks_the_stamp(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = self._log(d, [{'at': '2026-12-09T17:00:00Z', 'pages': 0, 'first_error': None}])
+            ok, _ = S.fetch_round_ok(path)
+            self.assertFalse(ok)
+
+    def test_a_clean_round_allows_it(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = self._log(d, [{'at': '2026-12-09T17:00:00Z', 'pages': 2, 'first_error': None}])
+            ok, why = S.fetch_round_ok(path)
+            self.assertTrue(ok, why)
+
+    def test_no_log_at_all_blocks_it(self):
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as d:
+            ok, _ = S.fetch_round_ok(os.path.join(d, 'pipeline', 'ys_fetch_log.json'))
+            self.assertFalse(ok)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -23,7 +23,36 @@ def stamp(path, checked_at=None):
     return feed_stamp.save_feed(path, doc)
 
 
+def fetch_round_ok(path=None):
+    """Whether the round this cycle just ran actually read its source: (ok, why).
+
+    A stamp that moves when the pages all failed says "updated" while nothing was read, which is the same lie as
+    a marker that never moves. The round the cycle wrote is the only thing that can answer it, so the stamp is
+    refused unless that round is there, error-free and read at least one page.
+    """
+    path = path or os.path.join(ROOT, 'pipeline', 'ys_fetch_log.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        return False, 'no fetch log (%s)' % e
+    rounds = doc.get('rounds') or []
+    if not rounds:
+        return False, 'no round recorded'
+    last = rounds[-1]
+    if last.get('first_error'):
+        return False, 'the last round errored: %s' % last['first_error']
+    if not (last.get('pages') or 0):
+        return False, 'the last round read no page'
+    return True, 'round %s read %s page(s)' % (last.get('at'), last.get('pages'))
+
+
 def main(argv):
+    ok, why = fetch_round_ok()
+    if not ok:
+        print('::error::stamp refused: %s - the feed was not read this cycle, so its marker must not move' % why)
+        return 1
+    print('fetch round: %s' % why)
     for name in FEEDS:
         path = os.path.join(ROOT, name)
         if not os.path.exists(path):

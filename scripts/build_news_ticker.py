@@ -842,6 +842,12 @@ ARTICLE_CONTAINERS = (
     ('youm7.com', 'id="articleBody"'),
     ('aawsat.com', 'entry-article-inner'),
     ('almountakhab.com', 'class="article-body"'),
+    # measured 2026-12-09 09:48Z on a real article page per desk: elwatan 16 paragraphs, kooora 22, aljazeera 9.
+    # yallakora is absent on purpose: its article page answers 403 from the lane's own sandbox even when the
+    # sitemap answers 200, so a match there is not a body and is counted as one rather than pretended.
+    ('elwatannews.com', 'class="content-text-wrapper"'),
+    ('kooora.com', 'id="article-body"'),
+    ('aljazeera.net', 'class="wysiwyg wysiwyg--all-content"'),
 )
 ARTICLE_MAX_PER_BUILD = 10    # a cap so the first build after this lands cannot stall; the carry keeps what it got
 ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
@@ -849,6 +855,7 @@ ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
 # every ordinary build - a morning build takes more than ten new lines, so the first pass would spend the whole
 # budget and the file's older stories would never be filled.
 ARTICLE_BACKFILL_PER_BUILD = 6
+ARTICLE_SITEMAP_PER_BUILD = 6  # the sitemap road gets its own budget, for the same reason the backfill has one
 ARTICLE_PARA_MIN = 60         # a paragraph shorter than this is a caption, a credit or a button
 
 
@@ -1036,6 +1043,92 @@ def label_body_kind(items, articles=None):
         else:
             it['body_kind'] = 'none'
             c['no_body_articles'] += 1
+    return c
+
+
+def norm_title(t):
+    """A headline reduced to what two desks can agree on: no hamza forms, no diacritics, no brackets, digits unified.
+
+    Owner 2026-12-09 (parent): «المطابقة على العنوان بالظبط، بعد تطبيع بسيط». Nothing here rewrites a word. The
+    only things removed are the marks that differ between a sitemap and a mirror for the same headline: alef
+    written four ways, a final ya, tatweel, tashkeel, Arabic-Indic digits, and the punctuation a headline carries
+    for layout. Measured on the 89 mirror rows: every one of the 24 single matches had a raw title that differed
+    only in those marks, and no match paired two different headlines.
+    """
+    t = t or ''
+    t = re.sub(r'[\u064b-\u065f\u0670\u0640]', '', t)
+    t = t.translate(str.maketrans('\u0623\u0625\u0622\u0671', '\u0627\u0627\u0627\u0627')).replace('\u0649', '\u064a')
+    t = re.sub(r'[\u0660-\u0669]', lambda m: str(ord(m.group(0)) - 0x660), t)
+    t = re.sub(r'[\u06f0-\u06f9]', lambda m: str(ord(m.group(0)) - 0x6f0), t)
+    t = re.sub(r'[\u00ab\u00bb()\[\]{}"\'\u201c\u201d\u2018\u2019.,:;\-\u2013\u2014!?\u061f|/\\]', ' ', t)
+    return re.sub(r'\s+', ' ', t).strip()
+
+
+def sitemap_titles(desk, fetch=None):
+    """{normalised title: [(url, raw title)]} from the publisher's own list, or {} when the desk has none."""
+    url = PUBLISHER_LIST.get(desk)
+    if not url:
+        return {}
+    try:
+        body = (fetch or get)(url)
+    except Exception:  # noqa: BLE001
+        return {}
+    import html as _html
+    idx = {}
+    for block in re.findall(r'<url>(.*?)</url>', body, re.S):
+        loc = re.search(r'<loc>\s*([^<]+?)\s*</loc>', block)
+        ti = re.search(r'<news:title>\s*(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*</news:title>', block, re.S)
+        if not (loc and ti):
+            continue
+        idx.setdefault(norm_title(_html.unescape(ti.group(1)).strip()), []).append(
+            (_html.unescape(loc.group(1)).strip(), _html.unescape(ti.group(1)).strip()))
+    return idx
+
+
+def sitemap_body(items, articles, fetch_list=None, fetch_body=None, limit=None):
+    """Give a mirrored row the publisher's own url and text when exactly one headline in the publisher's list matches.
+
+    Owner 2026-12-09 (parent): «لو طابقت عنوان غلط، البودي اللي هيطلع خبر تاني. والبودي الغلط أسوأ من الفاضي بكتير».
+    So a row is filled only on a single exact match after normalisation; two candidates is a skip, never a pick, and
+    the counters say which of the three happened for every row: sitemap_matched, sitemap_missing, sitemap_ambiguous.
+    sitemap_raw_diff counts the matches whose raw titles were not byte-identical - it must stay small, because a big
+    number means the normalisation is agreeing with things a reader would call different headlines.
+    """
+    c = articles if articles is not None else {}
+    for k in ('sitemap_matched', 'sitemap_missing', 'sitemap_ambiguous', 'sitemap_raw_diff', 'sitemap_no_body'):
+        c.setdefault(k, 0)
+    budget = ARTICLE_SITEMAP_PER_BUILD if limit is None else limit
+    spent = 0
+    cache = {}
+    for it in items or []:
+        desk = it.get('source') or ''
+        if desk not in PUBLISHER_LIST or (it.get('body_ar') or '').strip():
+            continue
+        if (it.get('body_kind') or '') == 'post':
+            continue
+        if spent >= budget:
+            break
+        if desk not in cache:
+            cache[desk] = sitemap_titles(desk, fetch=fetch_list)
+        cands = cache[desk].get(norm_title(it.get('title_ar') or '')) or []
+        if not cands:
+            c['sitemap_missing'] += 1
+            continue
+        if len(cands) > 1:
+            c['sitemap_ambiguous'] += 1
+            continue
+        url, raw = cands[0]
+        spent += 1
+        body = (fetch_body or article_body)(url, it.get('title_ar') or '', c)
+        if not body:
+            c['sitemap_no_body'] += 1
+            continue
+        it['body_ar'] = body
+        it['body_kind'] = 'article'
+        it['url'] = url                      # the publisher's own address, so the reader lands on the story
+        c['sitemap_matched'] += 1
+        if raw != (it.get('title_ar') or '').strip():
+            c['sitemap_raw_diff'] += 1
     return c
 
 
@@ -3273,6 +3366,8 @@ def main(argv):
     # reader will actually be able to open.
     backfill_bodies(items, articles)
     probe_publishers(articles, now=now)
+    label_body_kind(items, articles)
+    sitemap_body(items, articles)
     label_body_kind(items, articles)
     for name in per:
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)

@@ -1954,3 +1954,82 @@ class BodyKindTest(unittest.TestCase):
         B.label_body_kind(items, c)
         self.assertIsNone(items[0]['publisher_list'])
         self.assertEqual(c['publisher_list'], {})
+
+class SitemapBodyTest(unittest.TestCase):
+    """Owner 2026-12-09 (parent): «لو طابقت عنوان غلط، البودي اللي هيطلع خبر تاني. والبودي الغلط أسوأ من الفاضي
+    بكتير». So one exact match after normalisation fills a row; two candidates is a skip, never a pick."""
+
+    LIST = ('<url><loc>https://www.elwatannews.com/news/details/1</loc>'
+            '<news:title>ملف يلا كورة.. غرامة واعتراض</news:title></url>'
+            '<url><loc>https://www.elwatannews.com/news/details/2</loc>'
+            '<news:title>خبر تاني خالص</news:title></url>')
+
+    def _items(self, title='ملف يلا كورة.. غرامة واعتراض', **kw):
+        d = {'url': 'https://news.google.com/rss/articles/x', 'source': 'elwatannews',
+             'title_ar': title, 'body_ar': '', 'body_kind': 'none'}
+        d.update(kw)
+        return [d]
+
+    def test_one_exact_match_fills_the_row_and_takes_the_publisher_url(self):
+        items = self._items()
+        c = {}
+        B.sitemap_body(items, c, fetch_list=lambda u: self.LIST,
+                       fetch_body=lambda u, t, c: 'نص الخبر من الناشر')
+        self.assertEqual(items[0]['body_ar'], 'نص الخبر من الناشر')
+        self.assertEqual(items[0]['url'], 'https://www.elwatannews.com/news/details/1')
+        self.assertEqual(c['sitemap_matched'], 1)
+        self.assertEqual(c['sitemap_raw_diff'], 0)
+
+    def test_two_candidates_are_skipped_not_picked(self):
+        lst = self.LIST + ('<url><loc>https://www.elwatannews.com/news/details/3</loc>'
+                           '<news:title>ملف يلا كورة.. غرامة واعتراض</news:title></url>')
+        items = self._items()
+        c = {}
+        B.sitemap_body(items, c, fetch_list=lambda u: lst, fetch_body=lambda u, t, c: 'نص')
+        self.assertEqual(items[0]['body_ar'], '')
+        self.assertEqual(c['sitemap_ambiguous'], 1)
+        self.assertEqual(c['sitemap_matched'], 0)
+
+    def test_no_candidate_is_counted_as_missing(self):
+        items = self._items(title='عنوان مش موجود في الليستة')
+        c = {}
+        B.sitemap_body(items, c, fetch_list=lambda u: self.LIST, fetch_body=lambda u, t, c: 'نص')
+        self.assertEqual(c['sitemap_missing'], 1)
+
+    def test_a_match_whose_raw_title_differs_is_counted(self):
+        items = self._items(title='ملف يلا كورة.. غرامة وإعتراض')
+        c = {}
+        B.sitemap_body(items, c, fetch_list=lambda u: self.LIST, fetch_body=lambda u, t, c: 'نص')
+        self.assertEqual(c['sitemap_matched'], 1)
+        self.assertEqual(c['sitemap_raw_diff'], 1)
+
+    def test_a_channel_post_is_not_looked_up(self):
+        items = self._items(url='https://t.me/mercato077/1', source='mercato077', body_kind='post')
+        c = {}
+        B.sitemap_body(items, c, fetch_list=lambda u: self.LIST, fetch_body=lambda u, t, c: 'نص')
+        self.assertEqual(c['sitemap_matched'], 0)
+
+    def test_a_match_without_a_body_is_not_counted_as_filled(self):
+        items = self._items()
+        c = {}
+        B.sitemap_body(items, c, fetch_list=lambda u: self.LIST, fetch_body=lambda u, t, c: None)
+        self.assertEqual(c['sitemap_matched'], 0)
+        self.assertEqual(c['sitemap_no_body'], 1)
+        self.assertEqual(items[0]['url'], 'https://news.google.com/rss/articles/x')
+
+    def test_the_sitemap_road_has_its_own_budget(self):
+        asked = []
+        items = [{'url': 'https://news.google.com/rss/articles/%d' % i, 'source': 'elwatannews',
+                  'title_ar': 'ملف يلا كورة.. غرامة واعتراض', 'body_ar': '', 'body_kind': 'none'}
+                 for i in range(30)]
+        B.sitemap_body(items, {}, fetch_list=lambda u: self.LIST,
+                       fetch_body=lambda u, t, c: asked.append(u) or 'نص')
+        self.assertEqual(len(asked), B.ARTICLE_SITEMAP_PER_BUILD)
+
+    def test_a_desk_with_no_known_list_is_never_looked_up(self):
+        items = self._items(source='btolat')
+        c = {}
+        B.sitemap_body(items, c, fetch_list=lambda u: self.LIST, fetch_body=lambda u, t, c: 'نص')
+        self.assertEqual(c['sitemap_matched'], 0)
+        self.assertEqual(c['sitemap_missing'], 0)
+

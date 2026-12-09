@@ -51,6 +51,7 @@ from freq_sources import measured_sources
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CENTER = os.path.join(ROOT, 'match_center.json')
+CANDIDATES = os.path.join(ROOT, 'pipeline', 'commentator_urls.json')
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
 # the commentators/details lane's own read of each fixture's page: a build input read from the tree
@@ -2709,6 +2710,37 @@ def _take_kickoff_source(rec, ch):
         rec['kickoff_source_note'] = src
 
 
+def attach_candidate_urls(rows, path=None):
+    """Give a followed row the page prep resolved for it, in a field of its own.
+
+    Owner 2026-12-09 (parent): a fixture whose page nobody resolved and a fixture whose page was read and named
+    nobody both reached the card as "no commentator", so a coverage figure could not tell "we never read" from
+    "there is nothing to read". `source_url` keeps its one meaning - this row was read from that page - and the
+    page that is known but unread goes to `candidate_url` with where it came from and when it was resolved.
+    Nothing is invented here: a row without a resolved candidate is left exactly as it was.
+    """
+    path = path or CANDIDATES
+    try:
+        with open(path, encoding='utf8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {'attached': 0, 'reason': 'no candidate file'}
+    cands = doc.get('matches') or {}
+    attached = 0
+    for rec in rows:
+        if (rec.get('source_url') or '').strip() or not rec.get('followed'):
+            continue
+        row = cands.get(rec.get('match_key')) or {}
+        best = (row.get('best') or '').strip()
+        if not best:
+            continue
+        rec['candidate_url'] = best
+        rec['candidate_from'] = 'pipeline/commentator_urls.json'
+        rec['candidate_at_utc'] = row.get('resolved_at_utc')
+        attached += 1
+    return {'attached': attached, 'reason': None}
+
+
 def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channels_array=False):
     carry_counts = {}
     """Pure merge: returns (new document, summary). Raises ValueError if the result would shrink."""
@@ -3319,6 +3351,12 @@ def main(argv=None):
           % (_counted[True], _counted[False], _counted[None],
              ' '.join('%s=%d' % kv for kv in sorted(_reasons.items(), key=lambda kv: str(kv[0]))),
              _ff['alias_table_sha256'][:12], _ff['clubs_sha256'][:12], _ff['schema']))
+
+    # Owner 2026-12-09 (parent): the row says whether it has a page nobody has read yet. A followed row keeps its
+    # candidate even when the build changes nothing else, so the change below is part of what decides a write.
+    _cand = attach_candidate_urls(doc['matches'])
+    print('candidate urls: %d followed row(s) hold a page nobody has read yet%s'
+          % (_cand['attached'], ' (%s)' % _cand['reason'] if _cand['reason'] else ''))
 
     if want_array:
         with_array = sum(1 for r in doc['matches'] if r.get('channels'))

@@ -13,6 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import publish_guard as guard  # a published file is never written back older than the copy on disk
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 EVIDENCE = 'pipeline/channel_evidence.json'
+CANDIDATES = 'pipeline/commentator_urls.json'
 PRE_READ_HOURS = 24.0
 MAX_READS = 2
 T = lambda s: html.unescape(re.sub(r'\s+', ' ', re.sub('<[^>]+>', '', s))).strip()
@@ -115,13 +116,78 @@ def main(argv=None, fetch=get, sleep=time.sleep):
     ev_rows = {(e.get('match_key'), e.get('channel_ar')): e for e in (evidence_doc.get('channels') or [])
                if e.get('match_key') and e.get('channel_ar')}
     reads = dict(evidence_doc.get('reads') or {})
+    # Owner 2026-12-09 (parent): the page a fixture may be read from lives in its own field. `source_url` means
+    # this row WAS read from that page; a page prep resolved and nobody opened is a `candidate_url`, and writing
+    # it into `source_url` would claim a read that never happened. Reading a candidate is the same one GET.
+    try:
+        cand_doc = load(CANDIDATES)
+    except (OSError, ValueError):
+        cand_doc = {}
+    cands = cand_doc.get('matches') or {}
+
+    def candidate_url(match_key):
+        row = cands.get(match_key) or {}
+        return (row.get('best') or '').strip()
+
+    def page_url(r):
+        return ((r.get('source_url') or '').strip() or (r.get('candidate_url') or '').strip()
+                or candidate_url(r.get('match_key')))
+
+    # Owner 2026-12-09 (parent): a row this lane cannot read used to leave by a silent `continue`, so a fixture
+    # nobody read reached the card looking exactly like a fixture that was read and had nothing to say. The count
+    # is per kickoff day and it is written where the coverage number is read.
+    skipped = {}
+    _skipped_keys = set()
+
+    def skip_no_url(r):
+        mk = r.get('match_key') or ''
+        if mk in _skipped_keys:
+            return
+        _skipped_keys.add(mk)
+        day = (r.get('kickoff_utc') or '')[:10] or 'no_kickoff'
+        skipped[day] = skipped.get(day, 0) + 1
+
+    def in_window(r):
+        try:
+            k = pt(r['kickoff_utc'])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if now - dt.timedelta(hours=a.back_hours) <= k <= now + dt.timedelta(hours=a.ahead_hours):
+            return k
+        return None
+
     todo = []
     for r in live['rows']:
-        if not r.get('source_url') or r.get('status') in ('postponed', 'cancelled'):
+        if r.get('status') in ('postponed', 'cancelled'):
             continue
-        k = pt(r['kickoff_utc'])
-        if now - dt.timedelta(hours=a.back_hours) <= k <= now + dt.timedelta(hours=a.ahead_hours):
-            todo.append((abs((k - now).total_seconds()), r))
+        k = in_window(r)
+        if k is None:
+            continue
+        if not page_url(r):
+            skip_no_url(r)
+            continue
+        todo.append((abs((k - now).total_seconds()), r))
+    # Owner 2026-12-09 (parent): this lane's queue was match_live.json's rows only, so a followed fixture the live
+    # file does not carry was never read - and, because it was never in the queue, never counted as unread either.
+    # A followed fixture inside the window with no commentator joins the queue; its page comes from the candidate
+    # prep resolved, and a row with no page at all is counted in skipped_no_url instead of disappearing.
+    _in_todo = {x[1]['match_key'] for x in todo}
+    for r in center.get('matches') or []:
+        mk = r.get('match_key')
+        if not mk or mk in _in_todo or not r.get('followed'):
+            continue
+        if r.get('status') in ('postponed', 'cancelled'):
+            continue
+        if (r.get('commentator_ar') or '').strip():
+            continue
+        k = in_window(r)
+        if k is None:
+            continue
+        if not page_url(r):
+            skip_no_url(r)
+            continue
+        todo.append((abs((k - now).total_seconds()), r))
+        _in_todo.add(mk)
     todo.sort(key=lambda x: x[0])
     # Owner 2026-12-09 (parent): a channel read inside the window arrives half an hour before kickoff, which is
     # too late for a screen that exists to say where to watch. A fixture that still has no channel is read ONCE
@@ -130,10 +196,15 @@ def main(argv=None, fetch=get, sleep=time.sleep):
     _have = {mk for mk, _ in ev_rows}
     pre_read = []
     for r in live['rows']:
-        if not r.get('source_url') or r.get('status') in ('postponed', 'cancelled'):
+        if r.get('status') in ('postponed', 'cancelled'):
             continue
-        k = pt(r['kickoff_utc'])
+        k = in_window(r)
+        if k is None:
+            continue
         if not (now + dt.timedelta(hours=PRE_READ_HOURS - 1) <= k <= now + dt.timedelta(hours=PRE_READ_HOURS + 1)):
+            continue
+        if not page_url(r):
+            skip_no_url(r)
             continue
         if (r.get('channel_ar') or '').strip() or r['match_key'] in _have:
             continue
@@ -153,8 +224,12 @@ def main(argv=None, fetch=get, sleep=time.sleep):
             continue
         if pages:
             sleep(a.pause)
+        _url = page_url(r)
+        if not _url:
+            skip_no_url(r)
+            continue
         try:
-            h = fetch(r['source_url'])
+            h = fetch(_url)
         except Stop as e:
             stopped = str(e)
             break
@@ -180,7 +255,7 @@ def main(argv=None, fetch=get, sleep=time.sleep):
             ev_rows[(r['match_key'], _name)] = {
                 'match_key': r['match_key'], 'channel_ar': _name,
                 'commentator_ar': _c.get('commentator_ar'),
-                'source_url': r['source_url'], 'read_at_utc': read_stamp,
+                'source_url': _url, 'read_at_utc': read_stamp,
                 'kickoff_utc': r.get('kickoff_utc'),
                 'competition_ar': (cmap.get(r['match_key']) or {}).get('competition_ar')}
             evidence_added += 1
@@ -217,7 +292,11 @@ def main(argv=None, fetch=get, sleep=time.sleep):
         guard.merge_rows(os.path.join(ROOT, 'match_center.json'), center.get('matches') or [],
                          ('commentator_ar', 'commentators', 'commentator_read_at_utc'),
                          top={'commentators_checked_at': stamp})
-    if pages:
+    skipped_total = sum(skipped.values())
+    # Owner 2026-12-09 (parent): a run that read nothing because it had no page to read is a result, not silence.
+    # The file is written when there is something to say - pages read, or fixtures the lane could not open - so an
+    # hour with neither leaves the copy on disk alone instead of committing the same numbers again.
+    if pages or skipped_total:
         os.makedirs(os.path.join(ROOT, os.path.dirname(EVIDENCE)), exist_ok=True)
         dump(EVIDENCE, {'schema': 'channel-evidence/1',
                         'note': ('Every channel the match page printed, with the page it was read from and the '
@@ -227,14 +306,25 @@ def main(argv=None, fetch=get, sleep=time.sleep):
                                  'two, and there is never a third.'),
                         'updated_at': stamp,
                         'channels': sorted(ev_rows.values(), key=lambda e: (e['match_key'], e['channel_ar'])),
-                        'reads': reads})
+                        'reads': reads,
+                        'skipped_no_url': {
+                            'days': dict(sorted(skipped.items())),
+                            'total': skipped_total,
+                            'run_at_utc': stamp,
+                            'note': ('Fixtures inside this lane window that have no page at all to read, by '
+                                     'kickoff date. These are not "no commentator announced" - they are "nobody '
+                                     'read this fixture" - and a coverage number that counts them as announced '
+                                     'is measuring itself.')}})
     json.dump({'run_at': stamp, 'pages_fetched': pages, 'candidates': len(todo),
                                   'fields_changed': changed, 'stopped': stopped, 'changes': log,
                                   'channel_discrepancies_not_written': seen,
                                   'channel_evidence_added': evidence_added,
                                   'pre_read_candidates': len(pre_read),
+                                  'skipped_no_url': skipped_total,
+                                  'skipped_no_url_by_day': skipped,
                                   'reads_total': sum(reads.values())}, open(os.environ.get('COMMENTATOR_REPORT', '/tmp/commentator_run.json'), 'w'), ensure_ascii=False, indent=1)
-    print('pages=%d candidates=%d changed=%d stopped=%s' % (pages, len(todo), changed, stopped))
+    print('pages=%d candidates=%d changed=%d skipped_no_url=%d stopped=%s'
+          % (pages, len(todo), changed, skipped_total, stopped))
     return 0
 
 

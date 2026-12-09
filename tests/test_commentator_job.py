@@ -107,3 +107,72 @@ class ChannelEvidence(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CandidateUrls(unittest.TestCase):
+    """Owner 2026-12-09 (parent): a fixture nobody read must not look like one that was read and said nothing.
+
+    `source_url` means the row was read from that page, so a page prep resolved and nobody opened is kept as a
+    candidate and read from there; a fixture with no page at all is counted in skipped_no_url instead of leaving
+    the queue through a silent `continue`.
+    """
+
+    def _root(self, live_rows, centre_rows, cands):
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, 'pipeline'))
+        json.dump({'rows': live_rows}, open(d + '/match_live.json', 'w'))
+        json.dump({'matches': centre_rows}, open(d + '/match_center.json', 'w'))
+        json.dump({'matches': cands}, open(d + '/pipeline/commentator_urls.json', 'w'))
+        return d
+
+    def test_a_live_row_is_read_from_its_candidate_and_source_url_stays_empty(self):
+        d = self._root([{'match_key': 'k', 'kickoff_utc': '2026-12-10T17:00:00Z', 'status': 'not_started',
+                         'channel_ar': None, 'commentator_ar': None}],
+                       [{'match_key': 'k', 'kickoff_utc': '2026-12-10T17:00:00Z', 'commentator_ar': None}],
+                       {'k': {'best': 'http://ys/match/1', 'resolved_at_utc': '2026-12-09T00:00:00Z'}})
+        old, seen = c.ROOT, []
+        c.ROOT = d
+        try:
+            c.main(['--now', '2026-12-09T16:00:00Z'], fetch=lambda u: seen.append(u) or PAGE, sleep=lambda s: None)
+            r = json.load(open(d + '/match_live.json'))['rows'][0]
+            self.assertEqual(seen, ['http://ys/match/1'])
+            self.assertNotIn('source_url', r, 'a candidate read must not claim the row was read from that page')
+            self.assertEqual(r['commentator_ar'], 'محمد بركات')
+            ev = json.load(open(d + '/pipeline/channel_evidence.json'))
+            self.assertEqual(ev['channels'][0]['source_url'], 'http://ys/match/1')
+        finally:
+            c.ROOT = old
+            shutil.rmtree(d)
+
+    def test_a_followed_fixture_the_live_file_does_not_carry_is_read(self):
+        d = self._root([], [{'match_key': 'c1', 'followed': True, 'status': 'not_started',
+                             'kickoff_utc': '2026-12-10T17:00:00Z', 'commentator_ar': None}],
+                       {'c1': {'best': 'http://ys/match/2', 'resolved_at_utc': '2026-12-09T00:00:00Z'}})
+        old, seen = c.ROOT, []
+        c.ROOT = d
+        try:
+            c.main(['--now', '2026-12-09T16:00:00Z'], fetch=lambda u: seen.append(u) or PAGE, sleep=lambda s: None)
+            self.assertEqual(seen, ['http://ys/match/2'])
+            self.assertEqual(json.load(open(d + '/match_center.json'))['matches'][0]['commentator_ar'],
+                             'محمد بركات')
+        finally:
+            c.ROOT = old
+            shutil.rmtree(d)
+
+    def test_a_fixture_with_no_page_at_all_is_counted_not_dropped(self):
+        d = self._root([{'match_key': 'z', 'kickoff_utc': '2026-12-10T17:00:00Z', 'status': 'not_started',
+                         'commentator_ar': None}],
+                       [{'match_key': 'z2', 'followed': True, 'status': 'not_started',
+                         'kickoff_utc': '2026-12-10T18:00:00Z', 'commentator_ar': None}],
+                       {})
+        old, seen = c.ROOT, []
+        c.ROOT = d
+        try:
+            c.main(['--now', '2026-12-09T16:00:00Z'], fetch=lambda u: seen.append(u) or PAGE, sleep=lambda s: None)
+            self.assertEqual(seen, [], 'nothing was fetched, and the run still says why')
+            ev = json.load(open(d + '/pipeline/channel_evidence.json'))
+            self.assertEqual(ev['skipped_no_url']['total'], 2)
+            self.assertEqual(ev['skipped_no_url']['days'], {'2026-12-10': 2})
+        finally:
+            c.ROOT = old
+            shutil.rmtree(d)

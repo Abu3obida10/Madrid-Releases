@@ -22,6 +22,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_commentator_job
+      # Owner 2026-12-09 (parent): the page each fixture may be read from is resolved BEFORE its window opens, so
+      # the window is spent on the one read that matters. Without this step the candidate file only exists on the
+      # machine that ran prep, the queue's candidate_url is always empty, and every fixture the live file does not
+      # carry stays unread while looking announced. Team pages only (the match page is never opened here), one GET
+      # every 30 s - the same site carries the 62 s match-page lane, and a rate limit here would take that lane
+      # down with it. --budget is seconds of wall clock for this run, so it caps how many pages a run resolves,
+      # not how fast: 900 s at 30 s a request is about 30 pages a run, and the queue drains over a few hours.
+      - name: Resolve the page for each fixture still without one
+        run: python3 scripts/prep_commentator_urls.py --center match_center.json --hours 168 --budget 900
       - name: Refresh commentators
         run: python3 scripts/commentator_job.py --max-pages "${{ github.event.inputs.max_pages || '40' }}"
       - name: Commit and push

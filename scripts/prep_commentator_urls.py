@@ -1,6 +1,6 @@
 """Resolve the ysscores match page for each upcoming fixture BEFORE its reading window opens.
 
-Run:  python3 scripts/prep_commentator_urls.py --center match_center.json [--hours 168] [--budget 90]
+Run:  python3 scripts/prep_commentator_urls.py --center match_center.json [--hours 168] [--budget 900]
       python3 scripts/prep_commentator_urls.py --center match_center.json --dry-run    # plan only, no request
 
 Writes pipeline/commentator_urls.json (repo-relative; no path outside the repository). A fixture the site does
@@ -16,14 +16,22 @@ This never opens a match page: it reads the home team's page, which lists the fi
 on the anchor, and keeps the best-scoring candidate. The match page itself is read once, inside its window,
 by read_commentators.py, which also confirms the kickoff from the page.
 
-Usage: prep_commentator_urls.py --center match_center.json [--hours 48] [--budget 90]
+Pacing: one GET every 30 s (--pause), which is the floor for ysscores; --budget is SECONDS of wall clock
+for the run and only decides how many requests a run makes, never how fast they go.
+
+Usage: prep_commentator_urls.py --center match_center.json [--hours 48] [--budget 900]
 """
 import argparse, datetime as dt, difflib, json, os, re, time, unicodedata, urllib.error, urllib.request
 
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'pipeline', 'commentator_urls.json')
-PACING = 6.0
+# Owner 2026-12-09 (parent): one GET every 30 s from this lane. It reads ysscores team pages and the match-page
+# lane reads the same site at 62 s; resolving at 6 s was ten times the rate that lane judged safe, and a rate
+# limit would take the screen's lane down with this one. The floor is spacing between REQUESTS, not between
+# fixtures, because a fixture the home page does not list costs a second request on the away page.
+PACING = 30.0
+_last_request = [0.0]
 
 
 def norm(s):
@@ -33,7 +41,20 @@ def norm(s):
     return re.sub(r'\s+', ' ', s)
 
 
-def get(url):
+def _pace(pause=None, clock=None, sleep=None):
+    """Wait until `pause` seconds have passed since the last request this process made."""
+    pause = PACING if pause is None else pause
+    clock = clock or time.monotonic
+    sleep = sleep or time.sleep
+    wait = pause - (clock() - _last_request[0])
+    if _last_request[0] and wait > 0:
+        sleep(wait)
+    _last_request[0] = clock()
+    return max(0.0, wait) if _last_request[0] else 0.0
+
+
+def get(url, pause=None):
+    _pace(pause)
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read().decode('utf8', 'replace')
@@ -51,13 +72,13 @@ def close(a, b):
 ANCHOR = re.compile(r'<a\s+href="(https://www\.ysscores\.com/ar/match/[^"]+)"([^>]*)>', re.S)
 
 
-def candidates(page_team_id, home_id, away_id, home, away):
+def candidates(page_team_id, home_id, away_id, home, away, pause=None):
     """Find this exact fixture on a team page.
 
     The anchor carries home_link/away_link with the ysscores team id, so the fixture is found by id and never
     by name: the same club is «كوينز بارك رينجرز» in the centre and «كيو بي آر» on the page.
     """
-    h = get('https://www.ysscores.com/ar/team/%s' % page_team_id)
+    h = get('https://www.ysscores.com/ar/team/%s' % page_team_id, pause=pause)
     ranked = []
     for m in ANCHOR.finditer(h):
         url, attrs = m.group(1), m.group(2)
@@ -86,6 +107,8 @@ def main():
     ap.add_argument('--center', required=True)
     ap.add_argument('--hours', type=float, default=48)
     ap.add_argument('--budget', type=float, default=90)
+    ap.add_argument('--pause', type=float, default=PACING,
+                    help='seconds between requests; the floor for ysscores, not a speed knob')
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--dry-run', action='store_true',
                     help='print the plan and write nothing; safe to run in CI')
@@ -140,18 +163,17 @@ def main():
             break
         try:
             cands = candidates(m.get('home_team_id'), m.get('home_team_id'), m.get('away_team_id'),
-                               m.get('home_ar'), m.get('away_ar'))
+                               m.get('home_ar'), m.get('away_ar'), pause=a.pause)
             if not cands:
                 # the home team's page may not list it: the away side's page lists the same fixture
                 cands = candidates(m.get('away_team_id'), m.get('home_team_id'), m.get('away_team_id'),
-                                   m.get('home_ar'), m.get('away_ar'))
+                                   m.get('home_ar'), m.get('away_ar'), pause=a.pause)
         except (urllib.error.URLError, OSError, ValueError) as e:
             failed += 1
             rows[key] = {'home_ar': m.get('home_ar'), 'away_ar': m.get('away_ar'),
                          'kickoff_utc': m.get('kickoff_utc'), 'candidates': [],
                          'attempts': attempts, 'no_candidate': True,
                          'error': str(e)[:120], 'resolved_at_utc': now.strftime('%Y-%m-%dT%H:%M:%SZ')}
-            time.sleep(PACING)
             continue
         rows[key] = {'home_ar': m.get('home_ar'), 'away_ar': m.get('away_ar'),
                      'kickoff_utc': m.get('kickoff_utc'),
@@ -161,7 +183,6 @@ def main():
                                     (kick(m) - dt.timedelta(minutes=10)).strftime('%Y-%m-%dT%H:%M:%SZ')),
                      'resolved_at_utc': now.strftime('%Y-%m-%dT%H:%M:%SZ')}
         done += 1
-        time.sleep(PACING)
     doc['updated_at'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')
     json.dump(doc, open(a.out, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     have = sum(1 for m in todo if (rows.get(m['match_key']) or {}).get('best'))

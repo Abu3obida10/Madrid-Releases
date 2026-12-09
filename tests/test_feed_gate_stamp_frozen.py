@@ -430,6 +430,32 @@ class AFindingsLogThatOutlivesTheRuns(unittest.TestCase):
         self.assertEqual(V.trim_findings(log, '2026-12-09T12:00:00Z'), [])
 
 
+    def test_a_finding_the_run_no_longer_reports_is_closed_and_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'history.json')
+            V.write_history(path, self._health('2026-12-09T10:00:00Z', {'a.json': self.FROZEN}), keep=1)
+            V.write_history(path, self._health('2026-12-09T10:05:00Z', {'a.json': []}), keep=1)
+            log = json.load(open(path, encoding='utf-8'))['findings_log']
+            self.assertEqual(len(log), 1)                       # closed, not deleted
+            self.assertEqual(log[0]['resolved_at'], '2026-12-09T10:05:00Z')
+            self.assertEqual(log[0]['last_seen'], '2026-12-09T10:00:00Z')
+
+    def test_a_finding_that_comes_back_opens_a_new_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'history.json')
+            V.write_history(path, self._health('2026-12-09T10:00:00Z', {'a.json': self.FROZEN}), keep=1)
+            V.write_history(path, self._health('2026-12-09T10:05:00Z', {'a.json': []}), keep=1)
+            V.write_history(path, self._health('2026-12-09T10:10:00Z', {'a.json': self.FROZEN}), keep=1)
+            log = json.load(open(path, encoding='utf-8'))['findings_log']
+            self.assertEqual(len(log), 2)                       # the closed one and the new one
+            closed = [e for e in log if e.get('resolved_at')]
+            open_ = [e for e in log if not e.get('resolved_at')]
+            self.assertEqual(len(closed), 1)
+            self.assertEqual(len(open_), 1)
+            self.assertEqual(closed[0]['first_seen'], '2026-12-09T10:00:00Z')
+            self.assertEqual(open_[0]['first_seen'], '2026-12-09T10:10:00Z')
+
+
 class AWriterlessFileIsNotADefect(unittest.TestCase):
     """Owner 2026-12-09 (parent): five of the seven published files with a frozen stamp have no writer in this repo
     at all - they are edited by a patch or by hand - and one more is written by a script that always stamps. Calling
@@ -526,3 +552,4 @@ class AWriterlessFileIsNotADefect(unittest.TestCase):
                             writers.append('%s:%d' % (path, i + 1))
                             break
                 self.assertEqual(writers, [], 'a writer appeared for %s: %s' % (name, writers))
+

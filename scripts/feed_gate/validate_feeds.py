@@ -3615,20 +3615,35 @@ FINDINGS_MAX = 2000
 
 
 def merge_findings(log, findings, at):
-    """Fold this run's findings into the standing log: one entry per (file, check), first and last seen."""
-    by_key = {(e.get("file"), e.get("check")): e for e in log if isinstance(e, dict)}
+    """Fold this run's findings into the standing log: one open entry per (file, check), first and last seen.
+
+    Owner 2026-12-09 (parent): a fixed finding that looks exactly like an open one is a log nobody reads. A finding
+    the run no longer reports is CLOSED with `resolved_at`, never deleted - the line stays as the record that it
+    happened and when it stopped. A finding that comes back after being closed opens a NEW line: reviving the old
+    one would erase the fact that it was fixed once and came back, which is the more useful of the two facts.
+    """
+    open_by_key = {}
+    for e in log:
+        if isinstance(e, dict) and not e.get("resolved_at"):
+            open_by_key[(e.get("file"), e.get("check"))] = e
+    seen = set()
     for f in findings:
         key = (f.get("file"), f.get("check"))
-        entry = by_key.get(key)
+        seen.add(key)
+        entry = open_by_key.get(key)
         if entry is None:
             entry = {"file": f.get("file"), "check": f.get("check"), "first_seen": at, "runs": 0}
-            by_key[key] = entry
+            open_by_key[key] = entry
             log.append(entry)
         entry["last_seen"] = at
         entry["count"] = f.get("count")
         entry["blocking"] = f.get("blocking")
+        entry["severity"] = f.get("severity")
         entry["detail"] = f.get("detail")
         entry["runs"] = int(entry.get("runs") or 0) + 1
+    for key, entry in open_by_key.items():
+        if key not in seen:
+            entry["resolved_at"] = at               # closed, kept: a fixed finding is still a finding that happened
     return log
 
 

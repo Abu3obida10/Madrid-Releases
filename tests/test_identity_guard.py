@@ -3,6 +3,13 @@
 Owner 2026-12-07: the served files disagreed about the same fixture, and every disagreement looked like a data
 gap. identity_guard.py resolves a consumer key three ways - exact, retired, and by fixture identity - and fails
 when the third resolves to a centre row: that is a key no reader can join on.
+
+Owner 2026-12-09 (parent): the class that read the published files is gone from this suite. A test that reads what
+was published is red or green by the clock and by whichever lane ran last, not by the code - TodayFiles was the
+third of that shape in one day, after ServedSourceHealth and the news ticker's. The published shape is answered by
+scripts/identity_guard.py, which runs in guards.yml over the same files and prints the numbers; the two ceilings it
+did not carry (via_legacy, and a consumer carrying rows with no exact key) moved into it with the date they were
+measured. What stays in this file builds its own fixtures.
 """
 import os
 import sys
@@ -46,25 +53,31 @@ class DetectsAForeignKey(unittest.TestCase):
         self.assertEqual(result['files']['match_stats.json']['outside_centre'], 1)
 
 
-class TodayFiles(unittest.TestCase):
-    """The published files: nothing beyond the recorded centre key-shape cases."""
+class TheRecordedCeilings(unittest.TestCase):
+    """The numbers the deleted published-files class asserted, answered against a result this test builds."""
 
-    def test_no_new_foreign_key_and_no_stale_baseline_entry(self):
-        result = G.check()
-        found = {(f['file'], f['key']): f['centre_key'] for f in result['foreign']}
-        self.assertEqual(sorted(set(found) - set(G.KNOWN_FOREIGN)), [],
-                         'a consumer names a centre fixture under a key the centre does not carry')
-        self.assertEqual(sorted(set(G.KNOWN_FOREIGN) - set(found)), [],
-                         'a recorded case is no longer foreign: prune KNOWN_FOREIGN')
+    @staticmethod
+    def result(**files):
+        return {'files': files, 'foreign': []}
 
-    def test_most_fixtures_resolve_without_a_legacy_key(self):
-        result = G.check()
-        for name in ('match_channels.json', 'match_stats.json', 'favorites_fixtures.json'):
-            c = result['files'].get(name)
-            if not c:
-                continue
-            self.assertGreater(c['exact'], 0, name)
-            self.assertLessEqual(c['via_legacy'], 60, '%s leans on legacy keys too much' % name)
+    def test_a_consumer_inside_the_ceiling_is_not_a_breach(self):
+        r = self.result(**{'match_stats.json': {'rows': 443, 'exact': 443, 'via_legacy': 60,
+                                                'outside_centre': 0}})
+        self.assertEqual(G.ceiling_breaches(r), [])
+
+    def test_a_consumer_past_the_ceiling_is_named_with_its_number(self):
+        r = self.result(**{'match_channels.json': {'rows': 1065, 'exact': 1004, 'via_legacy': 61,
+                                                   'outside_centre': 0}})
+        self.assertEqual(G.ceiling_breaches(r), [('match_channels.json', 61, 1065)])
+
+    def test_a_consumer_with_rows_and_not_one_exact_key_is_flagged(self):
+        r = self.result(**{'match_stats.json': {'rows': 5, 'exact': 0, 'via_legacy': 0, 'outside_centre': 0},
+                           'match_channels.json': {'rows': 5, 'exact': 1, 'via_legacy': 0, 'outside_centre': 0}})
+        self.assertEqual(G.no_exact_join(r), ['match_stats.json'])
+
+    def test_a_consumer_with_no_rows_is_not_flagged(self):
+        r = self.result(**{'match_stats.json': {'rows': 0, 'exact': 0, 'via_legacy': 0, 'outside_centre': 0}})
+        self.assertEqual(G.no_exact_join(r), [])
 
 
 if __name__ == '__main__':

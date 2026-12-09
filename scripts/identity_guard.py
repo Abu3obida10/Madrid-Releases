@@ -35,7 +35,31 @@ KNOWN_FOREIGN = {
     # was fixed by the 7 Dec channel re-key, so the row now joins the centre directly.
 }
 
+# Owner 2026-12-09 (parent): the suite carried two tests that read the published files and were red or green by the
+# clock rather than by the code - the same class as the ServedSourceHealth test that was removed. A question about
+# the published shape belongs in a guard with a number and a date, and this guard is the one that answers it: it runs
+# on every push to main over the same files and already prints rows/exact/via-legacy/outside-centre per consumer.
+# The two numbers those tests carried and this guard did not are below. Measured 2026-12-09T07:42Z on f2848340e:
+# match_channels 1065 rows exact 1063 via-legacy 1, match_stats 443/442/0, favorites_fixtures 10/9/0.
+# A legacy key is a key the reader still has to resolve a second way, so a consumer drifting toward it is a
+# regression even while every row resolves; a consumer with no exact row at all is not joined to the centre at all.
+VIA_LEGACY_CEILING = 60
 
+
+def ceiling_breaches(result, ceiling=VIA_LEGACY_CEILING):
+    """Consumers leaning on a legacy key past the recorded ceiling, as (file, via_legacy, rows)."""
+    out = []
+    for name, c in sorted((result.get('files') or {}).items()):
+        n = c.get('via_legacy') or 0
+        if n > ceiling:
+            out.append((name, n, c.get('rows') or 0))
+    return out
+
+
+def no_exact_join(result):
+    """Consumers carrying rows but not one key the centre carries as it stands."""
+    return [name for name, c in sorted((result.get('files') or {}).items())
+            if (c.get('rows') or 0) and not (c.get('exact') or 0)]
 
 
 def load(name):
@@ -110,15 +134,22 @@ def main():
     found = {(f['file'], f['key']): f['centre_key'] for f in result['foreign']}
     new_keys = sorted(set(found) - set(KNOWN_FOREIGN))
     fixed = sorted(set(KNOWN_FOREIGN) - set(found))
-    if new_keys or fixed:
+    breaches = ceiling_breaches(result)
+    unjoined = no_exact_join(result)
+    if new_keys or fixed or breaches or unjoined:
         for k in new_keys:
             print('NEW FOREIGN KEY: %s: %s should be %s' % (k[0], k[1], found[k]))
         for k in fixed:
             print('BASELINE ENTRY NO LONGER FOREIGN: %s: %s (was %s) - prune it from KNOWN_FOREIGN'
                   % (k[0], k[1], KNOWN_FOREIGN[k]))
+        for name, n, rows in breaches:
+            print('VIA-LEGACY CEILING: %s resolves %d of %d rows through a legacy key (ceiling %d)'
+                  % (name, n, rows, VIA_LEGACY_CEILING))
+        for name in unjoined:
+            print('NO EXACT JOIN: %s carries rows but not one key the centre carries as it stands' % name)
         return 1
-    print('no consumer names a centre fixture under a foreign key beyond the %d recorded centre key-shape cases'
-          % len(KNOWN_FOREIGN))
+    print('no consumer names a centre fixture under a foreign key beyond the %d recorded centre key-shape cases, '
+          'and none leans on a legacy key past %d' % (len(KNOWN_FOREIGN), VIA_LEGACY_CEILING))
     return 0
 
 

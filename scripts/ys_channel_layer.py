@@ -30,6 +30,8 @@ import re
 import sys
 import time
 import unicodedata
+import http.cookiejar
+import urllib.parse
 import urllib.request
 
 import commentator_lane  # noqa: E402  (one owner for a commentator, and the lane that named it)
@@ -246,23 +248,84 @@ def norm(s):
     return re.sub(r'[^\w]+', '', s.lower())
 
 
+MONTHS_EN = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+             'October', 'November', 'December')
+FIXTURE_ROW = (r'href="https://www\.ysscores\.com/ar/match/(\d+)/([^"]+)"[^>]*'
+               r'home_name="([^"]*)"\s+away_name="([^"]*)"')
+
+
+def day_locale(day):
+    """The date field the fixtures page itself carries: `#get_date` holds `data-locale="December 9,2026"`.
+
+    Built from the date, never from a string typed once: the endpoint takes this format, and a format that
+    changes has to show up as a day the endpoint answered with nothing rather than as a quiet wrong day.
+    """
+    return '%s %d,%d' % (MONTHS_EN[day.month - 1], day.day, day.year)
+
+
+def _parse_fixtures(page):
+    """{match_id: (home, away)} from one fixtures block."""
+    out = {}
+    for mid, _slug, h, a in re.findall(FIXTURE_ROW, page or '', re.S):
+        out[mid] = (html.unescape(h), html.unescape(a))
+    return out
+
+
+def fetch_day(day):
+    """One day's fixtures from the site's own day endpoint. Raises when the endpoint refuses or answers nothing.
+
+    The listing pages are a dead end for any day but today: `/ar/tomorrow_matches` answers 404 and
+    `/ar/fixtures` carries one `data-date`, so a fixture that is not today's could never be indexed and every
+    target beyond today was answered "no ys fixture ... left empty" without a page ever being read. The site's
+    own date control posts the day to `match_date_to`; this is that block. The cookie is the fixtures page's own
+    session cookie, no login, one GET for it.
+    """
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    opener.addheaders = [('User-Agent', UA), ('Accept-Language', 'ar,en;q=0.8')]
+    opener.open(BASE + '/ar/fixtures', timeout=35).read()
+    body = urllib.parse.urlencode({'get_date': day_locale(day)}).encode()
+    req = urllib.request.Request(BASE + '/ar/match_date_to', data=body, headers={
+        'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8',
+        'X-Requested-With': 'XMLHttpRequest', 'Referer': BASE + '/ar/fixtures',
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'})
+    with opener.open(req, timeout=35) as r:
+        return r.read().decode('utf-8', 'replace')
+
+
 def ys_index(need_tomorrow=True, gap=GAP):
-    """{match_id: (home, away)} from the day pages we actually need, one GET each."""
+    """{match_id: (home, away)} for the days we need, from the day endpoint, falling back to the old page.
+
+    Fails safe in one direction only: a day the endpoint does not answer falls back to the listing page the lane
+    read before, so a broken endpoint costs tomorrow its channels and never costs today its own. An endpoint that
+    answers with no fixture row is treated as a failure, not as an empty day.
+    """
+    today = dt.datetime.now(dt.timezone.utc).date()
+    days = [today] + ([today + dt.timedelta(days=1)] if need_tomorrow else [])
     idx = {}
-    pages = TODAY_PAGES if need_tomorrow else TODAY_PAGES[:1]
-    for path in pages:
+    for n, day in enumerate(days):
+        if n:
+            time.sleep(gap)
+        got, how = {}, None
         try:
-            page = get(BASE + path)
-        except Exception as e:
-            print('day page %s failed: %s' % (path, e))
-            continue
-        n0 = len(idx)
-        for mid, _slug, h, a in re.findall(
-                r'href="https://www\.ysscores\.com/ar/match/(\d+)/([^"]+)"[^>]*home_name="([^"]*)"\s+away_name="([^"]*)"',
-                page, re.S):
-            idx[mid] = (html.unescape(h), html.unescape(a))
-        print('day page %s: +%d fixtures (%d total)' % (path, len(idx) - n0, len(idx)))
-        time.sleep(gap)
+            got = _parse_fixtures(fetch_day(day))
+            how = 'day endpoint'
+        except Exception as e:  # noqa: BLE001  (any refusal is a fallback, not a crash)
+            print('day %s: the day endpoint failed (%s: %s) - falling back to the listing page'
+                  % (day, type(e).__name__, e))
+        if not got:
+            if how:
+                print('day %s: the day endpoint answered with no fixture row at all, so the date field or the '
+                      'markup changed - falling back to the listing page instead of writing an empty day' % day)
+            path = TODAY_PAGES[n]
+            try:
+                got = _parse_fixtures(get(BASE + path))
+                how = 'listing page %s' % path
+            except Exception as e:  # noqa: BLE001
+                print('day page %s failed: %s' % (path, e))
+                how = None
+        print('day %s: +%d fixtures (%s)' % (day, len(got), how or 'nothing answered'))
+        idx.update(got)
     return idx
 
 

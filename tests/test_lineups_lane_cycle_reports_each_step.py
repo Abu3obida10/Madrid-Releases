@@ -96,9 +96,13 @@ class ALaneDirectoryThatIsNotThere(unittest.TestCase):
     """A wrong LINEUPS_REPO is one error that names both paths, before any step runs."""
 
     def test_a_missing_lane_directory_stops_the_cycle_before_the_first_step(self):
-        marker = os.path.join(tempfile.mkdtemp(), 'ran')
+        marker_dir = tempfile.mkdtemp()
+        bad_dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, marker_dir, True)
+        self.addCleanup(shutil.rmtree, bad_dir, True)
+        marker = os.path.join(marker_dir, 'ran')
         saved = run_cycle.REPO
-        bad = os.path.join(tempfile.mkdtemp(), 'not-a-repo')
+        bad = os.path.join(bad_dir, 'not-a-repo')
         run_cycle.REPO = bad
         try:
             with self.assertRaises(run_cycle.LaneMissing) as caught:

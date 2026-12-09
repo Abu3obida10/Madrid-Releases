@@ -63,8 +63,11 @@ class AFailureCarriesANumber(unittest.TestCase):
     def test_a_repo_without_a_lane_directory_stops_the_cycle_before_any_step(self):
         # the shape of the real mistake: LINEUPS_REPO pointing somewhere with no lane in it. That is one error that
         # names both paths, before the first step - not four steps that each failed for their own reason.
-        marker = os.path.join(tempfile.mkdtemp(), 'ran')
-        saved, bad = run_cycle.REPO, os.path.join(tempfile.mkdtemp(), 'no-repo-here')
+        marker_dir, bad_dir = tempfile.mkdtemp(), tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, marker_dir, True)
+        self.addCleanup(shutil.rmtree, bad_dir, True)
+        marker = os.path.join(marker_dir, 'ran')
+        saved, bad = run_cycle.REPO, os.path.join(bad_dir, 'no-repo-here')
         run_cycle.REPO = bad
         try:
             with self.assertRaises(run_cycle.LaneMissing) as caught:

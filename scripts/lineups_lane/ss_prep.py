@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Prepare the SofaScore pass: pick the candidates and emit the resolver script.
+
+Owner 2026-12-10: the name search is not evidence. Searching «الأهلي المصري» returns 266626 = National Bank of
+Egypt, whose own Arabic is «البنك الأهلي»; searching «جينت» returns the right club under «كيه أي أي جنت». So every
+search hit is now judged by `ss_name_guard.judge` (ported to JS below so it runs where the search runs), and a row
+says which of the two empty results it got instead of the single word `no-match`:
+  searched-and-absent         the source has no club by that name
+  name-went-to-another-club   the search answered with clubs that are not ours; we learned nothing
+A hit the guard refuses is never dropped silently: it is carried on the row as `refused_*` so the map can be
+built from evidence.
+
+`time-only` used to accept the one event at the same kickoff minute with no team check at all. It is now
+`time-only-refused` unless a team id or a name matched, because that was the only path that could put another
+match's sheet on our fixture.
+
+Candidate = a fixture in /tmp/expected_lineups.json that has no 365 XI on either side,
+kicks off within the window (default -1h .. +24h), and is not postponed/cancelled.
+
+Writes:
+  /tmp/ss_cands.json        the candidate list (for the record)
+  /tmp/ss_resolve_run.js    the script to run in the browser (candidates injected)
+"""
+import json, datetime, os, sys
+
+DS = '/tmp/expected_lineups.json'
+OUT_C = '/tmp/ss_cands.json'
+OUT_JS = '/tmp/ss_resolve_run.js'
+ALIASES = os.environ.get('SS_ALIASES') or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'data', 'ss_aliases.json')
+DEAD = ('postponed', 'cancelled', 'canceled', 'abandoned')
+
+JS = r"""
+const C = __CANDS__;
+const ALIAS = __ALIAS__;   // learned arabic-name -> SofaScore team ids, so a known club is never re-searched
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const get = async p => { try { const r = await fetch(p, {headers: {accept: 'application/json'}}); return {s: r.status, j: r.ok ? await r.json() : null}; } catch (e) { return {s: 0, j: null}; } };
+const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const nameHit = (a, b) => { const x = norm(a), y = norm(b); if (!x || !y) return false; return x === y || (x.length > 3 && y.length > 3 && (x.indexOf(y) === 0 || y.indexOf(x) === 0)); };
+
+// --- the name guard: the source's own Arabic is the witness, never a transliteration of ours ----------------
+const gnorm = s => (s || '').toLowerCase()
+  .replace(/[\u064B-\u0652\u0640\u0670]/g, '')
+  .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+  .replace(/[^\u0600-\u06FFa-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean)
+  .map(w => (w.length > 3 && w.indexOf('ال') === 0) ? w.slice(2) : w).filter(w => w.length > 1);
+const gsim = (a, b) => { if (a === b) return 1; if (a.length < 3 || b.length < 3) return 0;
+  if (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) return Math.min(a.length, b.length) / Math.max(a.length, b.length);
+  let prev = []; for (let j = 0; j <= b.length; j++) prev.push(j);
+  for (let i = 1; i <= a.length; i++) { const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    prev = cur; }
+  return 1 - prev[b.length] / Math.max(a.length, b.length); };
+const gnearest = (w, ours) => { let best = w, sc = 0; for (const o of ours) { const r = gsim(o, w); if (r > sc) { best = o; sc = r; } } return sc >= 0.8 ? best : w; };
+const gcontain = (big, small) => { if (!small.length || small.length > big.length) return false;
+  for (let i = 0; i + small.length <= big.length; i++) { let ok = true;
+    for (let j = 0; j < small.length; j++) if (big[i + j] !== small[j]) { ok = false; break; }
+    if (ok) return true; } return false; };
+const guard = (ourName, team) => {
+  const tr = (((team || {}).fieldTranslations || {}).nameTranslation || {}).ar || '';
+  if (!tr.trim()) return {ok: false, why: 'no arabic from the source', ar: null};
+  const ours = gnorm(ourName), theirs = gnorm(tr).map(w => gnearest(w, ours));
+  if (gcontain(theirs, ours) || gcontain(ours, theirs)) return {ok: true, why: 'the source calls it ' + tr, ar: tr};
+  return {ok: false, why: 'the source calls it ' + tr, ar: tr};
+};
+
+const teamCache = {}, tourCache = {};
+
+async function teamInfo(name) {
+  if (name in teamCache) return teamCache[name];
+  // the alias only ADDS ids: a name pinned to a youth entity must still resolve its senior fixture
+  const r = await get('/api/v1/search/teams?q=' + encodeURIComponent(name)); await sleep(180);
+  const ts = ((r.j || {}).results || []).filter(x => x.type === 'team').map(x => x.entity);
+  const kept = [], refused = [];
+  for (const t of ts) { const g = guard(name, t); (g.ok ? kept : refused).push({id: t.id, name: t.name, ar: g.ar, why: g.why}); }
+  const aliasIds = ALIAS[name] || [];
+  const ids = kept.map(t => t.id);
+  for (const a of aliasIds) if (ids.indexOf(a) < 0) ids.push(a);
+  teamCache[name] = {ids: ids, names: kept.map(t => t.name), refused: refused, searched: r.s === 200};
+  return teamCache[name];
+}
+
+async function pools(comp) {
+  if (comp in tourCache) return tourCache[comp];
+  const t = await get('/api/v1/search/all?q=' + encodeURIComponent(comp)); await sleep(180);
+  const tours = ((t.j || {}).results || []).filter(x => x.type === 'uniqueTournament').map(x => x.entity).slice(0, 3);
+  const out = [];
+  for (const tr of tours) {
+    const s = await get('/api/v1/unique-tournament/' + tr.id + '/seasons'); await sleep(140);
+    const seasons = ((s.j || {}).seasons || []);
+    if (!seasons.length) continue;
+    const n = await get('/api/v1/unique-tournament/' + tr.id + '/season/' + seasons[0].id + '/events/next/0'); await sleep(160);
+    const evs = ((n.j || {}).events || []).map(e => ({id: e.id, start: e.startTimestamp, home: e.homeTeam.name, away: e.awayTeam.name, hid: e.homeTeam.id, aid: e.awayTeam.id}));
+    out.push({tour: tr.name, tid: tr.id, evs: evs});
+  }
+  tourCache[comp] = out;
+  return out;
+}
+
+const out = [];
+for (const c of C) {
+  const H = await teamInfo(c.h), A = await teamInfo(c.a);
+  const ps = await pools(c.comp);
+  const all = [];
+  for (const p of ps) for (const e of p.evs) all.push(e);
+  // the team route catches competitions whose Arabic name does not resolve to the right tournament
+  for (const id of H.ids.slice(0, 2).concat(A.ids.slice(0, 2))) {
+    const n = await get('/api/v1/team/' + id + '/events/next/0'); await sleep(140);
+    for (const e of ((n.j || {}).events || [])) all.push({id: e.id, start: e.startTimestamp, home: e.homeTeam.name, away: e.awayTeam.name, hid: e.homeTeam.id, aid: e.awayTeam.id});
+  }
+  const seenIds = {};
+  const uniq = [];
+  for (const e of all) { if (!seenIds[e.id]) { seenIds[e.id] = 1; uniq.push(e); } }   // the same event arrives from both teams' lists
+  const timeHits = uniq.filter(e => Math.abs(e.start - c.ko) <= 180);
+  const byId = timeHits.filter(e => H.ids.indexOf(e.hid) >= 0 && A.ids.indexOf(e.aid) >= 0);
+  const byName = timeHits.filter(e => H.names.some(n => nameHit(n, e.home)) && A.names.some(n => nameHit(n, e.away)));
+  const row = {k: c.k, h: c.h, a: c.a, comp: c.comp, pools: ps.map(p => p.tour + ':' + p.evs.length), timeHits: timeHits.length};
+  let pick = null;
+  if (byId.length === 1) { pick = byId[0]; row.how = 'time+team-id'; }
+  else if (byId.length > 1) { row.how = 'ambiguous-id:' + byId.length; }
+  else if (byName.length === 1) { pick = byName[0]; row.how = 'time+name'; }
+  else if (byName.length > 1) { row.how = 'ambiguous-name:' + byName.length; }
+  else if (timeHits.length === 1) { row.how = 'time-only-refused'; row.time_only_ev = timeHits[0].id; }
+  else { row.how = (H.refused.length || A.refused.length) ? 'name-went-to-another-club' : 'searched-and-absent'; }
+  row.refused_h = H.refused; row.refused_a = A.refused; row.searched = {h: H.searched, a: A.searched};
+  if (pick) {
+    row.ev = pick.id; row.evname = pick.home + ' - ' + pick.away;
+    row.evhome = {id: pick.hid, name: pick.home}; row.evaway = {id: pick.aid, name: pick.away};
+    const L = await get('/api/v1/event/' + pick.id + '/lineups'); await sleep(200);
+    row.ls = L.s;
+    const J = L.j || {};
+    row.confirmed = J.confirmed === undefined ? null : J.confirmed;
+    for (const s of ['home', 'away']) {
+      const d = J[s] || {};
+      const pl = (d.players || []).filter(p => !p.substitute);
+      row[s] = {formation: d.formation || null, players: pl.map(p => ({
+        id: (p.player || {}).id,
+        ar: ((((p.player || {}).fieldTranslations || {}).nameTranslation) || {}).ar || null,
+        name: (p.player || {}).name || null,
+        num: p.jerseyNumber, pos: p.position}))};
+    }
+    row.has_xi = !!(row.home.players.length >= 11 || row.away.players.length >= 11);
+  }
+  out.push(row);
+}
+return JSON.stringify({read_at: new Date().toISOString(), rows: out});
+"""
+
+
+def main():
+    # Owner 2026-12-09 18:13 Cairo (parent): the pass is limited to the two competitions it still has a chance in -
+    # the Egyptian league and the Moroccan one - and must not spend requests on competitions the source has already
+    # answered with a 404 for every fixture. `--only-comp` filters here, before any request is made.
+    only = [c for i, a in enumerate(sys.argv) if a == '--only-comp' for c in [sys.argv[i + 1]]] if '--only-comp' in sys.argv else []
+    lo = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)
+    hi = lo + datetime.timedelta(hours=25)
+    ds = json.load(open(DS))
+    cands = []
+    for f in ds.get('fixtures') or []:
+        if (f.get('state') or '') in DEAD:
+            continue
+        ko = datetime.datetime.fromisoformat(f['kickoff_utc'].replace('Z', '+00:00'))
+        if not (lo <= ko <= hi):
+            continue
+        # Owner 2026-12-09 14:12 Cairo: a side that came from the payload itself must not disqualify its fixture.
+        # A payload produced with the old filter would silently remove a published XI: the overlay never carries a
+        # side from an earlier build, so a fixture dropped here leaves the next build with nothing to apply and the
+        # eleven it already published disappears while the match is still ahead. Do not simplify this back to
+        # "any side with starters" - that is the bug, and it looks like a tidy-up.
+        # The overlay never carries a side from an earlier build ("a side is never carried from an earlier build"),
+        # so dropping the row here erases the eleven it already published: the two Egyptian fixtures had 11+11 at
+        # 10:08, stopped being candidates, and the 12:10 payload came back with no XI at all. Only a side whose
+        # starters did NOT come from sofascore means "the 365 source already has it".
+        if any(((f.get(s) or {}).get('starters') and (f.get(s) or {}).get('source') != 'sofascore')
+               for s in ('home', 'away')):
+            continue
+        if only and (f.get('competition_ar') or '') not in only:
+            continue
+        cands.append({'k': f['match_key'], 'ko': int(ko.timestamp()),
+                      'h': f.get('home_name_ar'), 'a': f.get('away_name_ar'),
+                      'comp': f.get('competition_ar')})
+    json.dump(cands, open(OUT_C, 'w'), ensure_ascii=False, indent=1)
+    try:
+        aliases = json.load(open(ALIASES))
+    except Exception:
+        aliases = {}
+    js = JS.replace('__CANDS__', json.dumps(cands, ensure_ascii=False)).replace('__ALIAS__', json.dumps(aliases, ensure_ascii=False))
+    open(OUT_JS, 'w').write(js)
+    print('candidates: %d -> %s (%d bytes js)' % (len(cands), OUT_C, len(js)))
+    for c in cands:
+        print('  ', c['k'], '|', c['comp'], '|', c['h'], 'x', c['a'])
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

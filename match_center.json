@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T06:58:28Z",
+ "updated_at": "2026-12-09T07:16:13Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -21500,7 +21500,10 @@
     "goals": "parsed: the goal list the scorer lane parsed names no goal on this side, though the score says there were some"
    },
    "read_carried_from_published": "2026-12-09T02:52:26.271Z",
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "carried_from": "match_center.json",
+   "carried_read_at": "2026-12-09T02:52:26.271Z",
+   "carried_read_at_kind": "read"
   },
   {
    "match_key": "2026-12-09|20:00|ys:9825|ys:8633",
@@ -148315,10 +148318,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-09T06:58:28Z",
+ "updated": "2026-12-09T07:16:13Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-09T06:58:28Z",
+  "decided_at": "2026-12-09T07:16:13Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,
@@ -148413,5 +148416,17 @@
    }
   ]
  },
- "built_from_sha": "16341cb102c5a598ee31ed8d2ad6f92c9d481d10"
+ "built_from_sha": "aea8b800ff992cae7d80074934ccfabcb4cc92a6",
+ "carried_no_read": {
+  "carried": 1,
+  "no_read": 0,
+  "reason": "1 value(s) here were written from an older file instead of read this cycle, and 0 of them name no read at all - a value whose source is unknown, not merely an old one"
+ },
+ "carried_stale": {
+  "hours": 6,
+  "carried": 1,
+  "older_than_hours": 0,
+  "fields": "the score, the status and the kickoff: the fields that change. A name, a venue or a referee is not judged by age",
+  "reason": "0 carried value(s) here rest on a read older than 6 hours. This is an age, not a defect: it is reported for the fields that change"
+ }
 }

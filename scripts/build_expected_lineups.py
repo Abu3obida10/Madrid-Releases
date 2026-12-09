@@ -416,6 +416,32 @@ def lines_from_y(side):
     return [rank[y] for y in ys]
 
 
+def place_overlay_sides(fixtures):
+    """Give a side the overlay added a drawn pitch, and leave `line` absent on it.
+
+    Owner 2026-12-09 14:35 Cairo (parent): formation_pitch.place() is called inside side(), which runs before the
+    overlay, and the overlay replaces the side dict - so the four sides the SofaScore payload adds carry a
+    formation, eleven names and no coordinates, and the pitch screen draws an empty field for them. Those four
+    sides are the two Egyptian fixtures, which the owner watches.
+
+    The coordinates are computed from the formation string so the screen can draw. `line` stays None on them and
+    `has_field_positions` stays False, because a line read off a pitch we drew is the formation string wearing a
+    measurement's name: the two fields differ, and this is the place that keeps them apart.
+
+    Scoped to sides the overlay owns (`source` sofascore). A 365scores side is already placed inside side(), and a
+    365scores side missing a coordinate is a read defect that must not be papered over with a drawn one.
+    """
+    placed = 0
+    for f in fixtures:
+        for s in ('home', 'away'):
+            side = f.get(s) or {}
+            if (side.get('source') == 'sofascore' and side.get('starters')
+                    and not side.get('has_field_positions')):
+                n, _approx = formation_pitch.place(side)
+                placed += 1 if n else 0
+    return placed
+
+
 def attach_lines(fixtures):
     """Write `line` and `line_source` on every starter in the file. Returns (sides with a line, sides without).
 
@@ -773,6 +799,9 @@ def main():
     _ss_ever = {(k, sd): ((r.get('first_seen_ever') or {}).get(sd)) for k, r in prev.items() for sd in ('home', 'away')}
     ss_summary = sofascore_overlay.apply(fixtures, _ss, _ss_status, _ss_age, _ss_ever)
     print('sofascore overlay: %s' % json.dumps(ss_summary, ensure_ascii=False))
+    _drawn = place_overlay_sides(fixtures)
+    if _drawn:
+        print('placed %d overlay sides on a pitch drawn from their formation; line stays null on them' % _drawn)
     # Owner 2026-12-09 14:30 Cairo (parent): the line a player stands on, written here rather than counted on the
     # screen from the four position codes, because a four-line formation cannot come out of four buckets. It runs
     # after the overlay, so a side the overlay added is covered by the same rule and gets None instead of a guess.

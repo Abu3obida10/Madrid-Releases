@@ -468,7 +468,9 @@ class HealthOneVerdict(unittest.TestCase):
         h = self.block({'a': {'ok': True}},
                        self.feeds(kooora={'ok': True, 'stale': True, 'items_kept': 28, 'items_display': 0,
                                           'newest': '2026-12-08T03:02:26Z'}))
-        self.assertTrue(h['ok'])
+        # Owner 2026-12-09 (parent, 03:50): stale is its own count now and it cannot green the gate - the desk
+        # was not read, it answered with nothing inside the display window.
+        self.assertFalse(h['ok'], 'a stale desk never makes the gate green')
         self.assertEqual(h['failed'], [])
         self.assertEqual([(r['name'], r['state'], r['items_kept'], r['items_display']) for r in h['stale']],
                          [('kooora', 'stale', 28, 0)])
@@ -1183,9 +1185,9 @@ class HealthCannotLie(unittest.TestCase):
         self.assertIn('301', row['detail'])
         # Owner 2026-12-08 (parent): the third state. The source stays DECLARED - it is one of ours - and it is
         # NOT a failure, because its refusal is recorded with a reason and a date. `failed` is for what has no
-        # explanation. It is named in `refused_known`, the gate can be green, and if it starts answering or the
-        # refusal changes it leaves this list and shows up as read or as a failure - it is accounted for, not
-        # hidden.
+        # explanation. It is named in `refused_known`, and if it starts answering or the refusal changes it
+        # leaves this list and shows up as read or as a failure - it is accounted for, not hidden. It is still a
+        # feed that was not read, so the gate is red (Owner 2026-12-09, parent, 03:50).
         self.assertIn('alaraby_sport', B.DECLARED_FEEDS)
         self.assertEqual([r['name'] for r in block['failed']], [])
         refused = [r for r in block['refused_known'] if r['name'] == 'alaraby_sport']
@@ -1193,7 +1195,7 @@ class HealthCannotLie(unittest.TestCase):
         self.assertEqual(refused[0]['since'], '2026-12-08')
         self.assertIn('403', refused[0]['error'])
         self.assertEqual(refused[0]['url'], 'https://www.alaraby.co.uk/rss/sport')
-        self.assertTrue(block['ok'])
+        self.assertFalse(block['ok'], 'read below declared is red whatever the buckets say')
         self.assertEqual(block['feeds']['read'], block['feeds']['declared'] - 1)
         self.assertEqual(block['feeds']['refused_known'], 1)
         self.assertEqual(block['feeds']['read'] + block['feeds']['refused_known'],
@@ -1243,7 +1245,9 @@ class HealthCannotLie(unittest.TestCase):
         # still add up to the declared list.
         name = self.published[0]
         block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 0, 'items_display': 0}}))
-        self.assertTrue(block['ok'])
+        # Owner 2026-12-09 (parent, 03:50): a recorded state names a feed that was not read; it does not read
+        # as success and it does not green the gate.
+        self.assertFalse(block['ok'], 'a quiet desk is a desk that was not read')
         self.assertEqual(block['failed'], [])
         row = [r for r in block['known'] if r['name'] == name][0]
         self.assertEqual(row['state'], 'empty')
@@ -1289,7 +1293,7 @@ class HealthCannotLie(unittest.TestCase):
         name = self.published[2]
         block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 12, 'items_display': 0,
                                                 'stale': True}}))
-        self.assertTrue(block['ok'])
+        self.assertFalse(block['ok'], 'a stale desk never makes the gate green')
         self.assertIn(name, [r['name'] for r in block['stale']])
 
 

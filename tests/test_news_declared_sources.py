@@ -11,9 +11,11 @@ The contract these tests hold:
   * every declared feed is one of three things, and the three add up to `declared`: read, a recorded state
     (`refused_known` for a refusal someone wrote down, `stale`/`empty` for a desk that answered with nothing
     new), or unexplained - and an unexplained one is named in `failed`.
-  * `ok` is false when any declared feed is unexplained, and true when every one of them is accounted for.
-    Owner 2026-12-08 (parent), 12:09: "no feed passes without saying what it is" - which replaced the interim
-    rule this file was written for ("read below declared is red on its own, whatever `failed` says").
+  * `ok` is false whenever `read` is below `declared`, whatever `failed` and `known` say. Owner 2026-12-08
+    (parent), 11:47: "read below declared is red on its own"; restated 2026-12-09 03:50 after the 12:09 interim
+    rule ("every declared feed is accounted for") let a `stale` desk raise the sum that greened the gate - the
+    block published at 2026-12-09T01:18Z read declared 12 / read 10 / known 2 / stale 1 / ok true.
+  * `stale` is carried as its own count and it cannot green the gate.
 """
 import importlib.util
 import os
@@ -69,7 +71,9 @@ class TheDenominatorDoesNotShrink(unittest.TestCase):
         self.assertEqual(h['feeds']['declared'], len(B.DECLARED_FEEDS))
         self.assertEqual(h['feeds']['read'], len(B.DECLARED_FEEDS) - 1)
         self.assertEqual(h['failed'], [])
-        self.assertTrue(h['ok'])
+        # Owner 2026-12-09 (parent, 03:50): a recorded refusal is named, not failed - and it is still a feed that
+        # was not read, so the gate is red. The 12:09 version of this line asserted the opposite.
+        self.assertFalse(h['ok'], 'a declared feed that was not read is not green')
         self.assertEqual([(r['name'], r['state']) for r in h['refused_known']],
                          [('alaraby_sport', B.REFUSED_KNOWN_STATE)])
         self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['unexplained'],
@@ -125,7 +129,8 @@ class AKnownStateSaysSinceWhen(unittest.TestCase):
         row = self.known(h, 'filgoal')
         self.assertEqual(row['state'], 'empty')
         self.assertEqual(row['since'], '2026-12-08T12:00:00Z')
-        self.assertTrue(h['ok'])
+        # Owner 2026-12-09 (parent, 03:50): the desk is accounted for and it was not read, so it is red.
+        self.assertFalse(h['ok'], 'a quiet desk is a desk that was not read')
         self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['unexplained'],
                          h['feeds']['declared'])
 
@@ -143,7 +148,8 @@ class AKnownStateSaysSinceWhen(unittest.TestCase):
         self.assertEqual(row['state'], 'stale')
         self.assertEqual(row['since'], '2026-12-08T05:00:00Z')
         self.assertEqual(row['stale_after_hours'], B.EMPTY_TO_STALE_HOURS)
-        self.assertTrue(h['ok'])
+        # Owner 2026-12-09 (parent, 03:50): `stale` is its own count and it cannot green the gate.
+        self.assertFalse(h['ok'], 'a stale desk never makes the gate green')
         self.assertEqual(h['feeds']['stale'], 1)
         self.assertEqual(h['feeds']['empty'], 0)
 
@@ -166,6 +172,32 @@ class AKnownStateSaysSinceWhen(unittest.TestCase):
         h = self.block(self.rows(alaraby_sport={'ok': False, 'items_kept': 0}))
         row = [r for r in h['refused_known'] if r['name'] == 'alaraby_sport'][0]
         self.assertEqual(row['since'], '2026-12-08')
+
+
+class TheReadCountIsTheVerdict(unittest.TestCase):
+    """Owner 2026-12-09 (parent, 03:50): `ok` is the read count, not the sum of the buckets.
+
+    The block published at 2026-12-09T01:18Z carried declared 12, read 10, known 2, stale 1 and `ok: true`:
+    one desk refusing access and one desk answering with nothing new were added to the number that greened the
+    gate. This is that block as a fixture.
+    """
+
+    def test_declared_twelve_read_ten_known_two_stale_one_is_red(self):
+        self.assertEqual(len(B.DECLARED_FEEDS), 12, 'the fixture is the 12 declared feeds of 2026-12-09')
+        rows = all_declared({
+            'alaraby_sport': {'ok': False, 'items_kept': 0, 'error': 'source_refuses_access'},
+            'filgoal': {'ok': True, 'items_kept': 4, 'items_display': 0},
+        })
+        h = block(rows)
+        self.assertEqual(h['feeds']['declared'], 12)
+        self.assertEqual(h['feeds']['read'], 10)
+        self.assertEqual(h['feeds']['known'], 2)
+        self.assertEqual(h['feeds']['stale'], 1)
+        self.assertEqual(h['feeds']['not_read'], 2)
+        self.assertEqual(h['failed'], [])
+        self.assertFalse(h['ok'], 'read below declared is red whatever the other buckets say')
+        self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['unexplained'],
+                         h['feeds']['declared'])
 
 
 if __name__ == '__main__':

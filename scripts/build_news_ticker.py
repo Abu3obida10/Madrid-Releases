@@ -2553,10 +2553,17 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     _read = len(read_rows)
     _known = len(known_rows) + len(refused_rows)
     _unexplained = len(feeds_failed)
-    # Owner 2026-12-08 (parent): the verdict is "every declared source is accounted for" - read with news, or
-    # carrying a recorded state. Not "the denominator shrank", and not "the failed list happens to be empty".
-    # The three numbers are printed so a reader can add them up: read + known + unexplained == declared.
-    _accounted = (_read + _known + _unexplained == _declared) and not failed_rows
+    _stale = len(stale_rows)
+    # Owner 2026-12-09 (parent, 03:50): the 8 Dec 11:47 decision is in force again, and this file had stopped
+    # implementing it. The 12:09 wording read "every declared source is accounted for" and added `known` into
+    # the sum, so a desk that answered with nothing new - `stale` - raised the number that made the gate green:
+    # a silent feed improved the verdict, and `ok` never read `stale` at all. Measured on the block published at
+    # 2026-12-09T01:18Z: declared 12, read 10, known 2, stale 1, ok true.
+    # The verdict is the read count now: every declared feed answered AND put a line on the strip. A recorded
+    # state names a feed that was not read; it is not a substitute for reading it. `stale` is carried as its own
+    # count and cannot green this gate, and `declared` / `read` / `failed` ship together so the gap stays
+    # arithmetic a reader can do - `not_read` states it outright.
+    _accounted = (_read == _declared) and not failed_rows
     return {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
             'ok': _accounted,
             'failed': failed_rows,
@@ -2584,10 +2591,11 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # failed. 11 of 15 with failed 0 and ok true was the block that justified itself; declared 12 beside
             # read 11 is the same hour stated honestly.
             'feeds': {'declared': _declared, 'read': _read, 'known': _known,
+                      'not_read': _declared - _read,
                       'unexplained': _unexplained, 'total': len(FEEDS),
                       'publishing': publishing, 'off_by_design': len(OFF_BY_DESIGN_NAMES),
                       'failed': _unexplained, 'refused_known': len(refused_rows),
-                      'stale': len(stale_rows), 'empty': len(empty_rows),
+                      'stale': _stale, 'empty': len(empty_rows),
                       'redirected': len(redirect_rows)},
             # the known states, named with their reasons: a desk here is accounted for, not working
             'known': known_rows,

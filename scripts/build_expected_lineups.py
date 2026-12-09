@@ -41,6 +41,34 @@ SCHEMA = 'expected-lineups/1'
 POSITION = {1: ('GK', 'حارس مرمى'), 2: ('DF', 'الدفاع'), 3: ('MF', 'الوسط'), 4: ('FW', 'الهجوم')}
 PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
 NO_XI_AR = 'المصدر لا يحمل تشكيلة متوقعة لهذه المباراة'
+def page_cache(gid):
+    """The cached game page for one game id."""
+    return os.path.join(b365.CACHE, 'game_%s.json' % gid)
+
+
+def read_game_page(gid, kickoff, now, refresh):
+    """Read one game page, and say when it was really read.
+
+    Owner 2026-12-09 07:30 Cairo (parent): the builder asked backfill_scores.get_json for a game page, and that
+    function serves its cache file forever - it has no TTL at all - while the row was stamped `checked_at = now`.
+    So the published file claimed a fresh read of a page that could be hours old, and a lineup published after the
+    first cache write never appeared on the card. The rows that read as carried from a previous build were not only
+    carried mappings: their pages came out of that cache.
+
+    The day listing already has the rule this needs (listing_ttl): a day whose fixture is inside the near-kickoff
+    window is read every cycle, any other day keeps six hours. The same rule now applies to the page, and the read
+    time this returns is the page's own, never the build clock.
+    """
+    path = page_cache(gid)
+    ttl = listing_ttl.ttl_for_day(kickoff.date(), [kickoff], now)
+    exists = os.path.exists(path)
+    stale = (not exists) or ttl == 0 or (now.timestamp() - os.path.getmtime(path) > ttl)
+    fresh = bool(refresh) or stale
+    page = b365.get_json(GAME % gid, 'game_%s.json' % gid, fresh)
+    read_at = now if fresh else dt.datetime.fromtimestamp(os.path.getmtime(path), dt.timezone.utc)
+    return page, read_at, ('live' if fresh else 'cache')
+
+
 ALIAS_PATH = os.path.join(ROOT, 'data', 'team_spellings_365.json')
 ALIASES = {}
 try:
@@ -476,14 +504,15 @@ def main():
             fixtures.append(base)
             continue
         try:
-            page = b365.get_json(GAME % gid, 'game_%s.json' % gid, a.refresh)
+            page, read_at, read_mode = read_game_page(gid, t, now, a.refresh)
         except Exception as e:
             base.update({'state': 'read_error', 'checked_at': now.isoformat(), 'source_has_lineups': None,
                          'reason_ar': 'تعذر قراءة صفحة المصدر', 'error': str(e)[:200],
                          'home': None, 'away': None})
             fixtures.append(base)
             continue
-        fetched += 1
+        if read_mode == 'live':
+            fetched += 1
         g = page.get('game') or {}
         members = g.get('members') or []
         p = prev.get(key) or {}
@@ -493,7 +522,7 @@ def main():
             if s:
                 s['source_url'] = GAME % gid
         state = 'both' if (h and aw) else ('one_side' if (h or aw) else 'none')
-        base.update({'state': state, 'checked_at': now.isoformat(),
+        base.update({'state': state, 'checked_at': read_at.isoformat(), 'read_mode': read_mode,
                      'source_has_lineups': bool(g.get('hasLineups')),
                      'reason_ar': None if state != 'none' else NO_XI_AR,
                      'home': h, 'away': aw})

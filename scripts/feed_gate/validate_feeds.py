@@ -2106,14 +2106,54 @@ def check_match_details(res, rows, ctx):
               "has.X is true while absent still explains X as missing", contradiction)
 
 
+# Owner 2026-12-09 (parent): a competition with no table is only a finding when the file does not say why it has
+# none. The served file names a reason on every one of them - an alias spelling whose table lives under the canonical
+# name, a knockout the source answered with no standings block, a friendly with no table in any source, a name the
+# feed does not carry - and counting all of them as "missing" printed 24 where the number with no reason was 0. The
+# same shape as the news `none` placeholder: one number standing for states that are not the same state.
+NO_TABLE_REASON_BUCKETS = ('alias', 'knockout_no_standings', 'friendly', 'no_competition_by_this_name',
+                           'no_verified_365_id', 'written_reason')
+
+
+def no_table_reason_bucket(comp):
+    """The written reason a competition gives for having no table, as a bucket name, or None when it gives none.
+
+    The reason has to be written down, not implied by a status word: `no_table_in_source` says which lane reached the
+    conclusion, and a row carrying the word with no reason beside it is the finding this counts.
+    """
+    note = ' '.join(str((comp or {}).get(k) or '') for k in
+                    ('reason', 'reason_ar', 'duplicate_note', 'display_note', 'link_note', 'note',
+                     'excluded_reason')).strip()
+    if not note:
+        return None
+    status = str((comp or {}).get('status') or '')
+    reason = str((comp or {}).get('reason') or '')
+    if comp.get('duplicate_of') or status == 'alias':
+        return 'alias'
+    if status == 'no_source':
+        return 'no_competition_by_this_name'
+    if 'friendly' in reason.lower():
+        return 'friendly'
+    if 'no standings block' in reason or status == 'no_table_in_source':
+        return 'knockout_no_standings'
+    if 'no verified 365 id' in reason:
+        return 'no_verified_365_id'
+    return 'written_reason'
+
+
 def check_standings(res, rows, ctx):
     """points must equal 3*won + drawn unless a deduction field explains the difference."""
     DEDUCTIONS = ("deduction", "deductions", "points_deduction", "points_adjust", "penalty")
     total, points_bad, played_bad, rank_bad, no_table = 0, [], [], [], []
+    explained = {}
     for name, comp in rows:
         tables = comp.get("tables") or []
         if not tables and comp.get("status") not in ("unreachable", "no_table"):
-            no_table.append((name, comp.get("status")))
+            bucket = no_table_reason_bucket(comp)
+            if bucket is None:
+                no_table.append((name, comp.get("status")))
+            else:
+                explained[bucket] = explained.get(bucket, 0) + 1
         for t in tables:
             trs = t.get("rows") or []
             for r in trs:
@@ -2140,7 +2180,14 @@ def check_standings(res, rows, ctx):
               "played != won + drawn + lost", played_bad)
     add_error(res, "rank_sequence", len(rank_bad), "table ranks are not 1..n in order", rank_bad)
     add_metric(res, "competition_without_table", len(no_table), len(rows),
-               "competition published no table and no reason it should have", no_table)
+               "competition published no table and no written reason why it has none", no_table)
+    if explained:
+        res.setdefault("reports", []).append(
+            {"check": "competition_without_table_explained",
+             "detail": "%d competition(s) carry no table and say why: %s - a written reason is a state, not a defect, "
+                       "so they are reported here and not counted above"
+                       % (sum(explained.values()),
+                          ", ".join("%s %d" % (b, explained[b]) for b in NO_TABLE_REASON_BUCKETS if b in explained))})
 
 
 def check_scorer_lists(res, rows, ctx):

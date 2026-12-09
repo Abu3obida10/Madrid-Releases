@@ -331,6 +331,10 @@ def main():
     hi = now + dt.timedelta(days=a.days)
 
     fixtures, unmapped = [], []
+    # Owner 2026-12-09 02:20 Cairo (parent): the competition gates inside fixture_match run only when a caller
+    # supplies the registry, and this builder does not, so they are dormant here. Counting every evaluation is what
+    # makes that visible: a published zero says the gate is asleep, not that it is working.
+    b365.fixture_match.reset_gate_stats()
     days = {}
     fetched = 0
     # Owner 2026-12-09 00:59 Cairo (parent): a day whose fixture has just started or is about to start is read every
@@ -446,6 +450,7 @@ def main():
             'one_side': sum(1 for f in fixtures if f.get('state') == 'one_side'),
             'none': sum(1 for f in fixtures if f.get('state') == 'none'),
             'unmapped': len(unmapped),
+            'competition_gate': b365.fixture_match.gate_stats(),
             'unmapped_by_reason': dict(sorted(_bucket(unmapped).items())),
             'unmapped_by_coverage': dict(sorted(_bucket(unmapped, 'coverage').items())),
             'resolved_by': dict(sorted(_bucket(fixtures, 'resolved_by').items())),

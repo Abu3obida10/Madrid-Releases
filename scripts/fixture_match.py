@@ -217,6 +217,22 @@ def competitions_agree(ours, theirs, index):
     return True, (ea or eb or 'neither label names a competition'), 'unverified'
 
 
+# Owner 2026-12-09 02:20 Cairo (parent): a gate nobody calls is not safe, it is unseen. The competition gates below
+# only run when the caller supplies the registry, and this lane does not, so they are dormant here - which is exactly
+# why every evaluation is counted: a published zero says the gate is asleep, not that it is working, and the first
+# non-zero says a lane started passing the registry.
+GATE_STATS = {'evaluated': 0, 'differs': 0, 'one_side_evaluated': 0, 'one_side_differs': 0}
+
+
+def reset_gate_stats():
+    for k in GATE_STATS:
+        GATE_STATS[k] = 0
+
+
+def gate_stats():
+    return dict(GATE_STATS)
+
+
 def kickoff_of(row):
     """The fixture's kickoff from its key (`date|HH:MM|ys:..|ys:..`, UTC) or its own field."""
     import datetime as dt
@@ -453,11 +469,14 @@ def pick(row, games, index=None):
             decision['competition_unverified'] = 'the row carries no competition label'
             return game, decision
         agree, reason, note = competitions_agree(ours, theirs, index)
+        GATE_STATS['evaluated'] += 1
         decision['competition_label'] = theirs
         if not agree:
             # Two clubs at one minute are that fixture even when the labels differ: a club cannot play twice in the
             # same minute in two competitions. The competition is supporting evidence, not a veto (owner
-            # 2026-12-09), so the row stays and the difference is written on it instead of the match disappearing.
+            # 2026-12-09), so the row stays and the difference is written on it instead of the match disappearing -
+            # and it is counted, because a gate nobody measures is not a guard.
+            GATE_STATS['differs'] += 1
             decision['competition_differs'] = {'ours': ours, 'theirs': theirs, 'reason': reason}
             return game, decision
         if note == 'unverified':
@@ -535,7 +554,9 @@ def pick(row, games, index=None):
         if index is not None:
             agree, reason, note = competitions_agree(row.get('competition_ar'),
                                                      best['game'].get('competitionDisplayName'), index)
+            GATE_STATS['one_side_evaluated'] += 1
             if not agree:
+                GATE_STATS['one_side_differs'] += 1
                 decision['competition_differs'] = {'ours': row.get('competition_ar'),
                                                    'theirs': best['game'].get('competitionDisplayName'),
                                                    'reason': reason}

@@ -40,6 +40,23 @@ PREV = '/downloads/team_canon_prev.json'
 norm = match_identity.norm_team
 
 
+def register_centre_ids(centre_rows, teams):
+    """Add the centre's own team ids to the cid map, so a number it publishes is recognised as a ys id.
+
+    Owner 2026-12-09 (parent 10:58): `match_center.json` publishes `home_team_id`/`away_team_id` and those numbers are
+    ys ids. A club with no row in team_crests.json was therefore unknown to tag_fallback, and its number - which the
+    centre publishes as `ys:1799393` - was tagged `fm:` on the channel row.
+    """
+    for m in centre_rows or []:
+        for side in ('home_team_id', 'away_team_id'):
+            v = m.get(side)
+            if v in (None, ''):
+                continue
+            teams.setdefault('ys:%s' % v, {'cid': 'ys:%s' % v, 'names_ar': [], 'names_latin': [],
+                                           'fotmob_ids': [], 'source': 'match_center.json'})
+    return teams
+
+
 def tag_fallback(fm, fot, teams):
     """The id space decides the tag, never the field the number arrived in.
 
@@ -205,6 +222,13 @@ def main():
         if t.get('fotmob_id') not in (None, '', 'None'):
             fot.setdefault(str(t['fotmob_id']), cid)
             rec['fotmob_ids'].append(str(t['fotmob_id']))
+
+    # Owner 2026-12-09 (parent 10:58): the id space decides the tag, but the map it decided from was built only from
+    # team_crests.json - so a number the centre publishes as its own ys id (`2026-12-06|16:00|ys:1799393|ys:101668`)
+    # was tagged `fm:` when the row reached the canon, and match_channels.json ended up holding the same fixture
+    # twice under two prefixes. The centre's own team ids are ys ids by definition; register them before any row is
+    # resolved, so tag_fallback can recognise them.
+    register_centre_ids(ce, teams)
 
     def cid(ar, lat, fm):
         if ar and norm(ar) in alias:

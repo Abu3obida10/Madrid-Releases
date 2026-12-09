@@ -91,6 +91,45 @@ def phase_state(status, kickoff_utc, now_dt, has_values=True):
     if st in ('live', 'ht'):
         return st
     return 'live'
+
+
+def move_state(entry, old, new):
+    """Set a row's state and record what it was, so a row that moved is identifiable.
+
+    Owner 2026-12-09 (parent 04:40): this file keeps no per-row state history. The only record of
+    the previous state is the row itself at the start of the build (old), so a row whose state
+    changes carries state_was and state_since_utc and a consumer can tell a row that moved from
+    one that always said this. Without it, not_read 49 -> 35 would be a number nobody could audit.
+    """
+    was = str((old or {}).get('state') or '')
+    if was and was != new:
+        entry['state_was'] = was
+        entry['state_since_utc'] = NOW
+    entry['state'] = new
+
+
+def stats_absence_reason(body, how, ys):
+    """Name what was looked for on a page that was fetched and carried no stats.
+
+    Owner 2026-12-09 (parent 04:40): "no stats" is a shrug. This names the nav, the body and
+    YSscores, so the row says what was read and what was missing from it.
+    """
+    txt = body or ''
+    nav = ''
+    if '"nav"' in txt:
+        tail = txt.split('"nav"', 1)[1][:400]
+        nav = ('no stats tab in the page nav' if '"stats"' not in tail
+               else 'a stats tab is in the nav but the body carries no stats block')
+    n = txt.count('"stats"')
+    bits = ['page fetched (%s)' % how]
+    if nav:
+        bits.append(nav)
+    bits.append('%d "stats" key(s) in the page body' % n)
+    bits.append('no stat values parsed from the body' if n == 0 else 'the stats block parsed to no values')
+    bits.append('YSscores carried none' if not ys else 'YSscores carried no stat values')
+    return '; '.join(bits)
+
+
 NOW = NOW_DT.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 # ---- the file's own keys (DetailsText.STAT_LABELS) and where each comes from -----------------
@@ -948,6 +987,20 @@ def main():
             entry['rekeyed_from'] = old.get('rekeyed_from') or [key_raw]
         if old.get('stats'):
             entry['stats'] = old['stats']
+            # Owner 2026-12-09 (parent 04:40): a carried row kept whatever state string it arrived
+            # with, so nine fixtures that carry YSscores numbers were served as state "not_read" -
+            # the file said it had never read a match it has numbers for. Nothing would ever correct
+            # it: the read queue is built from rows with no stats (needs = not old.get('stats')), so
+            # a row that has them is never queued again. A carried row's state is derived from the
+            # block it carries, not inherited.
+            if entry.get('state') in (None, '', 'not_read'):
+                _carried_fot = any('FotMob' in {s.get('source') for s in (row.get('sources') or [])}
+                                   for row in entry['stats'])
+                _derived = phase_state(r.get('status'), entry.get('kickoff_utc'), NOW_DT, _carried_fot)
+                if _derived == 'not_started':
+                    # a row that carries numbers is not "not started"
+                    _derived = 'finished' if _carried_fot else 'ys_only'
+                move_state(entry, old, _derived)
         # Owner 2026-12-07 (parent 20:43): a row carried forward kept its numbers and lost the fields that say when
         # they were read and which sources were read for them, so the served file showed 380 rows of stats with no
         # provenance at all - the content never shrank, the statement of where it came from did. A carried row
@@ -1089,6 +1142,7 @@ def main():
         rows = build_rows(fot['values'], ys, fm_url, ys_url, NOW)
         if rows:
             entry['stats'] = rows
+            entry.pop('stats_absent', None)
             entry['state'] = phase_state(status, entry.get('kickoff_utc'), NOW_DT, bool(fot['values']))
             # the time the page was really read: this run's clock when it was fetched, the cache file's
             # own time when it was reused
@@ -1098,10 +1152,22 @@ def main():
             nv = sum(1 for r in rows if r['status'] == 'verified')
             print('STATS %s | %s | rows %d | verified %d | fotmob %s | ys %s'
                   % (entry['match_key'], entry['state'], len(rows), nv, how, ys_how))
+        elif body:
+            # Owner 2026-12-09 (parent 04:40): a page that was fetched and carried no stats is not a
+            # read failure, and calling it one hid the difference between "the network dropped this"
+            # and "FotMob has no stats for this fixture". fotmob_unreadable stays for fetch failures
+            # only; a page that answered gets its own state and says what was missing from it.
+            entry['stats_absent'] = {
+                'reason': stats_absence_reason(body, how, ys),
+                'page_url': fm_url,
+                'read_at_utc': fm_read_at,
+            }
+            move_state(entry, old, 'no_stats_on_page')
+            print('STATS %s | %s | no rows (fotmob %s, ys %s) | %s'
+                  % (entry['match_key'], entry['state'], how, ys_how, entry['stats_absent']['reason']))
         else:
             entry['state'] = 'fotmob_unreadable'
-            entry['reason'] = ('page read, fotmob stats null, ysscores carried none'
-                               if body and not ys else (how if body is None else 'no stats from either source'))
+            entry['reason'] = (how if body is None else 'no stats from either source')
             print('STATS %s | %s | no rows (fotmob %s, ys %s) | %s'
                   % (entry['match_key'], entry['state'], how, ys_how, entry['reason']))
 
@@ -1121,8 +1187,11 @@ def main():
                'its date, and counted in counts.id_unverified. counts carries the whole accounting for the file.')
     state_note = (' state: finished / live = the page carried stats and the match is in that phase; '
                   'ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no '
-                  'FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did '
-                  'YSscores; not_started = not played yet; not_read = outside the read window of this run. '
+                  'FotMob id; fotmob_unreadable = the page could not be read at all (fetch failed); '
+                  'no_stats_on_page = the page was fetched and carried no stats - stats_absent names what was '
+                  'looked for and not found, with the page and the read time; not_started = not played yet; '
+                  'not_read = never read by any run. A row that changed state carries state_was and '
+                  'state_since_utc. '
                   'A row is rewritten only when it needs a read: a finished match is read once and kept. '
                   'backfill_reason = the row was read outside the normal window on purpose, and the reason '
                   'is recorded in data/stats_backfill.json, where an entry is eligible for 24 hours from its '

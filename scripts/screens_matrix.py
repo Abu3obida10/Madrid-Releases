@@ -525,14 +525,39 @@ def main():
     lines.append("Package: `%s`  activity: `%s`" % (PACKAGE, ACTIVITY))
     lines.append("Run: %s" % os.environ.get("GITHUB_RUN_ID", "local"))
     lines.append("")
-    lines.append("| # | screen | how it was opened | canvas | fatal | settled | waited | file |")
-    lines.append("|---|---|---|---|---|---|---|---|")
+    # How a screen opened is a finding, not a detail. A screen that only opens
+    # from the remote is a screen with no touch handler, and the report has to
+    # say so instead of filing it as a success.
+    def opened_by(r):
+        via = r.get("via_used") or ""
+        if "arrow keys" in via:
+            return "remote"
+        if "tap" in via:
+            return "touch"
+        if r["slug"] == "01-home":
+            return "itself"
+        return "-"
+
+    by_touch = [r for r in records if opened_by(r) == "touch"]
+    by_remote = [r for r in records if opened_by(r) == "remote"]
+    lines.append("| # | screen | how it was opened | opened by | away from home | canvas | fatal | settled | waited | file |")
+    lines.append("|---|---|---|---|---|---|---|---|---|---|")
     for r in records:
-        lines.append("| %s | %s | %s | %s | %s | %s | %ss | %s |" % (
-            r["slug"].split("-")[0], r["title"], r["how"], r["dims"] or "-",
+        dist = r.get("distinct_home")
+        lines.append("| %s | %s | %s | %s | %s | %s | %s | %s | %ss | %s |" % (
+            r["slug"].split("-")[0], r["title"], r["how"], opened_by(r),
+            ("%.1f%%" % dist) if dist is not None else "-",
+            r["dims"] or "-",
             r["fatal"], "yes" if r["settled"] else "no (still moving)",
             r["seconds"] if r["seconds"] is not None else "-",
-            (r["slug"] + ".png") if r["dims"] else "-"))
+            (r["slug"] + ".png") if r.get("verified")
+            else ((r["slug"] + "-NOT-THIS-SCREEN.png") if r["dims"] else "-")))
+    lines.append("")
+    lines.append("Opened by touch: %d. Needed the remote: %d%s."
+                 % (len(by_touch), len(by_remote),
+                    (": " + ", ".join(r["title"] for r in by_remote)) if by_remote else ""))
+    lines.append("A screen that only opens from the remote has no touch handler;"
+                 " on a touch screen that is a defect of its own, not a success.")
     lines.append("")
     if crashed:
         lines.append("## Crashes")

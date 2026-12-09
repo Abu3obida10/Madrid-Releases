@@ -1638,6 +1638,66 @@ def fill_final_score_from_centre(doc, centre_path=None):
     return {'filled': filled, 'held': held}
 
 
+def rekey_postponed_from_centre(doc, centre_path=None):
+    """A fixture the centre moved takes its key with it.
+
+    Owner 2026-12-09 (parent): olympiacos x aek sat at `2026-12-05|18:00|ys:8638|ys:8563` in this file while the
+    centre carried the same two ys ids at `2026-12-23|18:00|ys:8638|ys:8563` and said postponed. The fixture moved and
+    the scorers row kept the old key, so the row named a match that does not exist and the two files could never meet
+    on a fixture that is on his screen.
+
+    Only a row with no goals is moved. A row that already carries goals stays where it is: those goals belong to the
+    fixture that was played, and moving them would hang them on a date they were not scored on. The move is proved by
+    the two ys ids in order (home then away, so the legs of a two-legged tie are not confused) matching exactly one
+    centre row, and that row saying postponed. The old key stays in legacy_keys.
+    """
+    try:
+        centre = json.load(open(centre_path or CENTRE, encoding='utf-8'))
+    except (IOError, OSError, ValueError):
+        return {'rekeyed': 0, 'kept_with_goals': 0}
+    idx = {}
+    for c in centre.get('matches') or []:
+        parts = str(c.get('match_key') or '').split('|')
+        if len(parts) == 4:
+            idx.setdefault((parts[2], parts[3]), []).append(c)
+    taken = {str(r.get('match_key')) for r in doc.get('rows') or []}
+    rekeyed = kept = 0
+    for row in doc.get('rows') or []:
+        parts = str(row.get('match_key') or '').split('|')
+        if len(parts) != 4:
+            continue
+        goals = [g for g in (row.get('scorers') or []) if isinstance(g, dict)]
+        cands = idx.get((parts[2], parts[3])) or []
+        if len(cands) != 1:
+            continue
+        c = cands[0]
+        if c.get('status') != 'postponed':
+            continue
+        new = str(c.get('match_key') or '')
+        if not new or new == row.get('match_key') or new in taken:
+            continue
+        if goals:
+            kept += 1
+            continue
+        old = row['match_key']
+        legacy = [k for k in (row.get('legacy_keys') or []) if k]
+        if old not in legacy:
+            legacy.append(old)
+        row['legacy_keys'] = legacy
+        row['match_key_previous'] = old
+        row['match_key'] = new
+        row['date'] = new[:10]
+        if c.get('kickoff_utc'):
+            row['kickoff_utc'] = c['kickoff_utc']
+        moved = ('moved to the centre key %s at %s: the fixture was postponed and this row carried no goals, so the '
+                 'old key named a match that does not exist' % (new, now_utc()))
+        row['note'] = ((row.get('note') or '') + '; ' + moved).lstrip('; ') if row.get('note') else moved
+        taken.discard(old)
+        taken.add(new)
+        rekeyed += 1
+    return {'rekeyed': rekeyed, 'kept_with_goals': kept}
+
+
 def rekey_non_id_keys(doc, channels=None):
     """A row keyed by team names or a hash is moved onto the date|time|ys:<home>|ys:<away> shape the file uses.
 
@@ -1798,6 +1858,12 @@ def main():
     # 2026-12-09 (parent): the rekey above can leave a row on the centre's team-name key while the file's join key is
     # the ys shape; those rows are moved onto it where the ids are proved by match_channels.
     doc2, idrep = rekey_non_id_keys(doc2)
+    # 2026-12-09 (parent): a fixture the centre moved keeps its old key here until this runs, so the row names a
+    # match that does not exist and never meets the centre.
+    _post = rekey_postponed_from_centre(doc2)
+    if _post['rekeyed'] or _post['kept_with_goals']:
+        print('postponed fixtures: %d row(s) moved onto the centre key, %d left because they already carry goals'
+              % (_post['rekeyed'], _post['kept_with_goals']))
     if idrep['rekeyed'] or idrep['unresolved'] or idrep['collision']:
         print('keys: %d row(s) moved onto the date|time|ys:<home>|ys:<away> shape, %d left on a name or hash key '
               'with no ys pair proved, %d left because the proved key is already another row\'s'

@@ -2906,11 +2906,16 @@ def display_count(log_items, name, now):
 
 
 OFF_STATE_AR = {'source_refuses_access': 'المصدر رافض الوصول'}
-# Owner 2026-12-09 (parent): «أول مرة ديسك يسكت، المستخدم لازم يعرف ليه الليستة فاضية». A desk that stopped
-# is a state with a sentence of its own, so the screen can say the desk stopped instead of leaving an empty
-# list where «مفيش أخبار» and «الديسك وقف» look the same in the data. Measured 13:02Z: 0 stale rows, so the
-# line changes nothing on screen today and speaks the first time a desk goes quiet.
-STATE_AR = {'stale': 'الديسك ده وقف'}
+# Every state a served row can carry gets a sentence, because a state with no label is the state where the
+# screen goes empty and the user cannot tell why. They are separate sentences because they ask the user to
+# do different things: a desk that stopped publishing still has old content that may be true, a desk that
+# did not answer tells us nothing at all, and a desk that answered with nothing new is not broken. A row
+# says redirect only when urllib could not follow the address - it follows 301/302/303/307/308 by itself,
+# so what is left is a loop pointing at itself - and the sentence is what the screen has to show then.
+STATE_AR = {'stale': 'الديسك ده وقف',
+            'failed': 'المصدر مش راد',
+            'empty': 'المصدر رد ومفيش عنده جديد',
+            'redirect': 'المصدر اتغيّر عنوانه'}
 
 
 def feed_state(h):

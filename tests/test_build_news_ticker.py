@@ -1661,6 +1661,30 @@ class HealthCannotLie(unittest.TestCase):
         self.assertEqual(row['state'], 'stale')
         self.assertEqual(row['state_ar'], 'الديسك ده وقف')
 
+    def test_a_desk_that_did_not_answer_says_a_different_sentence(self):
+        # a stopped desk and a silent one are not the same news: the first has content that may still be
+        # true, the second tells us nothing, so they never share a sentence
+        row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2}, {'ok': False, 'error': 'timeout'})
+        self.assertEqual(row['state'], 'failed')
+        self.assertEqual(row['state_ar'], 'المصدر مش راد')
+        self.assertNotEqual(B.STATE_AR['failed'], B.STATE_AR['stale'])
+
+    def test_a_desk_that_answered_with_nothing_new_is_not_called_broken(self):
+        # answering with nothing new is a normal desk, not a fault, so it never borrows the stopped sentence
+        row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
+                                {'ok': True, 'items_display': 0, 'newest_display': '2026-12-09T13:20:00Z'},
+                                known_row={'state': 'empty'})
+        self.assertEqual(row['state'], 'empty')
+        self.assertEqual(row['state_ar'], 'المصدر رد ومفيش عنده جديد')
+        self.assertNotEqual(row['state_ar'], B.STATE_AR['stale'])
+
+    def test_an_address_that_loops_still_leaves_a_sentence_on_the_row(self):
+        # urllib follows a redirect by itself; a row only says redirect when the address points at itself,
+        # and then the screen has nothing else to show
+        row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2}, {'ok': True, 'redirect': True})
+        self.assertEqual(row['state'], 'redirect')
+        self.assertEqual(row['state_ar'], 'المصدر اتغيّر عنوانه')
+
     def test_a_reading_desk_carries_no_warning_in_words(self):
         row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
                                 {'ok': True, 'items_display': 3, 'newest_display': '2026-12-09T11:50:00Z'})

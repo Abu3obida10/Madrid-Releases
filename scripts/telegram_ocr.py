@@ -29,8 +29,23 @@ ALIAS = os.path.join(ROOT, 'channel_alias_ar.json')
 MC = os.path.join(ROOT, 'match_channels.json')
 TESSDATA = os.environ.get('TESSDATA_PREFIX') or '/tmp/tessdata'
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'}
-CHANNELS = ['OWSR_3', 'matches_today2', 'magicoo3', 'matches_today2317260', 'infosat44',
+CHANNELS = ['OWSR_3', 'matches_today2', 'magicoo3', 'infosat44',
             'AlwanSports', 'sport_news_6', 'Offsideahdaff']
+# Owner 2026-12-09 (parent): `matches_today2317260` left CHANNELS, and the removal is recorded here rather than
+# dropped in silence. The news lane checked it: t.me/s/matches_today2317260 answers with the «Contact @…»
+# placeholder and no subscribers - the account does not exist - so this lane fetched it every cycle and could
+# never produce a reading. The two channels that look dead and are not: `Satellite2024` and `alnaassrr` are
+# alive (about 12k and 28k subscribers) and only preview-locked (302), which is a different fact and not a
+# reason to remove them. If either is ever added here, it is because a human decided to, not because a 302
+# looked like an empty page.
+CHANNELS_REMOVED = {
+    'matches_today2317260': {
+        'removed_at': '2026-12-09',
+        'why': 'the account does not exist: t.me/s/ answers with the «Contact @…» placeholder and no '
+               'subscribers, so every cycle read nothing',
+        'checked_by': 'news lane, 2026-12-09',
+    },
+}
 TRAINED = {'ara': 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ara.traineddata',
            'eng': 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata'}
 

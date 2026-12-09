@@ -44,10 +44,17 @@ jobs:
           # :00 and :30, about 20 s in. 13 runs, 13 cancelled, nothing published since it was split out on 12-07.
           # They run here, before refresh_channels.py, because that script merges the rows they append.
           # A failure is a warning, not a stopped lane: no layer is a quiet cycle.
-          if python3 scripts/forward_walk.py --served https://madrid-live.mostafahassan1582000.workers.dev --layer fixture_layer.json; then
+          # Owner 2026-12-09 (parent 11:54): the code is kept in data/lane_steps/forward_walk.json and the last step
+          # of the lane (scripts/check_lane_steps.py) fails the run after the push when it is not 0.
+          set +e
+          python3 scripts/forward_walk.py --served https://madrid-live.mostafahassan1582000.workers.dev --layer fixture_layer.json 2>&1 | tee /tmp/forward_walk.log
+          FW_RC=${PIPESTATUS[0]}
+          set -e
+          python3 scripts/record_lane_step.py --step forward_walk --exit-code "$FW_RC" --log /tmp/forward_walk.log
+          if [ "$FW_RC" -eq 0 ]; then
             echo "CHANNELS LANE: forward walk completed at $(date -u +%H:%M:%SZ)"
           else
-            echo "::warning::CHANNELS LANE: forward walk FAILED at $(date -u +%H:%M:%SZ)"
+            echo "::warning::CHANNELS LANE: forward walk FAILED (exit $FW_RC) at $(date -u +%H:%M:%SZ)"
           fi
           # The day listing, keyed on the site's own two ids. This reader never resolves a name: it reads the ids
           # off the listing row and appends to pipeline/ys_day_layer.json, which refresh_channels.py merges
@@ -230,3 +237,9 @@ jobs:
               print('::error::CHANNELS LANE: the day listing failed (exit %r): %s' % (code, ' | '.join(doc.get('log_tail') or [])[:600]))
               sys.exit(1)
           PY
+
+      # Owner 2026-12-09 (parent 11:54): the reader steps that continue on failure leave their code in
+      # data/lane_steps/<step>.json; this fails the run, after the push, when any of them is not 0.
+      - name: Every recorded reader step must have succeeded
+        if: always()
+        run: python3 scripts/check_lane_steps.py

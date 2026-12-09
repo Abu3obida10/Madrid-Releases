@@ -38,6 +38,10 @@ ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.absp
 # MR_ROOT lets the publisher lane run this from /downloads against the checked-out tree in /tmp/mr,
 # where git reset --hard origin/main has just brought the newest layer and match_channels.json.
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
+# The follow decision is not in match_channels.json (it carries no followed flag at all), so the fetch round
+# reads it from the centre. Owner 2026-12-09 (parent): the round was spending its one-GET-per-page budget on
+# competitions outside the 34 the feed follows.
+CENTRE = os.path.join(ROOT, 'match_center.json')
 LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 # Rows read by hand from a ysscores match page that no cycle will ever read again: a past fixture has left the day
 # listing, so the refresh has no path back to its page. Owner 2026-12-09 03:04 Cairo (parent): a row won once must
@@ -317,6 +321,20 @@ def write(path, obj):
     os.replace(tmp, path)
 
 
+def followed_keys():
+    """The fixture keys the feed follows, read from the centre.
+
+    Owner 2026-12-09 (parent): the fetch round reads one page per GET, 62 s apart, and it was walking every
+    competition in match_channels.json - a file that carries no followed flag at all, so the filter cannot live
+    there. The centre is where the follow decision is made. A missing or empty centre returns an empty set, and
+    the caller then does not filter: reading everything is the old behaviour, reading nothing is a new failure.
+    """
+    doc = load(CENTRE, None)
+    if not doc or not doc.get('matches'):
+        return set()
+    return {r.get('match_key') for r in doc['matches'] if r.get('match_key') and r.get('followed')}
+
+
 def fetch(args):
     global LAST_FETCH
     LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
@@ -378,8 +396,13 @@ def fetch(args):
     t0 = now()
     todo = []
     backfill = bool(args.get('--backfill'))
+    followed = set() if args.get('--all-competitions') else followed_keys()
+    outside_scope = 0
     for row in pub['matches']:
         k = kickoff(row)
+        if followed and row.get('match_key') not in followed:
+            outside_scope += 1
+            continue
         if backfill:
             # owner 2026-12-07: every match, not only the next day and a half. The page is where the
             # channel, the commentator and the referee live, so a fixture outside the live window still
@@ -404,7 +427,8 @@ def fetch(args):
                 continue
         todo.append((has_channel(row), k, row))
     todo.sort(key=lambda x: (x[0], x[1]) if not backfill else (x[0], x[1]))
-    print('targets without a channel in the window: %d (this run: %d)' % (len(todo), min(len(todo), max_pages)))
+    print('targets without a channel in the window: %d (this run: %d, skipped outside the followed set: %d)'
+          % (len(todo), min(len(todo), max_pages), outside_scope))
     if not todo:
         return 0
 

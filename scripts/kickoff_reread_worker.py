@@ -146,6 +146,18 @@ def plan(rows, listings):
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
                                    'why': 'the listing clock could not be read: %s' % e})
             continue
+        # Owner 2026-12-09 (parent 05:23): the listing prints one instant in two display zones - the same fixture
+        # read 09:45 Pacific on 2026-12-08 and 12:45 Eastern on 2026-12-09, both 2026-12-10T17:45:00Z. Reading the
+        # second clock with the first read's zone put 20:45Z on twelve rows. A gap of exactly the zone-trap hours is
+        # that trap, not a moved kickoff: refuse the correction and keep the row, the same rule the layer applies.
+        _gap = ydf.hours_apart(ko, r.get('kickoff_utc'))
+        if (_gap is not None and round(_gap) in ydf.ZONE_TRAP_HOURS
+                and abs(_gap - round(_gap)) < 1 / 60.0):
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+                                   'why': 'this listing says %s and the row says %s, %.0f hours apart - the '
+                                          'display-zone trap, not a moved kickoff; the row is kept'
+                                          % (ko, r.get('kickoff_utc'), _gap)})
+            continue
         entry = read_entry(got['url'], got['read_at_utc'], ko)
         if ko == r.get('kickoff_utc'):
             out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry})

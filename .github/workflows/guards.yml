@@ -15,6 +15,35 @@ name: guards
 on:
   push:
     branches: [main]
+    # Owner 2026-12-09 (parent): "guards.yml تخرج من on: push لملفات الداتا ... الحارس اللي بيحرس الداتا مش المفروض
+    # يشتغل مع كل كتابة داتا." The bot lanes wrote 3,300 commits in 24 hours and every one of them woke this lane; the
+    # Actions API counts 279 push runs of it in the same day. What is left below is code: scripts/, tests/, the
+    # workflows themselves and the worker source - about seven changes a day. Everything a lane writes is ignored
+    # here, and the guards that read what was written run in guards-worker.yml every 30 minutes instead.
+    # tests/test_worker_request_budget.py walks the repo and fails when a top-level path is neither code nor covered
+    # by a pattern below, so a new data directory cannot quietly put this lane back on every bot commit.
+    paths-ignore:
+      - '**/*.json'
+      - '**/*.sha256'
+      - '**/*.prev'
+      - '**/*.html'
+      - '**/*.csv'
+      - '**/*.baseline'
+      - '**/*.md'
+      - 'match_details/**'
+      - 'team_blocks/**'
+      - 'lineups/**'
+      - 'lineups_orphan/**'
+      - 'player_stats/**'
+      - 'data/**'
+      - 'pipeline/**'
+      - 'logos/**'
+      - 'sat_raw/**'
+      - 'health/**'
+      - 'competitions/**'
+      - 'club_profile/**'
+      - '.stats_cache/**'
+      - 'docs/**'
   schedule:
     - cron: '0 */6 * * *'
   workflow_dispatch:
@@ -39,7 +68,7 @@ jobs:
       # --no-write here because this lane measures, and the reference it compares against belongs to the lane
       # that publishes.
       GUARDS: |
-        scripts/guard_callers.py
+        scripts/guard_callers.py --lane .github/workflows/guards.yml --lane .github/workflows/guards-worker.yml
         scripts/canon_writer_guard.py
         scripts/centre_guard.py
         scripts/channel_layer_guard.py
@@ -49,12 +78,12 @@ jobs:
         scripts/live_lane_guard.py
         scripts/stats_guard.py
         scripts/guard_regressions.py
-        scripts/served_refs_guard.py
-        scripts/file_manifest_guard.py
         scripts/check_update_manifest.py
-        scripts/check_served.py
-        scripts/publish_integrity.py --no-write
-        scripts/check_served_matches_committed.py
+        # Owner 2026-12-09 (parent): the guards that READ THE WORKER are not here any more. This lane runs on every
+        # push to main, and main takes a push every three minutes - five worker-reading guards made one push cost
+        # ~270 requests, ~23,200 of the worker's 25,680 in one morning, and the free plan's 100,000 a day was gone by
+        # the afternoon. They run hourly in guards-worker.yml instead. The repo is free to read; the worker is not.
+        # A guard that reads the worker belongs in that lane, and its cost goes in tests/test_worker_request_budget.py.
         # Owner 2026-12-09 (parent): the rule, in the owner's own words - the guard judges the VERDICT, not the
         # NAME, and it punishes the ROW, not the FILE. A commentator name read before kickoff is still a name: the
         # appointment does not change every hour, the read happened, and the source is known. What lies is a

@@ -40,6 +40,10 @@ import urllib.request
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 ROW_KEYS = ('matches', 'rows', 'items', 'files', 'events', 'data', 'competitions', 'teams', 'fixtures')
 
+# The manifest's own words for a file the worker reads off the committed tree on every request. Those bytes are the
+# checkout in front of us, so this lane never has to ask the worker for them.
+REPO_SERVED = ('repo', 'repo-fresh', 'repo-passthrough')
+
 # files whose rows state a kickoff that also lives inside their own match_key. Measured on the served files: all
 # three contradictions are in match_channels.json and none in match_center.json, so a rule on the centre alone
 # would have reported zero and looked like a pass.
@@ -135,7 +139,8 @@ def main():
     a = ap.parse_args()
 
     listing = json.loads(fetch(a.base + '/v1/files'))
-    served = sorted(f['file'] for f in listing.get('files') or [])
+    manifest_rows = {r['file']: r for r in (listing.get('files') or []) if isinstance(r, dict) and r.get('file')}
+    served = sorted(manifest_rows)
     prev = {}
     if os.path.exists(a.state):
         try:
@@ -144,14 +149,34 @@ def main():
             print('publish_integrity: cannot read %s: %s (treating this as the first run)' % (a.state, e))
 
     now, bad, dropped, gone, key_time, no_name = {}, [], [], [], [], []
+    fetched = 0
     stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     for name in served:
-        url = '%s/v1/file/%s?cb=%d' % (a.base, name, int(time.time()))
-        try:
-            raw = fetch(url)
-        except Exception as e:
-            bad.append((name, 'fetch failed: %s' % str(e)[:60]))
+        row = manifest_rows.get(name) or {}
+        known = prev.get(name) or {}
+        # Owner 2026-12-09 (parent): this lane asked /v1/file/<name> for every served file on every push to main,
+        # and main takes a push every three minutes - ~90 requests a push, about 23,000 of the worker's 25,680
+        # requests in one morning, spent proving that files nobody touched still hold the rows they held. Two facts
+        # already in hand make the fetch unnecessary. A file the worker serves from the repo is read by the worker
+        # off the committed tree, so the checkout in front of us is the bytes it serves. A file it serves from KV
+        # carries the sha256 it published, and when that hash is the one recorded last run nothing changed and the
+        # counts already recorded are the counts. Anything else is fetched, so an unknown shape is still asked.
+        raw = None
+        if row.get('served') in REPO_SERVED and os.path.exists(name):
+            with open(name, 'rb') as fh:
+                raw = fh.read()
+        elif (str(row.get('sha256') or '').strip().lower()
+              and str(row.get('sha256') or '').strip().lower() == str(known.get('sha256') or '').strip().lower()):
+            now[name] = known
             continue
+        if raw is None:
+            url = '%s/v1/file/%s?cb=%d' % (a.base, name, int(time.time()))
+            try:
+                raw = fetch(url)
+                fetched += 1
+            except Exception as e:
+                bad.append((name, 'fetch failed: %s' % str(e)[:60]))
+                continue
         sha = hashlib.sha256(raw).hexdigest()
         try:
             doc = json.loads(raw)
@@ -173,8 +198,9 @@ def main():
         if name not in now:
             gone.append(name)
 
-    print('publish_integrity %s: served %d files, parsed %d, %d damaged, %d dropped, %d no longer served'
-          % (stamp, len(served), len(served) - len(bad), len(bad), len(dropped), len(gone)))
+    print('publish_integrity %s: served %d files, parsed %d, %d damaged, %d dropped, %d no longer served, '
+          '%d request(s) to the worker'
+          % (stamp, len(served), len(served) - len(bad), len(bad), len(dropped), len(gone), 1 + fetched))
     for name, why in bad:
         print('  DAMAGED  %-28s %s' % (name, why))
     for name, old, new in dropped:

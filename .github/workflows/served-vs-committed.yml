@@ -10,12 +10,15 @@ on:
   # requests a run was ~88,000 a day against a worker plan of 100,000 - the guard was eating the quota it exists to
   # watch.
   # Owner 2026-12-09 (parent): "الـguard ميعملش طلب لكل مسار ... مش 1,804 طلب". One hourly run now costs one
-  # /v1/files request plus the root files the manifest cannot prove, plus a rotating sample of 150 nested paths
-  # (scripts/check_served_matches_committed.py, NESTED_SAMPLE). A 429 on the manifest stops the run at one request
+  # /v1/files request plus the root files the manifest cannot prove, plus a rotating sample of PUSH_SAMPLE (10)
+  # nested paths (scripts/check_served_matches_committed.py). A 429 on the manifest stops the run at one request
   # instead of falling back to a fetch per path. The sample goes to zero for a nested file once the worker reports
-  # its hash, which it already does for the copies it holds in KV.
-  schedule:
-    - cron: '13 * * * *'
+  # its hash, which it already does for the copies it holds in KV. Owner 2026-12-09 (parent): the full 150-path
+  # rotation is a daily run (served-vs-committed-full.yml, 03:00Z), not something every push pays for.
+  # Owner 2026-12-09 (parent): "الحراس تبقى schedule: '*/30 * * * *' + workflow_dispatch". This guard is one of the
+  # five that read the worker, so it moved into guards-worker.yml with the other four - same script, same arguments,
+  # 48 runs a day - and the hourly cron here would be a second lane asking the worker the same question. The file
+  # stays for a manual run.
   workflow_dispatch:
 concurrency:
   group: served-vs-committed

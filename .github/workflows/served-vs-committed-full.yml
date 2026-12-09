@@ -1,0 +1,29 @@
+name: served-vs-committed-full
+# The daily full sweep of the nested tree.
+#
+# Owner 2026-12-09 (parent): a push to main must not cost 150 worker requests. main takes a push every three
+# minutes, and the guard that runs on every push was asking 150 nested paths each time - ~146 requests a push,
+# about 23,000 of the worker's 25,680 requests in one morning, spent re-proving paths a push does not change.
+# The push and hourly lanes now ask ten (scripts/check_served_matches_committed.py, PUSH_SAMPLE) and this run,
+# once a day, walks the whole nested rotation at NESTED_SAMPLE. Every nested path is still compared; it just
+# takes one deliberate run instead of every push.
+#
+# Cost: one /v1/files request plus the paths whose hash the manifest cannot prove - the same shape as the hourly
+# lane, at the full sample size.
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+concurrency:
+  group: served-vs-committed-full
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare every nested served path to the committed file
+        run: python3 scripts/check_served_matches_committed.py --full

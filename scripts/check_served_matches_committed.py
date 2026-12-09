@@ -39,6 +39,7 @@ check could not measure, and the two are printed in different words.
 Byte counts are printed as context, never as the verdict. Exit 1 only on a failure, so the run turns red for a
 served file that lost content, and stays quiet about a file that is merely newer.
 """
+import argparse
 import datetime
 import hashlib
 import json
@@ -401,6 +402,13 @@ def compare(pair):
 
 
 NESTED_SAMPLE = 150
+# Owner 2026-12-09 (parent): this guard ran on every push to main, and main takes a push every three minutes. At 150
+# nested paths a run it cost ~146 requests a push - about 23,000 of the worker's 25,680 requests in one morning, spent
+# re-proving paths a push does not change. It is not on push any more: it runs in .github/workflows/guards-worker.yml
+# every 30 minutes, and the full 150-path rotation is a daily sweep (served-vs-committed-full.yml, 03:00Z).
+# Owner 2026-12-09 (parent): "والعينة ١٠٠" - 100 nested paths a run. With 48 runs a day that is ~4,800 requests a day
+# against a 100,000 plan, and every nested path is compared twice over inside a single day instead of once a day.
+PUSH_SAMPLE = 100
 
 
 def nested_slots(nested, size=NESTED_SAMPLE):
@@ -422,7 +430,16 @@ def nested_sample(pairs, slot, size=NESTED_SAMPLE):
     return {p for i, p in enumerate(nested) if i % k == (slot % k)}
 
 
-def main():
+def main(argv=None):
+    # argv is explicit so a caller inside the repo (the tests) can run the check with no arguments and the defaults
+    # that apply to it: parse_args(None) would read the caller's command line.
+    ap = argparse.ArgumentParser(description='Compare every served path with the committed file.')
+    ap.add_argument('--sample', type=int, default=PUSH_SAMPLE,
+                    help='nested paths this run compares (default %d)' % PUSH_SAMPLE)
+    ap.add_argument('--full', action='store_true',
+                    help='compare the whole nested rotation in this run (%d paths)' % NESTED_SAMPLE)
+    args = ap.parse_args(argv if argv is not None else [])
+    size = NESTED_SAMPLE if args.full else max(1, args.sample)
     pairs, dirs = served_paths()
     print('route table: %d directory route(s) %s, %d root json files in the repo, %d paths to compare'
           % (len(dirs), dirs, len([p for p in pairs if '/' not in p[0]]), len(pairs)), flush=True)
@@ -443,9 +460,9 @@ def main():
         return V.could_not_read('check_served_matches_committed', '%s/v1/files' % WORKER,
                                 'answered 200 with no file rows')
     nested = [p for p, _ in pairs if '/' in p]
-    slots = nested_slots(nested)
+    slots = nested_slots(nested, size)
     slot = datetime.datetime.now(datetime.timezone.utc).hour % slots
-    sample = nested_sample(pairs, slot)
+    sample = nested_sample(pairs, slot, size)
     targets = [p for p in pairs if '/' not in p[0] or p[0] in sample]
     print('nested sample: %d of %d directory paths this run (slot %d of %d), %d path(s) to compare'
           % (len(sample), len(nested), slot, slots, len(targets)), flush=True)
@@ -484,4 +501,4 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

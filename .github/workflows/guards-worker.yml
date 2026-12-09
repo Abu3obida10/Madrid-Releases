@@ -1,0 +1,73 @@
+name: guards-worker
+# The guards that read the published worker - hourly, not on every push.
+#
+# Owner 2026-12-09 (parent): "الحراس اللي بتقرا الوركر تخرج من on: push وتتحول كرون كل ساعة + workflow_dispatch.
+# الحارس الرخيص اللي بيقرا الريبو بس يفضل على push - الريبو مجاني، الوركر هو الغالي."
+#
+# Why. guards.yml ran on every push to main, and main takes a push every three minutes: the Actions API counts 279
+# push runs of guards.yml in the 24 hours to 2026-12-09T06:24Z, mean duration 43s. Five of the seventeen guards read
+# the worker, and one push cost ~270 worker requests - ~23,200 of the worker's 25,680 requests that morning, which is
+# what exhausted the free plan's 100,000 a day and left the feed route returning 429 from the afternoon.
+#
+# The two numbers this lane is built around: a push run costs zero worker requests (repo-only guards), and this lane
+# costs ~125 requests a run, 48 runs a day, ~6,000 a day - about 6% of the plan instead of 23% in one morning.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: guards-worker
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Every guard here reads the worker, so every line costs requests. The number after each name is what one run
+      # spends with a healthy worker - the budget tests/test_worker_request_budget.py holds these numbers, and a new
+      # guard that reads the worker has to declare its own before it can be added here.
+      GUARDS: |
+        scripts/served_refs_guard.py
+        scripts/file_manifest_guard.py
+        scripts/check_served.py
+        scripts/publish_integrity.py --no-write
+        scripts/check_served_matches_committed.py
+      SKIP: |
+        scripts/push_verify.py  # needs --files; four workflows call it right after a push
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Run every worker-reading guard, collect the failures, fail once at the end
+        shell: bash
+        run: |
+          set -uo pipefail
+          rc=0
+          : > /tmp/guards-ran.txt
+          echo "### Guards this lane does not run, and why"
+          printf '%s\n' "$SKIP" | sed '/^[[:space:]]*$/d'
+          printf '%s\n' "$GUARDS" > /tmp/guards-list.txt
+          while IFS= read -r line; do
+            g="${line%%#*}"
+            g="$(printf '%s' "$g" | xargs)"
+            [ -z "$g" ] && continue
+            start=$(date +%s)
+            r=0
+            out=$(timeout 900 python3 $g 2>&1 </dev/null) || r=$?
+            dur=$(( $(date +%s) - start ))
+            echo "::group::$g (rc=$r, ${dur}s)"
+            printf '%s\n' "$out"
+            echo "::endgroup::"
+            printf '%s\t%s\t%s\n' "$g" "$r" "$dur" >> /tmp/guards-ran.txt
+            if [ "$r" -ne 0 ]; then
+              rc=1
+            fi
+          done < /tmp/guards-list.txt
+          echo
+          echo "### What ran"
+          while IFS=$'\t' read -r g r d; do printf '%-46s rc=%-2s %ss\n' "$g" "$r" "$d"; done < /tmp/guards-ran.txt
+          exit $rc

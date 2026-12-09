@@ -88,14 +88,30 @@ def entries(raw):
 
 
 def scan(root, lane=None):
-    """(rows, findings). rows: (guard, state, note) with state in RUNS / SKIPPED / NOTHING."""
-    lane = lane or os.path.join(root, '.github', 'workflows', 'guards.yml')
-    text = _read(lane)
+    """(rows, findings). rows: (guard, state, note) with state in RUNS / SKIPPED / NOTHING.
+
+    Owner 2026-12-09 (parent): the guards lane was split in two - the guards that read the worker run hourly, the ones
+    that only read the repo run on every push - so a guard counts as RUNS when ANY lane runs it. `lane` takes one path
+    or a list of them.
+    """
+    if lane is None:
+        base = os.path.join(root, '.github', 'workflows')
+        lanes = [os.path.join(base, 'guards.yml')]
+        extra = os.path.join(base, 'guards-worker.yml')
+        if os.path.exists(extra):
+            lanes.append(extra)
+    else:
+        lanes = list(lane) if isinstance(lane, (list, tuple)) else [lane]
     findings = []
-    if not text:
-        findings.append('%s is missing: nothing in this repo runs a guard' % lane)
-    run = entries(block(text, RUN_KEY))
-    skip = entries(block(text, SKIP_KEY))
+    run, skip = [], []
+    for one in lanes:
+        text = _read(one)
+        if not text:
+            findings.append('%s is missing: nothing in this repo runs a guard' % one)
+            continue
+        run += entries(block(text, RUN_KEY))
+        skip += entries(block(text, SKIP_KEY))
+    lane = ' + '.join(lanes)
     run_scripts = [e[0].split()[0] for e in run]
     skip_map = dict(skip)
     skip_scripts = list(skip_map)
@@ -125,7 +141,8 @@ def scan(root, lane=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--lane', default=os.path.join(ROOT, '.github', 'workflows', 'guards.yml'))
+    ap.add_argument('--lane', action='append',
+                    help='a guards lane (repeatable); the default is the push lane and the hourly worker lane')
     ap.add_argument('--root', default=ROOT)
     a = ap.parse_args()
     rows, findings = scan(a.root, a.lane)

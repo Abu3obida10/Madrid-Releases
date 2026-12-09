@@ -505,6 +505,18 @@ def main():
         last = records[-1]
         print("    ok=%s dims=%s fatal=%s note=%s" % (last["ok"], last["dims"], last["fatal"], last["note"]))
 
+    # Two cases the report has to show with the screen rather than describe:
+    # a crest that fails to load, and a goal the feed carries with no minute.
+    # They run last because cutting the crest hosts and restarting the app ends
+    # the run's ability to open screens the normal way.
+    extra_lines = []
+    if os.environ.get("EXTRA_CHECKS", "1") == "1":
+        try:
+            import extra_checks
+            extra_lines = extra_checks.run(sys.modules[__name__])
+        except Exception as exc:  # a broken extra check must not lose the matrix
+            extra_lines = ["", "## extra checks", "", "the extra checks raised: `%r`" % (exc,), ""]
+
     crashed = [r for r in records if r["fatal"]]
     missing = [r for r in records if not r["ok"] and not r["fatal"]]
     with open(os.path.join(OUT, "matrix.json"), "w") as f:
@@ -597,6 +609,7 @@ def main():
         for r in missing:
             lines.append("- **%s** (%s): %s" % (r["title"], r["slug"], r["note"] or "no screenshot"))
         lines.append("")
+    lines.extend(extra_lines)
     with open(os.path.join(OUT, "MATRIX.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
 

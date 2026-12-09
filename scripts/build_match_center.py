@@ -570,11 +570,64 @@ def apply_channels(rec, ch):
         rec['home_fotmob_id'] = ch.get('fotmob_home_id')
     if rec.get('away_fotmob_id') is None:
         rec['away_fotmob_id'] = ch.get('fotmob_away_id')
+    # Owner 2026-12-09 (parent 01:47): the channel row carries this field on 37 of 1,065 rows, so a fixture with no
+    # id on a side is filled from the club map, never overwritten, and the row says where the id came from.
+    _fm_map = fotmob_team_map()
+    for _side in ('home', 'away'):
+        fill_fotmob_team_id(rec, _side, _fm_map)
     legacy = list(rec.get('legacy_keys') or [])
     for a in ([ch.get('match_key')] + list(ch.get('legacy_keys') or [])):
         if a and a != rec.get('match_key') and a not in legacy:
             legacy.append(a)
     rec['legacy_keys'] = legacy or None
+
+
+FOTMOB_TEAM_MAP = 'data/fotmob_team_ids.json'
+_FOTMOB_MAP_CACHE = None
+
+
+def fotmob_team_map():
+    """ys team id -> FotMob team id, from the club map the resolver writes.
+
+    Owner 2026-12-09 (parent 01:47): the centre copied `fotmob_home_id` off the channel row and read nothing else, so
+    503 of the 740 followed fixtures carried no FotMob team id on one side or both and form and h2h could not be
+    read for them - the channel file has that field on 37 of 1,065 rows. The map binds a club's ys id to its FotMob
+    id from a match page the repo has already proved is the fixture. A map that is not there is not a failed build:
+    the centre works without it and says so, because the match list must not stop for a file it can do without.
+    """
+    global _FOTMOB_MAP_CACHE
+    if _FOTMOB_MAP_CACHE is not None:
+        return _FOTMOB_MAP_CACHE      # one read per build: this is called once per row
+    try:
+        with open(os.path.join(ROOT, FOTMOB_TEAM_MAP), encoding='utf-8') as f:
+            doc = json.load(f)
+    except Exception:
+        print('FOTMOB_TEAM_MAP missing: no FotMob team id is filled from %s this run' % FOTMOB_TEAM_MAP)
+        return {}
+    out = {}
+    for ys_id, row in (doc.get('teams') or {}).items():
+        if isinstance(row, dict) and row.get('status') == 'bound' and str(row.get('fotmob_team_id') or '').isdigit():
+            out[str(ys_id)] = row
+    _FOTMOB_MAP_CACHE = out
+    return out
+
+
+def fill_fotmob_team_id(rec, side, mapping):
+    """Fill one side's FotMob team id from the map when nothing else set it.
+
+    The owner's three rules (2026-12-09 01:47): never write over an id that is already there, say where a filled id
+    came from and when it was read, and never fail when the map is missing.
+    """
+    key = '%s_fotmob_id' % side
+    if rec.get(key) not in (None, ''):
+        return False
+    row = mapping.get(str(rec.get('%s_team_id' % side) or ''))
+    if not row:
+        return False
+    rec[key] = int(row['fotmob_team_id'])
+    rec['%s_fotmob_id_source' % side] = 'map'
+    rec['%s_fotmob_id_read_at_utc' % side] = row.get('read_at_utc')
+    return True
 
 
 def no_negative(v):
@@ -2802,6 +2855,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         rec['away_team_id'] = team_id_from_canon(ch.get('canon'), 'away')
         rec['home_fotmob_id'] = ch.get('fotmob_home_id')
         rec['away_fotmob_id'] = ch.get('fotmob_away_id')
+        _fm_map = fotmob_team_map()
+        for _side in ('home', 'away'):
+            fill_fotmob_team_id(rec, _side, _fm_map)
         # a row added here carries the same fields every other row carries. Owner 2026-12-07 (parent): status is the
         # match's state, so only the live state may fill it - ch['status'] is the channels lane's kickoff
         # corroboration label, and it goes to kickoff_source_agreement, never to a field the app switches on and

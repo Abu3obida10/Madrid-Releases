@@ -1082,3 +1082,48 @@ class ShortGoalLists(unittest.TestCase):
         self.assertEqual(row['absent']['goals_incomplete.home'], {'expected': 2, 'found': 1})
         self.assertIn('goals.away', row['absent'])
         self.assertNotIn('goals', row['absent'])
+
+
+class TheClubMapFillsAnEmptyTeamId(unittest.TestCase):
+    """Owner 2026-12-09 (parent 01:47): the centre filled a FotMob team id from the channel row only, and that field
+    is on 37 of 1,065 rows. Three rules: never overwrite, say where a filled id came from, never fail on a missing
+    map."""
+
+    def setUp(self):
+        import build_match_center as B
+        self.B = B
+        self.map = {'101649': {'fotmob_team_id': '12345', 'read_at_utc': '2026-12-09T00:00:00Z',
+                               'status': 'bound'}}
+
+    def test_it_fills_an_empty_side_and_says_where_from(self):
+        rec = {'home_team_id': 101649}
+        self.assertTrue(self.B.fill_fotmob_team_id(rec, 'home', self.map))
+        self.assertEqual(rec['home_fotmob_id'], 12345)
+        self.assertEqual(rec['home_fotmob_id_source'], 'map')
+        self.assertEqual(rec['home_fotmob_id_read_at_utc'], '2026-12-09T00:00:00Z')
+
+    def test_it_never_writes_over_an_id_that_is_already_there(self):
+        rec = {'home_team_id': 101649, 'home_fotmob_id': 777}
+        self.assertFalse(self.B.fill_fotmob_team_id(rec, 'home', self.map))
+        self.assertEqual(rec['home_fotmob_id'], 777)
+        self.assertNotIn('home_fotmob_id_source', rec)
+
+    def test_a_club_that_is_not_in_the_map_is_left_alone(self):
+        rec = {'home_team_id': 999}
+        self.assertFalse(self.B.fill_fotmob_team_id(rec, 'home', self.map))
+        self.assertNotIn('home_fotmob_id', rec)
+
+    def test_a_missing_map_is_not_a_failed_build(self):
+        import os
+        import tempfile
+        old = self.B.ROOT
+        try:
+            self.B.ROOT = tempfile.mkdtemp()
+            self.assertEqual(self.B.fotmob_team_map(), {})
+        finally:
+            self.B.ROOT = old
+
+    def test_the_gate_accepts_the_renamed_state(self):
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts', 'feed_gate',
+                                'validate_feeds.py'), encoding='utf-8').read()
+        self.assertIn('no_fotmob_team_id', src)

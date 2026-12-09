@@ -166,16 +166,22 @@ FEEDS = [
      'url': ('https://news.google.com/rss/search?q=site%3Aelwatannews.com%20'
              '%28%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20OR%20%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9%20OR%20%D9%83%D8%B1%D8%A9%20%D8%A7%D9%84%D9%82%D8%AF%D9%85%20OR%20%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A%20OR%20%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83%29'
              '&hl=ar&gl=EG&ceid=EG:ar'),
+     # Owner 2026-12-09 (parent): the publisher's own list first, the mirror only when it carries nothing.
+     'list_url': 'https://www.elwatannews.com/news-sitemap.xml',
      'lang': 'ar', 'publish': True, 'host': 'elwatannews.com', 'strip_suffix': True,
      'filter_sport': True},
     {'name': 'yallakora', 'name_ar': 'يلا كورة',
      'url': 'https://news.google.com/rss/search?q=site:yallakora.com&hl=ar&gl=EG&ceid=EG:ar',
+     'list_url': 'https://www.yallakora.com/feed/sitemap?type=egyptnews&count=200&page=1',
+     # its list carries Cairo wall-clock time labelled +00:00 (see parse_publisher_list)
+     'list_local_offset_hours': 2,
      'lang': 'ar', 'publish': True, 'host': 'yallakora.com', 'strip_suffix': True},
     {'name': 'filgoal', 'name_ar': 'في الجول',
      'url': 'https://news.google.com/rss/search?q=site:filgoal.com&hl=ar&gl=EG&ceid=EG:ar',
      'lang': 'ar', 'publish': True, 'host': 'filgoal.com', 'strip_suffix': True},
     {'name': 'kooora', 'name_ar': 'كووورة',
      'url': 'https://news.google.com/rss/search?q=site:kooora.com&hl=ar&gl=EG&ceid=EG:ar',
+     'list_url': 'https://www.kooora.com/sitemap/google-news.xml',
      'lang': 'ar', 'publish': True, 'host': 'kooora.com', 'strip_suffix': True},
     # Owner 2026-12-09 (parent): added on the owner's decision, from a measured read rather than from a guess.
     # بطولات is a football desk end to end, so `filter_sport` stays off: there is nothing on it for the strict
@@ -208,6 +214,7 @@ FEEDS = [
     # interview). The other filtered desks mirror whole sites and keep the test.
     {'name': 'aljazeera_sport', 'name_ar': 'الجزيرة - رياضة',
      'url': 'https://news.google.com/rss/search?q=site:aljazeera.net/sport&hl=ar&gl=EG&ceid=EG:ar',
+     'list_url': 'https://www.aljazeera.net/news-sitemap.xml',
      'lang': 'ar', 'publish': True, 'host': 'aljazeera.net', 'strip_suffix': True,
      'filter_sport': True, 'sport_desk': True},
     # Owner 2026-12-08 (parent): the desk stays in FEEDS as stale, not deleted, and the UA below is deliberate.
@@ -940,13 +947,8 @@ def player_ar(latin, names_ar):
 # Measured 2026-12-09 09:44Z, all nine mirror desks, robots.txt plus the usual feed paths plus each site's own
 # declared sitemap, read down to the second level. Four answer with real article urls on the publisher, five
 # have no list at all - and the five are recorded here so no later pass tries them again every build.
-PUBLISHER_LIST = {
-    'elwatannews': 'https://www.elwatannews.com/news-sitemap.xml',
-    'kooora': 'https://www.kooora.com/sitemap/google-news.xml',
-    'aljazeera_sport': 'https://www.aljazeera.net/news-sitemap.xml',
-    # date only: news:publication_date is 00:00 on every row, the time of day lives in lastmod
-    'yallakora': 'https://www.yallakora.com/feed/sitemap?type=egyptnews&count=200&page=1',
-}
+# written once, on the desk itself: a desk that declares `list_url` is read from the publisher's list first
+PUBLISHER_LIST = {f['name']: f['list_url'] for f in FEEDS if f.get('list_url')}
 # A site that answers and still has no list worth reading. This is a fact about the file, not about the network:
 # measured 2026-12-09 09:50Z, filgoal's homepage was live the same minute all 83 of its sitemap sections ended at
 # 2025-12-30, and shorouknews answers 200 with a sitemap full of 2012 pages and no dates. Neither changes from one
@@ -2106,6 +2108,65 @@ def feed_empty_reason(diag):
         return 'answered with %d items, %d of them undated (pubDate shape %s)' % (
             items, undated, (diag.get('shapes') or ['?'])[0])
     return 'the feed answered with no items'
+
+
+def parse_publisher_list(xml, src=None, diag=None):
+    """[(published_at ISO, text, url, has_video)] newest first, from the publisher's own sitemap.
+
+    Owner 2026-12-09 (parent): «الميرور بيأخّر الأخبار ساعات. المصدر الأساسي يبقى ليستة الناشر نفسه». Measured the
+    same morning: aljazeera's own list carried a 07:40Z story while the Google mirror's newest row was 00:00Z - the
+    list gives the publisher's publish time, the mirror gives a lagged one, and publish time is what decides whether
+    a row is new on the screen. Same shape as parse_feed so nothing downstream needs to know which road it came by.
+
+    A row with no readable date is counted, not dropped quietly. yallakora is the reason the date falls back to
+    <lastmod>: its news:publication_date is a bare day (00:00 on every row), so the time of day only exists in
+    lastmod - measured 2026-12-09, 200 rows, 200 of them carrying lastmod with a time.
+    """
+    import html as _html
+    src = src or {}
+    rows = []
+    for block in re.findall(r'<url>(.*?)</url>', xml or '', re.S):
+        loc = re.search(r'<loc>\s*([^<]+?)\s*</loc>', block)
+        ti = re.search(r'<news:title>\s*(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*</news:title>', block, re.S)
+        pd = re.search(r'<news:publication_date>\s*([^<]+?)\s*</news:publication_date>', block)
+        lm = re.search(r'<lastmod>\s*([^<]+?)\s*</lastmod>', block)
+        if not (loc and ti):
+            continue
+        if diag is not None:
+            diag['items'] = diag.get('items', 0) + 1
+        title = _html.unescape(ti.group(1)).strip()
+        url = _html.unescape(loc.group(1)).strip()
+        when = None
+        for raw in ((pd.group(1) if pd else ''), (lm.group(1) if lm else '')):
+            raw = (raw or '').strip()
+            if not raw:
+                continue
+            try:
+                got = _parse_pubdate(raw)
+            except (TypeError, ValueError):
+                got = None
+            if got is None:
+                continue
+            if got.hour == 0 and got.minute == 0 and got.second == 0 and len(raw) <= 10 and lm:
+                continue
+            when = got
+            break
+        if when is None:
+            _note_undated(diag, (pd.group(1) if pd else '(no date)'))
+            continue
+        if src.get('list_local_offset_hours'):
+            # Owner 2026-12-09 (parent) asked whether a list time taken from lastmod is the publish time. Measured
+            # on yallakora 2026-12-09: story 577107's own page prints «02:25 ص 09/12/2026» (Cairo) and its sitemap
+            # row says 2026-12-09T02:25:58+00:00 - the site writes its wall clock and labels it UTC, so the row read
+            # two hours newer than the story was. The offset belongs to the desk and applies only to its list.
+            when = when - dt.timedelta(hours=src['list_local_offset_hours'])
+        if src.get('strip_prefix'):
+            title = re.sub(src['strip_prefix'], '', title)
+        if src.get('strip_suffix'):
+            title = re.sub(r'\s+-\s+[^-]{1,40}$', '', title)
+        rows.append((when.strftime('%Y-%m-%dT%H:%M:%SZ'), title.strip(), url, False))
+    rows.sort(key=lambda r: r[0], reverse=True)
+    return rows
 
 
 def parse_feed(xml, src=None, diag=None):
@@ -3296,6 +3357,26 @@ def main(argv):
         try:
             text, retried = fetch_feed(src, now)
             rows = parse_feed(text, src, diag)
+            served_by = 'mirror'
+            list_in_window = None
+            # Owner 2026-12-09 (parent): «مسار sitemap للديسك اللي راكد أو مرفوض — مش تبديل للميرور كله». The feed
+            # itself was fresh and healthy the whole time this was measured (newest row 07:42Z, 23 of 23 channels
+            # reading), so a mirror that is working is left alone. The list is a road for a desk that has stopped:
+            # it is opened only when the mirror's own newest row is already older than the screen window, and it is
+            # kept only when it carries something newer. Measured that morning on aljazeera_sport: mirror newest
+            # 00:00:43Z, the publisher's own list 07:40Z - seven and a half hours the screen did not have.
+            if src.get('list_url') and feed_content_is_stale(rows, now):
+                try:
+                    ltext, _ = fetch_feed(dict(src, url=src['list_url']), now)
+                    lrows = parse_publisher_list(ltext, src, {})
+                except Exception:  # noqa: BLE001 - a list that will not load leaves the mirror's rows in place
+                    lrows = []
+                # Owner 2026-12-09 (parent): a list with 500 rows all from last week is as broken as an empty
+                # one, so it is judged on the rows inside the window, and the number written on the health row is
+                # the one that was measured rather than a name for it.
+                list_in_window = sum(1 for r in lrows if age_minutes(r[0], now) <= DISPLAY_MINUTES)
+                if list_in_window and (not rows or lrows[0][0] > rows[0][0]):
+                    rows, served_by = lrows, 'list'
         except Exception as e:  # noqa: BLE001
             if redirect_loop(e):
                 # Owner 2026-12-08 (parent): ok stays a statement about the fetch, and a redirect loop is the
@@ -3337,7 +3418,12 @@ def main(argv):
             time.sleep(0.6)
         feed_health[src['name']] = {'ok': True, 'rows': len(rows), 'newest': rows[0][0] if rows else None,
                                     'lang': src.get('lang'), 'publish': bool(src.get('publish')),
+                                    'served_by': served_by,
                                     'ms': int((time.time() - started) * 1000)}
+        if served_by == 'mirror' and list_in_window is not None:
+            # the desk had a list and stayed on the mirror: the row says the list was opened and had this many rows
+            # inside the window, so a fallback can never be read as a desk that never had a list at all
+            feed_health[src['name']]['list_rows_in_window'] = list_in_window
         if alt_served:
             # which address actually carried the rows: the desk's own, or the alternate it moved to
             feed_health[src['name']]['served_by'] = alt_served

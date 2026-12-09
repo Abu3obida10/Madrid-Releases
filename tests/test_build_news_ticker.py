@@ -2033,3 +2033,74 @@ class SitemapBodyTest(unittest.TestCase):
         self.assertEqual(c['sitemap_matched'], 0)
         self.assertEqual(c['sitemap_missing'], 0)
 
+class PublisherListTest(unittest.TestCase):
+    """Owner 2026-12-09 (parent): «الميرور بيأخّر الأخبار ساعات. المصدر الأساسي يبقى ليستة الناشر نفسه». Measured
+    the same morning: aljazeera's own list had a 07:40Z story while the mirror's newest row was 00:00Z."""
+
+    XML = ('<urlset><url><loc>https://www.aljazeera.net/sport/2026/12/9/a</loc>'
+           '<news:news><news:publication_date>2026-12-09T07:40:06+00:00</news:publication_date>'
+           '<news:title>خبر رياضة جديد</news:title></news:news></url>'
+           '<url><loc>https://www.aljazeera.net/sport/2026/12/8/b</loc>'
+           '<news:news><news:publication_date>2026-12-08T22:00:00+00:00</news:publication_date>'
+           '<news:title>خبر أقدم</news:title></news:news></url></urlset>')
+
+    def test_a_list_gives_time_title_and_the_publisher_url(self):
+        rows = B.parse_publisher_list(self.XML, {'name': 'aljazeera_sport'})
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0][0], '2026-12-09T07:40:06Z')
+        self.assertEqual(rows[0][1], 'خبر رياضة جديد')
+        self.assertEqual(rows[0][2], 'https://www.aljazeera.net/sport/2026/12/9/a')
+        self.assertFalse(rows[0][3])
+        self.assertEqual([r[0] for r in rows], sorted([r[0] for r in rows], reverse=True))
+
+    def test_a_bare_day_falls_back_to_lastmod_for_the_time_of_day(self):
+        xml = ('<urlset><url><loc>https://www.yallakora.com/n/1</loc>'
+               '<news:news><news:publication_date>2026-12-09</news:publication_date>'
+               '<news:title>خبر يلا كورة</news:title></news:news>'
+               '<lastmod>2026-12-09T02:25:58+00:00</lastmod></url></urlset>')
+        rows = B.parse_publisher_list(xml, {'name': 'yallakora'})
+        self.assertEqual(rows[0][0], '2026-12-09T02:25:58Z')
+
+    def test_an_undated_row_is_counted_not_dropped_quietly(self):
+        xml = ('<urlset><url><loc>https://www.aljazeera.net/sport/x</loc>'
+               '<news:news><news:title>بلا تاريخ</news:title></news:news></url></urlset>')
+        diag = {}
+        rows = B.parse_publisher_list(xml, {'name': 'aljazeera_sport'}, diag)
+        self.assertEqual(rows, [])
+        self.assertEqual(diag.get('undated'), 1)
+
+    def test_the_four_desks_that_have_a_list_declare_it(self):
+        for name in ('elwatannews', 'kooora', 'aljazeera_sport', 'yallakora'):
+            self.assertIn(name, B.PUBLISHER_LIST)
+        for f in B.FEEDS:
+            if f.get('list_url'):
+                self.assertEqual(B.PUBLISHER_LIST[f['name']], f['list_url'])
+
+
+
+class ListLocalOffset(unittest.TestCase):
+    """A publisher that labels its own wall clock as UTC is not two hours fresher than it is."""
+
+    def test_yallakora_list_time_is_shifted_to_utc(self):
+        import datetime as dt
+        xml = ('<?xml version="1.0" encoding="UTF-8"?><urlset>'
+               '<url><loc>https://www.yallakora.com/a/news/1/x/</loc>'
+               '<news:news><news:publication_date>2026-12-09</news:publication_date>'
+               '<news:title>خبر</news:title></news:news>'
+               '<lastmod>2026-12-09T02:25:58+00:00</lastmod></url></urlset>')
+        desk = {'name': 'yallakora', 'lang': 'ar', 'publish': True, 'kind': 'sitemap',
+                'list_local_offset_hours': 2}
+        rows = B.parse_publisher_list(xml, desk, {})
+        self.assertEqual(len(rows), 1)
+        # the story's own page says 02:25 ص Cairo = 00:25Z, and that is what the row must carry
+        self.assertEqual(rows[0][0], '2026-12-09T00:25:58Z')
+
+    def test_a_list_without_the_offset_keeps_the_stamp_it_was_given(self):
+        import datetime as dt
+        xml = ('<?xml version="1.0" encoding="UTF-8"?><urlset>'
+               '<url><loc>https://www.elwatannews.com/news/1</loc>'
+               '<news:news><news:publication_date>2026-12-09T02:25:58+00:00</news:publication_date>'
+               '<news:title>خبر</news:title></news:news></url></urlset>')
+        desk = {'name': 'elwatannews', 'lang': 'ar', 'publish': True, 'kind': 'sitemap'}
+        rows = B.parse_publisher_list(xml, desk, {})
+        self.assertEqual(rows[0][0], '2026-12-09T02:25:58Z')

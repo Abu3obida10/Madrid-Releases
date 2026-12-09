@@ -20,11 +20,15 @@ def res():
 
 
 def rows_with(n_conflict, n_ok=4):
+    # `state` is carried because every real row carries one and the row-state guard reads it: a fixture without it
+    # would be a row from a writer nobody described, which is a finding in its own right (owner 2026-12-09 17:47).
     rows = []
     for i in range(n_ok):
-        rows.append(("k%d" % i, {"stats": [{"key": "possession", "status": "verified", "home": 1, "away": 2}]}))
+        rows.append(("k%d" % i, {"state": "finished",
+                                 "stats": [{"key": "possession", "status": "verified", "home": 1, "away": 2}]}))
     for i in range(n_conflict):
-        rows.append(("c%d" % i, {"stats": [{"key": "corners", "status": "conflict", "home": 1, "away": 2,
+        rows.append(("c%d" % i, {"state": "finished",
+                                 "stats": [{"key": "corners", "status": "conflict", "home": 1, "away": 2,
                                             "disagreement": True}]}))
     return rows
 

@@ -690,7 +690,15 @@ REPORTING_CHECKS = frozenset({
     # a publish open for a debt nobody has read yet. It reports until the 21:00Z deploy lands, then it goes back to
     # FAILING_CHECKS in its own one-line commit: "ولو الـ١٨١ صف لسه ١٨١ بكرة الصبح، ساعتها الأحمر هو الصح".
     "verified_without_page",
-    "stats_field_conflict_rows", "stats_state_conflict_rows",
+    "stats_field_conflict_rows",
+    # Owner 2026-12-09 (parent, 17:47): "غيّر اسمه، متشيلوش. الحارس ده بيسأل سؤال حقيقي — «فيه كاتب بيحط حالة صف مش
+    # في المفردات؟» ... بس اسمه الحالي بيقول «عدد صفوف التعارض» وهو بيعدّ حاجة تانية." The row-level `state` field
+    # is a phase, and no writer puts `conflict` in it: build_match_stats.py writes finished/live/ht/not_started/
+    # not_read/ys_only/id_unverified/not_played/no_fotmob_id/no_stats_on_page/fotmob_unreadable/outside_read_window
+    # (phase_state 89-105, move_state/move_row_state 106-131, out_of_window_state 695-711, and the three direct
+    # writes at 340, 763, 1421). The 60 the publisher described as "60 rows with state: conflict" are 60
+    # stats[].status entries over 40 rows - stats_conflict_fields and stats_field_conflict_rows, not this.
+    "guard_row_state_outside_vocabulary",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
@@ -1656,6 +1664,19 @@ STATS_UNPLAYED_STATES = ("not_started", "not_played")
 STATS_FOTMOB_STATES = ("fotmob_unreadable", "no_fotmob_id")
 
 
+# Owner 2026-12-09 (parent, 17:47): "سمّيه guard_row_state_outside_vocabulary، وخليه في REPORTING_CHECKS مش في
+# عدّادات health. الاسم بيقول إنه حارس، والصفر بتاعه يبقى معنى — «مفيش كاتب بيخرج عن المفردات» — مش «مفيش تعارض»."
+# The set is what build_match_stats.py can actually write into a row's `state`, read out of the file rather than
+# guessed: phase_state returns ys_only/not_started/finished/live/ht (89-105), move_state and move_row_state carry
+# id_unverified/not_played/no_fotmob_id/not_started/no_stats_on_page/fotmob_unreadable (106-131 and their call sites),
+# out_of_window_state returns outside_read_window (695-711), and a carried row lands on finished or not_read (1421).
+# A state outside this set is a writer nobody described, which is a finding and not a count.
+MATCH_STATS_ROW_STATES = frozenset({
+    "finished", "live", "ht", "not_started", "not_read", "ys_only", "id_unverified", "not_played",
+    "no_fotmob_id", "no_stats_on_page", "fotmob_unreadable", "outside_read_window",
+})
+
+
 def check_match_stats(res, rows, ctx):
     empty = [(k, r.get("state")) for k, r in rows if not r.get("stats")]
     add_metric(res, "empty_stats_section", len(empty), len(rows),
@@ -1700,12 +1721,17 @@ def check_match_stats(res, rows, ctx):
     # Measured on the served match_stats.json at 15:33Z: 4777 stat entries, 60 of them `status: conflict`, spread
     # over 40 rows, and 0 rows with `state: conflict`.
     field_rows = sorted({k for k, _key in conflicts})
-    state_rows = sorted(str(k) for k, r in rows if str(r.get("state") or "") == "conflict")
     add_metric(res, "stats_field_conflict_rows", len(field_rows), len(rows),
                "row carries at least one stat field whose two sources disagree: the FotMob value is published with "
                "both values kept in sources[]", field_rows)
-    add_metric(res, "stats_state_conflict_rows", len(state_rows), len(rows),
-               "row the builder itself marked state: conflict, which nothing in the repo reads", state_rows)
+    outside = sorted(str(k) for k, r in rows
+                     if str(r.get("state") or "").strip() not in MATCH_STATS_ROW_STATES)
+    add_error(res, "guard_row_state_outside_vocabulary", len(outside),
+              "row carries a state that no writer in build_match_stats.py puts in that field: the row state is a "
+              "phase and the vocabulary is listed in MATCH_STATS_ROW_STATES, so a value outside it is a writer "
+              "nobody described (or a state written by hand). It reads 0 today, and 0 here means no writer is out "
+              "of vocabulary - not that no row disagrees: disagreement lives in stats[].status, counted by "
+              "stats_conflict_fields and stats_field_conflict_rows", outside)
     if len(conflicts) > STATS_CONFLICT_CEILING:
         add_error(res, "stats_conflict_up", len(conflicts) - STATS_CONFLICT_CEILING,
                   "stat fields whose sources disagree rose above the recorded ceiling of %d (%d now): a new "

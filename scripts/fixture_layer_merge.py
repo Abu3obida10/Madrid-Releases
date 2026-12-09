@@ -143,6 +143,9 @@ def merge(feed, layer):
         by_pair.setdefault(id_pair(m.get('match_key')), m)
         for k in m.get('legacy_keys') or []:
             moved_away.add(k)
+        for j in m.get('rejected_legacy_keys') or []:
+            if isinstance(j, dict) and j.get('key'):
+                moved_away.add(j['key'])
         if m.get('rekeyed_from'):
             moved_away.add(m['rekeyed_from'])
     for r in layer.get('rows') or []:
@@ -160,16 +163,52 @@ def merge(feed, layer):
         if old is not None:
             # the same fixture under a different time: a correction, not a second fixture
             retired = old.get('match_key')
-            legacy = list(old.get('legacy_keys') or [])
-            if retired not in legacy:
-                legacy.append(retired)
-            old['legacy_keys'] = legacy
+            was = old.get('kickoff_utc')
             new = to_row(r)
+            want = new.get('kickoff_utc')
+            # Owner 2026-12-09 (parent): a published time that none of the row's own kickoff_sources[] states is a
+            # time with no evidence - and this branch was the writer that moved the time and left the sources behind,
+            # so the row said two things at once. The layer may move the time only by bringing the reading with it:
+            # url, read_at_utc and value_utc, in the same operation. The time and its evidence move together or
+            # neither moves; a move with no reading is refused and the row keeps the time it published.
+            if want and want != was:
+                sources = [s for s in (old.get('kickoff_sources') or []) if isinstance(s, dict)]
+                backed = any(s.get('value_utc') == want for s in sources)
+                if not backed:
+                    full = [s for s in (new.get('kickoff_sources') or [])
+                            if isinstance(s, dict) and s.get('url') and s.get('read_at_utc')
+                            and s.get('value_utc') == want]
+                    if full:
+                        old['kickoff_sources'] = full[:1] + sources
+                        backed = True
+                if not backed:
+                    out['refused'] += 1
+                    out.setdefault('refusals', []).append(
+                        '%s: the layer says %s and no reading on the row states it; the time and its evidence move '
+                        'together or neither moves' % (k, want))
+                    continue
+            # legacy_keys promises every key in it names the same kickoff as the row (tests/test_legacy_key_kickoff).
+            # A retired key that names a different time is not a legacy key: it goes where a moved key belongs.
+            legacy = list(old.get('legacy_keys') or [])
+            if retired not in legacy and was == (want or was):
+                legacy.append(retired)
+                old['legacy_keys'] = legacy
+            elif retired and retired != k:
+                rejected = list(old.get('rejected_legacy_keys') or [])
+                if not any(isinstance(j, dict) and j.get('key') == retired for j in rejected):
+                    rejected.append({'key': retired,
+                                     'why': 'retired by a correction to %s; the old key names the old time'
+                                            % str(want or k)})
+                old['rejected_legacy_keys'] = rejected
             for f in CORRECTION_FIELDS:
                 if new.get(f) is not None:
                     old[f] = new[f]
             old['match_key'] = k
-            old['rekeyed_from'] = retired
+            # a field that points at the key it sits on carries no information and cannot be followed
+            if retired and retired != k:
+                old['rekeyed_from'] = retired
+            else:
+                old.pop('rekeyed_from', None)
             have.add(k)
             have.discard(retired)
             by_pair[pair] = old

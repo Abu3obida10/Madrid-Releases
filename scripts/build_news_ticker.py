@@ -929,6 +929,58 @@ def player_ar(latin, names_ar):
     return latin
 
 
+# Owner 2026-12-09 (parent): «مصدر مقفول ومكتوب إنه مقفول أحسن من مصدر مقفول بيتحاول من غير ما حد يعرف».
+# Measured 2026-12-09 09:44Z, all nine mirror desks, robots.txt plus the usual feed paths plus each site's own
+# declared sitemap, read down to the second level. Four answer with real article urls on the publisher, five
+# have no list at all - and the five are recorded here so no later pass tries them again every build.
+PUBLISHER_LIST = {
+    'elwatannews': 'https://www.elwatannews.com/news-sitemap.xml',
+    'kooora': 'https://www.kooora.com/sitemap/google-news.xml',
+    'aljazeera_sport': 'https://www.aljazeera.net/news-sitemap.xml',
+    # date only: news:publication_date is 00:00 on every row, the time of day lives in lastmod
+    'yallakora': 'https://www.yallakora.com/feed/sitemap?type=egyptnews&count=200&page=1',
+}
+NO_PUBLISHER_LIST = {
+    'filgoal': 'sitemap frozen at 2025-12-30: all 83 sections end there',
+    'shorouknews': 'sitemap.xml lists 2012-era pages and carries no dates',
+    'almasryalyoum': 'sitemap.xml and /rss both answer 403',
+    'btolat': 'robots.txt itself answers 403, every path is refused',
+    'alarabiya_sport': '403 at the edge, measured 2026-12-08 and 2026-12-09',
+}
+
+
+def label_body_kind(items, articles=None):
+    """Say on every row what its text is, and count the ones that have none honestly.
+
+    Owner 2026-12-09 (parent): «رقم بيقيس حاجة مش المفروض تتقاس بيفضل يبان عطل». A channel post is not a
+    truncated article: t.me has no page to read, so a post that carries only its headline is complete at the
+    length it has. Measured on the served file at 09:34Z: 135 of 201 rows had no body, and 27 of those were
+    t.me posts - a number that can never go down and that nobody can act on. They are posts now, counted apart
+    from the articles that are genuinely missing a body, so the remaining number is one a fix can move.
+    """
+    c = articles if articles is not None else {}
+    c.setdefault('no_body_posts', 0)
+    c.setdefault('no_body_articles', 0)
+    c.setdefault('publisher_list', {})
+    for it in items or []:
+        src = it.get('source') or ''
+        if src in PUBLISHER_LIST:
+            it['publisher_list'] = True
+        elif src in NO_PUBLISHER_LIST:
+            it['publisher_list'] = False
+            c['publisher_list'][src] = c['publisher_list'].get(src, 0) + 1
+        if post_path(it.get('url') or ''):
+            it['body_kind'] = 'post'
+            if not (it.get('body_ar') or '').strip():
+                c['no_body_posts'] += 1
+        elif (it.get('body_ar') or '').strip():
+            it['body_kind'] = 'article'
+        else:
+            it['body_kind'] = 'none'
+            c['no_body_articles'] += 1
+    return c
+
+
 def backfill_bodies(items, articles, fetch=None, limit=None):
     """Give a story that is already on the file the body it never got, newest first, inside the build's budget.
 
@@ -3162,6 +3214,7 @@ def main(argv):
     # pure - it fetches nothing - so the backfill sits here, after the window and the cap have decided what the
     # reader will actually be able to open.
     backfill_bodies(items, articles)
+    label_body_kind(items, articles)
     for name in per:
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
         per[name]['clips_dropped'] = clips.get(name, 0)

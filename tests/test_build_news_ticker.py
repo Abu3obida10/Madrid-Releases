@@ -1867,3 +1867,46 @@ class BodyBackfillTest(unittest.TestCase):
         c = {}
         B.backfill_bodies(items, c, fetch=lambda url, title, c: 'نص')
         self.assertEqual(c['backfill_attempted'], 0)
+
+class BodyKindTest(unittest.TestCase):
+    """Owner 2026-12-09 (parent): «رقم بيقيس حاجة مش المفروض تتقاس بيفضل يبان عطل». Measured on the served file at
+    09:34Z: 135 of 201 rows had no body and 27 of those were t.me posts with no page to read at all."""
+
+    def test_a_channel_post_is_a_post_not_a_missing_article(self):
+        items = [{'url': 'https://t.me/mercato077/165091', 'source': 'mercato077', 'title_ar': 'خبر'}]
+        c = {}
+        B.label_body_kind(items, c)
+        self.assertEqual(items[0]['body_kind'], 'post')
+        self.assertEqual(c['no_body_posts'], 1)
+        self.assertEqual(c['no_body_articles'], 0)
+
+    def test_an_article_with_a_body_says_so(self):
+        items = [{'url': 'https://www.youm7.com/story/1', 'source': 'youm7_sport', 'body_ar': 'نص'}]
+        c = {}
+        B.label_body_kind(items, c)
+        self.assertEqual(items[0]['body_kind'], 'article')
+        self.assertEqual(c['no_body_articles'], 0)
+
+    def test_an_article_without_a_body_is_counted_as_one(self):
+        items = [{'url': 'https://www.youm7.com/story/1', 'source': 'youm7_sport', 'body_ar': ''}]
+        c = {}
+        B.label_body_kind(items, c)
+        self.assertEqual(items[0]['body_kind'], 'none')
+        self.assertEqual(c['no_body_articles'], 1)
+        self.assertEqual(c['no_body_posts'], 0)
+
+    def test_the_five_desks_with_no_publisher_list_say_so_on_the_row(self):
+        items = [{'url': 'https://news.google.com/rss/articles/x', 'source': 'filgoal', 'body_ar': ''},
+                 {'url': 'https://news.google.com/rss/articles/y', 'source': 'kooora', 'body_ar': ''}]
+        c = {}
+        B.label_body_kind(items, c)
+        self.assertIs(items[0]['publisher_list'], False)
+        self.assertIs(items[1]['publisher_list'], True)
+        self.assertEqual(c['publisher_list'], {'filgoal': 1})
+
+    def test_every_desk_is_on_one_of_the_two_lists(self):
+        for name in ('elwatannews', 'kooora', 'aljazeera_sport', 'yallakora'):
+            self.assertIn(name, B.PUBLISHER_LIST)
+        for name in ('filgoal', 'shorouknews', 'almasryalyoum', 'btolat', 'alarabiya_sport'):
+            self.assertIn(name, B.NO_PUBLISHER_LIST)
+            self.assertTrue(B.NO_PUBLISHER_LIST[name])

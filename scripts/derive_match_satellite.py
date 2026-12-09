@@ -375,12 +375,19 @@ def main():
                                 kind_conflict = kconf
                             if got:
                                 cid, resolved_by = got, how
-            # Arabic before English on the card: when the resolving name has no Arabic letters and the
-            # frequency file has an Arabic name for that channel, show the Arabic one. Never the reverse.
-            if resolved_by and resolved_by.startswith("channels_frequencies") and not has_arabic(shown):
-                ar = (channel_meta.get(cid) or {}).get("channel_ar")
-                if has_arabic(ar):
-                    shown = ar
+            # Arabic or nothing. eighteen channels reached the card with the Latin
+            # name the source wrote (BEIN SPORTS 7, On Sport Plus, STC TV) although the registry holds their
+            # Arabic name, because the substitution below only ran for a row that had just been resolved by
+            # name - a row carrying a channel_id the registry already knew kept the source spelling. The id
+            # is the stronger fact, so the Arabic name is taken whenever the row resolves to a registry
+            # channel, whatever resolved it. A Latin name that resolves to nothing is dropped instead of
+            # printed: on an Arabic card it names a different channel to the reader, and an absent channel
+            # is a stated absence while a wrong one is a lie.
+            ar_name = (channel_meta.get(cid) or {}).get("channel_ar") if cid in channel_meta else None
+            if has_arabic(ar_name):
+                shown = ar_name
+            elif not has_arabic(shown):
+                shown = None
             if cid in seen:
                 continue
             seen.add(cid)

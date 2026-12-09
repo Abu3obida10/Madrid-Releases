@@ -1,6 +1,6 @@
 {
  "schema": 3,
- "updated": "2026-12-09T19:49:04Z",
+ "updated": "2026-12-09T21:47:38Z",
  "note": "SHAPE: scorers is a FLAT LIST on every row and is never null (match_center.json uses an object {home:[],away:[]} instead). The list does not say why it is empty, scorers_state does: scorers_state=parsed with scorers [] means the match was parsed and has no goals; scorers_state=not_parsed with scorers [] means no source has parsed this match yet and final_score may still show goals, so a match nobody has parsed is not a match that lost its scorers. Goal scorers per finished match for the selected clubs (the favourites are always included). Merged from ysscores + FilGoal events, assists via kooora pass. Nothing is guessed: an unnamed scorer is null, an unparsed match is scorers_state not_parsed. photo is a source-hosted URL. state per scorer: two_source_agree | single_source_ysscores | single_source_filgoal_only. Join by match_key or ys_match_id/filgoal_id. | 2026-12-06: empty scorer lists backfilled from the live feed (live_ticks.json?detail=1, 365 game detail); entries added this way carry state=live_ticks_365. | 2026-12-07: 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed, and the field is a list on every row. | 2026-12-07 (schema 3): scorers_state takes a third value, needs_review - the source disagrees with itself (the centre's goal list does not add up to its own score), so the row is held for a person instead of published. The three values are parsed | not_parsed | needs_review, and no other value is written.",
  "rows": [
   {
@@ -6514,7 +6514,7 @@
    "scorers_complete": true,
    "audit_source": "filgoal.com/matches/380194 event log: 2 home (الداخلية) + 2 away (طنطا); ys lists four away goals in a 2-2 and is wrong on this match (read 2026-12-05 13:18 EET)",
    "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-09T19:34:52Z: the page lists 0 home and 2 away goals against a 2-2 score, so its list does not add up (fewer goals than the score) and none of it is published",
+   "note": "held for review at 2026-12-09T21:33:38Z: the page lists 0 home and 2 away goals against a 2-2 score, so its list does not add up (fewer goals than the score) and none of it is published",
    "goals_never_read": false,
    "goals_incomplete": {
     "expected": 4,
@@ -15759,14 +15759,81 @@
    "filgoal_id": null,
    "ys_match_id": "6106258",
    "final_score": null,
-   "scorers": [],
+   "scorers": [
+    {
+     "player_name_ar": "كيليان مبابي",
+     "side": "away",
+     "minute": 2,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17874868195644.png",
+     "assist_ar": "يان ديوماندي",
+     "state": "two_source_agree",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "يان ديوماندي",
+     "side": "away",
+     "minute": 4,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17868239423437.png",
+     "assist_ar": "إدواردو كامافينجا",
+     "state": "two_source_agree",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "مارتن أوديجارد",
+     "side": "home",
+     "minute": 14,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17836959427303.png",
+     "assist_ar": "مايلز لويس سكيلي",
+     "state": "two_source_agree",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "كيليان مبابي",
+     "side": "away",
+     "minute": 19,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17874868195644.png",
+     "assist_ar": "فيديريكو فالفيردي",
+     "state": "two_source_agree",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "فكتور غيوكيريس",
+     "side": "home",
+     "minute": 38,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17819362673530.png",
+     "assist_ar": "ديكلان رايس",
+     "state": "single_source_ysscores",
+     "unverified": false
+    },
+    {
+     "player_name_ar": "جود بيلينغهام",
+     "side": "away",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17964976491611.png",
+     "assist_ar": "دين هاوسن",
+     "state": "single_source_ysscores",
+     "unverified": false
+    }
+   ],
    "scorers_state": "parsed",
    "legacy_key": "2026-12-09|20:00|arsenal|real-madrid",
    "legacy_keys": [
     "2026-12-09|20:00|arsenal|real-madrid"
    ],
    "scorers_absence": "absent_at_source",
-   "note": "the FilGoal match page was read at 2026-12-09T19:42:28Z and carries no goal event for this fixture"
+   "note": "goals parsed from the ysscores match page at 2026-12-09T21:32:02Z; 6 added, 0 named"
   },
   {
    "match_key": "2026-12-10|NA|ys:101752|ys:101745",
@@ -16131,7 +16198,7 @@
     "2027-01-05|15:00|el-gouna-fc|al-ahly-egypt"
    ],
    "scorers_absence": "absent_at_source",
-   "note": "the FilGoal match page was read at 2026-12-09T19:45:40Z and carries no goal event for this fixture",
+   "note": "the FilGoal match page was read at 2026-12-09T21:44:26Z and carries no goal event for this fixture",
    "scorers_source": "filgoal_page"
   },
   {
@@ -16179,7 +16246,7 @@
    "kickoff_time_unknown": true,
    "kickoff_date_unknown": true,
    "match_key_previous": "2027-01-08|17:00|ys:102049|ys:101745",
-   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (2027-01-08T17:00:00Z) is the claim its pin refused; kickoff withheld at 2026-12-09T04:04:29Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T06:17:25Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T08:40:36Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T10:36:15Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T12:17:00Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T14:30:02Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T16:20:34Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T18:11:14Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T19:49:04Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused"
+   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (2027-01-08T17:00:00Z) is the claim its pin refused; kickoff withheld at 2026-12-09T04:04:29Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T06:17:25Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T08:40:36Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T10:36:15Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T12:17:00Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T14:30:02Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T16:20:34Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T18:11:14Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T19:49:04Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T21:47:38Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (none) is the claim its pin refused"
   },
   {
    "match_key": "2027-01-10|NA|ys:8633|ys:8581",
@@ -16205,7 +16272,7 @@
    "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
    "kickoff_time_unknown": true,
    "match_key_previous": "2027-01-10|14:00|ys:8633|ys:8581",
-   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (2027-01-10T14:00:00Z) is the claim its pin refused; kickoff withheld at 2026-12-09T04:04:29Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T06:17:25Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T08:40:36Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T10:36:15Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T12:17:00Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T14:30:02Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T16:20:34Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T18:11:14Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T19:49:04Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused"
+   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (2027-01-10T14:00:00Z) is the claim its pin refused; kickoff withheld at 2026-12-09T04:04:29Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T06:17:25Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T08:40:36Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T10:36:15Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T12:17:00Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T14:30:02Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T16:20:34Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T18:11:14Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T19:49:04Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T21:47:38Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused"
   },
   {
    "match_key": "2027-01-13|18:00|ys:101754|ys:101745",
@@ -16252,7 +16319,7 @@
    "kickoff_time_unknown": true,
    "kickoff_date_unknown": true,
    "match_key_previous": "2027-01-15|17:00|ys:101667|ys:101745",
-   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (2027-01-15T17:00:00Z) is the claim its pin refused; kickoff withheld at 2026-12-09T04:04:29Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T06:17:25Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T08:40:36Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T10:36:15Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T12:17:00Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T14:30:02Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T16:20:34Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T18:11:14Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T19:49:04Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused"
+   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (2027-01-15T17:00:00Z) is the claim its pin refused; kickoff withheld at 2026-12-09T04:04:29Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T06:17:25Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T08:40:36Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T10:36:15Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T12:17:00Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T14:30:02Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T16:20:34Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T18:11:14Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T19:49:04Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T21:47:38Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (none) is the claim its pin refused"
   },
   {
    "match_key": "2027-01-16|17:30|ys:10252|ys:10260",
@@ -16298,7 +16365,7 @@
    "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
    "kickoff_time_unknown": true,
    "match_key_previous": "2027-01-17|14:00|ys:9864|ys:8633",
-   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (2027-01-17T14:00:00Z) is the claim its pin refused; kickoff withheld at 2026-12-09T04:04:29Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T06:17:25Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T08:40:36Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T10:36:15Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T12:17:00Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T14:30:02Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T16:20:34Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T18:11:14Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T19:49:04Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused"
+   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (2027-01-17T14:00:00Z) is the claim its pin refused; kickoff withheld at 2026-12-09T04:04:29Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T06:17:25Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T08:40:36Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T10:36:15Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T12:17:00Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T14:30:02Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T16:20:34Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T18:11:14Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T19:49:04Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T21:47:38Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused"
   },
   {
    "match_key": "2027-01-19|20:00|ys:8633|ys:9977",
@@ -16364,7 +16431,7 @@
    "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
    "kickoff_time_unknown": true,
    "match_key_previous": "2027-01-24|14:00|ys:8633|ys:8603",
-   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (2027-01-24T14:00:00Z) is the claim its pin refused; kickoff withheld at 2026-12-09T04:04:29Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T06:17:25Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T08:40:36Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T10:36:15Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T12:17:00Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T14:30:02Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T16:20:34Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T18:11:14Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T19:49:04Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused"
+   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (2027-01-24T14:00:00Z) is the claim its pin refused; kickoff withheld at 2026-12-09T04:04:29Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T06:17:25Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T08:40:36Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T10:36:15Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T12:17:00Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T14:30:02Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T16:20:34Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T18:11:14Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T19:49:04Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused; kickoff withheld at 2026-12-09T21:47:38Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (none) is the claim its pin refused"
   },
   {
    "match_key": "2027-01-27|20:00|ys:9728|ys:8633",
@@ -26140,7 +26207,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-09T19:33:15Z; 4 added, 0 named",
-   "goals_never_read": true,
    "ys_match_id_source": "match_center.json",
    "ys_match_id_note": "2026-12-07: id confirmed from match_center.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch"
   },
@@ -26175,7 +26241,6 @@
    ],
    "scorers_state": "parsed",
    "note": "goals parsed from the ysscores match page at 2026-12-09T19:33:15Z; 1 added, 0 named",
-   "goals_never_read": true,
    "ys_match_id_source": "match_center.json",
    "ys_match_id_note": "2026-12-07: id confirmed from match_center.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch"
   },
@@ -26403,14 +26468,16 @@
    "home_slug": "ys:1288463",
    "away_slug": "ys:101713",
    "filgoal_id": null,
-   "ys_match_id": null,
+   "ys_match_id": "6054382",
    "final_score": [
     0,
     0
    ],
    "scorers": [],
    "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-09T19:33:15Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries an empty scorer object against a 0-0, so there is no list to disagree with; the row stays not_parsed until a page is read"
+   "note": "seeded from match_center at 2026-12-09T19:33:15Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries an empty scorer object against a 0-0, so there is no list to disagree with; the row stays not_parsed until a page is read",
+   "ys_match_id_source": "match_center.json",
+   "ys_match_id_note": "2026-12-07: id confirmed from match_center.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch"
   },
   {
    "match_key": "2026-12-09|16:00|ys:102122|ys:102153",
@@ -26469,17 +26536,596 @@
    "scorers_state": "parsed",
    "note": "seeded from match_center at 2026-12-09T19:33:15Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
    "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|18:00|ys:797212|ys:316488",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T18:00:00Z",
+   "competition": "الدوري المصري",
+   "home_name_ar": "مودرن سبورت",
+   "away_name_ar": "القناة",
+   "home_slug": "ys:797212",
+   "away_slug": "ys:316488",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    0,
+    0
+   ],
+   "scorers": [],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre lists no goals and its score is 0-0, so the empty list is the answer",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|18:00|ys:80591|ys:101762",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T18:00:00Z",
+   "competition": "الدوري المصري",
+   "home_name_ar": "الزمالك",
+   "away_name_ar": "المصري",
+   "home_slug": "ys:80591",
+   "away_slug": "ys:101762",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    1,
+    1
+   ],
+   "scorers": [
+    {
+     "player_name_ar": "شيكو بانزا",
+     "side": "home",
+     "minute": 1,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v28/Athletes/138727",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "محمد عواد",
+     "side": "away",
+     "minute": 7,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/51516",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|17:45|ys:8603|ys:10171",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T17:45:00Z",
+   "competition": "دوري أبطال أوروبا",
+   "home_name_ar": "ريال بيتيس",
+   "away_name_ar": "كومو",
+   "home_slug": "ys:8603",
+   "away_slug": "ys:10171",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    0,
+    0
+   ],
+   "scorers": [],
+   "scorers_state": "not_parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries an empty scorer object against a 0-0, so there is no list to disagree with; the row stays not_parsed until a page is read"
+  },
+  {
+   "match_key": "2026-12-09|19:45|ys:8430|ys:10194",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T19:45:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home_name_ar": "لينكولن سيتي",
+   "away_name_ar": "ستوك سيتي",
+   "home_slug": "ys:8430",
+   "away_slug": "ys:10194",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    2,
+    0
+   ],
+   "scorers": [
+    {
+     "player_name_ar": "ريكو هاكيت",
+     "side": "home",
+     "minute": 24,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/101237",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "فريدي درابر",
+     "side": "home",
+     "minute": 44,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/133787",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|19:45|ys:10170|ys:8427",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T19:45:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home_name_ar": "ديربي كاونتي",
+   "away_name_ar": "بريستول سيتي",
+   "home_slug": "ys:10170",
+   "away_slug": "ys:8427",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    2,
+    0
+   ],
+   "scorers": [
+    {
+     "player_name_ar": "أوسكار فراولو",
+     "side": "home",
+     "minute": 19,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v44/Athletes/99401",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "بوبي كلارك",
+     "side": "home",
+     "minute": 64,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v37/Athletes/114257",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|19:45|ys:8411|ys:8462",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T19:45:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home_name_ar": "بريستون",
+   "away_name_ar": "بورتسموث",
+   "home_slug": "ys:8411",
+   "away_slug": "ys:8462",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    0,
+    1
+   ],
+   "scorers": [],
+   "scorers_state": "not_parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+  },
+  {
+   "match_key": "2026-12-09|20:00|ys:316652|ys:102035",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T20:00:00Z",
+   "competition": "البطولة المغربية الاحترافية إنوي",
+   "home_name_ar": "نهضة بركان",
+   "away_name_ar": "الجيش الملكي",
+   "home_slug": "ys:316652",
+   "away_slug": "ys:102035",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    1,
+    0
+   ],
+   "scorers": [
+    {
+     "player_name_ar": "أسامة المليوي",
+     "side": "home",
+     "minute": 54,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/88551",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|20:00|ys:8466|ys:8191",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T20:00:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home_name_ar": "ساوثهامبتون",
+   "away_name_ar": "بيرنلي",
+   "home_slug": "ys:8466",
+   "away_slug": "ys:8191",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    1,
+    0
+   ],
+   "scorers": [
+    {
+     "player_name_ar": "لويس دوبين",
+     "side": "home",
+     "minute": 63,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v61/Athletes/104339",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|20:00|ys:8650|ys:9773",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T20:00:00Z",
+   "competition": "دوري أبطال أوروبا",
+   "home_name_ar": "ليفربول",
+   "away_name_ar": "بورتو",
+   "home_slug": "ys:8650",
+   "away_slug": "ys:9773",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    1,
+    0
+   ],
+   "scorers": [
+    {
+     "player_name_ar": "فلوريان فيرتز",
+     "side": "home",
+     "minute": 60,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/76962",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|20:00|ys:9789|ys:8636",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T20:00:00Z",
+   "competition": "دوري أبطال أوروبا",
+   "home_name_ar": "بوروسيا دورتموند",
+   "away_name_ar": "إنتر ميلان",
+   "home_slug": "ys:9789",
+   "away_slug": "ys:8636",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    1,
+    1
+   ],
+   "scorers": [
+    {
+     "player_name_ar": "سيرو جيراسي",
+     "side": "home",
+     "minute": 63,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v60/Athletes/38053",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "فيديريكو ديماركو",
+     "side": "away",
+     "minute": 44,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v58/Athletes/13389",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|20:00|ys:10269|ys:8639",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T20:00:00Z",
+   "competition": "دوري أبطال أوروبا",
+   "home_name_ar": "شتوتجارت",
+   "away_name_ar": "ليل",
+   "home_slug": "ys:10269",
+   "away_slug": "ys:8639",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    0,
+    1
+   ],
+   "scorers": [
+    {
+     "player_name_ar": "اياسي أويدا",
+     "side": "away",
+     "minute": 3,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/67428",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|20:00|ys:8640|ys:9906",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T20:00:00Z",
+   "competition": "دوري أبطال أوروبا",
+   "home_name_ar": "آيندهوفن",
+   "away_name_ar": "أتلتيكو مدريد",
+   "home_slug": "ys:8640",
+   "away_slug": "ys:9906",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    0,
+    1
+   ],
+   "scorers": [
+    {
+     "player_name_ar": "اليخاندرو جريمالدو",
+     "side": "away",
+     "minute": 20,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v63/Athletes/39937",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|20:00|ys:8588|ys:8402",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T20:00:00Z",
+   "competition": "دوري أبطال أوروبا",
+   "home_name_ar": "لانس",
+   "away_name_ar": "بودو/جليمت",
+   "home_slug": "ys:8588",
+   "away_slug": "ys:8402",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    4,
+    0
+   ],
+   "scorers": [],
+   "scorers_state": "needs_review",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre lists 3 home and 0 away goals against a 4-0 score, so its list disagrees with its own score and none of it is published"
+  },
+  {
+   "match_key": "2026-12-09|17:45|ys:6019|ys:9728",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T17:45:00Z",
+   "competition": "دوري أبطال أوروبا",
+   "home_name_ar": "براتيسلافا",
+   "away_name_ar": "شاختار دونيتسك",
+   "home_slug": "ys:6019",
+   "away_slug": "ys:9728",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    0,
+    3
+   ],
+   "scorers": [
+    {
+     "player_name_ar": "أليسون سانتانا",
+     "side": "away",
+     "minute": 4,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v20/Athletes/134157",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "مارلون غوميز",
+     "side": "away",
+     "minute": 55,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v21/Athletes/114694",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "لوكا ميريليس",
+     "side": "away",
+     "minute": 59,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v12/Athletes/190662",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|20:00|ys:9977|ys:8695",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T20:00:00Z",
+   "competition": "دوري أبطال أوروبا",
+   "home_name_ar": "لاسك",
+   "away_name_ar": "فنربخشة",
+   "home_slug": "ys:9977",
+   "away_slug": "ys:8695",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    1,
+    1
+   ],
+   "scorers": [
+    {
+     "player_name_ar": "صامويل أدينيران",
+     "side": "home",
+     "minute": 58,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v10/Athletes/95690",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ماثيو جوندوزي",
+     "side": "away",
+     "minute": 26,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v60/Athletes/45768",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center"
+  },
+  {
+   "match_key": "2026-12-09|19:00|ys:8370|ys:8315",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T19:00:00Z",
+   "competition": "الدوري الإسباني",
+   "home_name_ar": "رايو فاييكانو",
+   "away_name_ar": "أتلتيك بلباو",
+   "home_slug": "ys:8370",
+   "away_slug": "ys:8315",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    0,
+    5
+   ],
+   "scorers": [],
+   "scorers_state": "needs_review",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre lists 0 home and 4 away goals against a 0-5 score, so its list disagrees with its own score and none of it is published"
+  },
+  {
+   "match_key": "2026-12-09|17:30|ys:101659|ys:101900",
+   "match_key_source": "match_center",
+   "date": "2026-12-09",
+   "kickoff_utc": "2026-12-09T17:30:00Z",
+   "competition": "دوري أبطال الخليج",
+   "home_name_ar": "الزوراء",
+   "away_name_ar": "قطر",
+   "home_slug": "ys:101659",
+   "away_slug": "ys:101900",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    0,
+    1
+   ],
+   "scorers": [],
+   "scorers_state": "not_parsed",
+   "note": "seeded from match_center at 2026-12-09T21:32:01Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
   }
  ],
- "updated_at": "2026-12-09T19:49:04Z",
+ "updated_at": "2026-12-09T21:47:38Z",
  "refresh_note": "2026-12-07 (gate): 19 goal entries dropped because no source named the player; a minute with nothing after it is not printed.\n2026-12-07 (shape): 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed. The field is a list on every row and the gate refuses a null.",
  "build": {
-  "rows": 441,
-  "reached": 80,
-  "added": 5,
+  "rows": 458,
+  "reached": 79,
+  "added": 6,
   "named": 0,
   "deduped": 0,
-  "no_page": 62,
+  "no_page": 77,
   "no_events": 32,
   "refused": 1,
   "refused_total": 1,
@@ -26513,21 +27159,21 @@
   "score_from_centre": 0,
   "score_from_centre_held": 0,
   "coverage": {
-   "rows": 441,
-   "parsed": 420,
-   "not_parsed": 4,
-   "needs_review": 17,
+   "rows": 458,
+   "parsed": 432,
+   "not_parsed": 7,
+   "needs_review": 19,
    "absent_at_source": 3,
-   "no_page": 62,
+   "no_page": 77,
    "ids_attached": 0,
    "ids_refused": 0
   },
   "id_refused_rows": []
  },
  "rekey": {
-  "rows_in": 441,
-  "rows_out": 441,
-  "already_canonical": 439,
+  "rows_in": 458,
+  "rows_out": 458,
+  "already_canonical": 456,
   "duplicate_canonical": 0,
   "rekeyed_by_legacy": 0,
   "rekeyed_by_id": 0,
@@ -26542,7 +27188,7 @@
   "centre_legacy_keys": 553
  },
  "key_map": {},
- "built_from_sha": "bada715071d1dcfc412a08a6d7a2c1ce66f9fcc4",
+ "built_from_sha": "2737f6b0f03fe2bb7b4918c91a17f47ee3b37596",
  "name_refill": {
   "at": "2026-12-09T06:17:27Z",
   "filled": 64,

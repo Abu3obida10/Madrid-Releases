@@ -33,6 +33,7 @@ import backfill_scores as b365  # noqa: E402  (get_json, pick_game, ALLSCORES, C
 import formation_pitch  # noqa: E402
 import lineup_carry  # noqa: E402  a resolved match keeps its game id
 import listing_ttl  # noqa: E402  how long a day's listing may be reused
+import unmapped_coverage  # noqa: E402  why a fixture is unmapped: name, kickoff, or coverage
 
 GAME = 'https://webws.365scores.com/web/game/?' + b365.C365 + '&gameId=%s'
 SCHEMA = 'expected-lineups/1'
@@ -323,6 +324,7 @@ def main():
         pass
     prev = {f.get('match_key'): f for f in (prev_doc.get('fixtures') or []) if f.get('match_key')}
     cross = {p.get('ys_id'): p.get('c365') for p in (load(a.crosswalk).get('pairs') or []) if p.get('ys_id')}
+    aliases = unmapped_coverage.load_aliases()
 
     now = b365.parse_iso(a.stamp) if a.stamp else dt.datetime.now(dt.timezone.utc)
     lo = now - dt.timedelta(hours=a.past_hours)
@@ -370,8 +372,13 @@ def main():
         else:
             resolved, how = resolve(row, days.get(day) or [], cross)
         if not resolved:
+            # Owner 2026-12-09 02:10 Cairo (parent): the reason the matcher gives is one sentence over three
+            # different owners - an alias the matcher can learn, a kickoff we disagree about, and a competition the
+            # source does not carry at all. The classification is made against the same day listing that was
+            # refused, and it carries the source's own names and kickoff so the row can be checked without the day.
             unmapped.append(dict(base, home_ar=row.get('home_ar'), away_ar=row.get('away_ar'),
-                                 reason=_reason_class(how), detail=how))
+                                 reason=_reason_class(how), detail=how,
+                                 **unmapped_coverage.classify(row, days.get(day) or [], aliases)))
             # The fixture still gets a row. Owner 2026-12-07 (parent): a fixture with no sheet has to say there is no
             # sheet yet; it must never read as "there are no lineups today". A reader that only sees it missing from
             # this file cannot tell the two apart.
@@ -440,6 +447,7 @@ def main():
             'none': sum(1 for f in fixtures if f.get('state') == 'none'),
             'unmapped': len(unmapped),
             'unmapped_by_reason': dict(sorted(_bucket(unmapped).items())),
+            'unmapped_by_coverage': dict(sorted(_bucket(unmapped, 'coverage').items())),
             'resolved_by': dict(sorted(_bucket(fixtures, 'resolved_by').items())),
             'sides_predicted': sum(1 for s in sides if s.get('status') == 'predicted'),
             'sides_confirmed': sum(1 for s in sides if s.get('status') == 'confirmed'),

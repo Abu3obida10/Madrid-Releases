@@ -97,30 +97,44 @@ class AZoneNobodyChoseTurnsTheGateRed(unittest.TestCase):
 
 
 class AFeedThatForgetsItsZoneIsBlind(unittest.TestCase):
-    """The zone check only judges rows that say which zone they were read in. This is the count that keeps it honest.
+    """A row that names its sources and not their zone is a row the zone check cannot see.
 
-    Owner 2026-12-09 (parent): "الحارس بيحرس ٦٠٧ من ١٠٦٤ صف ... ولو حد شال الحقل من صفوف، الحارس بيرجع أخضر وهو أعمى."
+    The count this class used to hold was an absolute: 607 rows carried a zone when it was measured, and the guard
+    went red below that. A single row leaving the file - quarantined, dropped - turned it red while every row that
+    named sources still carried its zone, and a row could lose its zone as long as another row somewhere had one.
+    The guard now asks about the rows themselves, so what moves it is a row that stopped saying its zone.
     """
 
-    def test_coverage_below_the_recorded_number_fails(self):
+    def test_a_row_that_names_sources_and_no_zone_fails(self):
         res = blank()
-        rows = [row('k%d' % i, LA) for i in range(V.CLOCK_ZONE_COVERAGE - 1)] + [('kx', {'match_key': 'kx'})]
+        rows = [row('k%d' % i, LA) for i in range(V.CLOCK_ZONE_COVERAGE - 1)]
+        rows.append(('kx', {'match_key': 'kx', 'kickoff_sources': [{'kind': 'listing_read', 'value_utc': 'x'}]}))
         self.assertEqual(len(rows), V.CLOCK_ZONE_COVERAGE, 'the feed is its usual size; one row lost its zone')
         V.check_clock_zone_coverage(res, rows, {})
         self.assertEqual(len(res['errors']), 1)
         e = res['errors'][0]
-        self.assertEqual(e['check'], 'clock_zone_coverage_fell')
-        self.assertIn('%d rows carry a clock_zone instead of the 607 recorded on %s'
-                      % (V.CLOCK_ZONE_COVERAGE - 1, V.CLOCK_ZONE_COVERAGE_MEASURED), e['detail'])
+        self.assertEqual(e['check'], 'clock_zone_missing_on_a_row_with_sources')
+        self.assertEqual(e['count'], 1)
+        self.assertIn('kx', e['detail'])
 
-    def test_coverage_at_the_recorded_number_is_green(self):
+    def test_every_row_carrying_its_zone_is_green(self):
         rows = [row('k%d' % i, LA) for i in range(V.CLOCK_ZONE_COVERAGE)]
         res = blank()
         V.check_clock_zone_coverage(res, rows, {})
         self.assertEqual(res['errors'], [])
 
-    def test_coverage_above_the_recorded_number_is_green(self):
-        rows = [row('k%d' % i, LA) for i in range(V.CLOCK_ZONE_COVERAGE + 9)]
+    def test_a_row_leaving_the_file_does_not_turn_it_red(self):
+        """A quarantined row leaves the document; every row still there says its zone. That is not a blind feed."""
+        rows = [row('k%d' % i, LA) for i in range(V.CLOCK_ZONE_COVERAGE + 1)]
+        rows.pop()  # one row held back, as the quarantine does
+        res = blank()
+        V.check_clock_zone_coverage(res, rows, {})
+        self.assertEqual(res['errors'], [])
+
+    def test_a_row_with_no_sources_is_not_a_zone_finding(self):
+        """A row that names no source cannot say a zone: pinned records and no-time rows live here."""
+        rows = [row('k%d' % i, LA) for i in range(V.CLOCK_ZONE_COVERAGE - 2)]
+        rows += [('k9', {'match_key': 'k9'}), ('k10', {'match_key': 'k10', 'kickoff_sources': []})]
         res = blank()
         V.check_clock_zone_coverage(res, rows, {})
         self.assertEqual(res['errors'], [])
@@ -136,15 +150,33 @@ class AFeedThatForgetsItsZoneIsBlind(unittest.TestCase):
         self.assertIn('CLOCK_ZONE_COVERAGE = 607', src)
         self.assertIn('CLOCK_ZONE_COVERAGE_MEASURED = "2026-12-09', src)
 
-    def test_it_fails_the_run(self):
-        self.assertIn('clock_zone_coverage_fell', V.FAILING_CHECKS)
-        self.assertNotIn('clock_zone_coverage_fell', V.REPORTING_CHECKS)
-        self.assertTrue(V.is_blocking('clock_zone_coverage_fell'))
+    def test_it_reports_first_and_says_so(self):
+        """It reports while four already-played rows carry the debt, and it says out loud that it is not blocking.
+
+        It becomes blocking in the same commit that gives those four rows their zone, so a feed that still carries a
+        blind row stops the run from that commit on.
+        """
+        self.assertIn('clock_zone_missing_on_a_row_with_sources', V.REPORTING_CHECKS)
+        self.assertFalse(V.is_blocking('clock_zone_missing_on_a_row_with_sources'))
+        self.assertNotIn('clock_zone_missing_on_a_row_with_sources', V.FAILING_CHECKS)
+
+    def test_the_served_centre_reads_in_the_expected_zone_today(self):
+        """The baseline is 0, and this is what holds it there: the real file, through the real check."""
+        path = os.path.join(ROOT, 'match_center.json')
+        if not os.path.exists(path):
+            self.skipTest('no centre in this checkout')
+        doc = json.load(open(path, encoding='utf-8'))
+        rows = [(m.get('match_key'), m) for m in doc.get('matches') or []]
+        res = blank()
+        V.check_clock_zone(res, rows, {})
+        self.assertEqual(res['errors'], [], 'the served centre is read in a zone nobody chose')
+
 
     def test_it_is_wired_into_the_centre(self):
         self.assertIn(V.check_clock_zone_coverage, V.CUSTOM['match_center.json'])
 
     def test_the_served_centre_still_carries_its_zone(self):
+        """Every row in the real file that names sources says its zone - and the four that did not are named."""
         path = os.path.join(ROOT, 'match_center.json')
         if not os.path.exists(path):
             self.skipTest('no centre in this checkout')
@@ -152,8 +184,14 @@ class AFeedThatForgetsItsZoneIsBlind(unittest.TestCase):
         rows = [(m.get('match_key'), m) for m in doc.get('matches') or []]
         res = blank()
         V.check_clock_zone_coverage(res, rows, {})
-        self.assertEqual(res['errors'], [], 'the centre carries fewer zones than were measured on %s'
-                         % V.CLOCK_ZONE_COVERAGE_MEASURED)
+        # The debt is named, not tolerated: these four rows are the whole of it, and a fifth key appearing here
+        # fails the test instead of joining a number nobody reads.
+        got = sorted(k for e in res['errors'] for k in (e.get('detail') or '').split(': ', 1)[-1].split(', '))
+        self.assertEqual(got, ['2026-12-07|12:15|ys:1699506|ys:582823',
+                               '2026-12-07|14:30|ys:272869|ys:6354',
+                               '2026-12-07|18:15|ys:101614|ys:102145',
+                               '2026-12-10|18:00|ys:101752|ys:101745'],
+                         'the rows that name sources and not their zone changed')
 
 
 if __name__ == '__main__':

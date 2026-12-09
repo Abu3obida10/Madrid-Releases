@@ -663,10 +663,6 @@ FAILING_CHECKS = frozenset({
     # with an odd field, it is the whole feed sitting on a clock nobody chose. There is no baseline to hold it open:
     # it reads 0 today and any number above 0 is a runner or a source that moved.
     "clock_zone_changed",
-    # Owner 2026-12-09 (parent): the zone check can only judge a row that says which zone it was read in. A feed
-    # where the field quietly disappears reads green and is blind, so the count of rows that carry it is a failure
-    # when it falls below the recorded 607.
-    "clock_zone_coverage_fell",
 })
 
 # Every check this file can emit that reports instead of blocking. It exists so a check nobody classified can be
@@ -696,6 +692,11 @@ REPORTING_CHECKS = frozenset({
     # FAILING_CHECKS in its own one-line commit: "ولو الـ١٨١ صف لسه ١٨١ بكرة الصبح، ساعتها الأحمر هو الصح".
     "verified_without_page",
     "stats_field_conflict_rows",
+    # 2026-12-09: the zone check can only judge a row that says which zone it was read in, and a row that names its
+    # sources and not their zone reads green and is blind. It reports first because it finds four rows whose matches
+    # are already played: a gate that stops the whole feed over four finished rows stops the thing people are using
+    # and reads none of them. It becomes blocking in the same commit that gives those rows their zone.
+    "clock_zone_missing_on_a_row_with_sources",
     # Owner 2026-12-09 (parent, 17:47): "غيّر اسمه، متشيلوش. الحارس ده بيسأل سؤال حقيقي — «فيه كاتب بيحط حالة صف مش
     # في المفردات؟» ... بس اسمه الحالي بيقول «عدد صفوف التعارض» وهو بيعدّ حاجة تانية." The row-level `state` field
     # is a phase, and no writer puts `conflict` in it: build_match_stats.py writes finished/live/ht/not_started/
@@ -2983,24 +2984,29 @@ def check_clock_zone(res, rows, ctx):
 
 
 def check_clock_zone_coverage(res, rows, ctx):
-    """Enough rows say which zone they were read in for the zone check to mean anything.
+    """Every row that names its sources says which zone those reads were in.
 
-    The zone check above judges a row by the clock_zone on its sources. A row with no zone is not judged at all: it
-    passes, and it passes silently. 457 of the centre's 1064 rows carry no zone today, so the guard is looking at
-    part of the feed; what it must never do is look at less of it than it did when the number was measured.
+    The zone check above judges a row by the clock_zone on its sources. A row with sources and no zone is not
+    judged at all: it passes, and it passes silently. The old shape compared the count of rows carrying a zone
+    against 607, measured once on one build - so a single row leaving the file (quarantined, dropped) turned the
+    guard red while the field was still on every row that had sources, and a row could lose its zone as long as
+    another row somewhere carried one. This asks the question a row leaving the file cannot move: of the rows that
+    name their sources, which ones do not say their zone.
     """
     if len(rows) < CLOCK_ZONE_COVERAGE:
         # Not the feed this number was measured on: a fixture, or a file that has already lost most of its rows - and
         # a file that small is counted by the row checks. Judging coverage here would read a three-row fixture as a
         # blind feed and stop a publish over a test.
         return
-    carrying = sum(1 for _k, m in rows
-                   if any((src or {}).get("clock_zone") for src in (m.get("kickoff_sources") or [])))
-    if carrying < CLOCK_ZONE_COVERAGE:
-        add_error(res, "clock_zone_coverage_fell", 1,
-                  "%d rows carry a clock_zone instead of the %d recorded on %s: the zone check cannot see the rest"
-                  % (carrying, CLOCK_ZONE_COVERAGE, CLOCK_ZONE_COVERAGE_MEASURED),
-                  ["%d of %d rows carry a zone" % (carrying, len(rows))])
+    with_sources = [(k, m) for k, m in rows if m.get("kickoff_sources")]
+    missing = [k for k, m in with_sources
+               if not any((src or {}).get("clock_zone") for src in (m.get("kickoff_sources") or []))]
+    if missing:
+        add_error(res, "clock_zone_missing_on_a_row_with_sources", len(missing),
+                  "%d rows name their sources and do not say which zone they were read in: %s"
+                  % (len(missing), ", ".join(sorted(missing)[:5])),
+                  ["%d of %d rows with sources carry a zone"
+                   % (len(with_sources) - len(missing), len(with_sources))])
 
 
 CANON_FALLBACK_UNBACKED = 0

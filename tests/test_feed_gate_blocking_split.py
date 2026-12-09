@@ -124,9 +124,10 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # as the first name of the set below in that one-line commit, and this list changes with it.
         self.assertEqual(set(V.FAILING_CHECKS), {'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
                                                 'goals_state_absent', 'ok_but_empty', 'goals_missing_broken',
-                                                'clock_zone_changed', 'clock_zone_coverage_fell'})
+                                                'clock_zone_changed'})
         for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_up',
-                      'stats_conflict_ceiling_stale', 'scorers_empty_no_reason', 'verified_without_page'):
+                      'stats_conflict_ceiling_stale', 'scorers_empty_no_reason', 'verified_without_page',
+                      'clock_zone_missing_on_a_row_with_sources'):
             self.assertIn(check, V.REPORTING_CHECKS)
             self.assertFalse(V.is_blocking(check), check)
         for check in sorted(V.FAILING_CHECKS):

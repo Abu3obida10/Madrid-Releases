@@ -74,7 +74,7 @@ class TheFourStandingRedsAreWrittenDown(unittest.TestCase):
 
     def test_centre_guard(self):
         got = B.read(os.path.join(ROOT, 'scripts', 'centre_guard.baseline'))
-        self.assertEqual(got.get('missing'), 1)
+        self.assertEqual(got.get('missing'), 0)  # lowered 1 -> 0 on 2026-12-09 (parent 11:35): Velia repair closed the one missing fixture
         self.assertEqual(got.get('two_names'), 13)
 
     def test_lineup_coords_guard(self):

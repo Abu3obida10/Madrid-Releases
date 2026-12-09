@@ -1750,6 +1750,22 @@ class AdaptiveWindowTest(unittest.TestCase):
     def tearDown(self):
         B.DISPLAY_FLOOR_ITEMS = self._floor
 
+    def test_the_doc_reads_the_window_the_build_chose(self):
+        # the bug this pins: a widened build served 201 items and declared 360, so the app dropped the 166 the
+        # build had just decided to keep - the widening did nothing on the screen
+        self.assertEqual(B.doc_window({'window': {'minutes': 600}}), 600)
+        self.assertEqual(B.doc_window({'window': {'minutes': 360}}), 360)
+        self.assertEqual(B.doc_window({}), B.DISPLAY_MINUTES)
+        self.assertEqual(B.doc_window(None), B.DISPLAY_MINUTES)
+
+    def test_a_widened_build_reports_the_wider_window_in_its_stats(self):
+        rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'مباراة الأهلي وبيراميدز في الدوري المصري رقم %d' % i) for i in range(2)]
+        stats = {}
+        B.build({'chan': rows}, NOW, stats=stats)
+        self.assertGreater(stats['window']['minutes'], B.DISPLAY_MINUTES)
+        self.assertEqual(B.doc_window(stats), stats['window']['minutes'])
+
     def test_the_production_floor_is_eighty(self):
         self.assertEqual(self._floor, 80)
 

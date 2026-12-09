@@ -382,6 +382,17 @@ def display_minutes():
     return _DISPLAY_WINDOW or DISPLAY_MINUTES
 
 
+def doc_window(stats):
+    """The window the file must declare: the one this build chose, read from the build's own stats.
+
+    Owner 2026-12-09: the fields were read through display_minutes() from inside main, after build() had already
+    cleared the build's window - so a build that widened to ten hours served 201 items and declared 360, and the
+    app would drop the 166 the build had just decided to keep. The number has to come from the build that chose
+    it, not from a global that has already been reset.
+    """
+    return ((stats or {}).get('window') or {}).get('minutes') or DISPLAY_MINUTES
+
+
 def choose_display_minutes(deep, now, floor=None, steps=None, cap=None):
     """The narrowest window that keeps the strip fed, and how many items it holds.
 
@@ -3169,10 +3180,10 @@ def main(argv):
            # checked out and pushes onto a newer one, so the run id alone cannot say it.
            'built_from_sha': code_sha(ROOT),
            'newest_item_at': newest,
-           'max_age_minutes': display_minutes(),
+           'max_age_minutes': doc_window(stats),
            # Owner 2026-12-09 (parent): the window this build used, next to the one the app reads. Equal today,
            # and separate so a gate can say the strip was widened without parsing the items.
-           'window_minutes': display_minutes(),
+           'window_minutes': doc_window(stats),
            'desks_removed': DESKS_REMOVED,
            'note': NOTE,
            'source_health': health_block,

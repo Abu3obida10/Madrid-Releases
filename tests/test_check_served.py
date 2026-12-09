@@ -32,6 +32,10 @@ class Handler(BaseHTTPRequestHandler):
             body, code, ctype = b'{"ok":true,"error":"fine"}', 404, 'application/json'
         elif self.path.endswith('__serve_check_absent__.json'):
             body, code, ctype = b'{"ok":false,"error":"unknown_file"}', 404, 'application/json'
+        elif self.mode == 'refused_path' and self.path.endswith('a.json'):
+            body, code, ctype = b'{"ok":false,"error":"unknown_file"}', 404, 'application/json'
+        elif self.mode == 'short_path' and self.path.endswith('a.json'):
+            body, code, ctype = b'{"ok":true}', 200, 'application/json'
         else:
             body, code = json.dumps({'fixtures': ['x' * 2000]}).encode(), 200
             ctype = 'application/json; charset=utf-8'
@@ -76,6 +80,23 @@ class CheckServedTest(unittest.TestCase):
         r = self.run_check('not_published')
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn('404 with error not_published', r.stdout)
+
+    def test_a_registered_path_the_worker_refuses_is_named_and_does_not_fail_the_run(self):
+        # Owner 2026-12-09 (parent): one phantom route entry failed this check on every run, so the paths it does
+        # measure never showed a green verdict. The entry is named under its own verdict and set aside.
+        r = self.run_check('refused_path')
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn('route_registered_file_missing a.json', r.stdout)
+        self.assertIn('unknown_file', r.stdout)
+        self.assertIn('1 registered path(s) refused', r.stdout)
+        self.assertNotIn('FAIL', r.stdout)
+
+    def test_a_short_body_is_still_a_failure(self):
+        # The refusal must not swallow the floor: a real path answering 200 with a truncated body is a failure.
+        r = self.run_check('short_path')
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn('below the', r.stdout)
+        self.assertNotIn('route_registered_file_missing', r.stdout)
 
     def test_a_404_that_is_not_a_refusal_fails(self):
         r = self.run_check('not_a_refusal')

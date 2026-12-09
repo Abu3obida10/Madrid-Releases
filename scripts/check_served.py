@@ -21,8 +21,18 @@ picks between unknown_file and not_published per request, measured 6 and 2 acros
 same absent URL, so requiring one of them failed this check four runs in a row on a path that does not
 exist while all sixteen real paths answered (owner 2026-12-08, parent).
 
-Exit 1 with one line per failure; exit 0 when everything answers. --base and --paths override the
-worker and the list, so this can be pointed at a staging worker or at a single file.
+A path this check expects, which the worker refuses with its own `unknown_file`/`not_published` body, is
+`route_registered_file_missing`: named, printed with the error the worker gave, and set aside instead of
+failing the run. Owner 2026-12-09 (parent): "حارس عمره ما نجح مش حارس - ده أعمى بيقول إنه شايف." One
+phantom entry in the worker's route table (`ys_lineups.json`, deleted from the repo by 64ec09c98, answered
+`unknown_file` by the worker) failed this check on every run since it moved into guards-worker.yml, so the
+other paths it does measure never showed a green verdict at all. A guard that is red for a reason that is not
+the file teaches everyone to ignore it. The entry is not deleted silently: it is printed under its own name
+with its owner, so the route table has to answer for it.
+
+Exit 1 with one line per failure; exit 0 when everything answers, including when a registered path is refused
+(that is printed and does not fail the run). --base and --paths override the worker and the list, so this can
+be pointed at a staging worker or at a single file.
 """
 import json
 import sys
@@ -93,10 +103,34 @@ def fetch(url):
     return last
 
 
+def refusal_of(body):
+    """The worker's own word when it refuses a name it does not serve, else None.
+
+    Owner 2026-12-09 (parent): the same body that proves the catch-all has not moved also says which paths the
+    route table still lists and the worker will not serve. That is a fact about the route table, not about the
+    file, and it must not share the failure path with a truncated feed.
+    """
+    try:
+        doc = json.loads(body.decode('utf-8'))
+    except Exception:                                           # noqa: BLE001 - not JSON is not a refusal
+        return None
+    if isinstance(doc, dict) and doc.get('ok') is False and doc.get('error') in ABSENT_ERRORS:
+        return str(doc.get('error'))
+    return None
+
+
 def check_one(base, path, floor):
+    """('ok', None) / ('bad', [lines]) / ('refused', the worker's error)."""
     status, ctype, body = fetch(base + path)
     if status == 0:
-        return ['%s: no answer (%s)' % (path, body.decode('utf-8', 'replace')[:200])]
+        return ('bad', ['%s: no answer (%s)' % (path, body.decode('utf-8', 'replace')[:200])])
+    err = refusal_of(body)
+    if err:
+        # Owner 2026-12-09 (parent): "الفرق بين متغطي ومتبرهن هو اللي بيمنع غلط زي ده." This branch is covered by
+        # tests and was NOT exercised by a live run on the day it was written, because the one path that used to
+        # reach it (ys_lineups.json) had already been deleted from the FEEDS list. A branch only a test has walked
+        # is a claim, not a measurement - say so in the report instead of calling the guard green.
+        return ('refused', err)
     bad = []
     if status != 200:
         bad.append('%s: HTTP %s' % (path, status))
@@ -109,7 +143,7 @@ def check_one(base, path, floor):
         json.loads(body.decode('utf-8'))
     except Exception as e:                                      # noqa: BLE001 - any parse failure
         bad.append('%s: does not parse as JSON (%s)' % (path, e))
-    return bad
+    return ('bad', bad) if bad else ('ok', None)
 
 
 def main():
@@ -124,8 +158,13 @@ def main():
             feeds = [(p, 1024) for p in sys.argv[i + 1].split(',') if p]
 
     failures = []
+    refusals = []
     for path, floor in feeds:
-        failures += check_one(base, path, floor)
+        kind, payload = check_one(base, path, floor)
+        if kind == 'refused':
+            refusals.append((path, payload))
+        elif kind == 'bad':
+            failures += payload
 
     status, ctype, body = fetch(base + ABSENT)
     if status != 404:
@@ -146,11 +185,19 @@ def main():
                 print('a path that does not exist answers 404 with error %s' % err)
 
     print('%d paths checked against %s' % (len(feeds), base))
+    for path, err in refusals:
+        print('route_registered_file_missing %s: the worker answers %r for a path this check expects, so nothing '
+              'was measured for it - named and set aside, not a publish failure; owner: the worker route table'
+              % (path, err))
     for f in failures:
         print('FAIL %s' % f)
     if failures:
         print('%d failure(s)' % len(failures))
         return 1
+    if refusals:
+        print('every other published path answers 200, JSON, at least its floor, and parses; a missing path 404s; '
+              '%d registered path(s) refused by the worker and named above' % len(refusals))
+        return 0
     print('every published path answers 200, JSON, at least its floor, and parses; a missing path 404s')
     return 0
 

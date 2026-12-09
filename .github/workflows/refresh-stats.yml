@@ -160,7 +160,12 @@ jobs:
             ls -1 *.json | grep -v '^manifest.json$' | sort | python3 -c "import json,sys; json.dump([l.strip() for l in sys.stdin if l.strip()], open('manifest.json','w'), indent=1)"
             git add match_stats.json state.json match_events.json match_satellite_verified.json manifest.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
-            git commit -qm "match_stats cycle $(date -u +%H:%MZ): rebuilt two-source verified (FotMob + YSscores)"
+            # The subject names the files the commit actually carries. state.json is regenerated on every run and
+            # manifest.json is rebuilt from `ls *.json`, so a fixed subject naming match_stats described a file the
+            # commit did not contain: 4d8642e said "match_stats cycle" and carried match_events, match_satellite_verified
+            # and state. A commit count is not a file-update count, and the subject must not make it look like one.
+            changed=$(git diff --cached --name-only | tr '\n' ' ' | sed 's/ $//')
+            git commit -qm "refresh-stats cycle $(date -u +%H:%MZ): $changed"
             if git push origin HEAD:main; then
               python3 scripts/push_verify.py --files match_stats.json state.json match_events.json match_satellite_verified.json
               exit 0

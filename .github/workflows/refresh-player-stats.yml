@@ -7,9 +7,11 @@ name: refresh-player-stats
 #
 # Budget: one page read per player, cached. A run reads at most N_PLAYERS uncached players,
 # nearest fixture first, so the file grows into coverage instead of hammering one site.
+# Stopped on the schedule: player_stats/ has no reader. `git grep -in 'player.?stats'` over the app repository
+# returns nothing on any of its branches, and the launcher books every feed file it reads by literal name in
+# FeedUrls (match_stats, team_crests, match_center, sources, expected_lineups) - it never asks for a per-match path.
+# The run built 8.4 MB every 30 minutes for nobody. Stopped, not deleted: the published file stays where it is.
 on:
-  schedule:
-    - cron: '23,53 * * * *'
   workflow_dispatch:
 concurrency:
   group: player-stats

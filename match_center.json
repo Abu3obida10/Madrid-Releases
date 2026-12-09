@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T15:34:16Z",
+ "updated_at": "2026-12-09T15:37:20Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -61207,23 +61207,23 @@
    "match_key": "2026-12-09|13:45|ys:1689659|ys:102101",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 90,
+   "minute": 94,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T15:34:14.924Z",
+   "read_at_utc": "2026-12-09T15:37:19.688Z",
    "referee_ar": "هروكي كاساهارا",
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
-    "home": 2,
+    "home": 1,
     "away": 2,
-    "as_of": "2026-12-09T15:34:14.924Z",
+    "as_of": "2026-12-09T15:37:19.688Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
    "score_away": 2,
-   "score_home": 2,
+   "score_home": 1,
    "scorers": {
     "home": [
      {
@@ -61259,7 +61259,7 @@
    "stats": null,
    "stats_gap": null,
    "status": "live",
-   "status_note": "90'",
+   "status_note": "90+4'",
    "status_raw": null,
    "team_id_note": null,
    "commentator_state": "announced",
@@ -61283,7 +61283,7 @@
     "matched_by": "exact entry"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 109,
+   "score_read_minutes": 112,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -61414,7 +61414,7 @@
    "stats": null,
    "stats_gap": null,
    "status": "live",
-   "status_note": "90+3'",
+   "status_note": "90'",
    "status_raw": null,
    "team_id_note": null,
    "commentator_state": "announced",
@@ -61442,7 +61442,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 109,
+   "score_read_minutes": 107,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -61473,7 +61473,11 @@
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
+   "read_carried_from_published": "2026-12-09T15:34:14.924Z",
+   "carried_from": "match_center.json",
+   "carried_read_at": "2026-12-09T15:34:14.924Z",
+   "carried_read_at_kind": "read"
   },
   {
    "alias_patch": null,
@@ -62078,27 +62082,24 @@
    "match_key": "2026-12-09|14:15|ys:101599|ys:102123",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 61,
+   "minute": 64,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T15:34:14.924Z",
+   "read_at_utc": "2026-12-09T15:37:19.688Z",
    "referee_ar": "ماجد الشمراني",
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
     "home": 0,
-    "away": 0,
-    "as_of": "2026-12-09T15:34:14.924Z",
+    "away": 1,
+    "as_of": "2026-12-09T15:37:19.688Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
-   "score_away": 0,
+   "score_away": 1,
    "score_home": 0,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": "https://www.ysscores.com/ar/match/68668766/Riffa-SC-vs-Al-Nasr-SC-(UAE)",
@@ -62107,7 +62108,7 @@
    "stats": null,
    "stats_gap": null,
    "status": "live",
-   "status_note": "61'",
+   "status_note": "64'",
    "status_raw": null,
    "team_id_note": null,
    "commentator_state": "announced",
@@ -62130,7 +62131,7 @@
     "why": "the table hides this string on purpose"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 79,
+   "score_read_minutes": 82,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -62168,7 +62169,10 @@
     "source": "live_lane",
     "source_label": "match_live.json"
    },
-   "commentator_read_at_utc": "2026-12-09T02:39:07Z"
+   "commentator_read_at_utc": "2026-12-09T02:39:07Z",
+   "absent": {
+    "goals": "no_source: no scorer source covers this fixture"
+   }
   },
   {
    "alias_patch": null,
@@ -62215,18 +62219,18 @@
    "match_key": "2026-12-09|15:30|ys:20327645|ys:1699505",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 4,
+   "minute": 8,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T15:34:14.924Z",
+   "read_at_utc": "2026-12-09T15:37:19.688Z",
    "referee_ar": "سلطان محمد صالح",
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-09T15:34:14.924Z",
+    "as_of": "2026-12-09T15:37:19.688Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -62244,7 +62248,7 @@
    "stats": null,
    "stats_gap": null,
    "status": "live",
-   "status_note": "4'",
+   "status_note": "8'",
    "status_raw": null,
    "team_id_note": null,
    "commentator_state": "announced",
@@ -62267,7 +62271,7 @@
     "why": "the table hides this string on purpose"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 4,
+   "score_read_minutes": 7,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -62757,7 +62761,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T15:34:14.924Z",
+   "read_at_utc": "2026-12-09T15:37:19.688Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -62859,7 +62863,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T15:34:14.924Z",
+   "read_at_utc": "2026-12-09T15:37:19.688Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -62972,7 +62976,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T15:34:14.924Z",
+   "read_at_utc": "2026-12-09T15:37:19.688Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -63074,7 +63078,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T15:34:14.924Z",
+   "read_at_utc": "2026-12-09T15:37:19.688Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -63176,7 +63180,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T15:34:14.924Z",
+   "read_at_utc": "2026-12-09T15:37:19.688Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -148506,7 +148510,7 @@
    "postponed_source_date": null,
    "postponed_source_label": null,
    "postponed_source_url": null,
-   "read_at_utc": "2026-12-09T15:34:14.924Z",
+   "read_at_utc": "2026-12-09T15:37:19.688Z",
    "referee_ar": "عبد المنعم بوصلوعة",
    "referee_ar_previous": null,
    "referee_ar_provenance": {
@@ -148518,7 +148522,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-09T15:34:14.924Z",
+    "as_of": "2026-12-09T15:37:19.688Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -148527,7 +148531,7 @@
    "score_correction_note_ar": null,
    "score_home": 1,
    "score_read_before_end": null,
-   "score_read_minutes": 64,
+   "score_read_minutes": 67,
    "score_source_state": "sourced",
    "score_superseded": null,
    "score_verification": null,
@@ -148618,10 +148622,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-09T15:34:16Z",
+ "updated": "2026-12-09T15:37:20Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-09T15:34:16Z",
+  "decided_at": "2026-12-09T15:37:20Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,
@@ -148716,15 +148720,15 @@
    }
   ]
  },
- "built_from_sha": "1eb752fbe1e55ebddfffba8e2bb830abb995c433",
+ "built_from_sha": "90ea47fb1fb6ef782213a36eff679bd8742a23f0",
  "carried_no_read": {
-  "carried": 2,
+  "carried": 3,
   "no_read": 0,
-  "reason": "2 value(s) here were written from an older file instead of read this cycle, and 0 of them name no read at all - a value whose source is unknown, not merely an old one"
+  "reason": "3 value(s) here were written from an older file instead of read this cycle, and 0 of them name no read at all - a value whose source is unknown, not merely an old one"
  },
  "carried_stale": {
   "hours": 6,
-  "carried": 2,
+  "carried": 3,
   "older_than_hours": 1,
   "fields": "the score, the status and the kickoff: the fields that change. A name, a venue or a referee is not judged by age",
   "reason": "1 carried value(s) here rest on a read older than 6 hours. This is an age, not a defect: it is reported for the fields that change"

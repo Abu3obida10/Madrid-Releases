@@ -2323,7 +2323,7 @@ def stale_absent_dropped(doc, absent):
 
 
 def field_state(has_value, absent_state):
-    """One of present, checked_absent or missing for one block on one row.
+    """One of present, checked_absent, not_probed or missing for one block on one row.
 
     Owner 2026-12-08 (parent): a counter that adds "no source can ever state this" to "we read the page and did
     not fill it" stops meaning "we have a defect" and starts meaning "some rows are what they are", and then
@@ -2331,12 +2331,14 @@ def field_state(has_value, absent_state):
     the row itself states a source was read and did not carry the field (probed_empty), that no source can state
     it at all (no_source), that the fixture has been read but this field's page was not read this cycle
     (not_read_this_cycle), or that a value the last build published was not witnessed leaving
-    (removed_unwitnessed); missing is everything else, including a page that was never read (not_probed) and a
-    value this build threw away (a list that contradicts the score). Only `missing` is a defect count;
-    `checked_absent` is a coverage statement and it names the sources it read.
+    (removed_unwitnessed); not_probed means no page was read for this fixture at all, so the block was never
+    asked for; missing is everything else, a value this build threw away (a list that contradicts the score)
+    included. `not_probed` and `checked_absent` are coverage statements; only `missing` is a defect count.
     """
     if has_value:
         return 'present'
+    if str(absent_state or '') == 'not_probed':
+        return 'not_probed'
     if str(absent_state or '') in CHECKED_ABSENT_REASONS:
         return 'checked_absent'
     return 'missing'
@@ -2423,7 +2425,7 @@ def reclassify_dropped_fields(row):
 
 
 def coverage_from_has(has, absent=None, sources=None, not_read=None):
-    """The three states for every block, from a row's own has map and absent map.
+    """The four states for every block, from a row's own has map and absent map.
 
     Owner 2026-12-08 (parent): the index row and the match document each carried their own copy of this loop, and
     the copy a test could reach (`field_coverage`, on the document) was not the one the index published from.
@@ -2461,6 +2463,23 @@ def field_coverage(doc, sources=None, not_read=None):
 def coverage_states(coverage):
     """The compact form of the coverage block that goes in the index: field -> one word."""
     return {f: (e or {}).get('state') for f, e in (coverage or {}).items()}
+
+
+def coverage_counts(index_rows):
+    """The four coverage states added up, per field, for the fields the gate counts.
+
+    A page nobody read is not a defect: counting `not_probed` inside `missing` made the defect number a
+    statement about which fixtures have a readable page, and a number that moves for that reason stops being
+    read. The two are counted side by side, and `missing` keeps only the rows nothing explains.
+    """
+    out = {}
+    for field in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals'):
+        counts = {'present': 0, 'checked_absent': 0, 'not_probed': 0, 'missing': 0}
+        for row in (index_rows or {}).values():
+            state = ((row.get('coverage') or {}).get(field) or 'missing')
+            counts[state] = counts.get(state, 0) + 1
+        out[field] = counts
+    return out
 
 
 def coverage_reason_maps(index_rows, cov_counts):
@@ -4003,15 +4022,9 @@ def main():
               % (probed_unread_built, '; '.join(probed_unread_examples)))
         return 3
 
-    # Owner 2026-12-08 (parent): the split the gate needs to keep `venue_missing` worth reading. present,
-    # checked_absent and missing are three answers, and checked_absent says which source-grounded reason it is.
-    cov_counts = {}
-    for _f in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals'):
-        _c = {'present': 0, 'checked_absent': 0, 'missing': 0}
-        for _r in index_rows.values():
-            _st = ((_r.get('coverage') or {}).get(_f) or 'missing')
-            _c[_st] = _c.get(_st, 0) + 1
-        cov_counts[_f] = _c
+    # The split the gate needs to keep `venue_missing` worth reading: four answers per field, and a
+    # source-grounded absence says which reason it is. The counting lives in one function so a test can hold it.
+    cov_counts = coverage_counts(index_rows)
     cov_reasons, cov_missing = coverage_reason_maps(index_rows, cov_counts)
     _published_conflicts = published_conflicts(index_rows)
     index = {
@@ -4036,10 +4049,11 @@ def main():
                 'does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather '
                 'than a silence. '
                 'source_publication is measured: fixtures probed vs fixtures where the field was found. '
-                '`coverage` says, for every block on every row, which of three states it is in: present, '
+                '`coverage` says, for every block on every row, which of four states it is in: present, '
                 'checked_absent (a source was read and did not carry it, or no source can state it, and the '
-                'sources read are named for venue and referee) or missing (nothing states why, so it is a '
-                'defect). coverage_counts adds them up; only missing is a defect count.',
+                'sources read are named for venue and referee), not_probed (no page was read for this fixture, '
+                'so the block was never asked for) or missing (nothing states why, so it is a defect). '
+                'coverage_counts adds the four up per field; only missing is a defect count.',
         'centre_age_min': _centre_age,
         'coverage_counts': cov_counts,
         'coverage_absent_reasons': cov_reasons,

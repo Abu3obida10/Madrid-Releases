@@ -845,8 +845,10 @@ class CoverageSaysWhichOfThreeItIs(unittest.TestCase):
         for why in ('probed_empty', 'no_source', 'removed_unwitnessed', 'not_played'):
             self.assertEqual(b.field_state(False, why), 'checked_absent', why)
 
-    def test_a_page_nobody_read_is_missing(self):
-        self.assertEqual(b.field_state(False, 'not_probed'), 'missing')
+    def test_a_page_nobody_read_is_its_own_state(self):
+        # not_probed was counted as `missing`, so the defect count reported how many fixtures had a readable
+        # page rather than how many fields the build failed to answer. It is a coverage statement of its own.
+        self.assertEqual(b.field_state(False, 'not_probed'), 'not_probed')
 
     def test_a_value_this_build_proved_and_did_not_publish_is_missing(self):
         # a stopped row republishes the previous file, so a venue this build read from its own match page can be

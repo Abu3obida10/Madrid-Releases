@@ -47,18 +47,21 @@ class ThePostponedRowStatesWhatTheCentreStates(unittest.TestCase):
         for name in ('kickoff_local', 'kickoff_time', 'kickoff_cairo', 'time'):
             self.assertNotIn(name, doc)
 
-    def test_the_reason_and_its_source_are_copied_verbatim(self):
+    def test_the_reason_and_its_source_are_copied_verbatim_under_the_names_the_screen_reads(self):
+        # the screen parses postponed_reason_ar / postponed_source_label / postponed_source_url flat off the row
+        # (`data/LiveMatch.kt:700-702`), so a nested spelling is a page that shows a state with no reason under it
         rec = centre_row()
-        doc, row = feed.postponed_row(rec, 'دوري جنوب إفريقيا الممتاز')
-        self.assertEqual(doc['postponed']['reason_ar'], rec['postponed_reason_ar'])
-        self.assertEqual(doc['postponed']['source_url'], rec['postponed_source_url'])
-        self.assertEqual(row['postponed'], doc['postponed'])
+        doc, _row = feed.postponed_row(rec, 'دوري جنوب إفريقيا الممتاز')
+        self.assertEqual(doc['postponed_reason_ar'], rec['postponed_reason_ar'])
+        self.assertEqual(doc['postponed_source_label'], rec['postponed_source_label'])
+        self.assertEqual(doc['postponed_source_url'], rec['postponed_source_url'])
+        self.assertNotIn('postponed', doc)
 
     def test_a_row_with_no_source_url_gets_no_made_up_one(self):
         rec = centre_row(postponed_source_url=None)
         doc, _row = feed.postponed_row(rec, 'دوري جنوب إفريقيا الممتاز')
-        self.assertNotIn('source_url', doc['postponed'])
-        self.assertEqual(doc['postponed']['source_label'], rec['postponed_source_label'])
+        self.assertNotIn('postponed_source_url', doc)
+        self.assertEqual(doc['postponed_source_label'], rec['postponed_source_label'])
 
     def test_every_block_is_absent_with_a_reason(self):
         doc, row = feed.postponed_row(centre_row(), 'دوري جنوب إفريقيا الممتاز')

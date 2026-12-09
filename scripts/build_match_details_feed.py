@@ -2780,13 +2780,6 @@ def postponed_row(rec, comp):
     """
     mk = rec['match_key']
     absent = {f: 'not_probed' for f in HAS_FIELDS}
-    postponed = {k: rec.get(v) for k, v in (
-        ('reason_ar', 'postponed_reason_ar'),
-        ('source_label', 'postponed_source_label'),
-        ('source_url', 'postponed_source_url'),
-        ('source_date', 'postponed_source_date'),
-        ('recorded_at_utc', 'postponed_recorded_at'),
-    ) if rec.get(v) not in (None, '')}
     doc = {'schema': 'match-details/2', 'match_key': mk, 'kickoff_utc': None,
            'date': rec.get('date'), 'kickoff_time_unknown': True,
            'competition_ar': comp, 'competition_full_ar': rec.get('competition_full_ar'),
@@ -2800,9 +2793,13 @@ def postponed_row(rec, comp):
            'has': {f: False for f in HAS_FIELDS}, 'has_city': False,
            'absent': dict(absent), 'conflicts': 0, 'probed': False, 'index_only': True,
            'file': os.path.join(OUT_DIR, slug(mk) + '.json')}
-    if postponed:
-        doc['postponed'] = postponed
-        row['postponed'] = postponed
+    # The screen reads these three names flat off the row it parses (`data/LiveMatch.kt:700-702`), so the document
+    # writes the names it reads and nothing nested beside them: two spellings of one fact is how a page comes to
+    # show a state with no reason under it.
+    for field in ('postponed_reason_ar', 'postponed_source_label', 'postponed_source_url'):
+        value = rec.get(field)
+        if value not in (None, ''):
+            doc[field] = value
     return doc, row
 
 
@@ -2911,6 +2908,60 @@ def published_conflicts(index_rows):
     the index really holds, and the entries left outside it are published beside it as `conflicts_dropped`.
     """
     return sum(int(r.get('conflicts') or 0) for r in (index_rows or {}).values())
+
+
+REFRESH_WINDOW_HOURS = 6
+REFRESH_MIN_MINUTES = 45
+# the stamps that say when this build ran, not what it found: a value did not change because the file was rewritten
+VALUE_STAMP_IGNORED = ('written_at', 'value_changed_at', 'renderings', 'conflicts', 'first_read')
+
+
+def _epoch(stamp):
+    """Seconds since the epoch for a read stamp, or None when it does not read as one."""
+    text = str(stamp or '').split('#')[0].strip().replace('+00:00', 'Z')
+    if text.endswith('Z'):
+        text = text[:-1]
+    for fmt, width in (('%Y-%m-%dT%H:%M:%S', 19), ('%Y-%m-%dT%H:%M', 16), ('%Y-%m-%d', 10)):
+        try:
+            return calendar.timegm(time.strptime(text[:width], fmt))
+        except ValueError:
+            continue
+    return None
+
+
+def in_refresh_window(rec, now=None, hours=REFRESH_WINDOW_HOURS):
+    """Whether a fixture is close enough to its kickoff that its page is worth reading again.
+
+    A published row used to be read once and never again, so a lineup read a day before the ball could sit on the
+    screen until the match started. The bound lives here rather than in the cron expression, for the same reason
+    the id-resolve window does: a bound that lives in a schedule disappears the day somebody edits the schedule.
+    """
+    when = _epoch((rec or {}).get('kickoff_utc'))
+    if when is None:
+        return False
+    return abs(when - (now if now is not None else time.time())) <= hours * 3600
+
+
+def refresh_due(rec, prev_row, now=None):
+    """Whether a fixture already read should be read again this cycle.
+
+    Inside the window a row is re-read at most once every 45 minutes, which the 30-minute cycle turns into roughly
+    one read an hour: enough to catch a lineup published before kickoff, and few enough that one page is not asked
+    twice for nothing. Outside the window the old rule stands - one read, when nothing had been read for it.
+    """
+    if not in_refresh_window(rec, now):
+        return False
+    was = _epoch((prev_row or {}).get('last_read_at'))
+    if was is None:
+        return True
+    return ((now if now is not None else time.time()) - was) >= REFRESH_MIN_MINUTES * 60
+
+
+def published_values(doc):
+    """The values a document publishes, without the stamps that only say when this build ran."""
+    if not isinstance(doc, dict):
+        return None
+    return {k: v for k, v in doc.items() if k not in VALUE_STAMP_IGNORED}
 
 
 def in_resolve_window(rec, now=None, days=ID_RESOLVE_WINDOW_DAYS):
@@ -3271,6 +3322,11 @@ def main():
     probed_unread_examples = []
     unread_indexed = 0
     postponed_indexed = 0
+    refresh_in_window = 0
+    refresh_attempted = 0
+    refresh_read = 0
+    refresh_changed = 0
+    refreshed_keys = set()
     id_proved_unread = []
     docs, index_rows, publication = {}, {}, {}
     stopped_rows = []
@@ -3344,6 +3400,20 @@ def main():
         # Owner 2026-12-08 (parent 08:02): a row this build wrote only to put the fixture in the population is
         # not a previous read, and it must not start one either. `index_only` keeps the row in the population and
         # keeps every read decision exactly where it was; unfreezing these fixtures is a separate change.
+        # A row inside its kickoff window is read again, on the 45-minute rule, instead of standing on the one read
+        # it got when nothing had been read for it. The page comes back in the shape the cached probe pages have, so
+        # it replaces `pr` for this cycle and nothing else about the build changes; an attempt that comes back empty
+        # leaves `pr` as it was, because an empty read is not a value and must not delete one.
+        if in_refresh_window(rec):
+            refresh_in_window += 1
+        if probed and refresh_due(rec, prev_row):
+            _refresh = first_read_attempt(rec, g365, fotmob_map, mk)
+            refresh_attempted += 1
+            if _refresh and _refresh.get('page'):
+                pr = _refresh['page']
+                pr_key = mk
+                refresh_read += 1
+                refreshed_keys.add(mk)
         _prev_read = bool(prev_row) and not prev_row.get('index_only')
         _read_here = (not probed) and (not _prev_read) and not prev_row.get('index_only')
         attempt = first_read_attempt(rec, g365, fotmob_map, mk) if _read_here else None
@@ -4377,6 +4447,25 @@ def main():
                         'rule': 'the key carries one kickoff and the document carries another, so the document is '
                                 'not written and nothing is published for this row from it'}
                 continue
+            # Two different questions, two different fields. `read_at_utc` inside provenance says when this value
+            # was last seen, and it moves on every read. `value_changed_at` says when what the page states became
+            # this, and it moves only when the values actually change - a row read five times with the same lineup
+            # has been seen five times and has changed none.
+            _prior_doc = published_doc(mk)
+            _now_values = published_values(doc)
+            _was_values = published_values(_prior_doc)
+            if isinstance(_prior_doc, dict) and _prior_doc.get('value_changed_at') and _was_values == _now_values:
+                doc['value_changed_at'] = _prior_doc['value_changed_at']
+            elif _was_values is not None and _was_values != _now_values:
+                doc['value_changed_at'] = _stamp
+                if mk in refreshed_keys:
+                    refresh_changed += 1
+            _seen = [_epoch(v) for k, v in (field_values(doc) or {}).items()
+                     if str(k).endswith('read_at_utc')]
+            _seen = [x for x in _seen if x]
+            if _seen and isinstance(index_rows.get(mk), dict):
+                index_rows[mk]['last_read_at'] = time.strftime('%Y-%m-%dT%H:%M:%SZ',
+                                                               time.gmtime(max(_seen)))
             doc['written_at'] = _stamp
             _name = slug(mk) + '.json'
             _wrote.add(_name)
@@ -4512,6 +4601,10 @@ def main():
         print('nothing read yet: %d fixtures, %d of them followed and now indexed as not_probed, '
               '%d still outside the index because the feed does not follow them'
               % (unread, unread_indexed, unread - unread_indexed))
+    if refresh_in_window or refresh_attempted:
+        print('refresh: %d fixture(s) inside the +-%d hour kickoff window, %d re-read this cycle (%d answered '
+              'with a page), %d of them changed a published value'
+              % (refresh_in_window, REFRESH_WINDOW_HOURS, refresh_attempted, refresh_read, refresh_changed))
     if postponed_indexed:
         print('postponed fixtures published with no kickoff: %d - the centre states the postponement and its '
               'source, so the row says that instead of the fixture being absent from the index'

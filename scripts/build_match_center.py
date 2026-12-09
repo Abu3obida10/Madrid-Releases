@@ -806,6 +806,12 @@ def apply_live(rec, lv, tick):
     if lv.get('read_at_utc'):
         rec['read_at_utc'] = lv['read_at_utc']
     carry_fixture_source(rec, lv)
+    # Owner 2026-12-09 (parent 09:00): a row the row guard held says so on itself in live_ticks.json, and the mark
+    # has to reach the file a reader looks at - otherwise the hold lives in the lane's log for one cycle and nothing
+    # counts it. Copied as it is; this file does not decide what the guard held, and invents no mark for a row the
+    # guard never touched.
+    if isinstance(lv.get('lane_guard'), dict):
+        rec['lane_guard'] = dict(lv['lane_guard'])
     # owner 2026-12-07 (parent): the live lane is a second source for the channel and the commentator, and a field
     # with two owners has to say which one supplied the value. The labels are the live lane's own - live_lane and
     # live_lane_commentator with source_label match_live.json - so the origin reads the same in both lanes.
@@ -2806,7 +2812,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             sc_for[id(t)] = sc
 
     template = sorted({k for r in prev_rows for k in r}
-                      | {'channel_primary', 'channel_alt', 'channel_others'})
+                      | {'channel_primary', 'channel_alt', 'channel_others', 'lane_guard'})
 
     vr_rows = load_venue_ref()
     ys_rows = load_ys_ref()

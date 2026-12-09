@@ -501,11 +501,15 @@ class RowGuardUnit(unittest.TestCase):
         self.G = lane_guard
 
     def test_identical_content_is_the_same_row_whatever_the_provenance_says(self):
-        prev = {'status': 'FT', 'score_home': 1, 'score_away': 1, 'status_source': 'live_job', 'served_from': 'repo'}
-        new = {'status': 'FT', 'score_home': 1, 'score_away': 1, 'status_source': '365scores', 'served_from': 'live'}
+        prev = {'status': 'FT', 'score_home': 1, 'score_away': 1, 'status_source': 'live_job', 'served_from': 'repo',
+                'read_at_utc': '2026-12-09T05:00:00Z'}
+        new = {'status': 'FT', 'score_home': 1, 'score_away': 1, 'status_source': '365scores', 'served_from': 'live',
+               'read_at_utc': '2026-12-09T05:00:00Z'}
         kept, note = self.G.guard_row(prev, new)
-        self.assertIs(kept, prev)
+        self.assertEqual(self.G.content(kept), self.G.content(prev))
         self.assertEqual(note['held'], 'identical_content')
+        # The row is no longer returned untouched: it says on itself that it was held (see TheHeldRowSaysSoOnItself).
+        self.assertEqual(kept['lane_guard']['held'], 'identical_content')
 
     def test_a_real_score_change_is_not_held(self):
         prev = {'status': 'LIVE', 'score_home': 0, 'score_away': 0, 'status_source': 'schedule'}

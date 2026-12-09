@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "block": "match_stats",
- "updated_at": "2026-12-09T03:12:02Z",
+ "updated_at": "2026-12-09T03:37:29Z",
  "note": "Per-match team stats. home/away follow the fixture (home first). Values are as the source reports them: no derived values, no units added. A stat absent from every source has no row (never zero). status: verified = two independent sources agree; single-source = one source; conflict = sources disagree: home/away carry the FotMob value (primary source, two sources tie), disagreement is true and both source values stay in sources[]. xG and pass_accuracy: FotMob string values; pass_accuracy is the percentage FotMob prints beside accurate passes, YSscores prints it as its own row. FotMob read from the public match page data; no key. state: finished / live = the page carried stats and the match is in that phase; ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did YSscores; not_started = not played yet; not_read = outside the read window of this run. A row is rewritten only when it needs a read: a finished match is read once and kept. id_check says what is known about a row's fotmob_match_id, from the page's own schema.org SportsEvent block compared with the ids the fixture is keyed by: verified = the page is this fixture; stale_team_id = the page is this fixture and one team id on the key is stale (its numbers are this fixture's, the note names the side); unchecked = no FotMob page at that number, so nothing could be compared; no_fixture_ids = the key carries no team ids. A row whose page is another match is not in matches at all: it is listed in id_unverified with the page it landed on, its team ids and its date, and counted in counts.id_unverified. counts carries the whole accounting for the file.",
  "sources": {
   "FotMob": "https://www.fotmob.com/match/{fotmob_match_id} (page data stats.Periods.All)",
@@ -57843,12 +57843,13 @@
    "coverage_window": "past",
    "fotmob_id_source": "resolver_verified",
    "state": "no_stats_on_page",
-   "backfill_reason": "finished 2026-12-04 13:15Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028646 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
    "stats_absent": {
-    "reason": "page fetched (fetch); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
+    "reason": "page fetched (cache); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
     "page_url": "https://www.fotmob.com/match/6028646",
     "read_at_utc": "2026-12-09T03:08:25Z"
-   }
+   },
+   "backfill_reason": "finished 2026-12-04 13:15Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028646 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
+   "retry_after_utc": "2026-12-09T09:36:43Z"
   },
   {
    "match_key": "2026-12-04|14:00|ys:201142|ys:1068865",
@@ -60553,14 +60554,15 @@
    "coverage_window": "past",
    "fotmob_id_source": "resolver_verified",
    "state": "no_stats_on_page",
-   "backfill_reason": "finished 2026-12-04 15:30Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028639 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
-   "id_check": "partial",
-   "id_check_note": "one side of the key is a stale id: the page at fotmob.com/match/6028639 is Al-Karma v Al-Jolan SC on 2026-12-04 (team ids 1680577/2135449); the fixture الكرمة v الجولان is keyed by 1680577/79312219",
    "stats_absent": {
-    "reason": "page fetched (fetch); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
+    "reason": "page fetched (cache); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
     "page_url": "https://www.fotmob.com/match/6028639",
     "read_at_utc": "2026-12-09T03:08:30Z"
    },
+   "backfill_reason": "finished 2026-12-04 15:30Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028639 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
+   "id_check": "partial",
+   "id_check_note": "one side of the key is a stale id: the page at fotmob.com/match/6028639 is Al-Karma v Al-Jolan SC on 2026-12-04 (team ids 1680577/2135449); the fixture الكرمة v الجولان is keyed by 1680577/79312219",
+   "retry_after_utc": "2026-12-09T09:36:43Z",
    "date": "2026-12-04"
   },
   {
@@ -110968,10 +110970,11 @@
    "fotmob_id_source": "resolver_verified",
    "state": "no_stats_on_page",
    "stats_absent": {
-    "reason": "page fetched (fetch); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
+    "reason": "page fetched (cache); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
     "page_url": "https://www.fotmob.com/match/6050571",
     "read_at_utc": "2026-12-09T03:12:01Z"
    },
+   "retry_after_utc": "2026-12-09T09:36:43Z",
    "date": "2026-12-06"
   },
   {
@@ -110984,10 +110987,11 @@
    "fotmob_id_source": "resolver_verified",
    "state": "no_stats_on_page",
    "stats_absent": {
-    "reason": "page fetched (fetch); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
+    "reason": "page fetched (cache); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
     "page_url": "https://www.fotmob.com/match/6050570",
     "read_at_utc": "2026-12-09T03:08:39Z"
    },
+   "retry_after_utc": "2026-12-09T09:36:43Z",
    "date": "2026-12-06"
   },
   {
@@ -111134,10 +111138,11 @@
    "fotmob_id_source": "resolver_verified",
    "state": "no_stats_on_page",
    "stats_absent": {
-    "reason": "page fetched (fetch); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
+    "reason": "page fetched (cache); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
     "page_url": "https://www.fotmob.com/match/6050566",
     "read_at_utc": "2026-12-09T03:08:34Z"
    },
+   "retry_after_utc": "2026-12-09T09:36:43Z",
    "date": "2026-12-06"
   },
   {
@@ -119643,6 +119648,9 @@
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "fotmob_unreadable",
    "reason": "http 404",
+   "state_was": "no_stats_on_page",
+   "state_since_utc": "2026-12-09T03:36:43Z",
+   "retry_after_utc": "2026-12-09T09:36:43Z",
    "date": "2026-12-06",
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 4638377, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
@@ -132251,6 +132259,8 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "not_read",
+   "state_was": "not_started",
+   "state_since_utc": "2026-12-09T03:36:43Z",
    "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
@@ -132263,6 +132273,8 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "not_read",
+   "state_was": "not_started",
+   "state_since_utc": "2026-12-09T03:36:43Z",
    "state_corrected_from": "not_started"
   },
   {
@@ -132274,6 +132286,8 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "not_read",
+   "state_was": "not_started",
+   "state_since_utc": "2026-12-09T03:36:43Z",
    "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
@@ -132286,6 +132300,8 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "not_read",
+   "state_was": "not_started",
+   "state_since_utc": "2026-12-09T03:36:43Z",
    "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
@@ -132298,6 +132314,8 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_id_same_numbering",
    "state": "not_read",
+   "state_was": "not_started",
+   "state_since_utc": "2026-12-09T03:36:43Z",
    "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
@@ -140490,5 +140508,5 @@
   "2026-12-07|17:00|xc7ac5d|xcdc176 (no_candidate)",
   "2026-12-07|18:15|xf02653|x802c5a (no_candidate)"
  ],
- "updated": "2026-12-09T03:12:02Z"
+ "updated": "2026-12-09T03:37:29Z"
 }

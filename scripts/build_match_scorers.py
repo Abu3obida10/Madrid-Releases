@@ -1554,6 +1554,71 @@ def annotate_score_verification(doc):
     return counts
 
 
+def adopt_centre_not_announced(doc, centre_path=None):
+    """A fixture the centre publishes as not_announced carries that state here instead of a time.
+
+    Owner 2026-12-09 (parent): five fixtures sat in this file with a kickoff - 17:00, 17:00, 14:00, 14:00, 14:00 -
+    while the centre published the same two ys ids with no time and a reason: the competitions had announced none,
+    and the times this file carried were the claims `data/kickoff_pins.json` had already refused with a page behind
+    each refusal (the club's own calendar saying to-be-confirmed, CAF publishing a window instead of a day). A time
+    the centre refuses is not a time this file may publish: it would put a refused number on a fixture whose organiser
+    has said nothing, and the two files could not meet on the key either.
+
+    So the row takes the centre's state: no kickoff, `kickoff_state` not_announced with the centre's reason, the
+    unknown flags it carries, and the `date|NA|home|away` key shape the centre already uses. The old key stays in
+    legacy_keys. The match is proved by the two ys ids in order and the date, and a pair that matches more than one
+    centre row is left alone rather than guessed.
+    """
+    try:
+        centre = json.load(open(centre_path or CENTRE, encoding='utf-8'))
+    except (IOError, OSError, ValueError):
+        return {'adopted': 0, 'skipped_collision': 0}
+    idx = {}
+    for c in centre.get('matches') or []:
+        parts = str(c.get('match_key') or '').split('|')
+        if len(parts) == 4:
+            idx.setdefault((parts[0], parts[2], parts[3]), []).append(c)
+    taken = {str(r.get('match_key')) for r in doc.get('rows') or []}
+    adopted = collision = 0
+    for row in doc.get('rows') or []:
+        parts = str(row.get('match_key') or '').split('|')
+        if len(parts) != 4:
+            continue
+        cands = idx.get((parts[0], parts[2], parts[3])) or []
+        if len(cands) != 1:
+            continue
+        c = cands[0]
+        if c.get('kickoff_state') != 'not_announced':
+            continue
+        new = '|'.join([parts[0], 'NA', parts[2], parts[3]])
+        if new != row.get('match_key') and new in taken:
+            collision += 1
+            continue
+        was = row.get('kickoff_utc')
+        old = row['match_key']
+        row['kickoff_utc'] = None
+        row['kickoff_state'] = 'not_announced'
+        for f in ('kickoff_reason_ar', 'kickoff_time_unknown', 'kickoff_date_unknown', 'date_window'):
+            if c.get(f) is not None:
+                row[f] = c[f]
+        if new != old:
+            legacy = [k for k in (row.get('legacy_keys') or []) if k]
+            if old not in legacy:
+                legacy.append(old)
+            row['legacy_keys'] = legacy
+            row['match_key_previous'] = old
+            row['match_key'] = new
+            taken.discard(old)
+            taken.add(new)
+        took = ('kickoff withheld at %s: the centre publishes this fixture as not_announced%s, and the time this row '
+                'carried (%s) is the claim its pin refused' % (now_utc(), (' - ' + str(c.get('kickoff_reason_ar')))
+                                                               if c.get('kickoff_reason_ar') else '',
+                                                               was or 'none'))
+        row['note'] = ((row.get('note') or '') + '; ' + took).lstrip('; ') if row.get('note') else took
+        adopted += 1
+    return {'adopted': adopted, 'skipped_collision': collision}
+
+
 def compare_with_centre(doc, centre_path=None):
     """(agree, disagree, diffs) between this file's final_score and the centre's score for the same key.
 
@@ -1901,6 +1966,12 @@ def main():
     # corrections, so a corrected score is never replaced by the centre's older number, and before the verification
     # note and the centre comparison, because both compare against final_score and must read the value that is
     # published.
+    # 2026-12-09 (parent): a fixture whose organiser announced no time publishes none here either, and takes the
+    # centre's key shape so the two files meet on it.
+    _na = adopt_centre_not_announced(doc2)
+    if _na['adopted'] or _na['skipped_collision']:
+        print('not_announced fixtures: %d row(s) took the centre state, %d left because the NA key is taken'
+              % (_na['adopted'], _na['skipped_collision']))
     fill_stats = fill_final_score_from_centre(doc2)
     if fill_stats['filled']:
         print('final_score taken from match_center on %d finished row(s) that carried none, %d held because the '

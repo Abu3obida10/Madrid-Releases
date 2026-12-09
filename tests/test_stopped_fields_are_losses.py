@@ -28,8 +28,18 @@ class WhatCountsAsALoss(unittest.TestCase):
         self.assertFalse(b.is_loss('first_read.why'))
 
     def test_the_four_fields_that_mean_something_is_broken_still_are(self):
-        for path in ('score', 'status', 'status_365.status_id', 'status_365.value', 'goals'):
+        for path in ('score', 'status', 'goals'):
             self.assertTrue(b.is_loss(path), path)
+
+    def test_a_field_that_goes_because_the_cycle_read_another_source_is_not_a_loss(self):
+        # `status_365` is written only from the 365 game object; a filgoal read leaves it gone and the centre's
+        # `status` - the field the screen draws - is still fresh.
+        for path in ('status_365', 'status_365.value', 'status_365.status_id'):
+            self.assertFalse(b.is_loss(path), path)
+
+    def test_the_centre_status_is_a_different_field_and_still_stops(self):
+        self.assertTrue(b.is_loss('status'))
+        self.assertFalse(b.is_loss('status_365.value'))
 
     def test_venue_and_a_latin_referee_name_are_still_a_loss_this_pass(self):
         # parent 07:51: one change, one measurement. These leave `gone` in a separate pass, not this one.
@@ -72,6 +82,27 @@ class TheStopIsWithheld(unittest.TestCase):
         self.assertEqual(stopped, ['status'])
         self.assertEqual(allowed, [])
         self.assertEqual(doc['dropped']['fields'], ['first_read', 'status'])
+
+    def test_the_365_status_is_not_written_at_all(self):
+        # owner 2026-12-09: the field was built, shipped and read by nothing; the writer is gone, so it can never
+        # come back as a stop. The centre's `status` is still filled from the same read.
+        doc = {'home_ar': 'الأهلي المصري', 'away_ar': 'الزمالك'}
+        game = {'_read_at_utc': '2026-12-09T05:00:00Z',
+                'game': {'homeCompetitor': {'name': 'الأهلي المصري'},
+                         'awayCompetitor': {'name': 'الزمالك'},
+                         'statusText': 'لم تبدأ', 'statusId': 3}}
+        b.fill_from_365(doc, game, 12345)
+        self.assertNotIn('status_365', doc)
+        self.assertEqual(doc.get('status'), 'لم تبدأ')
+
+    def test_a_row_whose_only_stop_is_a_source_swap_publishes(self):
+        prev = {'status_365': {'value': 'لم تبدأ', 'status_id': 1}, 'goals': {'rows': []}}
+        doc = {'goals': {'rows': []}}
+        gone = b.note_nested(doc, prev)
+        self.assertEqual(gone, ['status_365.status_id', 'status_365.value'])
+        self.assertNotIn('stopped', doc)
+        self.assertEqual(doc['dropped']['fields'], ['status_365.status_id', 'status_365.value'])
+        self.assertIn('status_365.value', doc['absent'])
 
     def test_a_row_whose_stop_is_only_a_mark_has_no_stop_block(self):
         row = b.stopped_row({'has': {'goals': True}},

@@ -292,9 +292,10 @@ def fill_from_365(doc, game, game_id):
             blk['provenance'] = prov
         absent.pop('referee', None)
     if g.get('statusText'):
-        doc['status_365'] = dict(pv(S_365, url, read), value=g['statusText'])
-        if g.get('statusId') is not None:
-            doc['status_365']['status_id'] = g['statusId']
+        # Owner 2026-12-09 07:55 (parent): `status_365` is not written any more. It was built here, shipped in every
+        # match file and read by nothing - not the app, not match_center, not match_stats, not channels_frequencies -
+        # and its absence froze 11 rows that had read the same fixture from another source. A field nobody reads is
+        # not a field; the centre's `status` below is the one the screen draws.
         if not doc.get('status'):
             doc['status'] = g['statusText']
 
@@ -806,7 +807,13 @@ def field_values(doc):
 # Owner 2026-12-09 07:51 (parent, narrowing this): `venue` and `referee.name_latin` stay a loss for now - 261 of the
 # 308 rows that also name other fields have not started, where a missing venue line is a nuisance and not damage.
 # One change, one measurement; the venue item opens after this one has landed.
-NOT_A_LOSS_TOP = ('goals_witness', 'first_read')
+# Owner 2026-12-09 07:55 (parent): `status_365` is the same defect as `goals_witness`. It is written only when the
+# 365 game object was read (`if g.get('statusText')`), so a cycle that read this fixture from another source drops
+# it - measured on the 05:33Z index: 11 rows stopped on `status_365.*` alone, every one `not_started`, with the
+# written reason naming a filgoal read. The absence is a source swap, not worse data, and `status` (the field the
+# screen draws, taken from the centre every cycle) is untouched. A stale value moved across cycles is worse than
+# none, so nothing is carried: the field is dropped and the row publishes.
+NOT_A_LOSS_TOP = ('goals_witness', 'first_read', 'status_365')
 
 
 def is_loss(path):

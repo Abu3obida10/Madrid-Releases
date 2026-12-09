@@ -329,7 +329,9 @@ class The365GameMustBeThisFixture(unittest.TestCase):
         self.assertEqual(doc['referee']['name_latin'], 'Ismael Rosario Lopez Peñuelas')
         self.assertIsNone(doc['referee']['name_ar'])       # no Arabic name is invented
         self.assertEqual(doc['round']['value'], 'ربع النهائي')
-        self.assertEqual(doc['status_365']['value'], 'لم تبدأ')
+        # owner 2026-12-09: the field is no longer written at all - nothing read it
+        self.assertNotIn('status_365', doc)
+        self.assertEqual(doc['status'], 'لم تبدأ')
         for f in ('venue', 'referee', 'round'):
             self.assertNotIn(f, doc['absent'])
 

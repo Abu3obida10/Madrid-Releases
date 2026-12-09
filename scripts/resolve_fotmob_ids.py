@@ -9,7 +9,7 @@ number that looks plausible. Every proposal is then checked by opening the match
 Writes data/fotmob_id_fixes.json. It does not touch match_stats.json: applying the ids is that
 builder's job.
 
-Usage: resolve_fotmob_ids.py [--write] [--limit N] [--offset N] [--workers N] [--delay S]
+Usage: resolve_fotmob_ids.py [--write] [--limit N] [--offset N] [--workers N] [--delay S] [--followed-first]
 
 Owner 2026-12-09 (parent): the script existed and nothing ran it - 383 of the 740 followed fixtures had no proved
 FotMob match id, and build_match_h2h.py only queues a fixture it holds an id for, so those 383 were never read for
@@ -270,6 +270,31 @@ def reconcile():
     return 0
 
 
+def order_targets(targets, followed_first=False, cutoff_iso=None):
+    """The queue order: a followed fixture before one nobody follows, and inside each group the fixture the
+    screen is waiting for before last week's backfill.
+
+    Owner 2026-12-09 (parent): the queue was taken in centre order, so a fixture the app shows waited behind
+    fixtures nobody follows - 34 of the 167 followed fixtures in the 9-17 December band sat inside the first
+    150 of a 697 row queue. `resolve_365_fixtures.py` already sorts this way (`--followed-first`); this is the
+    same order for the id resolver, with one addition: a fixture that has not kicked off yet, or kicked off
+    within the last three hours, goes before fixtures from earlier in the week, because the three-day floor is
+    where `build_match_h2h.py` stops reading and an id proved for a fixture from ten days ago buys no row.
+    A row with no kickoff cannot be the nearest, so it sorts last inside its group. Equal keys keep centre
+    order, so the same queue always produces the same first 150.
+    """
+    if not followed_first:
+        return list(targets)
+    if cutoff_iso is None:
+        cutoff_iso = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - 3 * 3600))
+
+    def key(r):
+        kick = r.get('kickoff_utc') or ''
+        return (0 if r.get('followed') else 1, 0 if kick >= cutoff_iso else 1, kick or '9999')
+
+    return sorted(targets, key=key)
+
+
 def main():
     if '--reconcile' in sys.argv:
         return reconcile()
@@ -308,6 +333,7 @@ def main():
             row = dict(r)
             row['fotmob_match_id'] = stats.get(k)
             targets.append(row)
+    targets = order_targets(targets, '--followed-first' in sys.argv)
     targets = targets[offset:]
     if limit:
         targets = targets[:limit]

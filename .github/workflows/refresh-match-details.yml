@@ -115,7 +115,13 @@ jobs:
           # which is worth more than an h2h row. A non-zero exit warns and does not take the run down, like
           # resolve_365_fixtures above; the ids it proves are read by build_match_stats.py and
           # build_match_details_feed.py out of data/fotmob_id_fixes.json.
-          python3 scripts/resolve_fotmob_ids.py --write --limit 300 --resolve-seconds 700 --workers 2 --delay 0.4 || echo "::warning::resolve_fotmob_ids exited non-zero; the run continues and the ids it proved are still read"
+          # Owner 2026-12-09 (parent): the queue was taken in centre order, so a fixture the app shows waited
+          # behind fixtures nobody follows - 34 of the 167 followed fixtures in the 9-17 December band sat inside
+          # the first 150 of a 697 row queue. --followed-first is the order resolve_365_fixtures.py already uses,
+          # with a fixture that has not kicked off yet ahead of last week's backfill; measured on the same queue
+          # it takes that band from 34 rows in the first 150 to all 150. The cap is 300 here and the stage's own
+          # 700 second budget is what ends it, so the order decides which fixtures those seconds are spent on.
+          python3 scripts/resolve_fotmob_ids.py --write --followed-first --limit 300 --resolve-seconds 700 --workers 2 --delay 0.4 || echo "::warning::resolve_fotmob_ids exited non-zero; the run continues and the ids it proved are still read"
           python3 scripts/build_match_details_feed.py --write
           # Owner 2026-12-07: the seven day shards (lineups_YYYYMMDD.json, today + 6) are what the app asks for,
           # and nothing in the repo rebuilt them: they were made by hand once and then went stale while the

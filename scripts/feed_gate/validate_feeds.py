@@ -167,6 +167,12 @@ SPECS = {
         # the evidence it was ticking). Coverage of `minute` is therefore asked of these rows only, and the
         # finished rows are counted and reported beside them. See check_in_play_clock.
         "in_play": ("LIVE", "HT"),
+        # Owner 2026-12-09 (parent 13:41): the worker maps 365scores statusGroup 4 to FT whatever statusText says, so a
+        # suspended match is published as finished with the score it had when play stopped (two rows on 2026-12-09:
+        # status FT, status_text Suspended, 0-1 and 1-1, while the centre has 2-1 and 3-2). The words below are the
+        # texts that say the match did not end. They are a closed list read by exact match, not a pattern over text.
+        "finished_status": "FT",
+        "not_finished_texts": ("suspended", "abandoned", "postponed", "cancelled", "canceled", "interrupted"),
         "clock_field": "minute",
         "max_age_min": 120,     # a mirror: the repo copy runs up to an hour behind the worker
         # Exempt from stamp_ahead (parent 2026-12-07): generated_utc is deliberately the lane's own generation
@@ -589,6 +595,9 @@ FAILING_CHECKS = frozenset({
 # anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
 # direction of the default does not change - it just says out loud that nobody has classified it yet.
 REPORTING_CHECKS = frozenset({
+    # Owner 2026-12-09 (parent 13:41): reports until the worker stops mapping a suspended match to FT, then it is the
+    # proof the fix arrived. It becomes blocking only by a decision, in its own commit.
+    "finished_but_not_over",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
@@ -2851,6 +2860,27 @@ def check_in_play_clock(res, rows, spec):
         res["status"] = "fail"
 
 
+def check_finished_but_not_over(res, rows, spec):
+    """A row that says FT while its own status text says the match did not end.
+
+    Wrong and stable is worse than missing: a missing score asks a question, a stale one reassures. The status and
+    the text are the same source's two fields, so a row where they disagree is not a judgement about the match, it is
+    the builder keeping one and dropping the other. A row whose status already says POSTPONED is the honest state and
+    is not asked: only the status named in `finished_status` is. The rows are named so the fix can be shown to reach
+    them; the count falls to 0 when the lane stops mapping a suspended match to FT.
+    """
+    finished = str(spec.get("finished_status") or "").upper()
+    words = {str(w).lower() for w in (spec.get("not_finished_texts") or ())}
+    hits = [str(k) for k, r in rows
+            if str(r.get("status") or "").upper() == finished
+            and str(r.get("status_text") or "").strip().lower() in words]
+    res["metrics"]["finished_but_not_over"] = {"count": len(hits)}
+    if hits:
+        add_error(res, "finished_but_not_over", len(hits),
+                  "%d row(s) say %s while their status text says the match did not end: %s"
+                  % (len(hits), finished, ", ".join(hits[:6])), hits[:50])
+
+
 def validate_file(name, path, spec, ctx):
     res = {"file": name, "status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
            "fields": {}, "metrics": {}, "errors": [], "warnings": []}
@@ -3026,6 +3056,8 @@ def validate_file(name, path, spec, ctx):
     res["complete_ratio"] = round(res["complete"] / len(coverage_rows), 4) if coverage_rows else 0.0
     if spec.get("in_play"):
         check_in_play_clock(res, rows, spec)
+        if spec.get("not_finished_texts"):
+            check_finished_but_not_over(res, rows, spec)
         res["clock_field"] = spec.get("clock_field") or "minute"
 
     check_text_hygiene(res, rows, spec)

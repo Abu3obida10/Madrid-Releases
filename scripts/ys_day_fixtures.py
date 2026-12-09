@@ -179,6 +179,20 @@ def listing_zone(html):
     return name
 
 
+def session_zone(post_html, session_page):
+    """The zone a day listing's clocks are written in.
+
+    Owner 2026-12-09 (parent 11:35): the POST that returns a day is a fragment of match rows with no settings block,
+    so listing_zone() on it is None for every page - patch25 (e429a11d6, 05:47Z) read the zone from that fragment
+    alone and the layer was refused from 06:00Z. The zone is the SESSION's setting, and the page that set the
+    session (GET /ar/fixtures, the one that hands out the cookie) prints it in the same markup. A zone the fragment
+    does print wins; otherwise the session page's; neither -> None and the caller refuses the layer, as before.
+    Measured 2026-12-09 on one page (2026-12-10, 59 rows): session page prints America/Los_Angeles, and the 59
+    kickoffs it yields sit within 1 hour of the 59 pairs match_channels already holds.
+    """
+    return listing_zone(post_html) or listing_zone(session_page)
+
+
 def kickoff_utc(day, clock, zone):
     """The page's wall clock on the listing's day -> a UTC instant, in the zone the page named."""
     hh, mm, meridiem = clock
@@ -464,7 +478,7 @@ def main(argv=None):
         opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         opener.addheaders = [('User-Agent', UA)]
         try:
-            opener.open(FIXTURES_URL, timeout=30).read()
+            session_page = opener.open(FIXTURES_URL, timeout=30).read().decode('utf-8', 'replace')
         except Exception as e:  # noqa: BLE001 - no session cookie, the POST below will refuse and say so
             print('the fixtures page did not answer: %s' % e); return 2
         today = dt.date.today()
@@ -481,7 +495,7 @@ def main(argv=None):
                     far_stopped = '%s: %s' % (day, e)
                     break
                 print('day %s did not answer: %s' % (day, e)); return 2
-            fetched.append((day, html, DATE_URL + '?' + locale_date(day)))
+            fetched.append((day, html, DATE_URL + '?' + locale_date(day), session_zone(html, session_page)))
             if n < args.days - 1 and args.pace > 0:
                 time.sleep(args.pace)
             sources[str(day)] = {'url': DATE_URL, 'get_date': locale_date(day),

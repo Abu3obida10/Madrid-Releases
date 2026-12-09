@@ -174,11 +174,44 @@ return JSON.stringify({read_at: new Date().toISOString(), rows: out});
 """
 
 
+ALIAS_TABLE = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    'data', 'competition_alias_table.json')
+
+
+def scope_of(table_path=ALIAS_TABLE):
+    """The competitions this lane is allowed to work on: the owner's own list, read from the file the app reads.
+
+    Owner 2026-12-10: "الـ34 هي النطاق، مش الدوري المصري والمغربي". «كأس العالم تحت 17 سنة» is on the list and
+    gets checked; «الدوري السوداني الممتاز» is not and does not. The mapping is the table's own `maps_to`, so
+    «الدوري المصري» counts as «دوري ORA» and «دوري الدرجة الثانية المصري» (maps_to null) stays out.
+    """
+    with open(table_path, encoding='utf-8') as fh:
+        tab = json.load(fh)
+    followed = set(tab.get('followed') or [])
+    mapping = {}
+    for v in tab.get('entries') or []:
+        if v.get('centre_string'):
+            mapping[v['centre_string']] = v.get('maps_to')
+    return followed, mapping
+
+
+def in_scope(comp, followed, mapping):
+    """Is this competition one of the owner's?"""
+    if not comp:
+        return False
+    target = mapping.get(comp, comp)
+    return target is not None and target in followed
+
+
 def main():
     # Owner 2026-12-09 18:13 Cairo (parent): the pass is limited to the two competitions it still has a chance in -
     # the Egyptian league and the Moroccan one - and must not spend requests on competitions the source has already
     # answered with a 404 for every fixture. `--only-comp` filters here, before any request is made.
     only = [c for i, a in enumerate(sys.argv) if a == '--only-comp' for c in [sys.argv[i + 1]]] if '--only-comp' in sys.argv else []
+    # --scope-34 replaces the two-competition window: the owner's list is the scope, not the Egyptian and Moroccan
+    # leagues. It is a flag rather than a default so an explicit --only-comp still wins when someone asks for it.
+    followed, mapping = scope_of() if '--scope-34' in sys.argv else (None, None)
     lo = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)
     hi = lo + datetime.timedelta(hours=25)
     ds = json.load(open(DS))
@@ -200,6 +233,8 @@ def main():
         # starters did NOT come from sofascore means "the 365 source already has it".
         if any(((f.get(s) or {}).get('starters') and (f.get(s) or {}).get('source') != 'sofascore')
                for s in ('home', 'away')):
+            continue
+        if followed is not None and not in_scope(f.get('competition_ar'), followed, mapping):
             continue
         if only and (f.get('competition_ar') or '') not in only:
             continue

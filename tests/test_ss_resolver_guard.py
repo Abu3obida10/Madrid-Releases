@@ -112,5 +112,18 @@ class TheGuardInsideTheResolver(unittest.TestCase):
         self.assertNotIn(808, refused)   # the premier league is kept, the second division is not
 
 
+class TheScope(unittest.TestCase):
+    """The owner's own list is the scope. Owner 2026-12-10: «الـ34 هي النطاق، مش الدوري المصري والمغربي»."""
+
+    def test_the_list_is_read_from_the_table_the_app_reads(self):
+        import ss_prep
+        followed, mapping = ss_prep.scope_of()
+        self.assertEqual(len(followed), 34)
+        self.assertTrue(ss_prep.in_scope('كأس العالم تحت 17 سنة', followed, mapping))
+        self.assertTrue(ss_prep.in_scope('الدوري المصري', followed, mapping))     # maps_to «دوري ORA»
+        self.assertFalse(ss_prep.in_scope('الدوري السوداني الممتاز', followed, mapping))
+        self.assertFalse(ss_prep.in_scope('دوري الدرجة الثانية المصري', followed, mapping))  # maps_to null
+
+
 if __name__ == '__main__':
     unittest.main()

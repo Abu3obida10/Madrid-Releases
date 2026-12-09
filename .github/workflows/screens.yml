@@ -120,19 +120,28 @@ jobs:
             # NOT ONE REQUEST TO THE OWNER'S WORKER. The screenshot APK is the
             # shipped dex, so its first-choice source is the production Worker
             # (madrid-live.mostafahassan1582000.workers.dev) and its live score
-            # polls every 2 s while a followed club is playing: 1,800 requests an
-            # hour out of a free-plan budget that the television needs. The
-            # emulator has no business spending it. Point the host at 127.0.0.1
-            # before the app starts: the fixtures and the books are read from
+            # polls every 2 s while a followed club is playing. The emulator has
+            # no claim on that budget. /etc/hosts is not writable on this image
+            # (read-only /system: "can't create /etc/hosts"), so the block goes
+            # in at the packet level, at the addresses the host itself resolves.
+            # The fixtures and the static books are read from
             # raw.githubusercontent.com first (FeedUrls.book / FeedUrls.raw), so
-            # every screen still draws real data, and only the live score digits
-            # are missing because live_digest.json exists on the Worker alone.
+            # every screen still draws real data; only the live score digits are
+            # missing, because live_digest.json exists on the Worker alone.
             adb root >/dev/null 2>&1 || true
             adb wait-for-device
-            adb shell 'mount -o rw,remount / >/dev/null 2>&1 || true'
-            adb shell 'grep -q "madrid-live.mostafahassan1582000.workers.dev" /etc/hosts 2>/dev/null || echo "127.0.0.1 madrid-live.mostafahassan1582000.workers.dev" >> /etc/hosts'
-            echo "--- hosts as the emulator sees it ---"
-            adb shell 'cat /etc/hosts'
+            sleep 2
+            if [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = "0" ]; then
+              ips=$(getent ahostsv4 madrid-live.mostafahassan1582000.workers.dev | awk '{print $1}' | sort -u | tr '\n' ' ')
+              echo "worker addresses: $ips"
+              for ip in $ips; do
+                adb shell "iptables -A OUTPUT -d $ip -j REJECT" || echo "::warning::could not block $ip"
+              done
+              echo "--- device rules ---"
+              adb shell "iptables -S OUTPUT" | tail -12 || true
+            else
+              echo "::warning::no root on the emulator, so the Worker is reachable from this run"
+            fi
             adb logcat -c
             adb shell am start -W -n "$PACKAGE/$MAIN_ACTIVITY"
             # The home screen paints from the live feed, so give it time to arrive

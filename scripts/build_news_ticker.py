@@ -2673,7 +2673,18 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # state names a feed that was not read; it is not a substitute for reading it. `stale` is carried as its own
     # count and cannot green this gate, and `declared` / `read` / `failed` ship together so the gap stays
     # arithmetic a reader can do - `not_read` states it outright.
-    _accounted = (_read == _declared) and not failed_rows
+    _refused_known = len(refused_rows)
+    _empty = len(empty_rows)
+    # Owner 2026-12-09 (parent, 04:54): a gate that is red for ever is not a gate. `refused_known` is not a fault
+    # in the gate - the desk was tried, it refused us, and the reason is written down - and `empty` is a desk that
+    # answered with nothing new. Both are accounted for, and both are said out loud in `degraded` instead of being
+    # spread across the red. `stale` (a desk that used to answer and went quiet) and anything unexplained stay red:
+    # those are the faults, and they are the only things that may keep this false. Measured after the change:
+    # declared 12 / read 11 / refused_known 1 / stale 0 / failed 0 -> ok true with degraded true.
+    _accounted = ((_read + _refused_known + _empty == _declared)
+                  and not failed_rows
+                  and _stale == 0
+                  and _unexplained == 0)
     # Owner 2026-12-09 (parent): `ok` false over an empty `failed` is a block that says something is wrong and
     # names nothing, and it froze this lane for two hours: the committed file carried ok:false with failed:[],
     # the served-file contract test asserted ok == not failed, the test step gated the build, and the file that
@@ -2700,6 +2711,9 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         not_read_rows.append(_r)
     return {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
             'ok': _accounted,
+            # Owner 2026-12-09 (parent): a source that is declared and not working, with its reason written down,
+            # is a degraded feed rather than a red gate. This says so without moving `ok`.
+            'degraded': (_refused_known + _empty) > 0,
             'failed': failed_rows,
             # Owner 2026-12-09 (parent): one entry per declared feed that put nothing on the strip, each with the
             # state it is in - stale, refused, empty, throttled, fetch, redirect - so ok:false always arrives with

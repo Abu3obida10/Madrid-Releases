@@ -71,9 +71,10 @@ class TheDenominatorDoesNotShrink(unittest.TestCase):
         self.assertEqual(h['feeds']['declared'], len(B.DECLARED_FEEDS))
         self.assertEqual(h['feeds']['read'], len(B.DECLARED_FEEDS) - 1)
         self.assertEqual(h['failed'], [])
-        # Owner 2026-12-09 (parent, 03:50): a recorded refusal is named, not failed - and it is still a feed that
-        # was not read, so the gate is red. The 12:09 version of this line asserted the opposite.
-        self.assertFalse(h['ok'], 'a declared feed that was not read is not green')
+        # Owner 2026-12-09 (parent, 04:54): a refusal is a fact about the source, not a fault in the gate. It is
+        # accounted for and it is said out loud in `degraded`, so the gate stays green.
+        self.assertTrue(h['ok'], 'a recorded refusal is accounted for')
+        self.assertTrue(h['degraded'], 'a declared feed that is not working is degraded')
         self.assertEqual([(r['name'], r['state']) for r in h['refused_known']],
                          [('alaraby_sport', B.REFUSED_KNOWN_STATE)])
         self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['unexplained'],
@@ -129,8 +130,10 @@ class AKnownStateSaysSinceWhen(unittest.TestCase):
         row = self.known(h, 'filgoal')
         self.assertEqual(row['state'], 'empty')
         self.assertEqual(row['since'], '2026-12-08T12:00:00Z')
-        # Owner 2026-12-09 (parent, 03:50): the desk is accounted for and it was not read, so it is red.
-        self.assertFalse(h['ok'], 'a quiet desk is a desk that was not read')
+        # Owner 2026-12-09 (parent, 04:54): a desk that answered with nothing new is accounted for, so the gate
+        # is green and `degraded` says a declared feed put nothing on the strip.
+        self.assertTrue(h['ok'], 'a desk that answered with nothing new is accounted for')
+        self.assertTrue(h['degraded'], 'an empty desk is a degraded feed')
         self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['unexplained'],
                          h['feeds']['declared'])
 
@@ -195,7 +198,10 @@ class TheReadCountIsTheVerdict(unittest.TestCase):
         self.assertEqual(h['feeds']['stale'], 1)
         self.assertEqual(h['feeds']['not_read'], 2)
         self.assertEqual(h['failed'], [])
-        self.assertFalse(h['ok'], 'read below declared is red whatever the other buckets say')
+        # Owner 2026-12-09 (parent, 04:54): this block has read 10 + refused 1 + empty 0 = 11 of 12 and one
+        # `stale` desk, and `stale` is the fault that keeps it red.
+        self.assertFalse(h['ok'], 'a stale desk keeps the gate red')
+        self.assertTrue(h['degraded'])
         self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['unexplained'],
                          h['feeds']['declared'])
 

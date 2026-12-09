@@ -416,14 +416,24 @@ class ServedSourceHealth(unittest.TestCase):
             self.assertIn(field, h)
         self.assertIsInstance(h['failed'], list)
         self.assertIsInstance(h['ok'], bool)
-        # Owner 2026-12-09 (parent, 03:50): the verdict is the read count. `read` below `declared` is red
-        # whatever the buckets say, and a `stale` desk cannot green it. This line asserted the 12:09 rule
-        # (`ok == not failed`), so once the gate patch published a block with ok:false and failed:[] the
-        # test failed, the build step was skipped, the file never changed and the test could never pass
-        # again - four runs at 02:00-02:05Z. `not_read` is `declared - read`, so this is the same verdict
-        # the 03:50 rule states, read off the counts the block already ships.
+        # Owner 2026-12-09 (parent, 04:54): the verdict is arithmetic a reader can redo on the counts the block
+        # already ships. A declared feed that was refused or answered with nothing is accounted for and shows up
+        # in `degraded`; a `stale` desk, a hard failure or anything unexplained keeps `ok` false.
         feeds = h.get('feeds') or {}
-        self.assertEqual(h['ok'], feeds.get('read') == feeds.get('declared') and not h['failed'])
+        accounted = ((feeds.get('read', 0) + feeds.get('refused_known', 0) + feeds.get('empty', 0)
+                      == feeds.get('declared')) and not h['failed']
+                     and feeds.get('stale', 0) == 0 and feeds.get('unexplained', 0) == 0)
+        # `degraded` ships from 2026-12-09T04:54 on, and a served copy that carries it is held to the full rule:
+        # green means every declared feed accounted for, nothing failed, nothing stale, nothing unexplained, and
+        # `degraded` is exactly the refused-or-empty count. A copy built before that field existed is a legacy
+        # block the next build replaces; holding it to the new rule would fail the test, skip the build, and leave
+        # the file it was complaining about in place - the 02:00-02:05Z deadlock. So legacy copies get the weaker
+        # check: ok true never sits over a hard failure.
+        if 'degraded' in h:
+            self.assertEqual(h['ok'], accounted, 'ok must be the accounted rule')
+            self.assertEqual(h['degraded'], (feeds.get('refused_known', 0) + feeds.get('empty', 0)) > 0)
+        elif h['ok']:
+            self.assertFalse(h['failed'], 'ok true never sits over a hard failure')
 
     def test_every_source_is_named_and_a_failure_carries_its_reason(self):
         sources = self.doc.get('sources')
@@ -1315,6 +1325,30 @@ class HealthCannotLie(unittest.TestCase):
         rows.update(over)
         return rows
 
+    def test_the_gate_is_green_and_degraded_on_a_refused_source(self):
+        """Owner 2026-12-09 (parent, 04:54): the measured state of the served block - declared 12, read 11, one
+        refused_known, stale 0, failed 0, unexplained 0 - must read ok true with degraded true. A gate that is
+        red for ever is not a gate: the next real fault would be invisible in the same colour."""
+        rows = self.rows(alaraby_sport={'ok': False, 'error': '403 Access Denied (Akamai)', 'refused': True})
+        block = self.health(rows)
+        feeds = block['feeds']
+        self.assertEqual((feeds['declared'], feeds['read'], feeds['refused_known'], feeds['stale'],
+                          feeds['failed'], feeds['unexplained']), (12, 11, 1, 0, 0, 0))
+        self.assertTrue(block['ok'], 'a recorded refusal is accounted for')
+        self.assertTrue(block['degraded'], 'a declared source that refuses us is degraded')
+
+    def test_a_stale_desk_turns_the_same_block_red_again(self):
+        """The other half of the pair: one desk that used to answer and went quiet is the fault, and it must take
+        the same block from ok true back to ok false while `degraded` stays true."""
+        rows = self.rows(alaraby_sport={'ok': False, 'error': '403 Access Denied (Akamai)', 'refused': True},
+                         aljazeera_sport={'ok': True, 'items_kept': 5, 'items_display': 0,
+                                          'newest_on_wire': '2026-12-08T19:01:41Z'})
+        block = self.health(rows)
+        feeds = block['feeds']
+        self.assertEqual(feeds['stale'], 1)
+        self.assertFalse(block['ok'], 'a stale desk keeps the gate red')
+        self.assertTrue(block['degraded'])
+
     def test_a_refused_desk_is_off_the_published_list_with_the_refusal_written_down(self):
         # Owner 2026-12-08 (parent): alaraby_sport refuses access, so it comes off the published list - and the
         # refusal is written where a reader can find it, with the address that refused, not left as a bare off.
@@ -1341,7 +1375,10 @@ class HealthCannotLie(unittest.TestCase):
         self.assertEqual(refused[0]['since'], '2026-12-08')
         self.assertIn('403', refused[0]['error'])
         self.assertEqual(refused[0]['url'], 'https://www.alaraby.co.uk/rss/sport')
-        self.assertFalse(block['ok'], 'read below declared is red whatever the buckets say')
+        # Owner 2026-12-09 (parent, 04:54): refused_known is accounted for and named; the gate stays green and
+        # `degraded` carries the fact that a declared desk is not working.
+        self.assertTrue(block['ok'], 'a recorded refusal is accounted for')
+        self.assertTrue(block['degraded'], 'a refused desk is degraded')
         self.assertEqual(block['feeds']['read'], block['feeds']['declared'] - 1)
         self.assertEqual(block['feeds']['refused_known'], 1)
         self.assertEqual(block['feeds']['read'] + block['feeds']['refused_known'],
@@ -1391,9 +1428,10 @@ class HealthCannotLie(unittest.TestCase):
         # still add up to the declared list.
         name = self.published[0]
         block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 0, 'items_display': 0}}))
-        # Owner 2026-12-09 (parent, 03:50): a recorded state names a feed that was not read; it does not read
-        # as success and it does not green the gate.
-        self.assertFalse(block['ok'], 'a quiet desk is a desk that was not read')
+        # Owner 2026-12-09 (parent, 04:54): an empty desk is accounted for and the gate is green; `degraded`
+        # is what says a declared feed kept nothing.
+        self.assertTrue(block['ok'], 'an empty desk is accounted for')
+        self.assertTrue(block['degraded'], 'an empty desk is degraded')
         self.assertEqual(block['failed'], [])
         row = [r for r in block['known'] if r['name'] == name][0]
         self.assertEqual(row['state'], 'empty')

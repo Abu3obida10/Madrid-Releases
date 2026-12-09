@@ -36,6 +36,26 @@ class DropStates(unittest.TestCase):
         self.assertNotIn(state, feed.UNKNOWN_STATES)
         self.assertGreater(len(state), 40)
 
+    def test_the_index_only_mark_going_does_not_stop_the_row(self):
+        # Owner 2026-12-09 (parent 14:36): a row frozen as index_only is unfrozen by the first page read for
+        # it, and that read is what takes the mark away. Counting the mark as a lost field stopped the row and
+        # put the frozen previous row back, probed false, so the fixture could never leave the unread state.
+        prev = {'index_only': True, 'probed': False, 'venue': {'name_ar': 'روازون بارك'}, 'absent': {}}
+        doc = {'probed': True, 'venue': {'name_ar': 'روازون بارك'}, 'absent': {}}
+        gone = feed.note_nested(doc, prev, reads=['filgoal page'])
+        self.assertNotIn('index_only', gone)
+        self.assertFalse((doc.get('stopped') or {}).get('fields') or [])
+        self.assertFalse(feed.is_loss('index_only'))
+
+    def test_a_real_value_going_still_stops_the_row(self):
+        # the narrow guard: adding the mark to the build metadata must not stop the rule from stopping a row
+        # that lost something a page does state.
+        prev = {'index_only': True, 'venue': {'name_ar': 'روازون بارك'}, 'absent': {}}
+        doc = {'probed': True, 'absent': {}}
+        gone = feed.note_nested(doc, prev, reads=['filgoal page'])
+        self.assertIn('venue.name_ar', gone)
+        self.assertIn('venue.name_ar', (doc.get('stopped') or {}).get('fields') or [])
+
     def test_a_specific_reason_already_written_stands(self):
         keep = ('the venue came from another match page (5795612), so it is not published for this fixture')
         doc = {'absent': {'venue': keep}}

@@ -827,7 +827,10 @@ NOT_A_LOSS_TOP = ('goals_witness', 'first_read', 'status_365')
 def is_loss(path):
     """Whether a published path that went missing is a loss the row has to stop for."""
     p = str(path or '')
-    return bool(p) and p.split('.')[0] not in NOT_A_LOSS_TOP
+    # Owner 2026-12-09 (parent 14:36): a build mark is never a loss, wherever the question is asked. The two
+    # callers already filter BUILD_METADATA themselves, and this keeps a third one from reintroducing the defect
+    # the list exists to prevent: a flag this build writes about its own work read as a value a page stated.
+    return bool(p) and p.split('.')[0] not in NOT_A_LOSS_TOP and p.split('.')[0] not in BUILD_METADATA
 
 
 def note_nested(doc, prev_doc, allow=(), reads=None):
@@ -941,7 +944,16 @@ BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built
                   # Owner 2026-12-08 (parent 11:21): flags this build writes about its own work, not values a
                   # page states. `stats_corrected_on_stopped_row` was published inside `stopped.fields` as if it
                   # were a field name, and a stop that names a flag says nothing about the fixture.
-                  'stats_corrected_on_stopped_row', 'stats_flagged_fields_dropped')
+                  'stats_corrected_on_stopped_row', 'stats_flagged_fields_dropped',
+                  # Owner 2026-12-09 (parent 14:36): `index_only` is the mark a build puts on a row it added to
+                  # the index for a fixture nothing has been read for - it is not a value a page states. When
+                  # the first page for such a fixture finally arrived, the rebuild dropped the mark, note_nested
+                  # counted that as a lost field, and the stop rule restored the frozen row - probed false,
+                  # index_only true - so the one cycle that could unfreeze the fixture was the cycle that
+                  # re-froze it. Seven fixtures on the 12:27 build carried a verified page, a venue, a referee
+                  # and coaches, and still published as unread. A mark that goes when the thing it marked is
+                  # read is not a loss.
+                  'index_only')
 
 
 def note_dropped(doc, prev_row, allow=()):

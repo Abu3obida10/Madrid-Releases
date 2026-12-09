@@ -52,6 +52,10 @@ jobs:
           python3 scripts/build_favorites.py --write
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
+          # Owner 2026-12-09 (parent): the comparison that decides "did this file change?" was made per commit, so a
+          # commit carrying one real file passed a stamp-only file beside it - match_channels.json was stamp-only in
+          # 3 of the 40 commits before 2026-12-09T02:11Z. The rule is per file, on the file itself, before the commit.
+          python3 scripts/stamp_only_files.py --drop
           # the fetch round writes the layer and its own log/state; without them staged the round runs and
           # leaves no trace on main, which is the silent-stop failure this lane is being fixed for
           git add match_channels.json favorites_fixtures.json state.json channel_ys_layer.json \

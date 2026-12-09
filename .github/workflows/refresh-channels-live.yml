@@ -113,6 +113,8 @@ jobs:
           # push race killed the run - the queue was rebuilt at 23:14:26Z and never published. This lane runs in its
           # own workflow on a fresh actions/checkout, so the tree at this point holds only what this job wrote: stage
           # all of it. A diff cannot miss a file; a list can.
+          # a stamp that moved over a body that did not is not a change; drop those and keep the real ones
+          python3 scripts/stamp_only_files.py --drop
           git add -A
           if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish"; exit $REFRESH_RC; fi
           git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
@@ -144,6 +146,7 @@ jobs:
             python3 scripts/kickoff_reread_queue.py --write >/dev/null 2>&1
             python3 scripts/make_state.py >/dev/null 2>&1
             # stage everything this iteration wrote, for the reason above: a list is what lost five files
+            python3 scripts/stamp_only_files.py --drop
             git add -A
             if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish on attempt $i"; exit $REFRESH_RC; fi
             git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"

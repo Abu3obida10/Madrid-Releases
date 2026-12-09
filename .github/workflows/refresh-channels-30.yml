@@ -155,6 +155,8 @@ jobs:
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
+            # a stamp that moved over a body that did not is not a change; drop those and keep the real ones
+            python3 scripts/stamp_only_files.py --drop
             git add -A
             # Owner 2026-12-08 (parent): the layer that produces fixtures went missing twice without a run saying
             # so. The lane prints its own counts, so a lost layer shows on the run page.

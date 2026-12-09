@@ -173,6 +173,15 @@ SPECS = {
         # texts that say the match did not end. They are a closed list read by exact match, not a pattern over text.
         "finished_status": "FT",
         "not_finished_texts": ("suspended", "abandoned", "postponed", "cancelled", "canceled", "interrupted"),
+        # Owner 2026-12-09 (parent 15:51): the same shape at two ages is not the same fact. A row whose own clock is
+        # inside this window is live now - a reader sees a final score for a match that is still being played - and
+        # that stops a publish. The same shape on a row from days ago is history nobody can see any more: reported,
+        # never blocking. The window is measured from the row's own minute_at against the file's generated_utc.
+        "live_window_hours": 6,
+        # Owner 2026-12-09 (parent 15:51): "مفيش فحص بيقارن سكور live_ticks بسكور المركز - ده مش ملاحظة جانبية، ده
+        # السبب الجذري." Two rows were published 0-1 and 1-1 while the centre had 2-1 and 3-2, and nothing in the
+        # gate compared the two files, so the wrong score passed everything. The centre carries the corrections.
+        "score_vs_centre": True,
         "clock_field": "minute",
         "max_age_min": 120,     # a mirror: the repo copy runs up to an hour behind the worker
         # Exempt from stamp_ahead (parent 2026-12-07): generated_utc is deliberately the lane's own generation
@@ -598,6 +607,8 @@ REPORTING_CHECKS = frozenset({
     # Owner 2026-12-09 (parent 13:41): reports until the worker stops mapping a suspended match to FT, then it is the
     # proof the fix arrived. It becomes blocking only by a decision, in its own commit.
     "finished_but_not_over",
+    # Same owner decision, for the score: severity per row comes from the row's age (see check_live_score_vs_centre).
+    "live_score_not_centre_score", "live_score_not_compared",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
@@ -717,10 +728,17 @@ def is_blocking(check):
     return check in BLOCKING_CHECKS or check in FAILING_CHECKS
 
 
+def error_blocks(entry):
+    """Whether this entry stops a publish: its own word if it carries one, else its check's classification."""
+    if "blocking" in entry:
+        return bool(entry["blocking"])
+    return is_blocking(entry["check"])
+
+
 def gate_verdict(results, regressions):
     """(ok, blocking, reporting) for a whole run: only the blocking half can stop a publish."""
-    blocking = sum(e.get("count") or 0 for r in results.values() for e in r["errors"] if is_blocking(e["check"]))
-    reporting = sum(e.get("count") or 0 for r in results.values() for e in r["errors"] if not is_blocking(e["check"]))
+    blocking = sum(e.get("count") or 0 for r in results.values() for e in r["errors"] if error_blocks(e))
+    reporting = sum(e.get("count") or 0 for r in results.values() for e in r["errors"] if not error_blocks(e))
     return {"ok": blocking == 0, "blocking": blocking, "reporting": reporting + len(regressions)}
 
 
@@ -807,10 +825,19 @@ FINISHED_ROWS_BASELINE = 364
 SCORE_READ_FLOOR_MIN_GATE = 95
 
 
-def add_error(res, check, count, detail, sample=None):
+def add_error(res, check, count, detail, sample=None, blocking=None):
+    """Record an error. `blocking` overrides the check's own severity for this one entry.
+
+    Owner 2026-12-09 (parent 15:51): a row that is live now and a row from three days ago are the same shape and not
+    the same fact. The check's name stays one name, and the entry says which half it belongs to: a gate that goes red
+    on history stops every lane for a defect nobody can see any more, and a gate that only ever reports does not stop
+    the one that is on screen. `None` means the check's classification decides, as before.
+    """
     if count:
-        res["errors"].append({"check": check, "count": count, "detail": detail,
-                              "sample": (sample or [])[:5]})
+        entry = {"check": check, "count": count, "detail": detail, "sample": (sample or [])[:5]}
+        if blocking is not None:
+            entry["blocking"] = bool(blocking)
+        res["errors"].append(entry)
 
 
 def add_warning(res, check, count, detail, sample=None):
@@ -2860,25 +2887,125 @@ def check_in_play_clock(res, rows, spec):
         res["status"] = "fail"
 
 
-def check_finished_but_not_over(res, rows, spec):
+def file_time_of(ctx):
+    """When the file says it was generated, or the run's own clock when it does not say."""
+    doc = (ctx or {}).get("doc")
+    if isinstance(doc, dict):
+        for f in ("generated_utc", "served_at_utc", "updated_at"):
+            t = parse_iso(doc.get(f))
+            if t is not None:
+                return t
+    return (ctx or {}).get("now")
+
+
+def row_is_live(row, spec, file_time):
+    """True when the row's own clock is inside the live window, False when it is older, None when it has no clock.
+
+    The row's age is asked of the row: minute_at is when the minute it still carries was read, so a row nobody has
+    re-read carries the age of the read and not the age of the file. None is not False - a row whose age cannot be
+    read is reported, because a gate that cannot tell how old a row is has not answered the question.
+    """
+    if file_time is None:
+        return None
+    t = parse_iso(row.get("minute_at"))
+    if t is None:
+        return None
+    window = float(spec.get("live_window_hours") or 6) * 3600.0
+    return abs((file_time - t).total_seconds()) <= window
+
+
+def split_by_age(keys, rows, spec, file_time):
+    """(live, history, no_age) for the named keys."""
+    by_key = dict(rows)
+    live, history, no_age = [], [], []
+    for k in keys:
+        v = row_is_live(by_key.get(k) or {}, spec, file_time)
+        (live if v is True else history if v is False else no_age).append(k)
+    return live, history, no_age
+
+
+def check_finished_but_not_over(res, rows, spec, ctx=None):
     """A row that says FT while its own status text says the match did not end.
 
-    Wrong and stable is worse than missing: a missing score asks a question, a stale one reassures. The status and
-    the text are the same source's two fields, so a row where they disagree is not a judgement about the match, it is
-    the builder keeping one and dropping the other. A row whose status already says POSTPONED is the honest state and
-    is not asked: only the status named in `finished_status` is. The rows are named so the fix can be shown to reach
-    them; the count falls to 0 when the lane stops mapping a suspended match to FT.
+    Wrong and stable is worse than missing: a missing score asks a question, a stale one reassures. The status and the
+    text are the same source's two fields, so a row where they disagree is not a judgement about the match, it is the
+    builder keeping one and dropping the other. A row whose status already says POSTPONED is the honest state and is
+    not asked: only the status named in `finished_status` is. The rows are named so the fix can be shown to reach them.
+
+    Owner 2026-12-09 (parent 15:51): the severity is the row's age, not the check's name. A row live now is a final
+    score on a screen for a match still being played, and it stops a publish. The same row three days later is
+    reported: blocking on it would hold every lane for a defect nobody can see any more, and a gate red for ever is
+    not a gate.
     """
     finished = str(spec.get("finished_status") or "").upper()
     words = {str(w).lower() for w in (spec.get("not_finished_texts") or ())}
     hits = [str(k) for k, r in rows
             if str(r.get("status") or "").upper() == finished
             and str(r.get("status_text") or "").strip().lower() in words]
-    res["metrics"]["finished_but_not_over"] = {"count": len(hits)}
-    if hits:
-        add_error(res, "finished_but_not_over", len(hits),
-                  "%d row(s) say %s while their status text says the match did not end: %s"
-                  % (len(hits), finished, ", ".join(hits[:6])), hits[:50])
+    file_time = file_time_of(ctx)
+    live, history, no_age = split_by_age(hits, rows, spec, file_time)
+    res["metrics"]["finished_but_not_over"] = {"count": len(hits), "live": len(live),
+                                               "history": len(history), "no_age": len(no_age)}
+    if live:
+        add_error(res, "finished_but_not_over", len(live),
+                  "%d row(s) live now say %s while their status text says the match did not end: %s"
+                  % (len(live), finished, ", ".join(live[:6])), live[:50], blocking=True)
+    older = history + no_age
+    if older:
+        add_error(res, "finished_but_not_over", len(older),
+                  "%d row(s) say %s while their status text says the match did not end, all older than %sh "
+                  "(reported, not blocking): %s"
+                  % (len(older), finished, spec.get("live_window_hours") or 6, ", ".join(older[:6])),
+                  older[:50], blocking=False)
+
+
+def check_live_score_vs_centre(res, rows, spec, ctx=None):
+    """A live_ticks row whose score disagrees with the centre's score for the same fixture.
+
+    Owner 2026-12-09 (parent 15:51): the two suspended rows were published 0-1 and 1-1 while the centre had 2-1 and
+    3-2, and every check in this file passed them, because nothing compared the live file with the centre. The centre
+    is the file that carries the corrections (data/score_corrections.json writes `score.superseded` there), so the
+    centre is the one that answers. Both scores are printed with the row: "differs" is not something a reader can act
+    on without the two numbers.
+
+    Same age rule as the status check: a disagreement on a row whose clock is inside the window stops a publish, one on
+    an older row is reported. A row with no integer score on either side is counted as not compared and said out loud -
+    a comparison that never ran must not read as a pass.
+    """
+    centre = (ctx or {}).get("centre_by_key")
+    if not centre:
+        add_warning(res, "live_score_not_compared", 1,
+                    "match_center.json was not readable, so no live score was compared with the centre", [])
+        return
+    compared, skipped, differs = 0, 0, {}
+    for k, row in rows:
+        c = centre.get(str(k))
+        sc = (c or {}).get("score") or {}
+        ch, ca = sc.get("home"), sc.get("away")
+        h, a = row.get("home_goals"), row.get("away_goals")
+        if not all(isinstance(x, int) and not isinstance(x, bool) for x in (ch, ca, h, a)):
+            skipped += 1
+            continue
+        compared += 1
+        if (h, a) != (ch, ca):
+            differs[str(k)] = "live %d-%d, centre %d-%d" % (h, a, ch, ca)
+    file_time = file_time_of(ctx)
+    live, history, no_age = split_by_age(list(differs), rows, spec, file_time)
+    res["metrics"]["live_score_vs_centre"] = {"count": len(differs), "live": len(live),
+                                              "history": len(history), "no_age": len(no_age),
+                                              "compared": compared, "not_compared": skipped}
+    if live:
+        add_error(res, "live_score_not_centre_score", len(live),
+                  "%d row(s) live now carry a score the centre does not have: %s"
+                  % (len(live), "; ".join("%s (%s)" % (k, differs[k]) for k in live[:6])),
+                  ["%s (%s)" % (k, differs[k]) for k in live[:50]], blocking=True)
+    older = history + no_age
+    if older:
+        add_error(res, "live_score_not_centre_score", len(older),
+                  "%d row(s) carry a score the centre does not have, all older than %sh (reported, not blocking): %s"
+                  % (len(older), spec.get("live_window_hours") or 6,
+                     "; ".join("%s (%s)" % (k, differs[k]) for k in older[:6])),
+                  ["%s (%s)" % (k, differs[k]) for k in older[:50]], blocking=False)
 
 
 def validate_file(name, path, spec, ctx):
@@ -3057,7 +3184,10 @@ def validate_file(name, path, spec, ctx):
     if spec.get("in_play"):
         check_in_play_clock(res, rows, spec)
         if spec.get("not_finished_texts"):
-            check_finished_but_not_over(res, rows, spec)
+            check_finished_but_not_over(res, rows, spec, ctx)
+        if spec.get("score_vs_centre"):
+            ctx["centre_by_key"] = centre_by_key(path)
+            check_live_score_vs_centre(res, rows, spec, ctx)
         res["clock_field"] = spec.get("clock_field") or "minute"
 
     check_text_hygiene(res, rows, spec)
@@ -4889,7 +5019,7 @@ def main(argv=None):
     for name, res in results.items():
         for e in sorted(res["errors"], key=lambda x: -x["count"]):
             reason_fields.append({"file": name, "check": e["check"], "count": e["count"],
-                                  "blocking": is_blocking(e["check"]), "detail": e["detail"],
+                                  "blocking": error_blocks(e), "detail": e["detail"],
                                   "text": "%s: %s - %d (%s)" % (name, e["check"], e["count"], e["detail"])})
     for r in regressions:
         reason_fields.append({"file": r["file"], "check": "REGRESSION " + r["check"],

@@ -1,0 +1,93 @@
+name: stamp full audit
+
+# Owner 2026-12-09 (parent): the gate's stamp audit walks `RUN_SHA^..HEAD` - the commits behind one lane run. A
+# commit that lands between two lane runs, and is never the newest in any window, is inside no span at all and is
+# audited zero times: on 2026-12-08 two match_channels commits wrote a new body under a stamp frozen at 22:20:32Z
+# and the next gate runs walked 0 commits of that file and said OK. This walks history by itself, from a
+# watermark, on its own schedule. It reports; it does not gate - it exits 0 whatever it finds.
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stamp-full-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the walk needs the history, not just the tip: the whole point is the commits a lane run never covered
+          fetch-depth: 0
+
+      - name: Full-history stamp audit
+        id: audit
+        continue-on-error: true
+        run: python3 scripts/stamp_full_audit.py --dir . --rev HEAD
+
+      - name: Run page
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          path = 'health/stamp_audit_report.json'
+          lines = ["## stamp full audit"]
+          if not os.path.exists(path):
+              lines.append("the audit did not write a report this run")
+          else:
+              r = json.load(open(path))
+              lines += ["`%s` · %s · %d document(s) · **%d finding(s)** · %.1fs"
+                        % (r.get("mode"), r.get("generated_at"), r.get("documents", 0),
+                           r.get("finding_count", 0), r.get("duration_s", 0.0)), ""]
+              if r.get("findings"):
+                  lines += ["| file | direction | from | to | stamp | rows |", "| --- | --- | --- | --- | --- | --- |"]
+                  for f in r["findings"][:50]:
+                      lines.append("| %s | %s | `%s` %s | `%s` %s | `%s` -> `%s` | %s -> %s |"
+                                   % (f["file"], f["direction"], f["from"]["sha"][:9], f["from"]["at"],
+                                      f["to"]["sha"][:9], f["to"]["at"], f["stamp"]["from"], f["stamp"]["to"],
+                                      f["rows"]["from"], f["rows"]["to"]))
+                  if len(r["findings"]) > 50:
+                      lines.append("")
+                      lines.append("(+%d more in the artifact)" % (len(r["findings"]) - 50))
+                  lines += ["", "What moved, field by field:", ""]
+                  for f in r["findings"][:50]:
+                      lines.append("- `%s` `%s`: %s" % (f["file"], f["to"]["sha"][:9], f["detail"]))
+              else:
+                  lines.append("every marker in the walked history describes the body it sits on")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stamp-audit-report
+          path: health/stamp_audit_report.json
+          if-no-files-found: warn
+
+      - name: Commit the watermark
+        if: always()
+        # Owner 2026-12-09 (parent): the message starts with `feed-gate:` so the watermark commit does not start a
+        # gate run - a watermark commit that fires the gate is a self-inflicted loop.
+        run: |
+          set -uo pipefail
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add health/stamp_audit_watermark.json
+          if git diff --cached --quiet; then echo "watermark unchanged"; exit 0; fi
+          git commit -m "feed-gate: stamp audit watermark $(date -u +%FT%TZ)"
+          for i in 1 2 3 4 5; do
+            if git push; then echo "watermark pushed"; exit 0; fi
+            git pull --rebase --quiet || true
+          done
+          echo "could not push the watermark; the next run walks from the old one"
+          exit 0

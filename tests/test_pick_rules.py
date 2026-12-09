@@ -85,12 +85,15 @@ class OneSideAtTheKickoffIsFenced(unittest.TestCase):
         self.assertEqual(d['matched_side'], 'away')
         self.assertLess(d['other_side_score'], F.NAME_MIN)
 
-    def test_the_same_one_sided_game_is_refused_when_the_competition_disagrees(self):
+    def test_the_same_one_sided_game_is_accepted_when_the_competition_disagrees(self):
+        """Case (a) again, through the one-side rule: one club at the minute, the other recognisable, and another
+        competition on the label - accepted, with the difference written on the decision."""
         g, d = F.pick(row(away_ar='سيلتا فيغو'),
                       [game(12, 'ريال مدريد', 'سيلتا بيجو', '2026-12-08T18:00:00Z',
                             comp='الدوري الإيطالي')], INDEX)
-        self.assertIsNone(g)
-        self.assertEqual(d['state'], 'competition_refused')
+        self.assertEqual(g['id'], 12)
+        self.assertEqual(d['matched_by'], 'one_side_at_kickoff')
+        self.assertIn('competition_differs', d)
 
     def test_a_minute_later_one_side_alone_is_not_enough(self):
         g, d = F.pick(row(), [game(13, 'ريال مدريد', 'فريق مجهول تماما', '2026-12-08T18:01:00Z')], INDEX)
@@ -98,11 +101,15 @@ class OneSideAtTheKickoffIsFenced(unittest.TestCase):
 
 
 class TheCompetitionGateIsARefusal(unittest.TestCase):
-    def test_a_game_in_another_competition_is_refused_even_when_both_names_agree(self):
+    def test_a_game_in_another_competition_is_accepted_and_says_so(self):
+        """Case (a) of the owner's four (2026-12-09): one candidate, both names, the same minute, another
+        competition - the row is the fixture and the difference is written on it. A club cannot play twice in one
+        minute, so the label is supporting evidence, not a veto."""
         g, d = F.pick(row(), [game(14, 'ريال مدريد', 'برشلونة', '2026-12-08T18:00:00Z',
                                    comp='الدوري الإيطالي')], INDEX)
-        self.assertIsNone(g)
-        self.assertEqual(d['state'], 'competition_refused')
+        self.assertEqual(g['id'], 14)
+        self.assertEqual(d['state'], F.RESOLVED)
+        self.assertEqual(d['competition_differs']['theirs'], 'الدوري الإيطالي')
 
     def test_two_labels_of_one_competition_resolve_and_record_it(self):
         g, d = F.pick(row(competition_ar='دوري الدرجة الأولى الإنجليزي',

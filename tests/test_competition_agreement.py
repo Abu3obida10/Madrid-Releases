@@ -84,10 +84,14 @@ class AnUnknownLabelIsMissingCoverageNotADisagreement(unittest.TestCase):
         self.assertTrue(plain)
         self.assertIsNone(F.competition_of('دوري أبطال أفريقيا - التصفيات', INDEX)[0])
 
-    def test_two_unknown_labels_with_different_spellings_still_refuse(self):
-        ok, _reason, note = F.competitions_agree('مسابقة مش موجودة', 'مسابقة تانية خالص', INDEX)
-        self.assertFalse(ok)
-        self.assertIsNone(note)
+    def test_two_unknown_labels_resolve_and_are_counted_as_unverified(self):
+        """Owner 2026-12-09: absence of a competition name in the registry is not evidence against the fixture.
+        Two labels nobody knows resolve the row and mark it `competition_unverified`, so the count says the registry
+        is incomplete instead of the match disappearing."""
+        ok, reason, note = F.competitions_agree('مسابقة مش موجودة', 'مسابقة تانية خالص', INDEX)
+        self.assertTrue(ok)
+        self.assertEqual(note, 'unverified')
+        self.assertIn('carries no competition', reason)
 
     def test_one_side_with_no_label_is_refused(self):
         self.assertEqual(F.competitions_agree('', 'الدوري المصري', INDEX), (False, 'one side names no competition', None))

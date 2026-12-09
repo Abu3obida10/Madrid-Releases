@@ -127,13 +127,16 @@ class Identity(unittest.TestCase):
         self.assertEqual(it[0]['match_key'], 'k1')
         self.assertEqual(de[0]['match_key'], 'k2')
 
-    def test_a_competition_that_is_not_the_candidates_is_a_refusal(self):
+    def test_a_competition_that_is_not_the_candidate_still_maps_the_row(self):
+        # one candidate, both names, the same minute: the row is the fixture and the other label is recorded, not a
+        # veto (owner 2026-12-09). Two candidates at that minute are still separated by the competition above.
         matches = [fixture('k1', 'فينيسيا', 'ساسولو', kick='2026-12-07T16:00:00Z', comp='الدوري الألماني')]
         row = {'home_en': 'Venezia', 'home_ar': 'فينيسيا', 'away_en': 'Sassuolo', 'away_ar': 'ساسولو',
                'league_ar': 'الدوري الإيطالي', 'server_date': '2026-12-07', 'server_time': '19:00'}
         m, _s, reason = cl.map_row(row, matches)
-        self.assertIsNone(m)
-        self.assertIn('competition', reason)
+        self.assertIsNotNone(m)
+        self.assertEqual(m['match_key'], 'k1')
+        self.assertIsNone(reason)
 
     def test_channel_identity_folds_script_but_not_number(self):
         self.assertEqual(cl.channel_key('بي إن سبورت 2'), cl.channel_key('Bein Sport 2'))

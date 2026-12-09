@@ -150,6 +150,35 @@ def competition_of(label, index):
     return sorted(ids)[0], None
 
 
+_BUCKETS = None
+
+
+def bucket_labels(path=None):
+    """Labels the registry holds with no competition id: a bucket, not a competition.
+
+    «المباريات الودية للأندية» carries fourteen real league labels beside «مباراة ودية», so a bucket is not an
+    identity and a label inside it cannot confirm a competition. Two DIFFERENT spellings inside one bucket are a
+    refusal; a label the registry has never heard of is missing coverage instead.
+    """
+    global _BUCKETS
+    if path is None and _BUCKETS is not None:
+        return _BUCKETS
+    try:
+        doc = json.load(open(path or COMPETITION_MAP, encoding='utf-8'))
+    except (IOError, OSError, ValueError):
+        return set()
+    out = set()
+    for c in doc.get('competitions') or []:
+        if c.get('competition_id'):
+            continue
+        for lab in [c.get('name_ar')] + list(c.get('spellings') or []):
+            if lab:
+                out.add(norm(lab))
+    if path is None:
+        _BUCKETS = out
+    return out
+
+
 def competitions_agree(ours, theirs, index):
     """(agree, reason, note) where note is 'id', 'label_resolved' or 'spelling'.
 
@@ -178,7 +207,14 @@ def competitions_agree(ours, theirs, index):
         # fixtures that were on the owner's screen. The row is resolved and marked unverified so the gap is visible
         # instead of the match disappearing.
         return True, (ea or eb), 'unverified'
-    return False, (ea or eb or 'neither label names a competition'), None
+    if norm(ours) in bucket_labels() or norm(theirs) in bucket_labels():
+        # A label that sits in a bucket names no competition, so two different spellings inside one bucket are not
+        # an identity - that is how a league fixture would agree with a friendly.
+        return False, (ea or eb), None
+    # Neither label is in the registry: that is the absence of evidence, not evidence against (owner 2026-12-09 -
+    # "غياب اسم مسابقة في السجل مش سبب لرمي ماتش"). The fixture resolved on both names at its own kickoff, and the
+    # decision is marked unverified so a growing count says the registry is incomplete, not that the match is wrong.
+    return True, (ea or eb or 'neither label names a competition'), 'unverified'
 
 
 def kickoff_of(row):
@@ -419,8 +455,11 @@ def pick(row, games, index=None):
         agree, reason, note = competitions_agree(ours, theirs, index)
         decision['competition_label'] = theirs
         if not agree:
-            decision.update({'state': 'competition_refused', 'reason': reason})
-            return None, decision
+            # Two clubs at one minute are that fixture even when the labels differ: a club cannot play twice in the
+            # same minute in two competitions. The competition is supporting evidence, not a veto (owner
+            # 2026-12-09), so the row stays and the difference is written on it instead of the match disappearing.
+            decision['competition_differs'] = {'ours': ours, 'theirs': theirs, 'reason': reason}
+            return game, decision
         if note == 'unverified':
             decision['competition_unverified'] = reason
         if note == 'label_resolved':
@@ -487,16 +526,22 @@ def pick(row, games, index=None):
         if index is not None:
             agree, reason, note = competitions_agree(row.get('competition_ar'),
                                                      best['game'].get('competitionDisplayName'), index)
+        decision = {'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
+                    'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
+                    'matched_by': 'one_side_at_kickoff', 'matched_side': best['side'],
+                    'other_side_score': best['other_side_score'],
+                    'kickoff_delta_minutes': best['delta_minutes'],
+                    'resolved_by': 'one_name_at_kickoff'}
+        if index is not None:
+            agree, reason, note = competitions_agree(row.get('competition_ar'),
+                                                     best['game'].get('competitionDisplayName'), index)
             if not agree:
-                return None, {'state': 'competition_refused',
-                              'reason': 'one side at the kickoff, but the competition does not agree: %s' % reason,
-                              'matched_by': 'one_side_at_kickoff', 'matched_side': best['side']}
-        return best['game'], {'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
-                              'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
-                              'matched_by': 'one_side_at_kickoff', 'matched_side': best['side'],
-                              'other_side_score': best['other_side_score'],
-                              'kickoff_delta_minutes': best['delta_minutes'],
-                              'resolved_by': 'one_name_at_kickoff'}
+                decision['competition_differs'] = {'ours': row.get('competition_ar'),
+                                                   'theirs': best['game'].get('competitionDisplayName'),
+                                                   'reason': reason}
+            elif note == 'unverified':
+                decision['competition_unverified'] = reason
+        return best['game'], decision
     if len(one) > 1:
         return None, {'state': TIE_UNRESOLVED, 'reason': 'more than one game matches one side at that kickoff',
                       'tie': [{'game_365_id': c['game'].get('id'), 'score': c['score'],

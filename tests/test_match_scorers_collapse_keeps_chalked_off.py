@@ -93,6 +93,11 @@ class TheCollapse(unittest.TestCase):
                          [(22, 'disallowed'), (40, 'normal'), (63, 'disallowed'), (88, 'normal')])
         self.assertEqual(report['chalked_off_carried'], 2)
 
+    def test_the_collapse_reports_no_chalked_off_goal_dropped(self):
+        # the number publish_integrity is named for: a build that would publish a loss refuses to write
+        _, _, report = M.merge_duplicate_fixtures(self.doc(), self.key_index())
+        self.assertEqual(report['chalked_off_dropped'], 0)
+
     def test_a_chalked_off_goal_both_copies_saw_is_not_doubled(self):
         d = self.doc()
         d['rows'][1]['scorers'].append(goal('away', 22, 'حسن شاكوش', 'disallowed'))

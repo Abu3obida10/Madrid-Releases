@@ -1187,6 +1187,12 @@ def carry_chalked_off(keep, group):
     return scorers, carried
 
 
+def chalked_off_total(rows):
+    """How many entries on these rows are goals that were chalked off rather than goals that count."""
+    return sum(1 for r in rows for e in (r.get('scorers') or [])
+               if (e.get('type') or 'normal') not in SCORING_TYPES)
+
+
 def key_sources(doc):
     """(slug-keyed rows, ys-keyed rows) in the file as it stands, so a merge that moves keys says so out loud."""
     slug = ys = 0
@@ -1227,10 +1233,12 @@ def centre_key_index(path=None):
 def fixture_identity_groups(rows, key_index=None):
     """The rows that belong to one fixture, whichever key space each row came in on.
 
-    2026-12-08: 623 rows over 397 fixtures - 226 fixtures sit in the file twice, once keyed by the centre's ys
-    team ids and once by team slug, and 43 of those pairs carry two different goal lists. Two rows are the same
-    fixture when the centre gives both of their keys the same canonical key, when the source's own match id is
-    the same, or when the kickoff and both team slugs are the same. Nothing here compares team names.
+    2026-12-08: 623 rows over 394 fixtures - 229 fixtures sit in the file twice, once keyed by the centre's ys
+    team ids and once by team slug. Measured 2026-12-09 on the file as it stood before c6da1406e: 7 of those pairs
+    carry two different scoring lists, and 24 carry two different lists once chalked-off goals are counted too, so 17
+    pairs differ only in the goals that were disallowed. Two rows are the same fixture when the centre gives both of
+    their keys the same canonical key, when the source's own match id is the same, or when the kickoff and both team
+    slugs are the same. Nothing here compares team names.
     """
     key_index = key_index or {}
     parent = list(range(len(rows)))
@@ -1289,6 +1297,7 @@ def merge_duplicate_fixtures(doc, key_index=None):
     rows = doc.get('rows') or []
     out = []
     merged = 0
+    dropped_chalked_off = 0
     report = {'exact': 0, 'withheld': 0, 'score_conflict': 0, 'no_score': 0}
     for g in fixture_identity_groups(rows, key_index):
         if len(g) == 1:
@@ -1322,8 +1331,10 @@ def merge_duplicate_fixtures(doc, key_index=None):
         if exact:
             keep = next((r for r in exact if r.get('match_key_source') == 'match_center'), exact[0])
             report['exact'] += 1
+            present = chalked_off_total(g)
             keep['scorers'], carried = carry_chalked_off(keep, g)
             report['chalked_off_carried'] = report.get('chalked_off_carried', 0) + carried
+            dropped_chalked_off += present - chalked_off_total([keep])
         else:
             best = max(g, key=lambda r: len(r.get('scorers') or []))
             keep = dict(best)
@@ -1351,8 +1362,10 @@ def merge_duplicate_fixtures(doc, key_index=None):
                                 'to %d-%d, so the list is withheld' % (now_utc(), len(g), score[0], score[1]))
                 report['withheld'] += 1
             else:
+                present = chalked_off_total(g)
                 keep['scorers'], carried = carry_chalked_off(keep, g)
                 report['chalked_off_carried'] = report.get('chalked_off_carried', 0) + carried
+                dropped_chalked_off += present - chalked_off_total([keep])
                 keep['note'] = ('merged at %s from %d rows for this fixture; neither carries a final_score, so '
                                 'the longer list is kept and nothing is claimed about the score'
                                 % (now_utc(), len(g)))
@@ -1365,6 +1378,10 @@ def merge_duplicate_fixtures(doc, key_index=None):
             keep['legacy_keys'] = legacy
             report['keys_kept_in_legacy'] = report.get('keys_kept_in_legacy', 0) + len(legacy)
         out.append(keep)
+    # the number the guard in publish_integrity is named for. A group that publishes a
+    # list must still carry every chalked-off goal any copy of it saw; a group whose list is withheld publishes
+    # nothing, so nothing can be missing from it. Non-zero here means a build is about to publish a loss.
+    report['chalked_off_dropped'] = dropped_chalked_off
     doc['rows'] = out
     return doc, merged, report
 
@@ -2053,11 +2070,11 @@ def main():
     if merged_dup:
         print('rows %d | distinct matches %d | duplicates %d | keys by source: slug %d | ys %d | kept an '
               'exact list %d | list withheld %d | score conflict %d | no score %d | keys kept in legacy_keys %d | '
-              'chalked-off goals carried over %d'
+              'chalked-off goals carried over %d | chalked-off goals dropped %d'
               % (prev_n, len(doc['rows']), merged_dup, key_sources(doc)[0], key_sources(doc)[1],
                  dup_report['exact'], dup_report['withheld'], dup_report['score_conflict'],
                  dup_report['no_score'], dup_report.get('keys_kept_in_legacy', 0),
-                 dup_report.get('chalked_off_carried', 0)))
+                 dup_report.get('chalked_off_carried', 0), dup_report.get('chalked_off_dropped', 0)))
     fg_goals = None
     if a.filgoal_goals:
         fg_doc = json.load(open(a.filgoal_goals, encoding='utf-8'))
@@ -2186,6 +2203,10 @@ def main():
     print('coverage: rows %(rows)d | parsed %(parsed)d | not_parsed %(not_parsed)d | needs_review '
           '%(needs_review)d | absent_at_source %(absent_at_source)d | no_page %(no_page)d | ids attached '
           '%(ids_attached)d | ids refused %(ids_refused)d' % _cov)
+    if dup_report.get('chalked_off_dropped'):
+        print('REFUSING TO WRITE: the collapse would drop %d chalked-off goal(s) that a copy of their fixture '
+              'carried, so this run publishes nothing' % dup_report['chalked_off_dropped'])
+        return 2
     if a.write:
         # Owner 2026-12-08 (main): the rows already in the file are skipped by --skip-done, so a name fix has to run
         # on the whole document and not only on the rows this run built.

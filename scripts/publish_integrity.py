@@ -155,6 +155,95 @@ def unserved_finished(centre, keys):
     return out
 
 
+# On 2026-12-08 the collapse to one row per fixture
+# took 19 chalked-off goals (type `disallowed`) out of match_scorers.json over 17 matches, and this lane stayed green:
+# every count it looked at counted goals, and a goal that was chalked off is not one. The entries are back today
+# because the collapse now carries them over from every copy of a fixture, but nothing stopped the next commit from
+# dropping them again. This is the check that does. A chalked-off goal published for a match that is still published,
+# and gone from the next file, is a loss whatever the row count says.
+CHALKED_OFF_FILES = ('match_scorers.json',)
+SCORING_TYPES = ('normal', 'penalty', 'own')
+
+
+def chalked_off_counts(doc, key_index=None):
+    """{match_key: chalked-off entries} for a scorers file, every key it carries, zeros included.
+
+    The zeros are load-bearing: a match still published whose chalked-off goals all disappeared has to come back as
+    0 and not as a missing key, or the one loss this guard exists for would be the one it cannot see.
+
+    key_index maps every key form the centre knows to the centre's own match_key, and it is not optional in practice:
+    on 2026-12-08 the rows that lost their chalked-off goals were re-keyed from team slugs to ys ids in the same
+    commit, so a comparison by raw key would have skipped all 229 of them as matches that left the file. Two rows
+    that land on one canonical key are summed, which is what a file that still carries a duplicate row looks like.
+    """
+    key_index = key_index or {}
+    out = {}
+    for r in row_list(doc):
+        if not isinstance(r, dict) or not r.get('match_key'):
+            continue
+        key = key_index.get(str(r['match_key']), str(r['match_key']))
+        n = sum(1 for e in (r.get('scorers') or [])
+                if isinstance(e, dict) and str(e.get('type') or 'normal') not in SCORING_TYPES)
+        out[key] = out.get(key, 0) + n
+    return out
+
+
+def centre_key_index(centre):
+    """Every key form the centre knows for a fixture -> the centre's own match_key. Empty when there is no centre.
+
+    Same shape build_match_scorers.centre_key_index() builds, read from the centre this lane already loads. It is
+    what lets a guard compare a fixture with itself across a re-key instead of calling it two different matches.
+    """
+    rows = centre.get('matches') if isinstance(centre, dict) else centre
+    idx = {}
+    for r in rows or []:
+        if not isinstance(r, dict):
+            continue
+        canon = r.get('match_key')
+        if not canon:
+            continue
+        for k in [canon] + list(r.get('legacy_keys') or []):
+            if k:
+                idx.setdefault(k, canon)
+    return idx
+
+
+def chalked_off_entries_dropped(before, after, held=None):
+    """Chalked-off goals that were published for a match still published, and are not there any more.
+
+    before and after are {match_key: count}. A match that left the file altogether is not a drop here - that is what
+    `unserved_finished` is for, and ageing out of the centre is not a loss - so only keys on both sides are compared.
+
+    `held` is the set of matches whose row now publishes no list at all and says why on itself (needs_review,
+    incomplete, not_parsed). An empty list there is a decision the file records, not a goal that vanished without a
+    trace, and a guard that fired on it would fire on routine holding and be ignored when it mattered. The 17 matches
+    of 2026-12-08 were all `parsed` with a list when they lost their chalked-off goals, so they stay caught.
+    Returns [(match_key, was, now)].
+    """
+    held = held or set()
+    out = []
+    for key in sorted(before or {}):
+        was = (before or {}).get(key) or 0
+        if key not in (after or {}) or key in held:
+            continue
+        now = (after or {}).get(key) or 0
+        if now < was:
+            out.append((key, was, now))
+    return out
+
+
+def held_keys(doc, key_index=None):
+    """Matches whose row publishes no list and says why: a list withheld on purpose is not a lost goal."""
+    key_index = key_index or {}
+    out = set()
+    for r in row_list(doc):
+        if not isinstance(r, dict) or not r.get('match_key'):
+            continue
+        if str(r.get('scorers_state') or '') in ('needs_review', 'incomplete', 'not_parsed'):
+            out.add(key_index.get(str(r['match_key']), str(r['match_key'])))
+    return out
+
+
 def age_hours(stamp):
     """How old a recorded stamp is, in hours. None when the stamp cannot be read."""
     try:
@@ -215,6 +304,7 @@ def main():
             centre = None
 
     now, bad, fell, gone, key_time, no_name, vanished = {}, [], [], [], [], [], []
+    chalked = []
     fetched = 0
     stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     for name in served:
@@ -267,13 +357,24 @@ def main():
             was = (prev.get(name) or {}).get('vanished')
             if isinstance(was, int) and len(lost) > was:
                 vanished.extend((name, k) for k in lost)
+        if name in CHALKED_OFF_FILES:
+            index = centre_key_index(centre)
+            counts = chalked_off_counts(doc, index)
+            # only the matches that carry one are recorded: a key that stops carrying them has to be compared
+            # against its own count, and a key that left the file is not this guard's business.
+            now[name]['chalked_off'] = {k: v for k, v in counts.items() if v}
+            was_chalked = (prev.get(name) or {}).get('chalked_off') or {}
+            if was_chalked:
+                chalked.extend((name,) + p
+                               for p in chalked_off_entries_dropped(was_chalked, counts, held_keys(doc, index)))
     for name in prev:
         if name not in now:
             gone.append(name)
 
-    print('publish_integrity %s: served %d files, parsed %d, %d damaged, %d vanished, %d row count(s) fell, '
-          '%d no longer served, %d request(s) to the worker'
-          % (stamp, len(served), len(served) - len(bad), len(bad), len(vanished), len(fell), len(gone), 1 + fetched))
+    print('publish_integrity %s: served %d files, parsed %d, %d damaged, %d vanished, %d chalked-off drop(s), '
+          '%d row count(s) fell, %d no longer served, %d request(s) to the worker'
+          % (stamp, len(served), len(served) - len(bad), len(bad), len(vanished), len(chalked), len(fell), len(gone),
+             1 + fetched))
     for name, why in bad:
         print('  DAMAGED  %-28s %s' % (name, why))
     if stale is not None:
@@ -281,6 +382,9 @@ def main():
               'against an old state and has no opinion on today' % (a.state, prev_stamp, stale, REFERENCE_MAX_AGE_H))
     for name, key in vanished:
         print('  VANISHED %-28s %s is finished in match_center and no row carries it' % (name, key))
+    for name, key, was, now_n in chalked:
+        print('  CHALKED-OFF %-25s %s published %d chalked-off goal(s) last run and %d now'
+              % (name, key, was, now_n))
     for name, old, new in fell:
         print('  ROWS FELL %-28s %d -> %d rows (re-keyed or aged out, not a loss on its own)' % (name, old, new))
     for name in gone:
@@ -298,7 +402,7 @@ def main():
     # whose only problem is a stale reference is still red - it had no opinion on today - but it writes what it
     # measured, so the next run has something current to compare against. A run that found a problem in the files
     # still does not overwrite the reference: that is the doubt it must not clear for itself.
-    file_problems = bool(bad or vanished or gone or key_time or no_name)
+    file_problems = bool(bad or vanished or gone or key_time or no_name or chalked)
     failed = file_problems or stale is not None
     if not a.no_write:
         written = write_state(a.state,

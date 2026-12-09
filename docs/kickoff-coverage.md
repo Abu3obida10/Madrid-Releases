@@ -48,14 +48,75 @@ with a single row, no round spanning more than one day). There is nothing to clu
 
 | Competition | Round calendar available? | Where | Already fetched? |
 | --- | --- | --- | --- |
-| دوري أبطال أوروبا | yes | UEFA matchday dates (matchday 6: 8-9 Dec; 7: 19-20 Jan; 8: 27 Jan) | yes - read on 2026-12-08 while checking matchday 6 |
-| الدوري الإسباني | yes | laliga.com jornada pages list each matchday's fixtures with dates | no - one page per jornada |
-| الدوري الإنجليزي | yes | premierleague.com matchweek pages | no - one page per matchweek |
-| الدوري المصري | yes, but the obvious source is ours | filgoal/ys publish round dates, and the reader parses the same pages (circular); an outside page per round (halascores, koraplus) is the independent route | no - one page per round |
+| دوري أبطال أوروبا | yes | one UEFA article holds the whole league phase with dates (6 = 8-9 Dec, 7 = 19-20 Jan, 8 = 27 Jan) | yes - audited row by row 2026-12-08, 21 of 21 correct; no gate, see below |
+| الدوري الإسباني | yes | laliga.com jornada pages list each matchday's fixtures with dates (the calendar page itself is JS-only and returns no dates) | no - one page per jornada, 7 requests per cycle for 7 rows |
+| الدوري الإنجليزي | yes | premierleague.com/en/fixtures returns one matchweek per fetch, with its window and the day of each fixture | no - 7 requests per cycle for 7 rows |
+| الدوري المصري | yes | هالاسكور gives the next three rounds per fetch with each round's window and carries the corrected calendar; كورا بلس holds rounds 1-19 day by day but its 5 August edition is stale | yes - audited 2026-12-08, 30 of 32 confirmed, see below |
 | دوري الدرجة الأولى الإنجليزي | no | the EFL fixture list is dated by day, not by round | - |
 | كأس ملك إسبانيا | no | single-leg ties, each announced by RFEF on its own date | - |
 | دوري أبطال آسيا 2 | no | matchday windows per zone, dates per match | - |
 
 So a date gate is buildable for three competitions (UCL from a page already in hand, LaLiga and the Premier League at
-one fetch per round) and not for the other four. Where it is not buildable the date stays a human check, and that is
-the honest state - a table invented for a competition whose rounds are not dated would blank real fixtures.
+one fetch per round) and not for the other four. **None of the three is built, and the measurement below is why.**
+Where it is not buildable the date stays a human check, and that is the honest state - a table invented for a
+competition whose rounds are not dated would blank real fixtures.
+
+## Measured 2026-12-08: what a date gate would actually have done
+
+Three competitions were priced before anything was built. None was built.
+
+**دوري أبطال أوروبا: audited, no gate.** One UEFA article carries the whole league phase with its dates (matchdays
+1-8). Against it, all 21 future rows were checked one by one: 18 in matchday 6 sit on the right day and the right
+time (9 on 8 December, 9 on 9 December, and the two 18:45 CET fixtures on each day matched by name), two matchday 7
+rows on 19 and 20 January, one matchday 8 row on 27 January. 21 of 21 correct, 0 caught, 0 falsely rejected. A window
+check would therefore have measured a yield of zero, and its ceiling is the reason not to build it: **it cannot catch
+an 8 to 9 December swap, because both days sit inside the matchday window.** A one-day swap is the likeliest error
+there and the one that reaches the user as a wrong day, so the gate would not protect the thing that matters. The
+row-by-row audit is the check that does. Repeat it at the start of each matchweek: read the UEFA matchday page,
+compare the day and the time of every future row in that matchday.
+
+**الدوري الإنجليزي and الدوري الإسباني: priced, not built.** Both are one page per round. The Premier League page
+returns a single matchweek with its window per fetch, and a LaLiga jornada page carries one matchday. The centre
+holds 7 future rows in each, across 7 different rounds, so the cost is 7 requests per league per cycle: **14 requests
+per cycle for 14 rows, one request per row.** For a check with the same ceiling as the UCL window (a fixture outside
+its round, never a swap inside it) that ratio does not pay for itself. Recorded here so the next person does not
+derive it again. Revisit only if a wrong date actually reaches a screen.
+
+**الدوري المصري: the one where the aggregate layer is wrong.** Four sentences, because they are the finding.
+
+1. 30 of the 32 future Egyptian fixtures match an independent calendar (كورا بلس, published 5 August).
+2. The 2 that differ are ours that are right: الأهلي × بترول أسيوط on الاثنين 14 ديسمبر at 8:00 مساءً at استاد
+   السلام, and المقاولون العرب × أبو قير on 27 ديسمبر at 5:00 مساءً, both confirmed by the clubs association's own
+   scheduling announcement, to the hour.
+3. The August calendar is stale, and so are كورا سكور and ترانسفرماركت, so this is not one bad page: the whole
+   aggregate layer sits behind the league's amendments.
+4. هالاسكور is independent of our reader and carries the corrected calendar (round 11 from الاثنين 14 ديسمبر, round
+   12 from الثلاثاء 22 ديسمبر), but it publishes a round **window**, not a day per match, so it can support a window
+   check and never a day-by-day one.
+
+A date gate built on the August calendar would have marked 2 of 32 rows wrong, and both were right: it would have
+deleted two real matches from the user's screen, with no way for him to see why. **A published round calendar is
+evidence about the schedule at the moment it was published, not about the schedule now.** Before it is used against
+a row, check the organiser's own amendments.
+
+## Two gaps that block every per-match check
+
+**`round_ar` is empty on 18 of the 21 Champions League rows** and filled on the other three. That is a gap in what we
+build, not a property of the source: any check keyed on the round has to infer it from the date window instead. Worth
+closing in the canon; not worth building a gate around.
+
+**Latin team names are mostly there, but not everywhere.** Of the 168 teams on the 121 future rows, 138 already carry
+`names_latin` in the canon. 30 do not: 28 teams are missing from the canon entirely and 2 canon entries (الترجي,
+مستقبل المرسى) carry no Latin name. A row-by-row check against a page in Latin script needs that gap closed: roughly
+30 lookups, one per team, from the competition's own page or by the id already recorded, not a mapping built from
+scratch. **Any such check must match on team id, never on name.** Measured 2026-12-08, a name match reported 6
+mismatches where there was 1, and 5 of the 6 were spelling variants of the same club (منتخب السويس بتروجت / م
+السويس بتروجيت, أبو قير للأسمدة / ابو قير للاسمدة). A check that cries six times for one real difference is the
+disease this file exists to cure.
+
+## Known red at the time of writing
+
+13 tests fail in `tests/test_resolve_365_game_ids.py` on base `9b45594d`, and the same 13 fail with these patches
+applied and the centre and stats rebuilt (base: 13 failed / 1552 passed; patched: 13 failed / 1574 passed). They
+belong to another lane. Nothing in this document depends on them, and none of them is a kickoff, date or coverage
+check.

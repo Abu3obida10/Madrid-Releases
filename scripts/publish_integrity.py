@@ -13,6 +13,21 @@ each file, parses it, counts its rows, and compares the count with the previous 
   - a file that was served yesterday and is not served now.
 
 usage: publish_integrity.py [--base URL] [--state health/publish_integrity.json] [--max-drop 0.25] [--no-write]
+
+Notes from the 2026-12-08 04:19Z survey (parent 2026-12-08 06:23Z). This checker reads what is served. It cannot
+see why a served file stopped turning over, and three shapes were found that it will never catch on its own:
+
+  - ys_365_crosswalk.json has a builder, scripts/build_ys_365_crosswalk.py, that no workflow runs. The file is
+    still served and still parses, so this checker passes it forever while nothing in CI can rebuild it.
+  - refresh-team-numbers.yml stages only match_team_numbers.json and state.json. Whatever else that lane's steps
+    compute never reaches a commit: the workflow is green and the file it looks like it owns does not move.
+  - frequencies.json is written outside CI (its commits are authored channels-worker), and
+    refresh-channels-frequencies.yml stages channels_frequencies.json and pipeline/kingofsat_channels.json, never
+    frequencies.json. The workflow runs and never touches the file it appears to own.
+
+A file whose writer runs green and produces nothing is invisible here: the bytes are valid, so a parse and a
+row-count check pass. Catching that needs each served file's age against its own cadence, which is what
+madrid-centre-dispatch /watch reports per file since 2026-12-08T04:20Z.
 """
 import argparse
 import hashlib

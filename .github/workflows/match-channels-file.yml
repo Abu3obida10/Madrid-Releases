@@ -41,10 +41,15 @@ jobs:
           git add -A
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "channels: the served file, built in its own lane"
-          for i in 1 2 3; do
-            if git push origin HEAD:main; then exit 0; fi
-            sleep $((i*5))
+          # The ref moves under this lane several times a minute: other lanes push on their own cron, and the
+          # rejection is always `fetch first`, never a permission. A fixed sleep lines the next attempt up with the
+          # same collision, so the wait is jittered, and every rejection is printed - a silent retry that finally
+          # gives up looks the same on the run page as a lane that never tried.
+          for i in $(seq 1 8); do
+            if git push origin HEAD:main 2>/tmp/push.err; then exit 0; fi
+            echo "::warning::match-channels-file: push attempt $i rejected: $(head -1 /tmp/push.err)"
+            sleep $(( (RANDOM % 4) + 1 ))
             git fetch -q origin main && git rebase -q origin/main || exit 1
           done
-          echo "::error::match-channels-file could not push after 3 attempts"
+          echo "::error::match-channels-file could not push after 8 attempts"
           exit 1

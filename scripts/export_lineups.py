@@ -104,6 +104,10 @@ def _doc_for(rel):
 
 SS_CARRIED = 'carried_from_previous_read'
 SS_RETIRED = 'carried_expired'
+# `xi_available` is the one SofaScore verdict that is the opposite of a no-sheet, and naming it as an empty source is
+# backwards: two rows said sofascore had no sheet while sofascore was the source that supplied their eleven (owner
+# 2026-12-09). Every other non-carry verdict means "asked, no eleven", so the exclusion is the XI, not a whitelist.
+SS_HAS_XI = 'xi_available'
 BUILDER_SOURCES = ('365scores',)
 
 
@@ -137,7 +141,7 @@ def sources_no_sheet(f, sides, read):
     if '365scores' in read and f.get('state') == 'none':
         out.append('365scores')
     st = str(f.get('ss_state') or '')
-    if 'sofascore' in read and st and st not in (SS_CARRIED, SS_RETIRED):
+    if 'sofascore' in read and st and st not in (SS_CARRIED, SS_RETIRED, SS_HAS_XI):
         out.append('sofascore')
     return out
 

@@ -12,6 +12,8 @@ The decision, in order, and nothing else:
   2. two candidates that are not separated by NAME_MARGIN on the names are separated by the competition;
   3. a tie the competition does not separate is a refusal, recorded as `tie_unresolved`. Picking one of two
      equally good games is how a wrong match reaches the screen, and a missing match is the smaller defect.
+  4. the competition is evidence on the row, never a veto: when the caller supplies the registry a disagreement is
+     written on the decision as `competition_differs` and counted, and the game is still returned (owner 2026-12-09).
 """
 import difflib
 import json
@@ -166,8 +168,8 @@ def bucket_labels(path=None):
     """Labels the registry holds with no competition id: a bucket, not a competition.
 
     «المباريات الودية للأندية» carries fourteen real league labels beside «مباراة ودية», so a bucket is not an
-    identity and a label inside it cannot confirm a competition. Two DIFFERENT spellings inside one bucket are a
-    refusal; a label the registry has never heard of is missing coverage instead.
+    identity and a label inside it cannot confirm a competition. Two DIFFERENT spellings inside one bucket do not
+    agree, so they cannot confirm one; a label the registry has never heard of is missing coverage instead.
     """
     global _BUCKETS
     if path is None and _BUCKETS is not None:
@@ -192,8 +194,9 @@ def competitions_agree(ours, theirs, index):
     """(agree, reason, note) where note is 'id', 'label_resolved' or 'spelling'.
 
     Agreement is by competition id, never by the label text: `LaLiga` and `LaLiga EA Sports` are one competition
-    and the registry says so, while two labels it puts in different competitions are a refusal - two clubs in one
-    day in two competitions is the wrong match (owner 2026-12-09).
+    and the registry says so, while two labels it puts in different competitions do not agree - two clubs in one
+    day in two competitions is the wrong match. This function reports that as `False`; the caller records it on the
+    decision and still returns the game, because the competition is evidence and not a veto (owner 2026-12-09).
 
     A label with no id at all is a bucket, not a competition: `name:`-keyed rows hold fourteen real leagues under
     «المباريات الودية للأندية», so there only the SAME spelling agrees, and it says so as `spelling` rather than
@@ -226,10 +229,12 @@ def competitions_agree(ours, theirs, index):
     return True, (ea or eb or 'neither label names a competition'), 'unverified'
 
 
-# Owner 2026-12-09 02:20 Cairo (parent): a gate nobody calls is not safe, it is unseen. The competition gates below
-# only run when the caller supplies the registry, and this lane does not, so they are dormant here - which is exactly
-# why every evaluation is counted: a published zero says the gate is asleep, not that it is working, and the first
-# non-zero says a lane started passing the registry.
+# Owner 2026-12-09 02:20 Cairo (parent): a gate nobody calls is not safe, it is unseen. The gates below only run
+# when the caller supplies the registry, and three lanes do: `resolve_365_fixtures.py` (which also prints this to the
+# run log), `channel_listing_layer.py` and `build_expected_lineups.py`, each publishing `gate_stats()` in its own
+# output document. So a zero says no row reached the gate in that run, and a non-zero `differs` says a row was
+# resolved with the registry putting its two labels in two competitions - a fact about that row, not a refusal, and
+# somebody has to read it (owner 2026-12-09: the counter is the guard).
 GATE_STATS = {'evaluated': 0, 'differs': 0, 'unverified': 0, 'no_label': 0,
               'one_side_evaluated': 0, 'one_side_differs': 0, 'one_side_unverified': 0}
 
@@ -529,7 +534,8 @@ def pick(row, games, index=None):
                          day. The decision carries the kickoff difference it was made on.
     3. `one_side_at_kickoff` - one name at the same minute, one candidate, and the competition agrees.
     4. the competition gate - when an `index` is given, a game whose competition the registry puts elsewhere is
-       refused rather than resolved, and a resolution by two labels of one competition says so.
+       still returned, with `competition_differs` written on the decision and counted; a resolution by two labels of
+       one competition says so. The competition is never a veto (owner 2026-12-09).
 
     A tie is a refusal, never a pick. `decision` is what a lane records instead of a bare yes/no.
     """
@@ -546,10 +552,9 @@ def pick(row, games, index=None):
             return game, decision
         ours, theirs = row.get('competition_ar'), game.get('competitionDisplayName')
         if not ours:
-            # No label on the row is not a disagreement: there is nothing to compare, and refusing would drop a
-            # fixture the row simply never carried a competition for.
-            # A row with no label is not an evaluation and not a disagreement: nothing was compared. It is counted
-            # on its own so "no label" can never be read as "agreed" (owner 2026-12-09).
+            # A row with no label is not an evaluation and not a disagreement: nothing was compared, and dropping it
+            # would lose a fixture the row never carried a competition for. It is counted on its own so "no label"
+            # can never be read as "agreed" (owner 2026-12-09).
             GATE_STATS['no_label'] += 1
             decision['competition_unverified'] = 'the row carries no competition label'
             return game, decision
@@ -628,9 +633,6 @@ def pick(row, games, index=None):
     one = one_side_at_kickoff(row, games)
     if len(one) == 1:
         best = one[0]
-        if index is not None:
-            agree, reason, note = competitions_agree(row.get('competition_ar'),
-                                                     best['game'].get('competitionDisplayName'), index)
         decision = {'state': RESOLVED, 'score': best['score'], 'comp': best['comp'],
                     'comp_unknown': not best['comp_known'], 'orientation': best['orientation'],
                     'matched_by': 'one_side_at_kickoff', 'matched_side': best['side'],

@@ -953,8 +953,14 @@ def repo_match_ids(keys, root=None):
     keys = set(k for k in keys if k)
     per = dict((src, {}) for src in ID_SOURCES)
 
+    def team_ids_of(key):
+        # the match key's own ys: parts are TEAM ids: a lane that wrote one into a field named ys_match_id is not
+        # naming a second match page, and reading it as one held the fixture for review against itself
+        return set(p[3:] for p in str(key or '').split('|') if p.startswith('ys:'))
+
     def add(src, key, vals):
-        vals = [str(v) for v in vals if v]
+        skip = team_ids_of(key)
+        vals = [str(v) for v in vals if v and str(v) not in skip]
         if key in keys and vals:
             per[src].setdefault(key, set()).update(vals)
 
@@ -1017,7 +1023,28 @@ def repo_match_ids(keys, root=None):
     return ids, conflicts
 
 
-def attach_repo_ids(doc, root=None):
+def filgoal_page_ids(path=None):
+    """match key -> the FilGoal match id data/filgoal_match_pages.json records for it, when a page was attached.
+
+    The index also carries a row for every fixture the matcher tried and failed on, so only an attached page counts
+    here: a fixture the matcher could not find is not a page a reader can open.
+    """
+    path = path or os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            matches = (json.load(f) or {}).get('matches') or {}
+    except Exception:                      # noqa: BLE001 - no index, no filgoal id, and nothing guessed
+        return {}
+    out = {}
+    for key, v in matches.items():
+        if not isinstance(v, dict) or v.get('error'):
+            continue
+        if v.get('filgoal_match_id'):
+            out[key] = str(v['filgoal_match_id'])
+    return out
+
+
+def attach_repo_ids(doc, root=None, pages=None):
     """Give the not_parsed rows the match id another file in the repo already carries.
 
     The id is evidence that this fixture is <id> on ysscores; it is not evidence that the page returns events. This
@@ -1037,10 +1064,12 @@ def attach_repo_ids(doc, root=None):
         if row.get('ys_match_id') and str(row['ys_match_id']) not in team_ids:
             continue
         want.append(row['match_key'])
-    counts = {'filled': 0, 'needs_review': 0, 'unresolved': 0}
+    counts = {'filled': 0, 'needs_review': 0, 'unresolved': 0, 'filgoal_filled': 0}
     if not want:
         return doc, counts
     ids, conflicts = repo_match_ids(want, root=root)
+    if pages is None:
+        pages = filgoal_page_ids()
     for row in doc.get('rows') or []:
         key = row.get('match_key')
         if key not in want:
@@ -1056,6 +1085,18 @@ def attach_repo_ids(doc, root=None):
             continue
         got = ids.get(key)
         if not got:
+            # a FilGoal page is a second way into the same fixture, and the page index already says which one it is:
+            # the row is no longer a fixture nothing was pointed at, so it stops counting as unresolved
+            fgid = (pages or {}).get(key)
+            if fgid and not row.get('filgoal_id'):
+                row['filgoal_id'] = fgid
+                row['filgoal_id_source'] = 'data/filgoal_match_pages.json'
+                row['filgoal_id_note'] = (
+                    '2026-12-10: id taken from the FilGoal page index, which records an attached page for this '
+                    'fixture; the page itself was not opened here, so whether it lists goals is unknown until the '
+                    'next fetch')
+                counts['filgoal_filled'] += 1
+                continue
             counts['unresolved'] += 1
             continue
         mid, src = got
@@ -2047,8 +2088,9 @@ def main():
     doc, idrep = attach_repo_ids(doc)
     if any(idrep.values()):
         print('repo ids: %d not_parsed row(s) given the match id another file in the repo already carries, '
+              '%d given a FilGoal page id from the page index, '
               '%d held for review (two ids disagree), %d left without any id for the resolver'
-              % (idrep['filled'], idrep['needs_review'], idrep['unresolved']))
+              % (idrep['filled'], idrep['filgoal_filled'], idrep['needs_review'], idrep['unresolved']))
     # 2026-12-08 (parent 09:12): the correction runs twice on purpose. Here, before the merge, so the rows being
     # merged and the list that survives are judged against the corrected score; and again at the end, because build()
     # rewrites final_score and would put the superseded value back. Neither pass overwrites

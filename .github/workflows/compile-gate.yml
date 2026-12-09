@@ -1,0 +1,123 @@
+name: compile-gate
+
+# Proves that a commit in the private source repository compiles and passes its
+# unit tests, on a runner that holds no key, produces no artifact and cannot
+# publish anything.
+#
+# Why a gate and not a build: this repository is public. A signing key on a
+# public repository's runner is key material sitting next to a build of
+# third-party Gradle plugins that has network access, and a public repository
+# also makes the build log readable by any GitHub account. The release APK is
+# signed off CI, by the box that holds the key. This lane answers one question -
+# does the source compile - and leaves everything else alone.
+#
+# What it needs: SOURCE_TOKEN, fine-grained, Contents: read, on
+# Abu3obida10/Real-TV only, nothing else.
+# What it produces: a pass or a fail, in the run's own log. No artifact, no
+# release, no update.json, no touch of any published branch.
+# What it exposes: the log is readable by any GitHub account and it names paths
+# inside the private repository. That is the price of running it here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit or branch in Abu3obida10/Real-TV to compile'
+        required: true
+        default: 'build-tree'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compile-gate
+  cancel-in-progress: true
+
+env:
+  SOURCE_REPO: 'Abu3obida10/Real-TV'
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Name the secret this job is missing, before it starts
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SOURCE_TOKEN:-}" ]; then
+            echo "::error::SOURCE_TOKEN is not set on this repository. It needs Contents: read on ${SOURCE_REPO} only, and nothing else."
+            exit 1
+          fi
+          echo "::add-mask::${SOURCE_TOKEN}"
+
+      - name: Read the source at the requested ref
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+          # An input never lands in a run block: it arrives as an environment
+          # value, so a crafted ref cannot become shell.
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          # The token is a git header, never part of a URL: a failed fetch prints
+          # the URL, and a URL carrying a token is a token in a log.
+          auth=$(printf 'x-access-token:%s' "$SOURCE_TOKEN" | base64 -w0)
+          git init -q src
+          git -C src remote add origin "https://github.com/${SOURCE_REPO}.git"
+          git -C src config http.extraheader "AUTHORIZATION: basic ${auth}"
+          git -C src fetch -q --depth 1 origin "$REF"
+          git -C src checkout -q --detach FETCH_HEAD
+          sha=$(git -C src rev-parse HEAD)
+          echo "SOURCE_SHA=$sha" >> "$GITHUB_ENV"
+          echo "compiling ${SOURCE_REPO}@${REF} -> $sha"
+          vc=$(sed -n "s/^[[:space:]]*versionCode[[:space:]]\+\([0-9]\+\).*/\1/p" src/launcher/build.gradle | sed -n '1p')
+          vn=$(sed -n 's/^[[:space:]]*versionName[[:space:]]\+"\([^"]*\)".*/\1/p' src/launcher/build.gradle | sed -n '1p')
+          echo "VERSION_CODE=$vc" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$vn" >> "$GITHUB_ENV"
+          echo "the source declares versionCode $vc / \"$vn\""
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # No wrapper is in the tree; AGP 8.6.1 needs Gradle 8.7 or newer.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: false
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-35
+            build-tools;35.0.0
+
+      # Compiling the release variant does not package it, so it never reaches
+      # the signing guard in launcher/build.gradle and needs no key.
+      - name: Compile the release variant
+        run: |
+          set -o pipefail
+          cd src
+          gradle :launcher:compileReleaseKotlin --no-daemon --console=plain 2>&1 | tail -200
+
+      - name: Run the launcher unit tests
+        run: |
+          set -o pipefail
+          cd src
+          gradle :launcher:testReleaseUnitTest --no-daemon --console=plain 2>&1 | tail -200
+
+      - name: Summary
+        if: always()
+        env:
+          REF_NAME: ${{ inputs.ref }}
+        run: |
+          {
+            echo "### compile gate"
+            echo "source: ${SOURCE_REPO}@${REF_NAME} ${SOURCE_SHA:-unknown}"
+            echo "source declares versionCode ${VERSION_CODE:-?} / \"${VERSION_NAME:-?}\""
+            echo "job: ${{ job.status }}"
+            echo
+            echo "No key, no artifact, no publish: the release APK is signed off CI."
+          } >> "$GITHUB_STEP_SUMMARY"

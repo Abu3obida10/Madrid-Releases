@@ -97,12 +97,16 @@ is the difference between a documented flake and a hidden one.
 
 ## A stamp that names a moment the field does not measure
 
-Recorded 2026-12-09. `data/fotmob_match_ids.json` carried `generated_at: 2026-12-07T23:31:47Z` on every served copy
-while the match-details builder rewrote the file's `ids` on every cycle. Measured at 2026-12-09T13:53:42Z: 801 ids,
+Recorded 2026-12-09. `data/fotmob_match_ids.json` carried `generated_at: 2026-12-07T23:31:47Z` on the copy in the
+tree while the match-details builder rewrote the file's `ids` on every cycle. Measured at 2026-12-09T13:53:42Z: 801 ids,
 2 of them filled by that cycle, and a stamp two days old. The field was written once, by the resolver; the writer that
 replaced the contents never touched it. Six readers take that field as the file's age - the details index's
 `source_stamps` and its `checked_at_utc`, `build_match_h2h.py`, `build_match_stats.py`, `rekey_ys_lineups.py` and
 `resolve_fotmob_team_ids.py` - so all six reported a two day old file that was forty seconds old.
+
+The file is a build intermediate and is not served: `/v1/file/fotmob_match_ids.json` and `/fotmob_match_ids.json` both
+answer 404. What reaches the app is `match_stats.json`, and 68 of its 443 rows carry a `fotmob_match_id` equal to one
+of the `ys:` ids in their own match key.
 
 Fixed at the writer: `id_map_written()` sets `generated_at` on every write and `resolved_by_build` keeps the per-write
 detail.

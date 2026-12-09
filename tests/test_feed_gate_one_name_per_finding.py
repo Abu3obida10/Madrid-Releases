@@ -55,8 +55,10 @@ class ScoreProvenanceIsTwoFindings(unittest.TestCase):
 
     def test_a_row_that_names_one_site_and_points_at_another_is_wrong(self):
         res = empty_res()
+        # reread_at so the only finding here is the url conflict: a row with a page and no read is its own finding
+        # (verified_without_page, owner 2026-12-09 17:33) and this test is about the name.
         row = {'score': {'source': 'filgoal', 'verified_url': 'https://www.ysscores.com/x',
-                         'verified_source': 'filgoal'}}
+                         'verified_source': 'filgoal', 'reread_at': '2026-12-09T15:20:00Z'}}
         V.check_score_provenance(res, [('k', row)], {})
         self.assertEqual(checks_of(res), {'score_verified_url_conflict': 1})
 

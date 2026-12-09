@@ -36,9 +36,27 @@ class VerifiedWithoutPage(unittest.TestCase):
         errs = run([("k1", {"score": {"source": "filgoal", "verified": True}})])
         self.assertEqual(errs[0]["count"], 1)
 
-    def test_a_source_with_its_page_passes(self):
+    def test_a_source_with_its_page_and_a_read_passes(self):
+        errs = run([("k1", {"score": {"source": "filgoal", "verified_source": "365scores",
+                                      "verified_url": "https://www.365scores.com/match/1",
+                                      "reread_at": "2026-12-09T15:20:00Z"}})])
+        self.assertEqual(errs, [])
+
+    def test_a_source_with_its_page_and_no_read_is_refused(self):
+        """Owner 2026-12-09 (parent, 17:33): a url that agrees with another url is a comparison, not a read.
+
+        This is the row that passed the old test and was the hole: a builder comparing two urls writes verified_url
+        and verified_source together, so the check that existed to catch it was satisfied by the comparison itself.
+        """
         errs = run([("k1", {"score": {"source": "filgoal", "verified_source": "365scores",
                                       "verified_url": "https://www.365scores.com/match/1"}})])
+        self.assertEqual(len(errs), 1)
+        self.assertEqual(errs[0]["count"], 1)
+
+    def test_a_read_on_a_source_entry_counts(self):
+        errs = run([("k1", {"score": {"source": "filgoal", "verified_source": "365scores",
+                                      "verified_url": "https://www.365scores.com/match/1"},
+                           "sources": [{"site": "365scores", "reread_at": "2026-12-09T15:20:00Z"}]})])
         self.assertEqual(errs, [])
 
     def test_the_string_false_is_not_a_claim(self):

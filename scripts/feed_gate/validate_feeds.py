@@ -412,10 +412,17 @@ def kickoff_has_passed(row):
 
 
 def parse_iso(value):
-    """An ISO-8601 timestamp, or None. Accepts Z, offsets and a bare date."""
+    """An ISO-8601 timestamp, or None. Accepts Z, offsets and a bare date.
+
+    Owner 2026-12-09 (parent, 17:33): a stamp may carry the digest of what it describes, written as
+    `2026-12-09T15:27:07Z#9dec23bc`. That shape is a valid stamp with a tag on the end, and this parser read the
+    whole string, failed, and returned None - so `match_channels.json` reported `stamp_unread` for seven runs while
+    its stamp sat there readable. An unreadable stamp is worse than a frozen one: a frozen stamp is a number, this
+    was silence. The part before the `#` is the time; the tag is kept by whoever reads `stamps`, not here.
+    """
     if not isinstance(value, str) or not value.strip():
         return None
-    s = value.strip()
+    s = value.strip().split("#", 1)[0].strip()
     if s.endswith("Z"):
         s = s[:-1] + "+00:00"
     try:
@@ -681,6 +688,7 @@ REPORTING_CHECKS = frozenset({
     # Owner 2026-12-09 (parent, 17:04): the empty-stats counter split by why the row is empty. They report; none of
     # them blocks, and a state the builder invents tomorrow is counted in the total only.
     "empty_stats_not_read", "empty_stats_unplayed", "stats_waiting_fotmob",
+    "stats_field_conflict_rows", "stats_state_conflict_rows",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
@@ -1680,6 +1688,18 @@ def check_match_stats(res, rows, ctx):
             if isinstance(s, dict):
                 entries.append((_k, s.get("key"), s.get("status")))
     conflicts = [(k, key) for k, key, st_ in entries if st_ == "conflict"]
+    # Owner 2026-12-09 (parent, 17:33): "stats_conflict_up = ١ وده كدب. اسمه بيقول تعارض واللي بيقيسه تعارض حقل ضد
+    # حقل جوه الصف، والـ٦٠ صف اللي عليهم state: conflict محدش بيعدّهم." Two counters, each named for what it counts:
+    # a row that carries at least one disagreeing stat field, and a row the builder itself marked `state: conflict`.
+    # Measured on the served match_stats.json at 15:33Z: 4777 stat entries, 60 of them `status: conflict`, spread
+    # over 40 rows, and 0 rows with `state: conflict`.
+    field_rows = sorted({k for k, _key in conflicts})
+    state_rows = sorted(str(k) for k, r in rows if str(r.get("state") or "") == "conflict")
+    add_metric(res, "stats_field_conflict_rows", len(field_rows), len(rows),
+               "row carries at least one stat field whose two sources disagree: the FotMob value is published with "
+               "both values kept in sources[]", field_rows)
+    add_metric(res, "stats_state_conflict_rows", len(state_rows), len(rows),
+               "row the builder itself marked state: conflict, which nothing in the repo reads", state_rows)
     if len(conflicts) > STATS_CONFLICT_CEILING:
         add_error(res, "stats_conflict_up", len(conflicts) - STATS_CONFLICT_CEILING,
                   "stat fields whose sources disagree rose above the recorded ceiling of %d (%d now): a new "
@@ -1690,10 +1710,9 @@ def check_match_stats(res, rows, ctx):
                   "the recorded ceiling for disagreeing stat fields is %d and the file carries %d: lower "
                   "STATS_CONFLICT_CEILING in this commit, or the ceiling stops measuring anything"
                   % (STATS_CONFLICT_CEILING, len(conflicts)))
-    else:
-        add_metric(res, "stats_conflict_fields", len(conflicts), len(entries),
-                   "stat fields whose two sources disagree: the FotMob value is published with disagreement true "
-                   "and both values kept in sources[]; unchanged against the recorded ceiling", conflicts)
+    add_metric(res, "stats_conflict_fields", len(conflicts), len(entries),
+               "stat fields whose two sources disagree: the FotMob value is published with disagreement true and "
+               "both values kept in sources[]", conflicts)
 
 
 def check_score_read(res, rows, ctx):
@@ -2857,18 +2876,44 @@ def check_score_provenance(res, rows, ctx):
     # claim is the whole value of the field, and without the url the next reader cannot tell it from a row somebody
     # marked by hand. The centre writes score.verified_source (76 rows at 14:42:27Z) and score.verified_url (181), and
     # a truthy score.verified - a claim shape a builder could write later - counts the same way.
-    no_page = []
+    # Owner 2026-12-09 (parent, 17:33): "verified مستحقة بس لو فيه reread_at حقيقي. وجود verified_url مش دليل على
+    # حاجة - ده اللي بيسيب باني بيقارن URLين يعدّي." The old test was `verified` without `verified_url`, and a
+    # builder that compared two urls writes both, so it passed the check that exists to catch exactly that. The
+    # evidence of a read is a read: `reread_at` on the row, on its score block, or on any entry of its sources[].
+    # Measured on the served match_center.json at 15:33Z: 181 rows carry verified_url, 76 carry verified_source, and
+    # no file in the served tree carries reread_at at all - so this reads every claim, which is the finding.
+    def _read_marker(row, sc):
+        for holder in (sc, row):
+            if str(holder.get("reread_at") or "").strip():
+                return holder.get("reread_at")
+        srcs = row.get("sources")
+        if isinstance(srcs, dict):
+            srcs = list(srcs.values())
+        for src in srcs or []:
+            if isinstance(src, dict) and str(src.get("reread_at") or "").strip():
+                return src.get("reread_at")
+        return None
+
+    no_read = []
+    url_only = []
     for key, m in rows:
         sc = m.get("score") or {}
         v = sc.get("verified")
         claims = (v is True
                   or (isinstance(v, str) and v.strip().lower() not in ("", "false", "no", "0"))
-                  or bool(str(sc.get("verified_source") or "").strip()))
-        if claims and not str(sc.get("verified_url") or "").strip():
-            no_page.append(key)
-    add_error(res, "verified_without_page", len(no_page),
-              "a row says its value was verified and names no page it was verified against: 'verified' with nothing "
-              "read behind it is not a verification", no_page)
+                  or bool(str(sc.get("verified_source") or "").strip())
+                  or bool(str(sc.get("verified_url") or "").strip()))
+        if not claims:
+            continue
+        if _read_marker(m, sc):
+            continue
+        no_read.append(key)
+        if str(sc.get("verified_url") or "").strip():
+            url_only.append(key)
+    add_error(res, "verified_without_page", len(no_read),
+              "a row claims a verification and carries no reread_at anywhere on it or its sources[]: a url that "
+              "agrees with another url is a comparison, not a read, and 'verified' with nothing read behind it is "
+              "not a verification (%d of these carry a verified_url and no read)" % len(url_only), no_read)
 
 
 def check_clock_zone(res, rows, ctx):

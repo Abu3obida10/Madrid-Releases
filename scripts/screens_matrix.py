@@ -168,6 +168,20 @@ def fatal_lines(log):
     return lines, detail
 
 
+# The lines that decide whether a screen is healthy. A full logcat is 700 KB and
+# nobody reads it; these twenty lines are the ones that can be checked.
+SIGNAL_RE = re.compile(r"ArdaDesign|FATAL|AndroidRuntime|E/")
+SIGNALS = {}
+
+
+def keep_signals(slug, log):
+    lines = [l for l in log.splitlines() if SIGNAL_RE.search(l)]
+    SIGNALS[slug] = lines
+    with open(os.path.join(OUT, slug + ".signals.txt"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    return lines
+
+
 def open_drawer():
     tap(*MENU_XY)
     time.sleep(1.6)
@@ -269,6 +283,7 @@ def run_screen(screen):
     log = adb("logcat", "-d")
     with open(os.path.join(OUT, slug + ".logcat.txt"), "w") as f:
         f.write(log)
+    keep_signals(slug, log)
     lines, detail = fatal_lines(log)
     record["fatal"] = len(lines)
     record["detail"] = detail
@@ -301,6 +316,7 @@ def home_shot():
     log = adb("logcat", "-d")
     with open(os.path.join(OUT, "01-home.logcat.txt"), "w") as f:
         f.write(log)
+    keep_signals("01-home", log)
     lines, detail = fatal_lines(log)
     w, h = png_size(data) if data else (0, 0)
     return {"slug": "01-home", "title": "الهوم", "how": "opened by the launcher itself",
@@ -342,6 +358,10 @@ def main():
     lines.append("")
     lines.append("APK: `%s` (lib/ dropped, re-signed with a throwaway key: same dex, resources and assets)."
                  % os.environ.get("source_apk", "unknown"))
+    lines.append("")
+    lines.append("The lines that decide whether a screen is healthy are in `signals.txt`"
+                 " (`ArdaDesign`, `FATAL`, `AndroidRuntime`, `E/`), one block per screen."
+                 " The full logcat of each screen sits next to its picture.")
     lines.append("Package: `%s`  activity: `%s`" % (PACKAGE, ACTIVITY))
     lines.append("Run: %s" % os.environ.get("GITHUB_RUN_ID", "local"))
     lines.append("")
@@ -374,6 +394,19 @@ def main():
         lines.append("")
     with open(os.path.join(OUT, "MATRIX.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
+
+    with open(os.path.join(OUT, "signals.txt"), "w") as f:
+        f.write("# the lines that decide whether a screen is healthy, per screen\n")
+        f.write("# emulator 1920x1080, not the owner's television\n\n")
+        for r in records:
+            f.write("=== %s (%s) fatal=%s dims=%s\n" % (r["slug"], r["title"], r["fatal"], r["dims"]))
+            kept = SIGNALS.get(r["slug"]) or ["(no ArdaDesign / FATAL / AndroidRuntime / E/ line on this screen)"]
+            for line in kept[:200]:
+                f.write(line + "\n")
+            if len(kept) > 200:
+                f.write("... %d more lines in %s.signals.txt\n" % (len(kept) - 200, r["slug"]))
+            f.write("\n")
+
     print("\n".join(lines))
     return 1 if crashed else 0
 

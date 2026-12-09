@@ -29,6 +29,14 @@ OUT = 'data/filgoal_match_pages.json'
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 DELAY = 0.5
 
+# Owner 2026-12-09 (parent 13:55): the re-check window. A fixture inside it is read again instead of being
+# judged by a verdict written when it was further out. RECHECK_MAX_AGE_HOURS keeps a page that already read
+# well from being re-read on every half-hourly run: 369 of the centre's 1064 rows sit inside the week, and
+# reading all of them every run is about 17k page reads a day.
+RECHECK_HOURS = 168
+RECHECK_MAX_AGE_HOURS = 6
+RECHECK_LIMIT = 400
+
 
 def get(url, cache_key, refresh=False):
     os.makedirs(CACHE, exist_ok=True)
@@ -92,6 +100,66 @@ def name_in_text(name, text):
 
 def cairo(dt_utc):
     return dt_utc + datetime.timedelta(hours=2)
+
+
+def kickoff_dt(row):
+    """The row's kickoff as a UTC datetime, or None. A row with no time is never re-checked by age."""
+    k = str((row or {}).get('kickoff_utc') or '')[:19]
+    if len(k) < 19:
+        return None
+    try:
+        return datetime.datetime.strptime(k, '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return None
+
+
+def recheck_due(row, entry, now):
+    """Inside the week before kickoff, and the entry is old enough to be read again.
+
+    An error is always worth another look: that is the verdict this window exists for (measured on
+    2026-12-09, two Ligue 1 fixtures verify under this file's own rule today and their rows still say
+    `no_candidate_page_verified` from a run when the page was not there yet). A page that already read well
+    is re-read once its own `read_at_utc` is RECHECK_MAX_AGE_HOURS old, so the referee and the venue that
+    only appear in the last days still arrive. A fixture with no entry at all is a job already, and a kickoff
+    in the past is out of the window: that page has stopped changing.
+    """
+    if not entry:
+        return False
+    ko = kickoff_dt(row)
+    if ko is None:
+        return False
+    hours_out = (ko - now).total_seconds() / 3600.0
+    if hours_out < 0 or hours_out > RECHECK_HOURS:
+        return False
+    if entry.get('error'):
+        # an error is worth another look, but not on every half-hourly run: the stamp the attempt writes is what
+        # keeps a page that is not there from being asked for 48 times a day (133 error rows sit inside the week).
+        tried = str(entry.get('tried_at') or '')[:19]
+        if len(tried) < 19:
+            return True
+        try:
+            return (now - datetime.datetime.strptime(tried, '%Y-%m-%dT%H:%M:%S')).total_seconds() / 3600.0 \
+                >= RECHECK_MAX_AGE_HOURS
+        except ValueError:
+            return True
+    read = str(entry.get('read_at_utc') or '')[:19]
+    if len(read) < 19:
+        return True
+    try:
+        age = (now - datetime.datetime.strptime(read, '%Y-%m-%dT%H:%M:%S')).total_seconds() / 3600.0
+    except ValueError:
+        return True
+    return age >= RECHECK_MAX_AGE_HOURS
+
+
+def day_in_window(day, now=None):
+    """A day page for a date inside the re-check window is fetched fresh, never taken from the cache."""
+    try:
+        d = datetime.date.fromisoformat(str(day))
+    except ValueError:
+        return False
+    today = (now or datetime.datetime.utcnow()).date()
+    return today <= d <= today + datetime.timedelta(days=RECHECK_HOURS // 24)
 
 
 def list_day(day, refresh=False):
@@ -292,6 +360,22 @@ def main():
         prev = json.load(open(os.path.join(ROOT, OUT), encoding='utf-8')).get('matches') or {}
     out['matches'].update(prev)
 
+    # Owner 2026-12-09 (parent 13:55): a fixture that is a week from kickoff is not judged by a read from nine
+    # days out. Measured on the 151 rows the details index calls unread: two of them (رين x موناكو and
+    # ليون x مارسيليا, Ligue 1, 13 December) verify under this file's own rule today, and their rows still say
+    # `no_candidate_page_verified` because an entry is never re-tested. The rule here is the week, not every
+    # run: 369 of the centre's 1064 rows sit inside seven days, and re-reading all of them every half hour is
+    # about 17k page reads a day, so a good page is re-read once its read is six hours old.
+    _now = datetime.datetime.utcnow()
+    _row_by_key = {r.get('match_key'): r for r in rows}
+    due = [mk for mk, r in _row_by_key.items() if recheck_due(r, out['matches'].get(mk), _now)]
+    due.sort(key=lambda mk: kickoff_dt(_row_by_key[mk]) or _now)
+    rechecked = due[:RECHECK_LIMIT]
+    recheck_deferred = max(0, len(due) - len(rechecked))
+    recheck_set = set(rechecked)
+    for mk in rechecked:
+        out['matches'].pop(mk, None)
+
     fetched = 0
     unmatched = 0
     # a day page lists that day and the two after it, and its visible links carry the slug names.
@@ -299,14 +383,17 @@ def main():
     # the kickoff within 20 minutes), so a wrong page can never land on a fixture.
     all_slugs = {}
     for day in sorted(by_day):
-        _ids, slugs = list_day(day, refresh)
+        # a day page inside the re-check window is re-fetched too: a cached list is how a fixture that was not
+        # published when we first looked stays invisible, and the same cache is why this stage finished in
+        # three seconds on 2026-12-09T11:18Z without reading a live page.
+        _ids, slugs = list_day(day, refresh or day_in_window(day))
         all_slugs.update(slugs)
 
-    def verify(fid, home_ar, away_ar, kickoff):
+    def verify(fid, home_ar, away_ar, kickoff, fresh=False):
         """Both team names on the page AND the page's own kickoff within 20 minutes of ours. The
         time check is what stops a page for another meeting of the same two clubs being attached."""
-        facts = page_facts(fid, refresh)
-        body = get('https://www.filgoal.com/matches/%s' % fid, 'm_%s.html' % fid, refresh)
+        facts = page_facts(fid, refresh or fresh)
+        body = get('https://www.filgoal.com/matches/%s' % fid, 'm_%s.html' % fid, refresh or fresh)
         text = norm(re.sub(r'<[^>]+>', ' ', body))
         if not name_in_text(home_ar, text) or not name_in_text(away_ar, text):
             return None
@@ -353,17 +440,18 @@ def main():
                 ordered.append(fid)
         if not ordered:
             continue
-        jobs.append((mk, ordered[:8], r.get('home_ar'), r.get('away_ar'), dt.isoformat()))
+        jobs.append((mk, ordered[:8], r.get('home_ar'), r.get('away_ar'), dt.isoformat(),
+                     mk in recheck_set))
         if limit and len(jobs) >= limit:
             break
 
     from concurrent.futures import ThreadPoolExecutor
 
     def one(job):
-        mk, cands, home_ar, away_ar, kickoff = job
+        mk, cands, home_ar, away_ar, kickoff, fresh = job
         for fid in cands:
             try:
-                facts = verify(fid, home_ar, away_ar, kickoff)
+                facts = verify(fid, home_ar, away_ar, kickoff, fresh)
             except Exception:  # noqa: BLE001
                 continue
             if facts:
@@ -371,7 +459,8 @@ def main():
                 facts['matched_on'] = {'kickoff_cairo': kickoff,
                                        'slug': all_slugs.get(fid, '')}
                 return mk, facts
-        return mk, {'error': 'no_candidate_page_verified', 'tried': cands}
+        return mk, {'error': 'no_candidate_page_verified', 'tried': cands,
+                   'tried_at': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')}
 
     with ThreadPoolExecutor(max_workers=6) as ex:
         for mk, facts in ex.map(one, jobs):
@@ -390,6 +479,8 @@ def main():
         'with_round': sum(1 for v in have if v.get('competition_round_ar')),
         'with_both_coaches': sum(1 for v in have if len(v.get('coaches') or []) == 2),
         'unmatched_fixtures': unmatched,
+        'rechecked': len(rechecked),
+        'recheck_deferred': recheck_deferred,
     }
     os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
     with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:

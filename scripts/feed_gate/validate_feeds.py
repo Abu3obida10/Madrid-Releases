@@ -1739,6 +1739,44 @@ def check_player_names(res, rows, ctx):
                   "counts.resolved=%s but names holds %d entries" % (stated, len(rows)), [])
 
 
+# Owner 2026-12-09 (parent): the news tests that read the published file are gone, because a test that changes
+# when the builder publishes is red or green by the clock. What they were asking is a guard's question, so it is
+# here, with its number: the block the app reads must carry the health of its own sources, and its counters must
+# agree with its own lists. Measured 2026-12-09T07:30Z on main 207f8875e: 0 disagreements.
+NEWS_HEALTH_DISAGREEMENTS = 0
+NEWS_HEALTH_MEASURED = "2026-12-09T07:30Z"
+
+
+def check_news_health_block(res, rows, ctx):
+    """The served news file carries its own source health, and that block does not contradict itself.
+
+    The app reads news.json and nothing else - a status file under health/ is unreachable to it - so a feed that
+    failed has to be named inside this file. A block whose `degraded_counts` disagree with its own `feeds`
+    counters is read as health it does not have, which is the defect this file exists to catch.
+    """
+    doc = ctx.get("doc")
+    if not isinstance(doc, dict):
+        add_error(res, "news_health_block_unreadable", 1,
+                  "the news document could not be read, so its source_health block was not checked", [])
+        return
+    h = doc.get("source_health")
+    if not isinstance(h, dict):
+        add_error(res, "news_health_block_missing", 1,
+                  "the served news file carries no source_health block: a feed that failed is invisible to the app",
+                  [])
+        return
+    feeds = h.get("feeds") or {}
+    bad = ["the block carries no %r" % f for f in ("ok", "failed", "degraded") if f not in h]
+    for key, value in (h.get("degraded_counts") or {}).items():
+        if value != feeds.get(key, 0):
+            bad.append("degraded_counts.%s=%r but feeds.%s=%r" % (key, value, key, feeds.get(key)))
+    if len(bad) > NEWS_HEALTH_DISAGREEMENTS:
+        add_error(res, "news_health_block_disagrees", len(bad),
+                  "%d disagreement(s) between the news block and its own counters (recorded %d on %s): the block "
+                  "is read as health it does not have" % (len(bad), NEWS_HEALTH_DISAGREEMENTS, NEWS_HEALTH_MEASURED),
+                  bad[:5])
+
+
 def check_news(res, rows, ctx):
     trunc = [(k, str(r.get("title_ar") or "")[-50:]) for k, r in rows
              if str(r.get("title_ar") or "").rstrip().endswith(TRAILING_ELLIPSIS)]
@@ -2618,7 +2656,7 @@ CUSTOM = {
     "match_satellite_verified.json": [check_frequencies],
     "channels_frequencies.json": [check_channel_frequencies],
     "player_names_ar.json": [check_player_names],
-    "news.json": [check_news, check_news_window],
+    "news.json": [check_news, check_news_window, check_news_health_block],
     "expected_lineups.json": [check_lineups],
     "match_details/index.json": [check_match_details, check_dropped_fields],
     "competition_standings.json": [check_standings],

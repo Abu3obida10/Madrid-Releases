@@ -396,7 +396,37 @@ def walk(site: Site, candidates: Iterable[Candidate], existing: list[dict]) -> t
     return rows_out, appended, refused
 
 
-def candidates_from_kickoff_map(payload: dict) -> list[Candidate]:
+def read_served(base: str, name: str, opener=None, now: str | None = None) -> dict:
+    """Fetch one served file and keep the page and the moment of the read with it.
+
+    Owner 2026-12-09 03:12 (parent): the record of a read has to name the page and when it was read, and the row and
+    the file's `sources` block have to carry the same two values - a row claiming a read the block does not is the
+    same family as a field that lies. So the read is taken once here and both writers are handed this one object.
+
+    The url recorded is the page without the cache-buster the request adds: `?t=` is how this script asks for a fresh
+    copy, not part of the address anyone can read later.
+    """
+    url = '%s/%s' % (base.rstrip('/'), name)
+    req = urllib.request.Request('%s?t=%d' % (url, int(time.time() * 1000)),
+                                 headers={'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache'})
+    body = (opener or urllib.request.urlopen)(req, timeout=60).read().decode('utf8')
+    return {'payload': json.loads(body), 'url': url,
+            'read_at_utc': now or time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+
+
+def sources_block(existing: dict | None, *reads: dict) -> dict:
+    """The file's own record of what it read, written from the same reads the rows name."""
+    out = dict(existing or {})
+    for r in reads:
+        name = r['url'].rsplit('/', 1)[-1].split('?')[0]
+        tag = name[:-5] if name.endswith('.json') else name
+        entry = dict(out.get(tag) or {})
+        entry.update({'url': r['url'], 'fetched_at': r['read_at_utc'], 'tag': tag})
+        out[tag] = entry
+    return out
+
+
+def candidates_from_kickoff_map(payload: dict, url: str | None = None, read_at_utc: str | None = None) -> list[Candidate]:
     """Turn the served kickoff_map into candidates.
 
     The map states its own confidence per row: kickoff_state is corroborated, single_source or not_claimable. A
@@ -417,12 +447,23 @@ def candidates_from_kickoff_map(payload: dict) -> list[Candidate]:
             continue
         state = r.get('kickoff_state') or 'not_claimable'
         claimable = state in ('corroborated', 'single_source') and bool(r.get('kickoff_utc'))
+        # `kind` is the centre's own word for how strong the read is: the map is built from the day listings
+        # (pipeline/cycle_all.py, MAP_WINDOW_*), so a time it carries is a listing read, not a page read. Without a
+        # kind the record is not carried at all - `carry_fixture_source` refuses one it cannot name.
+        src = dict(feed='kickoff_map', kind='listing_read',
+                   map_generated_at=payload.get('generated_at'), map_kickoff_state=state)
+        # the page this row's time was read off, and when: `build_match_center.carry_fixture_source` carries a record
+        # only when both are there, and until this change neither was, so every row from this feed published
+        # `unrecorded` while the file's own `sources` block named the read.
+        if url:
+            src['url'] = url
+        if read_at_utc:
+            src['read_at_utc'] = read_at_utc
         out.append(Candidate(date=date, home_ar=home, away_ar=away,
                              competition_ar=r.get('comp') or r.get('competition_ar') or '',
                              kickoff_utc=r.get('kickoff_utc') if claimable else None,
                              kickoff_state=state if claimable else 'time_unread',
-                             source=dict(feed='kickoff_map', map_generated_at=payload.get('generated_at'),
-                                         map_kickoff_state=state)))
+                             source=src))
     return out
 
 
@@ -434,13 +475,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument('--dry-run', action='store_true', help='walk and report, write nothing')
     args = ap.parse_args(argv)
 
-    def served(name: str) -> dict:
-        url = '%s/%s?t=%d' % (args.served.rstrip('/'), name, int(time.time() * 1000))
-        req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT, 'Cache-Control': 'no-cache'})
-        return json.loads(urllib.request.urlopen(req, timeout=60).read().decode('utf8'))
-
-    kickoff_map = served('kickoff_map.json')
-    centre = served('match_center.json')
+    kickoff_map = read_served(args.served, 'kickoff_map.json')
+    centre = read_served(args.served, 'match_center.json')
     try:
         layer = json.load(open(args.layer, encoding='utf8'))
     except FileNotFoundError:
@@ -448,15 +484,17 @@ def main(argv: Optional[list[str]] = None) -> int:
     existing = layer.get('rows') or []
 
     site = Site(pause=args.pause)
-    rows_out, appended, refused = walk(site, candidates_from_kickoff_map(kickoff_map), existing)
+    rows_out, appended, refused = walk(site, candidates_from_kickoff_map(
+        kickoff_map['payload'], kickoff_map['url'], kickoff_map['read_at_utc']), existing)
 
-    print(json.dumps(dict(centre_rows=len(centre.get('matches') or []), layer_rows_before=len(existing),
+    print(json.dumps(dict(centre_rows=len(centre['payload'].get('matches') or []), layer_rows_before=len(existing),
                           appended=len(appended), refused=len(refused), site_reads=site.reads), ensure_ascii=False))
     for r in refused:
         print('refused: %s %s v %s (%s): %s' % (r['date'], r['home'], r['away'], r['competition'], r['reason']), file=sys.stderr)
     if args.dry_run:
         return 0
     layer['rows'] = rows_out
+    layer['sources'] = sources_block(layer.get('sources'), kickoff_map, centre)
     layer['generated_at'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     layer.setdefault('counts', {})
     layer['counts']['appended_last_run'] = len(appended)

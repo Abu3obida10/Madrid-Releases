@@ -198,5 +198,86 @@ class TheCycleRunsIt(unittest.TestCase):
         self.assertLess(walk, rebuild, 'the walk has to append to the layer before the rebuild reads it')
         self.assertIn('--layer fixture_layer.json', lines[walk])
 
+class TestReadRecord(unittest.TestCase):
+    """A row's time has to name the page it was read from and when, and the file block has to agree with it.
+
+    Owner 2026-12-09 03:12 (parent): `fixture_layer.json` carried the url and the fetch time in its `sources` block
+    only, so every row from the kickoff map reached the centre with a source that named a feed and nothing else.
+    `build_match_center.carry_fixture_source` carries a record only when both are there, so 76 rows published
+    `unrecorded` while the file named the read. The fix is one read handed to both writers.
+    """
+
+    payload = dict(generated_at='2026-12-07T08:18:25Z', matches=[
+        dict(date_cairo='2026-12-08', home='أ', away='ب', comp='دوري',
+             kickoff_utc='2026-12-08T20:00:00Z', kickoff_state='corroborated')])
+
+    def test_a_kickoff_map_row_names_its_page_and_read_time(self):
+        c = fw.candidates_from_kickoff_map(self.payload, 'https://x/kickoff_map.json',
+                                           '2026-12-09T01:20:00Z')[0]
+        self.assertEqual(c.source['url'], 'https://x/kickoff_map.json')
+        self.assertEqual(c.source['read_at_utc'], '2026-12-09T01:20:00Z')
+        self.assertEqual(c.source['feed'], 'kickoff_map')
+
+    def test_a_row_with_no_read_behind_it_claims_none(self):
+        c = fw.candidates_from_kickoff_map(self.payload)[0]
+        self.assertNotIn('url', c.source)
+        self.assertNotIn('read_at_utc', c.source)
+
+    def test_the_block_keeps_what_it_already_knew(self):
+        block = fw.sources_block({'kickoff_map': {'sha256': 'abc', 'tag': 'kickoff_map'}},
+                                 {'url': 'https://x/kickoff_map.json', 'read_at_utc': '2026-12-09T01:20:00Z',
+                                  'payload': {}})
+        self.assertEqual(block['kickoff_map']['sha256'], 'abc')
+        self.assertEqual(block['kickoff_map']['fetched_at'], '2026-12-09T01:20:00Z')
+        self.assertEqual(block['kickoff_map']['url'], 'https://x/kickoff_map.json')
+
+    def test_main_writes_the_row_and_the_block_from_one_read(self):
+        """The wiring test: the row's record and the file's block come out of the same read, not two."""
+        import json
+        import os
+        import tempfile
+        reads = {'kickoff_map.json': {'payload': self.payload, 'url': 'https://x/kickoff_map.json',
+                                      'read_at_utc': '2026-12-09T01:20:00Z'},
+                 'match_center.json': {'payload': {'matches': []}, 'url': 'https://x/match_center.json',
+                                       'read_at_utc': '2026-12-09T01:20:01Z'}}
+        seen = {}
+        old = (fw.read_served, fw.walk, fw.Site)
+        fw.read_served = lambda base, name, **kw: reads[name]
+        class FakeSite:
+            reads = 0
+        fw.Site = lambda **kw: FakeSite()
+        def fake_walk(site, cands, existing):
+            seen['cands'] = list(cands)
+            return [], [], []
+        fw.walk = fake_walk
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'fixture_layer.json')
+            try:
+                fw.main(['--served', 'https://x', '--layer', path])
+            finally:
+                fw.read_served, fw.walk, fw.Site = old
+            with open(path, encoding='utf-8') as f:
+                layer = json.load(f)
+        block = layer['sources']['kickoff_map']
+        cand = seen['cands'][0]
+        self.assertEqual(cand.source['url'], block['url'])
+        self.assertEqual(cand.source['read_at_utc'], block['fetched_at'])
+        self.assertEqual(layer['sources']['match_center']['url'], 'https://x/match_center.json')
+
+    def test_the_centre_carries_the_record_and_names_the_read(self):
+        """End to end through the two functions that decide it: carried, and the kind is the listing read."""
+        import build_match_center as bmc
+        import kickoff_policy as kp
+        c = fw.candidates_from_kickoff_map(self.payload, 'https://x/kickoff_map.json',
+                                           '2026-12-09T01:20:00Z')[0]
+        rec = {'match_key': 'k', 'kickoff_utc': c.kickoff_utc}
+        carried = bmc.carry_fixture_source(rec, {'fixture_layer_source': c.source,
+                                                 'kickoff_utc': c.kickoff_utc})
+        self.assertEqual(carried, 'carried', 'a record with a page and a read time must be carried')
+        self.assertEqual(kp.record_source(rec), 'listing_read')
+        self.assertEqual(rec['kickoff_source'], 'https://x/kickoff_map.json')
+        self.assertEqual(rec['kickoff_source_read_at'], '2026-12-09T01:20:00Z')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

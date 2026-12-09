@@ -64,7 +64,7 @@ const guard = (ourName, team) => {
   return {ok: false, why: 'the source calls it ' + tr, ar: tr};
 };
 
-const teamCache = {}, tourCache = {};
+const teamCache = {}, tourCache = {}, compRefused = {};
 
 async function teamInfo(name) {
   if (name in teamCache) return teamCache[name];
@@ -83,9 +83,16 @@ async function teamInfo(name) {
 async function pools(comp) {
   if (comp in tourCache) return tourCache[comp];
   const t = await get('/api/v1/search/all?q=' + encodeURIComponent(comp)); await sleep(180);
-  const tours = ((t.j || {}).results || []).filter(x => x.type === 'uniqueTournament').map(x => x.entity).slice(0, 3);
+  // The same guard as the clubs, on the competition's own Arabic. «الدوري السوداني الممتاز» comes back as
+  // «الدوري اليوناني الممتاز ستويكسي مان» (185) and «الدوري الروماني الممتاز» (152). A shared word is not enough
+  // there either - «الدوري» and «ممتاز» sit in every league's name - so containment decides, and a tournament
+  // that shares no name with ours is refused instead of poisoning every fixture in that competition at once.
+  const allTours = ((t.j || {}).results || []).filter(x => x.type === 'uniqueTournament').map(x => x.entity);
+  const tours = [], refusedComps = [];
+  for (const tr of allTours) { const g = guard(comp, tr); (g.ok ? tours : refusedComps).push(g.ok ? tr : {id: tr.id, name: tr.name, ar: g.ar}); }
+  compRefused[comp] = refusedComps;
   const out = [];
-  for (const tr of tours) {
+  for (const tr of tours.slice(0, 3)) {
     const s = await get('/api/v1/unique-tournament/' + tr.id + '/seasons'); await sleep(140);
     const seasons = ((s.j || {}).seasons || []);
     if (!seasons.length) continue;
@@ -123,6 +130,7 @@ for (const c of C) {
   else if (timeHits.length === 1) { row.how = 'time-only-refused'; row.time_only_ev = timeHits[0].id; }
   else { row.how = (H.refused.length || A.refused.length) ? 'name-went-to-another-club' : 'searched-and-absent'; }
   row.refused_h = H.refused; row.refused_a = A.refused; row.searched = {h: H.searched, a: A.searched};
+  row.refused_comps = compRefused[c.comp] || [];
   if (pick) {
     row.ev = pick.id; row.evname = pick.home + ' - ' + pick.away;
     row.evhome = {id: pick.hid, name: pick.home}; row.evaway = {id: pick.aid, name: pick.away};

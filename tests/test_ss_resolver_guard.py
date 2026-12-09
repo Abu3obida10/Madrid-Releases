@@ -17,48 +17,74 @@ PREP = os.path.join(HERE, '..', 'scripts', 'lineups_lane', 'ss_prep.py')
 
 HARNESS = r"""
 const ENC = s => encodeURIComponent(s);
-const CANNED = [
+const TEAMS = [
  [ENC('غزل المحلة'), {results: [{type: 'team', entity: {id: 58319, name: 'Ghazl El Mahalla FC',
    fieldTranslations: {nameTranslation: {ar: 'غزل المحلة'}}}}]}],
  [ENC('الأهلي المصري'), {results: [{type: 'team', entity: {id: 266626, name: 'National Bank of Egypt',
    fieldTranslations: {nameTranslation: {ar: 'البنك الأهلي'}}}}]}],
 ];
+const TOURS = [
+ [ENC('الدوري السوداني الممتاز'), {results: [
+   {type: 'uniqueTournament', entity: {id: 185, name: 'Stoiximan Super League',
+     fieldTranslations: {nameTranslation: {ar: 'الدوري اليوناني الممتاز ستويكسي مان'}}}},
+   {type: 'uniqueTournament', entity: {id: 152, name: 'SuperLiga României',
+     fieldTranslations: {nameTranslation: {ar: 'الدوري الروماني الممتاز'}}}}]}],
+];
 global.fetch = async (u) => { const p = String(u);
-  for (const [k, v] of CANNED) if (p.indexOf('/search/teams?q=' + k) >= 0) return {ok: true, status: 200, json: async () => v};
+  for (const [k, v] of TEAMS) if (p.indexOf('/search/teams?q=' + k) >= 0) return {ok: true, status: 200, json: async () => v};
+  for (const [k, v] of TOURS) if (p.indexOf('/search/all?q=' + k) >= 0) return {ok: true, status: 200, json: async () => v};
   return {ok: true, status: 200, json: async () => ({events: [], seasons: [], results: []})}; };
 const f = new Function('return (async () => {' + __SRC__ + '})()');
 f().then(r => console.log(r)).catch(e => { console.log(JSON.stringify({error: e.message})); process.exit(2); });
 """
 
 
-def _js_source():
+BILBAO = {'k': '2026-12-10|18:00|ys:80591|ys:101745', 'h': 'غزل المحلة', 'a': 'الأهلي المصري',
+          'comp': 'الدوري المصري', 'ko': 1796925600}
+SUDAN = {'k': '2026-12-10|13:00|ys:95923155|ys:6863488', 'h': 'كوبر', 'a': 'حي الوادي نيالا',
+         'comp': 'الدوري السوداني الممتاز', 'ko': 1796908800}
+
+
+def _js_source(cands):
     with open(PREP, encoding='utf-8') as fh:
         text = fh.read()
     body = re.search(r'JS = r"""(.*?)"""', text, re.S).group(1)
-    cands = [{'k': '2026-12-10|18:00|ys:80591|ys:101745', 'h': 'غزل المحلة', 'a': 'الأهلي المصري',
-              'comp': 'الدوري المصري', 'ko': 1796925600}]
     return body.replace('__CANDS__', json.dumps(cands, ensure_ascii=False)).replace('__ALIAS__', '{}')
+
+
+def _run(cands):
+    src = _js_source(cands)
+    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as fh:
+        fh.write(HARNESS.replace('__SRC__', json.dumps(src)))
+        path = fh.name
+    try:
+        out = subprocess.run(['node', path], capture_output=True, text=True, timeout=60)
+    finally:
+        os.unlink(path)
+    if out.returncode != 0:
+        raise AssertionError(out.stderr[-800:] or out.stdout[-800:])
+    doc = json.loads(out.stdout.strip().splitlines()[-1])
+    if 'error' in doc:
+        raise AssertionError(doc['error'])
+    return doc
 
 
 @unittest.skipUnless(shutil.which('node'), 'node is not installed, so the JS half of the guard is unverified')
 class TheGuardInsideTheResolver(unittest.TestCase):
     def test_the_bank_is_refused_and_the_row_says_why(self):
-        src = _js_source()
-        with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as fh:
-            fh.write(HARNESS.replace('__SRC__', json.dumps(src)))
-            path = fh.name
-        try:
-            out = subprocess.run(['node', path], capture_output=True, text=True, timeout=60)
-        finally:
-            os.unlink(path)
-        self.assertEqual(out.returncode, 0, out.stderr[-800:])
-        doc = json.loads(out.stdout.strip().splitlines()[-1])
-        self.assertNotIn('error', doc, doc.get('error'))
-        row = doc['rows'][0]
+        row = _run([BILBAO])['rows'][0]
         self.assertEqual(row['how'], 'name-went-to-another-club')
         self.assertEqual([r['id'] for r in row['refused_a']], [266626])
         self.assertEqual(row['refused_h'], [])
         self.assertFalse(row.get('has_xi'))
+
+    def test_a_competition_that_is_another_league_is_refused(self):
+        """«الدوري السوداني الممتاز» comes back as the Greek and the Romanian league. Every fixture in that
+        competition would be poisoned at once, so the tournament is refused and carried on the row."""
+        row = _run([SUDAN])['rows'][0]
+        self.assertEqual(sorted(c['id'] for c in row['refused_comps']), [152, 185])
+        self.assertIsNone(row.get('ev'))
+        self.assertEqual(row['how'], 'searched-and-absent')
 
 
 if __name__ == '__main__':

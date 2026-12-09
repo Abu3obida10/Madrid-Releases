@@ -874,6 +874,33 @@ def apply_live(rec, lv, tick):
                 and str(lv.get('status_note') or '').strip().lower() == 'delayed'):
             rec['status'] = 'not_started'
             rec['status_note'] = 'delayed'
+    # A tick that says the match is being played outranks a row that says it has not started. The tick is read from
+    # the source watching the match, so a row that says not_started beside a live minute is the row that is wrong -
+    # measured on 2026-12-09 at 13:53Z: a fixture 37 minutes before its published kickoff, tick LIVE at minute 15,
+    # the centre still not_started. The published kickoff is left alone; this changes the status only.
+    _tick_live = isinstance(tick, dict) and str(tick.get('status') or '').strip().upper() in ('LIVE', 'HT')
+    _says_upcoming = str(rec.get('status') or '').strip().lower() in ('', 'not_started', 'scheduled', 'none')
+    if _tick_live and not final and not void and _says_upcoming:
+        rec['status'] = 'live'
+
+    # How far the published kickoff sits from the one the tick's own minute implies. Published beside the row and
+    # never used to move kickoff_utc: the arithmetic depends on where in the match the read landed, so it is
+    # evidence to look at, not a correction. kickoff_source keeps its meaning, a page, and is not touched.
+    if _tick_live and isinstance(rec.get('kickoff_utc'), str) and rec.get('kickoff_utc'):
+        _minute = tick.get('minute')
+        _at = str(tick.get('minute_at') or '')
+        if isinstance(_minute, int) and _at:
+            try:
+                _read = dt.datetime.strptime(_at[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+                _ko = dt.datetime.strptime(rec['kickoff_utc'][:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+                # the break is not match time: a second-half minute counts 15 minutes later than the same minute in
+                # the first half, so it is added back before the start is derived
+                _implied = _read - dt.timedelta(minutes=_minute + (15 if _minute > 45 else 0))
+                rec['kickoff_implied_utc'] = _implied.strftime('%Y-%m-%dT%H:%M:%SZ')
+                rec['kickoff_disagreement_minutes'] = round((_implied - _ko).total_seconds() / 60, 1)
+            except (TypeError, ValueError):
+                pass
+
     if not void:
         h, a = no_negative(lv.get('score_home')), no_negative(lv.get('score_away'))
         if h is not None:

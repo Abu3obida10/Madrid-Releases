@@ -5,6 +5,7 @@ Screenshots of the published APK on a 1920x1080 x86_64 emulator.
 
 | run | screen | fatal | apk |
 |---|---|---|---|
+| [20261209T0610Z](20261209T0610Z-b2f6d72/REPORT.txt) | 11 screens | 0 crashed | arda-v0.1.73-173-5f410d85.apk |
 | [20261209T0541Z](20261209T0541Z-0169a91/REPORT.txt) | home | 0 | arda-v0.1.73-173-5f410d85.apk |
 | [20261209T0537Z](20261209T0537Z-24362f3/REPORT.txt) | home | 0 | arda-v0.1.73-173-5f410d85.apk |
 | [20261209T0533Z](/home/runner/work/_temp/screens/20261209T0533Z-1a9a13b/REPORT.txt) | home | 0 | arda-v0.1.73-173-5f410d85.apk |

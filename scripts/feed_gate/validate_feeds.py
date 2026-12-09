@@ -1744,6 +1744,10 @@ def check_player_names(res, rows, ctx):
 # here, with its number: the block the app reads must carry the health of its own sources, and its counters must
 # agree with its own lists. Measured 2026-12-09T07:30Z on main 207f8875e: 0 disagreements.
 NEWS_HEALTH_DISAGREEMENTS = 0
+# Every state a declared feed can carry in news.json source_health.not_read. Closed on purpose: a state the builder
+# adds has to be added here in the same change, with a test, or the gate names it.
+NEWS_NOT_READ_STATES = ("stale", "empty", "refused", "throttled", "blocked", "fetch", "redirect", "unread")
+NEWS_REVIEW_DAYS = 7
 NEWS_HEALTH_MEASURED = "2026-12-09T07:30Z"
 
 
@@ -1767,9 +1771,32 @@ def check_news_health_block(res, rows, ctx):
         return
     feeds = h.get("feeds") or {}
     bad = ["the block carries no %r" % f for f in ("ok", "failed", "degraded") if f not in h]
+    # Owner 2026-12-09 (parent 10:20). Two defects in one loop. (1) degraded_counts.throttled was compared with
+    # feeds.throttled, a key the block does not carry - the counter is feeds.throttled_now - so the first honest
+    # throttle (the one case this block exists to show as weather) read as a disagreement and turned the gate red on
+    # nothing. (2) The states a desk can be in are a closed set, and each count is checked against the rows that carry
+    # that state, so a state the builder invents without a reader here is named instead of passing as free text.
+    counter_key = {"throttled": "throttled_now", "blocked": "blocked_now"}
     for key, value in (h.get("degraded_counts") or {}).items():
-        if value != feeds.get(key, 0):
-            bad.append("degraded_counts.%s=%r but feeds.%s=%r" % (key, value, key, feeds.get(key)))
+        want = feeds.get(counter_key.get(key, key), 0)
+        if value != want:
+            bad.append("degraded_counts.%s=%r but feeds.%s=%r" % (key, value, counter_key.get(key, key), want))
+    rows = [r for r in (h.get("not_read") or []) if isinstance(r, dict)]
+    for r in rows:
+        if r.get("state") not in NEWS_NOT_READ_STATES:
+            bad.append("not_read %s carries state %r, which is not one of %s"
+                       % (r.get("name"), r.get("state"), "/".join(NEWS_NOT_READ_STATES)))
+    state_of = {"refused_known": "refused", "empty": "empty", "stale": "stale", "throttled": "throttled",
+                "blocked": "blocked"}
+    for key, value in (h.get("degraded_counts") or {}).items():
+        listed = sum(1 for r in rows if r.get("state") == state_of.get(key, key))
+        if listed != value:
+            bad.append("degraded_counts.%s=%r but not_read lists %d desk(s) in that state" % (key, value, listed))
+    due = [r.get("name") for r in rows if r.get("state") in ("refused", "blocked") and r.get("review_due")]
+    if due:
+        add_warning(res, "news_feed_review_due", len(due),
+                    "refused or blocked for %d days or more, so a person has to drop the desk or change its address: "
+                    "%s" % (NEWS_REVIEW_DAYS, ", ".join(sorted(due))), sorted(due))
     if len(bad) > NEWS_HEALTH_DISAGREEMENTS:
         add_error(res, "news_health_block_disagrees", len(bad),
                   "%d disagreement(s) between the news block and its own counters (recorded %d on %s): the block "

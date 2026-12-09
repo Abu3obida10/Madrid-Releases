@@ -29,7 +29,9 @@ CARD_XY = (500, 340)          # the first match card, when no label can be found
 SETTLE_MIN_S = 7.0            # never shoot a screen younger than this
 SETTLE_MAX_S = 15.0
 
-HOME_MARKERS = ("ريال مدريد", "الأهلي", "مواقيت", "الأحد", "الأربعاء")
+HOME_MARKERS = ("ريال مدريد", "الأهلي", "مواقيت", "الأربعاء", "الأحد")
+DRAWER_LABELS = {"المفضلة", "IPTV", "المصحف", "حصن المسلم", "كل المباريات",
+                 "الابتهالات", "تلاوات المشايخ", "إذاعة القرآن", "تحديث البرنامج"}
 
 # Labels that are part of the chrome, never a row worth tapping.
 SKIP = {
@@ -74,23 +76,35 @@ def swipe_up():
     adb("shell", "input", "swipe", "960", "900", "960", "280", "320")
 
 
-def ui_nodes(tag=None):
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-    xml = adb("shell", "cat", "/sdcard/ui.xml")
-    if tag:
-        with open(os.path.join(OUT, tag + ".ui.xml"), "w") as f:
-            f.write(xml)
+def ui_nodes(tag=None, tries=3):
+    """Read the view hierarchy.
+
+    uiautomator refuses to dump while a window is animating and hands back an
+    empty tree, which is how the first version of this lost the drawer. Retry
+    until there is something to read.
+    """
     nodes = []
-    try:
-        root = ET.fromstring(xml)
-    except Exception:
-        return nodes
-    for n in root.iter("node"):
-        text = (n.get("text") or "").strip()
-        desc = (n.get("content-desc") or "").strip()
-        nums = [int(v) for v in re.findall(r"-?\d+", n.get("bounds") or "")]
-        if (text or desc) and len(nums) == 4:
-            nodes.append({"text": text, "desc": desc, "bounds": tuple(nums)})
+    for attempt in range(tries):
+        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+        xml = adb("shell", "cat", "/sdcard/ui.xml")
+        if tag:
+            with open(os.path.join(OUT, tag + ".ui.xml"), "w") as f:
+                f.write(xml)
+        nodes = []
+        try:
+            root = ET.fromstring(xml)
+        except Exception:
+            nodes = []
+        else:
+            for n in root.iter("node"):
+                text = (n.get("text") or "").strip()
+                desc = (n.get("content-desc") or "").strip()
+                nums = [int(v) for v in re.findall(r"-?\d+", n.get("bounds") or "")]
+                if (text or desc) and len(nums) == 4:
+                    nodes.append({"text": text, "desc": desc, "bounds": tuple(nums)})
+        if nodes:
+            return nodes
+        time.sleep(1.5 + attempt)
     return nodes
 
 
@@ -106,6 +120,10 @@ def find(nodes, label):
         if label in n["text"] or label in n["desc"]:
             return n
     return None
+
+
+def texts(nodes, limit=40):
+    return [n["text"] or n["desc"] for n in nodes][:limit]
 
 
 def at_home(nodes):
@@ -183,9 +201,15 @@ def keep_signals(slug, log):
 
 
 def open_drawer():
-    tap(*MENU_XY)
-    time.sleep(1.6)
-    return ui_nodes("drawer")
+    """Open the drawer and read it, retrying because the panel animates in."""
+    nodes = []
+    for attempt in range(3):
+        tap(*MENU_XY)
+        time.sleep(2.0 + attempt * 1.5)
+        nodes = ui_nodes("drawer" if attempt == 0 else None)
+        if any(n["text"] in DRAWER_LABELS or n["desc"] in DRAWER_LABELS for n in nodes):
+            return nodes, True
+    return nodes, False
 
 
 def first_channel(nodes):
@@ -202,7 +226,7 @@ def first_channel(nodes):
 def run_screen(screen):
     slug = screen["slug"]
     title = screen["title"]
-    record = {"slug": slug, "title": title, "how": screen["how"], "ok": False,
+    record = {"slug": slug, "title": title, "how": describe(screen), "ok": False,
               "found": False, "dims": None, "settled": None, "seconds": None,
               "fatal": 0, "detail": [], "resumed": "", "note": ""}
     if not go_home():
@@ -211,26 +235,41 @@ def run_screen(screen):
     adb("logcat", "-c")
     time.sleep(0.5)
 
-    how = screen["how"]
-    if how.startswith("drawer:"):
-        label = how.split(":", 1)[1]
-        nodes = open_drawer()
-        node = find(nodes, label)
+    via = screen["via"]
+    if via == "drawer":
+        nodes, opened = open_drawer()
+        if not opened:
+            record["note"] = "the drawer did not open (tapped %s); the screen read: %s" % (
+                MENU_XY, texts(nodes, 12))
+            return record
+        node = find(nodes, screen["label"])
         if node is None:
-            record["note"] = "drawer row not found: " + label
+            record["note"] = "drawer row not found: %s; the drawer showed: %s" % (
+                screen["label"], texts(nodes, 16))
             back()
             return record
         tap(*center(node["bounds"]))
         record["found"] = True
-    elif how.startswith("text:"):
-        label = how.split(":", 1)[1]
-        node = find(ui_nodes(), label)
+        time.sleep(9)
+        for _ in range(screen.get("scroll", 0)):
+            swipe_up()
+            time.sleep(2.5)
+        if screen.get("channel"):
+            chan = first_channel(ui_nodes("iptv-before-player"))
+            if chan is None:
+                record["note"] = "no channel row found in the IPTV screen"
+                return record
+            record["note"] = "tapped channel: " + (chan["text"] or chan["desc"])
+            tap(*center(chan["bounds"]))
+    elif via == "text":
+        nodes = ui_nodes()
+        node = find(nodes, screen["label"])
         if node is None:
-            record["note"] = "tile not found: " + label
+            record["note"] = "tile not found: %s; the home read: %s" % (screen["label"], texts(nodes, 20))
             return record
         tap(*center(node["bounds"]))
         record["found"] = True
-    elif how == "card":
+    elif via == "card":
         nodes = ui_nodes()
         node = find(nodes, "ريال مدريد") or find(nodes, "أرسنال")
         if node is not None:
@@ -239,37 +278,8 @@ def run_screen(screen):
         else:
             tap(*CARD_XY)
             record["note"] = "no team label in the card; tapped the card area"
-    elif how == "drawer:IPTV+channel":
-        nodes = open_drawer()
-        node = find(nodes, "IPTV")
-        if node is None:
-            record["note"] = "drawer row not found: IPTV"
-            back()
-            return record
-        tap(*center(node["bounds"]))
-        time.sleep(9)
-        chan = first_channel(ui_nodes("iptv-before-player"))
-        if chan is None:
-            record["note"] = "no channel row found in the IPTV screen"
-            return record
-        record["note"] = "tapped channel: " + (chan["text"] or chan["desc"])
-        tap(*center(chan["bounds"]))
-        record["found"] = True
-    elif how == "drawer:كل المباريات+scroll":
-        nodes = open_drawer()
-        node = find(nodes, "كل المباريات")
-        if node is None:
-            record["note"] = "drawer row not found: كل المباريات"
-            back()
-            return record
-        tap(*center(node["bounds"]))
-        time.sleep(8)
-        for _ in range(screen.get("swipes", 1)):
-            swipe_up()
-            time.sleep(2.5)
-        record["found"] = True
     else:
-        record["note"] = "unknown recipe: " + how
+        record["note"] = "unknown recipe"
         return record
 
     data, settled, seconds = settled_shot(os.path.join(OUT, slug + ".png"))
@@ -294,18 +304,30 @@ def run_screen(screen):
     return record
 
 
+def describe(screen):
+    if screen["via"] == "card":
+        return "a tap on the first match card"
+    if screen["via"] == "text":
+        return "the home tile " + screen["label"]
+    how = "the drawer row " + screen["label"]
+    if screen.get("scroll"):
+        how += ", then %d scroll(s) down" % screen["scroll"]
+    if screen.get("channel"):
+        how += ", then the first channel in the list"
+    return how
+
+
 SCREENS = [
-    {"slug": "01-home", "title": "الهوم", "how": "text:__home__"},
-    {"slug": "02-match-detail", "title": "تفاصيل الماتش", "how": "card"},
-    {"slug": "03-all-matches", "title": "كل المباريات", "how": "drawer:كل المباريات"},
-    {"slug": "04-standings", "title": "ترتيب البطولات (تحت الماتشات)", "how": "drawer:كل المباريات+scroll", "swipes": 1},
-    {"slug": "05-scorers", "title": "الهدافون والأسيستات", "how": "drawer:كل المباريات+scroll", "swipes": 2},
-    {"slug": "06-favourites", "title": "المفضلة", "how": "drawer:المفضلة"},
-    {"slug": "07-iptv", "title": "القنوات / IPTV", "how": "drawer:IPTV"},
-    {"slug": "08-player", "title": "المشغّل", "how": "drawer:IPTV+channel"},
-    {"slug": "09-mushaf", "title": "المصحف", "how": "drawer:المصحف"},
-    {"slug": "10-hisn", "title": "حصن المسلم", "how": "drawer:حصن المسلم"},
-    {"slug": "11-settings", "title": "الإعدادات", "how": "text:الإعدادات"},
+    {"slug": "02-match-detail", "title": "تفاصيل الماتش", "via": "card"},
+    {"slug": "03-all-matches", "title": "كل المباريات", "via": "drawer", "label": "كل المباريات"},
+    {"slug": "04-standings", "title": "ترتيب البطولات (تحت الماتشات)", "via": "drawer", "label": "كل المباريات", "scroll": 1},
+    {"slug": "05-scorers", "title": "الهدافون والأسيستات", "via": "drawer", "label": "كل المباريات", "scroll": 2},
+    {"slug": "06-favourites", "title": "المفضلة", "via": "drawer", "label": "المفضلة"},
+    {"slug": "07-iptv", "title": "القنوات / IPTV", "via": "drawer", "label": "IPTV"},
+    {"slug": "08-player", "title": "المشغّل", "via": "drawer", "label": "IPTV", "channel": True},
+    {"slug": "09-mushaf", "title": "المصحف", "via": "drawer", "label": "المصحف"},
+    {"slug": "10-hisn", "title": "حصن المسلم", "via": "drawer", "label": "حصن المسلم"},
+    {"slug": "11-settings", "title": "الإعدادات", "via": "text", "label": "الإعدادات"},
 ]
 
 
@@ -332,13 +354,13 @@ def main():
     print("apk: %s" % os.environ.get("SHOT_APK", "unknown"))
     time.sleep(2)
     records = [home_shot()]
-    for screen in SCREENS[1:]:
-        print("=== %s (%s)" % (screen["slug"], screen["how"]))
+    for screen in SCREENS:
+        print("=== %s (%s)" % (screen["slug"], describe(screen)))
         try:
             records.append(run_screen(screen))
         except Exception as exc:  # a broken step must not lose the screens already taken
             records.append({"slug": screen["slug"], "title": screen["title"],
-                            "how": screen["how"], "ok": False, "found": False,
+                            "how": describe(screen), "ok": False, "found": False,
                             "dims": None, "settled": None, "seconds": None,
                             "fatal": 0, "detail": [], "resumed": "",
                             "note": "step raised: %r" % (exc,)})
@@ -365,11 +387,11 @@ def main():
     lines.append("Package: `%s`  activity: `%s`" % (PACKAGE, ACTIVITY))
     lines.append("Run: %s" % os.environ.get("GITHUB_RUN_ID", "local"))
     lines.append("")
-    lines.append("| # | screen | canvas | fatal | settled | waited | file |")
-    lines.append("|---|---|---|---|---|---|---|")
+    lines.append("| # | screen | how it was opened | canvas | fatal | settled | waited | file |")
+    lines.append("|---|---|---|---|---|---|---|---|")
     for r in records:
-        lines.append("| %s | %s | %s | %s | %s | %ss | %s |" % (
-            r["slug"].split("-")[0], r["title"], r["dims"] or "-",
+        lines.append("| %s | %s | %s | %s | %s | %s | %ss | %s |" % (
+            r["slug"].split("-")[0], r["title"], r["how"], r["dims"] or "-",
             r["fatal"], "yes" if r["settled"] else "no (still moving)",
             r["seconds"] if r["seconds"] is not None else "-",
             (r["slug"] + ".png") if r["dims"] else "-"))

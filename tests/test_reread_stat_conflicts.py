@@ -36,7 +36,7 @@ class TheThreeStates(unittest.TestCase):
 
     def test_one_point_apart_is_near(self):
         self.assertEqual(R.classify(('60', '40'), ('61 %', '39 %'), 'possession'), 'near')
-        self.assertEqual(R.classify(('26', '6'), ('25', '6'), 'shots'), 'near')
+        self.assertEqual(R.classify(('26', '6'), ('25', '6'), 'shots_on_target'), 'near')
 
     def test_more_than_the_tolerance_stays_a_conflict(self):
         self.assertEqual(R.classify(('16', '20'), ('7', '7'), 'shots'), 'conflict')
@@ -44,6 +44,13 @@ class TheThreeStates(unittest.TestCase):
     def test_one_side_far_apart_is_a_conflict_even_when_the_other_agrees(self):
         # reading only the home side called this settled; both sides decide
         self.assertEqual(R.classify(('13', '17'), ('13', '19'), 'shots'), 'conflict')
+
+    def test_shots_and_shots_off_target_never_settle(self):
+        for field in ('shots', 'shots_off_target'):
+            self.assertEqual(R.classify((7, 7), (7, 7), field), 'conflict')
+            self.assertEqual(R.classify((7, 7), (8, 7), field), 'conflict')
+            self.assertEqual(R.classify((16, 20), (7, 7), field), 'conflict')
+        self.assertEqual(R.classify((7, 7), (8, 7), 'shots_on_target'), 'near')
 
     def test_a_value_that_is_not_a_number_is_a_conflict(self):
         self.assertEqual(R.classify(('n/a', '1'), ('1', '1'), 'shots'), 'conflict')

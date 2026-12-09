@@ -30,6 +30,10 @@ PERCENT_FIELDS = {'possession', 'pass_accuracy', 'duels_won_pct', 'aerial_duels_
 COUNT_FIELDS = {'shots', 'shots_on_target', 'shots_off_target', 'shots_blocked', 'corners', 'offsides', 'fouls',
                 'yellow_cards', 'red_cards', 'keeper_saves', 'passes', 'accurate_passes', 'tackles', 'interceptions'}
 MAX_MOVED = 200
+# Owner 2026-12-09 (parent 11:24): FotMob and ysscores count these two differently (FotMob 16-20 shots, ysscores 7-7
+# on the same match), so a fresh read cannot settle them and no tolerance applies. They stay `conflict` whatever the
+# two numbers are, with both values in sources[]; the counter in health.json shows them, it does not fix them.
+NEVER_SETTLE = {'shots', 'shots_off_target'}
 
 
 def tolerance_for(field):
@@ -61,6 +65,8 @@ def classify(fotmob_pair, ys_pair, field):
     Both sides of the stat are compared, not just the home one: a row whose home numbers agree and whose away numbers
     are four apart is a disagreement, and reading one side would have called it settled.
     """
+    if field in NEVER_SETTLE:
+        return 'conflict'
     try:
         fh, fa = _num(fotmob_pair[0]), _num(fotmob_pair[1])
         yh, ya = _num(ys_pair[0]), _num(ys_pair[1])
@@ -91,21 +97,33 @@ def _read(fetch, url, sleep, tries=3):
     return None
 
 
-def reread(doc, fetch=None, sleep=0.3, limit=None, tries=3):
+def reread(doc, fetch=None, sleep=0.3, limit=None, tries=3, offset=0):
     fetch = fetch or (lambda url: B.fetch(url))
     moved = {'verified': [], 'near': [], 'conflict': [], 'unread': []}
     done = 0
+    blocked_streak = 0
     for m in doc.get('matches') or []:
         for s in m.get('stats') or []:
             if s.get('status') != 'conflict':
+                continue
+            if offset and done < offset:
+                done += 1
                 continue
             if limit is not None and done >= limit:
                 return moved
             done += 1
             srcs = {x.get('source'): x for x in (s.get('sources') or [])}
             fm, ys = srcs.get('FotMob') or {}, srcs.get('YSscores') or {}
-            fm_body = _read(fetch, fm.get('url'), sleep, tries)
+            # Owner 2026-12-09 (parent 11:24): ysscores is the host that throttles, fotmob is not, so the slow
+            # spacing is spent where it is needed. Three 429s in a row stop the run: a permanent block on this IP
+            # costs the whole feed, which is worth more than a stats table.
+            fm_body = _read(fetch, fm.get('url'), sleep / 10.0, tries)
             ys_body = _read(fetch, ys.get('url'), sleep, tries)
+            blocked_streak = blocked_streak + 1 if (ys.get('url') and not ys_body) else 0
+            if blocked_streak >= 3:
+                moved['unread'].append({'match_key': m.get('match_key'), 'stat': s.get('key'),
+                                        'why': 'stopped after 3 pages in a row would not load'})
+                return moved
             fresh_fm = (B.parse_fotmob(fm_body)['values'] if fm_body else {}).get(s.get('key'))
             fresh_ys = (B.parse_ys_stats(ys_body) if ys_body else {}).get(s.get('key'))
             if not fresh_fm or not fresh_ys:
@@ -171,9 +189,11 @@ def main(argv):
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--dump', default='')
     ap.add_argument('--tries', type=int, default=3)
+    ap.add_argument('--offset', type=int, default=0)
+    ap.add_argument('--sleep', type=float, default=0.3)
     a = ap.parse_args(argv)
     doc = json.load(open(a.stats, encoding='utf-8'))
-    moved = reread(doc, limit=a.limit, tries=a.tries)
+    moved = reread(doc, limit=a.limit, tries=a.tries, offset=a.offset, sleep=a.sleep)
     if a.dump:
         json.dump(moved, open(a.dump, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         print('dumped %s' % a.dump)

@@ -119,6 +119,33 @@ is not `date|HH:MM|home|away` is left alone rather than guessed at.
     return True, rekeyed
 
 
+def clear_withheld_time(row):
+    """A row that now takes the centre's time must stop saying the time was withheld.
+
+    Owner 2026-12-09 (repo owner via parent): 2026-12-10|NA|ys:101752|ys:101745 kept kickoff_state
+    'not_announced', kickoff_policy 'impossible_slot' and a kickoff_refused entry claiming the centre publishes
+    no time - after the same row had taken 18:00Z from the centre and been re-keyed to it. The live fields are
+    cleared and the earlier decision moves to kickoff_refused_history, so the row stops contradicting itself
+    while the reason it was withheld is still readable.
+    """
+    refused = row.get('kickoff_refused') or []
+    # only the rows that were actually withheld: a kickoff_policy on a row that never lost its time is a different
+    # statement (a slot the schedule rejected), and clearing it here would erase 646 rows that are not this defect.
+    if not any('withheld' in str(x) or 'removed with the time' in str(x) for x in refused):
+        return []
+    moved = []
+    for f in ('kickoff_state', 'kickoff_policy', 'kickoff_time_unknown', 'kickoff_date_unknown',
+              'kickoff_date_window', 'kickoff_reason_ar'):
+        if row.get(f) is not None:
+            row.pop(f, None)
+            moved.append(f)
+    refused = row.pop('kickoff_refused', None)
+    if refused:
+        row.setdefault('kickoff_refused_history', []).append(refused)
+        moved.append('kickoff_refused')
+    return moved
+
+
 def apply_contract(channels, centre):
     """Return (withheld, carried, matched, unmatched, retimed). Mutates the channels rows in place.
 
@@ -135,7 +162,7 @@ def apply_contract(channels, centre):
             by_ids.setdefault(pair, m)
         for k in keys_of(m):
             by_key.setdefault(k, m)
-    withheld = carried = matched = retimed = 0
+    withheld = carried = matched = retimed = cleared = 0
     unmatched = []
     for r in channels.get('matches') or []:
         m = next((by_key[k] for k in keys_of(r) if k in by_key), None) or by_ids.get(ids_of(r))
@@ -145,6 +172,8 @@ def apply_contract(channels, centre):
         matched += 1
         if not (m.get('kickoff_time_unknown') or not m.get('kickoff_utc')):
             changed, _rekeyed = adopt_centre_time(r, m)
+            if clear_withheld_time(r):
+                cleared += 1
             if changed:
                 retimed += 1
             continue
@@ -164,6 +193,9 @@ def apply_contract(channels, centre):
             if r.get(f) != m.get(f):
                 r[f] = m.get(f)
                 carried += 1
+    # the fifth count is reported through the function, not the tuple: eight call sites unpack five values and a
+    # signature change for one counter would touch every one of them.
+    apply_contract.cleared = cleared
     return withheld, carried, matched, unmatched, retimed
 
 
@@ -181,11 +213,13 @@ def main():
     withheld, carried, matched, unmatched, retimed = apply_contract(doc, centre)
     print('kickoff contract: matched %d of %d channel rows by team ids | %d time(s) withheld | '
           '%d field(s) carried from the centre | %d row(s) with no centre row | '
-          '%d row(s) took the centre\'s kickoff (key, date and canon regenerated from it)'
-          % (matched, len(doc.get('matches') or []), withheld, carried, len(unmatched), retimed))
+          '%d row(s) took the centre\'s kickoff (key, date and canon regenerated from it) | '
+          '%d row(s) had their withheld-time markers cleared'
+          % (matched, len(doc.get('matches') or []), withheld, carried, len(unmatched), retimed,
+             getattr(apply_contract, 'cleared', 0)))
     if unmatched:
         print('  no centre row for:', ', '.join(str(u) for u in unmatched[:10]))
-    changed = bool(withheld or carried or retimed)
+    changed = bool(withheld or carried or retimed or getattr(apply_contract, 'cleared', 0))
     if a.check:
         return 1 if changed else 0
     if a.write and changed:

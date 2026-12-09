@@ -12,7 +12,7 @@ draws from `position`. That rule needs two facts to hold on every side, and on t
 `position` is counted here and never trusted as a drawing field: 2859 of 6314 players carry more than one role
 ("CDM,CM") and 390 carry none, so a field that holds several meanings is not a field.
 
-Usage: lineup_coords_guard.py [--dir lineups] [--shards] [--json]
+Usage: lineup_coords_guard.py [--dir lineups] [--json]
 Exit 0 when every side can be drawn from its formation and its coordinates; exit 1 naming each side that cannot.
 """
 import argparse

@@ -172,7 +172,9 @@ class TheStatsWriterCallsIt(unittest.TestCase):
     def test_the_stats_writer_merges_onto_the_disk_before_saving(self):
         src = self.source()
         call = src.find('lineup_index_merge.merge_rows(')
-        save = src.find('save_feed(out_path, doc)')
+        # 2026-12-09: the call gained a `content=` narrowing (last_read_at is not a content change), so the marker
+        # is the call's head rather than its exact spelling. The assertion is unchanged in what it protects.
+        save = src.find('save_feed(out_path, doc')
         self.assertGreater(call, 0, 'the stats writer does not call the row merge')
         self.assertGreater(save, call, 'the merge must happen before the file is saved')
 

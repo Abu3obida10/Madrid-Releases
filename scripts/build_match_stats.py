@@ -1720,12 +1720,20 @@ def rekey_to_centre_by_ids(kept, centre_rows):
     # owner 2026-12-07: the marker describes the content. This writer used to stamp its own clock, so five body
     # changes today went out under an unchanged stamp (d3386c4, 42bea8e, 712a037, d980172, d5313d4).
     try:
-        from feed_stamp import save_feed
+        from feed_stamp import save_feed, now_z
     except ImportError:
         import sys as _sys
         _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        from feed_stamp import save_feed
-    _changed, _marker = save_feed(out_path, doc)
+        from feed_stamp import save_feed, now_z
+    # Owner 2026-12-09 (parent 12:52): the file now says when it was last READ, not only when its content last
+    # changed. `updated_at` here is a content stamp - measured on 2026-12-09: the same body written again keeps it -
+    # so a reader that found nothing new and a reader that is not running published the same bytes and no observer
+    # could tell them apart. `last_read_at` moves on every run; `updated_at` still moves only when the rows do,
+    # because the comparison below is narrowed to leave `last_read_at` out of it. The commit still happens: the file
+    # carries new information, and stamp_only_files compares the whole body.
+    doc['last_read_at'] = now_z()
+    _changed, _marker = save_feed(out_path, doc,
+                                  content=lambda d: {k: v for k, v in d.items() if k != 'last_read_at'})
     withstats = sum(1 for m in doc['matches'] if m.get('stats'))
     print('STATS_DONE rows %d | with stats %d | fetched %d | updated_at %s | changed %s'
           % (len(doc['matches']), withstats, fetched, _marker, _changed))

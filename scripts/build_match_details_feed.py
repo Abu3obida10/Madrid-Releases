@@ -698,7 +698,7 @@ def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
     # Owner 2026-12-08 (parent 08:34): filtered here as well as in note_dropped, because a stop reaches this
     # function from more than one producer and the guard found 466 rows still naming `written_at` after the first
     # filter. A build stamp is never a field a page states, whichever pass put it in the list.
-    fields = [f for f in ((stopped or {}).get('fields') or []) if f not in BUILD_METADATA]
+    fields = [f for f in ((stopped or {}).get('fields') or []) if f not in BUILD_METADATA and is_loss(f)]
     row = dict(prev_row or {})
     # Owner 2026-12-08 (parent 09:11): a stop that names no field is not a stop. On the served file the stamp
     # filter took the stamp out of `fields` and left the block standing with an empty list on 414 of 468 rows,
@@ -795,6 +795,26 @@ def field_values(doc):
     return out
 
 
+# Owner 2026-12-09 07:51 Cairo (parent): a field whose ABSENCE is itself the state is not a loss of one, and it
+# must not stop the row. `goals_witness` is popped the moment a goals block becomes witnessed, so a better block
+# read as a lost field; `first_read.why` goes when the first read is no longer the question. The owner's rule is
+# that absent data is omitted, not that the row freezes - and the freeze is the worse defect because it is
+# invisible. Measured on the 2026-12-09 05:33Z index: 499 of 930 rows were stopped, 191 of them ONLY on
+# goals_witness.*, and all 191 carried a published goals block (190 of those on a finished match) - a witnessed
+# block was replaced by an unwitnessed one. Still a loss, so the row still stops: `score`, `status`, `status_365.*`,
+# `goals`. Those going missing says something is broken rather than that a block was never there.
+# Owner 2026-12-09 07:51 (parent, narrowing this): `venue` and `referee.name_latin` stay a loss for now - 261 of the
+# 308 rows that also name other fields have not started, where a missing venue line is a nuisance and not damage.
+# One change, one measurement; the venue item opens after this one has landed.
+NOT_A_LOSS_TOP = ('goals_witness', 'first_read')
+
+
+def is_loss(path):
+    """Whether a published path that went missing is a loss the row has to stop for."""
+    p = str(path or '')
+    return bool(p) and p.split('.')[0] not in NOT_A_LOSS_TOP
+
+
 def note_nested(doc, prev_doc, allow=(), reads=None):
     """A value the previous published file carried and this build cannot restate, at any depth.
 
@@ -843,8 +863,12 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
                 'the sources read this cycle (%s) do not state %s at all' % (_read_txt, _top))
     dropped = doc.setdefault('dropped', {'fields': [], 'allowed': [], 'reason': NESTED_DROP_REASON})
     dropped['fields'] = sorted(set(dropped.get('fields') or []) | set(gone))
+    # The removal is still recorded in `dropped` and still explained in `absent`; only the stop is withheld, so a
+    # row whose only missing paths are marks publishes instead of standing on its last published version.
     stopped = doc.setdefault('stopped', {'fields': [], 'reason': NESTED_STOP_REASON})
-    stopped['fields'] = sorted(set(stopped.get('fields') or []) | set(gone))
+    stopped['fields'] = sorted(set(stopped.get('fields') or []) | {f for f in gone if is_loss(f)})
+    if not stopped['fields']:
+        doc.pop('stopped', None)
     return gone
 
 
@@ -914,7 +938,7 @@ def note_dropped(doc, prev_row, allow=()):
     dropped = sorted(f for f in (doc.get('absent') or {})
                      if prev_has.get(f) and f not in BUILD_METADATA)
     allowed = sorted(f for f in dropped if f in (allow or ()))
-    stopped = [f for f in dropped if f not in allowed]
+    stopped = [f for f in dropped if f not in allowed and is_loss(f)]
     if dropped:
         # Owner 2026-12-08 (parent): a reason already written for these fields stands. A venue removed because it
         # was read from another match's page is not "no source read this cycle states it", and replacing the

@@ -3623,13 +3623,20 @@ FINDINGS_KEEP_DAYS = 7
 FINDINGS_MAX = 2000
 
 
-def merge_findings(log, findings, at):
+def merge_findings(log, findings, at, commit=None):
     """Fold this run's findings into the standing log: one open entry per (file, check), first and last seen.
 
     Owner 2026-12-09 (parent): a fixed finding that looks exactly like an open one is a log nobody reads. A finding
     the run no longer reports is CLOSED with `resolved_at`, never deleted - the line stays as the record that it
     happened and when it stopped. A finding that comes back after being closed opens a NEW line: reviving the old
     one would erase the fact that it was fixed once and came back, which is the more useful of the two facts.
+
+    Owner 2026-12-09 (parent 15:26): each entry now records the writer that logged it (`logged_by`) and the writer
+    that closed it (`closed_by`), both the run's commit. `resolved_at` later than `last_seen` is otherwise two stories
+    in one number - a finding that stayed broken and was fixed late, and a finding nobody checked for an hour because
+    no run happened - and the second one made the log claim a resolution time it never observed. Both fields are
+    additive and nullable: an entry written before they existed carries neither, and null means "written before the
+    field", never "unknown writer" and never a zero.
     """
     open_by_key = {}
     for e in log:
@@ -3641,7 +3648,8 @@ def merge_findings(log, findings, at):
         seen.add(key)
         entry = open_by_key.get(key)
         if entry is None:
-            entry = {"file": f.get("file"), "check": f.get("check"), "first_seen": at, "runs": 0}
+            entry = {"file": f.get("file"), "check": f.get("check"), "first_seen": at, "runs": 0,
+                     "logged_by": commit}
             open_by_key[key] = entry
             log.append(entry)
         entry["last_seen"] = at
@@ -3653,6 +3661,7 @@ def merge_findings(log, findings, at):
     for key, entry in open_by_key.items():
         if key not in seen:
             entry["resolved_at"] = at               # closed, kept: a fixed finding is still a finding that happened
+            entry["closed_by"] = commit
     return log
 
 
@@ -3684,7 +3693,10 @@ def findings_gap_lines(log, runs):
             steps.append((t - prev).total_seconds())
         prev = t
     steps.sort()
-    typical = steps[len(steps) // 2] if steps else None
+    # The cadence is read as a LOW percentile, not the median: an outage is a step in this same list, so on a short
+    # history the median is dragged up by the very gap it is supposed to detect. A low quartile describes the runs
+    # that ran normally, which is what "a run should have happened in there" means.
+    typical = steps[len(steps) // 4] if len(steps) >= 4 else (steps[0] if steps else None)
     out = []
     for e in log:
         if not isinstance(e, dict) or not e.get("resolved_at"):
@@ -3822,7 +3834,9 @@ def write_history(path, health, keep=1):
     # The log outlives the runs it came from: a finding from a run that this trim drops is still in it, which is
     # the whole point of keeping it separately.
     doc["findings_log"] = trim_findings(merge_findings(doc.get("findings_log") or [], findings_of(health),
-                                                       health["generated_at"]), health["generated_at"])
+                                                       health["generated_at"],
+                                                       (health.get("commit") or "")[:12] or None),
+                                        health["generated_at"])
     runs = runs[-keep:]
     hours = sorted(hours, key=lambda h: str(h.get("hour") or ""))[-HOURLY_KEEP:]
     os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)

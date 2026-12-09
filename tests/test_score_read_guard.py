@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -208,8 +209,11 @@ class TheGateFailsBothWays(unittest.TestCase):
         return rows
 
     def test_one_fewer_than_the_ceiling_fails_as_stale(self):
-        rows = self._full_feed(V.SCORE_READ_BEFORE_END_CEILING - 1, V.GOALS_MISSING_CEILING)
-        checks = {e['check'] for e in self._run(rows)['errors']}
+        # The shipped ceiling is 0, so the stale direction is exercised against a ceiling the file can be short of:
+        # the branch still has to work the day a tolerance comes back.
+        with mock.patch.object(V, 'SCORE_READ_BEFORE_END_CEILING', 4):
+            rows = self._full_feed(3, V.GOALS_MISSING_CEILING)
+            checks = {e['check'] for e in self._run(rows)['errors']}
         self.assertIn('score_read_before_end_ceiling_stale', checks)
 
     def test_a_small_document_cannot_prove_the_ceiling_should_fall(self):
@@ -235,14 +239,27 @@ class TheGateFailsBothWays(unittest.TestCase):
     def test_the_stale_score_read_line_names_the_rows_and_the_ceiling_apart(self):
         # Owner 2026-12-09 (parent): the same rule as the goals ceiling. The count is the gap, and the line names the
         # rows at fault and the ceiling apart from it, so "3" cannot read as a ceiling or "4" as broken rows.
-        rows = self._full_feed(V.SCORE_READ_BEFORE_END_CEILING - 1, V.GOALS_MISSING_CEILING)
-        res = self._run(rows)
+        with mock.patch.object(V, 'SCORE_READ_BEFORE_END_CEILING', 4):
+            rows = self._full_feed(3, V.GOALS_MISSING_CEILING)
+            res = self._run(rows)
         stale = [e for e in res['errors'] if e['check'] == 'score_read_before_end_ceiling_stale']
         self.assertEqual(len(stale), 1)
         self.assertEqual(stale[0]['count'], 1)
-        self.assertIn('rows at fault: %d' % (V.SCORE_READ_BEFORE_END_CEILING - 1), stale[0]['detail'])
-        self.assertIn('recorded ceiling: %d' % V.SCORE_READ_BEFORE_END_CEILING, stale[0]['detail'])
+        self.assertIn('rows at fault: 3', stale[0]['detail'])
+        self.assertIn('recorded ceiling: 4', stale[0]['detail'])
         self.assertIn('gap: 1', stale[0]['detail'])
+
+    def test_the_shipped_ceiling_is_zero(self):
+        # Owner 2026-12-09 (parent): measured 0 rows at fault on 552b08a while the recorded ceiling was 4, so the gate
+        # read a gap of 4 and blocked the publish over a number nobody was at fault for. A ceiling above the file is a
+        # guard that allows rows that are no longer there.
+        self.assertEqual(V.SCORE_READ_BEFORE_END_CEILING, 0)
+
+    def test_at_zero_any_early_read_fails_and_nothing_can_read_as_stale(self):
+        rows = self._full_feed(1, V.GOALS_MISSING_CEILING)
+        checks = {e['check'] for e in self._run(rows)['errors']}
+        self.assertIn('score_read_before_end_up', checks)
+        self.assertNotIn('score_read_before_end_ceiling_stale', checks)
 
     def test_a_finished_row_without_goals_state_is_an_error(self):
         res = self._run([row()])

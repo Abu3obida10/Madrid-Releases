@@ -743,7 +743,10 @@ STATS_CONFLICT_CEILING = 59
 # score_read_before_end on the row; these two ceilings are the number of such rows the file may carry, and both
 # directions fail - one more is a decision nobody made, one fewer means the ceiling has to come down in the same
 # commit. The same shape for a finished score with no goal list and no reason on it.
-SCORE_READ_BEFORE_END_CEILING = 4
+# Owner 2026-12-09 (parent): the file carried 0 rows at fault on 552b08a while the ceiling recorded 4, so the
+# gate read a gap of 4 and stopped the publish over a number nobody was at fault for. The ceiling comes down to
+# the number the file carries, in the commit that publishes it: zero, and every early read is a decision again.
+SCORE_READ_BEFORE_END_CEILING = 0
 # Owner 2026-12-08 (parent 15:32): the gate blocked the centre on `goals_missing_ceiling_stale` while the file
 # carried 2 finished rows with a result and no goal list - سانت جالن × جراسهوبرز and عجمان × يونايتد إف سي -
 # so the ceiling comes down to the number the file carries, in the commit that publishes it. The ratchet only

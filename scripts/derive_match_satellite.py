@@ -107,6 +107,22 @@ def position_norm(p):
     return str(p or "").replace(" ", "").replace("\u00b0", "").upper()
 
 
+def _row_label(cid, name, row):
+    """The label this row is counted under, always a name.
+
+    An unresolved row is counted by its channel name. That name can be missing, and a set that mixes None with
+    names cannot be sorted at all - one row with no name used to take the whole build down instead of being
+    published as one unknown row. The row's own name, then its Arabic name, then its id, then the internal key:
+    the first one that exists is the label.
+    """
+    if not str(cid).startswith("unresolved:"):
+        return cid
+    for candidate in (name, row.get("channel"), row.get("channel_ar"), row.get("channel_id")):
+        if candidate:
+            return candidate
+    return str(cid)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--matches", required=True)
@@ -462,10 +478,10 @@ def main():
                     app_only_published.add(cid)
                 else:
                     unknown_rows += 1
-                    unknown_published.add(meta[cid]["channel"] if str(cid).startswith("unresolved:") else cid)
+                    unknown_published.add(_row_label(cid, meta[cid]["channel"], b))
                 if cid not in dropped:
                     # the published summary names the channel the way the row does: by its name when it has no id
-                    dropped_name = meta[cid]["channel"] if str(cid).startswith("unresolved:") else cid
+                    dropped_name = _row_label(cid, meta[cid]["channel"], b)
                     dropped[dropped_name] = (f"no publishable satellite line; published as access:{access} "
                                              "with no tuning numbers")
                 continue

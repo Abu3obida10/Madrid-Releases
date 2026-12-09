@@ -1569,6 +1569,76 @@ class VideoDropsAreCounted(unittest.TestCase):
         self.assertEqual(B.DROP_LABELS['video'], 'dropped as a video post')
 
 
+class AQuietChannelIsNotReadEveryBuild(unittest.TestCase):
+    """The build runs every couple of minutes for the live score, and the channels do not.
+
+    Measured 2026-12-09 over 20 builds: eight of ten declared channels put nothing on the strip in any of them,
+    and one of those carried 16 posts a build that were all older than a day. Re-reading a page that has not
+    changed buys nothing and spends a request. A channel that published inside CHANNEL_ACTIVE_MINUTES is still
+    read on every build: the cache must never delay a channel that is publishing.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 9, 15, 0, tzinfo=B.dt.timezone.utc)
+
+    def cache(self, fetched_min_ago, newest_min_ago):
+        stamp = lambda m: (self.NOW - B.dt.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        return {'fetched_at': stamp(fetched_min_ago),
+                'newest': stamp(newest_min_ago) if newest_min_ago is not None else None,
+                'posts': [['2026-12-09T14:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري', 'p1']],
+                'per': {'ok': True, 'posts': 1}}
+
+    def test_a_quiet_channel_inside_the_cache_window_is_not_fetched_again(self):
+        self.assertTrue(B.serve_channel_from_cache(self.cache(5, 300), self.NOW))
+
+    def test_a_channel_that_published_within_the_hour_is_read_again(self):
+        self.assertFalse(B.serve_channel_from_cache(self.cache(5, 10), self.NOW))
+
+    def test_a_stale_cache_entry_is_fetched_again(self):
+        self.assertFalse(B.serve_channel_from_cache(self.cache(B.CHANNEL_CACHE_MINUTES + 1, 300), self.NOW))
+
+    def test_an_empty_cache_entry_is_fetched_again(self):
+        self.assertFalse(B.serve_channel_from_cache({}, self.NOW))
+        self.assertFalse(B.serve_channel_from_cache({'fetched_at': '2026-12-09T14:58:00Z'}, self.NOW))
+
+    def test_the_cache_file_round_trips(self):
+        import tempfile, os
+        path = os.path.join(tempfile.mkdtemp(), 'chan.json')
+        B.save_channel_cache({'chan': self.cache(2, 300)}, path)
+        self.assertEqual(B.load_channel_cache(path)['chan']['newest'], self.cache(2, 300)['newest'])
+        self.assertEqual(B.load_channel_cache(path + '.missing'), {})
+
+
+class AClosedPreviewIsNotSilence(unittest.TestCase):
+    """A channel whose preview page redirects carries no post at all - that is a closed door, not a quiet desk.
+
+    Measured 2026-12-09: two of the removed channels were removed for exactly this (t.me/s/<name> answers 302),
+    and one declared channel shows nothing on the strip. Counting a redirect as silence would put a fact in
+    `empty_streak` that the page never said.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 9, 15, 0, tzinfo=B.dt.timezone.utc)
+
+    def setUp(self):
+        self.feeds = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
+                      for f in B.FEEDS if f['name'] in B.DECLARED_FEEDS}
+
+    def test_a_closed_preview_has_its_own_state_and_count(self):
+        block = B.source_health_block(self.NOW, {'Akhbar_Alkora': {'ok': True, 'posts': 0, 'preview_off': True}},
+                                      dict(self.feeds), [], {}, {}, {}, None)
+        row = [r for r in block['not_read'] if r['name'] == 'Akhbar_Alkora'][0]
+        self.assertEqual(row['state'], 'preview_off')
+        # the row is labelled downstream from STATE_AR; the state has to have a sentence of its own there
+        self.assertEqual(B.STATE_AR['preview_off'], 'القناة قافلة المعاينة')
+        self.assertNotIn('empty_streak', row)
+        self.assertEqual(block['degraded_counts']['preview_off'], 1)
+        self.assertEqual(block['degraded_counts']['empty'], 0)
+        self.assertEqual(block['channels']['preview_off'], ['Akhbar_Alkora'])
+        self.assertEqual(block['channels']['empty'], [])
+        self.assertEqual(block['failed'], [])
+        self.assertTrue(block['ok'])
+        self.assertTrue(block['degraded'])
+
+
 class AQuietChannelIsNotARedGate(unittest.TestCase):
     """A channel that answers with no post is a degraded read, not a fault.
 

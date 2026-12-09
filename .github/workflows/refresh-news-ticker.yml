@@ -122,11 +122,14 @@ jobs:
             # 2026-12-08 (parent): named paths, never -A. With -A this lane stages whatever another lane left in
             # the tree, and a news commit carrying someone else's half-written file is the same fault as the queue
             # file above, one lane over. This list is every destination this lane writes: news.json and
-            # pipeline/news_ticker_log.json and pipeline/news_video_cache.json from build_news_ticker.py,
+            # pipeline/news_ticker_log.json, pipeline/news_video_cache.json and pipeline/news_channel_cache.json
+            # from build_news_ticker.py (the channel cache is state between builds: uncommitted, the next run
+            # starts empty and reads every channel again),
             # health/news_status.json from write_news_status.py, state.json from make_state.py, and
             # match_satellite_verified.json, which make_state.py derives before it hashes it - that file has to be
             # staged with state.json or the published hash would describe bytes that are not on main.
             for f in news.json pipeline/news_ticker_log.json pipeline/news_video_cache.json \
+                     pipeline/news_channel_cache.json \
                      health/news_status.json state.json match_satellite_verified.json; do
               if [ -e "$f" ]; then git add -- "$f"; fi
             done

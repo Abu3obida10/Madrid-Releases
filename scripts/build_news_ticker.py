@@ -55,6 +55,13 @@ LOG = os.path.join(ROOT, 'pipeline', 'news_ticker_log.json')
 # A live post's verdict comes free from the preview page; this file is what a carried post is judged by
 # on the next run, when the preview no longer shows it.
 VIDEO_CACHE = os.path.join(ROOT, 'pipeline', 'news_video_cache.json')
+CHANNEL_CACHE = os.path.join(ROOT, 'pipeline', 'news_channel_cache.json')
+# The build runs every couple of minutes because the same run feeds the live score, and most channels post a few
+# times a day: re-reading them every build buys nothing, spends a request and risks a rate limit. A channel that
+# published inside CHANNEL_ACTIVE_MINUTES is read on every build - the cache exists to stop re-reading the quiet
+# ones, never to delay a channel that is publishing - and the rest stand on their last read for this long.
+CHANNEL_CACHE_MINUTES = 12
+CHANNEL_ACTIVE_MINUTES = 60
 VIDEO_CACHE_MAX = 4000
 # Owner 2026-12-07 (parent): bylines and outlets these channels actually use, built from their own posts.
 # An exact match strips the head; anything else keeps its pipe. A rule cannot tell "جون كروس |" from
@@ -2921,6 +2928,7 @@ OFF_STATE_AR = {'source_refuses_access': 'المصدر رافض الوصول'}
 # says redirect only when urllib could not follow the address - it follows 301/302/303/307/308 by itself,
 # so what is left is a loop pointing at itself - and the sentence is what the screen has to show then.
 STATE_AR = {'stale': 'الديسك ده وقف',
+            'preview_off': 'القناة قافلة المعاينة',
             'failed': 'المصدر مش راد',
             'empty': 'المصدر رد ومفيش عنده جديد',
             'redirect': 'المصدر اتغيّر عنوانه'}
@@ -3407,6 +3415,52 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     return items, log_items
 
 
+def load_channel_cache(path=None):
+    """{channel: {fetched_at, posts, newest, per}} from the last run. A broken file is an empty cache."""
+    try:
+        with open(path or CHANNEL_CACHE, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    rows = doc.get('channels') if isinstance(doc, dict) else None
+    if not isinstance(rows, dict):
+        return {}
+    return {k: v for k, v in rows.items() if isinstance(v, dict)}
+
+
+def save_channel_cache(cache, path=None):
+    try:
+        with open(path or CHANNEL_CACHE, 'w', encoding='utf-8') as f:
+            json.dump({'channels': cache}, f, ensure_ascii=False)
+    except OSError:
+        pass
+
+
+def minutes_since(stamp, now):
+    try:
+        t = dt.datetime.strptime(str(stamp), '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    return max(0.0, (now - t).total_seconds() / 60.0)
+
+
+def serve_channel_from_cache(cached, now):
+    """True when this channel's last read can stand in for a fetch on this build.
+
+    Two questions, both answered from the cached read: is the read still inside CHANNEL_CACHE_MINUTES, and was
+    the channel quiet when it was taken? A channel that published inside CHANNEL_ACTIVE_MINUTES is read again on
+    every build, so a channel that is publishing is never delayed by the cache.
+    """
+    if not isinstance(cached, dict) or not cached.get('fetched_at') or cached.get('posts') is None:
+        return False
+    age = minutes_since(cached.get('fetched_at'), now)
+    if age is None or age > CHANNEL_CACHE_MINUTES:
+        return False
+    newest = cached.get('newest')
+    newest_age = minutes_since(newest, now) if newest else None
+    return newest_age is None or newest_age > CHANNEL_ACTIVE_MINUTES
+
+
 def load_video_cache(path=None):
     """{post path: True/False} from the last run. A missing or broken file is an empty cache, never a crash."""
     try:
@@ -3577,6 +3631,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
 
     failed_rows = []
     channel_empty_rows = []
+    preview_off_rows = []
     for name, row in sorted(per.items()):
         if not row.get('ok'):
             failed_rows.append({'name': name, 'kind': 'channel', 'state': 'fetch',
@@ -3587,6 +3642,14 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         # carried posts in the other 48, and each of those two turned the gate red over a page that answered.
         # It is named with its own state, its own start date and a streak, counted in `degraded_counts`, and
         # only DEAD_AFTER_DAYS of silence makes it a dead source, on its own list, and that is measured in time.
+        # A preview page that redirected is a closed door, not a quiet channel: it answers, it just carries no
+        # post at all, and no amount of waiting changes that. It gets its own state so `empty_streak` keeps
+        # meaning silence and nothing else.
+        if row.get('preview_off'):
+            preview_off_rows.append({'name': name, 'kind': 'channel', 'state': 'preview_off',
+                                     'error': row.get('error') or 'the preview page is off',
+                                     'since': _since(name, 'preview_off')})
+            continue
         # A row that does not carry the count at all is not evidence of zero, so only an explicit 0 is empty.
         if row.get('posts') == 0:
             _prev_row = _prev_rows.get(name) or {}
@@ -3815,7 +3878,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         not_read_rows.append(_r)
     # a channel that answered with nothing belongs here too: a source that put no line on the strip is absent
     # from the strip whether it is a feed or a channel, and this list exists so that absence always says why
-    not_read_rows.extend(dict(r) for r in live_channel_empty)
+    not_read_rows.extend(dict(r) for r in live_channel_empty + preview_off_rows)
     # Owner 2026-12-09 (parent): `unexplained` and `failed` were one number under two names, so a reader counted
     # the same problem twice. `failed` keeps meaning a hard failure. `unexplained` is now the only thing it can
     # honestly mean: a declared feed that reached no bucket at all - `unread` - which is a feed nobody has a
@@ -3825,11 +3888,14 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             'ok': _accounted,
             # Owner 2026-12-09 (parent): a source that is declared and not working, with its reason written down,
             # is a degraded feed rather than a red gate. This says so without moving `ok`.
-            'degraded': (_refused_known + _empty + _stale + _blocked) > 0,
+            'degraded': (_refused_known + _empty + _stale + _blocked + len(preview_off_rows)) > 0,
             # Owner 2026-12-09 (parent, 07:00): `degraded: true` alone does not say whether that is a desk asleep
             # or a desk that has refused us for a month. One explicit counter per state, beside the verdict.
             'degraded_counts': {'refused_known': _refused_known, 'empty': _empty, 'stale': _stale,
-                                'throttled': _throttled, 'blocked': _blocked},
+                                'throttled': _throttled, 'blocked': _blocked,
+                                # a closed preview is its own count: it is not silence, and a reader who wants to
+                                # know why a channel shows nothing has to be able to tell the two apart
+                                'preview_off': len(preview_off_rows)},
             # Owner 2026-12-09 (parent): the numbers `stale` is judged against, so a reader can redo the
             # arithmetic instead of trusting a colour.
             'content': {'items_in_window': _in_window,
@@ -3858,6 +3924,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                          'yielded': len(per) - len(channels_failed) - len(channels_empty),
                          'read': len(per) - len(channels_failed) - len(channels_empty),
                          'empty': channels_empty, 'failed': channels_failed,
+                         'preview_off': [r['name'] for r in preview_off_rows],
                          'removed': CHANNELS_REMOVED,
                          'paused': CHANNELS_PAUSED},
             # the denominator follows FEEDS, so it states how many of those can publish at all: 14 total with
@@ -3926,15 +3993,36 @@ def main(argv):
         prev_items = []
         prev_health = {}
     video_cache = load_video_cache()
+    channel_cache = load_channel_cache()
     posts, per = {}, {}
     for name in CHANNELS:
+        cached = channel_cache.get(name) or {}
+        if serve_channel_from_cache(cached, now):
+            posts[name] = [list(r) for r in (cached.get('posts') or [])]
+            per[name] = dict(cached.get('per') or {})
+            per[name]['cached'] = True
+            per[name]['cache_age_min'] = int(minutes_since(cached.get('fetched_at'), now) or 0)
+            continue
         try:
             html = get('https://t.me/s/%s?_=%d' % (name, int(time.time())))
         except Exception as e:  # noqa: BLE001
             per[name] = {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
+            # a failed read must not stand in for a read on the next build: the entry goes, so the next run asks
+            # the page again instead of serving the last good answer as if it were this one
+            channel_cache.pop(name, None)
             continue
         cdiag = {}
         parsed = parse_channel(html, cdiag)
+        if not parsed and 'tgme_widget_message' not in (html or ''):
+            # the page answered and it is not a preview page: t.me/s/<name> redirected to the channel page, so
+            # the public page carries no post at all. That is a closed preview, not a quiet channel, and putting
+            # it in the same counter as silence would state a fact the page never said.
+            posts[name] = []
+            per[name] = {'ok': True, 'posts': 0, 'preview_off': True,
+                         'error': 'the preview page redirected to the channel page: the public page carries no '
+                                  'post (preview off), so this is not a quiet channel'}
+            channel_cache.pop(name, None)
+            continue
         posts[name] = parsed
         # the verdict is already in this page: remembering it is what keeps the next run from opening the post
         for row in parsed:
@@ -3951,6 +4039,12 @@ def main(argv):
                      # post is the max, taken here before any filter, so it is what the channel posted and not
                      # what the filters kept.
                      'newest': max((r[0] for r in parsed), default=None)}
+        # the read is kept so the next few builds can skip the request; a channel that published inside
+        # CHANNEL_ACTIVE_MINUTES is read again on the next build whatever this says
+        channel_cache[name] = {'fetched_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                               'posts': parsed, 'newest': per[name]['newest'],
+                               'per': {k: v for k, v in per[name].items() if k != 'cached'}}
+    save_channel_cache(channel_cache)
     feeds, feed_health = [], {}
     for src in FEEDS:
         if src.get('fetch') is False:

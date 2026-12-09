@@ -357,7 +357,7 @@ def unmapped_reason(detail, coverage):
 # beside the row, in `unmapped[].reason`; the sentence follows it now, and only a class with nothing better to say
 # keeps the old words.
 NOT_MAPPED_REASON_AR = {
-    'source_does_not_cover': 'المصدر اللي بنقرا منه مش بيغطي البطولة دي',
+    'source_does_not_cover': 'قائمة المصدر النهاردة مفيهاش البطولة دي',
     'name_variant_in_listing': 'الماتش موجود في قائمة المصدر باسم مختلف، فمفيش صفحة اتطابقت',
     'names_disagree_at_kickoff': 'مفيش ماتش في قائمة المصدر بنفس الاسمين والساعة',
     'kickoff_disagrees_with_listing': 'الماتش موجود في القائمة بس بساعة مختلفة',

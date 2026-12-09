@@ -1822,24 +1822,45 @@ def roster_match(word, index):
     return None
 
 
+def _read_variants(image_path, workdir):
+    """The crop as it is, and the same crop flattened to a contrast-stretched grey.
+
+    Owner 2026-12-09 (parent): «٧ من ١١» - Güler, Tchouaméni, Konaté and Mbappé are all in the squad with
+    an Arabic name and a number, and the plain read drops the three printed in a lighter colour. Measured on
+    the Marca picture: the plain read finds 7 of the 11, the grey one 10, and the two together 11.
+    """
+    Image, ImageOps = _graphic_tools()
+    out = [image_path]
+    if Image is None or ImageOps is None:
+        return out
+    try:
+        grey = ImageOps.autocontrast(ImageOps.grayscale(Image.open(image_path).convert('RGB')))
+        path = os.path.splitext(image_path)[0] + '_grey.png'
+        grey.save(path)
+        out.append(path)
+    except Exception:
+        return out
+    return out
+
+
 def roster_players_in(image_path, index, workdir, height=None):
     """The squad members whose name is printed on this crop, in reading order and once each."""
     if not index:
         return []
-    toks = _ocr_tsv(image_path, 11, workdir) + _ocr_tsv(image_path, 6, workdir)
     limit = (height or 0) * 0.08
     out, seen = [], set()
-    for t in toks:
-        if t['conf'] < 40 or not re.search(r'[A-Za-z]{4,}', t['text']):
-            continue
-        if limit and t['h'] > limit:
-            continue
-        player = roster_match(t['text'], index)
-        if not player or player.get('name_latin') in seen:
-            continue
-        seen.add(player.get('name_latin'))
-        out.append({'latin': player.get('name_latin'), 'ar': player.get('name_ar') or '',
-                    'num': player.get('shirt_number'), 'top': t['t']})
+    for path in _read_variants(image_path, workdir):
+        for t in _ocr_tsv(path, 11, workdir) + _ocr_tsv(path, 6, workdir):
+            if t['conf'] < 40 or not re.search(r'[A-Za-z]{4,}', t['text']):
+                continue
+            if limit and t['h'] > limit:
+                continue
+            player = roster_match(t['text'], index)
+            if not player or player.get('name_latin') in seen:
+                continue
+            seen.add(player.get('name_latin'))
+            out.append({'latin': player.get('name_latin'), 'ar': player.get('name_ar') or '',
+                        'num': player.get('shirt_number'), 'top': t['t']})
     return out
 
 
@@ -1929,12 +1950,14 @@ def graphic_lineup_by_team(path, caption, workdir):
         W, H = im.size
         top, bottom = int(H * GRAPHIC_PITCH_TOP), int(H * GRAPHIC_PITCH_BOTTOM)
         crops = {}
+        # lossless, because the grey variant is built off this file and a re-encode costs a name: measured
+        # on the Marca picture, the same crop at quality 95 loses Mbappe on the grey pass
         for side, (x0, x1) in (('left', (0, W // 2)), ('right', (W // 2, W))):
-            crop = os.path.join(workdir, 'half_%s.jpg' % side)
-            im.crop((x0, top, x1, bottom)).save(crop, quality=95)
+            crop = os.path.join(workdir, 'half_%s.png' % side)
+            im.crop((x0, top, x1, bottom)).save(crop)
             crops[side] = crop
-        whole = os.path.join(workdir, 'pitch.jpg')
-        im.crop((0, top, W, bottom)).save(whole, quality=95)
+        whole = os.path.join(workdir, 'pitch.png')
+        im.crop((0, top, W, bottom)).save(whole)
     except Exception:
         # a picture this reader cannot open is the caller's business: it counts the error, and the readers
         # that read the whole file get their turn, which is where a broken download already ends up

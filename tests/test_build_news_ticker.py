@@ -1414,7 +1414,12 @@ class LineupBelongsToTheTeamInTheTitle(unittest.TestCase):
         self.assertEqual(getattr(lineup, 'team', None), 'ys:8633')
         arsenal = {p.get('name_ar') for p in B.load_team_roster({'cid': 'ys:9825', 'fotmob_ids': []})}
         self.assertEqual([n for n in lineup if re.sub(r' \(\d+\)$', '', n) in arsenal], [])
-        self.assertGreaterEqual(len(lineup), 7, list(lineup))
+        # all eleven, not the seven the plain read finds: the four it used to drop are named here so a
+        # regression on the grey pass is a failure and not a quiet short lineup
+        self.assertEqual(len(lineup), 11, list(lineup))
+        joined = ' '.join(lineup)
+        for name in ('جولر', 'تشواميني', 'كوناتي', 'مبابي'):
+            self.assertIn(name, joined)
         for name in lineup:
             self.assertIsNone(re.search(r'[A-Za-z]', name), name)
 

@@ -1501,18 +1501,35 @@ def build_coach(fg_name, fg, tb_coach, tb, photos=None):
     return out or None
 
 
-def form_block(form, source_url, read_at, team_ar):
+def form_block(form, source_url, read_at, team_ar, team_latin=None):
+    """The last-five block, with the opponent and the venue read off the team's own name.
+
+    Owner 2026-12-09 (parent): the side test compared the row's `home` - a Latin name off the FotMob team page
+    (`team_blocks/<id>.json` carries `name_latin` and no `name_ar`) - against the fixture's Arabic team name, so it
+    was false on every row: a team's home games came out with the team itself as the opponent and the venue as
+    `away`. 2509 of 7252 served form rows across 553 of 1167 fixtures carried that. The Latin name travels with the
+    block, so the test asks both names and a row is only ever called `away` when neither one matches.
+    """
     if not form:
         return None
+
+    def is_us(name):
+        if not name:
+            return False
+        if team_ar and norm(name) == norm(team_ar):
+            return True
+        return bool(team_latin) and norm(name) == norm(team_latin)
+
     rows = []
     for f in form[:5]:
         home, away = f.get('home'), f.get('away')
+        at_home = is_us(home)
         rows.append({
             'date': f.get('date'),
             'result': f.get('result'),
             'score': f.get('score'),
-            'opponent': away if norm(home) == norm(team_ar) else home,
-            'venue': 'home' if norm(home) == norm(team_ar) else 'away',
+            'opponent': away if at_home else home,
+            'venue': 'home' if at_home else 'away',
             'competition': f.get('tournament'),
             'source_url': f.get('match_url'),
         })
@@ -2943,7 +2960,8 @@ def main():
             tb = team_blocks.get(str(tid)) if tid else None
             if tb and tb.get('form'):
                 team_ar = rec.get('home_ar') if side == 'home' else rec.get('away_ar')
-                fb = form_block(tb['form'], tb.get('source_url'), tb.get('read_at_utc'), team_ar)
+                fb = form_block(tb['form'], tb.get('source_url'), tb.get('read_at_utc'), team_ar,
+                                tb.get('name_latin'))
                 if fb:
                     doc.setdefault('form', {})[side] = fb
         # the published h2h file first (it is re-read on its own schedule); otherwise the meetings the

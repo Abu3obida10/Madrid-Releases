@@ -42,18 +42,48 @@ SLOTS = {
 
 
 class SlotTable(unittest.TestCase):
-    def test_a_slot_the_competition_never_plays_publishes_no_time(self):
+    def test_a_slot_the_competition_never_plays_keeps_the_time_the_row_published(self):
+        # Owner 2026-12-09 (parent 08:43): a reading we refuse does not erase a time the row already published.
+        # The refusal is recorded beside the time, and the row keeps its key: a time nobody confirmed is worse
+        # than a time one source confirmed and the table does not know about.
         row = _row()                                   # Sunday, 14:00Z = 15:00 CET
         counts = KP.apply([row], SLOTS, {})
         self.assertEqual(counts['impossible_slot'], 1)
+        self.assertEqual(row['kickoff_utc'], '2027-01-03T14:00:00Z')
+        self.assertIs(row['kickoff_time_unknown'], False)
+        self.assertEqual(row['kickoff_state'], 'conflicted')
+        self.assertTrue(row['kickoff_reason_ar'])
+        self.assertEqual(row['match_key'], '2027-01-03|14:00|ys:8633|ys:8305')
+        self.assertEqual(row['canon'], '2027-01-03T14:00:00|ys:8633|ys:8305')
+        self.assertEqual(row['kickoff_source_time'], '2027-01-03T14:00:00Z')
+        self.assertEqual(row['kickoff_conflict']['kept_time_utc'], '2027-01-03T14:00:00Z')
+        self.assertEqual(row['kickoff_conflict']['why'], 'impossible_slot')
+        self.assertTrue(row['kickoff_conflict']['reason_ar'])
+
+    def test_a_pinned_withdrawal_with_no_time_publishes_none(self):
+        # The other direction: a time the organiser took back is gone, not refused. No prior time, so nothing to keep.
+        row = _row(kickoff_utc=None, match_key='2027-01-03|NA|ys:8633|ys:8305', canon='NA|ys:8633|ys:8305')
+        pins = {'not_announced': [{'match_key': '2027-01-03|NA|ys:8633|ys:8305',
+                                   'reason_ar': 'المصدر سحب الوقت'}]}
+        counts = KP.apply([row], SLOTS, pins)
+        self.assertEqual(counts['pinned_not_announced'], 1)
         self.assertIsNone(row['kickoff_utc'])
         self.assertIs(row['kickoff_time_unknown'], True)
         self.assertEqual(row['kickoff_state'], 'not_announced')
-        self.assertTrue(row['kickoff_reason_ar'])
-        self.assertEqual(row['match_key'], '2027-01-03|NA|ys:8633|ys:8305')
-        self.assertIn('2027-01-03|14:00|ys:8633|ys:8305', row['legacy_keys'])
+        self.assertNotIn('kickoff_conflict', row)
+
+    def test_a_pinned_withdrawal_clears_a_time_the_table_accepted(self):
+        # A postponement is the organiser's own act: it clears a time even though that time was fine, and it leaves
+        # no conflict behind, because nothing was refused.
+        row = _row()
+        pins = {'not_announced': [{'match_key': '2027-01-03|14:00|ys:8633|ys:8305', 'reason_ar': 'اتأجل'}]}
+        counts = KP.apply([row], SLOTS, pins)
+        self.assertEqual(counts['pinned_not_announced'], 1)
+        self.assertIsNone(row['kickoff_utc'])
+        self.assertIs(row['kickoff_time_unknown'], True)
         self.assertEqual(row['kickoff_source_time'], '2027-01-03T14:00:00Z')
-        self.assertEqual(row['canon'], 'NA|ys:8633|ys:8305')
+        self.assertNotIn('kickoff_conflict', row)
+        self.assertEqual(counts['impossible_slot'], 0)
 
     def test_the_announced_slot_is_kept(self):
         row = _row(match_key='2027-01-03|15:15|ys:8633|ys:8305', kickoff_utc='2027-01-03T15:15:00Z')
@@ -200,8 +230,11 @@ class GateAcceptsWhatThePolicyWrites(unittest.TestCase):
         return res.get('errors') or []
 
     def test_the_na_key_passes_only_with_the_flag_and_a_written_reason(self):
-        row = _row()
-        KP.apply([row], SLOTS, {})
+        # The NA shape is built here, not produced by the policy: since a refused slot keeps its time, the policy no
+        # longer turns this row into an NA key, and the gate's own rule is what this test is about.
+        row = _row(kickoff_utc=None, match_key='2027-01-03|NA|ys:8633|ys:8305', canon='NA|ys:8633|ys:8305',
+                   kickoff_time_unknown=True, kickoff_state='not_announced',
+                   kickoff_reason_ar='مفيش وقت معلن')
         self.assertEqual(self._errors(row), [])
         no_reason = dict(row, kickoff_reason_ar='')
         self.assertTrue(self._errors(no_reason))
@@ -364,7 +397,8 @@ class SlotTableTests(unittest.TestCase):
         self.assertEqual(counts['kept'], 1)
         self.assertEqual(counts['impossible_slot'], 1)
         self.assertEqual(midweek['kickoff_utc'], '2026-12-09T19:00:00Z')
-        self.assertIsNone(weekend['kickoff_utc'])
+        self.assertEqual(weekend['kickoff_utc'], '2027-01-09T14:00:00Z')
+        self.assertEqual(weekend['kickoff_state'], 'conflicted')
 
     def test_a_competition_with_no_table_is_left_unchecked(self):
         slots = KP.load_slots(os.path.join(ROOT, 'data', 'kickoff_slots.json'))
@@ -413,10 +447,11 @@ class AcceptedCandidateWins(unittest.TestCase):
         KP.apply([row], self.EGY, {})
         self.assertEqual(row['kickoff_utc'], '2026-12-10T18:00:00Z')
 
-    def test_with_no_accepted_candidate_the_time_is_still_not_published(self):
+    def test_with_no_accepted_candidate_the_published_time_stays_and_the_refusal_is_recorded(self):
         row = self._egy(rejected_legacy_keys=[])
         counts = KP.apply([row], self.EGY, {})
-        self.assertIsNone(row['kickoff_utc'])
+        self.assertEqual(row['kickoff_utc'], '2026-12-10T20:00:00Z')
+        self.assertEqual(row['kickoff_state'], 'conflicted')
         self.assertEqual(counts['impossible_slot'], 1)
         self.assertEqual(row['kickoff_slot_state'], 'time_rejected_by_schedule')
 

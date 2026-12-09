@@ -53,6 +53,7 @@ SLOT_NO_TIME = 'no_time'                         # nothing to judge
 # after the published row was found to disagree with it. Not `kept`: kept means the row was left alone, this means it
 # was put back.
 SLOT_RESTORED = 'restored_from_source'
+SLOT_IMPOSSIBLE_WHY = 'impossible_slot'  # the why _not_announced keys the keep-the-time branch on
 
 # Owner 2026-12-09 (parent 07:45): the other direction - a re-read that names a time the row has never recorded. The
 # name alone would authorise a write, so it is only allowed together with a NEW source record on the same op
@@ -192,6 +193,19 @@ def _not_announced(rec, reason_ar, evidence=None, why='', date_window=None):
     old_time = rec.get('kickoff_utc')
     if rec.get('kickoff_state') == 'not_announced' and not old_time:
         return False
+    if old_time and why == SLOT_IMPOSSIBLE_WHY:
+        # Owner 2026-12-09 (parent 08:43): a refused reading does not erase a time the row already published. The
+        # row keeps the time it had, records the reading that was refused beside it, and says so; only a row that
+        # never had an accepted time publishes none. A withdrawn or postponed time is a different fact and still
+        # clears the time below, because there the organiser took it back rather than us refusing a reading.
+        rec['kickoff_source_time'] = old_time
+        rec['kickoff_conflict'] = {'rejected_reading': evidence, 'why': why,
+                                   'reason_ar': reason_ar, 'kept_time_utc': old_time}
+        rec['kickoff_time_unknown'] = False
+        rec['kickoff_state'] = 'conflicted'
+        rec['kickoff_reason_ar'] = reason_ar
+        rec['kickoff_policy'] = why
+        return True
     if old_time:
         rec['kickoff_source_time'] = old_time
     rec['kickoff_utc'] = None

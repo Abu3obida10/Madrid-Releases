@@ -406,6 +406,23 @@ def rekey_fixtures(kept, idx, centre_keys=None):
     return out, key_map, counters
 
 
+def entries_say_how_many(fixtures):
+    """Every entry that carries meetings says how many the source held.
+
+    The note promises that an entry without `matches_total` carries no rows, and one path broke that promise:
+    an entry rekeyed out of the previous file was copied as it was, so a fixture that had five meetings and no
+    total served five rows under an entry the note says carries none. Ten rows are carried per entry, so the
+    count is the rows the entry holds unless it was read this run and states the source's own total.
+    """
+    for v in fixtures:
+        if not isinstance(v, dict) or not v.get('matches'):
+            continue
+        if not v.get('matches_total'):
+            v['matches_total'] = len(v['matches'])
+        v['matches'] = v['matches'][:10]
+    return fixtures
+
+
 def file_counts(fixtures, unkeyed, run):
     """The counts block: the file as written, with the run's own counters kept under 'run'.
 
@@ -671,6 +688,7 @@ def main():
                 # read before this builder existed still gets one
                 v['split'] = split_of(v['matches'], home_of.get(k, ''))
             fixtures.append(v)
+    fixtures = entries_say_how_many(fixtures)
     fixtures.sort(key=lambda v: (v.get('match_key') or ''))
     counts = file_counts(fixtures, unkeyed, counts)
     counts['fixtures_with_meetings_before'] = meetings_before

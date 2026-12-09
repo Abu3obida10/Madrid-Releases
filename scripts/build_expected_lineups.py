@@ -551,7 +551,10 @@ def main():
             # The fixture still gets a row. Owner 2026-12-07 (parent): a fixture with no sheet has to say there is no
             # sheet yet; it must never read as "there are no lineups today". A reader that only sees it missing from
             # this file cannot tell the two apart.
-            fixtures.append(dict(base, state='not_mapped', checked_at=now.isoformat(), source_has_lineups=None,
+            # Owner 2026-12-09 (parent): checked_at means "a page was read at this time" and nothing else. A row
+            # with no source page was never read, so it carries no read time - the state and the reason already say
+            # why. Stamping the build clock here made 7 unread rows look read in every freshness count.
+            fixtures.append(dict(base, state='not_mapped', checked_at=None, source_has_lineups=None,
                                  reason_ar='لم تُحدَّد صفحة المصدر لهذه المباراة بعد',
                                  resolved_by=None, home=None, away=None))
             continue
@@ -580,7 +583,10 @@ def main():
         try:
             page, read_at, read_mode = read_game_page(gid, t, now, a.refresh)
         except Exception as e:
-            base.update({'state': 'read_error', 'checked_at': now.isoformat(), 'source_has_lineups': None,
+            # the page was asked for and the read failed: that is an attempt, not a read, so the attempt time is
+            # kept in its own field and checked_at stays empty.
+            base.update({'state': 'read_error', 'checked_at': None, 'attempted_at': now.isoformat(),
+                         'source_has_lineups': None,
                          'reason_ar': 'تعذر قراءة صفحة المصدر', 'error': str(e)[:200],
                          'home': None, 'away': None})
             fixtures.append(base)

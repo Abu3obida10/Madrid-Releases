@@ -1451,41 +1451,32 @@ class LineupBelongsToTheTeamInTheTitle(unittest.TestCase):
         self.assertEqual(carried[0]['lineup_ar'], ['تيبو كورتوا (1)'])
 
 
-class NoDeskWritesMoreThanItShows(unittest.TestCase):
-    """Owner 2026-12-09 (parent): «مفيش مصدر بيتكتب منه في الملف أكتر من items_display بتاعه» and «مصدر آخر
-    قراية ناجحة له أقدم من ٦ ساعات → صفر آيتم في الملف».
+class TheFileIsBoundedByItsWindowNotByACap(unittest.TestCase):
+    """Owner 2026-12-09 (parent): «مفيش سقف. مش سقف رقمي» - any cap, two lines or two hundred, is the same defect
+    as the list being cut, in a different haircut. What bounds the file is the freshness window.
 
-    Measured on the served file at 12:05Z: 240 lines, caps adding up to 106, and 44 lines over their own desk's
-    cap - 26 of them aljazeera_sport with 28 lines against a cap of 2.
+    A cap did stand in this build for one cycle and was inert: it read `items_display` off the feed config, and
+    that field is not a limit - the served row's `items_display` is `display_count(log_items, name, now)`, the
+    number of a desk's lines inside the window. Measured on the served file at 12:50Z: yallakora 47 lines in the
+    log while its row read 13.
     """
 
     NOW = B.dt.datetime(2026, 12, 9, 12, 0, tzinfo=B.dt.timezone.utc)
-    FEEDS = [{'name': 'a', 'url': 'u', 'items_display': 2}, {'name': 'b', 'url': 'u'}]
+    CLUBS = ('خيتافي', 'برشلونة', 'إشبيلية', 'فالنسيا', 'ريال سوسيداد', 'بلباو', 'فياريال')
 
-    def _items(self, name, n, at='2026-12-09T11:%02d:00Z'):
-        return [{'id': '%s%d' % (name, i), 'source': name, 'published_at': at % (i + 40)} for i in range(n)]
+    def test_a_desk_with_forty_seven_lines_keeps_forty_seven(self):
+        # a distinct minute in every line, because a number that disagrees is a different story to the dedupe:
+        # the point here is that nothing caps a desk, not that the dedupe is quiet
+        rows = [('2026-12-09T11:%02d:00Z' % (5 + i),
+                 'ريال مدريد يسجل هدفه في الدقيقة %d أمام خيتافي بالدوري الإسباني' % (i + 1),
+                 'http://x/%d' % i) for i in range(47)]
+        feeds = [{'name': 'capdesk', 'publish': True, 'rows': rows}]
+        items, log = B.build({}, self.NOW, feeds=feeds, stats={})
+        self.assertEqual(sum(1 for it in items if it['source'] == 'capdesk'), 47)
+        self.assertEqual(sum(1 for l in log if l['channel'] == 'capdesk'), 47)
 
-    def test_a_desk_keeps_only_what_it_can_show(self):
-        got, dropped = B.cap_by_display(self._items('a', 5), self.FEEDS, self.NOW)
-        self.assertEqual([it['id'] for it in got], ['a0', 'a1'])
-        self.assertEqual(dropped, 3)
-
-    def test_a_desk_with_no_cap_keeps_everything(self):
-        got, dropped = B.cap_by_display(self._items('b', 5), self.FEEDS, self.NOW)
-        self.assertEqual(len(got), 5)
-        self.assertEqual(dropped, 0)
-
-    def test_a_desk_quiet_for_six_hours_writes_nothing(self):
-        old = self._items('a', 2, at='2026-12-09T04:%02d:00Z')
-        got, dropped = B.cap_by_display(old, self.FEEDS, self.NOW)
-        self.assertEqual(got, [])
-        self.assertEqual(dropped, 2)
-
-    def test_the_dropped_lines_are_counted_for_the_log(self):
-        stats = {}
-        B.cap_by_display(self._items('a', 5), self.FEEDS, self.NOW, stats)
-        self.assertEqual(stats.get('over_display_cap'), 3)
-        self.assertEqual(stats.get('closed_desk_lines'), 0)
+    def test_there_is_no_cap_function_to_reach_for(self):
+        self.assertFalse(hasattr(B, 'cap_by_display'))
 
     def test_the_row_carries_the_day_the_desk_closed(self):
         row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},

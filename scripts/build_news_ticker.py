@@ -2925,52 +2925,9 @@ def feed_state(h):
     return 'ok'
 
 
-# Owner 2026-12-09 (parent): «مصدر آخر قراية ناجحة له أقدم من ٦ ساعات → صفر آيتم في الملف».
+# Owner 2026-12-09 (parent): a desk whose freshest line is six hours old is closed, and the served row says
+# since when. It is a marker, not a cut: the file is bounded by the freshness window, and nothing else.
 FEED_CLOSED_HOURS = 6
-
-
-def cap_by_display(items, feeds, now, stats=None):
-    """No desk writes more lines into the file than it can show, and a desk quiet for six hours writes none.
-
-    Owner 2026-12-09 (parent): «مفيش مصدر بيتكتب منه في الملف أكتر من items_display بتاعه». The file said 240
-    news lines while the caps added up to 106; the rest was space, and a count that lied about what the app
-    has. Measured on the served file at 12:05Z: 44 of the 240 were over their own desk's cap, 26 of them
-    aljazeera_sport with 28 lines against a cap of 2. The cap keeps the newest lines of each desk, because
-    the list arrives newest first.
-    """
-    caps = {}
-    for src in (feeds or []):
-        cap = src.get('items_display')
-        if isinstance(cap, int) and cap >= 0:
-            caps[src['name']] = cap
-    if not caps:
-        return items, 0
-    newest = {}
-    for it in items:
-        name = it.get('source')
-        at = it.get('published_at') or ''
-        if at > newest.get(name, ''):
-            newest[name] = at
-    kept, seen, dropped, closed = [], {}, 0, 0
-    for it in items:
-        name = it.get('source')
-        if name not in caps:
-            kept.append(it)
-            continue
-        at = newest.get(name)
-        if at and age_minutes(at, now) > FEED_CLOSED_HOURS * 60:
-            dropped += 1
-            closed += 1
-            continue
-        if seen.get(name, 0) >= caps[name]:
-            dropped += 1
-            continue
-        seen[name] = seen.get(name, 0) + 1
-        kept.append(it)
-    if stats is not None:
-        stats['over_display_cap'] = dropped - closed
-        stats['closed_desk_lines'] = closed
-    return kept, dropped
 
 
 def feed_source_row(src, h, stats=None, known_row=None):
@@ -3337,12 +3294,10 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         if rescued:
             items.sort(key=lambda it: it['published_at'], reverse=True)
             items = items[:MAX_ITEMS]
-    # Owner 2026-12-09 (parent): the cap and the closed desk are applied to the list that ships, before a single
-    # picture is opened, so no OCR is spent on a line the file will not carry.
-    items, over_cap = cap_by_display(items, feeds, now, stats)
-    if over_cap:
-        keep_ids = {it.get('id') for it in items}
-        log_items = [l for l in log_items if l['id'] in keep_ids]
+    # Owner 2026-12-09 (parent): there is no per-desk cap here, and there is not going to be one. A cap - two
+    # lines or two hundred - cuts the list, and the list not being cut is the whole point of this lane. What
+    # bounds the file is the freshness window above. The cap that stood here for one build was inert anyway:
+    # the field it read, `items_display`, is the count of a desk's lines inside that window, not a limit.
     # Owner 2026-12-08 (parent): the pictures are read last, on the file that ships, not on the list before the
     # dedupe and the cap. Measured 2026-12-08 14:11Z: twelve passes were spent and an eleven-name lineup was read
     # off GOOL53/5791, and the story it was attached to never reached the file - the dedupe keeps the older copy

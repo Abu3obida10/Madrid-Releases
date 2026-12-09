@@ -22,7 +22,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from match_identity import app_stats_key  # noqa: E402
+from match_identity import app_stats_key, key_parts  # noqa: E402
 
 
 def main(argv):
@@ -51,10 +51,22 @@ def main(argv):
         k = app_stats_key(r)
         if k:
             by_app_key[k] = r
+    # Owner 2026-12-09 (parent 09:42): this tool looked the centre row up by the key it was about to change. When
+    # the key is the thing that moved, the lookup can never find it: it reported "no match_center row" for the one
+    # row it existed to fix and left it alone, because it assumed the row it came to repair was still intact.
+    # The ids never disagree, so the pair is the join - the same rule build_match_stats.rekey_to_centre_by_ids uses.
+    by_pair = {}
+    for r in centre_rows:
+        kp = key_parts(r.get('match_key'))
+        if kp:
+            by_pair.setdefault((kp[2], kp[3]), r)
 
     def centre_of(m):
-        hit = by_fixture.get((m.get('kickoff_utc'), str(m.get('home_name_ar') or '').strip(),
-                              str(m.get('away_name_ar') or '').strip()))
+        kp = key_parts(m.get('match_key'))
+        hit = by_pair.get((kp[2], kp[3])) if kp else None
+        if hit is None:
+            hit = by_fixture.get((m.get('kickoff_utc'), str(m.get('home_name_ar') or '').strip(),
+                                  str(m.get('away_name_ar') or '').strip()))
         if hit is None:
             hit = by_centre_key.get(m.get('match_key')) or by_app_key.get(m.get('match_key'))
         return hit

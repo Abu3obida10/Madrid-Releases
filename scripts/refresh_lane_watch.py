@@ -24,6 +24,14 @@ import os
 import sys
 import urllib.request
 
+# every fetch goes through the quoting helper. This one builds its urls from a repo name
+# and a run id, which are ascii today, so the call changes nothing today - and it is here because the rule is about
+# the shape of the call site, not about today's arguments: the day this lane reads a branch name or a step name out
+# of an answer and puts it in a path, Request() raises UnicodeEncodeError before any connection is made and the
+# failure reads like the API refusing to answer. tests/test_urls_are_percent_encoded.py holds the rule for every
+# script that fetches, and this script was the one call site left out of it.
+from net_url import quote_url
+
 API = 'https://api.github.com'
 REPO = 'Abu3obida10/Madrid-Releases'
 WORKFLOW = 'refresh-centre.yml'
@@ -98,7 +106,7 @@ def verdict(summary, now, max_age_min=MAX_AGE_MIN):
 
 
 def get(url, token):
-    request = urllib.request.Request(url, headers={
+    request = urllib.request.Request(quote_url(url), headers={
         'Authorization': 'token %s' % token,
         'Accept': 'application/vnd.github+json',
         'User-Agent': 'madrid-refresh-lane-watch/1',

@@ -1,4 +1,4 @@
-import unittest, sys, os
+import shutil, tempfile, unittest, sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 from live_from_lane import apply_lane, preseed_upcoming
 from live_from_lane import RC_PAUSED, drop_unfed_preseed
@@ -460,9 +460,12 @@ class PausedLaneT(unittest.TestCase):
     age_s=1 from its last tick. The served file then described a lane that had stopped hours earlier as running."""
 
     def _run(self, lane, previous):
-        import tempfile, json, sys as _sys
+        import json, sys as _sys
         import live_from_lane as L
+        # every fixture directory this helper makes is removed when the test ends - the
+        # helper runs once per test and the suite's temp-dir count is a ceiling, not a suggestion.
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         with open(os.path.join(d, 'live_ticks.json'), 'w', encoding='utf8') as f:
             json.dump(previous, f)
         inp = os.path.join(d, 'lane.json')
@@ -565,9 +568,11 @@ class RowGuardPublish(unittest.TestCase):
     """The rules where the damage happened: the mirror replacing the published file."""
 
     def _publish(self, previous, lane, now=None):
-        import tempfile, json
+        import json
         import live_from_lane as L
+        # removed when the test ends, for the same reason as PausedLaneT._run above.
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         p = os.path.join(d, 'live_ticks.json')
         with open(p, 'w', encoding='utf8') as f:
             json.dump(previous, f)
@@ -687,10 +692,12 @@ class ReadStampVsContentStamp(unittest.TestCase):
         self.assertEqual(live['rows'][0]['changed_at_utc'], 'T2')
 
     def test_the_marker_does_not_move_for_a_read_stamp(self):
-        import json, os, tempfile
+        import json, os
         from feed_stamp import save_feed
         import lane_guard as G
-        d = tempfile.mkdtemp(); p = os.path.join(d, 'm.json')
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        p = os.path.join(d, 'm.json')
         with open(p, 'w', encoding='utf8') as f:
             json.dump({'updated_at': 'OLD', 'rows': [{'read_at_utc': 'T1', 'status': 'live', 'score_home': 1}]}, f)
         changed, stamp = save_feed(p, {'updated_at': 'NEW',

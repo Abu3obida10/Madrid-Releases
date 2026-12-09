@@ -14,6 +14,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -22,9 +23,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANES = ('lineups', 'scores', 'channels', 'stats', 'kickoff')
 
 
-def stamp_tree(files, cycle_stamp=None):
-    """Run the module against a temp tree holding these files. Give back (code, stdout, tree)."""
+def stamp_tree(owner, files, cycle_stamp=None):
+    """Run the module against a temp tree holding these files. Give back (code, stdout, err, tree).
+
+    the tree is removed when the calling test ends. `owner` is the TestCase, because a
+    helper that makes a directory on every call is where the suite's temp-dir count came from.
+    """
     d = tempfile.mkdtemp()
+    owner.addCleanup(shutil.rmtree, d, ignore_errors=True)
     doc = cycle_stamp if cycle_stamp is not None else {
         'source': 'broadcast-cycle',
         'cycle_at': '2026-12-09T07:35:14Z',
@@ -60,14 +66,14 @@ class TheCodeSaysWhetherTheWriterWrote(unittest.TestCase):
                       'match_channels.json': {'updated_at': '2026-12-09T08:09:00Z'},
                       'match_stats.json': {'updated_at': '2026-12-09T08:08:00Z'},
                       'kickoff_map.json': {'updated_at': '2026-12-09T08:07:00Z'}}
-        full, _, _, _ = stamp_tree(everything)
-        missing, out, _, _ = stamp_tree({'match_live.json': {'updated_at': '2026-12-09T08:10:00Z'}})
+        full, _, _, _ = stamp_tree(self, everything)
+        missing, out, _, _ = stamp_tree(self, {'match_live.json': {'updated_at': '2026-12-09T08:10:00Z'}})
         self.assertIn(full, (0, 1), 'a tree with every lane file is a clean run, not a defect')
         self.assertEqual(missing, 2, out)
         self.assertNotEqual(missing, full, 'a lane with no file and a clean tree must not look alike')
 
     def test_the_stamp_is_still_written_when_a_lane_has_no_file(self):
-        code, out, _, d = stamp_tree({'match_live.json': {'updated_at': '2026-12-09T08:10:00Z'}})
+        code, out, _, d = stamp_tree(self, {'match_live.json': {'updated_at': '2026-12-09T08:10:00Z'}})
         self.assertEqual(code, 2)
         with open(os.path.join(d, 'cycle_stamp.json'), encoding='utf-8') as f:
             doc = json.load(f)
@@ -76,7 +82,7 @@ class TheCodeSaysWhetherTheWriterWrote(unittest.TestCase):
 
     def test_a_crash_is_two_and_not_one(self):
         # a list where the document belongs: load() hands it back, main() dies on it
-        code, _, err, _ = stamp_tree({'match_live.json': {'updated_at': '2026-12-09T08:10:00Z'}},
+        code, _, err, _ = stamp_tree(self, {'match_live.json': {'updated_at': '2026-12-09T08:10:00Z'}},
                                      cycle_stamp=['not', 'a', 'document'])
         self.assertEqual(code, 2, err)
         self.assertIn('Traceback', err)

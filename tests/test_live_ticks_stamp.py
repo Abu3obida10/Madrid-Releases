@@ -142,7 +142,17 @@ class FailedReadStillTellsTheTruth(unittest.TestCase):
         self.assertEqual(on_disk['lane_state'], 'stale')
         self.assertEqual(on_disk['served_from'], 'repo')
         self.assertGreater(on_disk['age_s'], 600000)
-        self.assertEqual(on_disk['matches'], {'a': {'status': 'FT'}})
+        # the row is kept - that is the property this test is for - and it is no longer
+        # the bare {'status': 'FT'} it was written as. publish_lane runs normalise_lane_rows over every row before
+        # the document replaces the file (live_from_lane.py, owner 2026-12-09 00:16Z), and that pass writes `stale`
+        # and `stale_reason` on the row: an FT row whose own confidence agrees is not exposed, and it says so by
+        # name. The assertion names both fields rather than comparing the row to a shape the writer no longer
+        # produces, so a third field appearing here is still a failure and a row that disappears still is too.
+        self.assertEqual(sorted(on_disk['matches']), ['a'])
+        row = on_disk['matches']['a']
+        self.assertEqual(row.get('status'), 'FT')
+        self.assertIs(row.get('stale'), False)
+        self.assertEqual(row.get('stale_reason'), 'ft_agreed')
 
     def test_a_file_that_looks_young_is_still_stale_after_a_failed_read(self):
         d = tempfile.mkdtemp()

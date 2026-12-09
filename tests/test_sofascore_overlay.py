@@ -7,6 +7,7 @@ pick; a side needs a full eleven; a stale payload is not used; "asked and nothin
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -155,7 +156,11 @@ class WhatTheRowSays(unittest.TestCase):
 
 class ThePayloadItself(unittest.TestCase):
     def write(self, obj):
+        # a fixture the test makes is a fixture the test removes. This helper is called
+        # once per assertion and left a directory behind each time, which is how the suite's temp-dir count drifted
+        # past the ceiling scripts/known_temp_dirs.txt records.
         d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         p = os.path.join(d, 'p.json')
         with open(p, 'w') as fh:
             fh.write(obj if isinstance(obj, str) else json.dumps(obj))

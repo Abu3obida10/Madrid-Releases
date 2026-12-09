@@ -46,8 +46,13 @@ class DisputedScorePublished(unittest.TestCase):
         res = run([('a', {'status': 'LIVE', 'minute': 60, 'minute_at': LIVE,
                           'confidence': {'score': 'disputed'}})])
         self.assertEqual(res['errors'], [])
+        # the metrics block gained `named_disagreement` (feed_gate/validate_feeds.py,
+        # owner 2026-12-09 00:16Z) - the rows this check leaves unnamed because the row itself shows the
+        # disagreement with every source's number. A live row that names nothing is not one of them, so it reads 0
+        # while `any_status` counts it: the two numbers answer different questions and both stay visible.
         self.assertEqual(res['metrics']['disputed_score_published'],
-                         {'count': 0, 'live': 0, 'history': 0, 'no_age': 0, 'any_status': 1})
+                         {'count': 0, 'live': 0, 'history': 0, 'no_age': 0, 'any_status': 1,
+                          'named_disagreement': 0})
 
     def test_the_name_is_classified(self):
         self.assertIn('disputed_score_published', V.REPORTING_CHECKS)

@@ -87,8 +87,54 @@ class ARowComesFromTheLine(unittest.TestCase):
         self.assertTrue(all(p['row_index'] is None for p in s['starters']))
 
 
-class ThePublishedFileAgreesWithItself(unittest.TestCase):
+class TheRuleOnAFixtureTheTestOwns(unittest.TestCase):
+    """Both halves of the rule, on a fixture this test builds, so no change in the data can hide one of them.
+
+    this used to run over the published expected_lineups.json and assert that it held at
+    least one side with a line and at least one without. On 2026-12-10 the file held no side without one - every
+    side with starters had the source's own positions - so the test went red on a census it does not control and
+    said nothing about the rule. The rule is about the two shapes, so the fixture carries one of each: a side whose
+    eleven sits on the source's coordinates and a side whose pitch we drew ourselves.
+    """
+
+    def fixture(self):
+        return [{'match_key': 'test|measured|drawn',
+                 'home': side('4-2-3-1', MEASURED),
+                 'away': side('4-2-3-1', [None] * 11, measured=False)}]
+
     def test_row_index_follows_the_line_wherever_the_source_sent_positions(self):
+        fixtures = self.fixture()
+        with_line, without_line = B.attach_lines(fixtures)
+        self.assertEqual((with_line, without_line), (1, 1),
+                         'the fixture has to exercise both shapes for this test to say anything')
+        for f in fixtures:
+            name_script.apply_rows(f)
+        measured = [p['row_index'] for p in fixtures[0]['home']['starters']]
+        drawn = [p['row_index'] for p in fixtures[0]['away']['starters']]
+        # four bands behind the keeper, from y: 0 | 25 25 25 25 | 50 50 | 75 75 75 | 100
+        self.assertEqual(measured, [1, 2, 2, 2, 2, 3, 3, 4, 4, 4, 5])
+        self.assertEqual([p['line'] for p in fixtures[0]['home']['starters']],
+                         [0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 4])
+        self.assertEqual(drawn, [None] * 11, 'a pitch we drew ourselves gets no row')
+
+    def test_row_index_is_line_plus_one_and_never_a_second_reading_of_y(self):
+        fixtures = self.fixture()
+        B.attach_lines(fixtures)
+        for f in fixtures:
+            name_script.apply_rows(f)
+            for s in ('home', 'away'):
+                starters = (f.get(s) or {}).get('starters') or []
+                lines = [p.get('line') for p in starters]
+                rows = [p.get('row_index') for p in starters]
+                if all(isinstance(l, int) and not isinstance(l, bool) for l in lines):
+                    self.assertEqual(rows, [l + 1 for l in lines])
+                else:
+                    self.assertTrue(all(r is None for r in rows),
+                                    '%s %s has no line and a row anyway' % (f.get('match_key'), s))
+
+    def test_the_published_file_keeps_the_same_rule_whatever_it_carries(self):
+        """The real file, with no census asserted on it: every side it holds obeys the rule, and the test says how
+        many sides of each shape it saw instead of requiring both."""
         path = os.path.join(ROOT, 'expected_lineups.json')
         if not os.path.exists(path):
             self.skipTest('no published expected_lineups.json in this checkout')
@@ -99,21 +145,19 @@ class ThePublishedFileAgreesWithItself(unittest.TestCase):
         for f in doc['fixtures']:
             name_script.apply_rows(f)
             for s in ('home', 'away'):
-                sd = f.get(s) or {}
-                starters = sd.get('starters') or []
+                starters = (f.get(s) or {}).get('starters') or []
                 if not starters:
                     continue
                 lines = [p.get('line') for p in starters]
                 rows = [p.get('row_index') for p in starters]
-                if all(l is not None for l in lines):
+                if all(isinstance(l, int) and not isinstance(l, bool) for l in lines):
                     with_line += 1
                     self.assertEqual(rows, [l + 1 for l in lines])
                 else:
                     without_line += 1
                     self.assertTrue(all(r is None for r in rows),
                                     '%s %s has no line and a row anyway' % (f.get('match_key'), s))
-        self.assertGreater(with_line, 0)
-        self.assertGreater(without_line, 0)
+        self.assertGreater(with_line + without_line, 0, 'the published file holds no side to check')
 
 
 if __name__ == '__main__':

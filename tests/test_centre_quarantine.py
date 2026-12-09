@@ -1,0 +1,172 @@
+"""A row that breaks a per-row rule is held back on its own; the rest of the file publishes.
+
+Owner 2026-12-09 (parent 10:22). Replaces the QuarantineGate class that lived in test_center_status_vocabulary.py,
+which tested a gate that wrote a null status over the row and found the row by parsing the test's printed output.
+Every behaviour that class covered is covered here on the new road: a status the app cannot read, a null status with
+no reason, a row the app already reads is left alone, and a failure that cannot be localised still stops the run.
+All of it runs on documents the test builds; none of it reads the served file.
+"""
+import datetime as dt
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import centre_row_checks as C  # noqa: E402
+import quarantine_centre_rows as Q  # noqa: E402
+
+NOW = dt.datetime(2026, 12, 9, 12, 0, 0, tzinfo=dt.timezone.utc)
+FAMILY = set()
+
+
+def row(key, status='live', **kw):
+    r = {'match_key': key, 'status': status, 'channel_ar': 'بي إن 1'}
+    r.update(kw)
+    return r
+
+
+def run(built, published=None, channels=None, old=None, now=NOW):
+    return Q.quarantine({'matches': built}, None if published is None else {'matches': published},
+                        channels or {'matches': []}, FAMILY, old, now)
+
+
+class TheRowKeepsItsPublishedState(unittest.TestCase):
+    def test_a_status_the_app_cannot_read_keeps_the_published_row(self):
+        doc, st = run([row('a|1', 'two-source'), row('b|2')], published=[row('a|1', 'finished'), row('b|2')])
+        by = {r['match_key']: r for r in doc['matches']}
+        self.assertEqual(by['a|1']['status'], 'finished')
+        self.assertEqual(by['b|2']['status'], 'live')
+        self.assertEqual(st['held_back'], 1)
+        self.assertEqual(st['rows'][0]['held'], Q.HELD_PUBLISHED)
+
+    def test_the_record_names_the_test_the_wanted_state_and_the_missing_evidence(self):
+        _, st = run([row('a|1', 'two-source')], published=[row('a|1', 'finished')])
+        r = st['rows'][0]
+        self.assertIn(C.STATUS_VOCABULARY, r['tests'])
+        self.assertEqual(r['wanted'][C.STATUS_VOCABULARY], {'status': 'two-source'})
+        self.assertTrue(r['missing_evidence'])
+        self.assertEqual((r['first_seen'], r['count']), ('2026-12-09T12:00:00Z', 1))
+
+    def test_a_null_status_with_no_reason_is_held(self):
+        doc, st = run([row('c|3', None)], published=[row('c|3', 'not_started')])
+        self.assertEqual(doc['matches'][0]['status'], 'not_started')
+        self.assertIn(C.STATUS_UNRESOLVED_REASON, st['rows'][0]['tests'])
+
+    def test_a_row_the_app_reads_is_left_alone(self):
+        doc, st = run([row('d|4', 'finished')], published=[row('d|4', 'live')])
+        self.assertEqual(doc['matches'][0]['status'], 'finished')
+        self.assertEqual(st['held_back'], 0)
+
+    def test_an_unresolved_row_with_a_reason_is_not_a_failure(self):
+        _, st = run([row('e|5', None, status_unresolved='no kickoff time')])
+        self.assertEqual(st['held_back'], 0)
+
+    def test_the_channel_rule_holds_a_row_too(self):
+        ch = {'matches': [{'match_key': 'f|6', 'channel': 'بي إن 1'}]}
+        doc, st = run([row('f|6', channel_ar=''), row('g|7')], published=[row('f|6'), row('g|7')], channels=ch)
+        self.assertEqual(doc['matches'][0]['channel_ar'], 'بي إن 1')
+        self.assertIn(C.EMPTY_CHANNEL, st['rows'][0]['tests'])
+
+
+class ARowWithNoPublishedStateIsNotPublished(unittest.TestCase):
+    def test_no_published_row_means_it_is_left_out_and_named(self):
+        doc, st = run([row('h|8', 'two-source'), row('i|9')], published=[row('i|9')])
+        self.assertEqual([r['match_key'] for r in doc['matches']], ['i|9'])
+        self.assertEqual((st['rows'][0]['match_key'], st['rows'][0]['held']), ('h|8', Q.HELD_UNPUBLISHED))
+        self.assertEqual(st['not_published'], 1)
+
+    def test_no_published_file_at_all_is_the_same(self):
+        doc, st = run([row('h|8', 'two-source')], published=None)
+        self.assertEqual(doc['matches'], [])
+        self.assertEqual(st['not_published'], 1)
+
+    def test_a_published_row_that_breaks_the_same_rule_is_not_trusted(self):
+        doc, st = run([row('j|1', 'two-source')], published=[row('j|1', 'two-source')])
+        self.assertEqual(doc['matches'], [])
+        self.assertEqual(st['rows'][0]['held'], Q.HELD_UNPUBLISHED)
+
+    def test_no_status_is_ever_invented(self):
+        doc, _ = run([row('k|2', 'two-source')], published=None)
+        self.assertEqual([r.get('status') for r in doc['matches']], [])
+
+
+class TheBudgetFailsLoudly(unittest.TestCase):
+    def test_two_rows_is_inside_the_budget(self):
+        _, st = run([row('a|1', 'x'), row('b|2', 'x')], published=[row('a|1'), row('b|2')])
+        self.assertEqual((st['held_back'], st['over_budget']), (2, False))
+
+    def test_three_rows_is_over_it(self):
+        built = [row('a|1', 'x'), row('b|2', 'x'), row('c|3', 'x')]
+        _, st = run(built, published=[row('a|1'), row('b|2'), row('c|3')])
+        self.assertTrue(st['over_budget'])
+
+    def test_a_row_held_past_six_hours_is_over_it(self):
+        old = {'rows': [{'match_key': 'a|1', 'first_seen': '2026-12-09T05:59:00Z', 'count': 40}]}
+        _, st = run([row('a|1', 'x')], published=[row('a|1')], old=old)
+        self.assertTrue(st['over_budget'])
+        self.assertEqual(st['rows_over_hours'], ['a|1'])
+        self.assertEqual(st['rows'][0]['count'], 41)
+
+    def test_a_row_held_five_hours_is_not(self):
+        old = {'rows': [{'match_key': 'a|1', 'first_seen': '2026-12-09T07:00:00Z', 'count': 40}]}
+        _, st = run([row('a|1', 'x')], published=[row('a|1')], old=old)
+        self.assertFalse(st['over_budget'])
+        self.assertEqual(st['rows'][0]['first_seen'], '2026-12-09T07:00:00Z')
+
+    def test_a_row_that_recovers_leaves_the_record(self):
+        old = {'rows': [{'match_key': 'a|1', 'first_seen': '2026-12-09T05:00:00Z', 'count': 9}]}
+        _, st = run([row('a|1')], published=[row('a|1')], old=old)
+        self.assertEqual((st['held_back'], st['rows']), (0, []))
+
+
+class AFailureThatCannotBeLocalisedStillStops(unittest.TestCase):
+    def test_an_unreadable_centre_exits_nonzero(self):
+        original = Q._load
+        Q._load = lambda path: None
+        try:
+            self.assertEqual(Q.main(), 1)
+        finally:
+            Q._load = original
+
+    def test_the_main_path_exits_nonzero_over_budget(self):
+        written, saved = [], []
+        orig = (Q._load, Q._published_doc, Q.write_state, Q.checks.load_family_keys)
+        built = [row('a|1', 'x'), row('b|2', 'x'), row('c|3', 'x')]
+        Q._load = lambda path: ({'matches': built} if path == Q.CENTER else {'matches': []})
+        Q._published_doc = lambda: {'matches': [row('a|1'), row('b|2'), row('c|3')]}
+        Q.write_state = lambda st: written.append(st)
+        Q.checks.load_family_keys = lambda: set()
+        try:
+            self.assertEqual(Q.main(), 1)
+        finally:
+            Q._load, Q._published_doc, Q.write_state, Q.checks.load_family_keys = orig
+        self.assertTrue(written and written[0]['over_budget'])
+
+
+class TheRulesAreDataNotText(unittest.TestCase):
+    def test_every_failure_names_its_test_wanted_and_evidence(self):
+        for r in (row('a|1', 'x'), row('b|2', None), row('c|3', channel_ar='ثمانية'),
+                  row('d|4', broadcasts=[]), row('e|5', channel_ar='beIN 1')):
+            for f in C.row_failures_of(r, {}, set()):
+                self.assertIn(f['test'], C.TESTS)
+                self.assertEqual(set(f), {'match_key', 'test', 'wanted', 'missing_evidence'})
+
+    def test_the_quarantine_never_reads_a_printed_message(self):
+        import inspect
+        src = inspect.getsource(Q)
+        for gone in ('offending_keys', 'run_vocab_test', 'capture_output=True, text=True)\n    return p.returncode'):
+            self.assertNotIn(gone, src)
+        self.assertNotIn('re.findall', src)
+
+    def test_the_served_state_file_is_the_clean_shape(self):
+        import json
+        with open(os.path.join(ROOT, 'data', 'quarantine.json'), encoding='utf-8') as fh:
+            st = json.load(fh)
+        self.assertEqual(set(st), {'schema', 'max_rows', 'max_hours', 'held_back', 'not_published', 'over_budget',
+                                   'rows_over_hours', 'rows'})
+        self.assertEqual((st['max_rows'], st['max_hours']), (Q.MAX_ROWS, Q.MAX_HOURS))
+
+
+if __name__ == '__main__':
+    unittest.main()

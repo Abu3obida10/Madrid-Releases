@@ -123,13 +123,14 @@ jobs:
             # Owner 2026-12-07: the app reads channel_ar / channel_alt / channel_others and never broadcasts[],
             # so a row whose channel lives under the wrong key, or whose channel_ar is empty while the match has
             # a channel, fails here and nothing is committed.
-            python3 scripts/run_tests.py tests.test_center_channel_shape
-            # 2026-12-08 (parent 04:15Z): one malformed row must not stop the product. On 2026-12-07 the
-            # vocabulary test refused a single row (status null, empty status_unresolved) and the centre published
-            # nothing for 24 minutes - 21:06:55Z to 21:33:10Z, seven dispatched runs dead in 12-13s each. The shape
-            # test above still gates the publish. This step names the reason on the rows the vocabulary test
-            # refuses and lets the rest of the file go out; it exits non-zero when the failure is not row-shaped.
+            # Owner 2026-12-09 (parent 10:22): the quarantine is now the ONLY road for a row that breaks a per-row
+            # rule, the status vocabulary and the channel shape alike. It reads the rules as data
+            # (scripts/centre_row_checks.py), puts a failing row back to the state it was last published in or leaves it
+            # out and names it, and writes data/quarantine.json. More than two rows, or one held past six hours, fails
+            # the run here. The two tests below are still the whole-file proof, and now run on the file that is about to
+            # be committed: a row-shaped failure can no longer reach them.
             python3 scripts/quarantine_centre_rows.py
+            python3 scripts/run_tests.py tests.test_center_channel_shape
             python3 scripts/run_tests.py tests.test_center_status_vocabulary
             # 2026-12-08 (parent): every finished row's score against the committed ysscores read, offline. It exits 1
             # on any disagreement, so a centre that contradicts the page is not committed; a row the cache cannot
@@ -141,7 +142,7 @@ jobs:
             python3 scripts/build_sources.py || echo "sources: build failed, the published sources.json stands"
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add match_center.json state.json data/score_backfill.json health/commentator_reads.json
+            git add match_center.json state.json data/score_backfill.json health/commentator_reads.json data/quarantine.json
             if [ -e sources.json ]; then git add sources.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "centre: rebuilt from match_channels + the worker's live route"

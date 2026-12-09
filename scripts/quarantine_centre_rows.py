@@ -1,103 +1,148 @@
-"""Name the reason on a row the status vocabulary test refuses, instead of stopping the publish.
+"""Hold a failing centre row back on its own, so one bad row never stops the file.
 
-Owner 2026-12-08 (parent 04:15Z). On 2026-12-07 the centre published nothing for 24 minutes, 21:06:55Z to
-21:33:10Z: seven dispatched runs each died in 12-13s because tests.test_center_status_vocabulary refused ONE
-row - postponed|ys:7866|ys:207873, status null with an empty status_unresolved - after the builder had already
-written a good 495-row file. One malformed row stopped the whole product, and nobody was told for 24 minutes.
+Owner 2026-12-09 (parent 10:22). On 2026-12-07 one row failed the status vocabulary test and the centre published
+nothing for 24 minutes; on 2026-12-08 one row failed the channel-shape test and it stood still from 22:22Z. Both times
+494 good rows waited behind one. This is now the only road for a row that breaks a per-row rule:
 
-The vocabulary test exists for a real reason: the app treats a status it does not know as not_started, so a
-stray word hides a fixture from an upcoming list. That is why the row is not dropped and not guessed at. It is
-published with no status and with its reason in status_unresolved, which is the shape the app already reads and
-the shape the builder's own resolve_status() produces. Everything else in the file publishes normally.
+  * the rules are scripts/centre_row_checks.py and they return the failing rows as data; nothing here reads a test's
+    printed output;
+  * a failing row keeps the state it was last PUBLISHED in (the row in HEAD:match_center.json for the same key); the
+    rest of the file publishes;
+  * a failing row with no published state, or whose published state breaks the same rule, is not published at all
+    and is named - it never gets an invented status;
+  * data/quarantine.json records, per row, the test, the state the build wanted to publish, the evidence that was
+    missing, when it was first seen and for how many runs;
+  * the budget is TWO rows and SIX hours. Past either the run fails out loud, so a source that is wrong everywhere
+    still stops the lane and a single bad row does not.
 
-Run it between the build and the publish gate:
+Run it between the build and the publish tests:
     python3 scripts/build_match_center.py
     python3 scripts/quarantine_centre_rows.py
-    python3 scripts/run_tests.py tests.test_center_status_vocabulary
-
-Exit 0 when the vocabulary test passes, or when every row it refused could be quarantined and the test then
-passes. Exit non-zero when the failure is not row-shaped (a unit test inside the module, an unreadable file),
-so a real defect still stops the run exactly as it does today.
+The whole-file tests (tests.test_center_status_vocabulary, tests.test_center_channel_shape) still run after it and
+now prove the file that is about to publish is clean. Exit 0 within budget; exit 1 past it or on an unreadable file.
 """
+import copy
+import datetime as dt
 import json
 import os
-import re
 import subprocess
 import sys
-import datetime as dt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CENTER = os.path.join(ROOT, 'match_center.json')
-TEST = 'tests.test_center_status_vocabulary'
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
-import build_match_center as bmc  # noqa: E402
-import feed_stamp  # noqa: E402
+import centre_row_checks as checks  # noqa: E402
+
+CENTER = os.path.join(ROOT, 'match_center.json')
+CHANNELS = os.path.join(ROOT, 'match_channels.json')
+STATE = os.path.join(ROOT, 'data', 'quarantine.json')
+MAX_ROWS = 2
+MAX_HOURS = 6
+HELD_PUBLISHED = 'published_state_kept'
+HELD_UNPUBLISHED = 'not_published'
 
 
-def run_vocab_test():
-    p = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'run_tests.py'), TEST],
-                       cwd=ROOT, capture_output=True, text=True)
-    return p.returncode, (p.stdout or '') + (p.stderr or '')
+def _parse(ts):
+    return dt.datetime.strptime(ts, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
 
 
-def offending_keys(out):
-    """The match_keys the test printed. Every key it names is a row key, so it carries a pipe."""
-    keys = set()
-    for tok in re.findall(r"['\"]([^'\"\n]*\|[^'\"\n]*)['\"]", out):
-        if '|' in tok and len(tok) < 200:
-            keys.add(tok)
-    return keys
+def _iso(now):
+    return now.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
-def repair_rows(doc, keys, now):
-    """Return (doc, quarantined). No I/O, so the gate's decision can be tested on a document.
+def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
+    """Return (doc, state). No I/O, so the decision is testable on documents.
 
-    A row the app cannot read gets no status and a reason; a row the app already reads is left exactly as it is,
-    even when the test named it for some other reason.
+    `doc` is the built file, `prev_doc` the one last published (or None), `old_state` the committed
+    data/quarantine.json (or None). The returned doc has every failing row replaced by its published self or removed.
     """
-    quarantined = []
+    doc = copy.deepcopy(doc)
+    src = checks.channel_index(channels_doc)
+    failures = {}
     for r in doc.get('matches') or []:
-        if r.get('match_key') not in keys:
+        for f in checks.row_failures_of(r, src, family):
+            failures.setdefault(f['match_key'], []).append(f)
+    prev_rows = {}
+    for r in (prev_doc or {}).get('matches') or []:
+        prev_rows.setdefault(r.get('match_key'), r)
+    before = {r.get('match_key'): r for r in (old_state or {}).get('rows') or []}
+    kept, rows = [], []
+    for r in doc.get('matches') or []:
+        key = r.get('match_key')
+        if key not in failures:
+            kept.append(r)
             continue
-        word = r.get('status')
-        if word in bmc.APP_STATUSES:
-            continue
-        r['status_unresolved'] = (
-            'quarantined at publish time %s: the row carried status %r, which the app does not know, so it is '
-            'published with no status and this reason rather than stopping the whole file' % (now, word))
-        r['status'] = None
-        quarantined.append(r.get('match_key'))
-    return doc, quarantined
+        prev = prev_rows.get(key)
+        usable = prev is not None and not checks.row_failures_of(prev, src, family)
+        if usable:
+            kept.append(copy.deepcopy(prev))
+        old = before.get(key) or {}
+        rows.append({'match_key': key,
+                     'tests': sorted({f['test'] for f in failures[key]}),
+                     'wanted': {f['test']: f['wanted'] for f in failures[key]},
+                     'missing_evidence': sorted({f['missing_evidence'] for f in failures[key]}),
+                     'held': HELD_PUBLISHED if usable else HELD_UNPUBLISHED,
+                     'first_seen': old.get('first_seen') or _iso(now),
+                     'count': int(old.get('count') or 0) + 1})
+    doc['matches'] = kept
+    rows.sort(key=lambda x: x['match_key'] or '')
+    over = [r['match_key'] for r in rows
+            if (now - _parse(r['first_seen'])).total_seconds() > MAX_HOURS * 3600]
+    state = {'schema': 1, 'max_rows': MAX_ROWS, 'max_hours': MAX_HOURS,
+             'held_back': len(rows), 'not_published': sum(1 for r in rows if r['held'] == HELD_UNPUBLISHED),
+             'over_budget': len(rows) > MAX_ROWS or bool(over), 'rows_over_hours': over, 'rows': rows}
+    return doc, state
+
+
+def _published_doc():
+    p = subprocess.run(['git', 'show', 'HEAD:match_center.json'], cwd=ROOT, capture_output=True, text=True)
+    if p.returncode != 0:
+        return None
+    try:
+        return json.loads(p.stdout)
+    except ValueError:
+        return None
+
+
+def _load(path):
+    try:
+        with open(path, encoding='utf-8') as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def write_state(state):
+    """Only touch the file when it says something different, so a clean file never churns a commit."""
+    old = _load(STATE)
+    cmp_new = dict(state)
+    if old == cmp_new:
+        return
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    with open(STATE, 'w', encoding='utf-8') as fh:
+        json.dump(state, fh, ensure_ascii=False, indent=1)
+        fh.write('\n')
 
 
 def main():
-    rc, out = run_vocab_test()
-    if rc == 0:
-        print('status vocabulary: clean, nothing quarantined')
-        return 0
-    keys = offending_keys(out)
-    if not keys:
-        print('status vocabulary: failed and named no row, so this is not a row-shaped failure - stopping')
-        print(out[-2000:])
-        return rc
-    with open(CENTER, encoding='utf-8') as f:
-        doc = json.load(f)
-    now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    doc, quarantined = repair_rows(doc, keys, now)
-    if not quarantined:
-        print('status vocabulary: failed, named %d row(s), but none of them was a status word this gate can '
-              'quarantine - stopping' % len(keys))
-        print(out[-2000:])
-        return rc
-    feed_stamp.save_feed(CENTER, doc)
-    rc2, out2 = run_vocab_test()
-    if rc2 != 0:
-        print('status vocabulary: still failing after quarantining %d row(s) - stopping' % len(quarantined))
-        print(out2[-2000:])
-        return rc2
-    for k in quarantined:
-        print('::warning::centre row quarantined: %s (status published as null, reason in status_unresolved)' % k)
-    print('status vocabulary: %d row(s) quarantined, the rest of the file publishes' % len(quarantined))
+    doc, channels = _load(CENTER), _load(CHANNELS)
+    if not isinstance(doc, dict) or channels is None:
+        print('::error::centre quarantine: match_center.json or match_channels.json is unreadable - stopping')
+        return 1
+    now = dt.datetime.now(dt.timezone.utc)
+    new_doc, state = quarantine(doc, _published_doc(), channels, checks.load_family_keys(), _load(STATE), now)
+    write_state(state)
+    for r in state['rows']:
+        print('::warning::centre row held back: %s tests=%s %s first_seen=%s count=%d'
+              % (r['match_key'], ','.join(r['tests']), r['held'], r['first_seen'], r['count']))
+    print('centre quarantine: %d row(s) held back (%d not published), budget %d rows / %d hours'
+          % (state['held_back'], state['not_published'], MAX_ROWS, MAX_HOURS))
+    if state['over_budget']:
+        print('::error::centre quarantine over budget: %d row(s) held (max %d), rows past %d hours: %s'
+              % (state['held_back'], MAX_ROWS, MAX_HOURS, state['rows_over_hours'] or 'none'))
+        return 1
+    if state['held_back']:
+        import feed_stamp
+        feed_stamp.save_feed(CENTER, new_doc)
     return 0
 
 

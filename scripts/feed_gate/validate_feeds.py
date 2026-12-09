@@ -3118,7 +3118,10 @@ def digest_history(prev_entry, value, field="contents", limit=DIGEST_HISTORY):
 # A line an hour, kept beside the runs: the runs are a window of minutes and cannot answer "what does this
 # hour usually look like", which is the question a check that compares a count needs. 48 lines is two days. The
 # fields are the ones a check compares, not a copy of the run.
-HOURLY_KEEP = 48
+# Owner 2026-12-09 (parent): 720 hourly lines is 30 days, and the fill-ratio question needs weeks, not minutes.
+# One full run record (below) plus 720 minimal lines is what makes the history long without making it heavy:
+# a full run is ~1 KB of file entries, and 720 of those would be ~720 KB rewritten every hour on a public repo.
+HOURLY_KEEP = 720
 HOURLY_FILES = ("news.json", "match_details/index.json", "match_stats.json")
 
 
@@ -3138,12 +3141,18 @@ def _hour_line(run):
             "records": {n: (files.get(n) or {}).get("records") for n in HOURLY_FILES if n in files}}
 
 
-def write_history(path, health, keep=50):
+def write_history(path, health, keep=1):
     """Append this run to a bounded history file, so health is a series and not a snapshot.
 
     An hour's line is written once, when the hour is over, from the last run inside it - never rewritten as
     runs land. A line that changed every three minutes would read as half an hour the moment someone opened it
     in the middle of one, which is the same lie as a stamp that does not move with its content.
+
+    Owner 2026-12-09 (parent): the file serves two purposes and they want different retention. `runs` is the
+    witness - the previous build, the stamps it carried, the content digests a revert can come back against - and
+    it is one record, rewritten every run. `hours` is the series the fill-ratio question needs, and it is 30 days.
+    Trimming `runs` to one is only safe because the hour lines are closed from the runs BEFORE that trim: close
+    them first, and an hour that ended while the only retained run is the next one still gets its line.
     """
     doc = {"schema": 2, "kept": 0, "runs": [], "hours": []}
     if os.path.exists(path):
@@ -3172,8 +3181,8 @@ def write_history(path, health, keep=50):
                       "metrics": {k: v.get("ratio", 0.0) for k, v in (r.get("metrics") or {}).items()}}
                   for n, r in health["files"].items() if r["status"] != "absent"},
     })
-    runs = runs[-keep:]
-    # Close every hour the retained runs still cover and that has no line yet. Reading the hour from the runs
+    # Close the hour lines BEFORE trimming: with one retained run, the run that closed the previous hour is the
+    # one this trim would drop, and the hour would never get its line. Reading the hour from the runs
     # rather than from a clock keeps this correct across a restart, a skipped run or a hand-run gate.
     newest = _hour_of(runs[-1]["at"])
     done = {h.get("hour") for h in hours if isinstance(h, dict)}
@@ -3185,6 +3194,7 @@ def write_history(path, health, keep=50):
     for hour, run in last_of_hour.items():
         if hour != newest and hour not in done:
             hours.append(_hour_line(run))
+    runs = runs[-keep:]
     hours = sorted(hours, key=lambda h: str(h.get("hour") or ""))[-HOURLY_KEEP:]
     os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:

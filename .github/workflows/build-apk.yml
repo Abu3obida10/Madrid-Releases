@@ -1,0 +1,324 @@
+name: build-apk
+
+# Builds the signed release APK for the launcher on this repository's runner,
+# from the private source repository, and publishes it with a provenance record.
+#
+# Why here: every job on the private source repository is refused at startup -
+# "The job was not started because recent account payments have failed or your
+# spending limit needs to be increased" - in three seconds, on all 73 of its
+# runs. Nothing on a private repository on this account executes until its
+# included minutes reset. Standard runners on a public repository are free, so
+# the build runs here and the source is only ever read.
+#
+# Why dispatch only: this repository is public. A push trigger, and above all
+# pull_request_target, would hand the signing secrets to whatever a fork pushes.
+# Nothing but a manual run starts this job; the only other trigger that would be
+# acceptable is repository_dispatch, which needs a token of its own.
+#
+# Secrets this job needs, all in this repository:
+#   SOURCE_TOKEN        fine-grained, Contents: read, on Abu3obida10/Real-TV only
+#   ARDA_KEYSTORE_B64   the release keystore, base64
+#   ARDA_STORE_PASSWORD its store password (the key password is the same)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit or branch in Abu3obida10/Real-TV to build'
+        required: true
+        default: 'build-tree'
+      update_channel:
+        description: 'Also move update.json to this build (the in-app updater reads it)'
+        type: boolean
+        default: false
+      minify:
+        description: 'Run R8 (off passes -PnoMinify, the same code unminified and larger)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+env:
+  SOURCE_REPO: 'Abu3obida10/Real-TV'
+  UPDATE_REPO: 'Abu3obida10/Madrid-Releases'
+  UPDATE_BRANCH: 'apk'
+  # An APK whose signer differs cannot install over the copy on the TV, so a
+  # mismatch is a failure here, not a warning.
+  EXPECTED_CERT_SHA256: 'a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a'
+  # The owner's ceiling is 5-6 MB. The gate sits at the top of that band, so a
+  # working 5.5 MB build ships and a regression past the ceiling fails.
+  MAX_APK_BYTES: '6000000'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Name every secret this job is missing, before it starts
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+          KEYSTORE_B64: ${{ secrets.ARDA_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ARDA_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # Mask first, so nothing below can print them even by accident.
+          [ -n "${SOURCE_TOKEN:-}" ] && echo "::add-mask::${SOURCE_TOKEN}"
+          [ -n "${KEYSTORE_B64:-}" ] && echo "::add-mask::${KEYSTORE_B64}"
+          [ -n "${STORE_PASSWORD:-}" ] && echo "::add-mask::${STORE_PASSWORD}"
+          missing=0
+          for pair in "SOURCE_TOKEN:${SOURCE_TOKEN:-}" "ARDA_KEYSTORE_B64:${KEYSTORE_B64:-}" "ARDA_STORE_PASSWORD:${STORE_PASSWORD:-}"; do
+            name="${pair%%:*}"; value="${pair#*:}"
+            if [ -z "$value" ]; then echo "::error::$name is not set on this repository"; missing=1; fi
+          done
+          [ "$missing" = "0" ] || { echo "The build cannot run without the signing key and a read token for the source."; exit 1; }
+
+      - name: Check out this repository (for the provenance gate)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Read the source at the requested ref
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+          # An input never lands in a run block: it arrives as an environment
+          # value, so a crafted ref cannot become shell.
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::${SOURCE_TOKEN}"
+          # The token is a git header, never part of a URL: a failed clone prints
+          # the URL, and a URL carrying a token is a token in a log.
+          auth=$(printf 'x-access-token:%s' "$SOURCE_TOKEN" | base64 -w0)
+          git init -q src
+          git -C src remote add origin "https://github.com/${SOURCE_REPO}.git"
+          git -C src config http.extraheader "AUTHORIZATION: basic ${auth}"
+          git -C src fetch -q --depth 1 origin "$REF"
+          git -C src checkout -q --detach FETCH_HEAD
+          sha=$(git -C src rev-parse HEAD)
+          short=$(git -C src rev-parse --short=7 HEAD)
+          echo "SOURCE_SHA=$sha" >> "$GITHUB_ENV"
+          echo "SOURCE_SHORT=$short" >> "$GITHUB_ENV"
+          echo "source: ${SOURCE_REPO}@${REF} -> $sha"
+          vc=$(sed -n "s/^[[:space:]]*versionCode[[:space:]]\+\([0-9]\+\).*/\1/p" src/launcher/build.gradle | sed -n '1p')
+          vn=$(sed -n 's/^[[:space:]]*versionName[[:space:]]\+"\([^"]*\)".*/\1/p' src/launcher/build.gradle | sed -n '1p')
+          [ -n "$vc" ] || { echo "::error::no versionCode in src/launcher/build.gradle"; exit 1; }
+          echo "SOURCE_VERSION_CODE=$vc" >> "$GITHUB_ENV"
+          echo "SOURCE_VERSION_NAME=$vn" >> "$GITHUB_ENV"
+          echo "source declares versionCode $vc / \"$vn\""
+
+      # The filter the push trigger used to do badly: a build that changes
+      # nothing the user can install is not worth a runner, so a versionCode that
+      # is already published stops the job here instead of after forty minutes.
+      - name: Stop when this versionCode is already published
+        run: |
+          set -euo pipefail
+          git fetch -q --filter=blob:none --depth 1 origin "$UPDATE_BRANCH"
+          published=$(git ls-tree -r --name-only FETCH_HEAD | grep -E '^arda-v[0-9.]+-[0-9]+-[0-9a-f]+\.apk$' || true)
+          top=$(printf '%s\n' "$published" | sed -n 's/^arda-v[0-9.]\+-\([0-9]\+\)-[0-9a-f]\+\.apk$/\1/p' | sort -n | tail -1)
+          echo "highest published versionCode: ${top:-none}"
+          if [ -n "$top" ] && [ "$SOURCE_VERSION_CODE" -le "$top" ]; then
+            echo "::notice::versionCode $SOURCE_VERSION_CODE is not newer than the published $top, so there is nothing to publish. Bump versionCode in the source to build."
+            echo "SKIP_BUILD=1" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: env.SKIP_BUILD != '1'
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: env.SKIP_BUILD != '1'
+        with:
+          gradle-version: '8.9'
+          cache-read-only: false
+
+      - uses: android-actions/setup-android@v3
+        if: env.SKIP_BUILD != '1'
+        with:
+          packages: |
+            platforms;android-35
+            build-tools;35.0.0
+
+      - name: Install the release signing material
+        if: env.SKIP_BUILD != '1'
+        env:
+          KEYSTORE_B64: ${{ secrets.ARDA_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ARDA_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ARDA_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::${STORE_PASSWORD}"
+          dir="$RUNNER_TEMP/arda-signing"
+          mkdir -p "$dir"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$dir/arda-release.jks"
+          {
+            printf 'storeFile=%s\n' "$dir/arda-release.jks"
+            printf 'storePassword=%s\n' "$STORE_PASSWORD"
+            printf 'keyAlias=%s\n' "${KEY_ALIAS:-arda}"
+            printf 'keyPassword=%s\n' "$STORE_PASSWORD"
+          } > "$dir/signing.properties"
+          chmod 600 "$dir/signing.properties" "$dir/arda-release.jks"
+          echo "ARDA_SIGNING_DIR=$dir" >> "$GITHUB_ENV"
+          keytool -list -v -keystore "$dir/arda-release.jks" -storepass "$STORE_PASSWORD" 2>/dev/null \
+            | sed -n 's/.*SHA256: //p' | sed -n '1p' | tr -d ':' | tr 'A-F' 'a-f' > "$RUNNER_TEMP/cert-from-keystore.txt"
+          echo "keystore cert sha256: $(cat "$RUNNER_TEMP/cert-from-keystore.txt")"
+
+      - name: assembleRelease
+        if: env.SKIP_BUILD != '1'
+        env:
+          MINIFY: ${{ inputs.minify }}
+        run: |
+          set -o pipefail
+          cd src
+          flags=""
+          if [ "$MINIFY" = "false" ]; then flags="-PnoMinify"; echo "building without R8 (-PnoMinify)"; fi
+          gradle :launcher:assembleRelease --no-daemon --console=plain --stacktrace $flags \
+            -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m" 2>&1 | tee ../build.log
+
+      - name: Verify the APK against the published build
+        id: verify
+        if: env.SKIP_BUILD != '1'
+        env:
+          REF_NAME: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          apk=$(ls src/launcher/build/outputs/apk/release/*.apk | sed -n '1p')
+          bytes=$(stat -c%s "$apk")
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          bt="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          badging=$("$bt/aapt2" dump badging "$apk")
+          version_code=$(printf '%s\n' "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | sed -n '1p')
+          version_name=$(printf '%s\n' "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | sed -n '1p')
+          min_sdk=$(printf '%s\n' "$badging" | sed -n "s/.*sdkVersion:'\([0-9]*\)'.*/\1/p" | sed -n '1p')
+          target_sdk=$(printf '%s\n' "$badging" | sed -n "s/.*targetSdkVersion:'\([0-9]*\)'.*/\1/p" | sed -n '1p')
+          signer=$("$bt/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | sed -n '1p' | tr -d ':' | tr 'A-F' 'a-f')
+          abis=$(unzip -l "$apk" | sed -n 's|.*lib/\([^/]*\)/.*|\1|p' | sort -u | tr '\n' ' ')
+          [ -n "$abis" ] || abis="(none)"
+          {
+            printf 'versionName=%s\nversionCode=%s\nsize=%s\nsha256=%s\ncert_sha256=%s\nminSdk=%s\ntargetSdk=%s\nabis=%s\nsource=%s\nsource_commit=%s\nbuilt_at=%s\n' \
+              "$version_name" "$version_code" "$bytes" "$sha" "$signer" "$min_sdk" "$target_sdk" "$abis" \
+              "${SOURCE_REPO}@${REF_NAME}" "$SOURCE_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > "$RUNNER_TEMP/build-report.txt"
+          cat "$RUNNER_TEMP/build-report.txt"
+          echo "apk_path=$apk" >> "$GITHUB_OUTPUT"
+          echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
+          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "size_bytes=$bytes" >> "$GITHUB_OUTPUT"
+          fail=0
+          [ "$signer" = "$EXPECTED_CERT_SHA256" ] || { echo "::error::signer $signer is not the pinned certificate $EXPECTED_CERT_SHA256"; fail=1; }
+          [ "$version_code" = "$SOURCE_VERSION_CODE" ] || { echo "::error::the APK says versionCode $version_code but the source declares $SOURCE_VERSION_CODE"; fail=1; }
+          [ "$target_sdk" = "30" ] || { echo "::error::targetSdk $target_sdk is not 30"; fail=1; }
+          case "$abis" in *armeabi-v7a*) ;; *) echo "::error::no armeabi-v7a in the APK ($abis)"; fail=1;; esac
+          if [ "$bytes" -gt "$MAX_APK_BYTES" ]; then echo "::error::APK is $bytes bytes, over the $MAX_APK_BYTES limit"; fail=1; fi
+          [ "$fail" = "0" ]
+
+      # The published name carries the version and the commit it was built from,
+      # and provenance.json states the same three facts, so the gate in
+      # scripts/check_provenance.py can refuse a binary whose source is unknown.
+      - name: Publish the APK with its provenance record
+        if: env.SKIP_BUILD != '1'
+        env:
+          TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.verify.outputs.version_name }}
+          VERSION_CODE: ${{ steps.verify.outputs.version_code }}
+          APK_SHA256: ${{ steps.verify.outputs.sha256 }}
+          APK_PATH: ${{ steps.verify.outputs.apk_path }}
+        run: |
+          set -euo pipefail
+          name="arda-v${VERSION_NAME}-${VERSION_CODE}-${SOURCE_SHORT}.apk"
+          work="$RUNNER_TEMP/update-repo"
+          echo "::add-mask::${TOKEN}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git init -q "$work"
+          git -C "$work" remote add origin "https://github.com/${UPDATE_REPO}.git"
+          git -C "$work" config http.extraheader "AUTHORIZATION: basic ${auth}"
+          git -C "$work" fetch -q --depth 1 origin "$UPDATE_BRANCH"
+          git -C "$work" checkout -q -B "$UPDATE_BRANCH" FETCH_HEAD
+          cp "$APK_PATH" "$work/$name"
+          mapping=src/launcher/build/outputs/mapping/release/mapping.txt
+          if [ -f "$mapping" ]; then gzip -9c "$mapping" > "$work/mapping-v${VERSION_NAME}.txt.gz"; fi
+          cp "$RUNNER_TEMP/build-report.txt" "$work/${name%.apk}.txt"
+          python3 - "$name" <<'PY'
+          import json, os, sys
+          name = sys.argv[1]
+          doc = {
+              'versionCode': int(os.environ['VERSION_CODE']),
+              'versionName': os.environ['VERSION_NAME'],
+              'apk': name,
+              'sha256': os.environ['APK_SHA256'],
+              'sourceRepo': os.environ['SOURCE_REPO'],
+              'sourceRef': os.environ.get('GITHUB_REF_NAME') or 'workflow_dispatch',
+              'sourceCommit': os.environ['SOURCE_SHA'],
+              'builtAt': __import__('datetime').datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
+              'builtBy': 'build-apk.yml run %s' % os.environ['GITHUB_RUN_ID'],
+          }
+          json.dump(doc, open('provenance.json', 'w'), indent=1)
+          print(json.dumps(doc, indent=1))
+          PY
+          cd "$work"
+          git config user.name "arda-build-bot"
+          git config user.email "arda-build-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "v${VERSION_NAME} (${VERSION_CODE}): ${SOURCE_SHORT} release build from CI"
+          git push -q origin "HEAD:${UPDATE_BRANCH}"
+          echo "published $name ($(stat -c%s "$work/$name") bytes) and provenance.json to ${UPDATE_REPO}@${UPDATE_BRANCH}"
+
+      - name: Move update.json (only when asked)
+        if: env.SKIP_BUILD != '1' && inputs.update_channel
+        env:
+          TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.verify.outputs.version_name }}
+          VERSION_CODE: ${{ steps.verify.outputs.version_code }}
+          SIZE_BYTES: ${{ steps.verify.outputs.size_bytes }}
+          APK_SHA256: ${{ steps.verify.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          name="arda-v${VERSION_NAME}-${VERSION_CODE}-${SOURCE_SHORT}.apk"
+          work="$RUNNER_TEMP/update-repo"
+          cd "$work"
+          git pull -q --rebase origin "$UPDATE_BRANCH"
+          python3 - "$name" <<'PY'
+          import json, os, sys
+          name = sys.argv[1]
+          data = json.load(open('update.json')) if os.path.exists('update.json') else {}
+          data.update({
+              'versionCode': int(os.environ['VERSION_CODE']),
+              'versionName': os.environ['VERSION_NAME'],
+              'apkUrl': 'https://raw.githubusercontent.com/%s/%s/%s' % (os.environ['UPDATE_REPO'], os.environ['UPDATE_BRANCH'], name),
+              'sizeBytes': int(os.environ['SIZE_BYTES']),
+              'sha256': os.environ['APK_SHA256'],
+          })
+          json.dump(data, open('update.json', 'w'), indent=1)
+          print(open('update.json').read())
+          PY
+          git add update.json
+          git commit -qm "update.json -> v${VERSION_NAME} (${VERSION_CODE})"
+          git push -q origin "HEAD:${UPDATE_BRANCH}"
+
+      - name: Keep the build log and the APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ github.run_id }}
+          path: |
+            build.log
+            src/launcher/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore
+
+      - name: Summary
+        if: always()
+        env:
+          REF_NAME: ${{ inputs.ref }}
+        run: |
+          {
+            echo "### release APK"
+            echo "source: ${SOURCE_REPO}@${REF_NAME} ${SOURCE_SHA:-unknown}"
+            cat "$RUNNER_TEMP/build-report.txt" 2>/dev/null || echo "no build report"
+          } >> "$GITHUB_STEP_SUMMARY"

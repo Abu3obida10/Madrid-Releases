@@ -87,3 +87,44 @@ class APublishedReadIsNotErased(unittest.TestCase):
         built = [row('k2', '2026-12-08T09:00:00Z')]
         self.assertEqual(bmc.carry_published_read(built, [row('k1', '2026-12-08T10:00:00Z')]), [])
         self.assertEqual(built[0]['score']['as_of'], '2026-12-08T09:00:00Z')
+
+
+class TheOlderReadIsNotAlwaysAFailure(unittest.TestCase):
+    """A build with nothing newer to publish is a no-op when nothing is on the pitch.
+
+    Owner 2026-12-09 (parent 05:38): twelve centre runs went red on a build that was right to write nothing.
+    """
+
+    def _rows(self, as_of, status='finished'):
+        return [{'match_key': 'k1', 'status': status, 'score': {'as_of': as_of}}]
+
+    def test_no_live_row_and_a_short_lag_is_a_no_op(self):
+        verdict, line = bmc.classify_older_read(self._rows('2026-12-08T23:44:28Z'),
+                                                self._rows('2026-12-09T02:52:26Z'))
+        self.assertEqual(verdict, 'no_new_live_read')
+        self.assertIn('3.1h behind', line)
+
+    def test_a_live_row_makes_the_same_build_a_refusal(self):
+        verdict, line = bmc.classify_older_read(self._rows('2026-12-08T23:44:28Z'),
+                                                self._rows('2026-12-09T02:52:26Z', status='live'))
+        self.assertEqual(verdict, 'refused')
+        self.assertIn('live row(s) in the published file', line)
+
+    def test_a_read_past_the_limit_is_a_refusal(self):
+        verdict, line = bmc.classify_older_read(self._rows('2026-12-08T20:00:00Z'),
+                                                self._rows('2026-12-09T02:52:26Z'))
+        self.assertEqual(verdict, 'refused')
+        self.assertIn('over the 6h limit', line)
+
+    def test_a_build_that_would_thin_the_file_is_a_refusal(self):
+        built = [{'match_key': 'k1', 'status': 'finished', 'score': {'as_of': '2026-12-08T23:44:28Z'}}]
+        published = [{'match_key': 'k1', 'status': 'finished', 'score': {'as_of': '2026-12-09T02:52:26Z'}},
+                     {'match_key': 'k2', 'status': 'finished', 'score': {'as_of': '2026-12-09T01:00:00Z'}}]
+        verdict, line = bmc.classify_older_read(built, published)
+        self.assertEqual(verdict, 'refused')
+        self.assertIn('would thin 2 rows to 1', line)
+
+    def test_a_newer_build_is_ok(self):
+        verdict, _ = bmc.classify_older_read(self._rows('2026-12-09T03:00:00Z'),
+                                             self._rows('2026-12-09T02:52:26Z'))
+        self.assertEqual(verdict, 'ok')

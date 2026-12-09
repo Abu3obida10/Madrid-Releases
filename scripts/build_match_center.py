@@ -3233,6 +3233,43 @@ def refuses_older_read(new_rows, published_rows):
         new_max or '-', old_max or '-', len(rows_older_than_published(new_rows, published_rows)))
 
 
+# Owner 2026-12-09 (parent 05:38): a build that finds nothing newer than the published file is not a
+# failure when nothing is on the pitch. The live lane reads hourly, so an older read with no live row in
+# the published file is the correct state of the world, not a regression - twelve red runs on 09 December
+# were exactly that, and a red light that means "nothing happened" is how a real outage gets missed.
+# The same comparison with a live row in the published file, a file this build would thin, or a read more
+# than LIVE_READ_MAX_LAG_HOURS behind stays red. Six hours: the live lane fires hourly, so six runs in a
+# row producing no read at all is a feed that is down, and the longest benign overnight gap in the served
+# file is under four hours.
+LIVE_READ_MAX_LAG_HOURS = 6
+
+
+def classify_older_read(new_rows, published_rows):
+    """'ok' | 'no_new_live_read' | 'refused', with the line to print."""
+    refused, line = refuses_older_read(new_rows, published_rows)
+    if not refused:
+        return 'ok', line
+    new_max, old_max = newest_read(new_rows), newest_read(published_rows)
+    if _ts(new_max) is None or _ts(old_max) is None:
+        return 'refused', line + ' | one of the two reads has no timestamp to compare'
+    lag = (_ts(old_max) - _ts(new_max)).total_seconds() / 3600.0
+    live = [r for r in (published_rows or []) if str(r.get('status') or '').strip().lower() in ('live', 'ht')]
+    thinner = len(new_rows or []) < len(published_rows or [])
+    if not live and not thinner and lag <= LIVE_READ_MAX_LAG_HOURS:
+        return 'no_new_live_read', (
+            'no_new_live_read: nothing is on the pitch - the published file carries no live row and this build '
+            'read nothing newer (%s against %s, %.1fh behind); the published file stays, nothing is written'
+            % (new_max, old_max, lag))
+    why = []
+    if live:
+        why.append('%d live row(s) in the published file' % len(live))
+    if thinner:
+        why.append('this build would thin %d rows to %d' % (len(published_rows or []), len(new_rows or [])))
+    if lag > LIVE_READ_MAX_LAG_HOURS:
+        why.append('the read is %.1fh behind, over the %dh limit' % (lag, LIVE_READ_MAX_LAG_HOURS))
+    return 'refused', line + ' | ' + '; '.join(why)
+
+
 def load(path):
     with open(path, encoding='utf-8') as f:
         return json.load(f)
@@ -3441,10 +3478,13 @@ def main(argv=None):
     # Owner 2026-12-09 (parent): a rebuild may not publish reads older than the file it replaces, and every build
     # says how many rows went backwards against it. updated_at is not the comparison: it moves on every build,
     # including the builds that wrote an older read over a newer one (22:22Z and 23:26Z on 2026-12-08).
-    _refused, _line = refuses_older_read(doc.get('matches'), prev_doc.get('matches'))
+    _verdict, _line = classify_older_read(doc.get('matches'), prev_doc.get('matches'))
     print(_line)
-    if _refused:
+    if _verdict == 'refused':
         return 1
+    if _verdict == 'no_new_live_read':
+        # nothing to publish and nothing wrong: the run is green and writes no commit
+        return 0
 
     try:
         from feed_stamp import save_feed

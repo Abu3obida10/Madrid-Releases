@@ -58,7 +58,7 @@ class ScoreProvenanceIsTwoFindings(unittest.TestCase):
         row = {'score': {'source': 'filgoal', 'verified_url': 'https://www.ysscores.com/x',
                          'verified_source': 'filgoal'}}
         V.check_score_provenance(res, [('k', row)], {})
-        self.assertEqual(checks_of(res), {'score_source_url_wrong': 1})
+        self.assertEqual(checks_of(res), {'score_verified_url_conflict': 1})
 
     def test_a_row_carrying_a_page_and_no_label_is_not_a_finding(self):
         res = empty_res()

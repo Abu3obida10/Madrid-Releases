@@ -654,7 +654,8 @@ REPORTING_CHECKS = frozenset({
     "photo_url_invalid", "photo_placeholder", "placeholder", "played_arithmetic", "points_arithmetic",
     "rank_sequence",
     "referee_missing", "round_missing", "satellite_norad", "satellite_position",
-    "satellite_position_deg", "satellite_position_drift", "score_unlabelled",
+    "satellite_position_deg", "satellite_position_drift", "score_verified_url_unlabelled",
+    "score_verified_url_conflict",
     "scorer_name", "scorer_name_ar_missing", "scorer_name_unknown", "scorer_photo_missing",
     "scorer_rank_sequence", "scorer_side", "scorer_type", "scorer_value",
     "scorers_awaiting_parse", "scorers_empty", "scorers_not_list", "scorers_state",
@@ -2700,10 +2701,13 @@ def check_score_provenance(res, rows, ctx):
     not a statement from the source: scripts/score_provenance.py:63-66 builds it as `site = site_of(url)` and returns
     `'source_url_source': site`, so it is the same reading taken twice, and comparing it to the host of `source_url`
     is a comparison that cannot fail. A check that cannot fail is not a check; it is a confirmation wearing a check's
-    clothes, and it read as a defect count for two hours. The honest form of that question - who says this page is on
-    that site - needs the site to come from the source rather than be computed in the same pass. `lane` is not a
-    substitute either: it says who read the page, not which site the page is on. Do not add this half back until
-    `source_url_source` is written by the reader and not derived from the url beside it."""
+    clothes, and it read as a defect count for two hours. The tell was in its own number: 40 of 40 labelled rows
+    agreed with their page's host and 0 disagreed. A field that agrees with itself on every row is arithmetic, not
+    agreement - a real source disagrees sometimes - and the zero was read as health instead of as the answer. The
+    honest form of that question - who says this page is on that site - needs the site to come from the source rather
+    than be computed in the same pass. `lane` is not a substitute either: it says who read the page, not which site
+    the page is on. Do not add this half back until `source_url_source` is written by the reader and not derived from
+    the url beside it."""
     import urllib.parse
 
     def site(url):
@@ -2740,10 +2744,13 @@ def check_score_provenance(res, rows, ctx):
     # Owner 2026-12-09 (parent): "اسم واحد يجمع اتنين هو اللي خلّى «٣١ مشكلة» تطلع «٠ مشكلة»". `unlabelled` is a row
     # that names no site at all - a data boundary, not a wrong value. `wrong` is a row that names one site and points
     # at another - the provenance hole this check exists for.
-    add_error(res, "score_unlabelled", len(unlabelled),
+    # Owner 2026-12-09 (parent 15:22): both names say which page they are about. `score_source_url_wrong` named a
+    # field that no longer participates, and a name that points at a deleted field sends the next reader looking
+    # there. The pages this check reads now are verified_url and verified_source, and nothing else.
+    add_error(res, "score_verified_url_unlabelled", len(unlabelled),
               "a row names no site for its value while its page belongs to one: the label is 'unstated' or generic, "
               "so a reader cannot tell which site the number came from", unlabelled)
-    add_error(res, "score_source_url_wrong", len(wrong),
+    add_error(res, "score_verified_url_conflict", len(wrong),
               "a row names one site and points at another", wrong)
     # Owner 2026-12-08 (parent 16:44): "verified من غير verified_url = مرفوض في البوابة. القيمة اللي بتقول «متحقّق»
     # من غير صفحة اتقرأت مش متحقّقة." A row that claims a second read has to carry the page it was read on: the

@@ -42,9 +42,16 @@ class TestKeys(unittest.TestCase):
         self.assertEqual(fw.build_key('2026-12-20', '2026-12-20T20:00:00Z', '10260', '9826'),
                          '2026-12-20|20:00|ys:10260|ys:9826')
 
-    def test_no_time_no_key(self):
+    def test_no_time_is_keyed_with_NA(self):
+        # Owner 2026-12-09 (parent): a fixture whose kickoff the organiser has not announced is still a fixture.
+        # match_center publishes date|NA|... and match_channels already carries 14 such rows; raising here made the
+        # shape unrepresentable on this lane.
+        self.assertEqual(fw.build_key('2026-12-10', None, '101752', '101745'),
+                         '2026-12-10|NA|ys:101752|ys:101745')
+
+    def test_a_row_with_neither_date_nor_time_has_no_key(self):
         with self.assertRaises(ValueError):
-            fw.build_key('2026-12-20', None, '10260', '9826')
+            fw.build_key('', None, '10260', '9826')
 
 
 class TestMerge(unittest.TestCase):

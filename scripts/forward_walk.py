@@ -76,9 +76,17 @@ def name_matches(row_name: str, page_name: str) -> tuple[bool, str]:
 
 
 def build_key(date: str, kickoff_utc: Optional[str], home_id: str, away_id: str) -> str:
-    """The centre's key shape: date|HH:MM|ys:home|ys:away. A fixture with no readable time cannot be keyed."""
+    """The centre's key shape: date|HH:MM|ys:home|ys:away, and date|NA|ys:home|ys:away when no time is announced.
+
+    Owner 2026-12-09 (parent): NA is the stand-in for a time nobody has announced, not a missing value. match_center
+    publishes that shape (13 rows on 2026-12-09) and match_channels already carries 14 of them, so a function that
+    raised here made the shape unrepresentable on this lane: both call sites turned the raise into a refusal and the
+    fixture never landed. Only a row with neither a date nor a kickoff has no identity to key at all.
+    """
+    if not date:
+        raise ValueError('no date and no kickoff: a row with neither has no identity to key')
     if not kickoff_utc:
-        raise ValueError('no kickoff time: a fixture without a time cannot be keyed')
+        return '%s|NA|ys:%s|ys:%s' % (date, home_id, away_id)
     hhmm = kickoff_utc[11:16]
     return '%s|%s|ys:%s|ys:%s' % (date, hhmm, home_id, away_id)
 

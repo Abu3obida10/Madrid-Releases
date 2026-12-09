@@ -1417,7 +1417,66 @@ def main():
     for line in dropped_dups:
         print('DEDUP_DROPPED %s' % line)
 
-    # ---- the file's key space is the centre's ------------------------------------------------------------
+    # a key with the time either stated or NA: the shape the centre uses when it publishes no time at all
+KEY_PAIR = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(?:NA|\d{2}:\d{2})\|(ys:\d+)\|(ys:\d+)$')
+
+
+def rekey_to_centre_by_ids(kept, centre_rows):
+    """Move every stats row onto the centre row for the same id pair, and take the centre's kickoff with it.
+
+    Owner 2026-12-09 (parent 07:44): the join below matches on the two Arabic names, and a name comparison invents
+    defects that do not exist. غزل المحلة × الأهلي (stats) and غزل المحلة × الأهلي المصري (centre) are one fixture with
+    two spellings, so the stats row kept a 20:00Z kickoff the centre had already refused, and the app - which builds
+    its key from the centre and compares it to this file's keys - found no row for it. The ids never disagree, so the
+    pair is the join. The centre is the only writer of a time: a row whose centre publishes none takes None, and the
+    centre's key, with it.
+    """
+    by_pair = {}
+    for c in centre_rows or []:
+        m = KEY_PAIR.match(str(c.get('match_key') or ''))
+        if m:
+            by_pair.setdefault((m.group(2), m.group(3)), c)
+    out = {'moved': 0, 'kickoff_from_centre': 0, 'date_from_centre': 0, 'dropped': 0}
+    for old in list(kept):
+        m = KEY_PAIR.match(str(old or ''))
+        if not m:
+            continue
+        c = by_pair.get((m.group(2), m.group(3)))
+        if c is None:
+            continue
+        row = kept[old]
+        want = str(c.get('match_key') or '')
+        if not want or want == old:
+            # the centre keeps a timed key on a row it has already played while publishing no kickoff_utc (the slot
+            # table never rewrites the past). That time is history, not a withdrawal: this pass fills a date, and it
+            # takes a time only when the centre publishes one.
+            if c.get('kickoff_utc') and row.get('kickoff_utc') != c.get('kickoff_utc'):
+                row['kickoff_utc'] = c.get('kickoff_utc')
+                out['kickoff_from_centre'] += 1
+            if c.get('date') and row.get('date') != c.get('date'):
+                row['date'] = c.get('date')
+                out['date_from_centre'] += 1
+            continue
+        if want in kept:                 # two rows for one fixture: the one already on the centre key wins
+            kept.pop(old)
+            out['dropped'] += 1
+            continue
+        olds = ([row['rekeyed_from']] if isinstance(row.get('rekeyed_from'), str)
+                else list(row.get('rekeyed_from') or []))
+        if old not in olds:
+            olds.append(old)
+        row['rekeyed_from'] = olds
+        row['match_key'] = want
+        row['kickoff_utc'] = c.get('kickoff_utc')
+        if c.get('date'):
+            row['date'] = c.get('date')
+        kept[want] = row
+        kept.pop(old)
+        out['moved'] += 1
+    return out
+
+
+# ---- the file's key space is the centre's ------------------------------------------------------------
     # Owner 2026-12-07 (approved matcher patch): match_stats and match_center named the same fixture two ways and
     # shared only 46 keys of 366, so a client holding a centre key found no stats. A stats row now takes the centre
     # key of the row that shares its kickoff_utc and both Arabic names exactly, one candidate or nothing, and keeps
@@ -1465,6 +1524,18 @@ def main():
         rekeyed_centre += 1
     print('REKEY_CENTRE rows moved onto the centre key: %d | kickoffs taken from the centre: %d | ambiguous name '
           'pairs %d' % (rekeyed_centre, copied, len(ambiguous)))
+
+    # Owner 2026-12-09 (parent 07:44): the name join above misses a fixture whose two spellings differ, and the
+    # missed row keeps a kickoff the centre has withdrawn. The ids never disagree, so the pair runs second and wins.
+    try:
+        _centre_rows = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8')).get('matches') or []
+    except Exception as e:
+        _centre_rows = []
+        print('WARN match_center.json unreadable (%s): ids are not joined' % e)
+    _by_id = rekey_to_centre_by_ids(kept, _centre_rows)
+    print('REKEY_BY_IDS rows moved onto the centre key: %d | kickoffs taken from the centre: %d | dates filled: %d | '
+          'dropped as duplicates: %d' % (_by_id['moved'], _by_id['kickoff_from_centre'], _by_id['date_from_centre'],
+                                         _by_id['dropped']))
 
     type_fixed = sum(1 for m in kept.values() if normalise_stat_types(m))
     print('STATS_TYPES rows normalised to one type per key: %d' % type_fixed)

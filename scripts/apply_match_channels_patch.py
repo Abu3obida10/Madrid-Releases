@@ -252,9 +252,22 @@ def apply_stats(stats, patch):
         if row.get('kickoff_utc'):
             r['kickoff_utc'] = row['kickoff_utc']
         r['rekeyed_from'] = old_key
+        # Owner 2026-12-09 (parent 07:44): every mapping that pointed AT the old key follows it. This added
+        # km[old]=new and left the entries whose target was old pointing at a key no row carries any more - which is
+        # how 18:00|ghazl-el-mahalla|al-ahly-egypt kept pointing at a key the file had stopped carrying.
+        for k, v in list(km.items()):
+            if v == old_key:
+                km[k] = new_key
         km[old_key] = new_key
         by_key[new_key] = r
         out['moved'] += 1
+    # Owner 2026-12-09 (parent 07:46): a mapping whose target no row carries is worse than a missing one - a reader
+    # counts it as a real row. Nothing that survives this loop points at a key the file does not serve. The old key
+    # stays as a SOURCE (km[old] = new) because a client holding it must still resolve; that mapping's value is alive.
+    live = set(by_key)
+    out['dead_dropped'] = sum(1 for v in km.values() if v not in live)
+    for k in [k for k, v in km.items() if v not in live]:
+        km.pop(k, None)
     return out
 
 

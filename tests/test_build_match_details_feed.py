@@ -1248,7 +1248,7 @@ class FormSaysWhichOfThreeStatesItIsIn(unittest.TestCase):
     """
 
     def test_no_team_id_at_all(self):
-        self.assertEqual(b.form_absent_reason('', '', {}), 'no_team_id')
+        self.assertEqual(b.form_absent_reason('', '', {}), 'no_fotmob_team_id')
 
     def test_an_id_with_no_team_page(self):
         self.assertEqual(b.form_absent_reason('103017', '', {}), 'no_team_page')
@@ -1262,7 +1262,7 @@ class FormSaysWhichOfThreeStatesItIsIn(unittest.TestCase):
         self.assertEqual(b.form_absent_reason('103017', '316504', blocks), 'team_page_without_form')
 
     def test_the_three_states_count_as_checked_absence_not_as_missing(self):
-        for tok in ('no_team_id', 'no_team_page', 'team_page_without_form'):
+        for tok in ('no_fotmob_team_id', 'no_team_page', 'team_page_without_form'):
             self.assertIn(tok, b.CHECKED_ABSENT_REASONS)
             self.assertEqual(b.field_state(False, tok), 'checked_absent')
 

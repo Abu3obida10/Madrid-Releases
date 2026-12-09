@@ -624,7 +624,7 @@ def stop_reason(field, absent, reads):
     if state == 'removed_unwitnessed':
         return ('an earlier build published %s; no page read this cycle states it (read: %s), and this build '
                 'did not witness the removal' % (field, read_txt))
-    if state == 'no_team_id':
+    if state in ('no_fotmob_team_id', 'no_team_id'):
         return ('no FotMob team id is recorded for either side of this fixture, so no page can state %s' % field)
     if state == 'no_team_page':
         return ('the team page that states %s has not been fetched for either side of this fixture (read: %s)'
@@ -1919,7 +1919,7 @@ def form_absent_reason(home_id, away_id, team_blocks):
     """
     ids = [str(t) for t in (home_id, away_id) if t]
     if not ids:
-        return 'no_team_id'
+        return 'no_fotmob_team_id'
     blocks = [team_blocks.get(t) for t in ids]
     if not any(isinstance(b, dict) for b in blocks):
         return 'no_team_page'
@@ -1960,7 +1960,10 @@ CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'n
                           'no_goals_in_a_0_0',
                           'cited_page_is_another_match', 'not_read_this_cycle',
                           # Owner 2026-12-08 (parent 11:53): form's three states, split out of `no_source`.
-                          'no_team_id', 'no_team_page', 'team_page_without_form')
+                          # Owner 2026-12-09 (parent 01:42): the token names the missing key instead of saying
+                          # "no team id" - the id that is missing is the FotMob one. `no_team_id` stays accepted so a
+                          # row written before the rename still counts as checked_absent.
+                          'no_fotmob_team_id', 'no_team_id', 'no_team_page', 'team_page_without_form')
 
 
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',

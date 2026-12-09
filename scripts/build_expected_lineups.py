@@ -41,6 +41,9 @@ SCHEMA = 'expected-lineups/1'
 POSITION = {1: ('GK', 'حارس مرمى'), 2: ('DF', 'الدفاع'), 3: ('MF', 'الوسط'), 4: ('FW', 'الهجوم')}
 PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
 NO_XI_AR = 'المصدر لا يحمل تشكيلة متوقعة لهذه المباراة'
+# Owner 2026-12-09 13:23 (parent): `none` was one field for two worlds, "the source has not published yet" and "the
+# source does not carry this competition". The text follows the `waiting` field, never the other way round.
+WAITING_AR = 'المصدر لسه ما نشرش التشكيلة'
 
 # Owner 2026-12-09 07:55 Cairo (parent): `side()` returned None for two different worlds - a source that has not
 # published an XI, and a page this builder read that yielded zero players. The published file called both `none`,
@@ -497,6 +500,41 @@ def xi_row_state(h, aw, how_h, how_aw):
     return 'none', NO_XI_AR
 
 
+def mark_waiting(fixtures, now):
+    """Give every `none` row a `waiting` bool and the sentence that follows it.
+
+    `waiting` is true only when BOTH hold: (a) kickoff is still ahead of `now`, and (b) the competition has been read
+    before, meaning another fixture of the same competition in this same file carries an XI (state both or one_side).
+    One of the two alone is false, and `waiting_why` says which one failed, so a false is never silent. A row whose
+    kickoff or competition cannot be read is false with its own `waiting_why`, never a guess. Rows that are not `none`
+    are left untouched. Returns how many rows landed on each side.
+    """
+    covered = {f.get('competition_ar') for f in fixtures
+               if f.get('state') in ('both', 'one_side') and f.get('competition_ar')}
+    out = {'waiting': 0, 'not_waiting': 0}
+    for f in fixtures:
+        if f.get('state') != 'none':
+            continue
+        t = b365.parse_iso(f.get('kickoff_utc'))
+        comp = f.get('competition_ar')
+        if not t:
+            why = 'kickoff_unreadable'
+        elif t <= now:
+            why = 'kickoff_passed'
+        elif not comp:
+            why = 'competition_unknown'
+        elif comp not in covered:
+            why = 'competition_has_no_xi_in_file'
+        else:
+            why = None
+        f['waiting'] = why is None
+        f['waiting_why'] = why
+        if why is None:
+            f['reason_ar'] = WAITING_AR
+        out['waiting' if why is None else 'not_waiting'] += 1
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--centre', default=os.path.join(ROOT, 'match_center.json'))
@@ -643,6 +681,7 @@ def main():
                      'home': h, 'away': aw})
         fixtures.append(base)
 
+    waiting_counts = mark_waiting(fixtures, now)
     sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if s]
     starters = [p for s in sides for p in s.get('starters') or []]
     benches = [len(s.get('bench') or []) for s in sides]
@@ -662,6 +701,8 @@ def main():
             'one_side': sum(1 for f in fixtures if f.get('state') == 'one_side'),
             'none': sum(1 for f in fixtures if f.get('state') == 'none'),
             'read_zero': sum(1 for f in fixtures if f.get('state') == 'read_zero'),
+            # of the `none` rows: how many are a wait and how many are not (waiting_why says why on each row)
+            'none_waiting': waiting_counts,
             # How many SIDES landed in each of the three states, so an empty parse cannot hide inside `none`.
             'by_xi_state': dict(sorted(_bucket(
                 [{'state': v} for f in fixtures for v in (f.get('xi_state') or {}).values()], 'state').items())),

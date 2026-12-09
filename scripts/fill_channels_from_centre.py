@@ -34,11 +34,25 @@ def side_cid(name_ar, team_id):
     return 'n:%s' % T.norm(name_ar)
 
 
+def _canon_id(part):
+    """The number in a canon slot, when the slot names a source. `n:` is a name placeholder, never an id."""
+    bits = str(part or '').split(':', 1)
+    return bits[1] if len(bits) == 2 and bits[0] in ('ys', 'fm') else ''
+
+
 def side_ids(m):
-    """(home_id, away_id) as the row carries them: canon positions first, then explicit id fields."""
+    """(home_id, away_id) as the row carries them: canon positions first, then explicit id fields.
+
+    Owner 2026-12-09 (parent 10:32): the canon id was read only when its prefix was `ys:`, so a row whose canon says
+    `fm:` over the centre's own numbers carried no id at all and the match fell back to names - `ويلييتي سبورت`
+    against `ويليتي` - and the filler added a second row for a fixture the file already held:
+    `2026-12-06|16:00|fm:1799393|fm:101668` beside `2026-12-06|16:00|ys:1799393|ys:101668`. The prefix says which
+    source wrote the key, not which source the number belongs to. A number that really is the other source's simply
+    does not equal the centre's, and the name decides, exactly as before.
+    """
     c = (m.get('canon') or '').split('|')
-    h = c[1][3:] if len(c) == 3 and c[1].startswith('ys:') else ''
-    a = c[2][3:] if len(c) == 3 and c[2].startswith('ys:') else ''
+    h = _canon_id(c[1]) if len(c) == 3 else ''
+    a = _canon_id(c[2]) if len(c) == 3 else ''
     return (h or str(m.get('home_team_id') or ''), a or str(m.get('away_team_id') or ''))
 
 

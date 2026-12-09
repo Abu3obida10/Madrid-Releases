@@ -88,3 +88,21 @@ The fixture it belongs to is served (عجمان v يونايتد إف سي, fini
 up by its `ys:` composite key does not find the tombstone, so the row reads **never tried** where the truth is
 **tried and failed**. That is a state difference, not a number: it decides whether the next pass spends a read on the
 fixture at all. Until the shapes agree, a record keyed by a hash says nothing about the composite key it mirrors.
+
+## `team_stats.json`: no writer, the live team numbers are in `match_team_numbers.json`
+
+Owner 2026-12-09 (parent 12:12): no writer. Last build 2026-12-06T01:16:35Z (commit `06c6918c4`); no script in
+`scripts/` builds it and no workflow runs one. The app does not read it (`grep team_stats` over the app source: 0).
+The live team numbers are `match_team_numbers.json`, built every 30 minutes by `refresh-team-numbers.yml`. The file
+is recorded as dead, not removed: `build_player_stats.py`, `audit_unkeyed.py`, `centre_legacy_map.py` and
+`make_state.py` still name it, and deleting a published file is the owner's call.
+
+## A moving `updated_at` is a content stamp, not a read time
+
+Measured 2026-12-09 on a temporary copy of `match_stats.json` (the published file was not touched), through
+`feed_stamp.save_feed`, the writer `build_match_stats.py` ends with: the same body written again returns
+`changed False` and keeps `updated_at 2026-12-09T05:06:09Z`; one field added to one row returns `changed True` and
+moves it to the clock of that write. So `updated_at` on `match_stats.json` is the time of the last content change.
+`refresh-stats` ran every ~20 minutes and succeeded through the same hours (six runs 08:32Z to 10:00Z), so
+"7 hours" there is seven hours without a change in the body, and the file carries no stamp that says when it was last
+read. A reader that finds nothing new is indistinguishable, from the file alone, from a reader that is not running.

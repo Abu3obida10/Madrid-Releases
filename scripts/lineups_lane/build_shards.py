@@ -2,7 +2,8 @@
 """Refresh the lineup index from the 365scores lane, then run the publisher's builder as the last step.
 
 Order matters: index first, shard last, so a shard can never be older than the index it came from.
-The shard itself is written by scripts/build_lineups_day.py (the publisher's), never by this script.
+The dated shards are gone (2026-12-09): the app reads lineups_index.json and expected_lineups.json, never
+lineups_YYYYMMDD.json, and the builder that wrote them was deleted with its four lane calls.
 
 States this lane writes into lineups_index.json (each entry carries source="365scores", which makes it
 owned by this lane so a FotMob refresh cannot reset it):
@@ -195,15 +196,6 @@ def main(days=7):
     idx['entries_without_checked_at'] = len(idx['matches']) - len(_stamps)
     json.dump(idx, open(idx_path, 'w'), ensure_ascii=False, indent=1)
     owned = sum(1 for k, v in idx['matches'].items() if k[:10] in dset and v.get('source') in OWNED_SET)
-
-    cmd = [sys.executable, os.path.join(REPO, 'scripts', 'build_lineups_day.py'),
-           '--window', str(days), '--today', today.isoformat(),
-           '--predicted', '/tmp/expected_lineups.json']
-    out = subprocess.run(cmd, capture_output=True, text=True)
-    print(out.stdout.strip())
-    if out.returncode != 0:
-        print("builder failed:", out.stderr[-2000:])
-        return 1
 
     report = {"index_touched": touched, "entries_left_to_other_lanes": untouched, "pruned_orphan_keys": pruned,
               "owned_entries_in_window": owned,

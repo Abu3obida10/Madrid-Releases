@@ -123,15 +123,15 @@ jobs:
           # 700 second budget is what ends it, so the order decides which fixtures those seconds are spent on.
           python3 scripts/resolve_fotmob_ids.py --write --followed-first --limit 300 --resolve-seconds 700 --workers 2 --delay 0.4 || echo "::warning::resolve_fotmob_ids exited non-zero; the run continues and the ids it proved are still read"
           python3 scripts/build_match_details_feed.py --write
-          # Owner 2026-12-07: the seven day shards (lineups_YYYYMMDD.json, today + 6) are what the app asks for,
-          # and nothing in the repo rebuilt them: they were made by hand once and then went stale while the
-          # per-match files under lineups/ kept moving. Built here, right after the lane that owns those files,
-          # so a shard can never describe an older index than the one this run just wrote.
+          # 2026-12-09 (parent 09:51): this comment used to say the seven day shards are "what the app asks for".
+          # It was wrong, and the shards are gone with the builder that wrote them: the app reads lineups_index.json
+          # and expected_lineups.json. `grep -rn "lineups_" --include=*.kt` over the app returns two hits, both
+          # lineups_index.json, zero for lineups_YYYYMMDD.json - so four lanes were building a full document every
+          # cycle and throwing it away.
           # Owner 2026-12-07: the index is built from the fixtures the app serves, not from what was indexed
           # historically. 47 of the 68 matches in the next three days had no entry, so they read not_indexed: a
           # screen that says that for two thirds of today is the same as no lineup screen.
           python3 scripts/index_lineups_window.py --write
-          python3 scripts/build_lineups_day.py --window 7
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           # 2026-12-07 (parent): four runs in a row lost the push race between 08:18Z and 12:35Z. This lane had no
@@ -161,8 +161,7 @@ jobs:
               # the index and the shards are not kept: they are rebuilt here on this base, so the publisher's
               # entries, aggregate fields and checked_at values survive this lane's push instead of being replaced
               python3 scripts/index_lineups_window.py --write
-              python3 scripts/build_lineups_day.py --window 7
-            fi
+                fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # Owner 2026-12-09 (parent): data/fotmob_id_fixes.json was written by the resolver every cycle and never

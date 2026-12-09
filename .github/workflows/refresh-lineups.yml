@@ -8,8 +8,9 @@ name: refresh-lineups
 # all. This lane asks one question before it does anything: is a fixture inside the lineups window around now? If not, it
 # prints one line and stops, so most fires cost a checkout and a second of python.
 #
-# What it owns: lineups_YYYYMMDD.json for today and tomorrow, the per-match files under lineups/ for the fixtures
-# it re-read, lineups_index.json, and the venue/referee staging that same read produces. It never rebuilds the
+# What it owns: the per-match files under lineups/ for the fixtures it re-read, lineups_index.json, and the
+# venue/referee staging that same read produces. The dated shards (lineups_YYYYMMDD.json) are gone with their
+# builder on 2026-12-09: no app code read them. It never rebuilds the
 # centre and never touches match_details/, data/filgoal_match_pages.json, or any other lane's file.
 #
 # A shard is not restamped when nothing changed: feed_stamp decides each shard's marker from its content, and the
@@ -194,7 +195,6 @@ jobs:
           # announced one. One bounded look at +6h and +24h, recorded on the entry: two reads, not a poll.
           # 48h rather than the script default: a fire that misses the +24h look still has the next day to take it
           python3 scripts/lineup_post_whistle.py --write --lookback-hours 48
-          python3 scripts/build_lineups_day.py --window 7
           # Owner 2026-12-07: lineups_index.json is deliberately NOT in KEEP. Restoring it after a reset put a
           # copy built from an older base back on top of the publisher's commit, which is how this lane replaced
           # 486 entries carrying oldest_checked_at with 471 that had none. The index is rebuilt below against the
@@ -221,8 +221,7 @@ jobs:
 
               # the same look on the retry base, so an entry this run wrote is not lost to a reset
               python3 scripts/lineup_post_whistle.py --write --lookback-hours 48
-              python3 scripts/build_lineups_day.py --window 7
-            fi
+                fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add lineups lineups_index.json lineups_*.json data/match_venue_ref.json data/fotmob_page_h2h.json expected_lineups.json state.json

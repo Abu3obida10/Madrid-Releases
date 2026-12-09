@@ -17,12 +17,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'refresh-match-details.yml')
 STEP = 'Read filgoal pages, rebuild the deep dataset, commit'
-BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json', 'lineups_20261207.json',
-         'match_h2h.json')
+BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json', 'match_h2h.json')
 # build_match_h2h.py is stubbed for the same reason as the rest: the step runs it, so the fixture has to exist for the
 # step to reach the push loop this test is about. Added with details patch 6 (owner 2026-12-09 00:07), which put the h2h
 # builder inside the cycle; the test still asserts the push loop and the rebuild set, and nothing here loosens a check.
-STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py', 'build_lineups_day.py',
+STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py',
          'assert_fresh.py', 'resolve_365_fixtures.py', 'build_match_h2h.py', 'build_match_h2h_ar.py',
          'resolve_fotmob_ids.py')
 # build_match_h2h_ar.py is stubbed for the same reason: the Arabic competition pass now runs in this step (patch 0053),
@@ -30,7 +29,7 @@ STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups
 # in tests/test_build_match_h2h_ar_league.py.
 # the reads that cost a cycle, and the rebuilds that are cheap and must happen on the new base
 READS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py')
-REBUILDS = ('index_lineups_window.py', 'build_lineups_day.py')
+REBUILDS = ('index_lineups_window.py',)
 
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
@@ -96,8 +95,6 @@ class DetailsPushLoop(unittest.TestCase):
             fh.write('{"built": "match_details"}\n')
         with open(os.path.join(self.work, 'lineups_index.json'), 'w', encoding='utf-8') as fh:
             fh.write('{"built": "lineups_index"}\n')
-        with open(os.path.join(self.work, 'lineups_20261207.json'), 'w', encoding='utf-8') as fh:
-            fh.write('{"built": "lineups_20261207"}\n')
         with open(os.path.join(self.work, 'unrelated.json'), 'w', encoding='utf-8') as fh:
             fh.write('{}\n')
         git(self.work, 'add', '-A')

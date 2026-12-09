@@ -19,7 +19,7 @@ The rules, in the order they decide:
   * the per-match files the entries point at travel with them, and a predicted XI also lands in
     expected_lineups.json's `fixtures` (same per-fixture checked_at rule), which is what the shard builder reads.
 
-usage: merge_lineups_export.py --export PATH [--files-dir DIR] [--write] [--rebuild-shards]
+usage: merge_lineups_export.py --export PATH [--files-dir DIR] [--write]
 """
 import argparse
 import datetime as dt
@@ -561,7 +561,6 @@ def main(argv=None):
     ap.add_argument('--predicted', default=PREDICTED)
     ap.add_argument('--lineups', default=LINEUPS)
     ap.add_argument('--write', action='store_true')
-    ap.add_argument('--rebuild-shards', action='store_true')
     a = ap.parse_args(argv)
     export = load(a.export)
     files_dir = a.files_dir or os.path.dirname(os.path.abspath(a.export))
@@ -579,9 +578,6 @@ def main(argv=None):
         feed_stamp.save_feed(a.index, index)
         feed_stamp.save_feed(a.predicted, predicted)
     print(json.dumps(st, ensure_ascii=False, indent=1))
-    if a.rebuild_shards and a.write:
-        subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'build_lineups_day.py'),
-                        '--window', '7'], check=False)
     return 0
 
 

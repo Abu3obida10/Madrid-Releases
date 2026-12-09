@@ -69,6 +69,11 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
             'parse', 'shape', 'empty_records', 'file_missing', 'match_key_shape', 'duplicate_key',
             'status_not_in_app_vocabulary'})
 
+    def test_a_satellite_key_the_centre_lacks_reports_and_does_not_block(self):
+        # Owner 2026-12-09 (parent): the row is not this file's defect - the centre has not published the fixture,
+        # and centre_guard counts that. Same severity as channel_name_absent_from_centre, and a name that says so.
+        self.assertFalse(V.is_blocking('match_key_not_in_centre'))
+
     def test_a_reporting_check_is_not_in_the_blocking_set(self):
         for check in ('field_dropped', 'stale', 'metric_worse', 'stamp_frozen', 'records_dropped',
                       'live_fixture_field_dropped'):

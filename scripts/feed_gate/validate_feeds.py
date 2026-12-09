@@ -566,6 +566,11 @@ REPORTING_CHECKS = frozenset({
     "kickoff_date_outside_window", "kickoff_date_window_missing", "legacy_key_crosslink",
     "legacy_key_other_date", "legacy_key_time_differs", "lineup_side_missing",
     "live_fixture_field_dropped", "match_details_baseline", "metric_worse", "name_missing",
+    # Owner 2026-12-09 (parent): the satellite file copies its match key from the centre, so it answers the
+    # membership question and not the shape one. A key the centre does not publish is the centre's missing fixture,
+    # which centre_guard counts - same severity as channel_name_absent_from_centre, and a warning when the centre
+    # cannot be read rather than a silent pass.
+    "match_key_not_compared", "match_key_not_in_centre",
     "name_source_url", "not_probed_this_cycle", "past_match_without_channel", "past_match_without_score",
     "photo_url_invalid", "photo_placeholder", "placeholder", "played_arithmetic", "points_arithmetic",
     "rank_sequence",
@@ -1008,8 +1013,19 @@ def check_duplicates(res, rows):
 KEY_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}\|\d{2}:\d{2}\|.+\|.+$")
 
 
-def check_key_pattern(res, rows, stats_centre=None):
+def check_key_pattern(res, rows, stats_centre=None, centre_keys=None):
     """A match key is date|time|home|away; the app splits it, so a stray 'NA' breaks the row.
+
+    Owner 2026-12-09 (parent): on a file that copies its key from the centre, this function asks the one question
+    that file can answer. `centre_keys` is that mode - the centre's published keys - and the shape question is not
+    asked at all, because the file holds no kickoff state to excuse an honest NA and would refuse a row the centre
+    already vetted. `match_satellite_verified.json` is that file: on 2026-12-09 a fixture with no announced kickoff
+    (غزل المحلة x الأهلي المصري, key 2026-12-10|NA|ys:101752|ys:101745) turned the gate red with a key it had only
+    copied. A key the centre does not publish is still caught, and it is a named warning rather than a blocking
+    error: that row is not this file's defect, it is a fixture the centre has not published, and one question with
+    one owner belongs in one place - `centre_guard` counts the missing fixtures, the same way
+    `channel_name_absent_from_centre` reports this shape in the names check. A warning nobody reads is no check, so
+    the name says whose question it is. When the centre cannot be read the check says it compared nothing.
 
     Owner 2026-12-07: two exceptions, and the row states which one it is. A fixture whose kickoff was never announced
     has no time to put in the second field; the centre publishes it with kickoff_time_unknown true rather than deleting
@@ -1018,6 +1034,17 @@ def check_key_pattern(res, rows, stats_centre=None):
     (played, time never published); the holdout rule in tests/test_centre_holdout_rule.py states the same two, so the
     gate and the rule cannot drift apart. Any other key shape is still an error.
     """
+    if centre_keys is not None:
+        if not centre_keys:
+            add_warning(res, "match_key_not_compared", 1,
+                        "match_center.json was not readable, so no match key was compared with the centre", [])
+            return
+        unknown = [str(k) for k, _row in rows if str(k) not in centre_keys]
+        add_warning(res, "match_key_not_in_centre", len(unknown),
+                    "the centre publishes no row on this match key, so the row joins to no fixture on the device "
+                    "(the missing-fixture count is centre_guard's question, not this file's)", unknown)
+        return
+
     def excused(key, row):
         parts = str(key).split('|')
         # Owner 2026-12-07 (parent): a postponed fixture with no announced kickoff is now keyed on the documented
@@ -2792,7 +2819,14 @@ def validate_file(name, path, spec, ctx):
         check_duplicates(res, rows)
     stats_centre = centre_by_key(path) if name == "match_stats.json" else None
     if spec.get("key_pattern"):
-        check_key_pattern(res, rows, stats_centre)
+        if name == "match_satellite_verified.json":
+            # This file's match_key is copied from the centre, so the shape was already decided where the key was
+            # generated. Re-checking it here would refuse an honest `date|NA|home|away` row that carries none of the
+            # state fields the allowance reads - the whole class of them, every time a fixture has no announced
+            # kickoff. The question this file can answer is whether the centre publishes that key at all.
+            check_key_pattern(res, rows, centre_keys=set(centre_by_key(path)))
+        else:
+            check_key_pattern(res, rows, stats_centre)
         check_kickoff_windows(res, rows)
     if name == "match_stats.json":
         if stats_centre:

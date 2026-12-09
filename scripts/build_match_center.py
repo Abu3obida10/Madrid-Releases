@@ -1197,6 +1197,10 @@ def key_has_time(match_key):
 # The app's own vocabulary for a match's state, from its code, and nothing else. It lowercases status and treats
 # any value it does not recognise as not_started, so a stray word does not fail loudly - it hides the fixture.
 APP_STATUSES = ('live', 'finished', 'not_started', 'postponed')
+# Owner 2026-12-09 (parent): a status_note that is the lane's status word folded into the state, nothing more.
+# `delayed` is the word live_from_lane.lane_status maps and apply_live carries onto the row. A note that says
+# where a row came from is provenance, not a state, and is not in here - it stays when the status goes.
+STATUS_WORD_NOTES = ('delayed',)
 
 # A match is over roughly three hours after kickoff. That is a clock fact, used only to decide whether a result
 # read proves the match ended, never to invent one.
@@ -1384,6 +1388,14 @@ def normalise_statuses(rows, now):
                 rec['kickoff_source_agreement'] = None
         if status is None:
             rec['status_unresolved'] = why
+            # Owner 2026-12-09 (parent): the note leaves with the status it described. A row that could not be
+            # settled kept `status_note: delayed`, so the card read "delayed" about a row whose own status_unresolved
+            # says it cannot tell in play from not started - the note was the status word the state had just dropped.
+            # apply_live already runs this rule when a verified result restores finished; this is the second place a
+            # status can leave a row, so it runs here too. A note about the row's provenance is not that word and
+            # stays, because it is still true after the state goes.
+            if str(rec.get('status_note') or '').strip().lower() in STATUS_WORD_NOTES:
+                rec.pop('status_note', None)
             unresolved.append({'match_key': rec.get('match_key'), 'kickoff_utc': rec.get('kickoff_utc'),
                                'was': rec.get('status_raw'), 'reason': why})
         else:

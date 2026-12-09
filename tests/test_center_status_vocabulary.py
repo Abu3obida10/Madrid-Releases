@@ -108,5 +108,33 @@ class ServedFile(unittest.TestCase):
         self.assertEqual(bad, [], bad[:5])
 
 
+class TheNoteGoesWithTheStatusItDescribes(unittest.TestCase):
+    """Owner 2026-12-09 (parent): a row that could not be settled kept the note `delayed` - the lane's word, folded
+    into the status by apply_live - so the served card read "delayed" about a row whose own status_unresolved says it
+    cannot tell in play from not started. apply_live already drops that note when a verified result restores
+    `finished`; normalise_statuses is the second place a status can leave a row, and it did not.
+    """
+
+    def test_a_folded_status_word_leaves_with_the_status(self):
+        row = rec(status='scheduled', status_note='delayed', kickoff_utc='2026-12-07T10:00:00Z')
+        bmc.normalise_statuses([row], NOW)
+        self.assertIsNone(row['status'])
+        self.assertTrue(row['status_unresolved'])
+        self.assertNotIn('status_note', row)
+
+    def test_a_note_on_a_row_whose_status_stands_is_kept(self):
+        row = rec(status='not_started', status_note='delayed', kickoff_utc='2026-12-07T18:00:00Z')
+        bmc.normalise_statuses([row], NOW)
+        self.assertEqual(row['status'], 'not_started')
+        self.assertEqual(row['status_note'], 'delayed')
+
+    def test_a_note_about_where_the_row_came_from_is_not_the_status_word(self):
+        note = 'stub: صف قناة فقط، مفيش صف مركز/لايف قبل كده'
+        row = rec(status='scheduled', status_note=note, kickoff_utc='2026-12-07T05:00:00Z')
+        bmc.normalise_statuses([row], NOW)
+        self.assertIsNone(row['status'])
+        self.assertEqual(row['status_note'], note)
+
+
 if __name__ == '__main__':
     unittest.main()

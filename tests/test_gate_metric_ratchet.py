@@ -1,0 +1,127 @@
+"""A defect counter's target is zero, and the number the baseline accepts only ever falls.
+
+Owner 2026-12-09 (parent, 16:01): "الأساس ينزل تلقائيًا لما رقم عيب يتحسن، وما يطلعش أبدًا من غيري." A baseline frozen at
+the number a defect had the day it was written cannot catch a return to that number: 10 falls to 2, nobody moves the
+reference, 2 climbs back to 10 and every run is green. The comparison the gate already had works on the count of fine
+records with a tolerance of one, so it cannot see that; these ask the defect counters directly.
+
+The other half is the sentence the gate printed about a metric with no baseline entry: it promised that "a green run
+re-baselines", and nothing re-baselines on green. The baseline moves only when someone dispatches the gate with
+`rebaseline: true`, so the date in the message is read from the baseline file itself.
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts', 'feed_gate'))
+import validate_feeds as V  # noqa: E402
+
+
+def result(metrics, records=10):
+    return {"status": "ok", "records": records, "complete": records, "complete_ratio": 1.0,
+            "partial": 0, "empty": 0, "errors": [], "warnings": [],
+            "metrics": {m: {"count": c, "ratio": c / float(records or 1), "detail": "d", "rows": []}
+                        for m, c in metrics.items()},
+            "sets": {}}
+
+
+def baseline(metrics, records=10):
+    return {"records": records, "complete_ratio": 1.0,
+            "metrics": {m: {"count": c, "ratio": c / float(records or 1)} for m, c in metrics.items()},
+            "sets": {}}
+
+
+def verdict(now_metrics, base_metrics, records=10):
+    return V.check_regression(result(now_metrics, records), baseline(base_metrics, records), 0.0, 0.0, 0)
+
+
+class TheRatchet(unittest.TestCase):
+
+    def test_a_defect_that_falls_lowers_the_accepted_number(self):
+        v = verdict({"stale_flag_lies": 2}, {"stale_flag_lies": 10})
+        self.assertEqual(v["ratchet"], {"stale_flag_lies": 2})
+        self.assertEqual([r["check"] for r in v["regressions"]], [])
+        self.assertIn("metric_ratcheted", [r["check"] for r in v["reports"]])
+
+    def test_a_defect_that_rises_above_the_accepted_number_fails(self):
+        v = verdict({"stale_flag_lies": 12}, {"stale_flag_lies": 10})
+        self.assertEqual(v["ratchet"], {})
+        above = [r for r in v["regressions"] if r["check"] == "metric_above_target"]
+        self.assertEqual(len(above), 1)
+        self.assertIn("10 -> 12", above[0]["detail"])
+
+    def test_a_defect_that_holds_does_neither(self):
+        v = verdict({"stale_flag_lies": 10}, {"stale_flag_lies": 10})
+        self.assertEqual(v["ratchet"], {})
+        self.assertEqual([r for r in v["regressions"] if r["check"] == "metric_above_target"], [])
+
+    def test_the_rise_is_caught_even_when_the_fine_count_tolerance_would_hide_it(self):
+        # one record more, one defect more: the fine count is unchanged, which the tolerance reads as noise
+        v = verdict({"finished_but_not_over": 3}, {"finished_but_not_over": 2}, records=11)
+        self.assertEqual([r["check"] for r in v["regressions"]], ["metric_above_target"])
+
+    def test_a_metric_that_is_not_a_defect_counter_is_left_to_the_old_comparison(self):
+        v = verdict({"venue_subfield_missing": 0}, {"venue_subfield_missing": 273})
+        self.assertEqual(v["ratchet"], {})
+        self.assertEqual([r for r in v["regressions"] if r["check"] == "metric_above_target"], [])
+
+    def test_every_counter_named_a_defect_is_asked(self):
+        for m in sorted(V.DEFECT_METRICS):
+            v = verdict({m: 1}, {m: 0})
+            self.assertEqual([r["check"] for r in v["regressions"]], ["metric_above_target"], m)
+
+
+class TheDateInTheMessage(unittest.TestCase):
+
+    def test_the_accepted_date_is_read_from_the_baseline_file(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        path = os.path.join(root, 'baseline.json')
+        with open(path, 'w', encoding='utf8') as fh:
+            json.dump({"schema": 1, "accepted_at": "2026-12-08T10:59:43Z", "files": {}}, fh)
+        before = V.BASELINE_PATH
+        try:
+            V.BASELINE_PATH = path
+            self.assertEqual(V.baseline_accepted_at(), "2026-12-08T10:59:43Z")
+        finally:
+            V.BASELINE_PATH = before
+
+    def test_a_baseline_that_is_not_there_says_unknown_and_invents_nothing(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        before = V.BASELINE_PATH
+        try:
+            V.BASELINE_PATH = os.path.join(root, 'absent.json')
+            self.assertEqual(V.baseline_accepted_at(), "unknown")
+        finally:
+            V.BASELINE_PATH = before
+
+
+class TheStaleCounterSaysWhenItWasNotComputed(unittest.TestCase):
+
+    SPEC = {"stale_field": "stale", "not_finished_texts": ("suspended",), "finished_status": "FT",
+            "disputed_score_values": ("disputed",)}
+
+    def _run(self, rows):
+        res = {"metrics": {}, "errors": [], "warnings": [], "reports": []}
+        V.check_stale_flag_honesty(res, rows, self.SPEC, {})
+        return res
+
+    def test_a_row_with_a_stale_value_and_no_reason_is_counted_as_not_computed(self):
+        rows = [("k1", {"status": "FT", "status_text": "Ended", "stale": False}),
+                ("k2", {"status": "FT", "status_text": "Ended", "stale": False, "stale_reason": "ft_agreed"})]
+        res = self._run(rows)
+        self.assertEqual(res["metrics"]["stale_not_computed"]["count"], 1)
+        self.assertEqual(res["metrics"]["stale_not_computed"]["rows"], ["k1"])
+
+    def test_a_row_that_says_nothing_about_stale_is_not_counted(self):
+        res = self._run([("k1", {"status": "FT", "status_text": "Ended"})])
+        self.assertEqual(res["metrics"]["stale_not_computed"]["count"], 0)
+
+
+if __name__ == '__main__':
+    unittest.main()

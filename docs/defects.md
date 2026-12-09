@@ -57,3 +57,21 @@ reliable. The field returned the oldest post on the page, not the newest.**
 Found while checking why 14 channels read zero: `channels.<name>.newest` was the oldest post on the page, because
 `parse_channel` returns oldest first and the field read element 0. A reading from it was too old, so a quiet channel
 looked dead. Measured: magicoo3 logged 12-08T21:40Z while its page carried a post from 08:26Z that morning.
+
+## `stale_ms` counts a source's success as if it were a channel read
+
+`worker.js` (dumped at `worker/madrid-live.deployed:506` and `:647`) computes the file's own age from
+`Math.max(0, ...Object.values(this.st.ok).map(x => x.at || 0))`. That map holds Telegram channel reads and the
+365scores source read together (`st.ok['365scores']` is written at `:1257`), so a successful 365 read makes the whole
+file look fresh while no channel has been read. Measured 2026-12-09: the same map also drives `/debug`'s `health`
+block (`:444`), where `configured` is `cf.has(k)` over the channel handles only and `last_attempt_at` reads `st.att`,
+which is written only for channel handles (`:832`) - so `365scores` publishes `configured: false` and
+`last_attempt_at: null` beside a current `last_success_at`. The worker is deployed from Cloudflare and the repo holds
+a dump of the upload, so this is recorded, not fixed here. Sent to the publishing lane 2026-12-09.
+
+## A test class that exists and never runs
+
+`381d2d9ee` added `UnannouncedFixture` to `tests/test_live_kickoff_reconcile.py` below the
+`if __name__ == '__main__':` block, so `python3 tests/test_live_kickoff_reconcile.py` called `unittest.main()` before
+the class was defined. Discovery collected it, so the suite was green; a direct run of the file silently skipped it.
+Fixed in `058b81202` by moving the block back to the end of the file.

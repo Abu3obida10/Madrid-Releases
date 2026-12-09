@@ -158,7 +158,15 @@ def carry_lane(out, old):
     """
     lane = old.get('lane')
     if isinstance(lane, dict):
-        out['lane'] = lane
+        carried = dict(lane)
+        # run_at is when the counts were measured; carried_at is when a rebuild first copied that measurement into this
+        # file. Two times, not a boolean (owner 2026-12-09, parent 16:01): make_state runs seconds after live_from_lane
+        # in the same run, so a `carried: true` flag would be set on a fresh read too and would lie the other way. Only
+        # the distance between the two times is honest.
+        if not carried.get('carried_at'):
+            import datetime
+            carried['carried_at'] = datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+        out['lane'] = carried
     return out
 
 

@@ -623,7 +623,7 @@ REPORTING_CHECKS = frozenset({
     # Same owner decision, for the score: severity per row comes from the row's age (see check_live_score_vs_centre).
     "live_score_not_centre_score", "live_score_not_compared", "live_score_centre_unverified",
     "disputed_score_published",
-    "stale_flag_lies",
+    "stale_flag_lies", "stale_not_computed", "metric_above_target", "metric_ratcheted",
     # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
@@ -3208,6 +3208,12 @@ def check_stale_flag_honesty(res, rows, spec, ctx=None):
         stopped_but_finished = str(r.get("status") or "").upper() == finished and text in words
         if stopped_but_finished or conf in disputed:
             hits.append(str(k))
+    # A row that carries a stale value and no stale_reason was never computed: the flag was carried from an older
+    # build (owner 2026-12-09, parent 16:01). The absence is the measurement, so it gets its own counter with a target
+    # of zero instead of being read as "the flag says false and that is fine". 216 of 216 on 2026-12-09 14:00Z.
+    no_reason = [str(k) for k, r in rows if r.get(field) is not None and not r.get("stale_reason")]
+    add_metric(res, "stale_not_computed", len(no_reason), len(rows),
+               "the row carries %s and no stale_reason: the flag was carried, not computed" % field, no_reason)
     file_time = file_time_of(ctx)
     live, history, no_age = split_by_age(hits, rows, spec, file_time)
     res["metrics"]["stale_flag_lies"] = {"count": len(hits), "live": len(live),
@@ -4035,6 +4041,33 @@ def _count_of(v, records):
 # counter and no reason for either.
 RENAMED_METRICS = {"not_probed": "not_probed_this_cycle"}
 
+# Owner 2026-12-09 (parent, 16:01): a defect counter's target is zero, and the number the baseline accepts only ever
+# falls. A baseline frozen at the number a defect had the day it was written cannot catch a return to that number:
+# 10 falls to 2, nobody moves the reference, 2 climbs back to 10 and every run stays green. These measure a defect
+# rather than a shape, so any rise above the accepted number fails and a fall lowers it (see check_regression).
+DEFECT_METRICS = frozenset({
+    "stale_flag_lies", "stale_not_computed", "finished_but_not_over",
+    "live_score_vs_centre", "disputed_score_published",
+})
+
+# The baseline the gate was told to compare against, so a message about it can carry its own date instead of a
+# promise. Set in main() from --baseline.
+BASELINE_PATH = "health/baseline.json"
+
+
+def baseline_accepted_at():
+    """When the accepted baseline was accepted, read from the file itself.
+
+    The gate's messages said "until a green run re-baselines", which describes a mechanism that does not exist:
+    nothing re-baselines on green. The baseline moves only when someone dispatches the gate with `rebaseline: true`,
+    and the date in the sentence has to come from the file, not from memory (owner 2026-12-09, parent 16:01).
+    """
+    try:
+        with open(BASELINE_PATH, encoding="utf-8") as fh:
+            return json.load(fh).get("accepted_at") or "unknown"
+    except Exception:  # noqa: BLE001 - a missing baseline is said as unknown, never invented
+        return "unknown"
+
 
 def _renamed_baseline(cov):
     """The baseline read with the counter names the gate uses today, and nothing else changed."""
@@ -4062,7 +4095,7 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     """
     out, reports = [], []
     if not base:
-        return {"regressions": out, "reports": reports}
+        return {"regressions": out, "reports": reports, "ratchet": {}}
     metric_margin = metric_margin or {}
     now_cov, base_cov = coverage_of(res), _renamed_baseline(base)
     b_rec, n_rec = base_cov.get("records") or 0, now_cov["records"]
@@ -4311,8 +4344,10 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                           % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, b_rec, n_rec, len(fresh),
                                              ("; %d came back" % len(back)) if back else "")})
             continue
-        # A baseline written before this change carries no row keys, so this file is measured on counts
-        # until a green run re-baselines it. The records that are FINE - records minus defects - are what a
+        # A baseline written before this change carries no row keys, so this file is measured on counts until
+        # someone dispatches the gate with `rebaseline: true` - a green run does not write the baseline (owner
+        # 2026-12-09, parent 16:01: the old wording promised a mechanism that does not exist). The records that are
+        # FINE - records minus defects - are what a
         # reader sees, so they are the floor, the same way a field's present count is. A file that grew by
         # fixtures whose source has nothing yet adds defective records without taking one away: the ratio
         # rises and nothing is lost. A record that had the value and lost it lowers the fine count and fails.
@@ -4332,8 +4367,10 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
             if m == "crest_missing_for_team_id":
                 reports.append({"check": "metric_ratio_up",
                                 "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%); this baseline carries no "
-                                          "team sets, so it is reported until a green run re-baselines"
-                                          % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _ratio_of(b) * 100)})
+                                          "team sets, so it is counted and not compared: the baseline moves only "
+                                          "when someone dispatches the gate with rebaseline: true (last accepted %s)"
+                                          % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _ratio_of(b) * 100,
+                                             baseline_accepted_at())})
             else:
                 reports.append({"check": "metric_diluted",
                                 "detail": "%s %.1f%% -> %.1f%% with records %d -> %d and fine count %d -> %d: "
@@ -4341,23 +4378,47 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                           % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, b_rec, n_rec, b_ok, n_ok)})
     # A counter the baseline does not carry cannot be compared, and saying nothing about it is the silent
     # pass this gate exists to avoid: on 2026-12-07 four matches lost their status and three rows lost their
-    # provenance while every counter in the baseline was still satisfied. A new counter says so until a
-    # green run writes it into the baseline.
+    # provenance while every counter in the baseline was still satisfied. A new counter says so until someone
+    # dispatches the gate with `rebaseline: true`; a green run does not write the baseline.
+    # The defect counters: target zero, and the accepted number only falls (owner 2026-12-09, parent 16:01). The
+    # comparison above works on the count of fine records with a tolerance of one, which cannot catch a defect that
+    # returns to a number the baseline already accepted - so these are asked directly.
+    ratchet = {}
+    for m in sorted(DEFECT_METRICS):
+        if m not in (now_cov.get("metrics") or {}):
+            continue
+        b = (base_cov.get("metrics") or {}).get(m)
+        if not isinstance(b, dict):
+            continue
+        b_c = _count_of(b, b_rec)
+        n_c = _count_of(now_cov["metrics"][m], n_rec)
+        if n_c > b_c:
+            out.append({"check": "metric_above_target",
+                        "detail": "%s %d -> %d: a defect counter rose above the accepted number %d and its target is "
+                                  "zero - a fall lowers the reference, a rise never raises it"
+                                  % (m, b_c, n_c, b_c)})
+        elif n_c < b_c:
+            ratchet[m] = n_c
+            reports.append({"check": "metric_ratcheted",
+                            "detail": "%s %d -> %d: the defect fell, so the accepted number falls with it "
+                                      "(the ratchet never raises a baseline)" % (m, b_c, n_c)})
     for f, n in now_cov["fields"].items():
         if f in (base_cov.get("fields") or {}):
             continue
         reports.append({"check": "field_no_baseline",
                         "detail": "%s is counted now (present %d of %d rows) and the baseline carries no "
-                                  "entry for it: reported, not compared, until a green run re-baselines"
-                                  % (f, _count_of(n, n_rec), n_rec)})
+                                  "entry for it: counted and not compared - the baseline moves only when someone "
+                                  "dispatches the gate with rebaseline: true (last accepted %s)"
+                                  % (f, _count_of(n, n_rec), n_rec, baseline_accepted_at())})
     for m, n in now_cov["metrics"].items():
         if m in (base_cov.get("metrics") or {}):
             continue
         reports.append({"check": "metric_no_baseline",
                         "detail": "%s is counted now (%d record(s)) and the baseline carries no entry for it: "
-                                  "reported, not compared, until a green run re-baselines"
-                                  % (m, _count_of(n, n_rec))})
-    return {"regressions": out, "reports": reports}
+                                  "counted and not compared - the baseline moves only when someone dispatches the "
+                                  "gate with rebaseline: true (last accepted %s)"
+                                  % (m, _count_of(n, n_rec), baseline_accepted_at())})
+    return {"regressions": out, "reports": reports, "ratchet": ratchet}
 
 
 # ---------------------------------------------------------------- match_details baseline (per row)
@@ -5441,6 +5502,10 @@ def main(argv=None):
         except Exception:                      # noqa: BLE001
             pass
 
+    # The baseline the gate compares against, named once here so a message about it can read its own accepted_at
+    # instead of promising a mechanism that does not exist (owner 2026-12-09, parent 16:01).
+    global BASELINE_PATH
+    BASELINE_PATH = a.baseline
     base_doc = {}
     if os.path.exists(a.baseline):
         try:
@@ -5484,6 +5549,21 @@ def main(argv=None):
             for r in verdict["reports"]:
                 r["file"] = name
                 reports.append(r)
+            if verdict.get("ratchet") and base_doc:
+                _ent = ((base_doc.get("files") or {}).get(name) or {}).get("metrics") or {}
+                _moved = False
+                for _m, _c in verdict["ratchet"].items():
+                    if isinstance(_ent.get(_m), dict):
+                        _ent[_m]["count"] = _c
+                        _moved = True
+                if _moved:
+                    # Owner 2026-12-09 (parent, 16:01): the defect counters ratchet down and never up. This is the
+                    # one place the reference moves without a person dispatching a rebaseline, and it can only move
+                    # toward zero. Raising an accepted number is still a dispatch with `rebaseline: true`.
+                    base_doc["ratcheted_at"] = health["generated_at"]
+                    with open(a.baseline, "w", encoding="utf-8") as fh:
+                        json.dump(base_doc, fh, ensure_ascii=False, indent=1)
+                        fh.write("\n")
         for r in res.get("reports") or []:
             r["file"] = name
             reports.append(r)

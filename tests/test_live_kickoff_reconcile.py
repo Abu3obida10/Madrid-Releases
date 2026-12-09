@@ -240,11 +240,22 @@ class TheCountsAreWrittenNotPrinted(unittest.TestCase):
         L.write_lane_counts(root, 0, 0, 0, 0)
         self.assertFalse(os.path.exists(os.path.join(root, 'state.json')))
 
-    def test_a_rebuild_by_another_lane_keeps_the_counts(self):
+    def test_a_rebuild_by_another_lane_keeps_the_counts_and_their_own_time(self):
         import make_state as M
         lane = {'fixed': 0, 'unjoined': 1, 'ambiguous': 0, 'unannounced': 4, 'run_at': '2026-12-09T13:50:00Z'}
         out = M.carry_lane({'schema': 1, 'files': {}}, {'lane': lane})
-        self.assertEqual(out['lane'], lane)
+        # the measurement's own time is untouched: a copy never claims to have measured anything
+        self.assertEqual(out['lane']['run_at'], '2026-12-09T13:50:00Z')
+        self.assertEqual([out['lane'][k] for k in ('fixed', 'unjoined', 'ambiguous', 'unannounced')], [0, 1, 0, 4])
+        # and the copy carries when it was copied, so fresh and carried are told apart by two times, not a flag
+        self.assertTrue(out['lane']['carried_at'].endswith('Z'))
+        self.assertNotEqual(out['lane']['carried_at'], out['lane']['run_at'])
+
+    def test_a_second_rebuild_keeps_the_first_copied_time(self):
+        import make_state as M
+        lane = {'fixed': 0, 'run_at': '2026-12-09T13:50:00Z', 'carried_at': '2026-12-09T13:51:00Z'}
+        out = M.carry_lane({'files': {}}, {'lane': lane})
+        self.assertEqual(out['lane']['carried_at'], '2026-12-09T13:51:00Z')
 
     def test_a_state_file_that_never_had_counts_gains_no_empty_object(self):
         import make_state as M

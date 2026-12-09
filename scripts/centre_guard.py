@@ -66,6 +66,26 @@ def compare(ch, ct):
     return chan, centre, missing, only, name_diff, kick_diff, team_names(ch, ct)
 
 
+def key_time_row_silent(rows):
+    """Rows whose own key states a kickoff time while the row says it does not know.
+
+    Owner 2026-12-09 (parent): `kickoff_vs_key` asks the opposite question - a row that states a time its key
+    does not - so the row that stays silent under a key carrying HH:MM was measured by nothing at all. It is the
+    third case of the same fact: the key says 15:45, the row says `kickoff_utc: None`. Measured on the centre at
+    2026-12-09T07:00Z: 9 rows, three of them Moroccan 2026-12-07|17:00 fixtures and one a postponed key.
+    """
+    out = []
+    for m in rows or []:
+        k = match_identity.identity_of(m)
+        if not k or k[0] != 'key':
+            continue
+        if not re.match(r'^\d\d:\d\d$', str(k[2] or '')):
+            continue
+        if not str(m.get('kickoff_utc') or '').strip():
+            out.append((k, m))
+    return out
+
+
 def team_names(ch, ct):
     """Team ids that print more than one Arabic name, whichever lane prints them.
 
@@ -115,6 +135,10 @@ def main(argv):
         print('   kickoff vs key: %s says %s, its key says %s|%s (%s - %s)'
               % (side, _kickoff_of(row) or 'none', k[1], k[2],
                  row.get('home_ar') or row.get('home_name_ar'), row.get('away_ar') or row.get('away_name_ar')))
+    silent = key_time_row_silent(ct.get('matches') or [])
+    for k, m in silent[:40]:
+        print('   key states a time, row is silent: key %s|%s (%s - %s) kickoff_utc=%r'
+              % (k[1], k[2], m.get('home_ar'), m.get('away_ar'), m.get('kickoff_utc')))
     for tid, names in two_names[:40]:
         print('   two names for ys:%s: %s' % (tid, ' | '.join('%s x%d' % (n, k) for n, k in names.most_common())))
     for name, n in (('missing', len(missing)), ('centre-only', len(only)),
@@ -128,7 +152,10 @@ def main(argv):
     # instead of being cleared before anything else can be seen.
     ok = guard_baseline.compare('centre_guard',
                                 {'missing': len(missing), 'centre_only': len(only), 'two_names': len(name_diff),
-                                 'kickoff_vs_key': len(kick_diff), 'one_id_two_names': len(two_names)},
+                                 'kickoff_vs_key': len(kick_diff), 'one_id_two_names': len(two_names),
+                                 # Owner 2026-12-09 (parent): a separate number from kickoff_vs_key, because
+                                 # that one measures the opposite direction and merging them would hide both.
+                                 'key_declares_time_row_silent': len(silent)},
                                 guard_baseline.path_for(__file__))
     return 0 if ok else 1
 

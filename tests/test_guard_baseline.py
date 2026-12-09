@@ -91,10 +91,42 @@ class TheFourStandingRedsAreWrittenDown(unittest.TestCase):
         got = B.read(os.path.join(ROOT, 'scripts', 'check_update_manifest.baseline'))
         self.assertEqual(got.get('version_disagrees'), 1)
 
+    def test_centre_guard_records_the_silent_row_under_a_timed_key(self):
+        got = B.read(os.path.join(ROOT, 'scripts', 'centre_guard.baseline'))
+        self.assertEqual(got.get('key_declares_time_row_silent'), 9)
+
     def test_every_baseline_says_when_it_was_measured(self):
         for name in ('centre_guard', 'lineup_coords_guard', 'stats_guard', 'check_update_manifest'):
             with open(os.path.join(ROOT, 'scripts', name + '.baseline'), encoding='utf-8') as fh:
                 self.assertIn('2026-12-09', fh.read(), '%s does not say when its numbers were measured' % name)
+
+
+class TheKeyThatStatesATimeWhileTheRowIsSilent(unittest.TestCase):
+    """Owner 2026-12-09 (parent): a third case of one fact, and the only one nothing measured.
+
+    `kickoff_vs_key` asks whether a row states a time its key does not. This asks the opposite: the key carries
+    HH:MM and the row says `kickoff_utc: None`. Measured on the centre: 9 rows.
+    """
+
+    def setUp(self):
+        import centre_guard
+        self.C = centre_guard
+
+    def test_a_timed_key_over_a_silent_row_is_counted(self):
+        rows = [{'match_key': '2026-12-06|15:45|ys:10217|ys:10218', 'kickoff_utc': None,
+                 'home_ar': 'أدو دن هاخ', 'away_ar': 'إكسلسيور'}]
+        self.assertEqual(len(self.C.key_time_row_silent(rows)), 1)
+
+    def test_an_na_key_is_not_this_defect(self):
+        # the row says it does not know yet and the key says the same. Nothing to report.
+        rows = [{'match_key': '2026-12-10|NA|ys:101752|ys:101745', 'kickoff_utc': None,
+                 'home_ar': 'غزل المحلة', 'away_ar': 'الأهلي المصري'}]
+        self.assertEqual(self.C.key_time_row_silent(rows), [])
+
+    def test_a_row_that_states_its_own_kickoff_is_not_this_defect(self):
+        rows = [{'match_key': '2026-12-06|15:45|ys:10217|ys:10218', 'kickoff_utc': '2026-12-06T15:45:00Z',
+                 'home_ar': 'أدو دن هاخ', 'away_ar': 'إكسلسيور'}]
+        self.assertEqual(self.C.key_time_row_silent(rows), [])
 
 
 if __name__ == '__main__':

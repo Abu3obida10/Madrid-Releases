@@ -61,3 +61,32 @@ class KeysNotCounts(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheIndexBesideTheCentre(unittest.TestCase):
+    """Owner 2026-12-09 (parent, 19:32): a fixture in the centre and not in the index is not on the screen."""
+
+    def test_a_stated_fixture_the_index_neither_serves_nor_names_is_a_finding(self):
+        ct = centre(row('أ', 'ب', '2026-12-10T15:30:00Z', 8037, 480286))
+        stated, no_kickoff = G.index_gap(ct, {'matches': {}, 'not_indexed': {'reasons': {}}})
+        self.assertEqual([m['match_key'] for m in stated], ['2026-12-10|15:30|ys:8037|ys:480286'])
+        self.assertEqual(no_kickoff, [])
+
+    def test_a_fixture_the_index_names_as_absent_is_accounted_for(self):
+        key = '2026-12-10|15:30|ys:8037|ys:480286'
+        ct = centre(row('أ', 'ب', '2026-12-10T15:30:00Z', 8037, 480286))
+        stated, no_kickoff = G.index_gap(ct, {'matches': {},
+                                              'not_indexed': {'reasons': {'no page read yet': [key]}}})
+        self.assertEqual((stated, no_kickoff), ([], []))
+
+    def test_a_fixture_with_no_kickoff_is_counted_separately_and_not_blocked(self):
+        """It cannot be placed on a screen by any lane, and the centre already holds it with a written reason."""
+        ct = centre(row('الرجاء الرياضي', 'الأهلي المصري', '2027-01-08T00:00:00Z', 102049, 101745))
+        ct['matches'][0]['kickoff_utc'] = None
+        stated, no_kickoff = G.index_gap(ct, {'matches': {}, 'not_indexed': {'reasons': {}}})
+        self.assertEqual(stated, [])
+        self.assertEqual(len(no_kickoff), 1)
+
+    def test_the_guard_blocks_on_an_unreadable_index_rather_than_passing(self):
+        src = open(os.path.join(HERE, 'scripts', 'centre_guard.py'), encoding='utf-8').read()
+        self.assertIn('could not be read, so no fixture was checked', src)

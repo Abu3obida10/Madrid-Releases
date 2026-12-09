@@ -148,6 +148,32 @@ def key_movement(ct, prev):
     return added, removed, now, was
 
 
+def index_gap(ct, idx):
+    """Centre fixtures the details index does not carry, split by whether the row states a kickoff.
+
+    Owner 2026-12-09 (parent, 19:32): "بعد ما كيرات ترجع، الحارس لازم يرجع أخضر بس بعد ما تتأكد إن الصف دخل الفهرس
+    كمان، مش المركز بس. صف في المركز ومش في الفهرس = مش على الشاشة، والحارس مش شايفه."
+
+    The index carries two lists: `matches`, which it serves, and `not_indexed`, which names the fixtures it
+    deliberately does not serve and why. A row in neither is invisible to the screen and nothing says so - that is
+    the finding, and it is a block. A row with no kickoff at all is counted separately: it cannot be placed on a
+    screen by any lane, and the centre already carries it as held with a written reason, so it is reported and not
+    a block (a guard that is red for ever stops being a guard).
+    """
+    served = set((idx.get('matches') or {}).keys())
+    stated_absent = set()
+    for keys in ((idx.get('not_indexed') or {}).get('reasons') or {}).values():
+        for k in keys or []:
+            stated_absent.add(str(k))
+    stated, no_kickoff = [], []
+    for m in ct.get('matches') or []:
+        key = str(m.get('match_key') or '')
+        if not key or key in served or key in stated_absent:
+            continue
+        (stated if str(m.get('kickoff_utc') or '').strip() else no_kickoff).append(m)
+    return stated, no_kickoff
+
+
 def main(argv):
     ch = json.load(open('match_channels.json'))
     ct = json.load(open('match_center.json'))
@@ -174,6 +200,22 @@ def main(argv):
         print('   kickoff vs key: %s says %s, its key says %s|%s (%s - %s)'
               % (side, _kickoff_of(row) or 'none', k[1], k[2],
                  row.get('home_ar') or row.get('home_name_ar'), row.get('away_ar') or row.get('away_name_ar')))
+    try:
+        idx = json.load(open(os.path.join('match_details', 'index.json')))
+    except Exception:
+        idx = None
+    if idx is None:
+        print('   index: match_details/index.json was not readable, so no centre fixture was compared with it - '
+              'that is not a pass')
+        index_stated, index_no_kickoff = None, None
+    else:
+        index_stated, index_no_kickoff = index_gap(ct, idx)
+        for m in index_stated:
+            print('   index missing: %s - %s (%s) key=%s' % (m.get('home_ar'), m.get('away_ar'),
+                                                             _kickoff_of(m) or 'none', m.get('match_key')))
+        for m in index_no_kickoff:
+            print('   index unlisted, no kickoff stated: %s - %s key=%s' % (m.get('home_ar'), m.get('away_ar'),
+                                                                           m.get('match_key')))
     silent = key_time_row_silent(ct.get('matches') or [])
     for k, m in silent[:40]:
         print('   key states a time, row is silent: key %s|%s (%s - %s) kickoff_utc=%r'
@@ -209,12 +251,25 @@ def main(argv):
                                  'kickoff_vs_key': len(kick_diff), 'one_id_two_names': len(two_names),
                                  # Owner 2026-12-09 (parent): a separate number from kickoff_vs_key, because
                                  # that one measures the opposite direction and merging them would hide both.
-                                 'key_declares_time_row_silent': len(silent)},
+                                 'key_declares_time_row_silent': len(silent),
+                                 # Owner 2026-12-09 (parent, 19:32): the index beside the centre. A fixture the
+                                 # index does not serve and does not name as absent is not on the screen.
+                                 'index_missing': 0 if index_stated is None else len(index_stated),
+                                 'index_unlisted_no_kickoff': (0 if index_no_kickoff is None
+                                                               else len(index_no_kickoff))},
                                 guard_baseline.path_for(__file__))
     # Owner 2026-12-09 (parent, 19:28): "MISSING يبقى blocking-class. ماتش موجود في القنوات ومش في المركز = صف مش
     # هيظهر على الشاشة، ومحدش هيسأل عنه. مش تنبيه - حجب." So it is not held at a recorded number like the two name
     # counts: a single missing fixture fails this guard whatever the baseline says, because the baseline could be
     # raised over it and then the screen would lose a match in silence.
+    if index_stated is None:
+        print('BLOCKING centre_guard: match_details/index.json could not be read, so no fixture was checked '
+              'against the index - a check that did not run does not read as green')
+        return 1
+    if index_stated:
+        print('BLOCKING centre_guard: %d fixture(s) are in the centre and in neither the index nor its not_indexed '
+              'list - they will not be drawn and nothing says why' % len(index_stated))
+        return 1
     if missing:
         print('BLOCKING centre_guard: %d fixture(s) in the channel layer have no row in the centre - they will not be '
               'drawn and nothing else in the pipeline asks for them' % len(missing))

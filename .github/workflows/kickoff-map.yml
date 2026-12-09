@@ -28,6 +28,23 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # Owner 2026-12-09 (parent): these two live on the job, not on the build step, because the push-race
+    # retry below rebuilds the map and used to rebuild it with only the first one set. window.py defaults
+    # MAP_WINDOW_DAYS to 4, so every retry published a 4-day window while the build step asked for 8: at
+    # 02:21:50Z the first build made 276 rows, the push was rejected (fetch first), the retry made 183, and
+    # the shrunken map is what landed. Eight of the 42 commits since 20:00Z published fewer rows than the
+    # commit before them, four of them 276 -> 183 and four 300 -> 176. One definition, read by both builds.
+    env:
+      # 0 = today..today+3 Cairo. 2026-12-07 (owner): this was -1, which kept yesterday in the file
+      # (yesterday..today+2) and pushed today's own fixtures to the second day of a window the forward
+      # re-read walks. The map starts today now; the row delta is printed below so the shift is visible
+      # in the log rather than inferred from a smaller row count.
+      MAP_WINDOW_START_OFFSET: '0'
+      # 2026-12-08 (owner): 8 days, the same span ys_day_fixtures.py reads (--days 8). At 4 the
+      # map stopped at today+3, so a fixture four or more days out was never in the map, never in
+      # fixture_layer.json, and never in the centre: 26 of the 34 followed competitions had zero
+      # future rows while the day layer already held their fixtures.
+      MAP_WINDOW_DAYS: '8'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,17 +66,6 @@ jobs:
 
       - name: Build the map
         working-directory: pipeline
-        env:
-          # 0 = today..today+3 Cairo. 2026-12-07 (owner): this was -1, which kept yesterday in the file
-          # (yesterday..today+2) and pushed today's own fixtures to the second day of a window the forward
-          # re-read walks. The map starts today now; the row delta is printed below so the shift is visible
-          # in the log rather than inferred from a smaller row count.
-          MAP_WINDOW_START_OFFSET: '0'
-          # 2026-12-08 (owner): 8 days, the same span ys_day_fixtures.py reads (--days 8). At 4 the
-          # map stopped at today+3, so a fixture four or more days out was never in the map, never in
-          # fixture_layer.json, and never in the centre: 26 of the 34 followed competitions had zero
-          # future rows while the day layer already held their fixtures.
-          MAP_WINDOW_DAYS: '8'
         run: python3 cycle_all.py
 
       - name: Bind the app's key onto every row it can be bound on evidence
@@ -85,23 +91,11 @@ jobs:
       - name: Did the content change?
         id: changed
         run: |
-          python3 - <<'PY'
-          import json, os, sys
-          new = json.load(open('pipeline/out/kickoff_map.json'))
-          try:
-              old = json.load(open('kickoff_map.json'))
-          except FileNotFoundError:
-              old = None
-          def bare(d):
-              d = dict(d)
-              d.pop('generated_at', None)
-              d.pop('updated_at', None)
-              return d
-          same = old is not None and bare(new) == bare(old)
-          print('content unchanged' if same else 'content changed')
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
-              f.write('same=%s\n' % ('true' if same else 'false'))
-          PY
+          # the comparison is scripts/kickoff_map_body.py, so this step and the push-race retry below run
+          # the same rule instead of two copies of it
+          same=false
+          if python3 scripts/kickoff_map_body.py; then same=true; fi
+          echo "same=$same" >> "$GITHUB_OUTPUT"
 
       - name: Publish
         if: steps.changed.outputs.same != 'true'
@@ -117,7 +111,17 @@ jobs:
             if [ "$i" -gt 1 ]; then
               sleep $((i*5))
               git fetch -q origin main && git reset -q --hard origin/main
-              ( cd pipeline && MAP_WINDOW_START_OFFSET=0 python3 cycle_all.py )
+              ( cd pipeline && python3 cycle_all.py )
+            fi
+            # Owner 2026-12-09 (parent): the "Did the content change?" guard above runs once, before this
+            # loop. A retry rebuilds on the base that just landed, and this step then committed whatever it
+            # had built: at 02:21:50Z that was a body byte-identical to the new base carrying a fresh stamp,
+            # which feed-gate's stamp audit failed at step 4. Six of the 40 kickoff_map commits in the window
+            # were that shape. The same comparison, run again on every iteration, so a retry that produces
+            # the map the base already has publishes nothing.
+            if python3 scripts/kickoff_map_body.py; then
+              echo "content unchanged on this base; not committing"
+              exit 0
             fi
             cp pipeline/out/kickoff_map.json kickoff_map.json
             cp pipeline/out/kickoff_map.sha256 kickoff_map.sha256

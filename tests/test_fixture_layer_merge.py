@@ -101,17 +101,42 @@ class Merge(unittest.TestCase):
         self.assertEqual(len(f["matches"]), 1)
 
     def test_a_corrected_time_rekeys_instead_of_appending(self):
+        """Owner 2026-12-09: the time and its reading move together - so a correction brings the reading."""
+        f = {"matches": [{"match_key": "2026-12-27|15:00|ys:101754|ys:687954", "date": "2026-12-27",
+                          "kickoff_utc": "2026-12-27T15:00:00Z", "legacy_keys": []}]}
+        lay = {"schema": "fixture-layer/1", "rows": [
+            row(key="2026-12-27|18:00|ys:101754|ys:687954", ko="2026-12-27T18:00:00Z",
+                kickoff_sources=[{"url": "https://www.ysscores.com/en/live/101754",
+                                  "read_at_utc": "2026-12-09T05:00:00Z",
+                                  "value_utc": "2026-12-27T18:00:00Z"}])]}
+        res = M.merge(f, lay)
+        self.assertEqual(res["problems"], [])
+        self.assertEqual(res["refused"], 0)
+        self.assertEqual(res["appended"], 0)
+        self.assertEqual(res["rekeyed"], 1)
+        self.assertEqual(len(f["matches"]), 1)
+        self.assertEqual(f["matches"][0]["match_key"], "2026-12-27|18:00|ys:101754|ys:687954")
+        # the reading that moved the time stays on the row, beside whatever it already had
+        self.assertEqual(len(f["matches"][0]["kickoff_sources"]), 1)
+        self.assertEqual(f["matches"][0]["kickoff_sources"][0]["value_utc"], "2026-12-27T18:00:00Z")
+
+    def test_a_correction_with_no_reading_is_refused_and_the_row_keeps_its_time(self):
+        """Owner 2026-12-09: the time and its evidence move together or neither moves."""
         f = {"matches": [{"match_key": "2026-12-27|15:00|ys:101754|ys:687954", "date": "2026-12-27",
                           "kickoff_utc": "2026-12-27T15:00:00Z", "legacy_keys": []}]}
         lay = {"schema": "fixture-layer/1", "rows": [
             row(key="2026-12-27|18:00|ys:101754|ys:687954", ko="2026-12-27T18:00:00Z")]}
         res = M.merge(f, lay)
         self.assertEqual(res["problems"], [])
+        self.assertEqual(res["rekeyed"], 0)
         self.assertEqual(res["appended"], 0)
-        self.assertEqual(res["rekeyed"], 1)
+        self.assertEqual(res["refused"], 1)
+        self.assertEqual(len(res["refusals"]), 1)
+        self.assertIn("move together or neither moves", res["refusals"][0])
         self.assertEqual(len(f["matches"]), 1)
-        self.assertEqual(f["matches"][0]["match_key"], "2026-12-27|18:00|ys:101754|ys:687954")
-        self.assertEqual(f["matches"][0]["legacy_keys"], ["2026-12-27|15:00|ys:101754|ys:687954"])
+        self.assertEqual(f["matches"][0]["match_key"], "2026-12-27|15:00|ys:101754|ys:687954")
+        self.assertEqual(f["matches"][0]["kickoff_utc"], "2026-12-27T15:00:00Z")
+        self.assertEqual(f["matches"][0]["legacy_keys"], [])
 
 
 if __name__ == "__main__":

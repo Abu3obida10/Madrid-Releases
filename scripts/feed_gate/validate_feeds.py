@@ -327,6 +327,56 @@ SPECS = {
     },
 }
 
+# Owner 2026-12-09 (parent, 17:14): thirty-nine published root files were watched for their stamps and
+# nothing else, because they had no SPECS entry at all. The gate's reading list was twenty files and the
+# published set is fifty-nine, so a file could lose every row it had and the gate would still call it clean:
+# `stamp_scan_results` builds an entry from the directory itself, and that entry carries stamps, not rows.
+# Each key below is the row container in that file, read from the file (rows_of over the served copy), so
+# the count and ratio comparisons and the frozen-stamp rule apply to it like any other file. Nothing else is
+# declared: no shape rules, no per-field judgement. A file this entry cannot find rows in still says so with
+# `shape`, and that is the finding.
+SPECS.update({
+    "channel_alias_ar.json": {"records": "aliases", "required": []},
+    "channel_sat_map.json": {"records": "channels", "required": []},
+    "combined_match_table.json": {"records": "matches", "required": []},
+    "competition_country.json": {"records": "competitions", "required": []},
+    "competition_ids_canonical_map.json": {"records": "competitions", "required": []},
+    "competition_standings_dedup.json": {"records": "competitions", "required": []},
+    "cup_panels.json": {"records": "competitions", "required": []},
+    "cup_panels_rendered.json": {"records": "panels", "required": []},
+    "cycle_stamp.json": {"records": "lanes", "required": []},
+    "ds_history.json": {"records": "days", "required": []},
+    "family_only_rows.json": {"records": "rows", "required": []},
+    "favorites_fixtures.json": {"records": "matches", "required": []},
+    "fixture_layer.json": {"records": "rows", "required": []},
+    "kickoff_map.json": {"records": "matches", "required": []},
+    "league_scorers_ar.json": {"records": "competitions", "required": []},
+    "league_table_map.json": {"records": "competitions", "required": []},
+    "lineups_index.json": {"records": "matches", "required": []},
+    "live_news.json": {"records": "items", "required": []},
+    "match_alerts.json": {"records": "alerts", "required": []},
+    "match_channels.json": {"records": "matches", "required": []},
+    "match_events.json": {"records": "matches", "required": []},
+    "match_h2h.json": {"records": "fixtures", "required": []},
+    "match_live.json": {"records": "rows", "required": []},
+    "match_table.json": {"records": "tables", "required": []},
+    "match_team_numbers.json": {"records": "matches", "required": []},
+    "mobile_channels.json": {"records": "platforms", "required": []},
+    "sat_frequencies.json": {"records": "transponders", "required": []},
+    "schedule_merge_dec4_7.json": {"records": "matches", "required": []},
+    "sources.json": {"records": "sources", "required": []},
+    "state.json": {"records": "files", "required": []},
+    "team_blocks_index.json": {"records": "teams", "required": []},
+    "team_canon.json": {"records": "teams", "required": []},
+    "team_country.json": {"records": "teams", "required": []},
+    "team_name_map.json": {"records": "resolved", "required": []},
+    "team_stats.json": {"records": "matches", "required": []},
+    "ys_365_crosswalk.json": {"records": "pairs", "required": []},
+    "ys_cards.json": {"records": "rows", "required": []},
+    "ys_lineups_history.json": {"records": "rows", "required": []},
+    "ys_match_page.json": {"records": "pages", "required": []},
+})
+
 
 # ---------------------------------------------------------------- helpers
 

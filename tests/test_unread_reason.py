@@ -57,5 +57,24 @@ class TheRowAndTheDocumentBothCarryIt(unittest.TestCase):
             self.assertTrue(B.NO_READ_REASONS[code].strip())
 
 
+class TheEntryReachesTheReasonBeforeItIsCleared(unittest.TestCase):
+    """The 12:27 build coded 79 rows `no_page_for_fixture` while their own filgoal entry said
+    `no_candidate_page_verified`: the loop clears an error entry before the fields are built, and the reason was
+    being read after the clear. Measured on the served index of 2026-12-09T12:27:54Z."""
+
+    def setUp(self):
+        self.src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                     'scripts', 'build_match_details_feed.py'), encoding='utf-8').read()
+
+    def test_the_entry_is_kept_before_the_error_entry_is_cleared(self):
+        i = self.src.index('fg_key, fg = pick_keyed(fg_pages, rec)')
+        cleared = self.src.index("if fg.get('error'):", i)
+        kept = self.src.index('fg_reason = fg', i)
+        self.assertLess(kept, cleared, 'the entry must be kept before the error entry is cleared')
+
+    def test_the_reason_is_built_from_the_kept_entry(self):
+        self.assertIn('unread_followed_row(rec, comp, fg_reason)', self.src)
+
+
 if __name__ == '__main__':
     unittest.main()

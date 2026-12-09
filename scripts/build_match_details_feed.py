@@ -3026,6 +3026,11 @@ def main():
         lu_key, lu = pick_keyed(lineups, rec)
         vr_key, vr = pick_keyed(venue_ref, rec)
         fg_key, fg = pick_keyed(fg_pages, rec)
+        # The error entry is what says WHY nothing was read for this fixture -
+        # no page names either club, or a page exists for another fixture of one of them - so it is kept before
+        # the line below clears it, and only the reason is read from it. Without this every unread row that has
+        # an error entry reported `no_page_for_fixture`: 79 of the 134 on the 12:27 build.
+        fg_reason = fg if isinstance(fg, dict) else {}
         if fg.get('error'):
             fg = {}
         ymid = str(pick(live, rec).get('ys_match_id') or '')
@@ -3091,7 +3096,7 @@ def main():
                 if id_proved_but_unread(rec, g365, fotmob_map, mk, attempt):
                     id_proved_unread.append(mk)
                 if rec.get('followed'):
-                    _nd, _nr = unread_followed_row(rec, comp, fg)
+                    _nd, _nr = unread_followed_row(rec, comp, fg_reason)
                     docs[mk] = _nd
                     index_rows[mk] = _nr
                     unread_indexed += 1

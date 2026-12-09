@@ -166,8 +166,8 @@ class TheRulesAreDataNotText(unittest.TestCase):
         import json
         with open(os.path.join(ROOT, 'data', 'quarantine.json'), encoding='utf-8') as fh:
             st = json.load(fh)
-        self.assertEqual(set(st), {'schema', 'max_rows', 'max_hours', 'held_back', 'not_published', 'over_budget',
-                                   'rows_over_hours', 'rows'})
+        self.assertEqual(set(st), {'schema', 'max_rows', 'max_hours', 'held_back', 'held_for_a_field', 'cleared',
+                                   'not_published', 'over_budget', 'rows_over_hours', 'rows'})
         self.assertEqual((st['max_rows'], st['max_hours']), (Q.MAX_ROWS, Q.MAX_HOURS))
 
 

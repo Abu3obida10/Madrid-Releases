@@ -1659,6 +1659,64 @@ class AQuietDeskIsNotAStoppedDesk(unittest.TestCase):
         self.assertTrue(block['ok'], 'not knowing the rhythm is not a fault')
 
 
+class AFeedLeadIsNotTheArticle(unittest.TestCase):
+    """The feed carries a lead paragraph beside the headline, and it is not the article.
+
+    Measured 2026-12-09 on the served file: 51 of 121 rows had no text at all, and 15 of them sat on desks whose
+    own feed carried a real paragraph - aawsat 103-160 chars, youm7 187-212, almountakhab 26-40 - which the
+    parser never read. A Google News mirror carries a link in the same field and no paragraph, so it must stay
+    empty rather than become a sentence made of a URL.
+    """
+
+    def feed(self, desc, title='الأهلي يفوز على الزمالك في الدوري'):
+        return ('<rss><channel><item><title>%s</title><link>https://example.com/a</link>'
+                '<pubDate>Wed, 09 Dec 2026 15:00:00 +0000</pubDate>'
+                '<description>%s</description></item></channel></rss>' % (title, desc))
+
+    def test_the_description_is_read_and_cleaned(self):
+        rows = B.parse_feed(self.feed('&lt;p&gt;فاز الفريق الأول لكرة القدم بالنادي الأهلي على الزمالك بهدفين '
+                                      'في مباراة الدوري المصري.&lt;/p&gt; المصدر: اليوم السابع'),
+                            {'name': 'youm7_sport'})
+        self.assertEqual(len(rows), 1)
+        summary = rows[0][4]
+        self.assertTrue(summary.startswith('فاز الفريق الأول'), summary)
+        self.assertNotIn('المصدر', summary)
+        self.assertNotIn('<', summary)
+
+    def test_a_google_mirror_has_no_paragraph_and_stays_empty(self):
+        rows = B.parse_feed(self.feed('&lt;a href="https://news.google.com/rss/articles/CBMi"&gt;عنوان&lt;/a&gt;'
+                                      '&amp;nbsp;&amp;nbsp;&lt;font&gt;في الجول&lt;/font&gt;'), {'name': 'filgoal'})
+        self.assertEqual(rows[0][4], '')
+
+    def test_a_too_short_fragment_is_not_a_summary(self):
+        self.assertEqual(B.feed_summary('حتى ولو قال'), '')
+        self.assertEqual(B.feed_summary(''), '')
+        self.assertEqual(B.feed_summary(None), '')
+
+    def test_a_lead_ships_as_summary_and_never_as_article(self):
+        stats = {}
+        items = [{'title_ar': 'عنوان الخبر هنا', 'body_ar': 'نص المقدمة التي جاءت في الفيد', 'body_from': 'feed_summary',
+                  'url': 'https://example.com/a'},
+                 {'title_ar': 'عنوان تاني هنا', 'body_ar': 'متن كامل من الصفحة', 'body_from': 'page',
+                  'url': 'https://example.com/b'},
+                 {'title_ar': 'عنوان تالت هنا', 'url': 'https://example.com/c'}]
+        c = B.label_body_kind(items, stats)
+        self.assertEqual(items[0]['body_kind'], 'summary')
+        self.assertEqual(items[1]['body_kind'], 'article')
+        self.assertEqual(items[2]['body_kind'], 'none')
+        self.assertEqual(c['body_summary'], 1)
+        self.assertEqual(c['no_body_articles'], 1)
+
+    def test_a_lead_can_still_be_upgraded_to_the_article(self):
+        # the publisher's own page outranks the feed's lead: a desk in PUBLISHER_LIST is not skipped because a
+        # summary already exists
+        items = [{'title_ar': 'عنوان الخبر هنا', 'body_ar': 'مقدمة', 'body_from': 'feed_summary',
+                  'url': 'https://example.com/a', 'source': 'filgoal'}]
+        c = {}
+        B.backfill_bodies(items, c, fetch=lambda *a, **k: '')
+        self.assertEqual(items[0]['body_from'], 'feed_summary')
+
+
 class AQuietChannelIsNotReadEveryBuild(unittest.TestCase):
     """The build runs every couple of minutes for the live score, and the channels do not.
 

@@ -1054,6 +1054,7 @@ def label_body_kind(items, articles=None):
     c = articles if articles is not None else {}
     c.setdefault('no_body_posts', 0)
     c.setdefault('no_body_articles', 0)
+    c.setdefault('body_summary', 0)
     c.setdefault('publisher_list', {})
     c.setdefault('publisher_list_unprobed', {})
     for it in items or []:
@@ -1075,7 +1076,10 @@ def label_body_kind(items, articles=None):
             if not (it.get('body_ar') or '').strip():
                 c['no_body_posts'] += 1
         elif (it.get('body_ar') or '').strip():
-            it['body_kind'] = 'article'
+            # a lead the outlet put in its feed is a summary, not the article; a page we read is the article
+            it['body_kind'] = 'summary' if it.get('body_from') == 'feed_summary' else 'article'
+            if it['body_kind'] == 'summary':
+                c['body_summary'] += 1
         else:
             it['body_kind'] = 'none'
             c['no_body_articles'] += 1
@@ -1138,7 +1142,7 @@ def sitemap_body(items, articles, fetch_list=None, fetch_body=None, limit=None):
     cache = {}
     for it in items or []:
         desk = it.get('source') or ''
-        if desk not in PUBLISHER_LIST or (it.get('body_ar') or '').strip():
+        if desk not in PUBLISHER_LIST or it.get('body_from') == 'page':
             continue
         if (it.get('body_kind') or '') == 'post':
             continue
@@ -2576,8 +2580,43 @@ def parse_publisher_list(xml, src=None, diag=None):
     return rows
 
 
+# An RSS row carries a lead paragraph beside its headline, and this build read the headline and threw the
+# paragraph away. Measured 2026-12-09 on the served file: 51 of 121 rows had no text at all, and 15 of them sat
+# on desks whose own feed carried a real paragraph (aawsat 103-160 chars, youm7 187-212, almountakhab 26-40).
+# It is a lead the outlet chose for the feed, not the article: it ships as `summary` and the row says so.
+SUMMARY_MIN = 25
+SUMMARY_MAX = 600
+
+
+def _html_unescape(text):
+    import html as _h
+    return _h.unescape(text or '')
+
+
+def feed_summary(raw):
+    """The lead paragraph an RSS row carries, cleaned, or '' when the row carries none.
+
+    A Google News mirror puts a link in `<description>` and nothing else, so its text is the link plus the
+    outlet's name - no paragraph, and '' is the honest answer for it rather than a sentence made of a URL.
+    """
+    if not raw:
+        return ''
+    if 'news.google.com' in raw:
+        return ''
+    txt = re.sub(r'<!\[CDATA\[(.*?)\]\]>', r'\1', raw, flags=re.S)
+    txt = re.sub(r'<[^>]+>', ' ', txt)
+    txt = _html_unescape(txt)
+    txt = re.sub(r'\s+', ' ', txt).strip()
+    # the outlet signs its own paragraph, and the signature is not part of the story
+    txt = re.sub(r'\s*المصدر\s*:\s*\S.*$', '', txt).strip()
+    txt = re.sub(r'\s*Source\s*:\s*\S.*$', '', txt, flags=re.I).strip()
+    if len(txt) < SUMMARY_MIN:
+        return ''
+    return txt[:SUMMARY_MAX].rstrip()
+
+
 def parse_feed(xml, src=None, diag=None):
-    """[(published_at ISO, text, url, has_video)] newest first, from an RSS 2.0 feed.
+    """[(published_at ISO, text, url, has_video, summary)] newest first, from an RSS 2.0 feed.
 
     The title is the whole row: a feed item's own words, with the outlet's own decorations removed - Youm7
     prefixes every headline with its name, and the Google News mirror appends the outlet after a dash.
@@ -2592,7 +2631,7 @@ def parse_feed(xml, src=None, diag=None):
     text = re.sub(r'<image>.*?</image>', '', text, flags=re.S)
     rows = []
 
-    def _row(title, link, pub, outlet, video=False):
+    def _row(title, link, pub, outlet, video=False, summary=''):
         if src.get('host') and outlet and src['host'].lower() not in outlet.lower():
             return
         if diag is not None:
@@ -2617,7 +2656,8 @@ def parse_feed(xml, src=None, diag=None):
             # not speak instead of an empty afternoon
             _note_undated(diag, pub)
             return
-        rows.append((when.strftime('%Y-%m-%dT%H:%M:%SZ'), title.strip(), link, bool(video)))
+        rows.append((when.strftime('%Y-%m-%dT%H:%M:%SZ'), title.strip(), link, bool(video),
+                     feed_summary(summary)))
 
     try:
         root = ET.fromstring(text)
@@ -2626,6 +2666,7 @@ def parse_feed(xml, src=None, diag=None):
                 continue
             title = link = pub = outlet = None
             video = False
+            summary = ''
             for ch in it:
                 tag = ch.tag.split('}')[-1]
                 if tag == 'title':
@@ -2638,11 +2679,15 @@ def parse_feed(xml, src=None, diag=None):
                     # equivalent of the Telegram embed, so it is read as a fact rather than guessed from the title.
                     if (ch.get('type') or '').startswith('video') or ch.get('medium') == 'video':
                         video = True
+                elif tag in ('description', 'encoded'):
+                    # `description`, or `content:encoded` where a desk puts the paragraph there instead
+                    if not summary:
+                        summary = ch.text or ''
                 elif tag == 'pubDate':
                     pub = (ch.text or '').strip()
                 elif tag == 'source':
                     outlet = ch.get('url') or (ch.text or '').strip()
-            _row(title, link, pub, outlet, video)
+            _row(title, link, pub, outlet, video, summary)
     except (ET.ParseError, ValueError):
         # a feed that will not parse still has items: read them as text rather than lose the desk
         for block in re.findall(r'<item[^>]*>(.*?)</item>', text, re.S):
@@ -2660,7 +2705,7 @@ def parse_feed(xml, src=None, diag=None):
             video = bool(re.search(r'<enclosure[^>]+type="video/', block)
                          or re.search(r'<media:content[^>]+medium="video"', block)
                          or re.search(r'<media:content[^>]+type="video/', block))
-            _row(_tag('title'), _tag('link'), _tag('pubDate'), outlet, video)
+            _row(_tag('title'), _tag('link'), _tag('pubDate'), outlet, video, _tag('description') or '')
     rows.sort(key=lambda r: r[0], reverse=True)
     return rows[:src.get('cap', FEED_CAP)]
 
@@ -3145,6 +3190,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             at, text = row[0], row[1]
             url = row[2] if len(row) > 2 else None
             video = bool(row[3]) if len(row) > 3 else False
+            summary = row[4] if len(row) > 4 else None
             try:
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:
@@ -3204,6 +3250,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 continue
             iid = item_id(title)
             item = {'id': iid, 'title_ar': title, 'published_at': at, 'source': name, 'url': url}
+            if summary and len(summary) > len(title):
+                # the feed's own lead. It is text the reader can use, and it is not the article: `body_from`
+                # carries that difference to `label_body_kind`, so the file never calls a lead a full story.
+                item['body_ar'] = summary
+                item['body_from'] = 'feed_summary'
             # Owner 2026-12-08 (parent): this desk handed us the publisher's own link, so the story is one
             # request away. Only a new line is fetched, and only inside the cap: a carried item keeps the body
             # it already has, so a busy window costs one fetch per story rather than one per build.
@@ -3212,6 +3263,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 body = article_body(url, title, articles)
                 if body:
                     item['body_ar'] = body
+                    item['body_from'] = 'page'
                     articles['with_body'] = articles.get('with_body', 0) + 1
             items.append(item)
             log_items.append({'id': iid, 'channel': name, 'published_at': at})

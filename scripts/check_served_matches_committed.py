@@ -138,11 +138,21 @@ def route_table():
     return names, dirs
 
 
+# Owner 2026-12-09 (parent): manifest.json is written by the publisher from `ls -1 *.json` in the tree it is about
+# to commit, and it excludes itself (scripts/file_manifest_guard.py). It is a repo-side index for a caller without a
+# checkout; the worker never serves it, so comparing it produced `not served` on every run - a check that is always
+# red is a check nobody reads. Exempt by name, with the reason written here, and keep the file in the repo.
+REPO_ONLY = {
+    'manifest.json': 'written from `ls -1 *.json` at commit time and excludes itself; a repo-side index, '
+                     'never served by the worker',
+}
+
+
 def served_paths():
     """Every path the worker would answer, as (path on the worker, path in the repo)."""
     names, dirs = route_table()
     root = sorted(n for n in os.listdir(ROOT)
-                  if n.endswith('.json') and os.path.isfile(os.path.join(ROOT, n)))
+                  if n.endswith('.json') and os.path.isfile(os.path.join(ROOT, n)) and n not in REPO_ONLY)
     out = [(n, n) for n in root]
     for d in dirs:
         p = os.path.join(ROOT, d)
@@ -351,6 +361,17 @@ def compare(pair):
         c = json.loads(local)
     except Exception as e:  # noqa: BLE001
         return (path, 'unparseable', '%s; the committed file is not JSON (%s)' % (sizes, e))
+    # Owner 2026-12-09 (parent): match_details/*.json carries a `written_at` that every rebuild rewrites, so a
+    # 232-path sample reported 75 files as `content differs` when one leaf had moved (measured on
+    # 2026_11_29_12_30_ys_582823_ys_67810243.json: /written_at 05:06:43Z vs 05:04:01Z, all 370 other values
+    # identical). The stamp is dropped from the comparison and counted once in the summary; any other leaf that
+    # differs still fails here. Ignoring a field is not the same as ignoring a file.
+    if isinstance(s, dict) and isinstance(c, dict) and 'written_at' in s and 'written_at' in c:
+        s_wo = {k: v for k, v in s.items() if k != 'written_at'}
+        c_wo = {k: v for k, v in c.items() if k != 'written_at'}
+        if canon(s_wo) == canon(c_wo):
+            return (path, 'written_at only',
+                    'served %s, committed %s' % (s.get('written_at'), c.get('written_at')))
     if canon(s) == canon(c):
         return (path, 'formatting only', sizes)
     if canon(s, True) == canon(c, True):
@@ -405,6 +426,8 @@ def main():
     pairs, dirs = served_paths()
     print('route table: %d directory route(s) %s, %d root json files in the repo, %d paths to compare'
           % (len(dirs), dirs, len([p for p in pairs if '/' not in p[0]]), len(pairs)), flush=True)
+    for _name, _why in sorted(REPO_ONLY.items()):
+        print('repo-only: %s is not compared - %s' % (_name, _why), flush=True)
     try:
         known = manifest()
     except Exception as e:  # noqa: BLE001 - a manifest that cannot be read costs one request, never 1,893
@@ -445,7 +468,15 @@ def main():
         return 0
     failing = [r for r in rows if r[1] in FAILING]
     unmeasured = [r for r in rows if r[1] == UNMEASURED]
+    # Owner 2026-12-09 (parent): one line for the rebuild stamp, not 75. The detail of each is not worth a row;
+    # what matters is that a rewrite happened and how many files it touched.
+    restamped = [r for r in rows if r[1] == 'written_at only']
+    if restamped:
+        print('  %-46s %-16s %d file(s) differ only in written_at (a rebuild stamp, not content)'
+              % ('match_details/*', 'restamped', len(restamped)))
     for path, verdict, detail in sorted(rows):
+        if verdict == 'written_at only':
+            continue
         print('  %-46s %-16s %s' % (path, verdict, detail))
     print()
     return V.counted('check_served_matches_committed', len(targets) - len(unmeasured), len(targets), failing,

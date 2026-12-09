@@ -116,19 +116,23 @@ jobs:
           ls "$GRADLE_HOME"/lib/groovy-*.jar
           bash src/tools/test-signing-guard.sh 2>&1 | tail -80
 
-      # Compiling the release variant does not package it, so it never reaches
-      # the signing guard in launcher/build.gradle and needs no key.
+      # -PnoSigning is required even though nothing is packaged: the signing guard
+      # in launcher/build.gradle matches any task whose name starts with
+      # "packageRelease", and :launcher:packageReleaseResources is in the graph
+      # for a plain compile. Without the flag the build refuses at configuration
+      # time with "Release signing config missing" and never reaches the compiler.
+      # The flag only relaxes that guard; no key is present and nothing is signed.
       - name: Compile the release variant
         run: |
           set -o pipefail
           cd src
-          gradle :launcher:compileReleaseKotlin --no-daemon --console=plain 2>&1 | tail -200
+          gradle :launcher:compileReleaseKotlin -PnoSigning --no-daemon --console=plain 2>&1 | tail -200
 
       - name: Run the launcher unit tests
         run: |
           set -o pipefail
           cd src
-          gradle :launcher:testReleaseUnitTest --no-daemon --console=plain 2>&1 | tail -200
+          gradle :launcher:testReleaseUnitTest -PnoSigning --no-daemon --console=plain 2>&1 | tail -200
 
       - name: Fail the job if the signing guard test failed
         if: steps.guard.outcome == 'failure'

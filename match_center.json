@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T12:59:56Z",
+ "updated_at": "2026-12-09T13:01:54Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -27883,34 +27883,20 @@
    "scorers": {
     "home": [
      {
-      "player": "Charlie Cummins",
-      "minute": 19,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/179909",
-      "state": "live_ticks_365"
-     },
-     {
-      "player": "Taylor Perry",
-      "minute": 45,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v8/Athletes/71961",
-      "state": "live_ticks_365"
-     },
-     {
-      "player": "Josh Gordon",
+      "player": "جون كيماني غوردون",
       "minute": 74,
-      "type": "goal",
+      "type": "penalty_goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/138164",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      }
     ],
     "away": [
      {
-      "player": "Josh Magennis",
+      "player": "جوش ماغنيس",
       "minute": 25,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v38/Athletes/9423",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      }
     ]
    },
@@ -27957,7 +27943,13 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "goals_state": "recorded"
+   "absent": {
+    "goals_incomplete.home": {
+     "expected": 3,
+     "found": 1
+    }
+   },
+   "goals_state": "not_recorded"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9916|ys:10196",
@@ -28225,43 +28217,14 @@
    "referee_ar": "سكوت جاكسون",
    "stadium_ar": "كراون أويل أرينا",
    "scorers": {
-    "home": [
-     {
-      "player": "Luke Hannant",
-      "minute": 25,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/218517",
-      "state": "live_ticks_365"
-     },
-     {
-      "player": "Dajaune Brown",
-      "minute": 84,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/125778",
-      "state": "live_ticks_365"
-     }
-    ],
+    "home": [],
     "away": [
      {
-      "player": "Matt Dibley-Dias",
+      "player": "ماتيو ماكس ديبلي دياس",
       "minute": 19,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/131936",
-      "state": "live_ticks_365"
-     },
-     {
-      "player": "Yahya Bamba",
-      "minute": 89,
-      "type": "goal",
-      "photo": null,
-      "state": "live_ticks_365"
-     },
-     {
-      "player": "Matty Jacob",
-      "minute": 109,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/117591",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      }
     ]
    },
@@ -28308,7 +28271,14 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "goals_state": "recorded"
+   "absent": {
+    "goals.home": "parsed: the goal list the scorer lane parsed names no goal on this side, though the score says there were some",
+    "goals_incomplete.away": {
+     "expected": 3,
+     "found": 1
+    }
+   },
+   "goals_state": "not_recorded"
   },
   {
    "match_key": "2026-12-05|15:00|ys:9799|ys:8351",
@@ -28348,34 +28318,27 @@
    "scorers": {
     "home": [
      {
-      "player": "George Byers",
+      "player": "جورج بايرز",
       "minute": 11,
-      "type": "goal",
+      "type": "penalty_goal",
       "photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/3706",
-      "state": "live_ticks_365"
+      "state": "two_source_agree"
      },
      {
-      "player": "George Byers",
+      "player": "جورج بايرز",
       "minute": 45,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/3706",
-      "state": "live_ticks_365"
+      "state": "two_source_agree"
      }
     ],
     "away": [
      {
-      "player": "Yusuf Akhamrich",
+      "player": "يوسف أخامريش",
       "minute": 60,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/202939",
-      "state": "live_ticks_365"
-     },
-     {
-      "player": "Will Forrester",
-      "minute": 67,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/91044",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      }
     ]
    },
@@ -28422,7 +28385,13 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "goals_state": "recorded"
+   "absent": {
+    "goals_incomplete.away": {
+     "expected": 2,
+     "found": 1
+    }
+   },
+   "goals_state": "not_recorded"
   },
   {
    "match_key": "2026-12-05|15:00|ys:10005|ys:9785",
@@ -31722,43 +31691,35 @@
    "referee_ar": "أولا هوبر نيلسن",
    "stadium_ar": "ملعب كولور لاين",
    "scorers": {
-    "home": [
-     {
-      "player": "Paul Ngongo",
-      "minute": 12,
-      "type": "goal",
-      "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/228353",
-      "state": "live_ticks_365"
-     }
-    ],
+    "home": [],
     "away": [
      {
-      "player": "Joshua Kitolano",
+      "player": "جوشوا كيتولانو",
       "minute": 3,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v32/Athletes/77166",
-      "state": "live_ticks_365"
+      "state": "two_source_agree"
      },
      {
-      "player": "Andreas Helmersen",
+      "player": "أندرياس هيلمرزن",
       "minute": 82,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/77034",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      },
      {
-      "player": "Jens Hauge",
+      "player": "ينس هاوجي",
       "minute": 85,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/66848",
-      "state": "live_ticks_365"
+      "state": "single_source_filgoal_only"
      },
      {
-      "player": "Patrick Berg",
+      "player": "باتريك بيرغ",
       "minute": 88,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/77088",
-      "state": "live_ticks_365"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -31879,7 +31840,11 @@
    },
    "score_correction_note_ar": "الصح 1-4 لأوليسوند، مش 2-4. الهدف البيتي التاني (54'، ماركوس ريد) معلَّم على الصفحة «هدف ملغي»، والـ2-4 المنشور كان قراية حية في الدقيقة ~85 قبل إلغاء الهدف. قايمة الأهداف المنشورة (1-4) هي الصح أصلًا.",
    "scorers_state": "parsed",
-   "goals_state": "recorded"
+   "absent": {
+    "goals.home": "parsed: the goal list the scorer lane parsed names no goal on this side, though the score says there were some",
+    "goals": "the published score was corrected to 1-4 from 2-4: the goal list on this row belongs to the superseded score and does not add up to the corrected one"
+   },
+   "goals_state": "not_recorded"
   },
   {
    "match_key": "2026-12-05|16:00|ys:10056|ys:10012",
@@ -62463,17 +62428,22 @@
    "match_key": "2026-12-09|13:00|ys:8153|ys:2015789",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": null,
+   "minute": 1,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-08T23:44:00Z",
+   "read_at_utc": "2026-12-09T13:01:53.679Z",
    "referee_ar": "محمد علي قروية",
    "rekeyed_from": null,
    "round_ar": null,
-   "score": null,
-   "score_away": null,
-   "score_home": null,
+   "score": {
+    "home": 0,
+    "away": 0,
+    "as_of": "2026-12-09T13:01:53.679Z",
+    "source": "live-lane/365scores"
+   },
+   "score_away": 0,
+   "score_home": 0,
    "scorers": {
     "home": [],
     "away": []
@@ -62485,8 +62455,8 @@
    "state": "single_source_ys",
    "stats": null,
    "stats_gap": null,
-   "status": "not_started",
-   "status_note": null,
+   "status": "live",
+   "status_note": "1'",
    "status_raw": null,
    "team_id_note": null,
    "commentator_state": "announced",
@@ -62499,10 +62469,10 @@
    "channel_state": "not_published_yet",
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": null,
+   "score_read_minutes": 2,
    "score_read_before_end": null,
-   "score_source_state": null,
-   "kickoff_slot_state": "no_table",
+   "score_source_state": "sourced",
+   "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "listing_read",
    "commentator_absent_reason": "outside_the_34",
    "kickoff_sources": [
@@ -62610,7 +62580,7 @@
    "state": "single_source_ys",
    "stats": null,
    "stats_gap": null,
-   "status": "not_started",
+   "status": null,
    "status_note": null,
    "status_raw": null,
    "team_id_note": null,
@@ -62674,7 +62644,8 @@
    },
    "commentator_read_at_utc": "2026-12-09T02:34:57Z",
    "away_fotmob_id_source": "map",
-   "away_fotmob_id_read_at_utc": "2026-12-08T23:46:04Z"
+   "away_fotmob_id_read_at_utc": "2026-12-08T23:46:04Z",
+   "status_unresolved": "kickoff passed inside the play window and no result was read: in play and not started cannot be told apart from this row"
   },
   {
    "alias_patch": null,
@@ -62720,7 +62691,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T12:59:56.141Z",
+   "read_at_utc": "2026-12-09T13:01:53.679Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -62822,7 +62793,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T12:59:56.141Z",
+   "read_at_utc": "2026-12-09T13:01:53.679Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -62935,7 +62906,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T12:59:56.141Z",
+   "read_at_utc": "2026-12-09T13:01:53.679Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -63037,7 +63008,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T12:59:56.141Z",
+   "read_at_utc": "2026-12-09T13:01:53.679Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -63139,7 +63110,7 @@
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T12:59:56.141Z",
+   "read_at_utc": "2026-12-09T13:01:53.679Z",
    "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
@@ -148518,10 +148489,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-09T12:59:56Z",
+ "updated": "2026-12-09T13:01:54Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-09T12:59:56Z",
+  "decided_at": "2026-12-09T13:01:54Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,
@@ -148616,7 +148587,7 @@
    }
   ]
  },
- "built_from_sha": "f17a4e253cff3f6580f3b3818384b3a4a9e46543",
+ "built_from_sha": "e733bbf3a3e7f2006dd61963dcbc0e581c084668",
  "carried_no_read": {
   "carried": 1,
   "no_read": 0,

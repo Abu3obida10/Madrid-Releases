@@ -144,7 +144,7 @@ class ArticleInTheBuildTest(unittest.TestCase):
         self.assertEqual(articles.get('with_body'), 1)
 
     def test_a_google_link_is_not_published_at_all(self):
-        # 2026-12-09 (parent): a mirror row is not news on this screen - the story is one browser away and not
+        # 2026-12-09: a mirror row is not news on this screen - the story is one browser away and not
         # one request away, so the row is dropped and counted in the build report instead of shipped as a
         # headline nobody can open. This replaces the earlier expectation that it published with no body.
         articles = {}

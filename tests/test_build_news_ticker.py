@@ -1688,7 +1688,7 @@ class AQuietChannelIsNamedAsSilent(unittest.TestCase):
         self.assertEqual(block['channel_silent'], [])
 
     def test_a_channel_quiet_for_two_days_is_paused_by_the_clock(self):
-        # 2026-12-09 (parent): the pause is the threshold, not a list somebody edits, and it lifts itself.
+        # 2026-12-09: the pause is the threshold, not a list somebody edits, and it lifts itself.
         block = self.block('AlwanSports', {'ok': True, 'posts': 5, 'yielded': True, 'posts_24h': 0,
                                            'last_post_at': '2026-11-29T04:00:00Z'})
         self.assertEqual([r['name'] for r in block['paused']], ['AlwanSports'])
@@ -2815,7 +2815,7 @@ class ChannelNewest(unittest.TestCase):
         self.assertNotEqual(rows[0][0], '2026-12-09T08:26:45Z')
 
     def test_the_pause_is_the_clock_not_a_list(self):
-        # 2026-12-09 (parent): the manual pause list is gone - a channel quiet for CHANNEL_PAUSE_HOURS is paused
+        # 2026-12-09: the manual pause list is gone - a channel quiet for CHANNEL_PAUSE_HOURS is paused
         # by the clock and comes back on its first new post. What is left of the old mechanism is the record.
         self.assertNotIn('ZTT9I', B.CHANNELS)
         self.assertEqual([c['name'] for c in B.CHANNELS_PAUSED_RECORD], ['ZTT9I'])

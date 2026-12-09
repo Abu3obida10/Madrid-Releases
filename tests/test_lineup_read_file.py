@@ -1,6 +1,6 @@
 """A picture the build cannot read is handed to a reader that can see, and the read is checked before it publishes.
 
-Owner 2026-12-09 (parent): «الـsha إلزامي» ... «البناء ينشر بس لو القراية موجودة وعدّت الشيك. مش موجودة →
+2026-12-09: «الـsha إلزامي» ... «البناء ينشر بس لو القراية موجودة وعدّت الشيك. مش موجودة →
 `lineup_absent` زي دلوقتي.» The build has no eyes; the reader has. The two meet in a file, and this file is the
 only place a read can turn into a published team sheet.
 

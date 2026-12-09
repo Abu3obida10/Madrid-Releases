@@ -31,6 +31,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from competition_display import display_ar  # noqa: E402
+import lineup_index_merge  # noqa: E402  this run's fields onto the index as it stands at the write
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
@@ -1057,6 +1058,9 @@ def main():
     else:
         idx = fresh
     kept_owned = 0
+    # what this run authored per key, and what it removed on purpose: the two things the merge at the write site
+    # re-applies onto the document that is on disk then (scripts/lineup_index_merge.py)
+    updates, pops = {}, {}
     for k in keys:
         # one owner per lineup_type: an entry the 365scores lane wrote (source == OWNED_SOURCE) is not overwritten
         # by a FotMob refresh, which would reset it to lastStarting11 / not_read and silently empty the day shard.
@@ -1095,14 +1099,31 @@ def main():
         # to drop, and dropping checked_at is how a fresh entry starts claiming to be a fresh read.
         merged = dict(idx['matches'].get(k) or {})
         merged.update(ent)
+        authored, dropped = dict(ent), []
         if replaces_owned(idx['matches'].get(k), k, standard):
             # the entry now describes an announced sheet: the prediction's own fields go with the prediction, and the
             # source names the sheet that replaced it rather than the one that predicted it.
             for f in ('source_by_side', 'status_by_side', 'name_script', 'rows', 'read_mode', 'read_age_s'):
                 merged.pop(f, None)
+                dropped.append(f)
             merged['source'] = doc.get('lineup_source') or merged.get('source')
             merged['checked_at'] = doc.get('read_at_utc') or merged.get('checked_at')
+            authored['source'] = merged['source']
+            authored['checked_at'] = merged['checked_at']
         idx['matches'][k] = merged
+        updates[k], pops[k] = authored, dropped
+    # Owner 2026-12-09 (parent): this file has several writers and a run can outlive another lane's push. At 03:17Z
+    # the lineups lane typed six fixtures not_covered and recorded post_whistle_checks on ten; the 03:18Z cycle of
+    # this lane wrote back the copy it had read before that and put the previous entries back. The keys this run
+    # authored are re-applied to the document on disk now; a key it did not touch keeps what the file says, and a
+    # key it did touch keeps every field it did not author.
+    try:
+        with open(os.path.join(ROOT, INDEX), encoding='utf-8') as fh:
+            disk = json.load(fh)
+    except Exception:  # noqa: BLE001 - no readable file means nothing newer to merge onto
+        disk = None
+    if isinstance(disk, dict) and isinstance(disk.get('matches'), dict):
+        idx['matches'] = lineup_index_merge.merge_entries(disk['matches'], updates, pops)
     idx['counts']['errors'] = sum(1 for v in idx['matches'].values() if v.get('error'))
     idx['counts']['kept_owned_by_365'] = kept_owned
     # the app reads the index and never tries a file that is not there: every entry says whether the file

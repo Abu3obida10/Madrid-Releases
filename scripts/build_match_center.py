@@ -35,6 +35,7 @@ import kickoff_policy  # which kickoff times a row may publish, one owner for th
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for both lanes
 import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two ids print the same name
+import carry_mark  # a carried value says which file it came from and how old its read is
 import datetime as dt
 import hashlib
 import json
@@ -3110,6 +3111,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     doc = dict(prev_doc)
     doc['matches'] = out
     _carried = carry_published_read(out, prev_rows)
+    doc['carried_no_read'] = carry_mark.no_read_block(out)
+    doc['carried_stale'] = carry_mark.stale_block(out)
     if _carried:
         print('reads carried from the published file: %d row(s)' % len(_carried))
         for _key, _new, _old in _carried:
@@ -3222,6 +3225,9 @@ def carry_published_read(rows, prev_rows):
             if field in old:
                 rec[field] = old[field]
         rec['read_carried_from_published'] = old_read
+        # Owner 2026-12-09 (parent): the values copied beside that read say which file they came from and which
+        # read they rest on, so a stale row is one number instead of a flag.
+        carry_mark.mark(rec, 'match_center.json', old_read)
         carried.append((rec.get('match_key'), new_read, old_read))
     return carried
 

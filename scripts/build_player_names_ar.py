@@ -34,6 +34,8 @@ import urllib.request
 import unicodedata
 import difflib
 
+import carry_mark  # a carried name says which file it came from and how old its read is
+
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'player_names_ar.json')
 FEED = os.environ.get('FEED_URL') or 'https://madrid-live.mostafahassan1582000.workers.dev/match_center.json'
@@ -189,7 +191,7 @@ def fresh_drop_warning(fresh, prev_fresh, carried):
             % (fresh, prev_fresh, drop, carried))
 
 
-def carry_forward(names, prev):
+def carry_forward(names, prev, prev_updated_at=None):
     """Keep entries this build cannot re-derive.
 
     Since 2026-12-07 the published file also carries names sourced from the lineups lane: two 365 game calls
@@ -203,7 +205,12 @@ def carry_forward(names, prev):
     carried = 0
     for n, v in (prev or {}).items():
         if n not in out and isinstance(v, dict) and v.get('ar'):
-            out[n] = v
+            # Owner 2026-12-09 (parent): `v.get('ar')` is not proof the name still holds - it only says an older
+            # build found one. The entry now says which file it came from and when that file was written, so the
+            # age of a carried name is measurable instead of a boolean nobody counts.
+            out[n] = carry_mark.mark(dict(v), 'player_names_ar.json',
+                                     v.get('read_at') or prev_updated_at,
+                                     'read' if v.get('read_at') else 'file_write')
             carried += 1
     return out, carried
 
@@ -238,15 +245,21 @@ def main():
                 'source_url': ATHLETES % aid,
                 'athlete_id': aid,
                 'nationality_ar': a.get('nationalityName'),
+                # Owner 2026-12-09 (parent): when this name was read. A carried name keeps the time it was read
+                # rather than the time it was copied, so "how old is what the screen shows" is answerable.
+                'read_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
             }
         time.sleep(1)
 
     # the Latin names in the competitions whose scorer rows are still Latin carry no athlete id, so they
     # are searched by name; a name already in the published file is reused rather than searched again
     prev = {}
+    prev_updated_at = None
     if os.path.exists(OUT):
         try:
-            prev = json.load(open(OUT, encoding='utf-8')).get('names') or {}
+            _prev_doc = json.load(open(OUT, encoding='utf-8'))
+            prev = _prev_doc.get('names') or {}
+            prev_updated_at = _prev_doc.get('updated_at')
         except Exception:
             prev = {}
     extra = {n: v for n, v in cup_names().items() if n not in latin}
@@ -266,8 +279,14 @@ def main():
             extra_unresolved.append({'name': n, 'reason': reason, 'clubs': sorted(extra[n])})
         time.sleep(0.25)
 
-    fresh = len(names)
-    names, carried = carry_forward(names, prev)
+    fresh_names = set(names)
+    fresh = len(fresh_names)
+    names, carried = carry_forward(names, prev, prev_updated_at)
+    # a key that appears for the first time must be read in that cycle: a carried key that was never in the previous
+    # file is a key nobody read, which is the one case the carry is not allowed to cover
+    _new_keys = set(names) - set(prev)
+    new_keys = len(_new_keys)
+    fresh_required = len(_new_keys - fresh_names)
 
     prev_fresh = None
     try:
@@ -322,6 +341,14 @@ def main():
         'sources': {'365scores': 'https://webws.365scores.com/web/athletes/?' + P + '&athletes=<id>'},
         'names': names,
         'unresolved': unresolved,
+        'carried_no_read': carry_mark.no_read_block(names),
+        'fresh_required': {'new_keys': new_keys, 'new_keys_not_read_fresh': fresh_required,
+                           'reason': ('a key that appears for the first time is read in that cycle, never carried: '
+                                      '%d new key(s) this run, %d of them carried instead of read'
+                                      % (new_keys, fresh_required))},
+        'carried_note': ('the two counters that answer the question are counts.resolved_fresh and '
+                         'counts.carried_from_previous: a name is either read this cycle or copied from the '
+                         'previous file, and only the first kind has a read behind it'),
     }
     print('latin %d (+%d in the scorer file) | resolved %d (%d fresh, %d carried) | unresolved %d | with id %d | searched %d | feed %s' % (
         len(latin), len(extra), len(names), fresh, carried, len(unresolved), len(with_id), searched, feed_updated))

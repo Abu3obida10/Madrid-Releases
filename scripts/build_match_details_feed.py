@@ -43,6 +43,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
 from competition_display import display_ar  # noqa: E402
+import carry_mark  # noqa: E402  a carried value says which file it came from and how old its read is
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = 'match_details'
@@ -1068,7 +1069,7 @@ def keep_stop_on_corrected_doc(fixed, kept):
     return fixed
 
 
-def carry_forward(prev_index, index_rows):
+def carry_forward(prev_index, index_rows, prev_updated_at=None):
     """No entry that already exists is removed by a rebuild.
 
     Owner 2026-12-07 (parent): a cycle that does not rebuild an entry - the fixture left the centre, or nothing
@@ -1077,8 +1078,12 @@ def carry_forward(prev_index, index_rows):
     """
     carried = sorted(mk for mk in (prev_index or {}) if mk not in index_rows)
     for mk in carried:
-        index_rows[mk] = dict(prev_index[mk],
-                              carried_forward='this cycle did not rebuild this entry; the last published row is kept')
+        # Owner 2026-12-09 (parent): the row says which file it came from and when that file was written, so the
+        # age of what the screen shows is a number rather than a boolean.
+        index_rows[mk] = carry_mark.mark(
+            dict(prev_index[mk],
+                 carried_forward='this cycle did not rebuild this entry; the last published row is kept'),
+            INDEX, prev_updated_at)
     return carried
 
 
@@ -2795,7 +2800,8 @@ def main():
                 if d and d.get('match_key'):
                     lineups[d['match_key']] = d
 
-    prev_index = (load(INDEX) or {}).get('matches') or {}
+    _prev_index_doc = load(INDEX) or {}
+    prev_index = _prev_index_doc.get('matches') or {}
     g365 = load_365_ids()
     unread = 0
     not_probed_on_probed = 0
@@ -3556,7 +3562,7 @@ def main():
         # same from outside, so the line carries its denominator.
         print('stopped %d of %d rows that lost a published field: %s'
               % (len(stopped_rows), len(index_rows), ', '.join(sorted(stopped_rows)[:5])))
-    carried = carry_forward(prev_index, index_rows)
+    carried = carry_forward(prev_index, index_rows, _prev_index_doc.get('updated_at'))
     ghosts_dropped, ghosts_missing = settle_ghosts(rows, index_rows, carried)
     for mk in carried:
         if mk not in stats_id_flags:
@@ -3989,6 +3995,8 @@ def main():
                 'dropped': ghosts_dropped, 'centre_missing': ghosts_missing,
                 'rule': 'a carried row whose two teams the centre keys on another date is removed with its file; '
                         'a carried row whose two teams the centre does not carry at all is kept and marked'}
+        index['carried_no_read'] = carry_mark.no_read_block(index.get('matches') or {})
+        index['carried_stale'] = carry_mark.stale_block(index.get('matches') or {})
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:
             json.dump(index, f, ensure_ascii=False, indent=1)
         print('wrote %d match files + %s' % (len(docs), INDEX))

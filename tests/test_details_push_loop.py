@@ -25,6 +25,9 @@ BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json',
 STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py', 'build_lineups_day.py',
          'assert_fresh.py', 'resolve_365_fixtures.py', 'build_match_h2h.py', 'build_match_h2h_ar.py',
          'resolve_fotmob_ids.py')
+# build_match_h2h_ar.py is stubbed for the same reason: the Arabic competition pass now runs in this step (patch 0053),
+# so the fixture has to carry it or the step stops before the push loop this test is about. Its own behaviour is proved
+# in tests/test_build_match_h2h_ar_league.py.
 # the reads that cost a cycle, and the rebuilds that are cheap and must happen on the new base
 READS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py')
 REBUILDS = ('index_lineups_window.py', 'build_lineups_day.py')

@@ -70,6 +70,12 @@ jobs:
           python3 scripts/merge_channel_fill.py --write || rc=1
           python3 scripts/build_broadcasts.py --write || rc=1
           python3 scripts/channel_merge.py --write || rc=1
+          # Owner 2026-12-09 (parent): the reconcile lives in merge_channel_fill.py, which this lane runs BEFORE
+          # build_broadcasts.py and channel_merge.py - so a broadcast the merge adds in this run was published
+          # beside a state that still said not_yet, and the next run's reconcile excluded not_yet anyway. It runs
+          # again here, on the file the last writer produced, so a row cannot ship with a channel and a state,
+          # kind or note that says it has none.
+          python3 scripts/merge_channel_fill.py --reconcile-only --write || rc=1
           # 2026-12-07: a channels row does not get its sides from the listing. The centre is what the app draws,
           # and a channel that disagrees with the row it decorates is wrong by definition: a listing published a
           # return leg's order against a first leg's date and put the channel for "home" on the other team's row.
@@ -143,6 +149,7 @@ jobs:
               python3 scripts/merge_channel_fill.py --write
               python3 scripts/build_broadcasts.py --write
               python3 scripts/channel_merge.py --write
+              python3 scripts/merge_channel_fill.py --reconcile-only --write
               python3 scripts/channels_side_order.py --write
               python3 scripts/apply_kickoff_contract.py --write
             fi

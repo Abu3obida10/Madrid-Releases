@@ -244,7 +244,7 @@ def one_truth_per_row(doc):
 
     Returns the counts so the run says what it changed instead of changing it silently.
     """
-    derived = stated = kinded = unresolved = 0
+    derived = stated = kinded = unresolved = notes_dropped = 0
     for m in doc.get('matches') or []:
         pairs = [p for p in (m.get('pairs') or []) if str(p.get('channel') or '').strip()]
         boots = [b for b in (m.get('broadcasts') or []) if str(b.get('channel') or '').strip()]
@@ -265,7 +265,12 @@ def one_truth_per_row(doc):
             boots = [b for b in m['broadcasts'] if str(b.get('channel') or '').strip()]
         if not boots:
             continue
-        if str(m.get('channel_state') or '').strip().lower() in ('', 'none'):
+        # Owner 2026-12-09 (parent): a row whose state is not_yet while its broadcasts name a channel was never
+        # reconciled. not_yet is the state a row is born with (fixture_layer_merge.py), so leaving it out of this
+        # set meant the row said "no channel yet" for good: 2026-12-09|20:00|ys:316652|ys:102035 carried
+        # arryadia and still read not_yet. The row's own broadcast list is the truth, and a state that
+        # disagrees with it is stale, whichever of the three ways it is stale.
+        if str(m.get('channel_state') or '').strip().lower() in ('', 'none', 'not_yet'):
             m['channel_state'] = 'announced'
             stated += 1
         if str(m.get('channel_kind') or '').strip().lower() in ('', 'none'):
@@ -276,11 +281,33 @@ def one_truth_per_row(doc):
                 kinded += 1
             else:
                 unresolved += 1
-    return {'derived': derived, 'stated': stated, 'kinded': kinded, 'kind_unresolved': unresolved}
+        # A served note says there is no channel. Beside a broadcast it says the opposite of the row it sits on,
+        # and a reader that switches on it prints "no channel" over a channel it is already holding. Only the
+        # three served sentences are dropped: a note that says something else is not this function's to delete.
+        if str(m.get('channel_note') or '').strip() in SERVED_NOTES:
+            m.pop('channel_note', None)
+            notes_dropped += 1
+    return {'derived': derived, 'stated': stated, 'kinded': kinded, 'kind_unresolved': unresolved,
+            'notes_dropped': notes_dropped}
 
 
 def main():
     write = '--write' in sys.argv
+    if '--reconcile-only' in sys.argv:
+        # Owner 2026-12-09 (parent): this file's reconcile ran only in the fill, and the lane runs the fill BEFORE
+        # build_broadcasts.py and channel_merge.py. So a broadcast the merge added in the same run was published
+        # beside a state that still said not_yet, and the next run's reconcile ran on a file the merge had not yet
+        # touched again. The same reconcile runs here on the file as it stands after the last writer, so a row
+        # cannot be published with a channel and a state, kind or note that says it has none.
+        doc = json.load(open(CH, encoding='utf-8'))
+        _one = one_truth_per_row(doc)
+        print('reconcile only: %d states set | %d kinds derived | %d notes dropped | %d kind unresolved'
+              % (_one['stated'], _one['kinded'], _one['notes_dropped'], _one['kind_unresolved']))
+        if write:
+            changed, stamp = feed_stamp.save_feed(CH, doc)
+            print('wrote match_channels.json, version marker %s (%s)'
+                  % (stamp, 'moved' if changed else 'unchanged: the write changed nothing'))
+        return 0
     fill = json.load(open(FILL, encoding='utf-8'))
     doc = json.load(open(CH, encoding='utf-8'))
     idx = {}
@@ -432,8 +459,9 @@ def main():
         # reconcile runs here, in the writer, before the single save.
         _one = one_truth_per_row(doc)
         print('one truth per row: %d rows had a channel in pairs and no broadcast | %d states set from the channel '
-              'list | %d kinds derived | %d rows carry more than one kind'
-              % (_one['derived'], _one['stated'], _one['kinded'], _one['kind_unresolved']))
+              'list | %d kinds derived | %d rows carry more than one kind | %d stale notes dropped'
+              % (_one['derived'], _one['stated'], _one['kinded'], _one['kind_unresolved'],
+                 _one['notes_dropped']))
         try:
             import refresh_channels as _rc
             _k = _rc.reconcile_channel_kinds(doc)

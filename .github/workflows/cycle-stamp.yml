@@ -116,12 +116,18 @@ jobs:
         # Each lane keeps its own cron. This is the second line for the fires the schedule drops, and
         # the debounce sits just under that lane's own interval, so a healthy schedule means no
         # dispatch at all. No cron is removed or replaced here.
+        # 2026-12-09 (parent): stamp-full-audit added. Measured this morning: it is the one lane that
+        # carries a */30 cron and no chain, and the cron gave it one fire in three and a half hours
+        # (48226844320, 04:13:33Z, 43 minutes late for its own slot) while every other scheduled lane
+        # in the repo showed the same gap - refresh-centre */10 fired 97 minutes apart, refresh-live
+        # and live-lane-mirror */5 fired 87 and 98 minutes apart. A lane that depends on `schedule`
+        # alone is a lane that runs on luck, so it gets the same second line as the rest.
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for pair in refresh-stats:15 refresh-match-details:25 refresh-team-numbers:25; do
+          for pair in refresh-stats:15 refresh-match-details:25 refresh-team-numbers:25 stamp-full-audit:25; do
             wf="${pair%%:*}"; mins="${pair##*:}"
             last=$(gh api "repos/${{ github.repository }}/actions/workflows/${wf}.yml/runs?per_page=1" \
                    --jq '.workflow_runs[0].created_at // empty' || true)

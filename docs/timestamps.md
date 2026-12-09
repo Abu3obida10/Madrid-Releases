@@ -22,6 +22,14 @@ question, and this page says which one.
 
 ## Per file, measured 2026-12-09
 
+**`match_live.json` is an input, not a display surface.** Nothing the app draws comes from it: the launcher reads
+`match_center.json` and `live_ticks.json` (`MatchRepository.kt:43` calls it deprecated and does not touch it). What
+reads it are the builders - `scripts/build_match_center.py:83-89` takes referee, stadium, commentator, status and
+score from its rows, `pipeline/kickmap.py:245-252` joins its status and score into the kickoff map, and
+`scripts/build_crests.py:87` reads its ys team ids. So it must keep being published, and a measurement taken on it
+is a measurement of an input: names and statuses in this file do not reach the screen, and a defect found here is
+not a defect the owner can see.
+
 | File | Field | Kind | Evidence |
 |---|---|---|---|
 | `match_live.json` | `updated_at` | **content** | `scripts/live_from_lane.py:744-752` keeps `updated_at` at "the content changed" and gives the body to `save_feed` without the read. In the repo copy at 11:56Z `updated_at` read `11:07:19Z` while `rows[].read_at_utc` read `11:56:16Z` - both correct, different questions. |

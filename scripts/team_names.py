@@ -9,19 +9,22 @@ a later build. Owner 2026-12-08: "لو الاسم بيتحسب كل دورة م�
 زادوا" - a name that flips because two fixtures were added is the moving-window defect again. A new id gets the
 rule applied once and its decision written down the same way.
 
-The rules, in order (owner 2026-12-08, reordered by the owner 2026-12-09):
+The rules, in order:
+  0. written     a decision already in `data/team_names.json` wins over everything and is never recomputed.
   1. orthography the same name written two ways - hamza (أ/ا), ta marbuta (ة/ه), alef maqsura (ى/ي), spaces.
                  One deterministic rule, not a row per name. The marked form wins: أ over ا, ة over ه, ى over ي.
                  Read BEFORE any count: when every spelling folds to the same word, the count is only saying how
-                 many desks typed it that way, and a majority of a misspelling is still a misspelling. Owner
-                 2026-12-09: "the three orthography rows are clean by luck, not by rule - the first source that
-                 writes الاهلي ten times would outvote الأهلي and nothing would stop it."
-  2. majority    the spelling the centre prints most often, when it prints one strictly more often than another.
-                 This is for the names that are not the same word: an abbreviation against a full name.
-  3. longer      genuinely different names: the longer one, because a short name can be ambiguous (باريس is
-                 Paris FC as easily as Paris Saint-Germain). The data carries the full name; the app shortens
-                 for display.
+                 many desks typed it that way, and a majority of a misspelling is still a misspelling.
+  2. centre      genuinely different names are settled by the shape the centre prints, because the centre is the
+                 surface that is drawn; the channel list is printed on the centre's shape, never the other way
+                 round. The direction of normalisation is centre -> channels.
+  3. channels    only when the centre prints no shape at all for that id.
+A count is not a vote. A name that changes because a club played more fixtures this week is a name nobody can
+trust, and it would move on its own with nothing on the screen to explain it.
 Every row records `method` and `evidence`, so the reason survives the people who took it.
+Known gap: `decide()` still ranks by count for a new id, because the spellings arrive merged from both lanes and the
+per-lane split has not landed. Until it does, a new id is written into the table by hand with `method: "centre"`,
+which is what rules 0 and 2 mean in practice.
 """
 import json
 import os
@@ -38,7 +41,7 @@ PATH = os.path.join(ROOT, 'data', 'team_names.json')
 # `category` exists because a name can lose a real fact: the source printed `اليابان تحت 17` and the centre printed
 # `اليابان` for the same id, so unifying on the centre would claim the senior side played a youth fixture. Owner
 # 2026-12-08: the name that keeps the category is the right one and the evidence says the centre dropped it.
-METHODS = ('majority', 'orthography', 'longer', 'category', 'source')
+METHODS = ('majority', 'orthography', 'longer', 'category', 'source', 'centre')
 
 
 def fold(s):

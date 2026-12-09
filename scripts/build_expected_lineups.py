@@ -381,6 +381,84 @@ def _bucket(rows, field='reason'):
     return counts
 
 
+LINE_FROM_Y = 'computed_y'
+LINE_FROM_SOURCE = 'source'
+
+
+def lines_from_y(side):
+    """The line each starter stands on, or None when this side's own coordinates do not establish them.
+
+    `line` counts from the back: 0 is the keeper, 1..n the outfield lines. It is the rank of a player's y among
+    that side's distinct y values, never y/25 - a three-line formation sits on 33/66/99 and a fixed divisor would
+    drop those rows into the wrong bands.
+
+    Read from `y`, not from the formation string: a formation string can be right while the rows are wrong, and
+    `y` is what the pitch screen already draws. Measured on the published 2026-12-09T12:23 file first: for all 108
+    sides whose own source sent pitch positions the y bands are exactly [keeper] + the formation's numbers, in
+    order, 108 of 108 with no mismatch, and every formation produces one y multiset across every side that uses it.
+
+    Written only when the eleven is complete, its bands equal the formation's own numbers, and the positions are
+    the source's own (`has_field_positions`). A coordinate we synthesized from the formation string would make
+    `line` a restatement of that string wearing a measurement's name, so such a side gets None and its
+    `has_field_positions` says why.
+    """
+    starters = side.get('starters') or []
+    if len(starters) != 11 or not side.get('has_field_positions'):
+        return None
+    ys = [p.get('y') for p in starters]
+    if any(p.get('x') is None for p in starters) or any(y is None for y in ys):
+        return None
+    bands = sorted(set(ys))
+    want = formation_pitch.rows_of(side.get('formation'))
+    if len(bands) < 2 or not want or [ys.count(y) for y in bands] != [1] + want:
+        return None
+    rank = {y: i for i, y in enumerate(bands)}
+    return [rank[y] for y in ys]
+
+
+def attach_lines(fixtures):
+    """Write `line` and `line_source` on every starter in the file. Returns (sides with a line, sides without).
+
+    `line_source` is `computed_y` for a value derived here, None when it could not be derived, and `source` is
+    reserved for a source that states the line itself. Nothing writes `source` today, and it must not be used as a
+    synonym for "we think it is right": the three values are three different worlds.
+    """
+    with_line = without = 0
+    for f in fixtures:
+        for s in ('home', 'away'):
+            side = f.get(s) or {}
+            starters = side.get('starters') or []
+            if not starters:
+                continue
+            lines = lines_from_y(side)
+            for i, p in enumerate(starters):
+                p['line'] = lines[i] if lines else None
+                p['line_source'] = LINE_FROM_Y if lines else None
+            if lines:
+                with_line += 1
+            else:
+                without += 1
+    return with_line, without
+
+
+def by_source_counts(sides):
+    """Sides, starters and sides with a line, counted per source the file itself names.
+
+    Owner 2026-12-09 14:30 Cairo (parent): the published counts had no key for the SofaScore payload, so the only
+    way to read "two sides came from the payload" was fixture by fixture. A number per source belongs in the file.
+    """
+    out = {}
+    for side in sides:
+        src = str(side.get('source') or 'unknown')
+        b = out.setdefault(src, {'sides': 0, 'starters': 0, 'with_line': 0})
+        b['sides'] += 1
+        starters = side.get('starters') or []
+        b['starters'] += len(starters)
+        if any(p.get('line') is not None for p in starters):
+            b['with_line'] += 1
+    return dict(sorted(out.items()))
+
+
 def cairo_day(iso):
     t = b365.parse_iso(iso)
     return (t + dt.timedelta(hours=2)).strftime('%Y-%m-%d') if t else None
@@ -695,6 +773,11 @@ def main():
     _ss_ever = {(k, sd): ((r.get('first_seen_ever') or {}).get(sd)) for k, r in prev.items() for sd in ('home', 'away')}
     ss_summary = sofascore_overlay.apply(fixtures, _ss, _ss_status, _ss_age, _ss_ever)
     print('sofascore overlay: %s' % json.dumps(ss_summary, ensure_ascii=False))
+    # Owner 2026-12-09 14:30 Cairo (parent): the line a player stands on, written here rather than counted on the
+    # screen from the four position codes, because a four-line formation cannot come out of four buckets. It runs
+    # after the overlay, so a side the overlay added is covered by the same rule and gets None instead of a guess.
+    _with_line, _without_line = attach_lines(fixtures)
+    print('lines: %d sides with a line, %d without' % (_with_line, _without_line))
     waiting_counts = mark_waiting(fixtures, now)
     sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if s]
     starters = [p for s in sides for p in s.get('starters') or []]
@@ -718,6 +801,9 @@ def main():
             # of the `none` rows: how many are a wait and how many are not (waiting_why says why on each row)
             'none_waiting': waiting_counts,
             'sofascore': ss_summary,
+            # Owner 2026-12-09 14:30 Cairo (parent): a number per source, so "two sides came from the payload" is
+            # readable in the file's own counts instead of only fixture by fixture.
+            'by_source': by_source_counts(sides),
             # How many SIDES landed in each of the three states, so an empty parse cannot hide inside `none`.
             'by_xi_state': dict(sorted(_bucket(
                 [{'state': v} for f in fixtures for v in (f.get('xi_state') or {}).values()], 'state').items())),

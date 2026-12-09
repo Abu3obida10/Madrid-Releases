@@ -1,0 +1,34 @@
+name: suite
+
+# Owner 2026-12-09 (parent 05:32): nobody runs the full suite in CI. Every lane runs the handful of modules it
+# touches, so a test broken by another lane's change stays red on main with no run that shows it: on 2026-12-09
+# twelve rows sat in match_center.json with a retired key in both legacy_keys and rejected_legacy_keys,
+# test_legacy_key_kickoff failed on main, and every lane was green.
+#
+# Once a day, the whole suite, no arguments. scripts/run_tests.py judges the run against known_failures.txt: a
+# failure not named there ends this step red, and a named test that starts passing is reported so its line comes
+# out instead of rotting.
+#
+# Not on push: every lane pushes with GITHUB_TOKEN, and a push made with that token starts no workflow, so a push
+# trigger here would never fire for the pushes that matter. The schedule is the coverage.
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: suite
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: The whole suite
+        run: python3 scripts/run_tests.py

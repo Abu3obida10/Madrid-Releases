@@ -411,6 +411,23 @@ def file_counts(fixtures, unkeyed, run):
     }
 
 
+# Owner 2026-12-09 (parent): one job, one deadline. Two stages share this run's 1200 seconds - the resolver and the
+# h2h backfill - and each takes the smaller of its own cap and the time left before that deadline, so neither can
+# outlive the job and leave its file half-written. With no deadline set (a local run, a test) the cap stands alone.
+def budget_seconds(cap, env=None, clock=None):
+    """The smaller of this stage's cap and the seconds left before the job's shared deadline."""
+    env = os.environ if env is None else env
+    clock = time.time if clock is None else clock
+    raw = (env.get('MR_JOB_DEADLINE') or '').strip()
+    if not raw:
+        return cap
+    try:
+        left = int(float(raw)) - int(clock())
+    except (TypeError, ValueError):
+        return cap
+    return max(0, min(cap, left))
+
+
 def main():
     if '--recount' in sys.argv:
         doc = load(OUT) or {}
@@ -437,7 +454,7 @@ def main():
     # workflow's own limit instead of leaving the read half-done.
     backfill_limit = 400
     backfill_days = 400
-    backfill_seconds = 900
+    backfill_seconds = 600
     for i, a in enumerate(sys.argv):
         if a == '--days':
             days = int(sys.argv[i + 1])
@@ -505,6 +522,7 @@ def main():
     built, counts = {}, {'fixtures_read': 0, 'ok': 0, 'no_rows': 0, 'unreadable': 0,
                          'kept_previous': 0, 'no_fotmob_id_in_window': 0,
                          'rows': 0, 'dropped_rows': 0}
+    backfill_seconds = budget_seconds(backfill_seconds)
     t0 = time.time()
     for rec in todo:
         key, mid = rec['match_key'], ids[rec['match_key']]

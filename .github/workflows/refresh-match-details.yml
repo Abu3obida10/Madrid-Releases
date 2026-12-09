@@ -71,6 +71,10 @@ jobs:
       - name: Read filgoal pages, rebuild the deep dataset, commit
         run: |
           set -euo pipefail
+          # Owner 2026-12-09 (parent): one job, one deadline. The reading stages below share this run's twenty
+          # minutes and each takes the smaller of its own cap and the time left, so a stage that runs long leaves
+          # the build and the commit their time instead of being killed mid-work by the job's own timeout.
+          export MR_JOB_DEADLINE=$(( $(date +%s) + 1200 ))
           git config user.name "madrid-details-bot"
           git config user.email "madrid-details-bot@users.noreply.github.com"
           # Owner 2026-12-07 (parent): the first attempt built on the checkout from job start, which can be many
@@ -93,7 +97,7 @@ jobs:
           # continue-on-error: a builder that fails and passes is the refresh_channels.py defect that cost 331
           # matches, and a red run that says so is worth more than a green one that published nothing. It prints
           # H2H_MEETINGS before/after, so the number is read from the log and from counts in the file.
-          python3 scripts/build_match_h2h.py --write --backfill-limit 400 --backfill-seconds 900
+          python3 scripts/build_match_h2h.py --write --backfill-limit 400 --backfill-seconds 600
           # Owner 2026-12-09 (parent): build_match_h2h_ar.py was written, proved by its own --check, and run by
           # nothing in .github/workflows - so the published match_h2h.json served 1298 rows that carry a Latin
           # competition name and no Arabic one, while the map inside the script already named 826 of them. The
@@ -111,7 +115,7 @@ jobs:
           # which is worth more than an h2h row. A non-zero exit warns and does not take the run down, like
           # resolve_365_fixtures above; the ids it proves are read by build_match_stats.py and
           # build_match_details_feed.py out of data/fotmob_id_fixes.json.
-          python3 scripts/resolve_fotmob_ids.py --write --limit 150 --workers 2 --delay 0.4 || echo "::warning::resolve_fotmob_ids exited non-zero; the run continues and the ids it proved are still read"
+          python3 scripts/resolve_fotmob_ids.py --write --limit 300 --resolve-seconds 700 --workers 2 --delay 0.4 || echo "::warning::resolve_fotmob_ids exited non-zero; the run continues and the ids it proved are still read"
           python3 scripts/build_match_details_feed.py --write
           # Owner 2026-12-07: the seven day shards (lineups_YYYYMMDD.json, today + 6) are what the app asks for,
           # and nothing in the repo rebuilt them: they were made by hand once and then went stale while the

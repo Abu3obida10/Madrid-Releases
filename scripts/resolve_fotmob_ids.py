@@ -34,6 +34,29 @@ OUT = os.path.join(ROOT, 'data', 'fotmob_id_fixes.json')
 WORKERS = 8
 DELAY = 0.0
 
+# Owner 2026-12-09 (parent): the resolver had no time budget of its own, so the only thing that ended it was the
+# job's own timeout - the run was killed mid-work with the fixes file half-written. It stops itself now, prints how
+# many it read and how many it left, and the rest of the queue is read by the next run.
+RESOLVE_SECONDS = 700
+
+
+# Owner 2026-12-09 (parent): one job, one deadline. Two stages share this run's 1200 seconds - the resolver and the
+# h2h backfill - and each takes the smaller of its own cap and the time left before that deadline, so neither can
+# outlive the job and leave its file half-written. With no deadline set (a local run, a test) the cap stands alone.
+def budget_seconds(cap, env=None, clock=None):
+    """The smaller of this stage's cap and the seconds left before the job's shared deadline."""
+    env = os.environ if env is None else env
+    clock = time.time if clock is None else clock
+    raw = (env.get('MR_JOB_DEADLINE') or '').strip()
+    if not raw:
+        return cap
+    try:
+        left = int(float(raw)) - int(clock())
+    except (TypeError, ValueError):
+        return cap
+    return max(0, min(cap, left))
+
+
 
 def page(url, tries=2):
     last = None
@@ -258,6 +281,9 @@ def main():
         WORKERS = max(1, int(sys.argv[sys.argv.index('--workers') + 1]))
     if '--delay' in sys.argv:
         DELAY = max(0.0, float(sys.argv[sys.argv.index('--delay') + 1]))
+    resolve_seconds = (int(sys.argv[sys.argv.index('--resolve-seconds') + 1])
+                       if '--resolve-seconds' in sys.argv else RESOLVE_SECONDS)
+    resolve_seconds = budget_seconds(resolve_seconds)
     center = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))['matches']
     idx = json.load(open(os.path.join(ROOT, 'lineups_index.json'), encoding='utf-8'))['matches']
     stats = {}
@@ -290,9 +316,20 @@ def main():
     ctx = load_maps()
     out = {}
     print('workers=%d delay=%.2fs' % (WORKERS, DELAY))
+    t_start = time.time()
+    deferred = 0
     with ThreadPoolExecutor(max_workers=WORKERS) as ex:
-        for k, v in ex.map(lambda r: one(r, ctx), targets):
-            out[k] = v
+        pending = []
+        for r in targets:
+            if time.time() - t_start >= resolve_seconds:
+                deferred += 1
+                continue
+            pending.append((r['match_key'], ex.submit(one, r, ctx)))
+        for k, fut in pending:
+            out[k] = fut.result()
+    print('budget %ds of this run, read %d, deferred %d, reason: %s'
+          % (resolve_seconds, len(out), deferred,
+             'the job deadline is too close to start another fixture' if deferred else 'the queue finished'))
     found = [k for k, v in out.items() if v.get('status') == 'found']
     print('found %d, unverified %d, not found %d, no team ids %d'
           % (len(found), sum(1 for v in out.values() if v.get('status') == 'unverified'),

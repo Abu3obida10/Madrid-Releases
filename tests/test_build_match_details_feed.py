@@ -621,14 +621,22 @@ class AMissingPageH2HFileIsNotZeroMeetings(unittest.TestCase):
 
 
 class AValueInsideAFieldIsAField(unittest.TestCase):
-    """Owner 2026-12-07 (parent): the stop rule covers the values inside a composite field, not only its name."""
+    """Owner 2026-12-07 (parent): the stop rule covers the values inside a composite field, not only its name.
+
+    Owner 2026-12-09 (parent 15:19): except the four parts of the ground the screen does not draw
+    (`NOT_A_LOSS_PATHS`). A sub-field that is drawn still stops the row."""
 
     def test_a_value_that_vanishes_inside_venue_stops_the_row(self):
-        prev = {'venue': {'name_ar': 'ملعب', 'country_code': 'qa', 'capacity': 1000}}
+        # Owner 2026-12-09 (parent 15:19): the rule stands for a part of the ground the screen draws. The city is on
+        # the screen (`has_city`); the country code, the capacity, the Latin name and the source kind are not, and a
+        # row held on old data over a field nobody draws is a bigger loss than the field. Those four are still
+        # recorded in `dropped` with a written reason - see tests/test_details_venue_subfield.py.
+        prev = {'venue': {'name_ar': 'ملعب', 'city': 'الدوحة', 'country_code': 'qa', 'capacity': 1000}}
         doc = {'venue': {'name_ar': 'ملعب', 'capacity': 1000}}
         gone = b.note_nested(doc, prev)
-        self.assertEqual(gone, ['venue.country_code'])
-        self.assertIn('venue.country_code', doc['stopped']['fields'])
+        self.assertEqual(gone, ['venue.city', 'venue.country_code'])
+        self.assertIn('venue.city', doc['stopped']['fields'])
+        self.assertNotIn('venue.country_code', doc['stopped']['fields'])
 
     def test_a_list_with_fewer_rows_is_not_a_lost_field(self):
         prev = {'goals': [{'minute': 12}, {'minute': 40}]}

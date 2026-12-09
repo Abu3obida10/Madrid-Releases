@@ -669,6 +669,7 @@ REPORTING_CHECKS = frozenset({
     "stat_type_mixed", "stats_key_not_in_centre", "stats_kickoff_not_the_centre_kickoff",
     "stats_missing", "status_null", "status_stale", "template_junk", "timestamp_out_of_window",
     "timestamp_unparseable", "title_truncated", "transponder_unsourced", "venue_missing",
+    "venue_subfield_missing",
     "version_marker_frozen", "version_marker_missing", "window_collapsed", "window_too_thin",
     "channel_names_not_compared",     # the comparison never ran: said out loud rather than passed
     "channel_name_absent_from_centre",  # a channel fixture the centre has no row for: never compared, so not a pass
@@ -2075,6 +2076,13 @@ def check_lineups(res, rows, ctx):
     add_error(res, "lineup_side_missing", len(empty_side), "lineup side is empty", empty_side)
 
 
+# Owner 2026-12-09 (parent 15:19): the details builder stopped a row for losing a part of the ground the screen
+# does not draw, and 27 rows were standing on their last published version for it. Those paths no longer stop the
+# row, and the number is tracked here instead of vanishing: a field taken out of the stop rule leaves a trace, not
+# a hole. The names match `NOT_A_LOSS_PATHS` in scripts/build_match_details_feed.py.
+VENUE_SUBFIELDS_NOT_DISPLAYED = ('venue.capacity', 'venue.country_code', 'venue.name_latin', 'venue.source_kind')
+
+
 def check_match_details(res, rows, ctx):
     """A details screen draws from these eight blocks; say which are missing and why."""
     not_probed, contradiction, missing = [], [], {"venue": [], "referee": [], "stats": []}
@@ -2095,6 +2103,18 @@ def check_match_details(res, rows, ctx):
             if v is True and f in absent:
                 contradiction.append((key, f, absent.get(f)))
     n = len(rows)
+    # Owner 2026-12-09 (parent 15:19): a venue sub-field the screen does not show went missing, so the row publishes
+    # without it instead of stopping. Counted, never blocking, so the number is visible on every run.
+    sub_missing = []
+    for key, r in rows:
+        names = set((r.get("absent") or {}).keys())
+        names |= set(((r.get("dropped") or {}) if isinstance(r.get("dropped"), dict) else {}).get("fields") or [])
+        lost = sorted(names & set(VENUE_SUBFIELDS_NOT_DISPLAYED))
+        if lost:
+            sub_missing.append((key, ",".join(lost)))
+    add_metric(res, "venue_subfield_missing", len(sub_missing), n,
+               "the ground publishes without a part the screen does not draw; the row no longer stops for it",
+               sub_missing)
     add_metric(res, "not_probed_this_cycle", len(not_probed), n,
                "no source page was read in this cycle", not_probed)
     for f, lst in missing.items():

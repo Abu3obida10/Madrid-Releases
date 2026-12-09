@@ -700,7 +700,8 @@ def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
     # Owner 2026-12-08 (parent 08:34): filtered here as well as in note_dropped, because a stop reaches this
     # function from more than one producer and the guard found 466 rows still naming `written_at` after the first
     # filter. A build stamp is never a field a page states, whichever pass put it in the list.
-    fields = [f for f in ((stopped or {}).get('fields') or []) if f not in BUILD_METADATA and is_loss(f)]
+    fields = [f for f in ((stopped or {}).get('fields') or [])
+              if f not in BUILD_METADATA and f not in NOT_A_LOSS_PATHS and is_loss(f)]
     row = dict(prev_row or {})
     # Owner 2026-12-08 (parent 09:11): a stop that names no field is not a stop. On the served file the stamp
     # filter took the stamp out of `fields` and left the block standing with an empty list on 414 of 468 rows,
@@ -823,6 +824,15 @@ def field_values(doc):
 # none, so nothing is carried: the field is dropped and the row publishes.
 NOT_A_LOSS_TOP = ('goals_witness', 'first_read', 'status_365')
 
+# Owner 2026-12-09 (parent 15:19): "لأ، الصف مايتوقفش على حقل الشاشة مش بتعرضه. قاعدة الستوب موجودة تحمي حاجة
+# المستخدم بيشوفها. حقل مش معروض مش بيحمي حد - هو بيجمّد ٢٧ صف على حاجة مفيش شاشة بتقراها. وده أسوأ من الحياد:
+# صف واقف على آخر نسخة منشورة بيبقى بيانات قديمة، فالقاعدة اللي بتحمي من الفقد بتعمل فقد أكبر."
+# These are parts of the ground the screen does not draw: capacity, the country code, the Latin name and the source
+# kind. Losing one of them is still recorded - the path stays in `dropped.fields` with a written reason in `absent`,
+# and the gate counts it as `venue_subfield_missing` - but it no longer holds the whole row back. The fields the
+# screen does draw (the venue itself, the referee, the round) stop the row exactly as before.
+NOT_A_LOSS_PATHS = ('venue.capacity', 'venue.country_code', 'venue.name_latin', 'venue.source_kind')
+
 
 def is_loss(path):
     """Whether a published path that went missing is a loss the row has to stop for."""
@@ -884,7 +894,8 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
     # The removal is still recorded in `dropped` and still explained in `absent`; only the stop is withheld, so a
     # row whose only missing paths are marks publishes instead of standing on its last published version.
     stopped = doc.setdefault('stopped', {'fields': [], 'reason': NESTED_STOP_REASON})
-    stopped['fields'] = sorted(set(stopped.get('fields') or []) | {f for f in gone if is_loss(f)})
+    stopped['fields'] = sorted(set(stopped.get('fields') or [])
+                               | {f for f in gone if is_loss(f) and f not in NOT_A_LOSS_PATHS})
     if not stopped['fields']:
         doc.pop('stopped', None)
     return gone

@@ -58,5 +58,36 @@ class RekeyFindsTheCentreRowWhenTheKeyMoved(unittest.TestCase):
         self.assertEqual(open(os.path.join(self.d, 'match_stats.json')).read(), before)
 
 
+class EveryWriterMovesTheStamp(unittest.TestCase):
+    """Owner 2026-12-09 (parent 10:13): a writer that touches match_stats.json moves its updated_at.
+
+    This one rewrote rows and left the stamp at 05:06:09Z while the content changed at 09:43 - four and a half
+    hours of a file that says it has not been touched while it has. A reader that trusts the stamp reads stale data.
+    """
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        json.dump({'matches': [_centre_row('2026-12-10|18:00|ys:101752|ys:101745', '2026-12-10T18:00:00Z')]},
+                  open(os.path.join(self.d, 'match_center.json'), 'w'), ensure_ascii=False)
+        json.dump({'updated_at': '2026-12-09T05:06:09Z',
+                   'matches': [{'match_key': '2026-12-10|20:00|ys:101752|ys:101745',
+                                'kickoff_utc': '2026-12-10T20:00:00Z'}]},
+                  open(os.path.join(self.d, 'match_stats.json'), 'w'), ensure_ascii=False)
+
+    def test_the_stamp_moves_to_this_write(self):
+        os.environ['REKEY_NOW'] = '2026-12-09T10:30:00Z'
+        try:
+            rekey_match_stats.main(['--root', self.d, '--write'])
+        finally:
+            os.environ.pop('REKEY_NOW', None)
+        doc = json.load(open(os.path.join(self.d, 'match_stats.json')))
+        self.assertEqual(doc.get('updated_at'), '2026-12-09T10:30:00Z')
+
+    def test_a_dry_run_leaves_the_stamp_alone(self):
+        rekey_match_stats.main(['--root', self.d])
+        doc = json.load(open(os.path.join(self.d, 'match_stats.json')))
+        self.assertEqual(doc.get('updated_at'), '2026-12-09T05:06:09Z')
+
+
 if __name__ == '__main__':
     unittest.main()

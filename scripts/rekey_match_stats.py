@@ -16,6 +16,7 @@ string either - so the row keeps its key and is counted. That gap is in match_ce
 
 usage: rekey_match_stats.py [--root DIR] [--write]
 """
+import datetime
 import json
 import os
 import sys
@@ -23,6 +24,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from match_identity import app_stats_key, key_parts  # noqa: E402
+
+
+def _now_stamp():
+    """The stamp this write puts on the file. REKEY_NOW pins it for a test; otherwise it is now in UTC."""
+    return os.environ.get('REKEY_NOW') or datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def main(argv):
@@ -137,6 +143,10 @@ def main(argv):
         km[k] = cur
     stats['key_map'] = {k: v for k, v in km.items() if k != v and v in live}
 
+    # Owner 2026-12-09 (parent 10:13): any writer that touches match_stats.json moves its stamp. This one rewrote
+    # rows and left updated_at at 05:06:09Z while the content changed at 09:43 - the stamp said the file had not
+    # been touched for four and a half hours when it had, so a reader who trusts the stamp reads stale data.
+    stats['updated_at'] = _now_stamp()
     with open(os.path.join(root, 'match_stats.json'), 'w', encoding='utf-8') as f:
         json.dump(stats, f, ensure_ascii=False, indent=1)
     print('  wrote match_stats.json: %d row(s) rekeyed, key_map targets %d, all live'

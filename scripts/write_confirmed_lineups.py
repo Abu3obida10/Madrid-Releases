@@ -35,7 +35,11 @@ MIN_STARTERS = 11
 # The fields a lineup file carries per player. A field the source does not have stays present and null, so the
 # app reads one shape and never has to tell "absent" from "empty".
 PLAYER_FIELDS = ('player_id', 'shirt_number', 'position_id', 'x', 'y', 'name_latin', 'name_ar',
-                 'name_ar_source', 'source_url', 'position', 'country', 'photo')
+                 'name_ar_source', 'source_url', 'position', 'country', 'photo',
+                 # the row a player stands in travels with him: the dataset computes row_index and
+                 # row_label_ar and this whitelist was the only place they stopped, so the published
+                 # sheet served the eleven with no row and a reader had to infer it from x/y.
+                 'row_index', 'row_label_ar')
 
 
 def arg(argv, name, default=None):

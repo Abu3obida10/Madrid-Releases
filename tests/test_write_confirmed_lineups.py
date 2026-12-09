@@ -111,5 +111,20 @@ class TheWrite(unittest.TestCase):
         self.assertTrue(rows[0]['path'].endswith('2026_12_08_12_15_ys_150413_ys_1017726.json'))
 
 
+class TheRowTravelsWithThePlayer(unittest.TestCase):
+    def test_a_player_keeps_the_row_the_dataset_computed(self):
+        # the dataset computes row_index and row_label_ar for every player; this writer's field list was the
+        # one place they stopped, so the served sheet carried the eleven with no row at all.
+        mod = load()
+        p = mod.player({'player_id': 'ss:1', 'name_ar': 'أ', 'row_index': 3, 'row_label_ar': 'الصف الثالث'})
+        self.assertEqual((p.get('row_index'), p.get('row_label_ar')), (3, 'الصف الثالث'))
+
+    def test_a_player_with_no_row_keeps_the_key_and_carries_null(self):
+        mod = load()
+        p = mod.player({'player_id': 'ss:2', 'name_ar': 'ب'})
+        self.assertIn('row_index', p)
+        self.assertIsNone(p['row_index'])
+
+
 if __name__ == '__main__':
     unittest.main()

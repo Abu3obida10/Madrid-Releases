@@ -53,18 +53,26 @@ class ACycleSaysWhichStepFailed(unittest.TestCase):
         self.assertEqual(results[0]['status'], 'failed')
         self.assertTrue(results[0]['tail'], 'a failure has to carry what it said')
 
-    def test_the_repo_owns_the_shard_and_export_steps(self):
-        # The lane's own /tmp copies of these two went stale and one of them called a deleted builder. The cycle now
-        # runs the repo's, so a fix on main reaches the lane without anyone remembering to copy it.
+    def test_the_export_step_is_the_repo_producer(self):
+        # The lane's own /tmp copy went stale and called a deleted builder. The cycle runs the repo's, so a fix on
+        # main reaches the lane without anyone remembering to copy it.
+        #
+        # Owner 2026-12-09 13:45 Cairo (parent): this test used to pin `build_shards` as a cycle step as well. It
+        # writes `lineups_index.json` and the `lineups/` files inside the work tree, which the lane resets every cycle
+        # and never publishes, so the step produced no served change - and pinning it kept a step that reaches nobody
+        # inside the cycle. What is pinned now is its absence: if it comes back as a step, this fails.
         cmds = {name: cmd for name, cmd, _ in run_cycle.steps(repo='/repo')}
-        self.assertEqual(cmds['build_shards'][-1], os.path.join('/repo', 'scripts', 'lineups_lane', 'build_shards.py'))
         self.assertEqual(cmds['export'][-1], os.path.join('/repo', 'scripts', 'export_lineups.py'))
-        self.assertIn('build_shards', cmds)
+        self.assertNotIn('build_shards', cmds)
 
-    def test_the_two_repo_steps_exist_in_this_tree(self):
+    def test_the_export_step_exists_in_this_tree(self):
         for name, cmd, _ in run_cycle.steps(repo=ROOT):
-            if name in ('build_shards', 'export'):
+            if name == 'export':
                 self.assertTrue(os.path.exists(cmd[-1]), cmd[-1])
+
+    def test_the_cycle_is_the_dataset_and_what_reads_it(self):
+        self.assertEqual([name for name, _, _ in run_cycle.steps()],
+                         ['build_dataset', 'diffrun', 'source_first_seen', 'export'])
 
 
 if __name__ == '__main__':

@@ -6,10 +6,15 @@ and the tail of its error are recorded, and the cycle ends with `failed: [...]`.
 means the cycle was clean. A step that cannot run because something it needs failed is named `blocked` with the step
 that blocked it - never skipped silently.
 
-The two steps the repo owns (`lineups_lane/build_shards.py` and `scripts/export_lineups.py`) are run from the repo,
-never from a lane copy in `/tmp`: on 2026-12-09 the lane's stale copy still called a builder the publisher had
-deleted, and the repo's copy had already been fixed. A lane that runs its own fork of a repo file is a lane that
-finds out about the repo's changes at the worst possible moment.
+The step the repo owns (`scripts/export_lineups.py`) is run from the repo, never from a lane copy in `/tmp`: on
+2026-12-09 the lane's stale copy still called a builder the publisher had deleted, and the repo's copy had already
+been fixed. A lane that runs its own fork of a repo file is a lane that finds out about the repo's changes at the
+worst possible moment.
+
+`build_shards` is not a step here. Owner 2026-12-09 13:45 Cairo (parent): it writes `lineups_index.json` and the
+`lineups/` files inside the work tree, which this lane resets every cycle and never publishes. A step whose output
+nobody serves is not a step, and running it only made a failure there look like part of a clean cycle. What the cycle
+is: the dataset and the three things that read it.
 """
 import json
 import os
@@ -26,8 +31,6 @@ def steps(repo=None):
     repo = repo or REPO
     return [
         ('build_dataset', [sys.executable, 'build_dataset.py'], ()),
-        ('build_shards', [sys.executable, os.path.join(repo, 'scripts', 'lineups_lane', 'build_shards.py')],
-         ('build_dataset',)),
         ('diffrun', [sys.executable, 'diffrun.py'], ('build_dataset',)),
         ('source_first_seen', [sys.executable, 'source_first_seen.py'], ('build_dataset',)),
         ('export', [sys.executable, os.path.join(repo, 'scripts', 'export_lineups.py')], ('build_dataset',)),

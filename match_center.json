@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T07:16:13Z",
+ "updated_at": "2026-12-09T07:31:27Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -21500,10 +21500,10 @@
     "goals": "parsed: the goal list the scorer lane parsed names no goal on this side, though the score says there were some"
    },
    "read_carried_from_published": "2026-12-09T02:52:26.271Z",
-   "goals_state": "not_recorded",
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T02:52:26.271Z",
-   "carried_read_at_kind": "read"
+   "carried_read_at_kind": "read",
+   "goals_state": "not_recorded"
   },
   {
    "match_key": "2026-12-09|20:00|ys:9825|ys:8633",
@@ -21589,9 +21589,9 @@
    "commentator_read_at_utc": "2026-12-09T02:58:51Z"
   },
   {
-   "match_key": "2026-12-10|NA|ys:101752|ys:101745",
+   "match_key": "2026-12-10|18:00|ys:101752|ys:101745",
    "date": "2026-12-10",
-   "kickoff_utc": null,
+   "kickoff_utc": "2026-12-10T18:00:00Z",
    "competition_ar": "الدوري المصري",
    "competition_full_ar": null,
    "round_ar": null,
@@ -21627,7 +21627,7 @@
      "commentator_ar": "بلال علام"
     }
    ],
-   "canon": "NA|ys:101752|ys:101745",
+   "canon": "2026-12-10T18:00:00Z|ys:101752|ys:101745",
    "broadcast_scope": "arabic",
    "channel_primary": "أون سبورت",
    "channel_alt": null,
@@ -21648,12 +21648,12 @@
     "ys_id": 101745,
     "club": "الأهلي"
    },
-   "kickoff_source_agreement": null,
+   "kickoff_source_agreement": "corrected",
    "score_read_minutes": null,
    "score_read_before_end": null,
    "score_source_state": null,
-   "kickoff_slot_state": "time_rejected_by_schedule",
-   "kickoff_source_kind": null,
+   "kickoff_slot_state": "not_checked_decided",
+   "kickoff_source_kind": "pinned",
    "commentator_absent_reason": "not_read_in_window",
    "away_ar_qualified_from": "الأهلي",
    "away_ar_qualified_reason": "generated from the country the club page states (مصر)",
@@ -21699,21 +21699,22 @@
     }
    ],
    "kickoff_source_time": "2026-12-10T20:00:00Z",
-   "kickoff_time_unknown": true,
+   "kickoff_time_unknown": false,
    "kickoff_evidence": {
-    "source_url": "https://www.youm7.com/story/2026/12/8/%D9%85%D9%88%D8%B9%D8%AF-%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9-%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A-%D9%88%D8%BA%D8%B2%D9%84-%D8%A7%D9%84%D9%85%D8%AD%D9%84%D8%A9-%D9%81%D9%89-%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A-%D8%A7%D9%84%D9%85%D8%B5%D8%B1%D9%8A-%D9%88%D8%A7%D9%84%D9%82%D9%86%D8%A7%D8%A9-%D8%A7%D9%84%D9%86%D8%A7%D9%82%D9%84%D8%A9/7644713",
-    "read_at_utc": "2026-12-08T06:10:00Z",
-    "note": "The league plays two slots: 17:00 and 20:00 Cairo (15:00Z and 18:00Z). youm7 states Ghazl El Mahalla-Al Ahly on 10 December kicks off at 8 pm Cairo time, and halascores lists rounds 10-12 with only 18:00 and 21:00 in Saudi time, the same two slots."
+    "source_url": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
+    "read_at_utc": "2026-12-09T05:06:09Z",
+    "read_by": "ys day listing, listing_read: clock 20:00 stored as UTC and refused as impossible_slot; the accepted 18:00Z is the canon match_channels already carried"
    },
-   "kickoff_policy": "impossible_slot",
-   "match_key_previous": "2026-12-10|20:00|ys:101752|ys:101745",
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:00 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره",
+   "match_key_previous": "2026-12-10|NA|ys:101752|ys:101745",
+   "kickoff_reason_ar": "الوقت مش متغيّر: 20:00 القاهرة (18:00 UTC). الصف كان منشور 18:00Z لحد 05:06Z، وقراية القايمة اليومية كتبت الساعة الخام 20:00 وحفظتها كأنها UTC (الصف من اللي مالهمش raw_clock/clock_zone)، فالقراية 20:00Z اترفضت impossible_slot ومسحت الوقت المقبول. الوقت مثبّت بتلات إشارات: canon في match_channels لسه شايل 2026-12-10T18:00:00Z، وجدول الدوري المصري في kickoff_slots.json فيه 18:00Z، وyoum7 كتب 8 مساءً القاهرة.",
    "commentator_read_at_utc": "2026-12-09T06:43:10Z",
    "commentator_provenance": {
     "source": "carried_forward",
     "source_label": null
-   }
+   },
+   "legacy_keys": [
+    "2026-12-10|NA|ys:101752|ys:101745"
+   ]
   },
   {
    "match_key": "2026-12-13|19:00|ys:9826|ys:10260",
@@ -148318,10 +148319,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-09T07:16:13Z",
+ "updated": "2026-12-09T07:31:27Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-09T07:16:13Z",
+  "decided_at": "2026-12-09T07:31:27Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,
@@ -148416,7 +148417,7 @@
    }
   ]
  },
- "built_from_sha": "aea8b800ff992cae7d80074934ccfabcb4cc92a6",
+ "built_from_sha": "51566192aa147fa6e0ba421df37a4c32c7f85262",
  "carried_no_read": {
   "carried": 1,
   "no_read": 0,

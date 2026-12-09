@@ -7,8 +7,9 @@ published ones: the matcher is `scripts/build_expected_lineups.py::resolve`, the
 
 | file | what it does |
 | --- | --- |
+| `build_shards.py` | refreshes `lineups_index.json` in the repo. Run from here, never from a `/tmp` copy |
+| `run_cycle.py` | the cycle itself: runs each step on its own, records `ok` / `failed` / `blocked_by` per step, and prints `failed: [...]`. Never a `&&` chain |
 | `build_dataset.py` | one cycle: reads the centre, the 365 day listings and the game pages, applies the SofaScore overlay payload, resolves every fixture through the published matcher, writes `expected_lineups.json` |
-| `build_shards.py` | splits the dataset into the per-day shards the app reads |
 | `diffrun.py` | compares this cycle's dataset with the previous one: gained, lost, flipped, dropped-with-an-XI, reordered |
 | `source_first_seen.py` | the arrival ledger: when each source first published a sheet for each fixture, so the lead time is a measured number |
 | `ss_overlay.py` | the SofaScore side: the browser pass payload, the retirement ledger, `ss:` namespaced ids |
@@ -22,9 +23,13 @@ state is what a restart actually takes. Parameterising the work root is the next
 rewriting 61 KB of path literals in the same patch that first commits the files would put a real behaviour change
 behind a move that is supposed to have none.
 
-Run order, as the lane runs it:
+Run it as:
 
-    cd /tmp && python3 build_dataset.py \
-      && LINEUPS_REPO=/tmp/repo python3 build_shards.py \
-      && python3 diffrun.py && python3 source_first_seen.py \
-      && python3 /tmp/repo/scripts/export_lineups.py
+    LINEUPS_REPO=/tmp/repo python3 scripts/lineups_lane/run_cycle.py
+
+`run_cycle.py` runs each step on its own and prints `failed: [...]`. The two steps the repo owns, `build_shards.py`
+here and `scripts/export_lineups.py`, are run from the repo, never from a lane copy in `/tmp`.
+
+On 2026-12-09 the publisher deleted `scripts/build_lineups_day.py` (`b84e2a382`) and fixed this file in the repo. The
+lane kept running its older `/tmp` copy, which still called the deleted builder. The step died, the `&&` chain
+swallowed `diffrun` and `source_first_seen` with it, and the cycle read as quiet.

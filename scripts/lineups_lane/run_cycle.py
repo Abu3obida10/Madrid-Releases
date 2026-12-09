@@ -1,0 +1,83 @@
+"""One lane cycle, one step at a time, each with its own verdict.
+
+Owner 2026-12-09 (parent): the cycle was `a && b && c`, so the step that failed took the next two with it and the log
+read like a quiet cycle. That is the failure that looks like success. Here every step runs on its own, its exit code
+and the tail of its error are recorded, and the cycle ends with `failed: [...]`. An empty list is the only thing that
+means the cycle was clean. A step that cannot run because something it needs failed is named `blocked` with the step
+that blocked it - never skipped silently.
+
+The two steps the repo owns (`lineups_lane/build_shards.py` and `scripts/export_lineups.py`) are run from the repo,
+never from a lane copy in `/tmp`: on 2026-12-09 the lane's stale copy still called a builder the publisher had
+deleted, and the repo's copy had already been fixed. A lane that runs its own fork of a repo file is a lane that
+finds out about the repo's changes at the worst possible moment.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+WORK = os.environ.get('LINEUPS_WORK', '/tmp')
+REPO = os.environ.get('LINEUPS_REPO', '/tmp/repo')
+
+
+def steps(repo=None):
+    """The cycle, in order: (name, command, what it needs first)."""
+    repo = repo or REPO
+    return [
+        ('build_dataset', [sys.executable, 'build_dataset.py'], ()),
+        ('build_shards', [sys.executable, os.path.join(repo, 'scripts', 'lineups_lane', 'build_shards.py')],
+         ('build_dataset',)),
+        ('diffrun', [sys.executable, 'diffrun.py'], ('build_dataset',)),
+        ('source_first_seen', [sys.executable, 'source_first_seen.py'], ('build_dataset',)),
+        ('export', [sys.executable, os.path.join(repo, 'scripts', 'export_lineups.py')], ('build_dataset',)),
+    ]
+
+
+def run(cycle=None, cwd=None, timeout=900):
+    cycle = cycle if cycle is not None else steps()
+    cwd = cwd or WORK
+    out = []
+    failed = set()
+    for step in cycle:
+        name, cmd, needs = step[0], step[1], (step[2] if len(step) > 2 else ())
+        blocked = [dep for dep in needs if dep in failed]
+        if blocked:
+            out.append({'step': name, 'status': 'blocked', 'blocked_by': blocked[0], 'tail': []})
+            failed.add(name)
+            continue
+        t0 = time.time()
+        try:
+            p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+            status = 'ok' if p.returncode == 0 else 'failed'
+            lines = ((p.stderr or '') + '\n' + (p.stdout or '')).strip().splitlines()
+            tail, code = lines[-3:], p.returncode
+        except Exception as exc:  # a missing file, a timeout, anything the step itself could not survive
+            status, tail, code = 'failed', [repr(exc)], None
+        out.append({'step': name, 'status': status, 'exit': code,
+                    'seconds': round(time.time() - t0, 1), 'tail': tail})
+        if status == 'failed':
+            failed.add(name)
+    return out
+
+
+def summary(results):
+    return {'failed': [r['step'] for r in results if r['status'] == 'failed'],
+            'blocked': [r['step'] for r in results if r['status'] == 'blocked'],
+            'ok': [r['step'] for r in results if r['status'] == 'ok']}
+
+
+def main():
+    results = run()
+    doc = {'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+           'steps': results, 'summary': summary(results)}
+    print(json.dumps(doc, ensure_ascii=False))
+    s = doc['summary']
+    print('failed: %s' % (s['failed'] or 'none'))
+    if s['blocked']:
+        print('blocked: %s' % s['blocked'])
+    return 1 if s['failed'] else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -53,8 +53,11 @@ class Guard(unittest.TestCase):
 class Workflow(unittest.TestCase):
     def test_the_commit_names_the_file_and_a_refusal_keeps_the_published_one(self):
         s = open(os.path.join(ROOT, '.github', 'workflows', 'refresh-lineups.yml'), encoding='utf-8').read()
-        self.assertIn('git add lineups lineups_index.json data/match_venue_ref.json '
-                      'data/fotmob_page_h2h.json expected_lineups.json state.json', s)
+        # 2026-12-09: the lane now also commits the team blocks it rebuilds once a day (parent 12:26), so the
+        # guard's list carries them. The assertion is unchanged in what it protects: the commit names every file
+        # the lane writes.
+        self.assertIn('git add lineups lineups_index.json team_blocks team_blocks_index.json '
+                      'data/match_venue_ref.json data/fotmob_page_h2h.json expected_lineups.json state.json', s)
         self.assertIn('guard_expected_lineups.py', s)
         self.assertIn('git checkout -q -- expected_lineups.json', s)
         keep = [ln for ln in s.splitlines() if ln.strip().startswith('KEEP=')][0]

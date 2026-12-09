@@ -106,3 +106,12 @@ moves it to the clock of that write. So `updated_at` on `match_stats.json` is th
 `refresh-stats` ran every ~20 minutes and succeeded through the same hours (six runs 08:32Z to 10:00Z), so
 "7 hours" there is seven hours without a change in the body, and the file carries no stamp that says when it was last
 read. A reader that finds nothing new is indistinguishable, from the file alone, from a reader that is not running.
+
+## `team_blocks/`: written by `build_match_details.py --teams-only`, rebuilt once a day by `refresh-lineups`
+
+Owner 2026-12-09 (parent 12:26): until today no workflow rebuilt these blocks. The only workflow that runs
+`build_match_details.py` is `refresh-lineups.yml`, and it passes `--skip-teams`, so the last rebuild was a manual one
+on 2026-12-06 (`477f2052a`) and every change to the block writer froze the moment it was pushed. `refresh-lineups`
+now rebuilds them when `team_blocks_index.json`'s `updated_at` is more than 24 hours old: 410 pages, about 75 seconds,
+one read per team, and the blocks are kept across the lane's push retries. `state.json`'s `teams` entry is written by
+the same run, after the rebuild, so it describes the index that run publishes.

@@ -155,6 +155,19 @@ jobs:
           # origin's head so the index and the shards are built on the base we are actually pushing onto.
           git fetch -q origin main
           git reset -q --hard FETCH_HEAD
+          # Owner 2026-12-09 (parent 12:26): the team blocks had no runner at all. This lane is the only workflow that
+          # runs build_match_details.py and it passes --skip-teams, so the blocks were last rebuilt on 2026-12-06 by
+          # hand and every fix in that writer froze the moment it was pushed - the same shape as a published file with
+          # no writer. Once a day is enough: 410 pages, about 75 seconds, one read per team. It runs after the reset
+          # and before make_state, so state.json's "teams" entry describes the index this run publishes.
+          TEAMS_AGE=$(python3 -c "import json,datetime as dt; s=(json.load(open('team_blocks_index.json')) or {}).get('updated_at') or ''; a=dt.datetime.now(dt.timezone.utc)-dt.datetime.strptime(s,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc); print(int(a.total_seconds()))" 2>/dev/null || echo 999999)
+          if [ "${TEAMS_AGE:-999999}" -gt 86400 ]; then
+            echo "team blocks are ${TEAMS_AGE}s old: rebuilding"
+            python3 scripts/build_match_details.py --teams-only --write
+            # the builder also rewrites lineups_index.json, which this lane owns and rebuilds below from its own
+            # window: a team rebuild is not a reason to publish an index built from no lineups at all
+            git checkout -- lineups_index.json
+          fi
           # The read is the only part that needs the network and the only expensive part: do it once, keep what it
           # wrote, and put those files back on the new base if the push is rejected. No generated file is merged.
           while read -r key; do
@@ -204,7 +217,7 @@ jobs:
           # builder read only match_h2h.json and every page-read h2h block was lost on every cycle. It is a
           # build input read from the tree, not a file the app fetches, so it is kept and committed here and
           # never published to the worker.
-          KEEP="lineups data/match_venue_ref.json data/fotmob_page_h2h.json"
+          KEEP="lineups team_blocks data/match_venue_ref.json data/fotmob_page_h2h.json"
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           cp --parents -r $KEEP /tmp/keep/
           for i in 1 2 3 4 5; do
@@ -212,7 +225,7 @@ jobs:
               sleep $((i*3))
               git fetch -q origin main
               git reset -q --hard FETCH_HEAD
-              cp -r /tmp/keep/lineups /tmp/keep/data . 2>/dev/null || true
+              cp -r /tmp/keep/lineups /tmp/keep/team_blocks /tmp/keep/data . 2>/dev/null || true
               [ -f /tmp/expected_ok.json ] && cp /tmp/expected_ok.json expected_lineups.json
               # nothing generated is copied back: the index and the shards are rebuilt on this base, so the
               # publisher's entries, its aggregate fields and its checked_at values survive this lane's push
@@ -223,7 +236,7 @@ jobs:
                 fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add lineups lineups_index.json data/match_venue_ref.json data/fotmob_page_h2h.json expected_lineups.json state.json
+            git add lineups lineups_index.json team_blocks team_blocks_index.json data/match_venue_ref.json data/fotmob_page_h2h.json expected_lineups.json state.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
             if git push origin HEAD:main; then

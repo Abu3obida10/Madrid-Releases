@@ -247,7 +247,7 @@ def priority(m, row, now):
     """Lower runs first: live now, then next 24h with a hole (stadium/referee/never read), then the stalest."""
     ko = parse_iso(m.get('kickoff_utc'))
     read = parse_iso(row.get('read_at_utc'))
-    if ko <= now <= ko + dt.timedelta(minutes=165):
+    if ko <= now <= ko + dt.timedelta(minutes=165) or str(row.get('status') or '') in UNSETTLED_STATES:
         return (0, ko)
     # Owner 2026-12-08 (parent): a fixture that has kicked off and still says not_started has not been read since
     # the whistle, whatever its last read time was. 34 of today's 36 fixtures were read once before kickoff - the
@@ -476,8 +476,38 @@ def reread_null_scores(rows, fetch, sleep, pause, offline=False):
     return out
 
 
+# A row whose own state says the fixture has not settled. The window below is computed from the scheduled kickoff,
+# which is the one time a delayed match does not keep: a fixture that started 90 minutes late leaves a 3-hour window
+# while it is still being played, and the row then freezes at whatever the last read said. These two names are the
+# published states that mean "not over", and they are what makes the window follow the state instead of the clock.
+UNSETTLED_STATES = ('delayed', 'live')
+UNSETTLED_WINDOW_HOURS = 6   # the same outer bound the live worker uses for a schedule-built row
+
+
+def in_window(m, prev, now, only=None, mid=None):
+    """Whether this fixture is a candidate for a read on this run.
+
+    The scheduled window is three hours back and a day forward. A fixture whose published row is still unsettled
+    stays a candidate past that, up to six hours after its kickoff, because the thing that ended the window was the
+    clock and the thing that says it is over is the source. `only` is an explicit request for one row: it bypasses
+    every window, which is what makes a single suspicious row re-readable without a full pass.
+    """
+    ko = parse_iso(m.get('kickoff_utc'))
+    if only:
+        want = str(only)
+        return want in (str(m.get('match_key') or ''), str(m.get('ys_match_id') or ''), str(mid or ''))
+    if not ko:
+        return False
+    if now - dt.timedelta(hours=3) <= ko <= now + dt.timedelta(hours=24):
+        return True
+    prev = prev or {}
+    unsettled = (str(prev.get('status') or '') in UNSETTLED_STATES
+                 or str(prev.get('status_note') or '') == 'delayed')
+    return bool(unsettled and now - dt.timedelta(hours=UNSETTLED_WINDOW_HOURS) <= ko <= now)
+
+
 def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_live=False,
-        allow_shrink=False, merge_published=False, read_error=None):
+        allow_shrink=False, merge_published=False, read_error=None, only=None):
     feed = load(os.path.join(ROOT, 'match_channels.json'))['matches']
     lp = os.path.join(ROOT, 'match_live.json')
     _published = (load(lp).get('rows') or []) if os.path.exists(lp) else []
@@ -500,7 +530,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
             mid = next((p[3:] for p in str(m.get('match_key') or '').split('|') if p.startswith('ys:')), None)
             if mid:
                 m = dict(m, ys_match_id=mid)
-        if mid and ko and now - dt.timedelta(hours=3) <= ko <= now + dt.timedelta(hours=24):
+        if mid and in_window(m, old.get(str(mid)) or old_by_key.get(m.get('match_key')), now, only=only, mid=mid):
             win.append(m)
     rows = {}
     for m in win:
@@ -681,13 +711,22 @@ if __name__ == '__main__':
     ap.add_argument('--skip-match-live', action='store_true')
     ap.add_argument('--merge-published', action='store_true',
                     help='carry the published rows this run did not read into the file (a window-only run)')
+    ap.add_argument('--match', default=None, metavar='KEY',
+                    help='re-read exactly this fixture (match_key or ys_match_id) even outside the read window; '
+                         'carries the other published rows, so a single-row read is not a rebuild')
     ap.add_argument('--allow-shrink', action='store_true',
                     help='publish even when the rebuild loses a large share of the published rows')
     a = ap.parse_args()
     now = parse_iso(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
+    _merge = a.merge_published
+    if a.match and not _merge:
+        # one row is not a rebuild: without the carry, the run would publish one row over the published 280 and the
+        # shrink guard would refuse it - correctly. The carry is what makes this an update instead of a replacement.
+        print('--match: carrying the published rows this run does not read')
+        _merge = True
     res = run(now, a.max_pages, a.pause, a.offline, skip_match_live=a.skip_match_live, allow_shrink=a.allow_shrink,
                 read_error=a.read_error,
-              merge_published=a.merge_published)
+              merge_published=_merge, only=a.match)
     print(json.dumps(res, ensure_ascii=False))
     if res.get('refused'):
         print('::error::' + res['refused'], file=sys.stderr)

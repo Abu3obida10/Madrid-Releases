@@ -17,6 +17,7 @@ ever = json.load(open(EVER_PATH)) if os.path.exists(EVER_PATH) else {}
 # (lineup_names) must never shadow them.
 sys.path.append(os.path.join(os.environ.get('LINEUPS_REPO', '/tmp/repo'), 'scripts', 'lineups_lane'))
 import seen_ledger  # noqa: E402
+import read_stamp  # noqa: E402  what one page read leaves on a row
 
 # every read says how it was obtained and when the bytes were actually fetched. A cached
 # answer reporting the rebuild's clock as its read time is the same defect as a stale value
@@ -89,6 +90,8 @@ def parse_t(s):
         return datetime.datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(datetime.timezone.utc)
     except Exception:
         return None
+
+READ_ERROR_AR = 'تعذر قراءة صفحة المصدر'
 
 POS = {"Goalkeeper": "GK", "Defender": "DF", "Midfielder": "MF", "Attacker": "FW", "Forward": "FW"}
 STATUS_MAP = {"مؤكد": "confirmed", "ليس مؤكد": "predicted", "متوقع": "predicted",
@@ -301,14 +304,23 @@ for f in fixtures:
     h = side_obj(g.get('homeCompetitor'), members, gid, f['key'], 'home')
     a = side_obj(g.get('awayCompetitor'), members, gid, f['key'], 'away')
     state = "both" if (h['starters'] and a['starters']) else "home_only" if h['starters'] else "away_only" if a['starters'] else "none"
+    _checked_at, _attempted_at = read_stamp.stamps(LAST_FETCH, now.isoformat())
     out.append({
         "match_key": f['key'], "kickoff_utc": f['ko'].isoformat(), "competition_ar": drawable(f['comp']),
         "home_name_ar": f['home'], "away_name_ar": f['away'], "game_365_id": gid,
         "match_score": round(bs, 3), "competition_match": round(comp_sim, 2), "state": state,
-        "checked_at": LAST_FETCH["read_at"] or now.isoformat(),
+        # Owner 2026-12-09 13:53 Cairo (parent): a failed read was stamped with the build clock (`read_at or now`),
+        # so the one row whose page never came back carried the newest time in the file. A read time or nothing; the
+        # attempt keeps its own field (read_stamp.py holds the rule and is tested on its own).
+        "checked_at": _checked_at,
+        "attempted_at": _attempted_at,
         "read_mode": LAST_FETCH["mode"], "read_age_s": LAST_FETCH["age_s"],
         "source_has_lineups": bool(g.get('hasLineups')),
-        "reason_ar": None if state == "both" else ("التشكيل لم يُنشر بعد" if state == "none" else "التشكيل منشور لناحية واحدة"),
+        # a page that failed is not a source with no sheet: the same word for both is how "we could not read" reads
+        # on the screen as "nothing was published".
+        "reason_ar": (READ_ERROR_AR if _checked_at is None else
+                      None if state == "both" else
+                      ("التشكيل لم يُنشر بعد" if state == "none" else "التشكيل منشور لناحية واحدة")),
         "home": h, "away": a,
     })
 

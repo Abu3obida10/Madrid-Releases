@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-09T06:52:38Z",
- "refreshed_at": "2026-12-09T06:52:38Z",
- "built_from_sha": "e3d9d698c5fc4fc4da197b58c2f5c75a366bc2f3",
+ "updated_at": "2026-12-09T06:55:49Z",
+ "refreshed_at": "2026-12-09T06:55:49Z",
+ "built_from_sha": "f0eb1fcc9f7a2c28fb7d83048336e65a96850166",
  "newest_item_at": "2026-12-09T06:30:00Z",
  "max_age_minutes": 360,
  "desks_removed": [
@@ -16,8 +16,8 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-09T06:52:38Z",
-  "ok": true,
+  "checked_at": "2026-12-09T06:55:49Z",
+  "ok": false,
   "degraded": true,
   "degraded_counts": {
    "refused_known": 1,
@@ -26,13 +26,26 @@
   },
   "content": {
    "items_in_window": 38,
-   "newest_item_age_min": 22,
+   "newest_item_age_min": 25,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": true
   },
-  "failed": [],
+  "failed": [
+   {
+    "name": "shorouknews",
+    "kind": "feed",
+    "state": "throttled",
+    "error": "failed twice: throttled: HTTP Error 429: Too Many Requests"
+   }
+  ],
   "not_read": [
+   {
+    "name": "shorouknews",
+    "kind": "feed",
+    "state": "throttled",
+    "error": "failed twice: throttled: HTTP Error 429: Too Many Requests"
+   },
    {
     "name": "yallakora",
     "kind": "feed",
@@ -237,14 +250,14 @@
   },
   "feeds": {
    "declared": 13,
-   "read": 5,
+   "read": 4,
    "known": 8,
-   "not_read": 8,
-   "unexplained": 0,
+   "not_read": 9,
+   "unexplained": 1,
    "total": 16,
    "publishing": 12,
    "off_by_design": 3,
-   "failed": 0,
+   "failed": 1,
    "refused_known": 1,
    "stale": 7,
    "empty": 0,
@@ -359,9 +372,11 @@
     "detail": null
    }
   ],
-  "throttled": [],
+  "throttled": [
+   "shorouknews"
+  ],
   "throttle_alert": false,
-  "carried": 5,
+  "carried": 10,
   "graphic": {
    "attempted": 6,
    "tried": [
@@ -430,11 +445,11 @@
   "videos_dropped": 28,
   "story_dupes": 0,
   "dropped_by_reason": {
-   "outside_window": 131,
+   "outside_window": 117,
    "cut_line": 8,
    "listing": 14,
    "seen_title": 7,
-   "not_sport": 116,
+   "not_sport": 111,
    "phase": 18,
    "not_news": 4,
    "archive": 2,
@@ -743,19 +758,17 @@
    "url": "https://news.google.com/rss/search?q=site%3Ashorouknews.com%20%28%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20OR%20%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9%20OR%20%D9%83%D8%B1%D8%A9%20%D8%A7%D9%84%D9%82%D8%AF%D9%85%20OR%20%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A%20OR%20%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83%29&hl=ar&gl=EG&ceid=EG:ar",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "ok",
-   "items": 11,
-   "items_display": 5,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
+   "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "dropped_by_reason": {
-    "not_sport": 5,
-    "outside_window": 14
-   },
-   "newest": "2026-12-09T03:34:56Z",
-   "newest_on_wire": "2026-12-09T03:34:56Z",
-   "error": null
+   "dropped_by_reason": {},
+   "newest": null,
+   "newest_on_wire": null,
+   "error": "failed twice: throttled: HTTP Error 429: Too Many Requests",
+   "retried": true
   },
   {
    "name": "elwatannews",
@@ -969,7 +982,7 @@
    "clips_dropped": 0,
    "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-09T06:00:00Z",
+   "newest_on_wire": "2026-12-09T06:15:00Z",
    "error": null
   },
   {
@@ -1079,7 +1092,8 @@
    "title_ar": "أبو ريدة: أضحك من شائعات تدخل صلاح في إقالة حسام حسن",
    "published_at": "2026-12-09T03:34:56Z",
    "source": "shorouknews",
-   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNQXlEZGVHcGVaYlVPeUZnTU1lM0VMX2N3VTBnWDN3a2VBenA5bTU5VEpvV1ZrRUZZbkx4WDJ3TngxM3EyS29rUk5PNWM3T01VTXNWY1pod0lzNHNOWUhwTUVMY29NMkd2NmQxbkxFdFF1SEdHSWJtMlpiVVFZY3ZBNVR2cVhkdENXZjkzMGZJM2FsaEt0TEVzeTZpRjBCbzdfTHVvNnhzZw?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNQXlEZGVHcGVaYlVPeUZnTU1lM0VMX2N3VTBnWDN3a2VBenA5bTU5VEpvV1ZrRUZZbkx4WDJ3TngxM3EyS29rUk5PNWM3T01VTXNWY1pod0lzNHNOWUhwTUVMY29NMkd2NmQxbkxFdFF1SEdHSWJtMlpiVVFZY3ZBNVR2cVhkdENXZjkzMGZJM2FsaEt0TEVzeTZpRjBCbzdfTHVvNnhzZw?oc=5",
+   "carried_at": "2026-12-09T06:55:49Z"
   },
   {
    "id": "ebbe472d1277",
@@ -1093,7 +1107,8 @@
    "title_ar": "اتحاد الكرة يعلن عن موعد اختيار حكم لقاء الزمالك وبيراميدز",
    "published_at": "2026-12-09T02:05:42Z",
    "source": "shorouknews",
-   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxORFBFQkw0Y1gwZ2ZhX2JGU3ltVF94czlGdnFsZkxUZktOODB4VUJkS21zSGV4QjlFWDJqZ2NhOV9KemJZVDRVZjByeDJmcmRoX0FsbUV4bmZXazJJekdHLXd1dXF3eXRRb2hudjJSMDJQNmdSRHJ5Yk1zSktHZ3RDYXBUeGNRVlZKMkRUV29tYnlpYU9HRlB4UUpja2ZvbkdYZTZud2l0WQ?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxORFBFQkw0Y1gwZ2ZhX2JGU3ltVF94czlGdnFsZkxUZktOODB4VUJkS21zSGV4QjlFWDJqZ2NhOV9KemJZVDRVZjByeDJmcmRoX0FsbUV4bmZXazJJekdHLXd1dXF3eXRRb2hudjJSMDJQNmdSRHJ5Yk1zSktHZ3RDYXBUeGNRVlZKMkRUV29tYnlpYU9HRlB4UUpja2ZvbkdYZTZud2l0WQ?oc=5",
+   "carried_at": "2026-12-09T06:55:49Z"
   },
   {
    "id": "861dc7dfec2d",
@@ -1163,7 +1178,7 @@
    "published_at": "2026-12-09T03:01:00Z",
    "source": "almasryalyoum",
    "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE56VTZkLVpDbllmMENwRHF4T3ZrUHozSmcwYVRnRFdVTUZWNEJ5QTdUbUc2OURqeDhVRDR1ZkRLeGwxa2dBYnJOSUlxQVgxLXJtY1NpN1I0dXpXRUwwckdr?oc=5",
-   "carried_at": "2026-12-09T06:52:38Z"
+   "carried_at": "2026-12-09T06:55:49Z"
   },
   {
    "id": "355b2a40f710",
@@ -1193,7 +1208,8 @@
    "title_ar": "الزمالك يطلب تأجيل مباراته أمام إنبي في كأس مصر",
    "published_at": "2026-12-09T01:57:12Z",
    "source": "shorouknews",
-   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPeHQzVjlrVHd5ZGZFNVRaRW50M3hvU3RXalFBTER1YzROTWN1QXFGR0ZhYS1qeGQtVFU3bVVxVl9xaDJFb0QzR2xwT0JQYUZ0SFhUOU5jdkk1aEFrNHZrVkFtbmVIeUxTZ2xnX2FYeVdEeFJnRHhlODlLelJ4ckswaWQ3eXdEVXNvUi1SLWxMeVpOLXBNU3NCZzZtYzAzWldDdDYwMTdRMA?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPeHQzVjlrVHd5ZGZFNVRaRW50M3hvU3RXalFBTER1YzROTWN1QXFGR0ZhYS1qeGQtVFU3bVVxVl9xaDJFb0QzR2xwT0JQYUZ0SFhUOU5jdkk1aEFrNHZrVkFtbmVIeUxTZ2xnX2FYeVdEeFJnRHhlODlLelJ4ckswaWQ3eXdEVXNvUi1SLWxMeVpOLXBNU3NCZzZtYzAzWldDdDYwMTdRMA?oc=5",
+   "carried_at": "2026-12-09T06:55:49Z"
   },
   {
    "id": "f504d350e08b",
@@ -1201,7 +1217,7 @@
    "published_at": "2026-12-09T01:53:44Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOQzlNZmNKX0JaSTJNbWhxVmx3LUZlaHhvbVhqZlBfdUtydlR3OFVRNmFUcWNGeUxiUXE5V1kyNEMzNVJEYkVKTkZ4RHQ4T1g4LU41VUdxbHpTTHVSS2xFRWJZczdNbjgzZkE5YzEzdHJlcEZrR09nWkNtUlR3cWxHSXdpem94VFBSRW9iYmV0SWU4QlNEOU1MVVRBU1VTVUd3bmMwOGdFOA?oc=5",
-   "carried_at": "2026-12-09T06:52:38Z"
+   "carried_at": "2026-12-09T06:55:49Z"
   },
   {
    "id": "385204bb6b5a",
@@ -1223,14 +1239,15 @@
    "published_at": "2026-12-09T01:41:02Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNMnREcm5JeVlCclMyQmY1ZG4tbzZvblpEcDNUcDU2ME9nVkxqUHdtVzJsUzZTSmNVM3RPRS02NTZPTjJ6U1ZVc0Z1YzNMdmJ2NEJGdlRSZVJnd2F3RDhmWXhYSHpvMTB0S1dkbkJ4LVI0cFk0YXd6cUhRejg0RGtpX1NhN2FuY1RKcDZZRlh3Tk9TVnBTcExYdDNPTzB4MjdHUUFuN3lNZw?oc=5",
-   "carried_at": "2026-12-09T06:52:38Z"
+   "carried_at": "2026-12-09T06:55:49Z"
   },
   {
    "id": "a1a8918884bd",
    "title_ar": "بعد رحلتي طيران.. الأهلي يصل بولندا للمشاركة في مونديال الأندية للكرة الطائرة",
    "published_at": "2026-12-09T01:28:12Z",
    "source": "shorouknews",
-   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNSFdYZTE1MXhTOXc2am10NDluTk44ZktUaUR5Tnh1Z2l1S1FWQWliWDFjclc4VmhYVWdTU3AyOVAyd1RCd2R2enRMMEd4Mk40MVBRZlE2azZZVlI1emVUYWltREc4eFluUUE2a3cwWTZITmtXYTN6MW9NSnVlcjFvVTNTYTBnclZUdnZ3ajlmbFYtWXFsVDFFOFVwUF9lcVZlbUZVRXdpOA?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNSFdYZTE1MXhTOXc2am10NDluTk44ZktUaUR5Tnh1Z2l1S1FWQWliWDFjclc4VmhYVWdTU3AyOVAyd1RCd2R2enRMMEd4Mk40MVBRZlE2azZZVlI1emVUYWltREc4eFluUUE2a3cwWTZITmtXYTN6MW9NSnVlcjFvVTNTYTBnclZUdnZ3ajlmbFYtWXFsVDFFOFVwUF9lcVZlbUZVRXdpOA?oc=5",
+   "carried_at": "2026-12-09T06:55:49Z"
   },
   {
    "id": "f82bcfe0846d",
@@ -1238,14 +1255,15 @@
    "published_at": "2026-12-09T01:25:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOWDE2Um0wRTFqSmYxcUs3UHA4MzRDRTdZbXdzZ1NMV3ItVnRnTDFWTklFVEF5Y3QyX05kTWg2enh3VjNnUXIybDAwdDd0NmZEUUV5eFp0RlJERTNwbWF4SlQ0emNOeFZ6VlpVRlQ3MjZZMHphMVlSYTBYX19XcFBmcHNwTkpwVTVid2dfRnhCVGtUT05fdjNXZV9rTThHWjZ4Z21KRnV5cw?oc=5",
-   "carried_at": "2026-12-09T06:52:38Z"
+   "carried_at": "2026-12-09T06:55:49Z"
   },
   {
    "id": "c14e8655d02b",
    "title_ar": "غيابات بالجملة عن قائمة المصري أمام الزمالك بالدوري",
    "published_at": "2026-12-09T01:23:02Z",
    "source": "shorouknews",
-   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNVm44WEMzSG82bE91eWtXN3JCMnJSRnQxRHBnX21KVkFwbXJPY3JmcGxhbmlpYjZoaFoxRlFOREphSzdJeTJRRmZMZE1Sd2NuQ2U1dDlqMzBHZ2tGeFRSUjRlR2ZfbjFqWU40WlVIWWp3R1hTbTVaQXNkSDJLclFwcWxqdEZweUdMYTNEU3FrVzRCQ3RqNlpONk5IWm1EcWk5d1dHTUFVTQ?oc=5"
+   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNVm44WEMzSG82bE91eWtXN3JCMnJSRnQxRHBnX21KVkFwbXJPY3JmcGxhbmlpYjZoaFoxRlFOREphSzdJeTJRRmZMZE1Sd2NuQ2U1dDlqMzBHZ2tGeFRSUjRlR2ZfbjFqWU40WlVIWWp3R1hTbTVaQXNkSDJLclFwcWxqdEZweUdMYTNEU3FrVzRCQ3RqNlpONk5IWm1EcWk5d1dHTUFVTQ?oc=5",
+   "carried_at": "2026-12-09T06:55:49Z"
   },
   {
    "id": "13ccd9e53888",
@@ -1260,7 +1278,7 @@
    "published_at": "2026-12-09T01:20:43Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNOS15M0EyNUl4WkJIeE5xMnlZRjJQYzlzbmtiWUdUUUNFNVA2UXZHYmVvREh4bll6cVJBLWVac04yR1RITVMxeWZRYThMNjVMcEVyWXMxNXQzVnhsMkYtcVhRYjI2VnZxdm9iWFR0bG1jamtTT0NsbTE5ZU5PS0tDNC10cXpTQXY1SHRXRGt1WTRPWE5NcDVkamZMLVFSN1VyUTZ1eVU2VQ?oc=5",
-   "carried_at": "2026-12-09T06:52:38Z"
+   "carried_at": "2026-12-09T06:55:49Z"
   },
   {
    "id": "1ad0b4a5eaa3",

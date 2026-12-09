@@ -509,6 +509,22 @@ def yard_coords(m):
     return (x, y) if on_pitch(x) and on_pitch(y) else (None, None)
 
 
+def text(value):
+    """A text field from the source, where an empty string is not a shorter way of saying "not known".
+
+    Owner 2026-12-09 15:12 Cairo (parent): the central guard on the published document flagged four `empty_string`
+    cases - fixtures[31] and [32], both sides, `formation` - on the 13:03Z build. That build filled those two
+    fixtures for the first time (22 players, 0 -> 11 a side) and 365 sent `formation: ""`: it knew the XI and not the
+    shape. `null` means "we do not know"; `""` means "we know it is empty", and this builder never knows that. The
+    two reach a screen as different values, and a title built from `formation` renders the empty one as a blank line.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        return value
+    return value.strip() or None
+
+
 def player(m, photo_by_id):
     pos = POSITION.get((m.get('position') or {}).get('id'))
     if not pos:
@@ -517,7 +533,7 @@ def player(m, photo_by_id):
     x, y = yard_coords(m)
     return {
         'player_id': m.get('id'),
-        'name_ar': a.get('name'),
+        'name_ar': text(a.get('name')),
         'name_latin': None,
         'name_ar_source': '365scores',
         'position': pos[0],
@@ -573,12 +589,12 @@ def side(competitor, members, prev, ever_prev=None):
     first_seen_ever = (ever_prev or (prev or {}).get('first_seen_ever_utc')
                        or (prev or {}).get('first_seen_utc') or first_seen)
     out = {
-        'team_name_ar': (competitor or {}).get('name'),
+        'team_name_ar': text((competitor or {}).get('name')),
         'team_id': (competitor or {}).get('id'),
         'status': 'confirmed' if confirmed else 'predicted',
         'status_label_ar': 'مؤكدة' if confirmed else 'متوقعة',
         'status_source_ar': 'مؤكد' if confirmed else 'ليس مؤكد',
-        'formation': lu.get('formation'),
+        'formation': text(lu.get('formation')),
         'has_field_positions': bool(lu.get('hasFieldPositions')),
         'source': '365scores',
         'source_url': None,
@@ -706,8 +722,8 @@ def main():
                 print('listing %s failed: %s' % (day, e), file=sys.stderr)
         game, why, ev = b365.pick_game(row, days.get(day) or [], cross)
         base = {'match_key': key, 'kickoff_utc': row.get('kickoff_utc'),
-                'competition_ar': row.get('competition_ar'),
-                'home_name_ar': row.get('home_ar'), 'away_name_ar': row.get('away_ar')}
+                'competition_ar': text(row.get('competition_ar')),
+                'home_name_ar': text(row.get('home_ar')), 'away_name_ar': text(row.get('away_ar'))}
         # Owner 2026-12-09 00:59 Cairo (parent): the day listing drops a game once the match is over, so a builder
         # that re-resolves every cycle loses the fixture - and its XI - the moment the listing moves on. A match the
         # published document already carries with a lineup keeps the game id that produced it and is not resolved

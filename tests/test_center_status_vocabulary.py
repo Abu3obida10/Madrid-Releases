@@ -91,21 +91,21 @@ class ServedFile(unittest.TestCase):
         with open(CENTER, encoding='utf-8') as f:
             self.doc = json.load(f)
 
+    def _bad(self, test):
+        import centre_row_checks as C
+        return [f['match_key'] for f in C.row_failures(self.doc, {'matches': []}, set()) if f['test'] == test]
+
     def test_every_row_speaks_the_app_vocabulary(self):
-        bad = [r.get('match_key') for r in self.doc['matches']
-               if r.get('status') not in bmc.APP_STATUSES and not r.get('status_unresolved')]
+        bad = self._bad('status_vocabulary')
         self.assertEqual(bad, [], 'a status the app does not know hides the fixture: %r' % bad[:5])
 
     def test_no_corroboration_label_survives_in_status(self):
-        bad = [r.get('match_key') for r in self.doc['matches']
-               if str(r.get('status') or '').lower() in ('single-source', 'two-source', 'scheduled', 'confirmed',
-                                                         'no-source', 'conflict')]
+        bad = self._bad('status_label')
         self.assertEqual(bad, [], bad[:5])
 
     def test_an_unresolved_row_carries_no_state_and_names_its_reason(self):
-        for r in self.doc['matches']:
-            if r.get('status') is None:
-                self.assertTrue(str(r.get('status_unresolved') or '').strip(), r.get('match_key'))
+        bad = self._bad('status_unresolved_reason')
+        self.assertEqual(bad, [], bad[:5])
 
 
 if __name__ == '__main__':

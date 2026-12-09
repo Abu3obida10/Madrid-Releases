@@ -1,8 +1,8 @@
 {
  "schema": 1,
  "block": "match_stats",
- "updated_at": "2026-12-09T22:23:10Z",
- "note": "Per-match team stats. home/away follow the fixture (home first). Values are as the source reports them: no derived values, no units added. A stat absent from every source has no row (never zero). status: verified = two independent sources agree; single-source = one source; conflict = sources disagree: home/away carry the FotMob value (primary source, two sources tie), disagreement is true and both source values stay in sources[]. xG and pass_accuracy: FotMob string values; pass_accuracy is the percentage FotMob prints beside accurate passes, YSscores prints it as its own row. FotMob read from the public match page data; no key. state: finished / live = the page carried stats and the match is in that phase; ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did YSscores; not_started = not played yet; not_read = outside the read window of this run. A row is rewritten only when it needs a read: a finished match is read once and kept. id_check says what is known about a row's fotmob_match_id, from the page's own schema.org SportsEvent block compared with the ids the fixture is keyed by: verified = the page is this fixture; stale_team_id = the page is this fixture and one team id on the key is stale (its numbers are this fixture's, the note names the side); unchecked = no FotMob page at that number, so nothing could be compared; no_fixture_ids = the key carries no team ids. A row whose page is another match is not in matches at all: it is listed in id_unverified with the page it landed on, its team ids and its date, and counted in counts.id_unverified. counts carries the whole accounting for the file.",
+ "updated_at": "2026-12-09T22:36:54Z",
+ "note": "Per-match team stats. home/away follow the fixture (home first). Values are as the source reports them: no derived values, no units added. A stat absent from every source has no row (never zero). status: verified = two independent sources agree; single-source = one source; conflict = sources disagree: home/away carry the FotMob value (primary source, two sources tie), disagreement is true and both source values stay in sources[]. xG and pass_accuracy: FotMob string values; pass_accuracy is the percentage FotMob prints beside accurate passes, YSscores prints it as its own row. FotMob read from the public match page data; no key. state: finished / live = the page carried stats and the match is in that phase; ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did YSscores; not_started = not played yet; not_read = outside the read window of this run. A row is rewritten only when it needs a read: a finished match is read once and kept. id_check says what is known about a row's fotmob_match_id, from the page's own schema.org SportsEvent block compared with the ids the fixture is keyed by: verified = the page is this fixture; stale_team_id = the page is this fixture and one team id on the key is stale (its numbers are this fixture's, the note names the side); unchecked = no FotMob page at that number, so nothing could be compared; no_fixture_ids = the key carries no team ids. A row whose page is another match is not in matches at all: it is listed in id_unverified with the page it landed on, its team ids and its date, and counted in counts.id_unverified. counts carries the whole accounting for the file. fotmob_id_source names where the id came from and how far it is proved: ys_number_page_verified = the number arrived in the live feed as ys_match_id and the FotMob page itself proved it is this fixture; ys_only = there is no page at that number, so the row has no fotmob_match_id and its numbers are YSscores'; ys_number_unverified = the number arrived in the live feed and no run has checked it. A row whose id is unproved keeps the numbers it was read with under stats_unverified, with stats_state unverified_id and a reason, and serves no stats until a read proves or refutes the id.",
  "sources": {
   "FotMob": "https://www.fotmob.com/match/{fotmob_match_id} (page data stats.Periods.All)",
   "YSscores": "https://www.ysscores.com/ar/match/{id}/ (stats block)"
@@ -15,7 +15,7 @@
    "away_name_ar": "سانت لويس",
    "fotmob_match_id": "6580844",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -409,7 +409,7 @@
    "away_name_ar": "دالاس",
    "fotmob_match_id": "6580846",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -1186,7 +1186,7 @@
    "away_name_ar": "فيورنتينا",
    "fotmob_match_id": "5749768",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -1587,7 +1587,7 @@
    "away_name_ar": "ليفربول",
    "fotmob_match_id": "5795528",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -1986,9 +1986,9 @@
    "kickoff_utc": "2026-11-29T12:30:00Z",
    "home_name_ar": "ضمك",
    "away_name_ar": "الجيل",
-   "fotmob_match_id": "85740088",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -2049,7 +2049,8 @@
    ],
    "date": "2026-11-29",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 85740088, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 85740088, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "85740088"
   },
   {
    "match_key": "2026-11-29|13:00|ys:101904|ys:101898",
@@ -2058,7 +2059,7 @@
    "away_name_ar": "الريان",
    "fotmob_match_id": "5952309",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -3471,7 +3472,7 @@
    "away_name_ar": "أياكس أمستردام",
    "fotmob_match_id": "5781817",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -4247,7 +4248,7 @@
    "away_name_ar": "نابولي",
    "fotmob_match_id": "5749766",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -4648,7 +4649,7 @@
    "away_name_ar": "مارسيليا",
    "fotmob_match_id": "5803001",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -5042,7 +5043,7 @@
    "away_name_ar": "نيوكاسل",
    "fotmob_match_id": "5795526",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -5821,7 +5822,7 @@
    "away_name_ar": "هال سيتي",
    "fotmob_match_id": "5795527",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -6588,7 +6589,7 @@
    "away_name_ar": "الشباب",
    "fotmob_match_id": "6141489",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -7032,9 +7033,9 @@
    "kickoff_utc": "2026-11-29T14:50:00Z",
    "home_name_ar": "الصقر",
    "away_name_ar": "العروبة",
-   "fotmob_match_id": "72992552",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -7112,7 +7113,8 @@
    ],
    "date": "2026-11-29",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 72992552, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 72992552, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "72992552"
   },
   {
    "match_key": "2026-11-29|15:00|ys:9860|ys:9925",
@@ -7121,7 +7123,7 @@
    "away_name_ar": "سيلتك",
    "fotmob_match_id": "5793984",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -7927,7 +7929,7 @@
    "away_name_ar": "الشحانية",
    "fotmob_match_id": "5952312",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -8309,9 +8311,9 @@
    "kickoff_utc": "2026-11-29T15:45:00Z",
    "home_name_ar": "العين",
    "away_name_ar": "شباب الأهلي",
-   "fotmob_match_id": "41682154",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -8369,7 +8371,8 @@
    "rekeyed_from": "2026-11-29|15:45|al-ain|x1a0d79",
    "date": "2026-11-29",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 41682154, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 41682154, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "41682154"
   },
   {
    "match_key": "2026-11-29|15:45|ys:6413|ys:10229",
@@ -8378,7 +8381,7 @@
    "away_name_ar": "ألكمار",
    "fotmob_match_id": "5781813",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -8749,9 +8752,9 @@
    "kickoff_utc": "2026-11-29T16:00:00Z",
    "home_name_ar": "بيترو أتلتيكو",
    "away_name_ar": "نواذيبو",
-   "fotmob_match_id": "13175411",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -8830,7 +8833,8 @@
    ],
    "date": "2026-11-29",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 13175411, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 13175411, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "13175411"
   },
   {
    "match_key": "2026-11-29|16:00|ys:101745|ys:101667",
@@ -9164,7 +9168,7 @@
    "away_name_ar": "أرضروم سبور",
    "fotmob_match_id": "5904818",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -9537,7 +9541,7 @@
    "away_name_ar": "رين",
    "fotmob_match_id": "5803008",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -9908,9 +9912,9 @@
    "kickoff_utc": "2026-11-29T16:30:00Z",
    "home_name_ar": "دهوك",
    "away_name_ar": "ديالى",
-   "fotmob_match_id": "28044710",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -9951,16 +9955,17 @@
    "rekeyed_from": "2026-11-29|16:30|duhok|diyala",
    "date": "2026-11-29",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 28044710, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 28044710, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "28044710"
   },
   {
    "match_key": "2026-11-29|16:30|ys:191820|ys:101655",
    "kickoff_utc": "2026-11-29T16:30:00Z",
    "home_name_ar": "نفط ميسان",
    "away_name_ar": "الشرطة",
-   "fotmob_match_id": "28462073",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -10038,7 +10043,8 @@
    ],
    "date": "2026-11-29",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 28462073, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 28462073, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "28462073"
   },
   {
    "match_key": "2026-11-29|16:30|ys:8226|ys:8406",
@@ -10047,7 +10053,7 @@
    "away_name_ar": "أوجسبورغ",
    "fotmob_match_id": "5881237",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -10448,7 +10454,7 @@
    "away_name_ar": "مان سيتي",
    "fotmob_match_id": "5795525",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -10842,7 +10848,7 @@
    "away_name_ar": "الجهراء",
    "fotmob_match_id": "6018589",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -11706,7 +11712,7 @@
    "away_name_ar": "باير ليفركوزن",
    "fotmob_match_id": "5881233",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -13463,7 +13469,7 @@
    "away_name_ar": "موناكو",
    "fotmob_match_id": "5803005",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -14230,7 +14236,7 @@
    "away_name_ar": "سبورتينغ لشبونة",
    "fotmob_match_id": "5887687",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -14601,9 +14607,9 @@
    "kickoff_utc": "2026-11-30T12:05:00Z",
    "home_name_ar": "الأنوار",
    "away_name_ar": "الزلفي",
-   "fotmob_match_id": "54434840",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -14681,7 +14687,8 @@
    ],
    "date": "2026-11-30",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 54434840, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 54434840, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "54434840"
   },
   {
    "match_key": "2026-11-30|12:30|ys:5936|ys:5898",
@@ -14690,7 +14697,7 @@
    "away_name_ar": "طاجيكستان",
    "fotmob_match_id": "6831634",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -14998,7 +15005,7 @@
    "away_name_ar": "أوروغواي",
    "fotmob_match_id": "6831635",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -15304,9 +15311,9 @@
    "kickoff_utc": "2026-11-30T12:35:00Z",
    "home_name_ar": "الأخدود",
    "away_name_ar": "هجر",
-   "fotmob_match_id": "32691662",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -15367,7 +15374,8 @@
    ],
    "date": "2026-11-30",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 32691662, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 32691662, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "32691662"
   },
   {
    "match_key": "2026-11-30|13:00|ys:5977|ys:5965",
@@ -15376,7 +15384,7 @@
    "away_name_ar": "موزمبيق",
    "fotmob_match_id": "6831636",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -15684,7 +15692,7 @@
    "away_name_ar": "السعودية",
    "fotmob_match_id": "6831637",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -15992,7 +16000,7 @@
    "away_name_ar": "القادسية",
    "fotmob_match_id": "6141490",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -16061,7 +16069,7 @@
    "away_name_ar": "ساحل العاج",
    "fotmob_match_id": "6831638",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -16369,7 +16377,7 @@
    "away_name_ar": "الأرجنتين",
    "fotmob_match_id": "6831639",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -16687,9 +16695,9 @@
    "kickoff_utc": "2026-11-30T15:15:00Z",
    "home_name_ar": "الوحدة",
    "away_name_ar": "النجمة",
-   "fotmob_match_id": "45683522",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -16767,7 +16775,8 @@
    ],
    "date": "2026-11-30",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 45683522, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 45683522, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "45683522"
   },
   {
    "match_key": "2026-11-30|15:30|h3aa82c0e|h94b11d17",
@@ -16776,9 +16785,16 @@
    "away_name_ar": "المغرب",
    "fotmob_match_id": "6831641",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
-   "stats": [
+   "rekeyed_from": [
+    "2026-11-30|15:30|chile-u17|morocco-u17",
+    "2026-11-30|15:30|n:تشيلي|ys:482938"
+   ],
+   "id_check": "no_fixture_ids",
+   "id_check_note": "the page did not name its two teams, so nothing could be compared",
+   "date": "2026-11-30",
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -17069,13 +17085,8 @@
      ]
     }
    ],
-   "rekeyed_from": [
-    "2026-11-30|15:30|chile-u17|morocco-u17",
-    "2026-11-30|15:30|n:تشيلي|ys:482938"
-   ],
-   "id_check": "no_fixture_ids",
-   "id_check_note": "the page did not name its two teams, so nothing could be compared",
-   "date": "2026-11-30"
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-11-30|15:30|ys:6585|ys:8700",
@@ -17084,7 +17095,7 @@
    "away_name_ar": "أوزبكستان",
    "fotmob_match_id": "6831640",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -17782,7 +17793,7 @@
    "away_name_ar": "الفحيحيل",
    "fotmob_match_id": "6018591",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -17895,7 +17906,7 @@
    "away_name_ar": "أتالانتا",
    "fotmob_match_id": "5749765",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -18268,7 +18279,7 @@
    "away_name_ar": "غلطة سراي",
    "fotmob_match_id": "5904819",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -18641,7 +18652,7 @@
    "away_name_ar": "ميلان",
    "fotmob_match_id": "5749761",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -19821,7 +19832,7 @@
    "away_name_ar": "فاماليكاو",
    "fotmob_match_id": "5887688",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -20217,7 +20228,7 @@
    "away_name_ar": "شنجهاي بورت",
    "fotmob_match_id": "6050017",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -20560,7 +20571,7 @@
    "away_name_ar": "نيوكاسل جيتس",
    "fotmob_match_id": "6050018",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -20893,7 +20904,7 @@
    "away_name_ar": "كونغ آن هانوي",
    "fotmob_match_id": "6050016",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -21527,7 +21538,7 @@
    "away_name_ar": "كيوتو سانجا",
    "fotmob_match_id": "6050020",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -21860,7 +21871,7 @@
    "away_name_ar": "راتشابوري",
    "fotmob_match_id": "6050019",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -22191,7 +22202,7 @@
    "away_name_ar": "السنغال",
    "fotmob_match_id": "6831643",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -22515,7 +22526,7 @@
    "away_name_ar": "الدومينيكان",
    "fotmob_match_id": "6831642",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -22846,7 +22857,7 @@
    "away_name_ar": "اليابان",
    "fotmob_match_id": "6831644",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -23177,7 +23188,7 @@
    "away_name_ar": "الصين",
    "fotmob_match_id": "6831645",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -23501,7 +23512,7 @@
    "away_name_ar": "الإكوادور",
    "fotmob_match_id": "6831646",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -23825,7 +23836,7 @@
    "away_name_ar": "كولومبيا",
    "fotmob_match_id": "6831647",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -24274,7 +24285,7 @@
    "away_name_ar": "الجزائر",
    "fotmob_match_id": "6831649",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -24605,7 +24616,7 @@
    "away_name_ar": "أوغندا",
    "fotmob_match_id": "6831648",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -24941,7 +24952,7 @@
    "away_name_ar": "دينامو دريسدين",
    "fotmob_match_id": "6545817",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -25343,7 +25354,7 @@
    "away_name_ar": "كولن",
    "fotmob_match_id": "6545822",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -27077,7 +27088,7 @@
    "away_name_ar": "دارمشتات",
    "fotmob_match_id": "6545820",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -29615,7 +29626,7 @@
    "away_name_ar": "جنوى",
    "fotmob_match_id": "6003675",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -30015,7 +30026,7 @@
    "away_name_ar": "إيبسويتش",
    "fotmob_match_id": "5795539",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -30415,7 +30426,7 @@
    "away_name_ar": "غامبا أوساكا",
    "fotmob_match_id": "6050022",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -30775,7 +30786,7 @@
    "away_name_ar": "بيرسيب باندونغ",
    "fotmob_match_id": "6136074",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -31118,7 +31129,7 @@
    "away_name_ar": "ملبورن",
    "fotmob_match_id": "6054697",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -31470,7 +31481,7 @@
    "away_name_ar": "كاشيما أنتلرز",
    "fotmob_match_id": "6050023",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -32041,7 +32052,7 @@
    "away_name_ar": "لايبزيج",
    "fotmob_match_id": "6545818",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -32441,7 +32452,7 @@
    "away_name_ar": "فرايبورغ",
    "fotmob_match_id": "6545821",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -33581,7 +33592,7 @@
    "away_name_ar": "ريال مدريد",
    "fotmob_match_id": "5868239",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -34923,7 +34934,7 @@
    "away_name_ar": "كريستال بالاس",
    "fotmob_match_id": "5795538",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -35323,7 +35334,7 @@
    "away_name_ar": "ليدز يونايتد",
    "fotmob_match_id": "5795542",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -35716,7 +35727,7 @@
    "away_name_ar": "سندرلاند",
    "fotmob_match_id": "5795541",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -36116,7 +36127,7 @@
    "away_name_ar": "نوتينغهام",
    "fotmob_match_id": "5795540",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -36911,7 +36922,7 @@
    "away_name_ar": "دندي يونايتد",
    "fotmob_match_id": "5793992",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -37304,7 +37315,7 @@
    "away_name_ar": "بروسيا دورتموند",
    "fotmob_match_id": "6545816",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -37697,7 +37708,7 @@
    "away_name_ar": "أوجسبورغ",
    "fotmob_match_id": "6545823",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -39307,7 +39318,7 @@
    "away_name_ar": "إيفرتون",
    "fotmob_match_id": "5795536",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -39707,7 +39718,7 @@
    "away_name_ar": "مانشستر يونايتد",
    "fotmob_match_id": "5795543",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "outside_read_window",
    "id_check": "verified",
    "date": "2026-12-02"
@@ -39719,7 +39730,7 @@
    "away_name_ar": "برايتون",
    "fotmob_match_id": "5795535",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -40119,7 +40130,7 @@
    "away_name_ar": "أرسنال",
    "fotmob_match_id": "5795537",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -40519,7 +40530,7 @@
    "away_name_ar": "أتلتيكو مدريد",
    "fotmob_match_id": "5868237",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -41025,7 +41036,7 @@
    "away_name_ar": "كوريتيبا",
    "fotmob_match_id": "5103737",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -41670,7 +41681,7 @@
    "away_name_ar": "تامبينس",
    "fotmob_match_id": "6054842",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -42239,7 +42250,7 @@
    "away_name_ar": "سفاي راينج",
    "fotmob_match_id": "6054843",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -42778,7 +42789,7 @@
    "away_name_ar": "تاي بو",
    "fotmob_match_id": "6054761",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -43291,7 +43302,7 @@
    "away_name_ar": "باثوم يونايتد",
    "fotmob_match_id": "6054760",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -43879,7 +43890,7 @@
    "away_name_ar": "كوتشينغ",
    "fotmob_match_id": "6054854",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -44399,7 +44410,7 @@
    "away_name_ar": "غانغون",
    "fotmob_match_id": "6054855",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -44922,7 +44933,7 @@
    "away_name_ar": "النصر",
    "fotmob_match_id": "5963613",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -45021,7 +45032,7 @@
    "away_name_ar": "السكة الحديد",
    "fotmob_match_id": "5963609",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -45115,7 +45126,7 @@
    "away_name_ar": "حرس الحدود",
    "fotmob_match_id": "5963610",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -45320,7 +45331,7 @@
    "away_name_ar": "الإسماعيلي",
    "fotmob_match_id": "5963612",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -54753,7 +54764,7 @@
    "away_name_ar": "الإنتاج الحربي",
    "fotmob_match_id": "5963618",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -54835,7 +54846,7 @@
    "away_name_ar": "ديروط",
    "fotmob_match_id": "5963614",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -54934,7 +54945,7 @@
    "away_name_ar": "لا فينا",
    "fotmob_match_id": "5963617",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -55017,7 +55028,7 @@
    "away_name_ar": "ميجا سبورت",
    "fotmob_match_id": "5963611",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -55133,7 +55144,7 @@
    "away_name_ar": "طنطا",
    "fotmob_match_id": "5963615",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -55284,7 +55295,7 @@
    "away_name_ar": "وي",
    "fotmob_match_id": "5963616",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -61722,7 +61733,7 @@
    "away_name_ar": "كاظمة",
    "fotmob_match_id": "6018594",
    "coverage_window": "next3",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -62032,7 +62043,7 @@
    "away_name_ar": "ريزه سبور",
    "fotmob_match_id": "5904827",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -63329,7 +63340,7 @@
    "away_name_ar": "سالزبورج",
    "fotmob_match_id": "5846035",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -64057,7 +64068,7 @@
    "away_name_ar": "غرونينغن",
    "fotmob_match_id": "5781826",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -64693,7 +64704,7 @@
    "away_name_ar": "برادفورد سيتي",
    "fotmob_match_id": "6615132",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -65888,7 +65899,7 @@
    "away_name_ar": "إم كي دونز",
    "fotmob_match_id": "6615135",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -66976,7 +66987,7 @@
    "away_name_ar": "باريس",
    "fotmob_match_id": "5803016",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -67628,7 +67639,7 @@
    "away_name_ar": "وست هام",
    "fotmob_match_id": "5836978",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -68280,7 +68291,7 @@
    "away_name_ar": "إسبانيول",
    "fotmob_match_id": "5868151",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -69324,7 +69335,7 @@
    "away_name_ar": "سوانزي",
    "fotmob_match_id": "5836971",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -69998,7 +70009,7 @@
    "away_name_ar": "ليفربول",
    "fotmob_match_id": "5795548",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -70680,7 +70691,7 @@
    "away_name_ar": "ديربي كاونتي",
    "fotmob_match_id": "5836975",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -71355,7 +71366,7 @@
    "away_name_ar": "بلاكبيرن روفرز",
    "fotmob_match_id": "5836970",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -72029,7 +72040,7 @@
    "away_name_ar": "ميلوول",
    "fotmob_match_id": "5836980",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -73724,7 +73735,7 @@
    "away_name_ar": "لاكورونيا",
    "fotmob_match_id": "5868157",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -74398,7 +74409,7 @@
    "away_name_ar": "كومو",
    "fotmob_match_id": "5749777",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -75072,7 +75083,7 @@
    "away_name_ar": "ماينتس",
    "fotmob_match_id": "5881248",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -75748,7 +75759,7 @@
    "away_name_ar": "هامبورغ",
    "fotmob_match_id": "5881250",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -76406,7 +76417,7 @@
    "away_name_ar": "مونشنغلادباخ",
    "fotmob_match_id": "5881243",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -77080,7 +77091,7 @@
    "away_name_ar": "هوفنهايم",
    "fotmob_match_id": "5881247",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -77754,7 +77765,7 @@
    "away_name_ar": "كولن",
    "fotmob_match_id": "5881242",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -78832,7 +78843,7 @@
    "away_name_ar": "أولدهام أثليتيك",
    "fotmob_match_id": "6615129",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -79252,7 +79263,7 @@
    "away_name_ar": "كيو بي آر",
    "fotmob_match_id": "5836979",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -79928,7 +79939,7 @@
    "away_name_ar": "كريستال بالاس",
    "fotmob_match_id": "5795546",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -81237,7 +81248,7 @@
    "away_name_ar": "بريستول روفرز",
    "fotmob_match_id": "6615133",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -81657,7 +81668,7 @@
    "away_name_ar": "لينكولن",
    "fotmob_match_id": "5836973",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -82301,7 +82312,7 @@
    "away_name_ar": "بودو/غليمت",
    "fotmob_match_id": "5105066",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -82975,7 +82986,7 @@
    "away_name_ar": "مانسفيلد تاون",
    "fotmob_match_id": "6615125",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -83395,7 +83406,7 @@
    "away_name_ar": "برمنغهام",
    "fotmob_match_id": "5836974",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -84070,7 +84081,7 @@
    "away_name_ar": "وست بروميتش",
    "fotmob_match_id": "5836977",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -84736,7 +84747,7 @@
    "away_name_ar": "إيبسويتش",
    "fotmob_match_id": "5795550",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -85410,7 +85421,7 @@
    "away_name_ar": "نيوبورت كونتي",
    "fotmob_match_id": "6615126",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -85830,7 +85841,7 @@
    "away_name_ar": "بارنسلي",
    "fotmob_match_id": "6615118",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -86250,7 +86261,7 @@
    "away_name_ar": "ساوثهامبتون",
    "fotmob_match_id": "5836981",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -86924,7 +86935,7 @@
    "away_name_ar": "هال سيتي",
    "fotmob_match_id": "5795545",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -87582,7 +87593,7 @@
    "away_name_ar": "تشيلتنهام",
    "fotmob_match_id": "6615116",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -88002,7 +88013,7 @@
    "away_name_ar": "ستوكبورت كونتي",
    "fotmob_match_id": "6615134",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -88414,7 +88425,7 @@
    "away_name_ar": "ليتون أورينت",
    "fotmob_match_id": "6615128",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -88834,7 +88845,7 @@
    "away_name_ar": "ستيفنيج",
    "fotmob_match_id": "6615119",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -89254,7 +89265,7 @@
    "away_name_ar": "ريكسهام",
    "fotmob_match_id": "5836976",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -89899,7 +89910,7 @@
    "away_name_ar": "بورتون ألبيون",
    "fotmob_match_id": "6615130",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -90319,7 +90330,7 @@
    "away_name_ar": "كارلايل يونايتد",
    "fotmob_match_id": "6615121",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "ys_only",
    "stats": [
     {
@@ -90720,7 +90731,7 @@
    "away_name_ar": "سانت جونستون",
    "fotmob_match_id": "5793995",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -91387,7 +91398,7 @@
    "away_name_ar": "ليفانتي",
    "fotmob_match_id": "5868158",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -92061,7 +92072,7 @@
    "away_name_ar": "بنفيكا",
    "fotmob_match_id": "5887695",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -92735,7 +92746,7 @@
    "away_name_ar": "فاينورد",
    "fotmob_match_id": "5781823",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -93409,7 +93420,7 @@
    "away_name_ar": "غراتزر",
    "fotmob_match_id": "5846036",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -94753,7 +94764,7 @@
    "away_name_ar": "فنربخشة",
    "fotmob_match_id": "5904823",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -95427,7 +95438,7 @@
    "away_name_ar": "أوكسير",
    "fotmob_match_id": "5803010",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -96101,7 +96112,7 @@
    "away_name_ar": "إنتر ميلان",
    "fotmob_match_id": "5749773",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -96775,7 +96786,7 @@
    "away_name_ar": "ليستر سيتي",
    "fotmob_match_id": "6615127",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -97362,7 +97373,7 @@
    "away_name_ar": "برايتون",
    "fotmob_match_id": "5795553",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -98036,7 +98047,7 @@
    "away_name_ar": "ريال سوسيداد",
    "fotmob_match_id": "5868160",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -98710,7 +98721,7 @@
    "away_name_ar": "فيردر بريمن",
    "fotmob_match_id": "5881245",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -99384,7 +99395,7 @@
    "away_name_ar": "نيميخن",
    "fotmob_match_id": "5781830",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -100058,7 +100069,7 @@
    "away_name_ar": "بورتو",
    "fotmob_match_id": "5887697",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -100732,7 +100743,7 @@
    "away_name_ar": "لاسك",
    "fotmob_match_id": "5846038",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -102060,7 +102071,7 @@
    "away_name_ar": "آيندهوفن",
    "fotmob_match_id": "5781824",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -102744,7 +102755,7 @@
    "away_name_ar": "لو مان",
    "fotmob_match_id": "5803013",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -103382,7 +103393,7 @@
    "away_name_ar": "لوهافر",
    "fotmob_match_id": "5803009",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -103752,7 +103763,7 @@
    "away_name_ar": "أنجيه",
    "fotmob_match_id": "5803012",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -104426,7 +104437,7 @@
    "away_name_ar": "لوريان",
    "fotmob_match_id": "5803015",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -105100,7 +105111,7 @@
    "away_name_ar": "ليتشي",
    "fotmob_match_id": "5749778",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -105774,7 +105785,7 @@
    "away_name_ar": "كيدرمينستر",
    "fotmob_match_id": "6615124",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -106410,7 +106421,7 @@
    "away_name_ar": "زفوله",
    "fotmob_match_id": "5781829",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -107084,7 +107095,7 @@
    "away_name_ar": "سيلتا فيغو",
    "fotmob_match_id": "5868154",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -107758,7 +107769,7 @@
    "away_name_ar": "مان سيتي",
    "fotmob_match_id": "5795547",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -108808,7 +108819,7 @@
    "away_name_ar": "كامبور",
    "fotmob_match_id": "5781827",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -109184,7 +109195,7 @@
    "away_name_ar": "تورينو",
    "fotmob_match_id": "5749774",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -109558,9 +109569,9 @@
    "kickoff_utc": "2026-12-06T12:00:00Z",
    "home_name_ar": "الجيل",
    "away_name_ar": "الأنوار",
-   "fotmob_match_id": "80064834",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -109668,7 +109679,8 @@
    ],
    "date": "2026-12-06",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 80064834, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 80064834, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "80064834"
   },
   {
    "match_key": "2026-12-06|12:00|ys:8191|ys:8411",
@@ -109677,7 +109689,7 @@
    "away_name_ar": "بريستون",
    "fotmob_match_id": "5836972",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -110055,7 +110067,7 @@
    "away_name_ar": "بلاكبول",
    "fotmob_match_id": "6615131",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -110429,9 +110441,9 @@
    "kickoff_utc": "2026-12-06T12:20:00Z",
    "home_name_ar": "العروبة",
    "away_name_ar": "الطائي",
-   "fotmob_match_id": "19378686",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -110505,16 +110517,17 @@
    ],
    "date": "2026-12-06",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 19378686, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 19378686, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "19378686"
   },
   {
    "match_key": "2026-12-06|12:35|ys:1793879|ys:59613672",
    "kickoff_utc": "2026-12-06T12:35:00Z",
    "home_name_ar": "العلا",
    "away_name_ar": "الصقر",
-   "fotmob_match_id": "38624170",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -110622,7 +110635,8 @@
    ],
    "date": "2026-12-06",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 38624170, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 38624170, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "38624170"
   },
   {
    "match_key": "2026-12-06|13:00|ys:10188|ys:9750",
@@ -110631,7 +110645,7 @@
    "away_name_ar": "سامسون سبور",
    "fotmob_match_id": "5904828",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -111582,7 +111596,7 @@
    "away_name_ar": "إلتشي",
    "fotmob_match_id": "5868156",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -112334,7 +112348,7 @@
    "away_name_ar": "تيرول",
    "fotmob_match_id": "5846037",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -112710,7 +112724,7 @@
    "away_name_ar": "لوستيناو",
    "fotmob_match_id": "5846040",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -113107,7 +113121,7 @@
    "away_name_ar": "تفينتي أنشخيده",
    "fotmob_match_id": "5781828",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -113483,7 +113497,7 @@
    "away_name_ar": "أوترخت",
    "fotmob_match_id": "5781822",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -113870,7 +113884,7 @@
    "away_name_ar": "ليون",
    "fotmob_match_id": "5803017",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -114246,7 +114260,7 @@
    "away_name_ar": "سندرلاند",
    "fotmob_match_id": "5795552",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -114630,7 +114644,7 @@
    "away_name_ar": "أتالانتا",
    "fotmob_match_id": "5749776",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -115013,7 +115027,7 @@
    "away_name_ar": "فولهام",
    "fotmob_match_id": "5795549",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -115389,7 +115403,7 @@
    "away_name_ar": "دورتموند",
    "fotmob_match_id": "5881249",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -115765,7 +115779,7 @@
    "away_name_ar": "لوتون تاون",
    "fotmob_match_id": "6615123",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -116829,7 +116843,7 @@
    "away_name_ar": "بليموث أرجايل",
    "fotmob_match_id": "6615122",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -117211,9 +117225,9 @@
    "kickoff_utc": "2026-12-06T15:20:00Z",
    "home_name_ar": "جدة",
    "away_name_ar": "الأخدود",
-   "fotmob_match_id": "40765499",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -117321,7 +117335,8 @@
    ],
    "date": "2026-12-06",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 40765499, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 40765499, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "40765499"
   },
   {
    "match_key": "2026-12-06|15:30|ys:1074320|ys:9764",
@@ -118475,7 +118490,7 @@
    "away_name_ar": "إكسلسيور",
    "fotmob_match_id": "5781825",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "id_check": "verified",
    "date": "2026-12-06"
@@ -118487,7 +118502,7 @@
    "away_name_ar": "أوستريا فيينا",
    "fotmob_match_id": "5846039",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -119459,9 +119474,9 @@
    "kickoff_utc": "2026-12-06T16:00:00Z",
    "home_name_ar": "ويليتي",
    "away_name_ar": "بيترو أتلتيكو",
-   "fotmob_match_id": "49854829",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "ys_only",
    "stats": [
     {
@@ -119569,7 +119584,8 @@
    ],
    "date": "2026-12-06",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 49854829, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 49854829, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "49854829"
   },
   {
    "match_key": "2026-12-06|16:00|ys:822400|ys:165086",
@@ -119693,9 +119709,9 @@
    "kickoff_utc": "2026-12-06T16:00:00Z",
    "home_name_ar": "كريستيانسوند",
    "away_name_ar": "ليلستروم",
-   "fotmob_match_id": "4638377",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "state_was": "no_stats_on_page",
@@ -119703,7 +119719,8 @@
    "retry_after_utc": "2026-12-09T09:36:43Z",
    "date": "2026-12-06",
    "id_check": "unchecked",
-   "id_check_note": "no FotMob page exists at 4638377, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id"
+   "id_check_note": "no FotMob page exists at 4638377, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
+   "fotmob_id_rejected": "4638377"
   },
   {
    "match_key": "2026-12-06|16:00|ys:950070|ys:102050",
@@ -119799,7 +119816,7 @@
    "away_name_ar": "تشوروم",
    "fotmob_match_id": "5904821",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -120175,7 +120192,7 @@
    "away_name_ar": "بريست",
    "fotmob_match_id": "5803014",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -120551,7 +120568,7 @@
    "away_name_ar": "شتوتجارت",
    "fotmob_match_id": "5881246",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -120929,7 +120946,7 @@
    "away_name_ar": "أرسنال",
    "fotmob_match_id": "5795554",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -121689,7 +121706,7 @@
    "away_name_ar": "أودينيزي",
    "fotmob_match_id": "5749775",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -122065,7 +122082,7 @@
    "away_name_ar": "بارنت",
    "fotmob_match_id": "6615120",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -122442,7 +122459,7 @@
    "away_name_ar": "فالنسيا",
    "fotmob_match_id": "5868155",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -123702,7 +123719,7 @@
    "away_name_ar": "بارما",
    "fotmob_match_id": "5749770",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -124085,7 +124102,7 @@
    "away_name_ar": "نيس",
    "fotmob_match_id": "5803011",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
     {
@@ -125602,9 +125619,9 @@
    "kickoff_utc": "2026-12-07T12:15:00Z",
    "home_name_ar": "الزلفي",
    "away_name_ar": "ضمك",
-   "fotmob_match_id": "4795531",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-07",
@@ -125612,7 +125629,8 @@
    "id_check_note": "no FotMob page exists at 4795531, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
    "state_was": "no_stats_on_page",
    "state_since_utc": "2026-12-09T22:19:51Z",
-   "retry_after_utc": "2026-12-10T04:19:51Z"
+   "retry_after_utc": "2026-12-10T04:19:51Z",
+   "fotmob_id_rejected": "4795531"
   },
   {
    "match_key": "2026-12-07|13:00|ys:56022114|ys:28835706",
@@ -126608,9 +126626,9 @@
    "kickoff_utc": "2026-12-07T14:30:00Z",
    "home_name_ar": "هجر",
    "away_name_ar": "الوحدة",
-   "fotmob_match_id": "4795529",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "id_check": "unchecked",
@@ -126618,16 +126636,17 @@
    "state_was": "no_stats_on_page",
    "state_since_utc": "2026-12-09T22:19:51Z",
    "retry_after_utc": "2026-12-10T04:19:51Z",
-   "date": "2026-12-07"
+   "date": "2026-12-07",
+   "fotmob_id_rejected": "4795529"
   },
   {
    "match_key": "2026-12-07|16:00|ys:6585|ys:78789",
    "kickoff_utc": "2026-12-07T16:00:00Z",
    "home_name_ar": "إسبانيا",
    "away_name_ar": "الأرجنتين",
-   "fotmob_match_id": "4905517",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "id_check": "unchecked",
@@ -126635,16 +126654,17 @@
    "state_was": "no_stats_on_page",
    "state_since_utc": "2026-12-09T22:19:51Z",
    "retry_after_utc": "2026-12-10T04:19:51Z",
-   "date": "2026-12-07"
+   "date": "2026-12-07",
+   "fotmob_id_rejected": "4905517"
   },
   {
    "match_key": "2026-12-07|17:00|ys:10162|ys:175388",
    "kickoff_utc": "2026-12-07T17:00:00Z",
    "home_name_ar": "رييكا",
    "away_name_ar": "لوكوموتيفا زغرب",
-   "fotmob_match_id": "4731408",
+   "fotmob_match_id": null,
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_only",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-07",
@@ -126652,7 +126672,8 @@
    "id_check_note": "no FotMob page exists at 4731408, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
    "state_was": "no_stats_on_page",
    "state_since_utc": "2026-12-09T22:19:51Z",
-   "retry_after_utc": "2026-12-10T04:19:51Z"
+   "retry_after_utc": "2026-12-10T04:19:51Z",
+   "fotmob_id_rejected": "4731408"
   },
   {
    "match_key": "2026-12-07|17:00|ys:162386|ys:10187",
@@ -132331,10 +132352,10 @@
    "away_name_ar": "الناصرية",
    "fotmob_match_id": "18883390",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "not_read",
    "state_was": "not_started",
-   "state_since_utc": "2026-12-09T22:19:51Z",
+   "state_since_utc": "2026-12-09T22:36:07Z",
    "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
@@ -132345,10 +132366,10 @@
    "away_name_ar": "الجيش العراقي العراقي",
    "fotmob_match_id": "94293153",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "not_read",
    "state_was": "not_started",
-   "state_since_utc": "2026-12-09T22:19:51Z",
+   "state_since_utc": "2026-12-09T22:36:07Z",
    "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
@@ -132359,10 +132380,10 @@
    "away_name_ar": "الرمادي",
    "fotmob_match_id": "85853254",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "not_read",
    "state_was": "not_started",
-   "state_since_utc": "2026-12-09T22:19:51Z",
+   "state_since_utc": "2026-12-09T22:36:07Z",
    "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
@@ -132373,10 +132394,10 @@
    "away_name_ar": "بيشمركة",
    "fotmob_match_id": "26297036",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "not_read",
    "state_was": "not_started",
-   "state_since_utc": "2026-12-09T22:19:51Z",
+   "state_since_utc": "2026-12-09T22:36:07Z",
    "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
@@ -132387,10 +132408,10 @@
    "away_name_ar": "النجف",
    "fotmob_match_id": "56124906",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "not_read",
    "state_was": "not_started",
-   "state_since_utc": "2026-12-09T22:19:51Z",
+   "state_since_utc": "2026-12-09T22:36:07Z",
    "state_corrected_from": "not_started",
    "date": "2026-12-08"
   },
@@ -132401,11 +132422,17 @@
    "away_name_ar": "البكيرية",
    "fotmob_match_id": "78072723",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
    "date": "2026-12-08",
-   "stats": [
+   "read_at_utc": "2026-12-09T22:23:05Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "cache",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -132509,12 +132536,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T22:23:05Z",
-   "sources_read": {
-    "fotmob": "http 404",
-    "ysscores": "cache",
-    "fotmob_block": false
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-08|12:20|ys:1115133|ys:1652183",
@@ -132523,11 +132546,17 @@
    "away_name_ar": "الجندل",
    "fotmob_match_id": "21325663",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
    "date": "2026-12-08",
-   "stats": [
+   "read_at_utc": "2026-12-09T22:23:10Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "cache",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -132631,12 +132660,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T22:23:10Z",
-   "sources_read": {
-    "fotmob": "http 404",
-    "ysscores": "cache",
-    "fotmob_block": false
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-08|14:00|ys:101718|ys:101915",
@@ -132645,13 +132670,139 @@
    "away_name_ar": "الاتفاق",
    "fotmob_match_id": "77093782",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
-   "state": "fotmob_unreadable",
+   "fotmob_id_source": "ys_number_unverified",
+   "state": "ys_only",
    "reason": "http 404",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T04:19:12Z",
-   "retry_after_utc": "2026-12-09T10:19:12Z",
-   "date": "2026-12-08"
+   "date": "2026-12-08",
+   "read_at_utc": "2026-12-09T22:36:28Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "fetch",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "single-source",
+     "home": 45,
+     "away": 55,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/77093782/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "45%",
+       "away": "55%"
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "single-source",
+     "home": 9,
+     "away": 8,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/77093782/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 9,
+       "away": 8
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "single-source",
+     "home": 4,
+     "away": 5,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/77093782/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 4,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "single-source",
+     "home": 5,
+     "away": 3,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/77093782/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 5,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 3,
+     "away": 2,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/77093782/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 3,
+       "away": 2
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 6,
+     "away": 0,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/77093782/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 6,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "single-source",
+     "home": 4,
+     "away": 2,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/77093782/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 4,
+       "away": 2
+      }
+     ]
+    }
+   ],
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-08|14:50|ys:1523707|ys:582816",
@@ -132660,13 +132811,122 @@
    "away_name_ar": "العدالة",
    "fotmob_match_id": "21671197",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
-   "state": "fotmob_unreadable",
+   "fotmob_id_source": "ys_number_unverified",
+   "state": "ys_only",
    "reason": "http 404",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T04:19:12Z",
-   "retry_after_utc": "2026-12-09T10:19:12Z",
-   "date": "2026-12-08"
+   "date": "2026-12-08",
+   "read_at_utc": "2026-12-09T22:36:34Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "fetch",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "single-source",
+     "home": 47,
+     "away": 53,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/21671197/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "47%",
+       "away": "53%"
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "single-source",
+     "home": 12,
+     "away": 13,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/21671197/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 12,
+       "away": 13
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "single-source",
+     "home": 7,
+     "away": 4,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/21671197/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 7,
+       "away": 4
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "single-source",
+     "home": 3,
+     "away": 5,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/21671197/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 3,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "single-source",
+     "home": 5,
+     "away": 0,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/21671197/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 5,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "single-source",
+     "home": 2,
+     "away": 3,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/21671197/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 2,
+       "away": 3
+      }
+     ]
+    }
+   ],
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-08|15:00|ys:101747|ys:205190",
@@ -132675,13 +132935,378 @@
    "away_name_ar": "وادي دجلة",
    "fotmob_match_id": "5996772",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
-   "state": "fotmob_unreadable",
+   "fotmob_id_source": "ys_number_unverified",
+   "state": "finished",
    "reason": "http 404",
    "date": "2026-12-08",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T04:19:12Z",
-   "retry_after_utc": "2026-12-09T10:19:12Z"
+   "read_at_utc": "2026-12-09T22:36:38Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "fetch",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "verified",
+     "home": 61,
+     "away": 39,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 61,
+       "away": 39
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996772/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "61%",
+       "away": "39%"
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "verified",
+     "home": 13,
+     "away": 8,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 13,
+       "away": 8
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996772/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 13,
+       "away": 8
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "verified",
+     "home": 2,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 2,
+       "away": 2
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996772/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 2,
+       "away": 2
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "verified",
+     "home": 9,
+     "away": 4,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 9,
+       "away": 4
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996772/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 9,
+       "away": 4
+      }
+     ]
+    },
+    {
+     "key": "blocked_shots",
+     "label_ar": "التسديدات المعترضة",
+     "core": false,
+     "status": "single-source",
+     "home": 2,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 2,
+       "away": 2
+      }
+     ]
+    },
+    {
+     "key": "xg",
+     "label_ar": "الأهداف المتوقعة (xG)",
+     "core": true,
+     "status": "single-source",
+     "home": 0.8,
+     "away": 0.42,
+     "xg_num": {
+      "home": 0.8,
+      "away": 0.42
+     },
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "0.80",
+       "away": "0.42"
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 2,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 2,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "fouls",
+     "label_ar": "الأخطاء",
+     "core": true,
+     "status": "single-source",
+     "home": 14,
+     "away": 16,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 14,
+       "away": 16
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 1,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 1,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "verified",
+     "home": 3,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 3,
+       "away": 3
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996772/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 3,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "red_cards",
+     "label_ar": "البطاقات الحمراء",
+     "core": false,
+     "status": "single-source",
+     "home": 0,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 0,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "passes",
+     "label_ar": "التمريرات",
+     "core": true,
+     "status": "single-source",
+     "home": 401,
+     "away": 257,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 401,
+       "away": 257
+      }
+     ]
+    },
+    {
+     "key": "accurate_passes",
+     "label_ar": "التمريرات الدقيقة",
+     "core": false,
+     "status": "single-source",
+     "home": 300,
+     "away": 161,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "300 (75%)",
+       "away": "161 (63%)"
+      }
+     ],
+     "home_pct": 75,
+     "away_pct": 63
+    },
+    {
+     "key": "pass_accuracy",
+     "label_ar": "دقة التمرير",
+     "core": true,
+     "status": "single-source",
+     "home": 75,
+     "away": 63,
+     "pass_accuracy_int": {
+      "home": 75,
+      "away": 63
+     },
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "75%",
+       "away": "63%"
+      }
+     ]
+    },
+    {
+     "key": "tackles",
+     "label_ar": "التدخلات",
+     "core": true,
+     "status": "single-source",
+     "home": 14,
+     "away": 10,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 14,
+       "away": 10
+      }
+     ]
+    },
+    {
+     "key": "interceptions",
+     "label_ar": "قطع الكرات",
+     "core": true,
+     "status": "single-source",
+     "home": 14,
+     "away": 12,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 14,
+       "away": 12
+      }
+     ]
+    },
+    {
+     "key": "clearances",
+     "label_ar": "الإبعادات",
+     "core": true,
+     "status": "single-source",
+     "home": 14,
+     "away": 22,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 14,
+       "away": 22
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "verified",
+     "home": 1,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996772",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 1,
+       "away": 1
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996772/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 1,
+       "away": 1
+      }
+     ]
+    }
+   ],
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-08|15:00|ys:687954|ys:178268",
@@ -132690,13 +133315,385 @@
    "away_name_ar": "الجونة",
    "fotmob_match_id": "5996773",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
-   "state": "fotmob_unreadable",
+   "fotmob_id_source": "ys_number_unverified",
+   "state": "finished",
    "reason": "http 404",
    "date": "2026-12-08",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T04:19:12Z",
-   "retry_after_utc": "2026-12-09T10:19:12Z"
+   "read_at_utc": "2026-12-09T22:36:43Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "fetch",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "verified",
+     "home": 67,
+     "away": 33,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 67,
+       "away": 33
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996773/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "67%",
+       "away": "33%"
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "verified",
+     "home": 11,
+     "away": 16,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 11,
+       "away": 16
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996773/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 11,
+       "away": 16
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "verified",
+     "home": 9,
+     "away": 4,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 9,
+       "away": 4
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996773/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 9,
+       "away": 4
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "verified",
+     "home": 2,
+     "away": 7,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 2,
+       "away": 7
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996773/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 2,
+       "away": 7
+      }
+     ]
+    },
+    {
+     "key": "blocked_shots",
+     "label_ar": "التسديدات المعترضة",
+     "core": false,
+     "status": "single-source",
+     "home": 0,
+     "away": 5,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 0,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "xg",
+     "label_ar": "الأهداف المتوقعة (xG)",
+     "core": true,
+     "status": "single-source",
+     "home": 1.44,
+     "away": 0.8,
+     "xg_num": {
+      "home": 1.44,
+      "away": 0.8
+     },
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "1.44",
+       "away": "0.80"
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 2,
+     "away": 7,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 2,
+       "away": 7
+      }
+     ]
+    },
+    {
+     "key": "fouls",
+     "label_ar": "الأخطاء",
+     "core": true,
+     "status": "single-source",
+     "home": 9,
+     "away": 9,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 9,
+       "away": 9
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 0,
+     "away": 4,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 0,
+       "away": 4
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "verified",
+     "home": 3,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 3,
+       "away": 1
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996773/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 3,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "red_cards",
+     "label_ar": "البطاقات الحمراء",
+     "core": false,
+     "status": "verified",
+     "home": 0,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 0,
+       "away": 1
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996773/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 0,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "passes",
+     "label_ar": "التمريرات",
+     "core": true,
+     "status": "single-source",
+     "home": 575,
+     "away": 275,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 575,
+       "away": 275
+      }
+     ]
+    },
+    {
+     "key": "accurate_passes",
+     "label_ar": "التمريرات الدقيقة",
+     "core": false,
+     "status": "single-source",
+     "home": 484,
+     "away": 187,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "484 (84%)",
+       "away": "187 (68%)"
+      }
+     ],
+     "home_pct": 84,
+     "away_pct": 68
+    },
+    {
+     "key": "pass_accuracy",
+     "label_ar": "دقة التمرير",
+     "core": true,
+     "status": "single-source",
+     "home": 84,
+     "away": 68,
+     "pass_accuracy_int": {
+      "home": 84,
+      "away": 68
+     },
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "84%",
+       "away": "68%"
+      }
+     ]
+    },
+    {
+     "key": "tackles",
+     "label_ar": "التدخلات",
+     "core": true,
+     "status": "single-source",
+     "home": 21,
+     "away": 22,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 21,
+       "away": 22
+      }
+     ]
+    },
+    {
+     "key": "interceptions",
+     "label_ar": "قطع الكرات",
+     "core": true,
+     "status": "single-source",
+     "home": 6,
+     "away": 18,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 6,
+       "away": 18
+      }
+     ]
+    },
+    {
+     "key": "clearances",
+     "label_ar": "الإبعادات",
+     "core": true,
+     "status": "single-source",
+     "home": 35,
+     "away": 9,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 35,
+       "away": 9
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "verified",
+     "home": 3,
+     "away": 6,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5996773",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 3,
+       "away": 6
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5996773/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 3,
+       "away": 6
+      }
+     ]
+    }
+   ],
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-08|15:30|ys:101649|ys:149994",
@@ -132705,13 +133702,173 @@
    "away_name_ar": "عجمان",
    "fotmob_match_id": "73972291",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
-   "state": "fotmob_unreadable",
+   "fotmob_id_source": "ys_number_unverified",
+   "state": "ys_only",
    "reason": "http 404",
    "date": "2026-12-08",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T04:19:12Z",
-   "retry_after_utc": "2026-12-09T10:19:12Z"
+   "read_at_utc": "2026-12-09T22:36:48Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "fetch",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "single-source",
+     "home": 61,
+     "away": 39,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/73972291/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "61%",
+       "away": "39%"
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "single-source",
+     "home": 9,
+     "away": 8,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/73972291/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 9,
+       "away": 8
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "single-source",
+     "home": 1,
+     "away": 5,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/73972291/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 1,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "single-source",
+     "home": 8,
+     "away": 3,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/73972291/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 8,
+       "away": 3
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 6,
+     "away": 4,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/73972291/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 6,
+       "away": 4
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 0,
+     "away": 4,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/73972291/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 0,
+       "away": 4
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "single-source",
+     "home": 4,
+     "away": 2,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/73972291/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 4,
+       "away": 2
+      }
+     ]
+    },
+    {
+     "key": "red_cards",
+     "label_ar": "البطاقات الحمراء",
+     "core": false,
+     "status": "single-source",
+     "home": 0,
+     "away": 1,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/73972291/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 0,
+       "away": 1
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "single-source",
+     "home": 4,
+     "away": 1,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/73972291/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 4,
+       "away": 1
+      }
+     ]
+    }
+   ],
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-08|15:30|ys:156000|ys:203826",
@@ -132720,13 +133877,156 @@
    "away_name_ar": "الدحيل",
    "fotmob_match_id": "23626948",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
-   "state": "fotmob_unreadable",
+   "fotmob_id_source": "ys_number_unverified",
+   "state": "ys_only",
    "reason": "http 404",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T04:19:12Z",
-   "retry_after_utc": "2026-12-09T10:19:12Z",
-   "date": "2026-12-08"
+   "date": "2026-12-08",
+   "read_at_utc": "2026-12-09T22:36:53Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "fetch",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "single-source",
+     "home": 41,
+     "away": 59,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/23626948/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": "41%",
+       "away": "59%"
+      }
+     ]
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "single-source",
+     "home": 12,
+     "away": 11,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/23626948/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 12,
+       "away": 11
+      }
+     ]
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "single-source",
+     "home": 4,
+     "away": 5,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/23626948/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 4,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "single-source",
+     "home": 8,
+     "away": 6,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/23626948/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 8,
+       "away": 6
+      }
+     ]
+    },
+    {
+     "key": "corners",
+     "label_ar": "الركنيات",
+     "core": true,
+     "status": "single-source",
+     "home": 4,
+     "away": 5,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/23626948/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 4,
+       "away": 5
+      }
+     ]
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "single-source",
+     "home": 2,
+     "away": 0,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/23626948/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 2,
+       "away": 0
+      }
+     ]
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "single-source",
+     "home": 0,
+     "away": 2,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/23626948/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 0,
+       "away": 2
+      }
+     ]
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "single-source",
+     "home": 1,
+     "away": 1,
+     "sources": [
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/23626948/x",
+       "read_at_utc": "2026-12-09T22:36:07Z",
+       "home": 1,
+       "away": 1
+      }
+     ]
+    }
+   ],
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-08|16:00|ys:101655|ys:165184",
@@ -132735,7 +134035,7 @@
    "away_name_ar": "ايست بنغال",
    "fotmob_match_id": "6054519",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "state_was": "no_stats_on_page",
@@ -132750,7 +134050,7 @@
    "away_name_ar": "السيب",
    "fotmob_match_id": "6054518",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "state_was": "no_stats_on_page",
@@ -132765,7 +134065,7 @@
    "away_name_ar": "النصر",
    "fotmob_match_id": "6050110",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "state_was": "no_stats_on_page",
@@ -132780,7 +134080,7 @@
    "away_name_ar": "صباح باكو",
    "fotmob_match_id": "6106329",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08",
@@ -132795,7 +134095,7 @@
    "away_name_ar": "فاينورد",
    "fotmob_match_id": "6106419",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08",
@@ -132810,7 +134110,7 @@
    "away_name_ar": "الشرقية إنبي",
    "fotmob_match_id": "5996774",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08",
@@ -132825,7 +134125,7 @@
    "away_name_ar": "المقاولون العرب",
    "fotmob_match_id": "5996775",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -132837,7 +134137,7 @@
    "away_name_ar": "شباب الأهلي",
    "fotmob_match_id": "6050111",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -132849,7 +134149,7 @@
    "away_name_ar": "بولتون واندررز",
    "fotmob_match_id": "5836986",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -132861,7 +134161,7 @@
    "away_name_ar": "شيفيلد يونايتد",
    "fotmob_match_id": "5836984",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -132873,7 +134173,7 @@
    "away_name_ar": "وولفرهامبتون",
    "fotmob_match_id": "5836985",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -132885,7 +134185,7 @@
    "away_name_ar": "نوريتش سيتي",
    "fotmob_match_id": "5836983",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -132897,7 +134197,7 @@
    "away_name_ar": "كارديف سيتي",
    "fotmob_match_id": "5836987",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -132909,7 +134209,7 @@
    "away_name_ar": "تشارلتون أتليتك",
    "fotmob_match_id": "5836989",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -132921,7 +134221,7 @@
    "away_name_ar": "باريس سان جيرمان",
    "fotmob_match_id": "6106282",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -133581,7 +134881,7 @@
    "away_name_ar": "غلطة سراي",
    "fotmob_match_id": "6106403",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -133593,7 +134893,7 @@
    "away_name_ar": "مانشستر سيتي",
    "fotmob_match_id": "6106262",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -133605,7 +134905,7 @@
    "away_name_ar": "ميدلزبره",
    "fotmob_match_id": "5836988",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -133617,7 +134917,7 @@
    "away_name_ar": "واتفورد",
    "fotmob_match_id": "5836982",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -133629,7 +134929,7 @@
    "away_name_ar": "سبورتينغ لشبونة",
    "fotmob_match_id": "6106275",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -133641,9 +134941,16 @@
    "away_name_ar": "سلافيا براج",
    "fotmob_match_id": "6106241",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:25:10Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "date": "2026-12-08",
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -133896,9 +135203,7 @@
        "home": "651 (89%)",
        "away": "221 (74%)"
       }
-     ],
-     "home_pct": 89,
-     "away_pct": 74
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -133997,13 +135302,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:25:10Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   },
-   "date": "2026-12-08"
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-08|20:00|ys:9875|ys:8342",
@@ -134012,7 +135312,7 @@
    "away_name_ar": "كلوب بروج",
    "fotmob_match_id": "6106319",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "reason": "http 404",
    "date": "2026-12-08"
@@ -134024,7 +135324,7 @@
    "away_name_ar": "مصافي الجنوب",
    "fotmob_match_id": "85338667",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "date": "2026-12-09",
    "state_was": "no_stats_on_page",
@@ -134039,7 +135339,7 @@
    "away_name_ar": "ميسان",
    "fotmob_match_id": "55228670",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "date": "2026-12-09",
    "state_was": "no_stats_on_page",
@@ -134054,7 +135354,7 @@
    "away_name_ar": "الاتصالات",
    "fotmob_match_id": "41179079",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "date": "2026-12-09",
    "state_was": "no_stats_on_page",
@@ -134069,7 +135369,7 @@
    "away_name_ar": "مصافي الشمال",
    "fotmob_match_id": "25772004",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "date": "2026-12-09",
    "state_was": "no_stats_on_page",
@@ -134084,7 +135384,7 @@
    "away_name_ar": "المصافي",
    "fotmob_match_id": "62845881",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "state_was": "no_stats_on_page",
    "state_since_utc": "2026-12-09T22:19:51Z",
@@ -134099,10 +135399,16 @@
    "away_name_ar": "النادي الإفريقي",
    "fotmob_match_id": "31942815",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T22:20:16Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "cache",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -134257,12 +135563,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T22:20:16Z",
-   "sources_read": {
-    "fotmob": "http 404",
-    "ysscores": "cache",
-    "fotmob_block": false
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|13:00|ys:8153|ys:2015789",
@@ -134271,10 +135573,16 @@
    "away_name_ar": "أمل حمام سوسة",
    "fotmob_match_id": "12706829",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T22:20:20Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "cache",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -134412,12 +135720,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T22:20:20Z",
-   "sources_read": {
-    "fotmob": "http 404",
-    "ysscores": "cache",
-    "fotmob_block": false
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|13:45|ys:1689659|ys:102101",
@@ -134426,9 +135730,16 @@
    "away_name_ar": "الجزيرة",
    "fotmob_match_id": "6054600",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:25:27Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "date": "2026-12-09",
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -134666,9 +135977,7 @@
        "home": "346 (84%)",
        "away": "395 (86%)"
       }
-     ],
-     "home_pct": 84,
-     "away_pct": 86
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -134767,13 +136076,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:25:27Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   },
-   "date": "2026-12-09"
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|13:45|ys:389880|ys:101598",
@@ -134782,10 +136086,16 @@
    "away_name_ar": "المحرق",
    "fotmob_match_id": "6054601",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:25:33Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -135023,9 +136333,7 @@
        "home": "391 (85%)",
        "away": "262 (74%)"
       }
-     ],
-     "home_pct": 85,
-     "away_pct": 74
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -135124,12 +136432,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:25:33Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|14:15|ys:101599|ys:102123",
@@ -135138,9 +136442,16 @@
    "away_name_ar": "النصر الإماراتي الإماراتي",
    "fotmob_match_id": "68668766",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "stats": [
+   "read_at_utc": "2026-12-09T22:20:33Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "cache",
+    "fotmob_block": false
+   },
+   "date": "2026-12-09",
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -135261,13 +136572,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T22:20:33Z",
-   "sources_read": {
-    "fotmob": "http 404",
-    "ysscores": "cache",
-    "fotmob_block": false
-   },
-   "date": "2026-12-09"
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|14:30|ys:1868635|ys:102199",
@@ -135276,7 +136582,7 @@
    "away_name_ar": "الأهلي طرابلس",
    "fotmob_match_id": "12526057",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "fotmob_unreadable",
    "date": "2026-12-09",
    "state_was": "no_stats_on_page",
@@ -135291,10 +136597,16 @@
    "away_name_ar": "نيوم",
    "fotmob_match_id": "49135965",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T22:20:43Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "cache",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -135415,12 +136727,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T22:20:43Z",
-   "sources_read": {
-    "fotmob": "http 404",
-    "ysscores": "cache",
-    "fotmob_block": false
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|16:00|ys:101748|ys:101665",
@@ -135429,9 +136737,16 @@
    "away_name_ar": "الفيصلي الأردني الأردني",
    "fotmob_match_id": "6054503",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:25:54Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "date": "2026-12-09",
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -135669,9 +136984,7 @@
        "home": "509 (87%)",
        "away": "328 (81%)"
       }
-     ],
-     "home_pct": 87,
-     "away_pct": 81
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -135770,13 +137083,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:25:54Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   },
-   "date": "2026-12-09"
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|16:00|ys:101898|ys:205686",
@@ -135785,9 +137093,16 @@
    "away_name_ar": "التعاون",
    "fotmob_match_id": "6054504",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:26:00Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "date": "2026-12-09",
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -136032,9 +137347,7 @@
        "home": "449 (88%)",
        "away": "400 (86%)"
       }
-     ],
-     "home_pct": 88,
-     "away_pct": 86
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -136133,13 +137446,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:26:00Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   },
-   "date": "2026-12-09"
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|16:00|ys:102122|ys:102153",
@@ -136148,9 +137456,16 @@
    "away_name_ar": "ناساف",
    "fotmob_match_id": "6054383",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:26:05Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "date": "2026-12-09",
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -136388,9 +137703,7 @@
        "home": "334 (83%)",
        "away": "355 (84%)"
       }
-     ],
-     "home_pct": 83,
-     "away_pct": 84
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -136489,13 +137802,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:26:05Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   },
-   "date": "2026-12-09"
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|16:00|ys:1288463|ys:101713",
@@ -136504,10 +137812,16 @@
    "away_name_ar": "الكويت",
    "fotmob_match_id": "6054382",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:26:11Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -136745,9 +138059,7 @@
        "home": "481 (85%)",
        "away": "278 (76%)"
       }
-     ],
-     "home_pct": 85,
-     "away_pct": 76
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -136846,12 +138158,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:26:11Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|17:00|ys:10283|ys:6618",
@@ -136860,10 +138168,16 @@
    "away_name_ar": "تولكا",
    "fotmob_match_id": "38266322",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T22:21:03Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "cache",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -136967,12 +138281,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T22:21:03Z",
-   "sources_read": {
-    "fotmob": "http 404",
-    "ysscores": "cache",
-    "fotmob_block": false
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|17:30|ys:101659|ys:101900",
@@ -136981,10 +138291,16 @@
    "away_name_ar": "قطر",
    "fotmob_match_id": "65470576",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T22:21:08Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "cache",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -137139,12 +138455,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T22:21:08Z",
-   "sources_read": {
-    "fotmob": "http 404",
-    "ysscores": "cache",
-    "fotmob_block": false
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|17:45|ys:6019|ys:9728",
@@ -137153,10 +138465,16 @@
    "away_name_ar": "شاختار دونيتسك",
    "fotmob_match_id": "6106395",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:26:27Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -137415,9 +138733,7 @@
        "home": "252 (81%)",
        "away": "670 (93%)"
       }
-     ],
-     "home_pct": 81,
-     "away_pct": 93
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -137516,12 +138832,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:26:27Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|17:45|ys:8603|ys:10171",
@@ -137530,10 +138842,16 @@
    "away_name_ar": "كومو",
    "fotmob_match_id": "6106301",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:26:32Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -137800,9 +139118,7 @@
        "home": "361 (85%)",
        "away": "508 (90%)"
       }
-     ],
-     "home_pct": 85,
-     "away_pct": 90
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -137901,12 +139217,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:26:32Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|18:00|ys:797212|ys:316488",
@@ -137915,10 +139227,16 @@
    "away_name_ar": "القناة",
    "fotmob_match_id": "5996777",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:26:37Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -138177,9 +139495,7 @@
        "home": "270 (74%)",
        "away": "153 (62%)"
       }
-     ],
-     "home_pct": 74,
-     "away_pct": 62
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -138278,12 +139594,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:26:37Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|18:00|ys:80591|ys:101762",
@@ -138292,10 +139604,16 @@
    "away_name_ar": "المصري",
    "fotmob_match_id": "5996778",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:26:42Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -138555,9 +139873,7 @@
        "home": "383 (83%)",
        "away": "258 (74%)"
       }
-     ],
-     "home_pct": 83,
-     "away_pct": 74
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -138656,12 +139972,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:26:42Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|19:00|ys:8370|ys:8315",
@@ -138670,10 +139982,16 @@
    "away_name_ar": "أتلتيك بلباو",
    "fotmob_match_id": "5868088",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:26:46Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -138932,9 +140250,7 @@
        "home": "346 (82%)",
        "away": "333 (80%)"
       }
-     ],
-     "home_pct": 82,
-     "away_pct": 80
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -139033,12 +140349,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:26:46Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|19:45|ys:10170|ys:8427",
@@ -139047,10 +140359,16 @@
    "away_name_ar": "بريستول سيتي",
    "fotmob_match_id": "5836990",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:27:17Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -139312,9 +140630,7 @@
        "home": "343 (84%)",
        "away": "382 (88%)"
       }
-     ],
-     "home_pct": 84,
-     "away_pct": 88
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -139414,12 +140730,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:27:17Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|19:45|ys:8411|ys:8462",
@@ -139428,10 +140740,16 @@
    "away_name_ar": "بورتسموث",
    "fotmob_match_id": "5836992",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:27:22Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -139693,9 +141011,7 @@
        "home": "169 (67%)",
        "away": "272 (77%)"
       }
-     ],
-     "home_pct": 67,
-     "away_pct": 77
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -139795,12 +141111,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:27:22Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|19:45|ys:8430|ys:10194",
@@ -139809,10 +141121,16 @@
    "away_name_ar": "ستوك سيتي",
    "fotmob_match_id": "5836991",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:27:26Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -140073,9 +141391,7 @@
        "home": "123 (59%)",
        "away": "319 (79%)"
       }
-     ],
-     "home_pct": 59,
-     "away_pct": 79
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -140174,12 +141490,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:27:26Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|20:00|ys:10269|ys:8639",
@@ -140188,10 +141500,16 @@
    "away_name_ar": "ليل",
    "fotmob_match_id": "6106399",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:27:32Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -140450,9 +141768,7 @@
        "home": "352 (84%)",
        "away": "298 (82%)"
       }
-     ],
-     "home_pct": 84,
-     "away_pct": 82
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -140551,12 +141867,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:27:32Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|20:00|ys:316652|ys:102035",
@@ -140565,10 +141877,16 @@
    "away_name_ar": "الجيش الملكي",
    "fotmob_match_id": "92960869",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T22:21:49Z",
+   "sources_read": {
+    "fotmob": "http 404",
+    "ysscores": "cache",
+    "fotmob_block": false
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -140689,12 +142007,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T22:21:49Z",
-   "sources_read": {
-    "fotmob": "http 404",
-    "ysscores": "cache",
-    "fotmob_block": false
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|20:00|ys:8466|ys:8191",
@@ -140703,10 +142017,16 @@
    "away_name_ar": "بيرنلي",
    "fotmob_match_id": "5836993",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:27:46Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -140970,9 +142290,7 @@
        "home": "303 (85%)",
        "away": "222 (82%)"
       }
-     ],
-     "home_pct": 85,
-     "away_pct": 82
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -141071,12 +142389,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:27:46Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|20:00|ys:8588|ys:8402",
@@ -141085,10 +142399,16 @@
    "away_name_ar": "بودو/جليمت",
    "fotmob_match_id": "6106415",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:27:52Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -141350,9 +142670,7 @@
        "home": "293 (84%)",
        "away": "278 (81%)"
       }
-     ],
-     "home_pct": 84,
-     "away_pct": 81
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -141451,12 +142769,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:27:52Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|20:00|ys:8640|ys:9906",
@@ -141465,10 +142779,16 @@
    "away_name_ar": "أتلتيكو مدريد",
    "fotmob_match_id": "6106302",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:27:57Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -141730,9 +143050,7 @@
        "home": "268 (80%)",
        "away": "274 (82%)"
       }
-     ],
-     "home_pct": 80,
-     "away_pct": 82
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -141832,12 +143150,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:27:57Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|20:00|ys:8650|ys:9773",
@@ -141846,10 +143160,16 @@
    "away_name_ar": "بورتو",
    "fotmob_match_id": "6106247",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:28:02Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -142108,9 +143428,7 @@
        "home": "267 (85%)",
        "away": "180 (78%)"
       }
-     ],
-     "home_pct": 85,
-     "away_pct": 78
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -142209,12 +143527,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:28:02Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|20:00|ys:9789|ys:8636",
@@ -142223,10 +143537,16 @@
    "away_name_ar": "إنتر ميلان",
    "fotmob_match_id": "6106270",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:28:07Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -142488,9 +143808,7 @@
        "home": "339 (89%)",
        "away": "231 (84%)"
       }
-     ],
-     "home_pct": 89,
-     "away_pct": 84
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -142589,12 +143907,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:28:07Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-09|20:00|ys:9825|ys:8633",
@@ -143261,10 +144575,16 @@
    "away_name_ar": "فنربخشة",
    "fotmob_match_id": "6106407",
    "coverage_window": "past",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "finished",
    "date": "2026-12-09",
-   "stats": [
+   "read_at_utc": "2026-12-09T21:28:12Z",
+   "sources_read": {
+    "fotmob": "cache",
+    "ysscores": "cache",
+    "fotmob_block": true
+   },
+   "stats_unverified": [
     {
      "key": "possession",
      "label_ar": "الاستحواذ",
@@ -143527,9 +144847,7 @@
        "home": "249 (83%)",
        "away": "279 (84%)"
       }
-     ],
-     "home_pct": 83,
-     "away_pct": 84
+     ]
     },
     {
      "key": "pass_accuracy",
@@ -143629,12 +144947,8 @@
      ]
     }
    ],
-   "read_at_utc": "2026-12-09T21:28:12Z",
-   "sources_read": {
-    "fotmob": "cache",
-    "ysscores": "cache",
-    "fotmob_block": true
-   }
+   "stats_state": "unverified_id",
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
   },
   {
    "match_key": "2026-12-10|18:00|ys:101752|ys:101745",
@@ -144891,7 +146205,7 @@
    "away_name_ar": "مان يونايتد",
    "fotmob_match_id": "5795566",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -145207,7 +146521,7 @@
    "away_name_ar": "ريال مدريد",
    "fotmob_match_id": "5868174",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -145523,7 +146837,7 @@
    "away_name_ar": "أيك أثينا",
    "fotmob_match_id": "5943312",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -145839,7 +147153,7 @@
    "away_name_ar": "الأهلي",
    "fotmob_match_id": "5996800",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -146155,7 +147469,7 @@
    "away_name_ar": "نوتينغهام",
    "fotmob_match_id": "5795582",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -146471,7 +147785,7 @@
    "away_name_ar": "الإتحاد",
    "fotmob_match_id": "5996810",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -146787,7 +148101,7 @@
    "away_name_ar": "سندرلاند",
    "fotmob_match_id": "5795592",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -147103,7 +148417,7 @@
    "away_name_ar": "مان يونايتد",
    "fotmob_match_id": "5795598",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -147419,7 +148733,7 @@
    "away_name_ar": "خيتافي",
    "fotmob_match_id": "5868188",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_unverified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -147734,7 +149048,7 @@
    "away_name_ar": "الأهلي",
    "fotmob_match_id": "5996815",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -148050,7 +149364,7 @@
    "away_name_ar": "نيوكاسل",
    "fotmob_match_id": "5795612",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_played",
    "rekeyed_from": [
     "2026-12-02|20:15|newcastle|manchester-united",
@@ -148436,7 +149750,7 @@
    "away_name_ar": "مان يونايتد",
    "fotmob_match_id": "5795616",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -148752,7 +150066,7 @@
    "away_name_ar": "لاسك",
    "fotmob_match_id": "6106245",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "teamInfo": {
     "home": {
@@ -149016,7 +150330,7 @@
    "away_name_ar": "بايرن ميونخ",
    "fotmob_match_id": "6106290",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -149324,7 +150638,7 @@
    "away_name_ar": "ريال مدريد",
    "fotmob_match_id": "6106334",
    "coverage_window": "future",
-   "fotmob_id_source": "ys_id_same_numbering",
+   "fotmob_id_source": "ys_number_page_verified",
    "state": "not_started",
    "h2h": {
     "meetings": [
@@ -149636,7 +150950,11 @@
   "id_not_checked": 107,
   "dropped_no_time": 6,
   "dropped_dups": 0,
-  "join_gap": 0
+  "join_gap": 0,
+  "ys_number_page_verified": 198,
+  "ys_only": 19,
+  "ys_number_unverified": 71,
+  "stats_unverified_id": 38
  },
  "dropped": {
   "no_time": {
@@ -150178,7 +151496,7 @@
   "2026-12-07|17:00|xc7ac5d|xcdc176 (no_candidate)",
   "2026-12-07|18:15|xf02653|x802c5a (no_candidate)"
  ],
- "last_read_at": "2026-12-09T22:23:10Z",
- "built_from_sha": "7d1ddc20345c9b5cd3a0bc5ae7c02ed32288901e",
- "updated": "2026-12-09T22:23:10Z"
+ "last_read_at": "2026-12-09T22:36:54Z",
+ "built_from_sha": "f6537d4e0a2209ee0997b20e59fbdd0bd64acdca",
+ "updated": "2026-12-09T22:36:54Z"
 }

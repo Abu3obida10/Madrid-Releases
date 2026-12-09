@@ -44,3 +44,16 @@ The fix is a field, not a sentence: the sentence is already true for "no XI in t
 state. It is not written today because the distinction is time-based - a page with no XI an hour before kickoff is a
 fault, three days before is normal - so the field needs a threshold agreed before it can be written, and a threshold
 is a policy decision rather than a code one.
+
+
+Recorded 2026-12-09 (parent 13:13). `ReallMadridNews` re-posts `RealMadridNewsHD`: the 08:02Z and 08:28Z posts on its
+page are the same two stories the file carries under `RealMadridNewsHD`, signed `@RealMadridNewsHD`. The story dedupe
+keeps one, which is correct, so the channel shows zero rows while it posts. That is not a lost source and not a read
+fault: do not measure it as a loss and do not "fix" it.
+
+**Warning, 2026-12-09: any "hours since last post" or `newest_on_wire` figure for a channel taken before c60 is not
+reliable. The field returned the oldest post on the page, not the newest.**
+
+Found while checking why 14 channels read zero: `channels.<name>.newest` was the oldest post on the page, because
+`parse_channel` returns oldest first and the field read element 0. A reading from it was too old, so a quiet channel
+looked dead. Measured: magicoo3 logged 12-08T21:40Z while its page carried a post from 08:26Z that morning.

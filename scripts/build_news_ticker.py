@@ -88,7 +88,7 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
             'AlwanSports', 'sport_news_6', 'Offsideahdaff',
             'RealMadRIdArabic18', 'RealMadridWorldHD', 'RealMadridNewsHD', 'ReallMadridNews',
             'Madrid50k', 'Akhbar_Alkora', 'mercato077', 'Milan_Arabic', 'Arsenal_Arabic_Channel',
-            'Ahly_News72', 'PSG_Arabic_3', 'GOOL53', 'ZTT9I', 'd_s29',
+            'Ahly_News72', 'PSG_Arabic_3', 'GOOL53', 'd_s29',
             'ml3bcom1', 'MTVLauncher']
 
 # Owner 2026-12-09 (parent): a channel that cannot yield a post is not a channel that was read, and sitting in the
@@ -99,6 +99,13 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
 #   alnaassrr             28,283 subscribers, same 302: preview off.
 # None of the three can put a line on the strip, so none of them is declared any more. The name, the date and the
 # reason stay here so the removal is a record instead of a quiet deletion.
+# Owner 2026-12-09 (parent): a channel that has gone quiet is paused, not deleted. It is not fetched, the date and the
+# measurement stay here, and putting its name back in CHANNELS is the whole of bringing it back. These channels post
+# around matches like the rest, so silence is a reason to stop spending a request on them, not a verdict.
+CHANNELS_PAUSED = [
+    {'name': 'ZTT9I', 'decided': '2026-12-09',
+     'reason': 'last post 2026-12-03T20:12Z, 5 days of silence at the measurement (2026-12-09 11:12Z)'},
+]
 CHANNELS_REMOVED = [
     {'name': 'matches_today2317260', 'decided': '2026-12-09',
      'reason': 'username gone: t.me/matches_today2317260 answers the contact page with no subscriber count'},
@@ -2419,7 +2426,7 @@ def post_has_video(block):
 
 
 def parse_channel(html, diag=None):
-    """[(published_at ISO, text, post)] newest first, from the public t.me/s preview.
+    """[(published_at ISO, text, post, has_video)] in page order (oldest first), from the public t.me/s preview.
 
     The post id comes from the preview's own data-post attribute, so every item can carry the url it came
     from without a second request.
@@ -3317,7 +3324,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                          'yielded': len(per) - len(channels_failed) - len(channels_empty),
                          'read': len(per) - len(channels_failed) - len(channels_empty),
                          'empty': channels_empty, 'failed': channels_failed,
-                         'removed': CHANNELS_REMOVED},
+                         'removed': CHANNELS_REMOVED,
+                         'paused': CHANNELS_PAUSED},
             # the denominator follows FEEDS, so it states how many of those can publish at all: 14 total with
             # 11 publishing and 3 off by design is a different sentence from a clean 14/14.
             # Owner 2026-12-08 (parent): `failed` and `stale` are two different faults and the counters now
@@ -3403,7 +3411,12 @@ def main(argv):
         per[name] = {'ok': True, 'posts': len(parsed), 'yielded': bool(parsed),
                      'undated': cdiag.get('undated', 0),
                      'name_ar': channel_title(html),
-                     'newest': parsed[0][0] if parsed else None}
+                     # parse_channel returns the page in the order t.me prints it, oldest first, and this field
+                     # read parsed[0]: it was the OLDEST post on the page. Measured 2026-12-09 11:12Z: magicoo3
+                     # logged 12-08T21:40Z while its page carried a post from 08:26Z that morning. The newest
+                     # post is the max, taken here before any filter, so it is what the channel posted and not
+                     # what the filters kept.
+                     'newest': max((r[0] for r in parsed), default=None)}
     feeds, feed_health = [], {}
     for src in FEEDS:
         if src.get('fetch') is False:

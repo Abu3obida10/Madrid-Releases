@@ -2167,3 +2167,20 @@ class ListLocalOffset(unittest.TestCase):
         desk = {'name': 'elwatannews', 'lang': 'ar', 'publish': True, 'kind': 'sitemap'}
         rows = B.parse_publisher_list(xml, desk, {})
         self.assertEqual(rows[0][0], '2026-12-09T02:25:58Z')
+
+
+class ChannelNewest(unittest.TestCase):
+    def _page(self, stamps):
+        return ''.join('<div class="tgme_widget_message_wrap"><div data-post="c/%d"></div>'
+                       '<div class="tgme_widget_message_text">x%d</div><time datetime="%s"></time></div>' % (i, i, st)
+                       for i, st in enumerate(stamps))
+
+    def test_page_order_is_oldest_first_so_newest_is_the_max(self):
+        rows = B.parse_channel(self._page(['2026-12-08T21:40:00+00:00', '2026-12-09T08:26:45+00:00',
+                                          '2026-12-08T22:45:00+00:00']), {})
+        self.assertEqual(max(r[0] for r in rows), '2026-12-09T08:26:45Z')
+        self.assertNotEqual(rows[0][0], '2026-12-09T08:26:45Z')
+
+    def test_zttt_is_paused_not_fetched(self):
+        self.assertNotIn('ZTT9I', B.CHANNELS)
+        self.assertEqual([c['name'] for c in B.CHANNELS_PAUSED], ['ZTT9I'])

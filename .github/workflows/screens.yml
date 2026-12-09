@@ -99,6 +99,7 @@ jobs:
           api-level: 30
           target: google_apis
           arch: x86_64
+          profile: tv_1080p
           cores: 2
           ram-size: 2048M
           disable-animations: true
@@ -114,7 +115,13 @@ jobs:
             # The home screen paints from the live feed, so give it time to arrive
             # before the shutter.
             sleep 20
-            adb exec-out screencap -p > out/home-emulator-1920x1080.png
+            adb exec-out screencap -p > out/home-emulator.png
+            dims=$(file -b out/home-emulator.png | sed -n 's/.*PNG image data, \([0-9]* x [0-9]*\).*/\1/p' | tr -d ' ')
+            mv out/home-emulator.png "out/home-emulator-$dims.png"
+            echo "screenshot canvas: $dims"
+            if [ "$dims" != "1920x1080" ]; then
+              echo "::warning::the emulator canvas is $dims, not 1920x1080"
+            fi
             adb shell dumpsys window displays | sed -n 's/.*cur=\([0-9]*x[0-9]*\).*/cur=\1/p' | head -1 > out/display.txt || true
             adb logcat -d > out/logcat.txt || true
             ls -l out
@@ -140,13 +147,12 @@ jobs:
           short=$(git rev-parse --short=7 HEAD)
           dest="$repo/${stamp}-${short}"
           mkdir -p "$dest"
-          for f in home-emulator-1920x1080.png logcat.txt display.txt; do
+          shot=$(find "$GITHUB_WORKSPACE" -maxdepth 3 -name 'home-emulator-*.png' -print -quit)
+          for f in logcat.txt display.txt; do
             found=$(find "$GITHUB_WORKSPACE" -maxdepth 3 -name "$f" -print -quit)
             if [ -n "$found" ]; then cp "$found" "$dest"/; fi
           done
-          if [ ! -f "$dest/home-emulator-1920x1080.png" ]; then
-            echo "::warning::the emulator produced no screenshot"
-          fi
+          if [ -n "$shot" ]; then cp "$shot" "$dest"/; else echo "::warning::the emulator produced no screenshot"; fi
 
           crash=$(grep -c 'FATAL EXCEPTION' "$dest/logcat.txt" 2>/dev/null || true)
           crash=${crash:-0}
@@ -154,7 +160,8 @@ jobs:
           {
             echo "screen: HOME (one screen, first run)"
             echo "source: THE EMULATOR, NOT THE OWNER'S TELEVISION"
-            echo "emulator: API 30 google_apis x86_64, wm size 1920x1080, wm density 160"
+            echo "emulator: API 30 google_apis x86_64, profile tv_1080p, wm density 160"
+            echo "canvas: $(cat "$dest/display.txt" 2>/dev/null || echo unknown)"
             echo "apk published: ${source_apk:-unknown}"
             echo "apk bytes: ${source_size:-unknown}"
             echo "apk sha256: ${source_sha256:-unknown}"
@@ -177,7 +184,7 @@ jobs:
             echo
             echo "| run | screen | fatal | apk |"
             echo "|---|---|---|---|"
-            echo "| [$stamp]($dest/REPORT.txt) | home | $crash | ${source_apk:-unknown} |"
+            echo "| [$stamp]($stamp-$short/REPORT.txt) | home | $crash | ${source_apk:-unknown} |"
             if [ -f "$repo/INDEX.md" ]; then
               grep '^| \[' "$repo/INDEX.md" | grep -v "$stamp" | head -9 || true
             fi

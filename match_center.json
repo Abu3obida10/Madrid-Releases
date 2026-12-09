@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T05:10:16Z",
+ "updated_at": "2026-12-09T05:25:28Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -21644,7 +21644,7 @@
    "score_read_minutes": null,
    "score_read_before_end": null,
    "score_source_state": null,
-   "kickoff_slot_state": "impossible_slot",
+   "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source_kind": null,
    "commentator_absent_reason": "not_read_in_window",
    "away_ar_qualified_from": "الأهلي",
@@ -21667,16 +21667,16 @@
    "candidate_at_utc": "2026-12-09T00:51:58Z",
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-10|NA|ys:101752|ys:101745",
-     "why": "kickoff 2026-12-10 NA is not the row's 2026-12-10 20:00"
+     "key": "2026-12-10|20:00|ys:101752|ys:101745",
+     "why": "kickoff 2026-12-10 20:00 is not the row's 2026-12-10 NA"
     },
     {
      "key": "2026-12-10|18:00|ghazl-el-mahalla|al-ahly-egypt",
-     "why": "kickoff 2026-12-10 18:00 is not the row's 2026-12-10 20:00"
+     "why": "kickoff 2026-12-10 18:00 is not the row's 2026-12-10 NA"
     },
     {
      "key": "2026-12-10|18:00|ys:101752|ys:101605",
-     "why": "kickoff 2026-12-10 18:00 is not the row's 2026-12-10 20:00"
+     "why": "kickoff 2026-12-10 18:00 is not the row's 2026-12-10 NA"
     }
    ],
    "rekeyed_from": "2026-12-10|18:00|ys:101752|ys:101745",
@@ -21698,9 +21698,6 @@
     "note": "The league plays two slots: 17:00 and 20:00 Cairo (15:00Z and 18:00Z). youm7 states Ghazl El Mahalla-Al Ahly on 10 December kicks off at 8 pm Cairo time, and halascores lists rounds 10-12 with only 18:00 and 21:00 in Saudi time, the same two slots."
    },
    "kickoff_policy": "impossible_slot",
-   "legacy_keys": [
-    "2026-12-10|20:00|ys:101752|ys:101745"
-   ],
    "match_key_previous": "2026-12-10|20:00|ys:101752|ys:101745",
    "kickoff_state": "not_announced",
    "kickoff_reason_ar": "الوقت المعلن من المصدر (20:00 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره"
@@ -99032,7 +99029,7 @@
     "note": "Sky's Championship listing for 8-9 December carries the whole round: 19:45 and 20:00 midweek, matching the centre row for row; the weekend slots 12:00/12:30/15:00/17:30 come from the played rows in the centre. Swansea-Bolton 19:45 GMT is confirmed by both clubs and the BBC."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_slot_state": "impossible_slot",
+   "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
    "kickoff_source_kind": null,
@@ -132458,7 +132455,7 @@
     "note": "The Premier League's slots by day: Sat 12:30/15:00/17:30, Sun 14:00/16:30, midweek 19:30/20:00. Crystal Palace's own page states Sunday 13 December 19:00 UTC for Palace-Man United, and the other six centre rows were confirmed on ESPN's Manchester United fixtures."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_slot_state": "impossible_slot",
+   "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
    "kickoff_source_kind": null,
@@ -132612,7 +132609,7 @@
     "note": "Sky's Championship listing for 8-9 December carries the whole round: 19:45 and 20:00 midweek, matching the centre row for row; the weekend slots 12:00/12:30/15:00/17:30 come from the played rows in the centre. Swansea-Bolton 19:45 GMT is confirmed by both clubs and the BBC."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_slot_state": "impossible_slot",
+   "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
    "kickoff_source_kind": null,
@@ -134256,7 +134253,7 @@
     "note": "Sky's Championship listing for 8-9 December carries the whole round: 19:45 and 20:00 midweek, matching the centre row for row; the weekend slots 12:00/12:30/15:00/17:30 come from the played rows in the centre. Swansea-Bolton 19:45 GMT is confirmed by both clubs and the BBC."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_slot_state": "impossible_slot",
+   "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
    "kickoff_source_kind": null,
@@ -135006,7 +135003,7 @@
     "note": "The Premier League's slots by day: Sat 12:30/15:00/17:30, Sun 14:00/16:30, midweek 19:30/20:00. Crystal Palace's own page states Sunday 13 December 19:00 UTC for Palace-Man United, and the other six centre rows were confirmed on ESPN's Manchester United fixtures."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_slot_state": "impossible_slot",
+   "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
    "kickoff_source_kind": null,
@@ -135160,7 +135157,7 @@
     "note": "The Premier League's slots by day: Sat 12:30/15:00/17:30, Sun 14:00/16:30, midweek 19:30/20:00. Crystal Palace's own page states Sunday 13 December 19:00 UTC for Palace-Man United, and the other six centre rows were confirmed on ESPN's Manchester United fixtures."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_slot_state": "impossible_slot",
+   "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
    "kickoff_source_kind": null,
@@ -145076,7 +145073,7 @@
     "note": "The Premier League's slots by day: Sat 12:30/15:00/17:30, Sun 14:00/16:30, midweek 19:30/20:00. Crystal Palace's own page states Sunday 13 December 19:00 UTC for Palace-Man United, and the other six centre rows were confirmed on ESPN's Manchester United fixtures."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_slot_state": "impossible_slot",
+   "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
    "kickoff_source_kind": null,
@@ -146422,7 +146419,7 @@
     "note": "The Premier League's slots by day: Sat 12:30/15:00/17:30, Sun 14:00/16:30, midweek 19:30/20:00. Crystal Palace's own page states Sunday 13 December 19:00 UTC for Palace-Man United, and the other six centre rows were confirmed on ESPN's Manchester United fixtures."
    },
    "kickoff_policy": "impossible_slot",
-   "kickoff_slot_state": "impossible_slot",
+   "kickoff_slot_state": "time_rejected_by_schedule",
    "kickoff_source": null,
    "kickoff_source_agreement": null,
    "kickoff_source_kind": null,
@@ -148010,6 +148007,10 @@
  "commentators_checked_at": "2026-12-05T16:00:00Z",
  "held": [
   {
+   "match_key": "2026-12-10|NA|ys:101752|ys:101745",
+   "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
+  },
+  {
    "match_key": "2027-01-08|NA|ys:102049|ys:101745",
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   },
@@ -148066,10 +148067,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-09T05:10:16Z",
+ "updated": "2026-12-09T05:25:28Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-09T05:10:16Z",
+  "decided_at": "2026-12-09T05:25:28Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,
@@ -148164,5 +148165,5 @@
    }
   ]
  },
- "built_from_sha": "0630629b88c09297bc3ce03e15788d6c101b03c1"
+ "built_from_sha": "fc5da1e439c6de30d5c668c163186cb92d5ecab1"
 }

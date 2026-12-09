@@ -1659,6 +1659,40 @@ class AQuietDeskIsNotAStoppedDesk(unittest.TestCase):
         self.assertTrue(block['ok'], 'not knowing the rhythm is not a fault')
 
 
+class AMirrorOnlyDeskIsExcludedNotStopped(unittest.TestCase):
+    """A desk whose every row was a mirror link is excluded, and the block says so in one line.
+
+    Measured 2026-12-09: after the mirror exclusion, eight declared desks would have kept zero items, and under
+    the old reading they would have shown as `empty` and then `stale` - the same "the desk stopped" claim the
+    file is not entitled to make about a desk it simply does not publish.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 9, 15, 0, tzinfo=B.dt.timezone.utc)
+
+    def block(self, name, row):
+        feeds = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
+                 for f in B.FEEDS if f['name'] in B.DECLARED_FEEDS}
+        feeds[name] = row
+        return B.source_health_block(self.NOW, {}, feeds, [], {}, {}, {}, None)
+
+    def test_a_mirror_only_desk_is_its_own_list_and_not_failed(self):
+        block = self.block('filgoal', {'ok': True, 'items_kept': 0, 'items_display': 0, 'mirror_only': 5})
+        self.assertEqual([r['name'] for r in block['mirror_only']], ['filgoal'])
+        self.assertEqual(block['mirror_only'][0]['mirror_rows'], 5)
+        self.assertEqual([r['name'] for r in block['stale']], [])
+        self.assertEqual([r['name'] for r in block['failed']], [])
+        self.assertEqual([r['name'] for r in block['not_read']], [])
+        self.assertEqual(block['mirror_only_note'], '1 ديسكات مصدرها مرايا بس — مستثناة')
+        self.assertTrue(block['ok'], 'an excluded desk is accounted for, not a fault')
+        self.assertEqual(block['degraded_counts']['mirror_only'], 1)
+        self.assertEqual(B.STATE_AR['mirror_only'], 'كل صفوفه مرايا جوجل — مستثنى من النشر')
+
+    def test_a_desk_with_a_published_row_is_not_mirror_only(self):
+        block = self.block('filgoal', {'ok': True, 'items_kept': 3, 'items_display': 1, 'mirror_only': 2})
+        self.assertEqual(block['mirror_only'], [])
+        self.assertEqual(block['mirror_only_note'], None)
+
+
 class AMirrorLinkIsNotPublished(unittest.TestCase):
     """A Google News mirror row is not published at all, not even as `none`.
 

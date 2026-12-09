@@ -2990,6 +2990,7 @@ OFF_STATE_AR = {'source_refuses_access': 'المصدر رافض الوصول'}
 STATE_AR = {'stale': 'الديسك ده وقف',
             'quiet_on_display': 'المصدر بينشر، ومفيش منّه سطر جوّه نافذة العرض',
             'cadence_unknown': 'مفيش تاريخ كفاية نحكم بيه على إيقاع المصدر',
+            'mirror_only': 'كل صفوفه مرايا جوجل — مستثنى من النشر',
             'preview_off': 'القناة قافلة المعاينة',
             'failed': 'المصدر مش راد',
             'empty': 'المصدر رد ومفيش عنده جديد',
@@ -3771,9 +3772,17 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # someone wrote down, or a desk that answered and had nothing new), or UNEXPLAINED (a fault nobody has
     # explained yet). A desk in KNOWN is named with its reason and is not a success; a desk in UNEXPLAINED is
     # what makes the gate red. No source may pass without saying which of the three it is.
-    read_rows, known_rows, refused_rows, throttled_rows, blocked_rows = [], [], [], [], []
+    read_rows, known_rows, refused_rows, throttled_rows, blocked_rows, mirror_only_rows = [], [], [], [], [], []
     for name in published:
         row = feed_health.get(name) or {}
+        if row.get('mirror_only') and not row.get('items_kept'):
+            # Every row this desk sent was a Google News mirror, and a mirror is not published: the desk is not
+            # quiet, not stopped and not failing - it is excluded. Naming that in one list keeps eight desks from
+            # reading as eight deaths, and keeps the size of the loss visible where a reader can count it.
+            mirror_only_rows.append({'name': name, 'kind': 'feed', 'state': 'mirror_only',
+                                     'mirror_rows': row.get('mirror_only'),
+                                     'since': _since(name, 'mirror_only')})
+            continue
         if row.get('items_display'):
             read_rows.append(name)
             continue
@@ -3954,7 +3963,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                    and _newest_age_min is not None
                    and _newest_age_min <= CONTENT_FRESH_MIN)
     _accounted = ((_read + _refused_known + _empty_feeds + _stale + _throttled + _blocked
-                   + len(quiet_rows) + len(cadence_rows) == _declared)
+                   + len(quiet_rows) + len(cadence_rows) + len(mirror_only_rows) == _declared)
                   and not failed_rows
                   and _unexplained == 0
                   and (_stale == 0 or _content_ok)
@@ -3972,8 +3981,11 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     _blocked_feeds = {r['name']: r for r in blocked_rows}
     _known_states = {r['name']: r for r in known_rows + refused_rows}
     not_read_rows = []
+    # an excluded desk is not absent from the strip: it is not published at all, so it belongs on its own list
+    # and never in `not_read`, which is the list of sources whose absence the reader has to explain.
+    _mirror_only_names = {r['name'] for r in mirror_only_rows}
     for _name in published:
-        if _name in read_rows:
+        if _name in read_rows or _name in _mirror_only_names:
             continue
         if _name in _throttled_feeds:
             _r = dict(_throttled_feeds[_name])
@@ -4013,7 +4025,10 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                                 'throttled': _throttled, 'blocked': _blocked,
                                 # a closed preview is its own count: it is not silence, and a reader who wants to
                                 # know why a channel shows nothing has to be able to tell the two apart
-                                'preview_off': len(preview_off_rows)},
+                                'preview_off': len(preview_off_rows),
+                                # a desk whose only rows were mirrors is excluded, not quiet: its own count so
+                                # the size of the exclusion never hides inside another number
+                                'mirror_only': len(mirror_only_rows)},
             # Owner 2026-12-09 (parent): the numbers `stale` is judged against, so a reader can redo the
             # arithmetic instead of trusting a colour.
             'content': {'items_in_window': _in_window,
@@ -4033,6 +4048,11 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             'stale': stale_rows,
             'quiet_on_display': quiet_rows,
             'cadence_unknown': cadence_rows,
+            # every row these desks sent was a Google News mirror, so nothing of theirs can be published: one
+            # list and one line, instead of eight desks reading as if they had stopped.
+            'mirror_only': mirror_only_rows,
+            'mirror_only_note': ('%d ديسكات مصدرها مرايا بس — مستثناة' % len(mirror_only_rows))
+            if mirror_only_rows else None,
             'redirected': redirect_rows,
             # Owner 2026-12-09 (parent): `read` counted the pages that answered, so three channels with zero
             # posts sat inside a 26/26 while ok said true. The two questions are two fields now: `fetched` is the
@@ -4182,6 +4202,7 @@ def main(argv):
         try:
             text, retried = fetch_feed(src, now)
             rows = parse_feed(text, src, diag)
+            mirror_rows = sum(1 for r in rows if is_mirror_link(r[2] if len(r) > 2 else None))
             served_by = 'mirror'
             list_in_window = None
             # Owner 2026-12-09 (parent): the list is opened when it is AHEAD of the mirror, not when the mirror is
@@ -4243,7 +4264,7 @@ def main(argv):
             time.sleep(0.6)
         feed_health[src['name']] = {'ok': True, 'rows': len(rows), 'newest': rows[0][0] if rows else None,
                                     'lang': src.get('lang'), 'publish': bool(src.get('publish')),
-                                    'served_by': served_by,
+                                    'served_by': served_by, 'mirror_only': mirror_rows,
                                     'ms': int((time.time() - started) * 1000)}
         if served_by == 'mirror' and list_in_window is not None:
             # the desk had a list and stayed on the mirror: the row says the list was opened and had this many rows

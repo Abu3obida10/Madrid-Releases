@@ -349,6 +349,33 @@ function mlConf(m, srcs){
   const fromSource=!!(m.status365&&m.status365!=='NS')||!!(m.seen&&m.seen.length);
   return (hasNum&&fromSource)?'single':'none';
 }
+// 2026-12-09 (parent 14:00Z, corrected 14:11Z): `stale` means "this row is exposed to being wrong", not "the source
+// is quiet". An FT row that agrees is settled even when it has been silent for hours: its age belongs in
+// score_read_age_s, not in stale, because stale is consumed - live_from_lane.py:482 skips stale ticks and :727
+// publishes score_is_current = not stale, so a stale finished row stops feeding the centre.
+// A LIVE or HT row whose source has not been read for three minutes is exposed: the clock moves on and the score
+// may not. A finished row is exposed when its two sides never agreed (confidence 'disputed') or when the source's
+// own word says the match stopped short - the number it carries is a snapshot of a match that is not over. Not
+// started and delayed are not stale: nothing has been played yet to be wrong about.
+// score_read_age_s is the age of the last minute change (minute_at), not of the last source read; source_quiet_s is
+// the age of the last detail read (lastSeenAt), and the live branch is keyed on that one.
+const STALE_STOP_WORDS=new Set(['suspended','postponed','abandoned','cancelled','canceled','interrupted','متوقف','توقف','مؤجل','ملغي']);
+function staleFlag(row,m,now){
+  const st=String((row&&row.status)||'');
+  const tx=String((row&&row.status_text)||'').trim().toLowerCase();
+  const conf=(row&&row.confidence&&row.confidence.score)||'none';
+  const quiet_s=(m&&m.lastSeenAt)?Math.max(0,Math.round((now-m.lastSeenAt)/1000)):null;
+  // COVERED, NOT PROVEN: on 2026-12-09 the served live_ticks.json held zero LIVE or HT rows (211 finished or
+  // delayed), so the branch below is exercised by fixtures only and has never fired on published data. The first
+  // real quiet LIVE row is what proves it. Whoever reads this next should not treat the branch as field-tested.
+  if(st==='LIVE'||st==='HT'||st==='1H'||st==='2H'){ const q=(quiet_s!=null&&quiet_s>180); return {stale:q,reason:q?'live_source_quiet':'live_fresh',quiet_s}; }
+  if(st==='FT'){
+    if(conf==='disputed') return {stale:true,reason:'ft_sources_disagree',quiet_s};
+    if(STALE_STOP_WORDS.has(tx)) return {stale:true,reason:'ft_stopped_short',quiet_s};
+    return {stale:false,reason:'ft_agreed',quiet_s};
+  }
+  return {stale:false,reason:'not_played',quiet_s};
+}
 // Statuses that mean the match is over. ML_FINAL also carries NS and the empty string, which are not an ending, so the
 // fill below keeps its own set rather than inheriting that ambiguity.
 const ML_DONE=new Set(['FT','AET','AP','PEN','ENDED','WO','AWD']);
@@ -433,7 +460,7 @@ export class Hub{
       // which excludes kicks. A goal-event count is not safe there either: Spain U17 v Argentina U17 published 2-3 because
       // one Argentina kick was logged as a goal at minute 120. No Tr means no score - null, and score_state says why.
       if(__kicks){ if(__lf0&&Array.isArray(__lf0.score)){ hg=__lf0.score[0]; ag=__lf0.score[1]; scoreSource='livescore_tr'; } else { hg=null; ag=null; scoreSource=null; scoreState='penalties_unknown'; } }
-      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:m.status365||m.status,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id])?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,score_is_current:(!!scoreSource&&scoreSource!=='365_goal_events'),last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE'}; const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:m.status365||m.status,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id])?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,score_is_current:(!!scoreSource&&scoreSource!=='365_goal_events'),last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:false}; const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
         // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the
@@ -459,6 +486,11 @@ export class Hub{
           // Finished is the source's word, not arithmetic on kicks: LiveScore AP / FT Pen is a finished shootout, and
           // Trp counts goals scored, not kicks taken (Italy U17 won 3-2), so a kick count cannot decide a match.
           if(phs==='pens'&&__lf&&__lf.status==='FT'&&row.status!=='FT'){ row.status='FT'; row.status_source='livescore'; } } } } }
+      // 2026-12-09: stale is decided on the row as it is published - after the livescore overlay and after the phase
+      // block above may have rewritten status - not on the status the row carried when the literal was built. The old
+      // expression ran inside the literal, so a row the overlay then finished was published stale:true while its
+      // score agreed (2026-12-08|20:00|ys:10260|ys:178475).
+      { const __sr=ms[k]; if(__sr){ __sr.score_read_age_s=(__sr.minute_at?Math.max(0,Math.round((now-Date.parse(__sr.minute_at))/1000)):null); const __sf=staleFlag(__sr,m,now); __sr.stale=!!__sf.stale; __sr.stale_reason=__sf.reason; __sr.source_quiet_s=__sf.quiet_s; } }
     // v7: a fixture whose kickoff passed more than 5 minutes ago and that never produced a live
     // row did not start on time. Publish it as delayed with the ORIGINAL kickoff_utc and no minute,
     // so the app stops counting down to a time that has already passed instead of showing a wrong

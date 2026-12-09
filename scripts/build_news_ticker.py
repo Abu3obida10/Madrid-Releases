@@ -940,13 +940,63 @@ PUBLISHER_LIST = {
     # date only: news:publication_date is 00:00 on every row, the time of day lives in lastmod
     'yallakora': 'https://www.yallakora.com/feed/sitemap?type=egyptnews&count=200&page=1',
 }
-NO_PUBLISHER_LIST = {
-    'filgoal': 'sitemap frozen at 2025-12-30: all 83 sections end there',
-    'shorouknews': 'sitemap.xml lists 2012-era pages and carries no dates',
-    'almasryalyoum': 'sitemap.xml and /rss both answer 403',
-    'btolat': 'robots.txt itself answers 403, every path is refused',
-    'alarabiya_sport': '403 at the edge, measured 2026-12-08 and 2026-12-09',
+# A site that answers and still has no list worth reading. This is a fact about the file, not about the network:
+# measured 2026-12-09 09:50Z, filgoal's homepage was live the same minute all 83 of its sitemap sections ended at
+# 2025-12-30, and shorouknews answers 200 with a sitemap full of 2012 pages and no dates. Neither changes from one
+# runner to the next, so they are recorded here; a desk whose reason could change with the network is measured.
+NO_USABLE_LIST = {
+    'filgoal': 'answers 200; sitemap frozen at 2025-12-30, all 83 sections end there - the list is dead, not the site',
+    'shorouknews': 'answers 200; sitemap.xml lists 2012-era pages and carries no dates',
 }
+# Owner 2026-12-09 (parent): «publisher_list تبقى مقاسة في كل بيلد». One address per publisher, asked every build.
+# btolat, almasryalyoum and alarabiya answered 403 from the lane's own sandbox and 200 with real content from
+# another network in the same minute - which is a datacenter WAF, not a refusal - so nothing about them is written
+# down. The run asks, and the row carries the code it got and when it asked.
+PUBLISHER_PROBE = {
+    'elwatannews': 'https://www.elwatannews.com/news-sitemap.xml',
+    'kooora': 'https://www.kooora.com/sitemap/google-news.xml',
+    'aljazeera_sport': 'https://www.aljazeera.net/news-sitemap.xml',
+    'yallakora': 'https://www.yallakora.com/feed/sitemap?type=egyptnews&count=200&page=1',
+    'btolat': 'https://www.btolat.com/rss',
+    'almasryalyoum': 'https://www.almasryalyoum.com/sitemap.xml',
+    'alarabiya_sport': 'https://www.alarabiya.net/sport/sitemap.xml',
+    'filgoal': 'https://www.filgoal.com/',
+    'shorouknews': 'https://www.shorouknews.com/',
+}
+# a reader's user agent, not the bot's: a probe is asking what a browser gets, and the answer to a bot UA is a
+# different question than the one the row is meant to answer
+PROBE_UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
+            'Chrome/120.0 Safari/537.36')
+PUBLISHER_PROBE_TIMEOUT = 10
+
+
+def probe_code(url, timeout=None):
+    """The status a publisher answers with, or None when the request never landed."""
+    req = urllib.request.Request(url, headers={'User-Agent': PROBE_UA, 'Accept': '*/*'})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout or PUBLISHER_PROBE_TIMEOUT) as r:
+            return getattr(r, 'status', None) or r.getcode()
+    except urllib.error.HTTPError as e:
+        return e.code
+    except Exception:  # noqa: BLE001 - a timeout and a refused connection are both "no answer"
+        return None
+
+
+def probe_publishers(articles=None, fetch=None, now=None):
+    """Ask every publisher once per build and record the code beside the minute it was asked.
+
+    Owner 2026-12-09 (parent): «قايمة ثابتة في الكود بتحوّل قياس لحكم». A row that says closed stays closed
+    forever because nobody asks again. Nine requests a build is cheap, and the answer is the network's, not ours.
+    """
+    c = articles if articles is not None else {}
+    fetch = fetch or probe_code
+    stamp = (now or now_utc())
+    if not isinstance(stamp, str):
+        stamp = stamp.strftime('%Y-%m-%dT%H:%M:%SZ')
+    got = c.setdefault('publisher_probe', {})
+    for desk, url in PUBLISHER_PROBE.items():
+        got[desk] = {'code': fetch(url), 'checked_at': stamp}
+    return got
 
 
 def label_body_kind(items, articles=None):
@@ -962,13 +1012,21 @@ def label_body_kind(items, articles=None):
     c.setdefault('no_body_posts', 0)
     c.setdefault('no_body_articles', 0)
     c.setdefault('publisher_list', {})
+    c.setdefault('publisher_list_unprobed', {})
     for it in items or []:
         src = it.get('source') or ''
-        if src in PUBLISHER_LIST:
-            it['publisher_list'] = True
-        elif src in NO_PUBLISHER_LIST:
+        probe = (c.get('publisher_probe') or {}).get(src) or {}
+        if src in NO_USABLE_LIST:
             it['publisher_list'] = False
             c['publisher_list'][src] = c['publisher_list'].get(src, 0) + 1
+        elif src in PUBLISHER_LIST:
+            # the list is known; the row says whether the network answered for it this build
+            it['publisher_list'] = True if probe.get('code') == 200 else None
+            if it['publisher_list'] is None:
+                c['publisher_list_unprobed'][src] = c['publisher_list_unprobed'].get(src, 0) + 1
+        elif src in PUBLISHER_PROBE:
+            it['publisher_list'] = None      # asked, and no list we can vouch for: unknown, not closed
+            c['publisher_list_unprobed'][src] = c['publisher_list_unprobed'].get(src, 0) + 1
         if post_path(it.get('url') or ''):
             it['body_kind'] = 'post'
             if not (it.get('body_ar') or '').strip():
@@ -3214,6 +3272,7 @@ def main(argv):
     # pure - it fetches nothing - so the backfill sits here, after the window and the cap have decided what the
     # reader will actually be able to open.
     backfill_bodies(items, articles)
+    probe_publishers(articles, now=now)
     label_body_kind(items, articles)
     for name in per:
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)

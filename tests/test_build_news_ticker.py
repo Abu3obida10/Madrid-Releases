@@ -1895,18 +1895,62 @@ class BodyKindTest(unittest.TestCase):
         self.assertEqual(c['no_body_articles'], 1)
         self.assertEqual(c['no_body_posts'], 0)
 
-    def test_the_five_desks_with_no_publisher_list_say_so_on_the_row(self):
+    def test_the_desks_with_no_publisher_list_say_so_on_the_row(self):
         items = [{'url': 'https://news.google.com/rss/articles/x', 'source': 'filgoal', 'body_ar': ''},
                  {'url': 'https://news.google.com/rss/articles/y', 'source': 'kooora', 'body_ar': ''}]
-        c = {}
+        c = {'publisher_probe': {'kooora': {'code': 200, 'checked_at': 'T'}}}
         B.label_body_kind(items, c)
         self.assertIs(items[0]['publisher_list'], False)
         self.assertIs(items[1]['publisher_list'], True)
         self.assertEqual(c['publisher_list'], {'filgoal': 1})
 
-    def test_every_desk_is_on_one_of_the_two_lists(self):
+    def test_every_desk_is_on_one_of_the_three_lists(self):
         for name in ('elwatannews', 'kooora', 'aljazeera_sport', 'yallakora'):
             self.assertIn(name, B.PUBLISHER_LIST)
-        for name in ('filgoal', 'shorouknews', 'almasryalyoum', 'btolat', 'alarabiya_sport'):
-            self.assertIn(name, B.NO_PUBLISHER_LIST)
-            self.assertTrue(B.NO_PUBLISHER_LIST[name])
+        for name in ('filgoal', 'shorouknews'):
+            self.assertIn(name, B.NO_USABLE_LIST)
+            self.assertTrue(B.NO_USABLE_LIST[name])
+        # every desk the mirror carries is asked once a build, whichever list it is on
+        for name in ('elwatannews', 'kooora', 'aljazeera_sport', 'yallakora', 'btolat',
+                     'almasryalyoum', 'alarabiya_sport', 'filgoal', 'shorouknews'):
+            self.assertIn(name, B.PUBLISHER_PROBE)
+
+    def test_the_probe_asks_each_desk_once_and_stamps_the_answer(self):
+        # Owner 2026-12-09 (parent): «طلب واحد لكل ناشِر (٩ طلبات، رخيصة)»
+        asked = []
+
+        def fetch(url):
+            asked.append(url)
+            return 200 if 'youm7' in url else 403
+
+        c = {}
+        got = B.probe_publishers(c, fetch=fetch, now='2026-12-09T09:50:00Z')
+        self.assertEqual(len(asked), len(B.PUBLISHER_PROBE))
+        self.assertEqual(len(set(asked)), len(asked))
+        self.assertEqual(got['kooora'], {'code': 403, 'checked_at': '2026-12-09T09:50:00Z'})
+
+    def test_a_known_list_opens_only_when_the_network_answered(self):
+        items = [{'url': 'https://news.google.com/rss/articles/x', 'source': 'elwatannews', 'body_ar': ''}]
+        c = {'publisher_probe': {'elwatannews': {'code': 200, 'checked_at': 'T'}}}
+        B.label_body_kind(items, c)
+        self.assertIs(items[0]['publisher_list'], True)
+        c = {'publisher_probe': {'elwatannews': {'code': 403, 'checked_at': 'T'}}}
+        B.label_body_kind(items, c)
+        self.assertIsNone(items[0]['publisher_list'])
+        self.assertEqual(c['publisher_list_unprobed'], {'elwatannews': 1})
+
+    def test_a_desk_with_a_broken_list_stays_false_even_when_it_answers_200(self):
+        # filgoal answers 200 and its sitemap has been frozen at 2025-12-30 since: reachable is not the question
+        items = [{'url': 'https://news.google.com/rss/articles/x', 'source': 'filgoal', 'body_ar': ''}]
+        c = {'publisher_probe': {'filgoal': {'code': 200, 'checked_at': 'T'}}}
+        B.label_body_kind(items, c)
+        self.assertIs(items[0]['publisher_list'], False)
+
+    def test_a_desk_that_was_never_asked_is_unknown_not_closed(self):
+        # the fault this pins: a static list wrote "closed" over a 403 measured from one sandbox, and 26 rows
+        # stayed closed forever because nobody asked again
+        items = [{'url': 'https://news.google.com/rss/articles/x', 'source': 'btolat', 'body_ar': ''}]
+        c = {'publisher_probe': {'btolat': {'code': 403, 'checked_at': 'T'}}}
+        B.label_body_kind(items, c)
+        self.assertIsNone(items[0]['publisher_list'])
+        self.assertEqual(c['publisher_list'], {})

@@ -52,10 +52,19 @@ jobs:
           # The day listing, keyed on the site's own two ids. This reader never resolves a name: it reads the ids
           # off the listing row and appends to pipeline/ys_day_layer.json, which refresh_channels.py merges
           # through the same validated append path.
-          if python3 scripts/ys_day_fixtures.py --days 30 --follow-only-after 8; then
+          # Owner 2026-12-09 (parent 11:35): this used to end in a warning only, and the reader refused its whole
+          # layer from 06:00Z to 09:30Z behind green runs. The code is kept and written to
+          # data/day_listing_last_run.json (exit_code, log tail, the layer's source_read_at); the lane still
+          # continues, because stopping it here would also stop the commit of everything else it built.
+          set +e
+          python3 scripts/ys_day_fixtures.py --days 30 --follow-only-after 8 2>&1 | tee /tmp/day_listing.log
+          DAYLIST_RC=${PIPESTATUS[0]}
+          set -e
+          python3 scripts/record_day_listing_run.py --exit-code "$DAYLIST_RC" --log /tmp/day_listing.log
+          if [ "$DAYLIST_RC" -eq 0 ]; then
             echo "CHANNELS LANE: day listing written at $(date -u +%H:%M:%SZ)"
           else
-            echo "::warning::CHANNELS LANE: day listing FAILED at $(date -u +%H:%M:%SZ)"
+            echo "::warning::CHANNELS LANE: day listing FAILED (exit $DAYLIST_RC) at $(date -u +%H:%M:%SZ)"
           fi
           # Owner 2026-12-08 (parent): the step's colour was whatever the LAST script returned, so a
           # refresh_channels.py that died stayed green as long as channels_side_order.py survived it - the same shape
@@ -201,3 +210,23 @@ jobs:
       - name: The day layer must have read its source recently
         if: always()
         run: python3 scripts/check_layer_freshness.py
+
+      # Owner 2026-12-09 (parent 11:41): the day-listing step above keeps going when the reader fails so that
+      # everything else this run built still publishes. The failure is not allowed to stay quiet: this step runs after
+      # the push, always, and fails when the code that step recorded is not 0 (or when no record exists at all).
+      - name: The day listing must have succeeded
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          try:
+              doc = json.load(open('data/day_listing_last_run.json', encoding='utf-8'))
+          except (OSError, ValueError) as e:
+              print('::error::CHANNELS LANE: no day listing record (%s)' % e); sys.exit(1)
+          code = doc.get('exit_code')
+          print('day listing exit_code %r, ran_at %s, layer_source_read_at %s, layer_rows %s'
+                % (code, doc.get('ran_at'), doc.get('layer_source_read_at'), doc.get('layer_rows')))
+          if code != 0:
+              print('::error::CHANNELS LANE: the day listing failed (exit %r): %s' % (code, ' | '.join(doc.get('log_tail') or [])[:600]))
+              sys.exit(1)
+          PY

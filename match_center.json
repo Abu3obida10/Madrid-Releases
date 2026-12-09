@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T03:31:17Z",
+ "updated_at": "2026-12-09T04:05:40Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -21499,8 +21499,8 @@
    "absent": {
     "goals": "parsed: the goal list the scorer lane parsed names no goal on this side, though the score says there were some"
    },
-   "goals_state": "not_recorded",
-   "read_carried_from_published": "2026-12-09T02:52:26.271Z"
+   "read_carried_from_published": "2026-12-09T02:52:26.271Z",
+   "goals_state": "not_recorded"
   },
   {
    "match_key": "2026-12-09|20:00|ys:9825|ys:8633",
@@ -24232,14 +24232,14 @@
       "minute": 84,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v16/Athletes/200427",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "إبراهيم مباي",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/177975",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -24248,7 +24248,7 @@
       "minute": 13,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v83/Athletes/45455",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "يرمي بينو",
@@ -24262,7 +24262,7 @@
       "minute": 42,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v83/Athletes/45455",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -24659,7 +24659,7 @@
       "minute": 26,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/3640",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -24768,7 +24768,7 @@
       "minute": 24,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v39/Athletes/68280",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "ألفارو جارسيا",
@@ -24889,7 +24889,7 @@
       "minute": 57,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/116646",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "جيورجيس ميكاوتادزي",
@@ -24903,7 +24903,7 @@
       "minute": 89,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v83/Athletes/4339",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -24912,7 +24912,7 @@
       "minute": 78,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v41/Athletes/80670",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -25005,28 +25005,28 @@
       "minute": 42,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v61/Athletes/98693",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "أنتوني جوردون",
       "minute": 57,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v90/Athletes/72497",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "رافينيا",
       "minute": 68,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v89/Athletes/39789",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "رافينيا",
       "minute": 81,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v89/Athletes/39789",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -25473,7 +25473,7 @@
       "minute": 75,
       "type": "own_goal",
       "photo": "https://imagecache.365scores.com/image/upload/v54/Athletes/38392",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "جحمي سيمبسون بوسي",
@@ -25576,21 +25576,21 @@
       "minute": 80,
       "type": "penalty_goal",
       "photo": "https://imagecache.365scores.com/image/upload/v57/Athletes/12123",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "باتريك شيك",
       "minute": 89,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v57/Athletes/12123",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "باتريك شيك",
       "minute": 90,
       "type": "penalty_goal",
       "photo": "https://imagecache.365scores.com/image/upload/v57/Athletes/12123",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -25931,14 +25931,14 @@
       "minute": 17,
       "type": "penalty_goal",
       "photo": "https://imagecache.365scores.com/image/upload/v75/Athletes/77966",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "نيكولاس كابالدو",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/65717",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -26033,14 +26033,14 @@
       "minute": 29,
       "type": "own_goal",
       "photo": "https://imagecache.365scores.com/image/upload/v48/Athletes/46974",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "فارس شايبي",
       "minute": 64,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v51/Athletes/115814",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -26154,7 +26154,7 @@
       "minute": 67,
       "type": "penalty_goal",
       "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/67428",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -30380,14 +30380,14 @@
       "minute": 11,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/133695",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "جاك مويلان",
       "minute": 40,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/133695",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "روبين كولويل",
@@ -30403,14 +30403,14 @@
       "minute": 60,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/101237",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "ريكو هاكيت",
       "minute": 63,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/101237",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -30518,7 +30518,7 @@
       "minute": 47,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/138235",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ],
     "away": [
@@ -30527,7 +30527,7 @@
       "minute": 31,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/72452",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -30645,7 +30645,7 @@
       "minute": 61,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v67/Athletes/68942",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -30744,7 +30744,7 @@
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/49156",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -33411,7 +33411,7 @@
       "minute": 34,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/151512",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "إيليزر ماييدا",
@@ -33425,7 +33425,7 @@
       "minute": 72,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/151512",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "ارنو نوردين",
@@ -33441,21 +33441,21 @@
       "minute": 23,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/218553",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "لودوفيتش أجورك",
       "minute": 78,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v37/Athletes/60318",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      },
      {
       "player": "جوتيير لوريس",
       "minute": 90,
       "type": "goal",
       "photo": "https://imagecache.365scores.com/image/upload/v39/Athletes/2163",
-      "state": "single_source_filgoal_only"
+      "state": "two_source_agree"
      }
     ]
    },
@@ -147895,10 +147895,10 @@
    "reason": "published with kickoff_time_unknown: the source has not announced a kickoff and the row says so on itself, so the fixture keeps its place"
   }
  ],
- "updated": "2026-12-09T03:31:17Z",
+ "updated": "2026-12-09T04:05:40Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-09T03:31:17Z",
+  "decided_at": "2026-12-09T04:05:40Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,
@@ -147992,5 +147992,6 @@
     "why": "no read inside this fixture's own window supports it; the row keeps every other field and says nothing about a commentator"
    }
   ]
- }
+ },
+ "built_from_sha": "e0d154fe0ec3e36447bf56129d0cb06aba3a6abd"
 }

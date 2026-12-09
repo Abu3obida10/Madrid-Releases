@@ -2722,7 +2722,10 @@ class SitemapBodyTest(unittest.TestCase):
         self.assertEqual(len(asked), B.ARTICLE_SITEMAP_PER_BUILD)
 
     def test_a_desk_with_no_known_list_is_never_looked_up(self):
-        items = self._items(source='btolat')
+        # the example desk is one that still has no publisher list: btolat was the example until its own news
+        # sitemap was measured and added (2026-12-09 22:46Z), and a desk that has a list would make this test
+        # assert the opposite of what it is here to check
+        items = self._items(source='almasryalyoum')
         c = {}
         B.sitemap_body(items, c, fetch_list=lambda u: self.LIST, fetch_body=lambda u, t, c: 'نص')
         self.assertEqual(c['sitemap_matched'], 0)

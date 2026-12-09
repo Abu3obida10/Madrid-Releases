@@ -293,6 +293,12 @@ FEEDS = [
     # 403, so the mirror is the only road - the same road the other publishing desks use.
     {'name': 'btolat', 'name_ar': 'بطولات',
      'url': 'https://news.google.com/rss/search?q=site:btolat.com&hl=ar&gl=EG&ceid=EG:ar',
+     # The mirror was the only address this desk had, and every mirror row is a Google link that cannot be opened
+     # or dated, so the desk published nothing build after build while its row read ok. The publisher serves a news
+     # sitemap with the article's own publish time: measured 2026-12-09 22:46Z, 100 rows, 100 carrying
+     # news:publication_date, 19 of them inside the 120-minute window and the newest one a minute old. That is a
+     # real list, so the desk reads its publisher first and keeps the mirror as the fallback it already was.
+     'list_url': 'https://www.btolat.com/sitemap/xmlnews',
      'lang': 'ar', 'publish': True, 'host': 'btolat.com', 'strip_suffix': True},
     {'name': 'alarabiya_sport', 'name_ar': 'العربية - رياضة',
      'url': 'https://news.google.com/rss/search?q=site:alarabiya.net/sport&hl=ar&gl=EG&ceid=EG:ar',

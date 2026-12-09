@@ -56,11 +56,27 @@ class EveryCorrectionCarriesAReason(unittest.TestCase):
         self.assertEqual(row['kickoff_policy'], 'restored_from_source')
         self.assertEqual(row['match_key'], '2026-12-10|17:45|ys:8468|ys:10264')
 
-    def test_a_time_no_recorded_source_gave_is_refused_instead_of_written_without_a_reason(self):
+    def test_a_new_time_comes_with_the_read_that_gave_it(self):
+        # Owner 2026-12-09 (parent 07:45): a name alone would authorise a write, so `replaced_by_newer_read` is only
+        # allowed together with a complete new source record on the same op - the time and its evidence move together.
         plan = W.plan([ROW], listing(('08', '45', 'م')))
+        self.assertEqual(len(plan['corrections']), 1)
+        c = plan['corrections'][0]
+        self.assertEqual(c['kickoff_utc'], '2026-12-10T18:45:00Z')
+        self.assertEqual(c['reason'], KP.REASON_REPLACED_BY_NEWER_READ)
+        self.assertEqual(c['entry']['value_utc'], '2026-12-10T18:45:00Z')
+        row = W.correction_patch(c)['corrections'][0]['row']
+        self.assertEqual(row['kickoff_policy'], 'replaced_by_newer_read')
+        self.assertEqual([x['value_utc'] for x in row['kickoff_sources']], ['2026-12-10T18:45:00Z'])
+
+    def test_a_new_time_without_a_complete_source_record_is_refused(self):
+        # the read that produced the clock is what makes the correction checkable; without it there is nothing to move
+        broken = listing(('08', '45', 'م'))
+        broken['2026-12-10']['read_at_utc'] = ''
+        plan = W.plan([ROW], broken)
         self.assertEqual(plan['corrections'], [])
         self.assertEqual(len(plan['refused']), 1)
-        self.assertIn('no reason name', plan['refused'][0]['why'])
+        self.assertIn('move together or neither moves', plan['refused'][0]['why'])
 
     def test_a_listing_that_agrees_records_the_read_and_moves_nothing(self):
         plan = W.plan([ROW], listing(('09', '45', 'م')))

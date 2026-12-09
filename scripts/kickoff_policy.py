@@ -54,6 +54,13 @@ SLOT_NO_TIME = 'no_time'                         # nothing to judge
 # was put back.
 SLOT_RESTORED = 'restored_from_source'
 
+# Owner 2026-12-09 (parent 07:45): the other direction - a re-read that names a time the row has never recorded. The
+# name alone would authorise a write, so it is only allowed together with a NEW source record on the same op
+# (kickoff_sources[] entry carrying url, read_at_utc and value_utc equal to the new time). The time and its evidence
+# move together or neither moves: the defect this names was a time that changed while its recorded source still said
+# the old one.
+REASON_REPLACED_BY_NEWER_READ = 'replaced_by_newer_read'
+
 # Where a published time came from. kickoff_source_time is NOT this: on a not-announced row it carries the time the
 # source claimed and we refused. The moment the settling page was read is kickoff_source_read_at.
 KIND_PINNED = 'pinned'

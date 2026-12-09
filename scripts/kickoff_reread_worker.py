@@ -192,16 +192,21 @@ def plan(rows, listings):
         # row's own kickoff_sources[] already records is `restored_from_source`, and a move to a value nothing on the
         # row records has no name yet - it is refused out loud instead of being written without one.
         backed = any(isinstance(x, dict) and x.get('value_utc') == ko for x in (r.get('kickoff_sources') or []))
-        if not backed:
+        # Owner 2026-12-09 (parent 07:45): a name is not enough to move a time. `replaced_by_newer_read` is allowed
+        # only when this op also carries a complete NEW source record - url, the moment it was read, and the value it
+        # gave, equal to the new time. The defect it names was a time that moved while the recorded source still said
+        # the old one, so the time and its evidence move together or neither moves.
+        complete = all(str(entry.get(f) or '').strip() for f in ('url', 'read_at_utc', 'value_utc'))
+        if not backed and not complete:
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
-                                   'why': ('this listing says %s and the row says %s, and %s is not the value of any '
-                                           'source recorded on the row: a correction to a new time has no reason name '
-                                           'yet, so it is refused rather than written without one'
-                                           % (ko, r.get('kickoff_utc'), ko))})
+                                   'why': ('this listing says %s and the row says %s, %s is on no source the row '
+                                           'records, and this read does not carry a complete source record (url, '
+                                           'read_at_utc, value_utc): the time and its evidence move together or '
+                                           'neither moves' % (ko, r.get('kickoff_utc'), ko))})
             continue
         out['corrections'].append({'retired_key': r.get('match_key'), 'new_key': key_of(ko, home, away),
                                    'kickoff_utc': ko, 'entry': entry, 'date': ko[:10],
-                                   'reason': kp.SLOT_RESTORED})
+                                   'reason': kp.SLOT_RESTORED if backed else kp.REASON_REPLACED_BY_NEWER_READ})
     return out
 
 

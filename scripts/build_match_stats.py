@@ -1477,73 +1477,6 @@ def main():
     for line in dropped_dups:
         print('DEDUP_DROPPED %s' % line)
 
-    # a key with the time either stated or NA: the shape the centre uses when it publishes no time at all
-KEY_PAIR = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(?:NA|\d{2}:\d{2})\|(ys:\d+)\|(ys:\d+)$')
-
-
-def rekey_to_centre_by_ids(kept, centre_rows):
-    """Move every stats row onto the centre row for the same id pair, and take the centre's kickoff with it.
-
-    Owner 2026-12-09 (parent 07:44): the join below matches on the two Arabic names, and a name comparison invents
-    defects that do not exist. غزل المحلة × الأهلي (stats) and غزل المحلة × الأهلي المصري (centre) are one fixture with
-    two spellings, so the stats row kept a 20:00Z kickoff the centre had already refused, and the app - which builds
-    its key from the centre and compares it to this file's keys - found no row for it. The ids never disagree, so the
-    pair is the join. The centre is the only writer of a time: a row whose centre publishes none takes None, and the
-    centre's key, with it.
-    """
-    by_pair = {}
-    for c in centre_rows or []:
-        m = KEY_PAIR.match(str(c.get('match_key') or ''))
-        if m:
-            by_pair.setdefault((m.group(2), m.group(3)), c)
-    out = {'moved': 0, 'kickoff_from_centre': 0, 'date_from_centre': 0, 'dropped': 0,
-           'unkeyable': 0, 'unkeyable_keys': []}
-    for old in list(kept):
-        m = KEY_PAIR.match(str(old or ''))
-        if not m:
-            continue
-        c = by_pair.get((m.group(2), m.group(3)))
-        if c is None:
-            continue
-        row = kept[old]
-        want = str(c.get('match_key') or '')
-        if not want or want == old:
-            # the centre keeps a timed key on a row it has already played while publishing no kickoff_utc (the slot
-            # table never rewrites the past). That time is history, not a withdrawal: this pass fills a date, and it
-            # takes a time only when the centre publishes one.
-            if c.get('kickoff_utc') and row.get('kickoff_utc') != c.get('kickoff_utc'):
-                row['kickoff_utc'] = c.get('kickoff_utc')
-                out['kickoff_from_centre'] += 1
-            if c.get('date') and row.get('date') != c.get('date'):
-                row['date'] = c.get('date')
-                out['date_from_centre'] += 1
-            continue
-        if want in kept:                 # two rows for one fixture: the one already on the centre key wins
-            kept.pop(old)
-            out['dropped'] += 1
-            continue
-        # Owner 2026-12-09 (parent 08:53): this row is moving onto a centre key the app cannot compute - the centre
-        # carries the fixture but publishes no kickoff, so its own match_key reads "|NA|". The row still follows the
-        # centre (a stats row never keeps a time the centre has withdrawn), and it is counted here so the rows
-        # sitting outside the app key are a number in the log every run instead of a gate that fails and freezes it.
-        if app_stats_key(c) is None:
-            out['unkeyable'] += 1
-            out['unkeyable_keys'].append(old)
-        olds = ([row['rekeyed_from']] if isinstance(row.get('rekeyed_from'), str)
-                else list(row.get('rekeyed_from') or []))
-        if old not in olds:
-            olds.append(old)
-        row['rekeyed_from'] = olds
-        row['match_key'] = want
-        row['kickoff_utc'] = c.get('kickoff_utc')
-        if c.get('date'):
-            row['date'] = c.get('date')
-        kept[want] = row
-        kept.pop(old)
-        out['moved'] += 1
-    return out
-
-
 # ---- the file's key space is the centre's ------------------------------------------------------------
     # Owner 2026-12-07 (approved matcher patch): match_stats and match_center named the same fixture two ways and
     # shared only 46 keys of 366, so a client holding a centre key found no stats. A stats row now takes the centre
@@ -1773,6 +1706,72 @@ def rekey_to_centre_by_ids(kept, centre_rows):
               % (len(dropped_no_time), ', '.join(sorted(dropped_no_time)[:5])))
     print('KEYAUDIT channels %d | matches keyed by it %d | orphans %d (stat rows kept %d) | unkeyed resolved %d'
           % (len(channels), len(kept), len(orphans), sum(o['stats_rows'] for o in orphans), len(resolved)))
+
+    # a key with the time either stated or NA: the shape the centre uses when it publishes no time at all
+KEY_PAIR = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(?:NA|\d{2}:\d{2})\|(ys:\d+)\|(ys:\d+)$')
+
+
+def rekey_to_centre_by_ids(kept, centre_rows):
+    """Move every stats row onto the centre row for the same id pair, and take the centre's kickoff with it.
+
+    Owner 2026-12-09 (parent 07:44): the join below matches on the two Arabic names, and a name comparison invents
+    defects that do not exist. غزل المحلة × الأهلي (stats) and غزل المحلة × الأهلي المصري (centre) are one fixture with
+    two spellings, so the stats row kept a 20:00Z kickoff the centre had already refused, and the app - which builds
+    its key from the centre and compares it to this file's keys - found no row for it. The ids never disagree, so the
+    pair is the join. The centre is the only writer of a time: a row whose centre publishes none takes None, and the
+    centre's key, with it.
+    """
+    by_pair = {}
+    for c in centre_rows or []:
+        m = KEY_PAIR.match(str(c.get('match_key') or ''))
+        if m:
+            by_pair.setdefault((m.group(2), m.group(3)), c)
+    out = {'moved': 0, 'kickoff_from_centre': 0, 'date_from_centre': 0, 'dropped': 0,
+           'unkeyable': 0, 'unkeyable_keys': []}
+    for old in list(kept):
+        m = KEY_PAIR.match(str(old or ''))
+        if not m:
+            continue
+        c = by_pair.get((m.group(2), m.group(3)))
+        if c is None:
+            continue
+        row = kept[old]
+        want = str(c.get('match_key') or '')
+        if not want or want == old:
+            # the centre keeps a timed key on a row it has already played while publishing no kickoff_utc (the slot
+            # table never rewrites the past). That time is history, not a withdrawal: this pass fills a date, and it
+            # takes a time only when the centre publishes one.
+            if c.get('kickoff_utc') and row.get('kickoff_utc') != c.get('kickoff_utc'):
+                row['kickoff_utc'] = c.get('kickoff_utc')
+                out['kickoff_from_centre'] += 1
+            if c.get('date') and row.get('date') != c.get('date'):
+                row['date'] = c.get('date')
+                out['date_from_centre'] += 1
+            continue
+        if want in kept:                 # two rows for one fixture: the one already on the centre key wins
+            kept.pop(old)
+            out['dropped'] += 1
+            continue
+        # Owner 2026-12-09 (parent 08:53): this row is moving onto a centre key the app cannot compute - the centre
+        # carries the fixture but publishes no kickoff, so its own match_key reads "|NA|". The row still follows the
+        # centre (a stats row never keeps a time the centre has withdrawn), and it is counted here so the rows
+        # sitting outside the app key are a number in the log every run instead of a gate that fails and freezes it.
+        if app_stats_key(c) is None:
+            out['unkeyable'] += 1
+            out['unkeyable_keys'].append(old)
+        olds = ([row['rekeyed_from']] if isinstance(row.get('rekeyed_from'), str)
+                else list(row.get('rekeyed_from') or []))
+        if old not in olds:
+            olds.append(old)
+        row['rekeyed_from'] = olds
+        row['match_key'] = want
+        row['kickoff_utc'] = c.get('kickoff_utc')
+        if c.get('date'):
+            row['date'] = c.get('date')
+        kept[want] = row
+        kept.pop(old)
+        out['moved'] += 1
+    return out
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 """A flagged row has to be readable where a run is read: health.json, not only on the row.
 
-Owner 2026-12-10 (user via parent): "لو الصفوف معلّمة والرن بيطبع والقائمة في data/scope_dropped.json، بس اللي
+"لو الصفوف معلّمة والرن بيطبع والقائمة في data/scope_dropped.json، بس اللي
 بيقرا health.json مش شايفها، يبقى السجل موجود في مكان ومخفي في المكان اللي بيتقرأ منه." And: zero is written as a
 zero, never as a missing key.
 """

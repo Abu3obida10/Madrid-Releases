@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The early channel read: one page read per fixture, days before kickoff, channel and read time only.
 
-Owner 2026-12-10 (parent, 00:12): the channel was known for 16 of 162 followed fixtures because every read we made
+the channel was known for 16 of 162 followed fixtures because every read we made
 sat inside the ten minutes before kickoff. A page carries its channel box days early, so a separate lane reads each
 fixture's own page once, well ahead, and records what the box said. Three rules come with it and all three are
 enforced here rather than trusted to the writer:
@@ -55,7 +55,7 @@ def load(path=None):
 def _provenance(row, read_at):
     """Where the value came from, and the source's own id for the channel it named.
 
-    Owner 2026-12-10 (parent 00:25): the page's channel id belongs in the chain of re-checking, not on the row as a
+    the page's channel id belongs in the chain of re-checking, not on the row as a
     field of its own - a published field needs a reader, and this one exists so the name can be re-resolved against
     the registry, which is what a provenance is for.
     """

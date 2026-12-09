@@ -5882,7 +5882,7 @@ SCOPE_FILES = ("match_center.json", "match_channels.json", "match_scorers.json")
 def scope_unresolved_block(root):
     """The rows a run kept because their competition string was never classified, named where a run is read.
 
-    Owner 2026-12-10 (user via parent): "الصف معلّم بيتشاف ويتصلح أهون بكتير من صف ضايع ساكت." A flag on the row is
+    "الصف معلّم بيتشاف ويتصلح أهون بكتير من صف ضايع ساكت." A flag on the row is
     only visible to whoever opens that row; health.json is where a run is read from, so the strings and the count are
     written here too. A zero is written as a zero - an absent key is not evidence that nothing was flagged - and a
     file nobody could read is written as null, not as zero rows.

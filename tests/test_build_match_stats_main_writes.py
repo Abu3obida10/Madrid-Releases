@@ -1,6 +1,6 @@
 """main() must write the file it exists to write.
 
-Owner 2026-12-10 (parent 00:15): a commit added a module-level constant and a new function at column 0
+a commit added a module-level constant and a new function at column 0
 inside main()'s body. That closed main() early: every line after it - the id join, the save_feed call,
 STATS_DONE - became the dead tail of the new function, so the lane kept reading sources, printed its
 read counters, and exited 0 without ever writing match_stats.json. The published file froze at the

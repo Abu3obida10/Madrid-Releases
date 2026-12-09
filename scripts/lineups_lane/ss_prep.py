@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepare the SofaScore pass: pick the candidates and emit the resolver script.
 
-Owner 2026-12-10: the name search is not evidence. Searching «الأهلي المصري» returns 266626 = National Bank of
+the name search is not evidence. Searching «الأهلي المصري» returns 266626 = National Bank of
 Egypt, whose own Arabic is «البنك الأهلي»; searching «جينت» returns the right club under «كيه أي أي جنت». So every
 search hit is now judged by `ss_name_guard.judge` (ported to JS below so it runs where the search runs), and a row
 says which of the two empty results it got instead of the single word `no-match`:
@@ -182,7 +182,7 @@ ALIAS_TABLE = os.path.join(
 def scope_of(table_path=ALIAS_TABLE):
     """The competitions this lane is allowed to work on: the owner's own list, read from the file the app reads.
 
-    Owner 2026-12-10: "الـ34 هي النطاق، مش الدوري المصري والمغربي". «كأس العالم تحت 17 سنة» is on the list and
+    "الـ34 هي النطاق، مش الدوري المصري والمغربي". «كأس العالم تحت 17 سنة» is on the list and
     gets checked; «الدوري السوداني الممتاز» is not and does not. The mapping is the table's own `maps_to`, so
     «الدوري المصري» counts as «دوري ORA» and «دوري الدرجة الثانية المصري» (maps_to null) stays out.
     """

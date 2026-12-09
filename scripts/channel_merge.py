@@ -740,7 +740,7 @@ SCOPE_DROPPED = os.path.join(ROOT, 'data', 'scope_dropped_channels.json')
 def scope_filter(rows, centre_keys=None, shown=None, fav_ids=(), path=None, hidden=None):
     """Delete the channel rows for fixtures outside his 34, with the centre's own exception and no second rule.
 
-    Owner 2026-12-10 (user via parent): the two files are read on the same screen, so a row the centre dropped and
+    the two files are read on the same screen, so a row the centre dropped and
     this file kept (or the other way round) is worse than the extra bytes. The decision is the centre's: a row the
     centre still carries is kept whatever its own competition string says, and a row the centre does not carry is
     kept only when its competition is one his list shows or the fixture is one of his three clubs.

@@ -1,6 +1,6 @@
 """Is this SofaScore team the club our Arabic name means?
 
-Owner 2026-12-10 (parent 00:27Z): "كلمة مشتركة واحدة على الأقل بين اسمنا و
+"كلمة مشتركة واحدة على الأقل بين اسمنا و
 `fieldTranslations.nameTranslation.ar` بتاع المصدر. مفيش → مش تعريف → لا شيء. وميترفضش الـ١٧ اللي ناديهم صح
 — دول يوسموا «اسم بديل» ويعتمدوا بالخريطة، مش يترفضوا. الحارس بيمنع القبول التلقائي، مش بيمنع الخريطة."
 
@@ -37,7 +37,7 @@ _DROP = {'نادي', 'نادى', 'فريق', 'fc', 'club', 'sc', 'cf', 'the'}
 
 # The division qualifier is part of the competition's identity, not decoration. «الدوري المصري» is the premier
 # league; «الدوري المصري الدرجة الثانية» is not, and a fixture of the second division taking the premier league's
-# pool would hand it another match's sheet. Owner 2026-12-10: "المؤهل جزء من هوية المسابقة مش زينة".
+# pool would hand it another match's sheet. "المؤهل جزء من هوية المسابقة مش زينة".
 _DIVISIONS = (
     ('الدرجة الثالثة', 'd3'), ('الدرجه الثالثه', 'd3'),
     ('الدرجة الثانية', 'd2'), ('الدرجه الثانيه', 'd2'),
@@ -74,7 +74,7 @@ def name_covers(ours, theirs):
     """Word sets, not text inside text. Order is not identity: «الدوري العراقي» and «الدوري الممتاز العراقي» are
     the same competition with one word moved and one default qualifier added.
 
-    Owner 2026-12-10: a guard that fires on a healthy name is worse than no guard.
+    a guard that fires on a healthy name is worse than no guard.
     """
     def words(text):
         return {w for w in normalise(text) if w != _DEFAULT_QUALIFIER}

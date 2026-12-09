@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The weekly commentator table, read as ONE source and labelled as one source.
 
-Owner 2026-12-10 (parent, 00:12): elgoal publishes a per-day table of every fixture with its channel and its
+elgoal publishes a per-day table of every fixture with its channel and its
 commentator, updated hourly, and the day's own table carries real names. It is a single aggregator, so it is
 allowed to fill a pre-match commentator only where nothing else has one, only with the source named on the row, and
 the window read still confirms or replaces it.

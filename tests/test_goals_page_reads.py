@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The goals-page writer: one read per fixture, the score gate, the block stop, and raw bytes kept.
 
-Owner 2026-12-10 (parent 01:27, 01:28). What each test is defending, in the owner's words:
+. What each test is defending, in the owner's words:
 
   * "قراية واحدة لكل ماتش للأبد" - a fixture with a read is skipped, and --reread appends a second page entry instead of
     replacing the first.

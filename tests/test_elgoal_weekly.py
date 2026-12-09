@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One aggregator's weekly table, read as one source and never as a verdict.
 
-Owner 2026-12-10 (parent, 00:12): elgoal publishes a per-day table with a channel and a commentator for each
+elgoal publishes a per-day table with a channel and a commentator for each
 fixture. It is a single source, so it may fill a pre-match value only where the row has none and only with its own
 name on the row. These tests hold what the page makes easy to get wrong: the archive of past weeks sits under the
 same table shapes, the page prints «لم يُعلن بعد» where it has no name, and its team names are not ours.

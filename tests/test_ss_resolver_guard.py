@@ -113,7 +113,7 @@ class TheGuardInsideTheResolver(unittest.TestCase):
 
 
 class TheScope(unittest.TestCase):
-    """The owner's own list is the scope. Owner 2026-12-10: «الـ34 هي النطاق، مش الدوري المصري والمغربي»."""
+    """The owner's own list is the scope. «الـ34 هي النطاق، مش الدوري المصري والمغربي»."""
 
     def test_the_list_is_read_from_the_table_the_app_reads(self):
         import ss_prep

@@ -1622,7 +1622,7 @@ def load_one_name_per_competition(path=None):
 def load_scope(table_path=None, favorites_path=None):
     """(in_scope, hidden, favourite ids): his 34 by name, the strings the table marks hidden, his three clubs.
 
-    Owner 2026-12-10 (user via parent): the 34 competitions are the ceiling. The alias table is the classifier, and
+    the 34 competitions are the ceiling. The alias table is the classifier, and
     only an explicit `render: hide` puts a string outside: a string the table has never classified is a question,
     not a verdict, and this function never turns silence into a deletion. `followed` is read as well as the entries,
     because a competition named in his own list is inside the ceiling whatever the table's index happens to cover.

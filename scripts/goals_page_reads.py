@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read each fixture's page once for its goals, keep the raw bytes, and record the read.
 
-Owner 2026-12-10 (parent 01:27, 01:28): `data/goals_page_reads.json` had a reader in the tree
+`data/goals_page_reads.json` had a reader in the tree
 (`build_match_details_feed.py:1967`) and **no writer**. So a fixture's goals block could only ever be built from the
 centre's `scorers`, with `source_urls: []`, and the record that would have witnessed it was 97 entries nobody in this
 repo produced. This is the writer.

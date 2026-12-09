@@ -1,6 +1,6 @@
 """A number copied from the live feed is not a FotMob id until a page says it is.
 
-Owner 2026-12-10 (parent 00:20): `ys_id_same_numbering` said the two sites number matches the same way. On the
+`ys_id_same_numbering` said the two sites number matches the same way. On the
 served file the 288 rows carrying it were three populations - 191 the FotMob page itself confirmed as this fixture,
 19 whose number has no page at all, 70 no run had ever checked - and one label cannot say that. The label now names
 which of the three it is, a refuted number leaves `fotmob_match_id`, and numbers behind an unproved id are kept but

@@ -1,6 +1,6 @@
 """The 34 competitions are the ceiling, and a string the table never classified is a question, not a verdict.
 
-Owner 2026-12-10 (user via parent): "الـ34 بطولة والـ30 نادي هم السقف... أي حاجة برّه الـ34 تتحذف من المخرجات",
+"الـ34 بطولة والـ30 نادي هم السقف... أي حاجة برّه الـ34 تتحذف من المخرجات",
 "ماتشات الأهلي وريال مدريد ومانشستر يونايتد تفضل تظهر في أي بطولة", and after four rows inside the ceiling were
 deleted by silence: "النص اللي مش متحلّ ميتحذفش وميتعرضش كأنه محسوم — يفضل في الملف وعليه علامة scope_unresolved".
 

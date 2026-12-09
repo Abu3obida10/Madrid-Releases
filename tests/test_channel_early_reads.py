@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The early channel read writes a channel and a read time, and nothing else.
 
-Owner 2026-12-10 (parent, 00:12): the lane reads each fixture's own page days before kickoff, so the channel is
+the lane reads each fixture's own page days before kickoff, so the channel is
 known before the ten-minute window opens. These tests hold the three limits the lane was authorised with: the
 channel only (never a commentator), no value for a page that said «غير مدرج», and no write over a row that already
 has a channel, because the window read is the verdict.

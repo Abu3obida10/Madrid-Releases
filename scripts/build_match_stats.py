@@ -828,7 +828,7 @@ YS_STATS_REASON = (
 def label_ys_ids(kept, quiet=False):
     """Say which of three different things a number copied from the live feed is, instead of one word for all three.
 
-    Owner 2026-12-10 (parent 00:20): `ys_id_same_numbering` claimed both sites number matches the same way. On the
+    `ys_id_same_numbering` claimed both sites number matches the same way. On the
     served file the 288 rows carrying it were three populations: 191 the FotMob page itself confirmed as this
     fixture, 19 whose number has no page at all, and 70 no run had ever checked. One label cannot say that, and a
     reader cannot tell a proved id from a guess.

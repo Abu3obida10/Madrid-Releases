@@ -786,7 +786,7 @@ def centre_scorer_rows(m, h, a):
 def CENTRE_SCOPE(table_path=None, favorites_path=None):
     """(shown, favourite ids) - the same ceiling the centre applies, read from the same two files.
 
-    Owner 2026-12-10 (user via parent): the 34 competitions are the ceiling and his three clubs are the exception.
+    the 34 competitions are the ceiling and his three clubs are the exception.
     An unreadable table returns (None, set()) and nothing is skipped, because a broken read is not an instruction.
     """
     shown = None
@@ -810,7 +810,7 @@ def CENTRE_SCOPE(table_path=None, favorites_path=None):
 def drop_out_of_scope_rows(doc, shown, fav_ids, hidden=(), path=None):
     """Delete the rows outside his 34 competitions from this file, his three clubs excepted.
 
-    Owner 2026-12-10 (user via parent): a goal row for a match that is not on the screen still costs the device
+    a goal row for a match that is not on the screen still costs the device
     bytes and time, and can still surface in a scorers list. Same ceiling as the centre, same exception, same
     reason word, and every deleted row is written down by key so the shrink guard can tell a deletion from a fault.
     """
@@ -878,7 +878,7 @@ def seed_from_centre(doc, nows=None, centre=None):
     nows = nows or now_utc()
     rows = doc.setdefault('rows', [])
     have = {r.get('match_key') for r in rows}
-    # Owner 2026-12-10 (user via parent): a fixture outside his 34 competitions is not seeded, so the goal lane is
+    # a fixture outside his 34 competitions is not seeded, so the goal lane is
     # never pointed at it. His three clubs are the exception and are seeded in any competition.
     shown, fav_ids = CENTRE_SCOPE()
     skipped = 0
@@ -1200,7 +1200,7 @@ def attach_repo_ids(doc, root=None, pages=None):
 def reopen_false_id_conflicts(doc, root=None, pages=None):
     """Re-examine the rows held because two ids disagreed, now that a fixture's own team id is not a candidate.
 
-    Owner 2026-12-10 (parent): a row held on that conflict is re-checked after the team-id filter - one real id left
+    a row held on that conflict is re-checked after the team-id filter - one real id left
     and the row takes it, two real ids left and it stays held. The row records why it was reopened, what was kept
     and what was dropped, and nothing is reopened for any other reason: a held list that does not add up to its own
     score is a different finding and this pass never touches it.
@@ -2344,7 +2344,7 @@ def main():
               'goal list did not add up to it' % (fill_stats['filled'], fill_stats['held']))
     annotate_score_verification(doc2)
 
-    # Owner 2026-12-10 (user via parent): the ceiling applies to this file too, and it runs before the "nothing
+    # the ceiling applies to this file too, and it runs before the "nothing
     # changed" check: a run whose only work is a deletion still has work to write.
     _shown, _fav = CENTRE_SCOPE()
     _hidden = CENTRE_HIDDEN()

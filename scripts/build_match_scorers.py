@@ -86,7 +86,7 @@ YS_MATCH_URL = re.compile(r'ysscores\.com/[a-z]{2}/match/(\d+)')
 CENTRE = os.path.join(ROOT, 'match_center.json')
 
 # The contract the file publishes about itself lives here, not in the file, so the note and the code cannot drift
-# apart. Owner 2026-12-07 (parent): a value that only exists in the data is a silent value - needs_review reached
+# apart. a value that only exists in the data is a silent value - needs_review reached
 # the served file while the note named two states and the schema stayed 2, which is the third time that evening.
 SCORERS_STATES = ('parsed', 'not_parsed', 'needs_review')
 
@@ -501,7 +501,7 @@ def merge_row(row, page_goals, fg_goals=None):
                 break
         # 2. the same goal under another spelling (Arabic here, Latin there): one unused entry at that minute
         if hit is None:
-            # Owner 2026-12-08 (parent): a named entry is not this goal. Stoppage time prints the same minute
+            # a named entry is not this goal. Stoppage time prints the same minute
             # twice (Crystal Palace 2-3 Hull, both home goals at 90), and merging the second into the first lost
             # it - the page read five goals and the row kept four. The fallback is for an entry that came from
             # another source without a name, so it only answers when the entry has none.
@@ -521,7 +521,7 @@ def merge_row(row, page_goals, fg_goals=None):
         e = scorers[hit]
         if (e.get('type') or 'normal') == 'normal' and g['type'] != 'normal':
             e['type'] = g['type']   # the page knows a penalty or an own goal; a tick goal event does not
-        # Owner 2026-12-08 (parent): two sources naming the same goal is the agreement this label exists for, and it
+        # two sources naming the same goal is the agreement this label exists for, and it
         # was only ever written when the file could not name the goal at all - so all 1108 goals in the published
         # lane read single_source_*, and not one read two_source_agree. Rule 1 above is that agreement: same side,
         # same name, a minute either way. Reaching it is what makes the state two_source_agree. Rule 2 is a
@@ -544,11 +544,11 @@ def merge_row(row, page_goals, fg_goals=None):
     scorers, _own_dropped = one_own_goal(scorers, page_goals, row.get('final_score'))
     scorers.sort(key=lambda e: (e.get('minute') is None, e.get('minute') or 0, e.get('side') or ''))
     after = {'home': goal_count(scorers, 'home'), 'away': goal_count(scorers, 'away')}
-    # 2026-12-07 (owner): a Latin name the feed printed is replaced with the map's Arabic spelling where the map has
+    # 2026-12-07: a Latin name the feed printed is replaced with the map's Arabic spelling where the map has
     # one. This runs after dedupe and the own-goal pass, so it changes what a row prints and never how many goals a
     # row has: a display fix that moved a count would be the wrong kind of fix.
     _filled = fill_names_from_map(scorers, *load_name_map())
-    # Owner 2026-12-08 (main): a name the map cannot translate stays Latin, and Latin does not belong in the Arabic
+    # a name the map cannot translate stays Latin, and Latin does not belong in the Arabic
     # field. It moves to name_latin and the Arabic field says it has nothing, so a screen shows no Latin under a
     # heading that promises Arabic.
     _moved = move_latin_names(scorers)
@@ -715,7 +715,7 @@ def needs_work(row):
     # name to fill, so without this a seeded goalless fixture would stay not_parsed for ever
     if row.get('scorers_state') != 'parsed':
         return True
-    # Owner 2026-12-08 (parent): the scheduled lane runs this with --skip-done, so a row that is parsed, fully
+    # the scheduled lane runs this with --skip-done, so a row that is parsed, fully
     # named and agrees with its score was never fetched again, and its goals kept the single_source state they were
     # seeded with for ever: 1087 of 1108 published goals sat single_source and no scheduled run could have changed
     # one of them. The merge reads the ys page and adds what the file does not have, so the goals it can confirm
@@ -770,7 +770,7 @@ def centre_scorer_rows(m, h, a):
     # A goal the centre prints twice is one goal here too, and the count check has to run on the list this file
     # would publish. Checked on the raw lengths first, a duplicated goal passed: eight entries for a 6-2 score looked
     # like eight goals, two of them were the same goal, and two real scorers were lost. Deduped, that row no longer
-    # adds up, so it is held for a person instead of published (owner's rule: nothing is guessed, and a list that
+    # adds up, so it is held for a person instead of published (nothing is guessed, and a list that
     # disagrees with its own score is needs_review).
     raw = len(out)
     out = dedupe(out)
@@ -810,7 +810,7 @@ def seed_from_centre(doc, nows=None, centre=None):
         if not isinstance(h, int) or not isinstance(a, int):
             continue
         parts = key.split('|')
-        # Owner 2026-12-07: the centre carries no ysscores match id, and this used to fall back to the first 'ys:'
+        # the centre carries no ysscores match id, and this used to fall back to the first 'ys:'
         # part of the match key - which is a TEAM id, not a match id. 340 of the 342 seeded rows therefore asked for
         # /ar/match/<team id>/x and got a 404 that read like a dead source. The row keeps null instead, and the goals
         # it can already have come from the centre's own scorer lists.
@@ -871,7 +871,7 @@ def repair_from_centre(doc, centre=None, live=None):
               'date_from_centre': 0}
     for row in doc.get('rows') or []:
         key = row.get('match_key')
-        # Owner 2026-12-08 (parent 06:40Z): the centre owns a fixture's key, its date and its kickoff. A row that
+        # the centre owns a fixture's key, its date and its kickoff. A row that
         # keeps its own copy of them drifts: this file carried 2026-12-03 for 2026-12-02|23:00|ys:10077|ys:10089
         # while the centre's key, canon and kickoff all said 2026-12-02, and the gate's date_disagrees_with_kickoff
         # check named it. Same rule build_match_stats.py applies at :1120-1123, so the two files cannot disagree.
@@ -1528,7 +1528,7 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
             stats['no_page'] += 1
             out.append(row)
             continue
-        # Owner 2026-12-07: a run that has spent its budget must stop reaching rows, not keep pacing through the
+        # a run that has spent its budget must stop reaching rows, not keep pacing through the
         # ones it will never fetch. Before this line the loop paced 12 s per remaining row after budget_stop, which
         # is why every scheduled run of refresh-match-scorers was killed by the 58-minute job timeout before it
         # could commit: 342 rows at 12 s is 68 minutes of wall clock, and nothing was ever saved.
@@ -1610,7 +1610,7 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
         if verified_id and not ok_score:
             refuse('the page lists %d-%d against our %s' % (counted[0], counted[1], fs_want))
             continue
-        # Owner 2026-12-09 02:57 Cairo (parent): the same goals under two spellings are one list. When the page on
+        # the same goals under two spellings are one list. When the page on
         # its own adds up to the score and the row on its own adds up to the score, they already agree on the count,
         # and a page goal that failed the name match can only be a goal the row already carries under another
         # spelling: the page names جاكومو where the row says جياكومو. Adding it made 1-4 of a 1-2, the gate refused a
@@ -1641,7 +1641,7 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
         fs = row.get('final_score')
         finished = isinstance(fs, list) and len(fs) == 2
         if finished and (rep['after']['home'] != fs[0] or rep['after']['away'] != fs[1]):
-            # Owner 2026-12-07: this guard read one side only - a list with FEWER goals than the score was refused, a
+            # this guard read one side only - a list with FEWER goals than the score was refused, a
             # list with MORE was published, so a surplus goal reached the screen (cleopatra-ghazl el mahalla carried
             # four home goals against a 3-0 on the served file). A sum that differs in either direction is a list that
             # does not add up, so the row is held and the list is not published: the gate's own rule is that a wrong
@@ -1683,7 +1683,7 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
         out.append(new)
     doc = dict(doc)
     doc['rows'] = out
-    # owner 2026-12-07: this line was the clock, not the content. It is now set at the write (feed_stamp.save_feed),
+    # this line was the clock, not the content. It is now set at the write (feed_stamp.save_feed),
     # which moves the marker only when a row actually changed. 21 of the 111 stamp lies in the history are this file.
     return doc, stats
 
@@ -2074,7 +2074,7 @@ def rekey_non_id_keys(doc, channels=None):
         if len(cands) == 1:
             target = cands.pop()
         if not target:
-            # Owner 2026-12-09 (parent): the two rows this cannot prove are recorded as a known limit instead of
+            # the two rows this cannot prove are recorded as a known limit instead of
             # sitting in the file looking like every other row. The source carries the fixture but no pair of ys team
             # ids for it, and guessing the pair is how a score lands on the wrong match.
             row['match_key_unresolved'] = {
@@ -2225,7 +2225,7 @@ def main():
     if corr_stats['applied']:
         print('scores corrected from data/score_corrections.json: %d row(s) (superseded values kept on the row), '
               '%d held for review because the list no longer adds up' % (corr_stats['applied'], corr_stats['held']))
-    # Owner 2026-12-08 (parent): five finished rows carried a result, no list and no reason, so they read as
+    # five finished rows carried a result, no list and no reason, so they read as
     # `missing` - a debt - when no FilGoal page exists for the fixture at all. The reason goes on the row with the
     # date it was established, and the count stops calling absence a hole.
     if a.filgoal_pages and os.path.exists(a.filgoal_pages):
@@ -2272,7 +2272,7 @@ def main():
              len(st['refused']), st.get('reasons') or 0, st.get('stop') or st.get('http_error')))
     for r in st['refused']:
         print('REFUSED', r['match_key'], 'score', r['final_score'], 'before', r['before'], 'after', r['after'])
-    # Owner 2026-12-08 (parent): a row that leaves the file must leave a mark in the file it left. These counters
+    # a row that leaves the file must leave a mark in the file it left. These counters
     # were printed to the log and never reached the document, so a deduped or refused scorer left no trace anywhere
     # a reader of match_scorers.json would look. They go in under `build`, capped, with the real totals beside them.
     doc2['build'] = {'rows': st['rows'], 'reached': st['reached'], 'added': st['added'], 'named': st['named'],
@@ -2310,7 +2310,7 @@ def main():
               'carried, so this run publishes nothing' % dup_report['chalked_off_dropped'])
         return 2
     if a.write:
-        # Owner 2026-12-08 (main): the rows already in the file are skipped by --skip-done, so a name fix has to run
+        # the rows already in the file are skipped by --skip-done, so a name fix has to run
         # on the whole document and not only on the rows this run built.
         _moved = sum(len(move_latin_names(row.get('scorers') or [])) for row in doc2.get('rows') or [])
         if _moved:

@@ -72,7 +72,7 @@ class Parser(unittest.TestCase):
 
     def test_a_missed_penalty_and_a_substitution_are_not_goals(self):
         # neither the missed penalty nor the substitution is an entry; the disallowed goal is one, and it is only
-        # in the list a caller asks for by name (owner 2026-12-08: it counted as a goal and published 2-4)
+        # in the list a caller asks for by name
         self.assertEqual(len(M.goals(PAGE)), 3)
         self.assertEqual(len(M.goals(PAGE, include_disallowed=True)), 4)
 
@@ -118,14 +118,14 @@ class Merge(unittest.TestCase):
         self.assertEqual(st['refused'], [])               # nothing was lost: one goal in, one goal out
         self.assertEqual([(e['player_name_ar'], e['side'], e['minute']) for e in out['rows'][0]['scorers']],
                          [('أ', 'home', 10)])
-        # Owner 2026-12-08 (parent): the page named the same goal the file named, so the row now says so. The old
+        # the page named the same goal the file named, so the row now says so. The old
         # assertion compared the whole dict and pinned a row that could never carry two_source_agree.
         self.assertEqual(out['rows'][0]['scorers'][0]['state'], 'two_source_agree')
         dup = [{'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'},
                {'player_name_ar': 'أ', 'side': 'home', 'minute': 10, 'type': 'normal'}]
         out, st = M.build({'rows': [row(dup, (2, 0))]}, fetch=lambda url: page)
         self.assertEqual(len(st['refused']), 1)           # 2 -> 1 is below the score, so it is held
-        # Owner 2026-12-07: held means held. A list that does not add up to the score is not published at all - the
+        # held means held. A list that does not add up to the score is not published at all - the
         # gate's own rule is that a wrong number on the card is worse than an empty row - and the note says why.
         self.assertEqual(out['rows'][0]['scorers'], [])
         self.assertEqual(out['rows'][0]['scorers_state'], 'needs_review')

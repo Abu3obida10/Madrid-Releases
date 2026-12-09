@@ -7,7 +7,7 @@ CACHE = '/tmp/cache365'
 os.makedirs(CACHE, exist_ok=True)
 SEEN_PATH = '/tmp/lineups_seen.json'
 seen = json.load(open(SEEN_PATH)) if os.path.exists(SEEN_PATH) else {}
-# Owner 2026-12-09 13:47 Cairo (parent): `first_seen_ever_utc` reached this lane's dataset on 4 of 256 sides - the
+# `first_seen_ever_utc` reached this lane's dataset on 4 of 256 sides - the
 # four the SofaScore overlay writes - while the published document carried it on 106 of 106. The overlay was the only
 # writer, so a reader could not tell a field from a gap. The ledger is here, it only grows, and every side with an
 # eleven gets the stamp. The rule itself is pure (`seen_ledger`), so it is tested without running a cycle.
@@ -118,7 +118,7 @@ def player_obj(m, base):
     }
     if base.get('athleteId') and base.get('imageVersion'):
         obj['photo'] = "https://imagecache.365scores.com/image/upload/v%s/Athletes/%s" % (base['imageVersion'], base['athleteId'])
-    # Owner 2026-12-08: the 365 athlete image is 1000x1000 and 642 KB; 704 of them is ~450 MB on a TV. The cache
+    # the 365 athlete image is 1000x1000 and 642 KB; 704 of them is ~450 MB on a TV. The cache
     # takes a transform, and the same image at 120 px is 2.7 KB (measured). The screen draws a small circle, so hand
     # it a URL it can draw instead of making it learn a host's transform syntax. photo stays the full-size original.
     if obj['photo']:
@@ -177,7 +177,7 @@ def side_obj(comp, members, gid, key, side):
         "status_label_ar": LABEL.get(status) if has else None,
         "status_source_ar": lu.get('status') if has else None,
         # null, never a placeholder: a source that answers with an empty formation line
-        # gets null, not "" - an empty string is a value the owner rule does not allow
+        # gets null, not "" - an empty string is a value the rule does not allow
         "formation": (lu.get('formation') or None) if has else None,
         "has_field_positions": lu.get('hasFieldPositions') if has else None,
         "source": "365scores" if has else None,
@@ -199,7 +199,7 @@ sys.path.append(os.path.join(os.environ.get('LINEUPS_REPO', '/tmp/repo'), 'scrip
 # this lane's own modules first: importing the repo's build_expected_lineups puts the repo scripts dir at the
 # head of sys.path, and a later import of a name both trees share (lineup_names) would then load the repo's.
 import lineup_names, listing_ttl, lineup_carry  # noqa: E402,F401
-# Owner 2026-12-09 14:35 Cairo (parent): these two come from this directory by path, because the lane runs from /tmp
+# these two come from this directory by path, because the lane runs from /tmp
 # and /tmp carries older copies of both. The file that executes is the file in the repo.
 import lane_imports  # noqa: E402
 name_script = lane_imports.lane_module('name_script')  # noqa: E402
@@ -231,7 +231,7 @@ for d in days:
     url = (BASE + "/games/allscores/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63"
            "&sports=1&startDate=" + urllib.parse.quote(ds) + "&endDate=" + urllib.parse.quote(ds) +
            "&onlyMajorGames=false&withMainOdds=false&withPollGames=false")
-    # Owner 2026-12-09 00:53 Cairo (parent): a day whose fixtures are inside two hours of kickoff is read every
+    # a day whose fixtures are inside two hours of kickoff is read every
     # cycle; any other day keeps the six hours. A six-hour listing made one fixture come out unmapped only
     # because the listing under it predated the game (2026-12-08 20:00, آيك أثينا x غلطة سراي).
     j = get(url, cache_key="allscores_" + d.isoformat(), ttl=listing_ttl.ttl_for_day(d, [f["ko"] for f in fixtures], now))
@@ -241,16 +241,16 @@ for d in days:
 
 out = []
 unmapped = []
-# Owner 2026-12-09 00:47 Cairo (parent): this lane carried its own copy of the fixture-to-game matcher, with its
+# this lane carried its own copy of the fixture-to-game matcher, with its
 # own thresholds (0.55, then 0.90 or 0.75+competition) and its own reason words ('ambiguous_match(score=..)'). It
 # refused three fixtures the published code resolves (2026-12-10 15:30, 20:00, 20:00: 'names_at_kickoff'), so this
 # lane was reporting a mapping defect the served path does not have. The published resolver in
 # scripts/build_expected_lineups.py::resolve is the only matcher now, and its own reason string is what a fixture
 # that does not resolve carries.
-# Owner 2026-12-09 00:57 Cairo: the 365 day listing drops a game once the match is over, so re-resolving a
+# 57 Cairo: the 365 day listing drops a game once the match is over, so re-resolving a
 # fixture that already resolved loses it and its XI goes with it. A fixture whose previous row carried a lineup
 # keeps the game id that produced it; nothing else is re-resolved against a listing that has moved on.
-# Owner 2026-12-09 00:59 Cairo (parent): the carry source is the PUBLISHED expected_lineups.json, never this
+# the carry source is the PUBLISHED expected_lineups.json, never this
 # lane's own previous build. An id this lane's old matcher produced is not evidence of anything the served path
 # agrees with; a row that is not in the published document goes back through resolve.
 prev_ok = {}
@@ -287,13 +287,13 @@ for f in fixtures:
     # three hours before kickoff to two hours after it the game is always fetched fresh: the
     # run-up is where sheets land, and the two hours after cover a postponement or a late change.
     band = (f['ko'] - now).total_seconds()
-    # Owner 2026-12-08 (parent): a tiered refresh instead of one cadence for everything. A fixture that started or
+    # a tiered refresh instead of one cadence for everything. A fixture that started or
     # kicks off within a day is read on every cycle (30 minutes) - that is the promise the screen makes. One to three
     # days out is read every two hours, further out every four: a sheet cannot appear a week early, and reading 612
     # games every cycle is ~1224 requests an hour at 365scores, which is how a lane gets blocked. From three hours
     # before kickoff to two hours after it stays always fresh, because that is where a confirmed sheet lands and a
     # postponement shows up. The read time written on the row is the time of the read that produced it, cached or not.
-    # Owner 2026-12-08 17:08 Cairo: the twelve hours before kickoff are where a confirmed sheet lands and where the
+    # 08 Cairo: the twelve hours before kickoff are where a confirmed sheet lands and where the
     # screen is being looked at, so that window is read on every cycle; 12-24 hours out is read every two hours, the
     # same as 24-72. Measured before the split: 133 live requests a cycle, ~266/hour, against the 300/hour target.
     if -2 * 3600 <= band <= 12 * 3600:
@@ -314,7 +314,7 @@ for f in fixtures:
         "match_key": f['key'], "kickoff_utc": f['ko'].isoformat(), "competition_ar": drawable(f['comp']),
         "home_name_ar": f['home'], "away_name_ar": f['away'], "game_365_id": gid,
         "match_score": round(bs, 3), "competition_match": round(comp_sim, 2), "state": state,
-        # Owner 2026-12-09 13:53 Cairo (parent): a failed read was stamped with the build clock (`read_at or now`),
+        # a failed read was stamped with the build clock (`read_at or now`),
         # so the one row whose page never came back carried the newest time in the file. A read time or nothing; the
         # attempt keeps its own field (read_stamp.py holds the rule and is tested on its own).
         "checked_at": _checked_at,
@@ -329,7 +329,7 @@ for f in fixtures:
         "home": h, "away": a,
     })
 
-# Owner 2026-12-08 (parent): one row, one name. The side's team name is the fixture-level name - the centre's
+# one row, one name. The side's team name is the fixture-level name - the centre's
 # corrected spelling - and never the source's own competitor name sitting in a second field on the same row.
 # Two writers on one row is how a row ends up half corrected: the fixture field says one thing, the side
 # field says the source's own spelling, and whichever the screen reads first is the one that shows.
@@ -420,7 +420,7 @@ def apply_name_map(fixtures):
 
 
 _name_map_filled = apply_name_map(ds.get('fixtures') or [])
-# Owner 2026-12-09 14:35 Cairo (parent): the line each player stands on is written once, by the published build's
+# the line each player stands on is written once, by the published build's
 # own rule, so the lane and the repo cannot disagree about a row. attach_lines sets `line` and `line_source` on
 # every starter and leaves both null where the side's own coordinates do not establish the bands; name_script then
 # takes row_index from that line and never from `y`.
@@ -434,7 +434,7 @@ for _f in (ds.get('fixtures') or []):
         for _grp in ('starters', 'bench'):
             for _p in (_f[_s].get(_grp) or []):
                 _p['photo_missing'] = not bool(_p.get('photo'))
-                # Owner 2026-12-08 (parent 00:08 Cairo): a missing photo must not render as an empty circle.
+                # a missing photo must not render as an empty circle.
                 # The fallback names what the screen draws instead: the shirt number when the source gave one,
                 # otherwise the player's own initials. One player tonight (Santiago Esquendola) has neither a
                 # photo nor a number, and the field says so rather than leaving the screen to guess.
@@ -444,7 +444,7 @@ for _f in (ds.get('fixtures') or []):
                     _p['photo_fallback'] = None
 _ok, _withheld = lineup_ids.resolve_dataset(ds, lineup_ids.centre_by_key(mc['matches']))
 print('team_id: %d sides carry the centre id, %d withheld' % (_ok, _withheld))
-# Owner 2026-12-08 (parent 17:08 Cairo): a sheet whose eleven are the same players in a different order is not a
+# a sheet whose eleven are the same players in a different order is not a
 # changed sheet - 365 reorders the rows to the on-pitch arrangement after kickoff, and the two cases were being
 # reported as one. A side whose player set is unchanged but whose order or field position moved is stamped
 # rows_reordered_at with the read that saw it, so a reader can tell "the eleven changed" from "the rows were tidied".
@@ -483,7 +483,7 @@ json.dump(ds, open('/tmp/expected_lineups.json', 'w'), ensure_ascii=False, inden
 json.dump(seen, open(SEEN_PATH, 'w'), ensure_ascii=False, indent=1)
 json.dump(ever, open(EVER_PATH, 'w'), ensure_ascii=False, indent=1)
 
-# Owner 2026-12-08 (parent): the SofaScore overlay is not optional. This build rebuilds every side from 365, so a
+# the SofaScore overlay is not optional. This build rebuilds every side from 365, so a
 # side only SofaScore has is wiped by the rebuild, and the four Egyptian fixtures lose their XI - the ones the owner
 # looks at. A step that falls over when it is forgotten is a defect, not a note, so the build applies it itself and
 # a caller cannot produce a dataset without it. The overlay is idempotent: it only fills a side that is empty.

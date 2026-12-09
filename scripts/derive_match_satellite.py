@@ -145,7 +145,7 @@ def main():
             if s.get("frequency") in (None, "", 0):
                 continue
             if s.get("status") in NOT_PRINTED:
-                # Owner 2026-12-07 (parent): the registry recorded this carrier and named why it cannot be
+                # the registry recorded this carrier and named why it cannot be
                 # printed - two candidate carriers, or one listing alone. The card shows the channel with no
                 # tuning numbers rather than a number that may point at a dead transponder. Recorded, not lost:
                 # the line stays in the registry and is listed under not_printed_lines.
@@ -348,7 +348,7 @@ def main():
                 if nm in map_unresolved:
                     # a name the map deliberately refuses to resolve wins over every fallback. The key is
                     # internal only: it keeps two unresolved names apart inside this loop and is never
-                    # published as a channel_id (owner 2026-12-07: "no-id:MBC" was a fabricated id in an id
+                    # published as a channel_id ("no-id:MBC" was a fabricated id in an id
                     # field, which any consumer keying on channel_id reads as a real channel that it cannot
                     # find). An unresolved row publishes channel_id null and keeps its name in channel.
                     cid = "unresolved:" + nm
@@ -431,7 +431,7 @@ def main():
                     else:
                         evidence = (f"channels_frequencies.json: {cid} exists and carries no publishable "
                                     "satellite line (no line at all, or only lines with no recorded source)")
-                    # Owner 2026-12-07: one wording for a row whose channel is not known, the same line everywhere,
+                    # one wording for a row whose channel is not known, the same line everywhere,
                     # naming what is unknown rather than calling the channel a fault. A terrestrial channel is a
                     # different fact - the channel is known and simply not on a satellite - so it keeps no note
                     # here rather than borrowing this line and saying something untrue.
@@ -626,10 +626,10 @@ def main():
     except (OSError, ValueError):
         unchanged = False
 
-    # Owner 2026-12-07 (parent): a rebuild may not quietly delete the layer. A drop of more than GUARD_SLACK matches
+    # a rebuild may not quietly delete the layer. A drop of more than GUARD_SLACK matches
     # against the file already on disk fails the build instead of publishing it - a second builder writing a different
     # schema to this same path once looked exactly like 73 deleted matches, and nobody reading the file could tell.
-    # Owner 2026-12-07 (parent): this guard shipped once as a NameError, because the constant it needs was added in a
+    # this guard shipped once as a NameError, because the constant it needs was added in a
     # commit the running checkout did not have - and a NameError names neither the constant nor the file, so the step
     # just died. The guard now fails closed with its own message: a missing constant refuses the write and says which
     # constant, in which file, instead of crashing the workflow with a traceback nobody can act on.

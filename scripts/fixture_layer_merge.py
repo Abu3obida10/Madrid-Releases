@@ -41,7 +41,7 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYER = os.path.join(ROOT, 'fixture_layer.json')
 KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
-# Owner 2026-12-09 (parent): a fixture whose kickoff the organiser never announced publishes no time, so its key
+# a fixture whose kickoff the organiser never announced publishes no time, so its key
 # carries NA in the time field (docs/key-space.md, the shape the gate excuses). Every pattern in this file asked for
 # HH:MM, so an NA row was invisible here: it could not be matched to the fixture it belongs to, and an existing row
 # keyed NA was invisible to a timed row that was correcting it - the two ways one fixture ends up as two rows on the
@@ -70,7 +70,7 @@ def validate(layer, feed):
             problems.append('row %d: duplicate key in the layer: %s' % (i, k))
         seen.add(k)
         if na:
-            # Owner 2026-12-09 (parent): the NA shape is the honest one for a fixture with no announced kickoff, and
+            # the NA shape is the honest one for a fixture with no announced kickoff, and
             # this refused it - which refused the WHOLE layer, so the forward walk could never append such a
             # fixture. It is accepted on the same three facts the gate reads (validate_feeds.check_key_pattern): the
             # row says the time is unknown, says it is not announced, and writes the reason. An NA key beside a
@@ -106,7 +106,7 @@ def validate(layer, feed):
             status = str(cs.get('status') or '')
             basis = str(cs.get('basis') or '').strip()
             if country:
-                # Owner 2026-12-08: 'national_team' is a third kind of country on a side, and a deliberate one. In a
+                # 'national_team' is a third kind of country on a side, and a deliberate one. In a
                 # competition declared sides=national_teams the side is the country, so the day listing writes the
                 # name it printed rather than looking one up. It is never used for a club: an unresolved club is
                 # still refused, and the competition has to declare it.
@@ -141,17 +141,17 @@ def to_row(r):
         'status_ar': 'الموعد من مصدر واحد' if single else 'الموعد مؤكد من مصدرين',
         'state_default': 'not_started', 'pairs': [], 'broadcasts': [], 'channel_state': 'not_yet',
         'channel_kind': None,
-        # Owner 2026-12-08: the canon states the kickoff the row publishes. Stripping the Z made appended rows
+        # the canon states the kickoff the row publishes. Stripping the Z made appended rows
         # disagree with their own kickoff_utc and the canon-time guard refuses that; the Z stays. A row that
         # publishes no time has no canon to state, so it carries none rather than a time the row does not publish.
         'canon': ('%s|ys:%s|ys:%s' % (ko, r['home_team_id'], r['away_team_id'])) if ko else None,
-        # Owner 2026-12-09: the correction branch may move a kickoff only by bringing the reading that states it,
+        # the correction branch may move a kickoff only by bringing the reading that states it,
         # so the reading has to survive to_row() or the gate refuses every move it is supposed to allow.
         'kickoff_sources': [x for x in (r.get('kickoff_sources') or []) if isinstance(x, dict)] or None,
         'kickoff_state': r.get('kickoff_state'), 'country_source': r.get('country_source'),
         # the statement that there is no time to publish travels with the key that says so (the gate reads these
         # three fields, validate_feeds.check_key_pattern)
-        # Owner 2026-12-09 (parent 12:42): the label says where the time came from, and it has to survive the merge
+        # the label says where the time came from, and it has to survive the merge
         # or the reader cannot tell a clock it read from a clock it never had.
         'kickoff_source_kind': r.get('kickoff_source_kind'),
         'kickoff_time_unknown': r.get('kickoff_time_unknown'),
@@ -208,7 +208,7 @@ def merge(feed, layer):
             out['skipped'] += 1
             continue
         if k in moved_away:
-            # owner 2026-12-07: a key a row has been moved away from is not a new fixture. Without this a
+            # a key a row has been moved away from is not a new fixture. Without this a
             # resurfaced seed re-opens the duplicate the re-key path closed, which is the whole bug.
             out['retired'] += 1
             continue
@@ -218,7 +218,7 @@ def merge(feed, layer):
             # the same fixture under a different time: a correction, not a second fixture
             retired = old.get('match_key')
             was = old.get('kickoff_utc')
-            # Owner 2026-12-09 (parent 08:09): canon and kickoff_utc are one source of truth for one fact. A row
+            # canon and kickoff_utc are one source of truth for one fact. A row
             # publishing 18:00Z in canon and nothing in kickoff_utc says two things at once, and the app reads
             # kickoff_utc - so it shows midnight while the file also claims 18:00. Such a row is not re-keyed at all.
             canon_time = str(old.get('canon') or '').split('|')[0]
@@ -230,12 +230,12 @@ def merge(feed, layer):
                 continue
             new = to_row(r)
             want = new.get('kickoff_utc')
-            # Owner 2026-12-09 (parent): a published time that none of the row's own kickoff_sources[] states is a
+            # a published time that none of the row's own kickoff_sources[] states is a
             # time with no evidence - and this branch was the writer that moved the time and left the sources behind,
             # so the row said two things at once. The layer may move the time only by bringing the reading with it:
             # url, read_at_utc and value_utc, in the same operation. The time and its evidence move together or
             # neither moves; a move with no reading is refused and the row keeps the time it published.
-            # Owner 2026-12-09 (parent 08:09): a move to no time at all is still a move. The gate refused a
+            # a move to no time at all is still a move. The gate refused a
             # different time and let the time be removed, which is how a published 18:00 became null with the canon
             # still saying 18:00. Removing a published time needs its own reading, and the layer does not carry one.
             if was and not want:

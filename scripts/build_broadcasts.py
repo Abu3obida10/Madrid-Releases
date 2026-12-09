@@ -210,7 +210,7 @@ def main():
     stats = {'rows': len(rows), 'with_broadcasts': 0, 'entries': 0, 'platform_from_alias': 0,
              'platform_null': 0, 'dupes_dropped': 0, 'multi_platform_rows': 0, 'singles_filled': 0,
              'merged_spellings': 0}
-    # owner 2026-12-07: a platform the alias table cannot name is carried over from the published row for
+    # a platform the alias table cannot name is carried over from the published row for
     # the same channel instead of being written as null - the card prints this field.
     _prev_plat = {}
     try:
@@ -261,7 +261,7 @@ def main():
                     stats['platform_carried'] = stats.get('platform_carried', 0) + 1
             if not plat:
                 stats['platform_null'] += 1
-            # owner 2026-12-07: the card reads these four fields, so the entry is built with all of them and
+            # the card reads these four fields, so the entry is built with all of them and
             # platform is carried over from the pair as it is, never re-derived to null.
             out.append({'platform': plat, 'channel': ch, 'commentator_ar': com,
                         'channel_kind': p.get('channel_kind'),
@@ -280,7 +280,7 @@ def main():
             stats['entries'] += len(out)
             if len({norm(b['platform']) for b in out if b['platform']}) > 1:
                 stats['multi_platform_rows'] += 1
-    # Owner 2026-12-07: every pair that can say where its commentator name came from says it, and a pair that
+    # every pair that can say where its commentator name came from says it, and a pair that
     # cannot says nothing. Runs before the write so the field reaches match_channels.json with the pairs.
     stats['commentator_source_filled'] = fill_commentator_sources(rows)
     # the size of the gap stays visible: a pair that carries a name and no source is honest, not finished
@@ -288,7 +288,7 @@ def main():
         1 for r in rows for p in r.get('pairs') or []
         if isinstance(p, dict) and (p.get('commentator') or '').strip()
         and not (p.get('commentator_source') or '').strip())
-    # 2026-12-07 (owner): nothing carrying a source name sits in a file the worker serves. The card is not
+    # 2026-12-07: nothing carrying a source name sits in a file the worker serves. The card is not
     # the only reader, so the two note fields leave match_channels.json for a sidecar under pipeline/ (not
     # served) instead of relying on the card not to print them.
     notes = {}
@@ -299,7 +299,7 @@ def main():
         notes = {}
     moved = 0
 
-    # Owner 2026-12-07 (parent): the note is what the card shows, and it was being moved off the row into a
+    # the note is what the card shows, and it was being moved off the row into a
     # sidecar the worker never serves - a sentence written for the screen that reached nothing. The three
     # served sentences carry no source name, so they stay on the row; every other note is still moved, which
     # is what the rule below is actually protecting.
@@ -344,7 +344,7 @@ def main():
         except Exception:  # noqa: BLE001
             _prev = None
             _prev_null = None
-        # Owner 2026-12-07 19:35: the alias table is not the only place the file already knows a platform.
+        # 35: the alias table is not the only place the file already knows a platform.
         # channel_merge.py has carried a platform from the published row for the same channel since this morning,
         # matched on match_key+name first and name alone second; this build only ever asked the aliases, so a
         # channel the published file already places could come out null here and push the guard below over its

@@ -67,7 +67,7 @@ LINK = [
     ('دوري المؤتمر الأوروبي', '7685', 'دوري المؤتمر الأوروبي', 'verified: 36 rows, one league-phase table'),
     ('دوري أبطال أفريقيا', '624', 'دوري أبطال أفريقيا', 'verified: 4 groups x 4'),
     ('دوري أبطال إفريقيا', '624', 'دوري أبطال أفريقيا', 'same competition, the other spelling the feed uses'),
-    # Owner 2026-12-08: the canonical spelling was the one spelling not linked, so it was published unreachable
+    # the canonical spelling was the one spelling not linked, so it was published unreachable
     # with no rows while three alternates of the same competition each carried 16. A screen keyed on the canonical
     # name - the name the feed's own canonical map uses - opened the standings screen to nothing.
     ('كأس الكونفدرالية الإفريقية', '627', 'الكونفدرالية الافريقية', 'the canonical spelling; 4 groups x 4, the same table the alternates carry'),
@@ -99,7 +99,7 @@ LINK = [
     ('الدوري البرازيلي', '113', 'الدوري البرازيلي الدرجة الأولى', 'verified 2026-12-06 via search'),
     ('دوري الدرجة الأولى الإنجليزي', '1', 'تشامبيونشيب', 'verified: 24 rows'),
     ('تشامبيونز شيب', '1', 'تشامبيونشيب', 'same competition, the spelling his favourites list uses'),
-    # Owner 2026-12-07: 12 live matches carry this spelling and the screen looked it up and found nothing, while
+    # 12 live matches carry this spelling and the screen looked it up and found nothing, while
     # the same competition was served under two other spellings. data/competition_alias_table.json rule 5 says
     # تشامبيون شيب owns both centre strings, so this is the same competition under a third name, not a new one.
     ('الدوري الإنجليزي | الدرجة الأولى', '1', 'تشامبيونشيب',
@@ -114,9 +114,9 @@ LINK = [
     ('كأس السوبر الإسباني', '15', 'كأس السوبر الإسباني', 'knockout'),
     ('كأس خادم الحرمين الشريفين', '5501', 'كأس الملك', 'knockout; 365 names it كأس الملك'),
     ('كأس السوبر السعودي', '6164', 'كأس السوبر السعودي', 'knockout'),
-    # Owner 2026-12-08 (the competition-id table): four spellings on his list are competitions this build already
+    # The competition-id table (2026-12-08): four spellings on the list are competitions this build already
     # publishes under another name, and four are competitions with no entry yet but a verified 365 id. The three the
-    # owner left alone - the Iraqi First Division (a different 20-club competition, not id 6822), the Intercontinental
+    # left alone - the Iraqi First Division (a different 20-club competition, not id 6822), the Intercontinental
     # Cup and the UAE Super Cup (no competition by those names on 365) - keep no id and stay name-only.
     ('الدوري المغربي', '557', 'الدوري المغربي',
      'alias: same competition as البطولة المغربية الاحترافية إنوي (owner 2026-12-08); 365 names id 557 الدوري المغربي'),
@@ -138,7 +138,7 @@ LINK = [
      'verified 2026-12-08: 365 answers id 119 as الدوري الدنماركي الممتاز, 12 rows'),
 ]
 
-# Owner 2026-12-07: every id below was verified one at a time against 365scores' own competition record and standings
+# every id below was verified one at a time against 365scores' own competition record and standings
 # response - the name it answers with has to be the competition the feed names, and the country has to be the one it
 # belongs to. A competition 365 has but serves no table for is linked anyway, so it publishes as no_table with a reason
 # instead of looking like a miss. This file is the only place a new id comes from; nothing here is a guess by name.
@@ -275,7 +275,7 @@ CREST_365 = 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_lim
 ATHLETE_365 = 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Athletes/%s'
 # A placeholder is not a photo. ysscores answers https://imgs.ysscores.com/player/48/no_player.png for a player it has
 # no picture of, and a screen drawing that shows a grey figure where the app would otherwise draw the player's initials.
-# Owner 2026-12-08 (main): a fake image is worse than no image, so a placeholder becomes null here.
+# a fake image is worse than no image, so a placeholder becomes null here.
 PHOTO_PLACEHOLDERS = ('no_player', 'placeholder')
 
 
@@ -325,7 +325,7 @@ def _deduction(r):
         return {'points_deduction': gap, 'points_deduction_flag': True,
                 'points_deduction_source': ('365scores hasPointsDeduction on this row; the points column is '
                                             '%d below 3W+D' % gap)}
-    # Owner 2026-12-09 (parent): a shortfall the source does not flag is not a deduction this build gets to name.
+    # a shortfall the source does not flag is not a deduction this build gets to name.
     # «الوداد 5W 2D 1L = 14» was published as points_deduction 3 with points_deduction_flag false, which reads as a
     # settled deduction and is not one: the points stay exactly as the source gave them, and the row says the number
     # is unexplained by its own W/D/L. No points are recomputed and no deduction is invented.
@@ -538,7 +538,7 @@ def compare_published(name, tables, published_by_name, published_by_league, lmap
     elif shown in published_by_name:
         cand = published_by_name[shown]
     if not cand:
-        # Owner 2026-12-09 (parent): the league_id is a link to match_table.json, not a condition of truth. The rows
+        # the league_id is a link to match_table.json, not a condition of truth. The rows
         # in `tables` are the response to this competition's own GET (one GET per competition id, checked against the
         # expected name above), so a competition the link layer could not join still has a table that was read from
         # the source. Withholding it published an empty tab over a correct table. The table is published here, the
@@ -552,7 +552,7 @@ def compare_published(name, tables, published_by_name, published_by_league, lmap
                     'note': 'the rows are this competition id\'s own source response; there is no match_table.json '
                             'entry to compare against, so nothing is compared'}
         if mine:
-            # The owner's rule names a competition with status league. A cup or a qualifier answers with one table
+            # A competition is named only when its status is league. A cup or a qualifier answers with one table
             # per group and has no single table of its own, so it keeps the old note instead of publishing the
             # first group as if it were the competition.
             return {'league_id': lid, 'published': False,
@@ -631,7 +631,7 @@ def build_standings(only):
     for name, cid, expect, why in LINK:
         if only and name not in only:
             continue
-        # Owner 2026-12-08 (parent): the key stays the name the source writes, because it is what the other lanes
+        # the key stays the name the source writes, because it is what the other lanes
         # match on; the display layer rides beside it. The feed glues a stage onto the competition name with a pipe
         # that the launcher cannot split, and a competition whose key is that glued string needs one readable name
         # wherever a screen reads it. A display field beside the key, never a renamed key.
@@ -706,7 +706,7 @@ STATS_Q = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
 # carrier file it reads (league_scorers_ar.json, another lane) does not carry their id. Measured 2026-12-07 one id at
 # a time: the competition record answers hasStats true and /web/stats/?competitions=<id> answers table id 1 (الأهداف)
 # and table id 3 (صناعة) with rows. A direct read here is a pipe to a list that exists, not a new source.
-# Owner 2026-12-07: the carrier files stop at 15 rows on these competitions while 365 answers 20, so the screen
+# the carrier files stop at 15 rows on these competitions while 365 answers 20, so the screen
 # showed 15 of a 20-row list. They are read from 365 itself, the same path the seven below already use, and
 # DIRECT_365_FORCE is what makes a competition that already has rows be re-read instead of skipped.
 DIRECT_365 = {
@@ -803,7 +803,7 @@ def direct_rows(tables, names, comps, stat_type_id):
                 continue
             if not ent.get('name'):
                 continue
-            # Owner 2026-12-08 (main): 650 of 1427 rows published with photo null while the source was sending the
+            # 650 of 1427 rows published with photo null while the source was sending the
             # athlete's id and its imageVersion on every row of every table. The URL is the pattern this build already
             # uses for a crest and for the league scorer files, so it is built from the id the source gave, and stays
             # null when the source says there is no image.
@@ -842,7 +842,7 @@ def alias_groups():
                 groups.append((cs, [cs, mt]))
     except (IOError, OSError, ValueError):
         pass
-    # Owner 2026-12-08 (main): every spelling the canonical map carries generates its key, even when it is not the
+    # every spelling the canonical map carries generates its key, even when it is not the
     # spelling that survives. The map is the one record that lists all of them; the two files above are rewritten by
     # other lanes, and on 2026-12-08 a rewrite dropped one spelling of c365:1 from both of them, so its key stopped
     # being built and the guard read 268 values as lost. A spelling whose competition has no rows still gets no key.
@@ -1011,7 +1011,7 @@ def apply_name_map(rec, nmap):
             r['player_en'] = latin
         r['player_ar'] = None
         r['name_ar_missing'] = True
-        # Owner 2026-12-08 (parent): a row with no Arabic name and nothing saying why is a blank on the screen with no
+        # a row with no Arabic name and nothing saying why is a blank on the screen with no
         # explanation. The reason is measured, not assumed: 365's own athlete record answers these players in Latin
         # even at langId=27 (athletes 113130 Balša Sekulic, 128945 Moses Dyer, 74476 Mariano Peralta Bauer read on
         # 2026-12-08), while the same endpoint answers 65760 as إيرلينج هالاند and 12123 as باتريك شيك - so the
@@ -1349,7 +1349,7 @@ def _norm_key(s):
 # so his spelling is carried here as an alias of the linked key rather than becoming a third key of its own.
 HIS_SPELLING = {'تشامبيون شيب': 'تشامبيونز شيب'}
 
-# Owner 2026-12-08 (parent 13:56Z): «دوري روشن السعودي» stays. The feed and the centre both print «الدوري
+# «دوري روشن السعودي» stays. The feed and the centre both print «الدوري
 # السعودي», but neither is wrong there and «روشن» is the competition's official sponsor, part of its adopted name -
 # so the agreement rule would cost information, not fix a defect. A name listed here keeps his spelling whatever
 # the sources agree on, and the reason travels with the row.
@@ -1489,7 +1489,7 @@ def annotate(docs, fill_missing=False, prefer=None):
         for key, rec in comps.items():
             cid = cid_of.get(key) or map_cid(key)
             hn = his_name_for(key)
-            # Owner 2026-12-08 (parent 13:42Z): the order is a name the feed and the centre both print, then his
+            # the order is a name the feed and the centre both print, then his
             # list's own spelling, then the correction table - and the table applies to whichever of the two won,
             # not only to the names it lists. A his-list entry that reaches none of the three stops the build.
             _agreed = _agreed_name(cid, comps.keys(), centre_names, cid_of) if hn else None
@@ -1558,7 +1558,7 @@ def annotate(docs, fill_missing=False, prefer=None):
                         rec['display_ar'] = shown or None
             if (doc.get('block') == 'competition_standings' and in_group and key != survivor
                     and rec.get('status') == 'league'):
-                # Owner 2026-12-08 (main): c365:1 was published three times in the standings file - three keys, each
+                # c365:1 was published three times in the standings file - three keys, each
                 # with the same 24-row table. One published entry per competition is the rule the scorers file already
                 # follows; here the table is folded into the surviving key and the counts are recorded so the guard
                 # can tell this fold from a build that lost rows.
@@ -1595,13 +1595,13 @@ def annotate(docs, fill_missing=False, prefer=None):
                 same = all(json.dumps(r, sort_keys=True, ensure_ascii=False) in keep[lst]
                            for lst in mine for r in mine[lst])
                 if same and any(mine[lst] for lst in mine):
-                    # Owner 2026-12-08 (main): c365:627 was drawn four times on the scorers screen - four keys, each
+                    # c365:627 was drawn four times on the scorers screen - four keys, each
                     # carrying the same 20 scorer and 20 assist rows. Folding is only done where every row is the
                     # published entry's own row, so nothing that exists nowhere else is dropped, and the counts are
                     # recorded here so the thinning guard can tell this fold from a build that lost rows.
                     rec['folded'] = {'scorers': len(mine['scorers']), 'assists': len(mine['assists']),
                                      'identical_to': survivor}
-                    # Owner 2026-12-08 (parent): nine keys lost their rows to this fold and kept status ok, so the
+                    # nine keys lost their rows to this fold and kept status ok, so the
                     # gate read them as nine complete records that went empty. A spelling whose rows are published
                     # under another key is an alias, not a competition with an empty list - it says so, and the
                     # reader is pointed at the key that holds the rows.
@@ -1617,7 +1617,7 @@ def annotate(docs, fill_missing=False, prefer=None):
                                    'a second time'
                                    % (cid, survivor, rec['folded']['scorers'], rec['folded']['assists']))
                 elif any(mine[lst] for lst in mine):
-                    # Owner 2026-12-08 (main): c365:588 is one competition under two spellings carrying two different
+                    # c365:588 is one competition under two spellings carrying two different
                     # lists - 20 rows from 365 with a team, 15 from ys with none. Keeping both draws the competition
                     # twice; folding them as identical would be a lie. So a row missing from the published entry is
                     # merged into it only when its team is known, and every row that is not merged is moved to
@@ -1643,7 +1643,7 @@ def annotate(docs, fill_missing=False, prefer=None):
                             keep.append(r)
                             have[lst].add(nm)
                             counts['added'] += 1
-                        # Owner 2026-12-08 (parent): تصفيات كأس أمم أفريقيا published 1, 2x9, 11x10 and then 2x7,
+                        # تصفيات كأس أمم أفريقيا published 1, 2x9, 11x10 and then 2x7,
                         # 13x3 - the published entry's ranks followed by the merged rows' own ranks. Rank is a
                         # property of the list, so the merged list is ranked again as one list.
                         src[lst] = rank_rows(keep)
@@ -1781,7 +1781,7 @@ def followed_alias_entries(comps, label='dedup'):
             made += 1
             continue
         src = comps[holder]
-        # Owner 2026-12-09 (parent): the screen matches on the name (CompetitionKey.of(nameAr, hisListName)) and has
+        # the screen matches on the name (CompetitionKey.of(nameAr, hisListName)) and has
         # no alias_of support, so a key that only points reads as "no table available". The key therefore carries the
         # rows as well as the pointer. This is permanent until the screen learns to follow alias_of, not a stopgap -
         # the copy is recorded (alias_of + rows_copied_from) so a later reader can see exactly what is a copy.
@@ -1873,7 +1873,7 @@ def carry_followed(doc, payload_keys, label):
           % (label, created + filled, created, filled))
     return created, filled
 
-# Owner 2026-12-07 (parent): the four levels are the same competition as the parent key, which now carries the
+# the four levels are the same competition as the parent key, which now carries the
 # list, so they are folded into it rather than served as four keys with nothing behind them - on a scorers screen
 # four empty keys read as four competitions we failed to fill. The fold is recorded on the parent, never silent,
 # and this build never recreates a key it folded.
@@ -2075,7 +2075,7 @@ def identical_fold_leaves(doc, on_disk):
     return saved
 
 
-# Owner 2026-12-09 (parent): a full sentence that stands on its own on a screen, not a label. `unreachable` makes no
+# a full sentence that stands on its own on a screen, not a label. `unreachable` makes no
 # promise: 17 competitions sit there and nothing in this build can confirm their id, so the sentence is final rather
 # than "not yet".
 EMPTY_STATE_AR = {

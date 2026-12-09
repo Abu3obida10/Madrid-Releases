@@ -135,7 +135,7 @@ def competition_index(path=None):
 
 # A stage is a part of one competition: its group phase, its round of sixteen, its final. A QUALIFIER is a
 # different competition - «دوري أبطال أفريقيا - التصفيات» is not the group stage - so the qualifier words are
-# deliberately absent from this list and the label keeps them (owner 2026-12-09).
+# deliberately absent from this list and the label keeps them.
 STAGE_SUFFIX = re.compile(r'\s*[-–—]\s*(المجموعات|مجموعات|الدور|دور|ربع|نصف|النهائي|نهائي|الملحق).*$')
 
 
@@ -216,7 +216,7 @@ def competitions_agree(ours, theirs, index):
     if (a and not b) or (b and not a):
         # One label is in the registry and the other is not. That is missing coverage, not a disagreement: on
         # 2026-12-05 all 24 refusals were this shape and none was two known competitions, and refusing them cost 18
-        # fixtures that were on the owner's screen. The row is resolved and marked unverified so the gap is visible
+        # fixtures that were on the screen. The row is resolved and marked unverified so the gap is visible
         # instead of the match disappearing.
         return True, (ea or eb), 'unverified'
     if norm(ours) in bucket_labels() or norm(theirs) in bucket_labels():
@@ -229,12 +229,12 @@ def competitions_agree(ours, theirs, index):
     return True, (ea or eb or 'neither label names a competition'), 'unverified'
 
 
-# Owner 2026-12-09 02:20 Cairo (parent): a gate nobody calls is not safe, it is unseen. The gates below only run
+# a gate nobody calls is not safe, it is unseen. The gates below only run
 # when the caller supplies the registry, and three lanes do: `resolve_365_fixtures.py` (which also prints this to the
 # run log), `channel_listing_layer.py` and `build_expected_lineups.py`, each publishing `gate_stats()` in its own
 # output document. So a zero says no row reached the gate in that run, and a non-zero `differs` says a row was
 # resolved with the registry putting its two labels in two competitions - a fact about that row, not a refusal, and
-# somebody has to read it (owner 2026-12-09: the counter is the guard).
+# somebody has to read it.
 GATE_STATS = {'evaluated': 0, 'differs': 0, 'unverified': 0, 'no_label': 0,
               'one_side_evaluated': 0, 'one_side_differs': 0, 'one_side_unverified': 0}
 
@@ -361,7 +361,7 @@ def candidates(row, games, window_min=None):
 
 
 # The words a club adds to its own name without becoming a different club: «كوفنتري» and «كوفنتري سيتي» are one
-# club, «الأهلي» and «الأهلي بنغازي» are two. A written list, never inferred at run time (owner 2026-12-09), and
+# club, «الأهلي» and «الأهلي بنغازي» are two. A written list, never inferred at run time, and
 # every use is recorded as `name_token_subset` on the row so the widening can be counted.
 CLUB_PARTICLES = ('سيتي', 'يونايتد', 'كلوب', 'تاون', 'روفرز', 'واندررز', 'اتليتيك', 'اثليتيك', 'سبورتنغ',
                   'سبورتينغ', 'ستارز', 'اف', 'سي', 'اس', 'fc', 'sc', 'afc', 'club', 'united', 'city', 'town',
@@ -554,7 +554,7 @@ def pick(row, games, index=None):
         if not ours:
             # A row with no label is not an evaluation and not a disagreement: nothing was compared, and dropping it
             # would lose a fixture the row never carried a competition for. It is counted on its own so "no label"
-            # can never be read as "agreed" (owner 2026-12-09).
+            # can never be read as "agreed".
             GATE_STATS['no_label'] += 1
             decision['competition_unverified'] = 'the row carries no competition label'
             return game, decision

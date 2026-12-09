@@ -49,13 +49,13 @@ ROOT = os.environ.get('REPO_ROOT') or os.path.dirname(HERE)
 CACHE = os.environ.get('STATS_CACHE') or os.path.join(ROOT, '.stats_cache')
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 N_PER_RUN = int(os.environ.get('N_STATS', '18'))
-# Owner 2026-12-09 (parent 01:40): a finished fixture with an id and no numbers is a backlog, not a live refresh.
+# a finished fixture with an id and no numbers is a backlog, not a live refresh.
 # It shared the 18 reads a cycle that live rows and corrections also spend from, so 53 finished rows with an id sat
 # on `not_read` inside the window and moved at best three at a time - a state that says "waiting" on a row nothing
 # was moving. Finished backlog gets its own budget: 60 reads a run, 78 in total, about six minutes at the 4s gap
 # inside the lane's 20-minute timeout, so the queue clears in one run instead of three.
 FINISHED_BACKLOG_PER_RUN = int(os.environ.get('N_STATS_FINISHED', '60'))
-# Owner 2026-12-09 (parent 04:50): a page this lane already read and got nothing from - no stats block, or a
+# a page this lane already read and got nothing from - no stats block, or a
 # fetch that failed - answers the same way on the next run, and the queue is oldest-kickoff-first, so those
 # rows held the head of the 60-read budget and the fixtures that had just finished waited behind them (44
 # candidates for 60 reads today, 79 when the 35 still to play finish). A row is retried when its own
@@ -63,7 +63,7 @@ FINISHED_BACKLOG_PER_RUN = int(os.environ.get('N_STATS_FINISHED', '60'))
 NO_STATS_RETRY_HOURS = int(os.environ.get('N_STATS_NO_STATS_RETRY_HOURS', '6'))
 NO_STATS_RETRIES_PER_RUN = int(os.environ.get('N_STATS_NO_STATS_RETRIES', '6'))
 WINDOW_PAST_DAYS = 3
-# Owner 2026-12-08 (parent): this cache existed and never worked. STATS_CACHE pointed at the runner's temp
+# this cache existed and never worked. STATS_CACHE pointed at the runner's temp
 # directory, which is thrown away with the runner, so every run started cold and paid for all 18 pages. The
 # workflow now points it inside the workspace and restores it with actions/cache, the way the club profile
 # does, and the run prints what the cache actually saved.
@@ -72,7 +72,7 @@ FETCH_STATS = {'hit': 0, 'fetch': 0}
 SPACING = float(os.environ.get('STATS_SPACING', '4'))
 NOW_DT = datetime.datetime.now(datetime.timezone.utc)
 
-# Owner 2026-12-08 (parent): a match's phase is not the source's word alone. The served file had a row
+# a match's phase is not the source's word alone. The served file had a row
 # 44 hours past kickoff published live because the source left status empty, and a fixture a month in the
 # future published finished. The clock settles what the source cannot: a kickoff in the future is never
 # finished, and a kickoff more than three hours past is never live. Inside that window the source's word
@@ -936,7 +936,7 @@ def main():
         pass
     except Exception as e:
         print('WARN fotmob_match_ids.json unreadable (%s): resolver ids not applied' % e)
-    # 2026-12-08 (owner 01:47 EET): six finished fixtures from 2026-12-01/02 were never read by any
+    # 2026-12-08: six finished fixtures from 2026-12-01/02 were never read by any
     # source - their kickoff left this file's three-day window before anything read them, and their
     # FotMob ids 404 - so the details screen would draw an empty stats tab on a match that finished.
     # This is not a wider window: the list is explicit, every entry carries why it is there, and an
@@ -984,7 +984,7 @@ def main():
         if h and a:
             hits = [ck for ck, cm in channels.items()
                     if h in json.dumps(cm, ensure_ascii=False) and a in json.dumps(cm, ensure_ascii=False)]
-            # Owner 2026-12-08 (parent 15:00): a name-only hit is not a fixture. The 2026-12-02 Manchester
+            # a name-only hit is not a fixture. The 2026-12-02 Manchester
             # United x Newcastle row was rekeyed onto 2027-01-07|20:00 by these two names alone, and carried a
             # verified possession block onto a fixture a month away. Two teams meet more than once, so a hit
             # only counts when it falls on the row's own date; a row with no other twin stays where it is.
@@ -1038,7 +1038,7 @@ def main():
     horizon_past = NOW_DT - datetime.timedelta(days=WINDOW_PAST_DAYS)
     horizon_future = NOW_DT + datetime.timedelta(hours=6)
     wanted = []
-    # Owner 2026-12-08 (parent 15:20): a fixture that has left match_live.json is still a row in this file, and
+    # a fixture that has left match_live.json is still a row in this file, and
     # the stats_backfill list could not reach it: the loop below is the only place a read happens, and it walked
     # live rows only. 14 of the 43 finished fixtures carrying a verified FotMob match id are in exactly that
     # state - the list bought nothing for them. A carried row is offered to the loop only when it has no stats
@@ -1100,7 +1100,7 @@ def main():
                 mid = new_id
             else:
                 conflicts.append((key, str(mid), new_id))
-        # Owner 2026-12-08 (parent 14:59): 43 finished fixtures had a verified FotMob match id in
+        # 43 finished fixtures had a verified FotMob match id in
         # data/fotmob_match_ids.json and this file never looked at it - `mid` came from the channel row's
         # ys_match_id and from the previous row only - so they sat on `no_fotmob_id` with the page one lookup
         # away. The resolver's id is used only when the row has none, only when its status is `verified`, and
@@ -1113,9 +1113,9 @@ def main():
                     and _res_ko and _res_ko == str(ko or '')[:16]):
                 mid = str(_res['fotmob_id'])
                 from_resolver = True
-        # Owner 2026-12-09 (parent 07:56): whatever produced the number, a team id is not a match id. This runs on
+        # whatever produced the number, a team id is not a match id. This runs on
         # the finished value so the guard covers the live row, the previous row, a fix and a resolver id alike.
-        # Owner 2026-12-09 (parent 08:53): the guard compared the number with the teams of the live row, and a
+        # the guard compared the number with the teams of the live row, and a
         # carried row has no live row at all - its team ids exist only in the key it is being built under - so an
         # inherited team id walked past the guard untouched. The key being built is passed in, which is also the
         # right key for a row rekeyed in this run.
@@ -1139,7 +1139,7 @@ def main():
             entry['rekeyed_from'] = old.get('rekeyed_from') or [key_raw]
         if old.get('stats'):
             entry['stats'] = old['stats']
-            # Owner 2026-12-09 (parent 04:40): a carried row kept whatever state string it arrived
+            # a carried row kept whatever state string it arrived
             # with, so nine fixtures that carry YSscores numbers were served as state "not_read" -
             # the file said it had never read a match it has numbers for. Nothing would ever correct
             # it: the read queue is built from rows with no stats (needs = not old.get('stats')), so
@@ -1153,11 +1153,11 @@ def main():
                     # a row that carries numbers is not "not started"
                     _derived = 'finished' if _carried_fot else 'ys_only'
                 move_state(entry, old, _derived)
-        # Owner 2026-12-07 (parent 20:43): a row carried forward kept its numbers and lost the fields that say when
+        # a row carried forward kept its numbers and lost the fields that say when
         # they were read and which sources were read for them, so the served file showed 380 rows of stats with no
         # provenance at all - the content never shrank, the statement of where it came from did. A carried row
         # carries its provenance with it; a row read in this run overwrites both below.
-        # Owner 2026-12-09 (parent 04:50): the record of why a row has no numbers, and of where it moved
+        # the record of why a row has no numbers, and of where it moved
         # from, has to survive the build that follows, or the file states a condition and then loses the
         # sentence that explains it. Carried as they are; a read in this run overwrites them below.
         for _carried in ('stats_absent', 'state_was', 'state_since_utc', 'reason', 'retry_after_utc',
@@ -1214,7 +1214,7 @@ def main():
             # outside this file's window: keep whatever it had, never claim freshness
             _closed = out_of_window_state(ko_dt, horizon_past, has_stats, entry.get('state'))
             if _closed:
-                # Owner 2026-12-09 (parent 05:16): this branch wrote the state directly, so the one state a
+                # this branch wrote the state directly, so the one state a
                 # row reaches by leaving the read window was the only move in the file with no record of
                 # where it came from. A field that is filled in three places out of four is worse than one
                 # that is never filled, because it makes a reader trust the fourth. Every state change in
@@ -1233,7 +1233,7 @@ def main():
             _retry = str(old.get('retry_after_utc') or '')
             if _retry and NOW < _retry:
                 needs = False
-        # Owner 2026-12-08: a match read while it was still being played keeps the numbers from that
+        # a match read while it was still being played keeps the numbers from that
         # minute forever, because "a finished match is read once and kept" assumes the one read
         # happened after the whistle. Sevilla 6-1 Malaga served minute-39 numbers for three hours
         # this way. A row whose stored state is live while the centre now says finished is a
@@ -1261,7 +1261,7 @@ def main():
                 except Exception:
                     needs = True
         if needs:
-            # Owner 2026-12-09 (parent 04:50): a retry does not take a first-time read's slot. It queues at
+            # a retry does not take a first-time read's slot. It queues at
             # rank 3, behind corrections, first-time finished reads and live refreshes, on its own budget.
             _retry_row = (old.get('state') or '') in ('no_stats_on_page', 'fotmob_unreadable')
             rank = 0 if correction else (3 if _retry_row else (1 if status in ('finished', 'ft') else 2))
@@ -1322,7 +1322,7 @@ def main():
         rows = build_rows(fot['values'], ys, fm_url, ys_url, NOW)
         if rows:
             entry['stats'] = rows
-            # Owner 2026-12-09 (parent 04:50): the record of a condition that has ended is a lie once the
+            # the record of a condition that has ended is a lie once the
             # condition is gone. A row that comes back with numbers drops the whole record, not just the
             # state string: stats_absent, retry_after_utc, state_was and state_since_utc all go.
             for _stale in ('stats_absent', 'retry_after_utc', 'state_was', 'state_since_utc'):
@@ -1339,7 +1339,7 @@ def main():
             print('STATS %s | %s | rows %d | verified %d | fotmob %s | ys %s'
                   % (entry['match_key'], entry['state'], len(rows), nv, how, ys_how))
         elif body:
-            # Owner 2026-12-09 (parent 04:40): a page that was fetched and carried no stats is not a
+            # a page that was fetched and carried no stats is not a
             # read failure, and calling it one hid the difference between "the network dropped this"
             # and "FotMob has no stats for this fixture". fotmob_unreadable stays for fetch failures
             # only; a page that answered gets its own state and says what was missing from it.
@@ -1414,7 +1414,7 @@ def main():
                             cm = channels[a]
                             break
                 if cm is not None:
-                    # Owner 2026-12-07 (relayed 03:42): the match list carries this key, so it is not an orphan.
+                    # 42): the match list carries this key, so it is not an orphan.
                     if m.get('stats'):
                         kept[k] = m
                     else:
@@ -1459,7 +1459,7 @@ def main():
     else:
         kept = have
 
-    # Owner 2026-12-09 (parent 01:40): the owner reads the reads off the run instead of inferring them from the
+    # the owner reads the reads off the run instead of inferring them from the
     # file: how many fetches this run spent, split by the two budgets, and what the queue still holds.
     print('STATS_READS live=%d finished=%d caps live=%d finished=%d queued=%d'
           % (fetched_live, fetched_finished, N_PER_RUN, FINISHED_BACKLOG_PER_RUN, len(wanted)))
@@ -1557,11 +1557,11 @@ def main():
         print('DEDUP_DROPPED %s' % line)
 
 # ---- the file's key space is the centre's ------------------------------------------------------------
-    # Owner 2026-12-07 (approved matcher patch): match_stats and match_center named the same fixture two ways and
+    # match_stats and match_center named the same fixture two ways and
     # shared only 46 keys of 366, so a client holding a centre key found no stats. A stats row now takes the centre
     # key of the row that shares its kickoff_utc and both Arabic names exactly, one candidate or nothing, and keeps
     # every key it arrived under in rekeyed_from so key_map still resolves a client holding the old one.
-    # Owner 2026-12-08 (parent): match_stats is a join, not a source. It computes no key and no kickoff of its own:
+    # match_stats is a join, not a source. It computes no key and no kickoff of its own:
     # both come from the centre row for the same fixture. The join is the two clubs, because a kickoff correction
     # moves the kickoff and the date too, and joining on the kickoff is what left this file naming a time the centre
     # had already withdrawn. A name pair that matches more than one centre row joins nothing.
@@ -1605,7 +1605,7 @@ def main():
     print('REKEY_CENTRE rows moved onto the centre key: %d | kickoffs taken from the centre: %d | ambiguous name '
           'pairs %d' % (rekeyed_centre, copied, len(ambiguous)))
 
-    # Owner 2026-12-09 (parent 07:44): the name join above misses a fixture whose two spellings differ, and the
+    # the name join above misses a fixture whose two spellings differ, and the
     # missed row keeps a kickoff the centre has withdrawn. The ids never disagree, so the pair runs second and wins.
     try:
         _centre_rows = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8')).get('matches') or []
@@ -1616,7 +1616,7 @@ def main():
     print('REKEY_BY_IDS rows moved onto the centre key: %d | kickoffs taken from the centre: %d | dates filled: %d | '
           'dropped as duplicates: %d' % (_by_id['moved'], _by_id['kickoff_from_centre'], _by_id['date_from_centre'],
                                          _by_id['dropped']))
-    # Owner 2026-12-09 (parent): one row the centre cannot key froze this whole file for six runs, because nothing
+    # one row the centre cannot key froze this whole file for six runs, because nothing
     # said the row was a known gap rather than a defect. The number is printed every run and carried in counts, so
     # the rows sitting outside the app key are read from the log instead of discovered by a failed gate.
     print('JOIN_GAP %d row(s) the centre carries but cannot key (its kickoff is unknown): %s'
@@ -1724,7 +1724,7 @@ def main():
             'id_unchecked': id_counts['unchecked'],
             'id_no_fixture_ids': id_counts['no_fixture_ids'],
             'id_not_checked': id_counts['not_checked'],
-            # Owner 2026-12-08 (parent): a row that leaves the file must leave a mark in the file it left. Both of
+            # a row that leaves the file must leave a mark in the file it left. Both of
             # these were printed to the log and never reached counts, so four rows left stats in the 05:01 rekey
             # and the file said nothing about it - a reader could not tell a row never fetched from a row dropped.
             'dropped_no_time': len(dropped_no_time),
@@ -1756,7 +1756,7 @@ def main():
         'key_map': key_map,
         'unkeyed_fixtures': unkeyed,
     }
-    # Owner 2026-12-09 (parent): this file has several writers and a run can outlive another lane's push - the same
+    # this file has several writers and a run can outlive another lane's push - the same
     # shape that put a post-whistle entry back on lineups_index.json at 03:18Z. The rows this run changed are merged
     # field by field onto the document that is on disk now: a row it did not touch keeps what the file says, a row it
     # touched keeps every field it did not change (another lane's state_was survives a cycle that only moved a
@@ -1778,7 +1778,7 @@ def main():
                               'ys_only': _shipped['ys_only'],
                               'ys_number_unverified': _shipped['unverified'],
                               'stats_unverified_id': sum(1 for r in doc['matches'] if r.get('stats_unverified'))})
-    # owner 2026-12-07: the marker describes the content. This writer used to stamp its own clock, so five body
+    # the marker describes the content. This writer used to stamp its own clock, so five body
     # changes today went out under an unchanged stamp (d3386c4, 42bea8e, 712a037, d980172, d5313d4).
     try:
         from feed_stamp import save_feed, now_z
@@ -1786,7 +1786,7 @@ def main():
         import sys as _sys
         _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from feed_stamp import save_feed, now_z
-    # Owner 2026-12-09 (parent 12:52): the file now says when it was last READ, not only when its content last
+    # the file now says when it was last READ, not only when its content last
     # changed. `updated_at` here is a content stamp - measured on 2026-12-09: the same body written again keeps it -
     # so a reader that found nothing new and a reader that is not running published the same bytes and no observer
     # could tell them apart. `last_read_at` moves on every run; `updated_at` still moves only when the rows do,
@@ -1851,7 +1851,7 @@ def rekey_to_centre_by_ids(kept, centre_rows):
             kept.pop(old)
             out['dropped'] += 1
             continue
-        # Owner 2026-12-09 (parent 08:53): this row is moving onto a centre key the app cannot compute - the centre
+        # this row is moving onto a centre key the app cannot compute - the centre
         # carries the fixture but publishes no kickoff, so its own match_key reads "|NA|". The row still follows the
         # centre (a stats row never keeps a time the centre has withdrawn), and it is counted here so the rows
         # sitting outside the app key are a number in the log every run instead of a gate that fails and freezes it.

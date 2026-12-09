@@ -58,7 +58,7 @@ NAME_FLOOR = 0.85        # a club name has to be this close to be the same club
 COMP_FLOOR = 0.75        # a competition name is only a hint: the fixture match below is the proof
 KICKOFF_SLACK = 60
 PAGES_EACH_WAY = 8
-# Owner 2026-12-09 (parent): an unresolved verdict used to be carried forward forever, so a fixture the
+# an unresolved verdict used to be carried forward forever, so a fixture the
 # source could not place on one night stayed blind. A resolved id stands; anything else is re-attempted
 # once its verdict is older than this.
 VERDICT_TTL_H = 6
@@ -590,8 +590,8 @@ def match_one(rec, cid, via, cerr, games, gerr, names_read_words=False):
     # strong game in the wide window, one strong game on the same Cairo day, one recognised side at the same start
     # minute, and the competition decided by the registry. This lane scored names on its own - a character ratio,
     # its own floor, its own one-side rule - and the same fixture read differently here than in the other lanes
-    # (owner 2026-12-09). Measured before the removal on 2026-12-08: this lane and the shared matcher agreed on all
-    # 27 games both resolved, and its four extra resolutions were three fixtures the owner's screen hides and one
+    #. Measured before the removal on 2026-12-08: this lane and the shared matcher agreed on all
+    # 27 games both resolved, and its four extra resolutions were three fixtures the screen hides and one
     # the shared matcher now finds by rule.
     g, decision = fixture_match.pick(rec, games, _COMP_INDEX)
     if g:
@@ -653,7 +653,7 @@ def targets():
         fid = m.get('fotmob_match_id')
         if not fid:
             continue
-        # Owner 2026-12-09 (parent): match_stats.json writes a team id into fotmob_match_id for 68 of its 443
+        # match_stats.json writes a team id into fotmob_match_id for 68 of its 443
         # rows (measured on 9f3b5e58: the 5 fixtures at 2026-12-09 11:00 among them). A match id equal to one
         # of the two team ids is not a match id, and treating it as one hid those fixtures from every run.
         if str(fid) in team_ids:
@@ -694,13 +694,13 @@ def main():
     rows = targets()
     if only:
         rows = [r for r in rows if r['match_key'] == only]
-    # Owner 2026-12-08 (parent 16:36): 389 followed fixtures had no address at all while the resolver's reads went
+    # 389 followed fixtures had no address at all while the resolver's reads went
     # to whatever came first in the centre. A followed fixture is one the user is shown, so it is resolved first,
     # soonest kickoff first, and a fixture nobody follows is never spent on while a followed one is waiting.
     if '--followed-only' in sys.argv:
         rows = [r for r in rows if r.get('followed')]
     if '--skip-attempted' in sys.argv:
-        # Owner 2026-12-09 (parent): this used to skip every key already in the file, so yesterday's
+        # this used to skip every key already in the file, so yesterday's
         # `not_found` was a permanent verdict. It now skips only a verdict that still stands.
         rows = [r for r in rows if not verdict_still_stands(prev.get(r['match_key']))]
     if '--skip-resolved' in sys.argv:
@@ -711,7 +711,7 @@ def main():
         rows = rows[:limit]
 
     # The gate counters are published with the run: a zero here says the gate was never asked, not that it agreed
-    # (owner 2026-12-09).
+    #.
     fixture_match.reset_gate_stats()
     fresh = resolve_all(rows, refresh, workers)
     out = dict(prev)

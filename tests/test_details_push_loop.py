@@ -19,7 +19,7 @@ WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'refresh-match-details.yml
 STEP = 'Read filgoal pages, rebuild the deep dataset, commit'
 BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json', 'match_h2h.json')
 # build_match_h2h.py is stubbed for the same reason as the rest: the step runs it, so the fixture has to exist for the
-# step to reach the push loop this test is about. Added with details patch 6 (owner 2026-12-09 00:07), which put the h2h
+# step to reach the push loop this test is about. Added with details patch 6, which put the h2h
 # builder inside the cycle; the test still asserts the push loop and the rebuild set, and nothing here loosens a check.
 STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py',
          'assert_fresh.py', 'resolve_365_fixtures.py', 'build_match_h2h.py', 'build_match_h2h_ar.py',
@@ -63,7 +63,7 @@ class DetailsPushLoop(unittest.TestCase):
         for name in STUBS:
             with open(os.path.join(self.work, 'scripts', name), 'w', encoding='utf-8') as fh:
                 fh.write(noop)
-        # details patch 6 (owner 2026-12-09 00:07) runs build_match_h2h.py inside this step and the step carries
+        # details patch 6 runs build_match_h2h.py inside this step and the step carries
         # match_h2h.json through the reset, so the stub has to write that file for the step to reach the push loop this
         # test is about. The builder's own behaviour is proved in tests/test_build_match_h2h_backfill.py; nothing here
         # loosens a check - the file must still survive the race, which is why it is in BUILT.
@@ -82,10 +82,10 @@ class DetailsPushLoop(unittest.TestCase):
             fh.write(noop)
         with open(os.path.join(self.work, 'data', 'filgoal_match_pages.json'), 'w', encoding='utf-8') as fh:
             fh.write('{"pages": []}\n')
-        # Owner 2026-12-08: the step now carries these two id files through the reset (KEEP) and stamps
+        # the step now carries these two id files through the reset (KEEP) and stamps
         # fixture_365_ids.json before and after the build. They are stubs here like every other file this harness
         # does not want to run; the freshness guard's own behaviour is proved in tests/test_assert_fresh.py.
-        # Owner 2026-12-09 (parent): the id resolver now writes data/fotmob_id_fixes.json and the step carries it
+        # the id resolver now writes data/fotmob_id_fixes.json and the step carries it
         # through the reset, so the fixture carries it too - a stub like the rest, since this harness is about the
         # push loop and the resolver's own behaviour is proved in tests/test_resolve_fotmob_ids_attempts.py.
         for name in ('fotmob_match_ids.json', 'fixture_365_ids.json', 'fotmob_id_fixes.json', 'resolver_last_run.json'):
@@ -134,7 +134,7 @@ class DetailsPushLoop(unittest.TestCase):
     def test_the_loop_does_not_read_the_sources_again(self):
         body = step_script()
         loop = body[body.index('for i in'):]
-        # Owner 2026-12-08 (parent): the loop must not go back to the sources - that read is the slow part, and
+        # the loop must not go back to the sources - that read is the slow part, and
         # rebuilding it inside the loop is the whole cycle this fix exists to save. It must rebuild the index and
         # the day shards: 9ebb6930 put those inside the loop on purpose, because lineups_index.json must not be
         # restored from an older base, which would replace the publisher's entries, its aggregate fields and its

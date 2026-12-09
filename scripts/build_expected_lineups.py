@@ -40,7 +40,7 @@ GAME = 'https://webws.365scores.com/web/game/?' + b365.C365 + '&gameId=%s'
 SCHEMA = 'expected-lineups/1'
 POSITION = {1: ('GK', 'حارس مرمى'), 2: ('DF', 'الدفاع'), 3: ('MF', 'الوسط'), 4: ('FW', 'الهجوم')}
 PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
-# Owner 2026-12-09 19:35 (parent): this sentence was «المصدر لا يحمل تشكيلة متوقعة لهذه المباراة», a claim about the
+# this sentence was «المصدر لا يحمل تشكيلة متوقعة لهذه المباراة», a claim about the
 # SOURCE, written on rows whose only evidence was our own file: `competition_has_no_xi_in_file` means no other fixture
 # of the same competition in THIS file carries an XI. A label may say what was measured and nothing more, so there are
 # two now - what our file holds, and whether the competition was checked at all. A sentence about the source needs a
@@ -48,11 +48,11 @@ PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
 NO_XI_AR = 'الملف مفيهوش تشكيلة متوقعة للمباراة دي'
 NOT_MEASURED_AR = 'البطولة دي مااتفحصتش عند المصدر لسه'
 COVERAGE_PATH = os.path.join(ROOT, 'data', 'lineup_competition_coverage.json')
-# Owner 2026-12-09 13:23 (parent): `none` was one field for two worlds, "the source has not published yet" and "the
+# `none` was one field for two worlds, "the source has not published yet" and "the
 # source does not carry this competition". The text follows the `waiting` field, never the other way round.
 WAITING_AR = 'المصدر لسه ما نشرش التشكيلة'
 
-# Owner 2026-12-09 07:55 Cairo (parent): `side()` returned None for two different worlds - a source that has not
+# `side()` returned None for two different worlds - a source that has not
 # published an XI, and a page this builder read that yielded zero players. The published file called both `none`,
 # so a parse defect read as "nothing yet". On the 05:33Z file all 34 `none` fixtures carried zero members on their
 # game page, so the label was true that day; the condition is live, not hypothetical. The three states are named,
@@ -86,7 +86,7 @@ def read_game_page(gid, kickoff, now, refresh):
     stale = (not exists) or ttl == 0 or (now.timestamp() - os.path.getmtime(path) > ttl)
     fresh = bool(refresh) or stale
     page = b365.get_json(GAME % gid, 'game_%s.json' % gid, fresh)
-    # Owner 2026-12-09 13:41 Cairo (parent): `read_at = now` stamped every fresh page with the build clock, so 87 of 87
+    # `read_at = now` stamped every fresh page with the build clock, so 87 of 87
     # rows carried the same microsecond as generated_at. A field that says "read" has to say when THIS page came back.
     # The clock is taken after the GET returned, never before it, and a cached page keeps the cache file's own mtime.
     read_at = _clock() if fresh else dt.datetime.fromtimestamp(os.path.getmtime(path), dt.timezone.utc)
@@ -106,7 +106,7 @@ except (OSError, ValueError):
 
 # How a fixture was resolved to a game, in the order the resolver tries. Recorded on every fixture, so a reader can
 # tell an exact id pair from a name that merely looked close, and so the next person can see which rule carried the
-# day. Owner 2026-12-07 (parent): 32 unmapped against 44 resolved is not a tail, so the buckets have to be visible.
+# day. 32 unmapped against 44 resolved is not a tail, so the buckets have to be visible.
 BY_PAIR_ANY_TIME = 'crosswalk_pair_any_time'      # both ys ids resolve and one game in the day carries that pair
 BY_PAIR_AT_KICKOFF = 'crosswalk_pair_at_kickoff'  # the same, and the kickoff also agrees
 BY_NAMES_AT_KICKOFF = 'names_at_kickoff'          # both names agree at that minute and the competition agrees
@@ -151,13 +151,13 @@ def resolve(row, games, cross):
                                      gu.isoformat().replace('+00:00', 'Z') if gu else None,
                                      ev.get('score'))
         g = dict(g)
-        # Owner 2026-12-09 05:37 Cairo (parent): a side the word score admitted says so on the row, and nothing is
+        # a side the word score admitted says so on the row, and nothing is
         # decided differently by it. See `fixture_match.weak_name_sides`.
         weak = fixture_match.weak_name_sides(row, g, ev.get('orientation') if isinstance(ev, dict) else None)
         if weak:
             g['_weak_name'] = weak
         return g, (BY_NAMES_SAME_DAY if delta else BY_NAMES_AT_KICKOFF)
-    # The minute is confirmation, not identity (owner 2026-12-09 05:22 Cairo, parent). A unique pair on the day whose
+    # The minute is confirmation, not identity. A unique pair on the day whose
     # kickoff disagrees is that game, and the difference is written on the row; see `day_pair` for why this sits here
     # and not in the shared matcher.
     best, tie = day_pair(row, games)
@@ -181,7 +181,7 @@ def resolve(row, games, cross):
     return None, why
 
 
-# Arabic orthographic folding, for COMPARISON ONLY. Owner 2026-12-07 (parent): fold one way, and never publish the
+# Arabic orthographic folding, for COMPARISON ONLY. fold one way, and never publish the
 # folded spelling - the row keeps the name it was given. The point is that a source writing Persian letters or a
 # different hamza is naming the same club: تراکتورسازي against تراكتور, غوز تبة against جوزتيبي, فيسوا بووتسك
 # against فيسلا بلوك. Folding is a normalization, not a lowered threshold, so two different clubs stay different.
@@ -351,7 +351,7 @@ def unmapped_reason(detail, coverage):
     return reason
 
 
-# Owner 2026-12-09 (parent 13:00): one sentence for seven rows in three different worlds. The app draws this string
+# one sentence for seven rows in three different worlds. The app draws this string
 # on the match screen (MatchDetailScreen.kt:1255), so a fixture the source does not carry at all told the reader
 # "no source page has been assigned yet" - a promise that somebody is about to do it. The class was already computed
 # beside the row, in `unmapped[].reason`; the sentence follows it now, and only a class with nothing better to say
@@ -599,7 +599,7 @@ def player(m, photo_by_id):
         'name_ar_source': '365scores',
         'position': pos[0],
         'position_ar': pos[1],
-        # Owner 2026-12-09 00:54 Cairo (parent): 365 answers jerseyNumber 0 when it does not know the number,
+        # 365 answers jerseyNumber 0 when it does not know the number,
         # and 0 is not a shirt number - it is a "not known" written as if it were a fact. The published file
         # carried 117 such rows on 2026-12-09 (107 of them bench players), and the fill count below read them
         # as known. null is the only "not known" this document carries.
@@ -642,7 +642,7 @@ def side(competitor, members, prev, ever_prev=None):
     # as a team sheet. Only the exact word is confirmed.
     confirmed = str(lu.get('status') or '').strip() == 'مؤكد'
     first_seen = (prev or {}).get('first_seen_utc') or dt.datetime.now(dt.timezone.utc).isoformat()
-    # Owner 2026-12-09 08:09 (parent): `first_seen_utc` describes the sheet that is on the screen now, not the club.
+    # `first_seen_utc` describes the sheet that is on the screen now, not the club.
     # It resets when a sheet is withdrawn and comes back - which `prev` already gives us, because a side absent from
     # the last build has no `prev` to inherit from. The oldest sighting ever is kept beside it and never reset: the
     # row carries it for a side missing from this build, so a sheet that returns after a withdrawal still has its
@@ -667,7 +667,7 @@ def side(competitor, members, prev, ever_prev=None):
         'starters': starters,
         'bench': bench,
     }
-    # Owner 2026-12-08 (parent): a source that publishes a formation and no positions still gets a pitch, because
+    # a source that publishes a formation and no positions still gets a pitch, because
     # the card draws from x/y alone and an unplaced starter is served as a column.
     formation_pitch.place(out)
     return out, XI_PARSED
@@ -786,13 +786,13 @@ def main():
     hi = now + dt.timedelta(days=a.days)
 
     fixtures, unmapped = [], []
-    # Owner 2026-12-09 02:20 Cairo (parent): the competition gates inside fixture_match run only when a caller
+    # the competition gates inside fixture_match run only when a caller
     # supplies the registry, and this builder does not, so they are dormant here. Counting every evaluation is what
     # makes that visible: a published zero says the gate is asleep, not that it is working.
     b365.fixture_match.reset_gate_stats()
     days = {}
     fetched = 0
-    # Owner 2026-12-09 00:59 Cairo (parent): a day whose fixture has just started or is about to start is read every
+    # a day whose fixture has just started or is about to start is read every
     # cycle; any other day keeps the six hours. The listing is where a fixture is found at all, so a listing older
     # than the last cycle is how a match that is still in the window comes out unmapped.
     near_days = set()
@@ -821,7 +821,7 @@ def main():
         base = {'match_key': key, 'kickoff_utc': row.get('kickoff_utc'),
                 'competition_ar': text(row.get('competition_ar')),
                 'home_name_ar': text(row.get('home_ar')), 'away_name_ar': text(row.get('away_ar'))}
-        # Owner 2026-12-09 00:59 Cairo (parent): the day listing drops a game once the match is over, so a builder
+        # the day listing drops a game once the match is over, so a builder
         # that re-resolves every cycle loses the fixture - and its XI - the moment the listing moves on. A match the
         # published document already carries with a lineup keeps the game id that produced it and is not resolved
         # again. Only the published document is evidence: a row that is not there goes back through resolve.
@@ -831,7 +831,7 @@ def main():
         else:
             resolved, how = resolve(row, days.get(day) or [], cross)
         if not resolved:
-            # Owner 2026-12-09 02:10 Cairo (parent): the reason the matcher gives is one sentence over three
+            # the reason the matcher gives is one sentence over three
             # different owners - an alias the matcher can learn, a kickoff we disagree about, and a competition the
             # source does not carry at all. The classification is made against the same day listing that was
             # refused, and it carries the source's own names and kickoff so the row can be checked without the day.
@@ -839,10 +839,10 @@ def main():
             reason = _reason_class(how, cov.get('coverage'))
             unmapped.append(dict(base, home_ar=row.get('home_ar'), away_ar=row.get('away_ar'),
                                  reason=reason, detail=how, **cov))
-            # The fixture still gets a row. Owner 2026-12-07 (parent): a fixture with no sheet has to say there is no
+            # The fixture still gets a row. a fixture with no sheet has to say there is no
             # sheet yet; it must never read as "there are no lineups today". A reader that only sees it missing from
             # this file cannot tell the two apart.
-            # Owner 2026-12-09 (parent): checked_at means "a page was read at this time" and nothing else. A row
+            # checked_at means "a page was read at this time" and nothing else. A row
             # with no source page was never read, so it carries no read time - the state and the reason already say
             # why. Stamping the build clock here made 7 unread rows look read in every freshness count.
             fixtures.append(dict(base, state='not_mapped', checked_at=None, source_has_lineups=None,
@@ -853,12 +853,12 @@ def main():
         gid = game.get('id')
         if game.get('_kickoff_differs'):
             # the fixture is identified by its two teams and its day; the minute is a disagreement to record, and
-            # the row keeps both readings instead of dropping the match (owner 2026-12-08, parent 12:13).
+            # the row keeps both readings instead of dropping the match.
             base['kickoff_conflict'] = True
             base['kickoff_sources'] = kickoff_conflict_sources(row, game['_kickoff_differs'], day, now)
             base['kickoff_mismatch_minutes'] = kickoff_mismatch_minutes(game['_kickoff_differs'])
         if game.get('_weak_name'):
-            # Owner 2026-12-09 05:37 Cairo (parent): recorded, never acted on. The verdict is unchanged and no screen
+            # recorded, never acted on. The verdict is unchanged and no screen
             # reads this - it is here so the count lives in the published data instead of in a local sweep.
             base['weak_name_sides'] = game['_weak_name']
         base.update({'game_365_id': gid, 'match_score': None, 'resolved_by': how,
@@ -905,7 +905,7 @@ def main():
                      'home': h, 'away': aw})
         fixtures.append(base)
 
-    # Owner 2026-12-09 13:41 Cairo (parent): the SofaScore pass fills a side only where 365 published no XI, and the
+    # the SofaScore pass fills a side only where 365 published no XI, and the
     # file the app reads never had it. The payload is a data file written by the browser pass; this build only reads it.
     import sofascore_overlay
     _ss, _ss_status, _ss_age = sofascore_overlay.load_payload(os.path.join(ROOT, sofascore_overlay.PAYLOAD_PATH), now)
@@ -915,7 +915,7 @@ def main():
     _drawn = place_overlay_sides(fixtures)
     if _drawn:
         print('placed %d overlay sides on a pitch drawn from their formation; line stays null on them' % _drawn)
-    # Owner 2026-12-09 14:30 Cairo (parent): the line a player stands on, written here rather than counted on the
+    # the line a player stands on, written here rather than counted on the
     # screen from the four position codes, because a four-line formation cannot come out of four buckets. It runs
     # after the overlay, so a side the overlay added is covered by the same rule and gets None instead of a guess.
     _with_line, _without_line = attach_lines(fixtures)
@@ -946,7 +946,7 @@ def main():
             # of the `none` rows: how many are a wait and how many are not (waiting_why says why on each row)
             'none_waiting': waiting_counts,
             'sofascore': ss_summary,
-            # Owner 2026-12-09 14:30 Cairo (parent): a number per source, so "two sides came from the payload" is
+            # a number per source, so "two sides came from the payload" is
             # readable in the file's own counts instead of only fixture by fixture.
             'by_source': by_source_counts(sides),
             # How many SIDES landed in each of the three states, so an empty parse cannot hide inside `none`.
@@ -979,7 +979,7 @@ def main():
     import centre_legacy_map as clm
     doc['fixtures'], doc['rekey'], doc['key_map'] = clm.apply_to_doc(
         doc['fixtures'], centre.get('matches') or [], id_fields=('game_365_id',))
-    # Owner 2026-12-09 00:09 Cairo: the eleven are stored in display order (goalkeeper first), and every player
+    # 09 Cairo: the eleven are stored in display order (goalkeeper first), and every player
     # without a photo carries the fallback the screen draws instead. Measured on the 2026-12-08 22:00Z write: 120
     # of 130 sides were out of order, including both sides of 2026-12-09|20:00|ys:9825|ys:8633 with the goalkeeper
     # last. This is the document the app reads for a predicted XI, so the order has to be right here, not downstream.

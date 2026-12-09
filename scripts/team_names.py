@@ -36,7 +36,7 @@ ROOT = os.path.dirname(HERE)
 PATH = os.path.join(ROOT, 'data', 'team_names.json')
 
 # `source` is the strongest one: the upstream source prints one name and the centre printed another, so the centre
-# is the one that moves. Owner 2026-12-08, measured on 16 ids: the lineups shard (built straight from 365scores) and
+# is the one that moves. Measured on 16 ids: the lineups shard (built straight from 365scores) and
 # the centre disagreed, and the shard was the one that matched the source every time it was checked.
 # `category` exists because a name can lose a real fact: the source printed `اليابان تحت 17` and the centre printed
 # `اليابان` for the same id, so unifying on the centre would claim the senior side played a youth fixture. Owner
@@ -57,12 +57,12 @@ def _marked(s):
     return sum(1 for ch in s if ch in 'أإآةى')
 
 
-# The three ids the owner named on 2026-12-08 after seeing the centre print each of them two ways. They are
-# decided by the longer name as the owner said, even where the counts would have called it a majority: a short
+# The three ids the centre printed two ways, decided 2026-12-08. They are
+# decided by the longer name, even where the counts would have called it a majority: a short
 # name is the ambiguous one (باريس is Paris FC as easily as Paris Saint-Germain).
 OWNER_PINNED = {'9847', '8611', '9789'}
-# Owner 2026-12-08: بايرتس / بيراتس is how the name is transliterated, not how it is spelled - the rule must not
-# claim it settled that. It is decided here so the row is one name, and the row says it needs the owner's word.
+# بايرتس / بيراتس is how the name is transliterated, not how it is spelled - the rule must not
+# claim it settled that. It is decided here so the row is one name, and the row says the choice still needs a person.
 OWNER_UNDECIDED = {'7866'}
 
 
@@ -77,7 +77,7 @@ def decide(spellings, tid=None):
     if tid and str(tid) in OWNER_PINNED:
         winner = sorted(counts, key=lambda n: (-len(n), -_marked(n), n))[0]
         return winner, 'longer', 'owner 2026-12-08: the centre prints it two ways'
-    # Owner 2026-12-09 (parent): the orthography rule reads before the count. One word spelled two ways is decided
+    # the orthography rule reads before the count. One word spelled two ways is decided
     # by which spelling is written correctly, not by how many desks typed it the other way - otherwise a new source
     # that misspells a hamza often enough takes the name, and the table is clean only until that day.
     if len({fold(n) for n in counts}) == 1:

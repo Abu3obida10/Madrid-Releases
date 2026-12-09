@@ -98,7 +98,7 @@ class T(unittest.TestCase):
         out, s = self.build([centre_row()])
         self.assertEqual(s['rows'], 1)
         self.assertEqual(s['added'], 0)
-        # Owner 2026-12-07: a row carrying both team ids is keyed by them, because that is the key the app
+        # a row carrying both team ids is keyed by them, because that is the key the app
         # computes for its stats join. The slug key it used to carry stays on the row as a legacy key.
         self.assertEqual(out['matches'][0]['match_key'], '2026-12-06|15:15|ys:8315|ys:8633')
         self.assertIn('2026-12-06|15:15|athletic-club|real-madrid',
@@ -113,7 +113,7 @@ class T(unittest.TestCase):
         self.assertEqual(out['matches'][1]['status'], 'not_started')
 
     def test_a_channel_projection_row_with_no_state_is_labelled_seeded_from_channel(self):
-        # Owner 2026-12-07 (parent): 23 rows on the served centre were projections of a channels row and carried
+        # 23 rows on the served centre were projections of a channels row and carried
         # state null, because the channels row carried no state_default. The writer fills it now, every pass.
         prev = centre_row(state=None, source='match_channels_projection')
         out, _ = self.build([prev], live=[])
@@ -161,7 +161,7 @@ class T(unittest.TestCase):
         self.assertIsNone(out['matches'][0]['minute'])
 
     def test_a_kickoff_correction_rekeys_the_row_and_records_the_old_key(self):
-        # Owner 2026-12-07: a legacy key must share the row's own kickoff, so the key a correction retires
+        # a legacy key must share the row's own kickoff, so the key a correction retires
         # leaves legacy_keys and its value is kept in rejected_legacy_keys. A reader that must still find the
         # old key reads that field; a join that trusts legacy_keys no longer follows it to the wrong kickoff.
         ch = channels_row(kickoff_utc='2026-12-06T17:30:00Z', canon='2026-12-06T17:30:00Z|ys:8315|ys:8633')

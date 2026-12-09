@@ -45,7 +45,7 @@ def load(path):
 
 
 def dump(path, doc):
-    # owner 2026-12-07: the marker must describe the body this applier just changed. publish_stamp.touch() set it to the
+    # the marker must describe the body this applier just changed. publish_stamp.touch() set it to the
     # clock on every write, which moves it when nothing changed and is the same lie in the other direction.
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from feed_stamp import save_feed
@@ -262,7 +262,7 @@ def apply_to_stats(doc, c):
     return 'ok', 'key %s -> %s (retired key kept in rekeyed_from and key_map)' % (old, new)
 
 
-# Owner 2026-12-07 07:15Z: per-entry refusal is right for a large file, but on its own it makes a broken batch look
+# 15Z: per-entry refusal is right for a large file, but on its own it makes a broken batch look
 # like a run of unrelated drifts. Three refusals in 36 is drift; thirty-six is a bad file or a changed schema, and
 # the second must not be reported as the first. So a run that refuses more than this many entries stops and writes
 # nothing.

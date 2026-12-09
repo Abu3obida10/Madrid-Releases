@@ -682,15 +682,15 @@ def pick_game(row, games, crosswalk):
     # The names and the competition are decided in one place for every lane (scripts/fixture_match.py): the tight
     # window first, then a single strong game in the wide window, a tie separated by the competition, and a refusal
     # when the competition does not separate it. This lane scored names on its own with its own floor, and the same
-    # fixture read comp=0.00 here and 1.00 in another lane (owner 2026-12-09). The competition disagreement gate
+    # fixture read comp=0.00 here and 1.00 in another lane. The competition disagreement gate
     # below stays: a game that plays in another competition is not this fixture, however well the names agree.
     # The whole day listing goes in, not the 45-minute slice: the shared matcher owns the windowing now, and it has
     # a rule that matches one strong game on the same Cairo day at another hour. Handing it only the slice made
-    # that rule unreachable from this lane (owner 2026-12-09).
+    # that rule unreachable from this lane.
     g, decision = fixture_match.pick(row, games)
     if not g:
         return None, decision.get('reason') or decision.get('state') or 'not this fixture', None
-    # Owner 2026-12-09 02:18 Cairo (parent): two clubs and the same minute is the match. A competition label is
+    # two clubs and the same minute is the match. A competition label is
     # supporting evidence, never a veto: no two clubs play each other twice in the same minute in two competitions,
     # and a label that disagrees is a naming difference between two sources until it is proven otherwise. The
     # verdict is recorded on the row so the disagreement stays visible instead of silently closing the fixture.

@@ -23,19 +23,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 CONSUMERS = ('match_channels.json', 'match_stats.json', 'favorites_fixtures.json')
 
-# Owner 2026-12-07: nine match_stats rows carry the app's key shape (date|ys:H|ys:A) for fixtures whose centre
+# nine match_stats rows carry the app's key shape (date|ys:H|ys:A) for fixtures whose centre
 # row carries slug identities instead (2026-12-04|12:30|masar|mega-sport). The app compares strings for equality,
-# so those nine stat rows are unreachable - a centre key-shape defect, not a stats one, and it is the owner's call
+# so those nine stat rows are unreachable - a centre key-shape defect, not a stats one, and it is a call to make
 # whether the centre rekeys them. Recorded here by exact key rather than as a count: a number would let a fixed row
 # and a new broken one cancel out. A fixed entry makes this guard complain too, so the list cannot go stale.
-# Owner 2026-12-07: recorded by exact key, never as a count - a count would let a fixed row and a new broken one
+# recorded by exact key, never as a count - a count would let a fixed row and a new broken one
 # cancel out. A fixed entry fails this guard too, so the list cannot go stale.
 KNOWN_FOREIGN = {
     # empty: the last recorded case (a match_channels row naming the 2 Dec fixture on 3 Dec)
     # was fixed by the 7 Dec channel re-key, so the row now joins the centre directly.
 }
 
-# Owner 2026-12-09 (parent): the suite carried two tests that read the published files and were red or green by the
+# the suite carried two tests that read the published files and were red or green by the
 # clock rather than by the code - the same class as the ServedSourceHealth test that was removed. A question about
 # the published shape belongs in a guard with a number and a date, and this guard is the one that answers it: it runs
 # on every push to main over the same files and already prints rows/exact/via-legacy/outside-centre per consumer.

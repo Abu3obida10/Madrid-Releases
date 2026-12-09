@@ -105,7 +105,7 @@ def read_marker(p):
 GENERIC = {nk('بي إن سبورت'), 'بيإنسبورت', 'mbc', 'bein'}
 
 
-# Every name that can reach the screen is Arabic (owner rule 2026-12-07): a channel takes its name from the
+# Every name that can reach the screen is Arabic: a channel takes its name from the
 # registry, and a platform takes its name here. A label with no entry is recorded in flags.platform_ar_missing
 # rather than rendering in Latin, so the gap is named instead of shown.
 PLATFORM_AR = {
@@ -178,7 +178,7 @@ def verify(cid, freq, pol, sr, fec, registry=None):
     if l.get('symbol_rate') != sr or (l.get('fec') or '') != (fec or ''):
         return {'status': 'line_disagrees', 'sources': src, 'sources_count': len(src),
                 'line': {'symbol_rate': l.get('symbol_rate'), 'fec': l.get('fec')}}
-    # Owner 2026-12-07 (parent): verified_in_round was copied from the line while status was computed from the source
+    # verified_in_round was copied from the line while status was computed from the source
     # count, so a single-source line could read as verified on the card. One verdict now decides both: the flag is true
     # only where the status is verified, which already means two or more independent sources agreed.
     status = 'verified' if len(src) >= 2 else 'verified_single_source'
@@ -477,7 +477,7 @@ for row in cen['matches']:
                 _keep.append(b)
         bcs = _keep
 
-    # Owner rule 2026-12-07: family_only constrains the channel, not the commentator. A commentator is a fact
+    # family_only constrains the channel, not the commentator. A commentator is a fact
     # about the match, so a named one is shown even when the only channel claim was a broadcaster family.
     if not bcs:
         _fam_co = next((x.get('commentator_ar') for x in family_leads if x.get('commentator_ar')), None)
@@ -715,7 +715,7 @@ for row in cen['matches']:
         'broadcasts': bcs})
 
 # ---------------- channel status: four states at the row ----------------
-# Owner rule 2026-12-07. The lane's own vocabulary could not tell "nobody shows this match" from "nobody has
+# The lane's own vocabulary could not tell "nobody shows this match" from "nobody has
 # said yet": `not_yet` was the catch-all, the documented `none` was never written, and `expected` was a guess
 # about which clubs are interesting (it landed on exactly the fifteen fixtures involving Real Madrid or
 # Manchester United). The four states below are derived from evidence the table already holds, and every row

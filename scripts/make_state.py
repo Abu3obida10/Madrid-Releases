@@ -125,7 +125,7 @@ def entry(name, prev):
         return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": d.get("cycle_at"), "rows": 1,
                 "group": "main"}
     if key is None or key not in d:
-        # strict on a branch, a loud fallback on main (owner 2026-12-06 07:14Z): the strict exit is right, but it
+        # strict on a branch, a loud fallback on main: the strict exit is right, but it
         # stopped every lane tonight when one lane added a file MAIN did not know yet. The warning names the file
         # and the lane and says it landed in the fallback group, so it gets registered instead of quietly living there.
         return fallback_entry(name, raw, prev)
@@ -160,7 +160,7 @@ def carry_lane(out, old):
     if isinstance(lane, dict):
         carried = dict(lane)
         # run_at is when the counts were measured; carried_at is when a rebuild first copied that measurement into this
-        # file. Two times, not a boolean (owner 2026-12-09, parent 16:01): make_state runs seconds after live_from_lane
+        # file. Two times, not a boolean: make_state runs seconds after live_from_lane
         # in the same run, so a `carried: true` flag would be set on a fresh read too and would lie the other way. Only
         # the distance between the two times is honest.
         if not carried.get('carried_at'):
@@ -183,11 +183,11 @@ def build():
 
 if __name__ == "__main__":
     # The satellite layer is derived from channels_frequencies.json and then checked against it on every build
-    # (owner 2026-12-07). This runs before state.json is built, not after, because state.json records the sha256 of
+    #. This runs before state.json is built, not after, because state.json records the sha256 of
     # match_satellite_verified.json: a derive that ran after the hash would leave state.json one build stale and turn
     # every --check red. A derive or a check that fails stops the build here rather than publishing a disagreement.
     import subprocess
-    # Owner 2026-12-08 (parent): the derive below is a cross-lane republish - it rebuilds the satellite lane's file
+    # the derive below is a cross-lane republish - it rebuilds the satellite lane's file
     # from channels_frequencies.json because state.json records that file's sha256 and a stale copy would turn every
     # other lane's --check red. That backstop stays. What it must not be is silent: when it changes another lane's
     # file, the log says so, because a lane quietly republishing somebody else's output is a fact worth reading.
@@ -208,7 +208,7 @@ if __name__ == "__main__":
                 [sys.executable, os.path.join(ROOT, "scripts", "check_match_satellite.py"),
                  os.path.join(ROOT, "match_satellite_verified.json"),
                  os.path.join(ROOT, "channels_frequencies.json")],
-                # The canon table and the alias table must not contradict each other (owner 2026-12-07): one club on
+                # The canon table and the alias table must not contradict each other: one club on
                 # two ids, two clubs on one id, or a merge that dropped the Arabic name of the club it merged. The
                 # merge fix keeps the name, so this refuses only a genuine contradiction, and a contradiction is
                 # worth stopping the build for rather than reporting on a dashboard.

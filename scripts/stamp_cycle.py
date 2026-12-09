@@ -320,7 +320,7 @@ def main():
             if ca > top + 1:
                 resets.append("cycle_at: %s -> %s (was later than every lane stamp)" % (old, cyc["cycle_at"]))
     # ran_this_cycle is a snapshot taken at write time, never a live answer: a boolean inside a generated file
-    # cannot know what happened after it was written (owner, 2026-12-08 01:48Z). It is computed here from
+    # cannot know what happened after it was written. It is computed here from
     # cycle_at against the lane's own stamp - the same two numbers a reader has - and the reference it was
     # computed against is written beside it as ran_this_cycle_as_of. Nothing else feeds it.
     ca_final = ts(cyc.get("cycle_at")) if cyc.get("cycle_at") else None

@@ -77,7 +77,7 @@ UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 # the page's own statement of the zone it prints clocks in; see the docstring for why this is read, not assumed
 ZONE_LABEL = re.compile(r'منطقتك الزمنية</h6>\s*<div class="action">\s*<span>([^<]+)</span>')
 KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
-# Owner 2026-12-09 (parent): the second honest shape, the one scripts/apply_match_channels_patch.py already carries
+# the second honest shape, the one scripts/apply_match_channels_patch.py already carries
 # (its NA_KEY) - a fixture whose kickoff nobody announced, keyed with NA and publishing no time.
 NA_KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|NA\|ys:(\d+)\|ys:(\d+)$')
 NOT_STARTED = '0'
@@ -180,7 +180,7 @@ def listing_zone(html):
     return name
 
 
-# Owner 2026-12-09 (parent 12:37): the listing's clocks are pinned to this zone. The page names a zone per session -
+# the listing's clocks are pinned to this zone. The page names a zone per session -
 # Asia/Riyadh to a plain fetch, Cairo to a browser session in Cairo, Pacific on 2026-12-07 and America/New_York on the
 # 10:18Z run - and a zone that moves between runs makes every time in the layer wrong by three to seven hours with
 # nothing in the data to say so. The pin is declared, and a page that names a different zone is refused outright
@@ -196,7 +196,7 @@ def pinned_listing_zone(post_html, session_page):
     """
     found = listing_zone(post_html) or listing_zone(session_page)
     if found:
-        # Owner 2026-12-09 (parent 13:55): a zone the page names is the zone its clocks are printed in, so it is
+        # a zone the page names is the zone its clocks are printed in, so it is
         # converted with instead of refused. Measured on the session page: it prints America/Los_Angeles, and the 59
         # kickoffs that reading yields sit within an hour of the 59 pairs match_channels already holds, so the zone is
         # a fact about the listing and not a drift. A page that names nothing is still read as the pin.
@@ -306,7 +306,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
     for entry in fetched:
         day, html, url = entry[0], entry[1], entry[2]
         zone = entry[3] if len(entry) > 3 else listing_zone(html)
-        # Owner 2026-12-09 (parent 12:42): a page with no usable zone used to refuse the whole layer, so one page's
+        # a page with no usable zone used to refuse the whole layer, so one page's
         # clock stopped fifteen fixtures. The fixtures are the content and the clock is one field of it: the rows are
         # built with no time (keyed `date|NA|`, the shape the gate already reads for a fixture with no announced
         # kickoff) and say why, and nothing about them is inferred from the page's wall clock.
@@ -347,14 +347,14 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 continue
             # a listing label that names a competition already published under another label is mapped onto that
             # label, never declared a second time: two labels for one round is how a table ends up with seven
-            # fixtures in one place and one in another (owner 2026-12-07).
+            # fixtures in one place and one in another.
             label = r['comp']
             declared = comps.get(label)
             if declared is None and aliases and label in aliases:
                 label = aliases[label]
                 declared = comps.get(label)
             if exclusions and r['comp'] in exclusions:
-                # Owner 2026-12-08: an exclusion is a decision written down in competition_country.json, not a
+                # an exclusion is a decision written down in competition_country.json, not a
                 # fixture that fell through a gap. It is counted and named, never silently dropped.
                 skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
                                 'match_id': r['match_id'], 'match_key': key,
@@ -370,7 +370,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 entry = teams.get(str(tid)) or {}
                 country = str(entry.get('country') or '').strip()
                 if not country and declared.get('sides') == 'national_teams':
-                    # Owner 2026-12-08: in a competition declared sides=national_teams the side IS the country, so
+                    # in a competition declared sides=national_teams the side IS the country, so
                     # there is nothing to look up in team_country.json and nothing to invent - the name the listing
                     # prints is the country. Only a competition that declares this gets it: a club cup, including an
                     # international one such as the Intercontinental Cup, does not, so an unresolved club there is
@@ -544,7 +544,7 @@ def main(argv=None):
                 print('day %s did not answer: %s' % (day, e)); return 2
             zone_used, zone_found = pinned_listing_zone(html, session_page)
             if zone_used is None:
-                # Owner 2026-12-09 (parent 12:42): a page whose zone is not the pin no longer refuses the layer. The
+                # a page whose zone is not the pin no longer refuses the layer. The
                 # matches on it are real and confirmed; only the clock is not trustworthy, so the clock is what is
                 # refused. Each row is appended with no time, keyed `date|NA|`, and says why.
                 zone_refused = True
@@ -573,22 +573,22 @@ def main(argv=None):
                  'has not started is appended; a pair already in match_channels is skipped; a kickoff is never '
                  'corrected here. A side is only appended when it already carries a country and its competition is '
                  'declared, because the publish gate fails on either being missing.'),
-        # Owner 2026-12-08 (docs/reader-freshness.md): the file carries when its source was actually read, so a
+        # docs/reader-freshness.md: the file carries when its source was actually read, so a
         # reader that stopped reading is visible in the data instead of only in a log nobody opens.
         'source_read_at': now_utc(), 'source_read_ok': True, 'far_stopped': far_stopped,
-        # Owner 2026-12-09 (parent 12:37): the zone the times in this file were computed in, and what the page said
+        # the zone the times in this file were computed in, and what the page said
         # it prints in. Equal means the page agreed with the pin; an empty 'listing_zone_page_said' means the page
         # named no zone and the pin alone decided.
         'listing_zone': LISTING_ZONE, 'listing_zone_page_said': zone_said,
         # False means the page named a zone that is not the pin: its clocks were not read and the rows it produced
         # carry no time. The matches are still published - the clock is the only thing that was refused.
         # The zone the times were actually computed in, written every cycle: a page that changes its zone shows up
-        # in the data before the times go wrong, instead of being discovered from a complaint (owner 2026-12-09).
+        # in the data before the times go wrong, instead of being discovered from a complaint.
         'listing_zone_used': zone_used or '',
         # Why the zone above is the one used: 'page_said' when the listing named it, 'page_silent' when it named
         # nothing and the pin decided. A page that names something this parser cannot read lands in 'page_silent'
         # today, because listing_zone() cannot tell the two apart; when it can, 'page_unreadable' is added here and
-        # the pin stops being read as a statement the page made (owner 2026-12-09).
+        # the pin stops being read as a statement the page made.
         'listing_zone_reason': 'page_said' if zone_said else 'page_silent',
         'rows_without_a_time': sum(1 for r in rows if not r.get('kickoff_utc')),
         'sources': sources,

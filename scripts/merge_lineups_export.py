@@ -45,7 +45,7 @@ LANE_SOURCES = ('365scores', 'sofascore')
 BUILDER_SOURCES = {'365scores'}
 INDEX_FIELDS = ('file', 'lineup_type', 'source', 'source_by_side', 'status_by_side', 'name_script',
                 'checked_at', 'rows', 'kickoff_utc', 'competition_ar', 'home_name_ar', 'away_name_ar',
-                # Owner 2026-12-07 (parent): the lane records how it read and how old the read was, and this whitelist
+                # the lane records how it read and how old the read was, and this whitelist
                 # is what survives into the index. A field that exists upstream and is dropped here is the same loss as
                 # a field that stopped being true, so both travel with the entry.
                 'read_mode', 'read_age_s')
@@ -239,7 +239,7 @@ def index_entry(e, files_dir, lineups_dir=None):
         if tid is not None:
             out[side + '_team_id'] = tid
     # the published file is the one the index should measure: the repo's lineups/ first, because a document written
-    # from the export lands there and nowhere else, then the export root. Owner 2026-12-07 (parent): "set bytes from
+    # from the export lands there and nowhere else, then the export root. "set bytes from
     # what was written" - a size taken from a file that was never published describes nothing.
     cands = []
     if e.get('file'):
@@ -276,7 +276,7 @@ def fixture_entry(e, state='predicted'):
         if not block:
             continue
         if block.get('starters'):
-            # Owner 2026-12-08 (parent): the card draws from x/y alone, so a side that published a formation and
+            # the card draws from x/y alone, so a side that published a formation and
             # eleven names but no positions is placed on the pitch here instead of being served as a column.
             formation_pitch.place(block)
         out[side] = block
@@ -318,7 +318,7 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
     for key, e in (export.get('matches') or {}).items():
         st['incoming'] += 1
         cur = matches.get(key)
-        # Owner 2026-12-09 (parent): a row that withdraws a sheet is decided before the lane-source gate below,
+        # a row that withdraws a sheet is decided before the lane-source gate below,
         # because that row is a no-sheet row and carries no `source` of its own. It still has to be newer than the
         # sheet it withdraws: an older verdict never takes a newer sheet off the screen.
         w = withdrawal(e, cur)
@@ -347,7 +347,7 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
         if cur is not None and not newer(e.get('checked_at'), cur.get('checked_at')):
             st['kept_existing_newer'] += 1
             continue
-        # Owner 2026-12-08 (parent): the path is resolved before anything is written, so the same sheet cannot
+        # the path is resolved before anything is written, so the same sheet cannot
         # land under a second name and leave a file the index is the only way to find.
         wanted = e.get('file')
         dst_rel = name_for(key, wanted, by_key, cur, lineups_dir)
@@ -366,7 +366,7 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
                     st['files_unchanged'] += 1
                 by_key.setdefault(key, dst_rel)
         if write and e.get('file') and isinstance(e.get('lineup_doc'), dict):
-            # Owner 2026-12-07 (parent): the lane has no push rights, so the per-match document it built exists only in
+            # the lane has no push rights, so the per-match document it built exists only in
             # its clone while the index already carries the path. That is a dangling pointer, and it is why three
             # confirmed sheets read predicted_not_carried. The export now carries the document itself; write it where
             # the index says it is, and measure bytes from the file that was actually written.
@@ -383,7 +383,7 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
         st['merged_index'] += 1
         kind = e.get('lineup_type')
         if kind in ('predicted', 'standard'):
-            # Owner 2026-12-07 (parent): a confirmed sheet belongs in this file too, as `confirmed`. It is written
+            # a confirmed sheet belongs in this file too, as `confirmed`. It is written
             # whether or not a row already exists - a fixture with no row at all used to stay absent for ever - it
             # replaces an older predicted row for the same key, and it is never itself replaced by a prediction,
             # because a sheet the source confirmed outranks one it guessed. Nothing is deleted: a predicted row for
@@ -397,12 +397,12 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
                     st['predicted_kept_newer'] += 1
                     continue
                 if not newer(e.get('checked_at'), cur.get('checked_at')):
-                    # Owner 2026-12-08 (lineups lane): a `none` row written by the 365-only builder is not a newer
+                    # a `none` row written by the 365-only builder is not a newer
                     # read of a sheet from a source that builder never opens. Without this, every gate fire rebuilds
                     # the doc from 365, stamps `none` with the run time, and then beats the lane's SofaScore sheet on
                     # checked_at - the sheet is dropped not because anyone re-read it, but because nobody read it.
                     # The sheet's own read time stays its checked_at; only a same-source read may outrank it.
-                    # Owner 2026-12-08 (parent): the rule protects a `predicted` sheet only, and a `confirmed` sheet
+                    # the rule protects a `predicted` sheet only, and a `confirmed` sheet
                     # from another source loses to a `none` from 365 by the same route. A confirmed XI is stronger
                     # evidence than a predicted one, so the shape is the same defect with a worse outcome: the screen
                     # says "no lineup" about a match whose XI is published.
@@ -420,7 +420,7 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
                 st['confirmed_merged'] = st.get('confirmed_merged', 0) + 1
             else:
                 st['predicted_merged'] += 1
-    # Owner 2026-12-07 (parent): the export carries the current window, so a fixture it does not mention kept a
+    # the export carries the current window, so a fixture it does not mention kept a
     # `none` row for ever - five of them still said "no XI published" while the index held a confirmed sheet read
     # hours earlier. The index is the same lane's own record, so a row that is not confirmed there is upgraded from
     # it: same data, same owner, no second source. Nothing is deleted and a predicted row for a match that has not
@@ -457,7 +457,7 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
     st['withdrawn'] = withdrawn
     st['sheets_after'] = sum(1 for e in matches.values()
                              if carries_a_sheet(e, sheet_paths(e, lineups_dir, files_dir)))
-    # Owner 2026-12-07 (parent): "Stamp what it merged: the export's own generated time and the number of entries it
+    # "Stamp what it merged: the export's own generated time and the number of entries it
     # touched, so the next reader can tell a merged run from a skipped one." A skipped run leaves this untouched, so
     # its absence is the record that no export was merged on that fire.
     index['export_merge'] = {

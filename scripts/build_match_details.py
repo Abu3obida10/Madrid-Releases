@@ -308,7 +308,7 @@ def venue_block(name, url):
 
 
 # ---------------------------------------------------------------- page cache
-# Owner 2026-12-08 (parent): one fixture sits inside the three-hour window for twenty-four fires, and every
+# one fixture sits inside the three-hour window for twenty-four fires, and every
 # fire read its page again - forty minutes apart, for a page whose lineup cannot have changed in between.
 # The cache keeps the page; what it never does is move the read time. A page served from the cache feeds the
 # lineup doc and the head-to-head block with the instant it was really read, because a cached page stamped
@@ -318,7 +318,7 @@ PAGE_CACHE = os.environ.get('MATCH_PAGE_CACHE') or os.path.join(ROOT, '.match_pa
 PAGE_TTL = int(os.environ.get('MATCH_PAGE_TTL') or 900)
 PAGE_STATS = {'hit': 0, 'fetch': 0, 'unusable': 0}
 PAGE_LOCK = threading.Lock()
-# Owner 2026-12-08 (parent): the flat TTL above was honest and useless - at this lane's own fifteen-minute
+# the flat TTL above was honest and useless - at this lane's own fifteen-minute
 # cadence a page is already older than the TTL when the next fire asks for it, so it saved the duplicate fires
 # and nothing else. What follows reuses a page only where re-reading it cannot tell us anything new.
 XI_LEAD_MIN = int(os.environ.get('MATCH_XI_LEAD_MIN') or 60)   # a confirmed XI lands 44-49 minutes before kickoff
@@ -498,7 +498,7 @@ def get_json(url, tries=3):
                 html = urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
             except urllib.error.HTTPError as e:
                 if 400 <= int(getattr(e, 'code', 0) or 0) < 500 and e.code not in (408, 425, 429):
-                    # Owner 2026-12-08 (parent): a dead match id (404) or a refused read (403) answers the same
+                    # a dead match id (404) or a refused read (403) answers the same
                     # way three times, and retrying it only adds requests to a source that has already said no.
                     # 429 is the one 4xx that is genuinely transient, so it keeps its retries and gets room.
                     raise _PermanentRead('%s %s' % (e.code, url), e.code)
@@ -652,7 +652,7 @@ def count_foreign(countries, home, code_to_name):
     code (a member row that carries both `cname` and `ccode`). When the page never pairs the team's code with a name,
     and no member's country equals it, the answer is None - not a count of everybody.
     """
-    # Owner 2026-12-09 (parent 12:26): `INT` is the code FotMob gives a national team, and a national squad is by
+    # `INT` is the code FotMob gives a national team, and a national squad is by
     # definition drawn from one country, so its foreign count is 0 - that is the definition of the squad, not a
     # guess from what the code means. Every other code that the page never pairs with a name stays None.
     if str(home or '').strip().lower() == 'int':
@@ -834,7 +834,7 @@ def write_if_changed(path, doc, stamp='updated_at'):
 
     Every run would otherwise rewrite all 550 files and put 10 MB of identical JSON in the commit history.
     """
-    # Owner 2026-12-09 00:10 Cairo: the worker serves lineups/<name>.json - __LV_DIR_PATH in
+    # 10 Cairo: the worker serves lineups/<name>.json - __LV_DIR_PATH in
     # worker/madrid-live.deployed is /^(match_details|lineups|player_stats)\// - so a document written here reaches a
     # screen exactly as expected_lineups.json does. Same normalisation as the predicted document: the eleven in
     # display order (goalkeeper first) and the fallback a screen draws when a player has no photo. Done before the
@@ -864,7 +864,7 @@ def main():
     offset = int(sys.argv[sys.argv.index('--offset') + 1]) if '--offset' in sys.argv else 0
     skip_teams = '--skip-teams' in sys.argv
     teams_only = '--teams-only' in sys.argv
-    # Owner 2026-12-07 (parent): the 15-minute lane reads only the fixtures inside three hours of kickoff, so the
+    # the 15-minute lane reads only the fixtures inside three hours of kickoff, so the
     # reader has to be pointable at a handful of them instead of the whole fixture list. The flag was in this
     # file's usage line and nowhere in its code.
     only = {sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == '--only-match' and i + 1 < len(sys.argv)}
@@ -906,7 +906,7 @@ def main():
         todo = []
     print('matches %d, with fotmob id %d, building %d' % (len(keys), len(fid_for), len(todo)))
 
-    # Owner 2026-12-08 (parent): the kickoff a page is reused on is the centre's, the same one the shards and the
+    # the kickoff a page is reused on is the centre's, the same one the shards and the
     # gate read. match_stats carries its own kickoff; when the two disagree the page is read on the centre's time
     # and the disagreement is reported as a bug, never quietly picked from.
     ko_for = {}
@@ -929,7 +929,7 @@ def main():
             try:
                 return k, match_page(fid_for[k], ko_for.get(k))
             except Exception as e:  # noqa: BLE001
-                # Owner 2026-12-08 (parent): the exception type alone made a dead match id (404) and a throttled
+                # the exception type alone made a dead match id (404) and a throttled
                 # read (429) the same word in the index, so a permanent defect read as a transient one. The status
                 # code is the fact that tells them apart; the type stays in front of it.
                 code = getattr(e, 'code', None)
@@ -1001,7 +1001,7 @@ def main():
         present = {f[:-5] for f in os.listdir(os.path.join(ROOT, LINEUP_DIR)) if f.endswith('.json')}
     except OSError:
         pass
-    # Owner 2026-12-08 (parent): a lineup document is written only for the fixture its teams belong to, and the
+    # a lineup document is written only for the fixture its teams belong to, and the
     # club id it publishes is the CENTRE's id for that side - never the reading source's own id under a name that
     # means the centre's club id everywhere else. Measured on the 28 committed files for 2026-12-07: 48 of 56
     # sides did not match the centre, and four documents were lineups for other matches entirely (Pescara x
@@ -1073,7 +1073,7 @@ def main():
                         'lineup_standard': len(present | {lineup_name(k, named) for k in lineups}),
                         'errors': 0},
              'matches': {}}
-    # Owner 2026-12-07: this writer replaces a file other lanes also write, so it starts from the document
+    # this writer replaces a file other lanes also write, so it starts from the document
     # it read rather than from a fresh dict. Building a new one dropped every top-level key this builder
     # does not author - the merge's export_merge stamp and the read-time aggregates - and every entry it
     # rewrote lost checked_at, source, source_by_side, rows and read_mode, because `ent` below carries four
@@ -1096,7 +1096,7 @@ def main():
         # one owner per lineup_type: an entry the 365scores lane wrote (source == OWNED_SOURCE) is not overwritten
         # by a FotMob refresh, which would reset it to lastStarting11 / not_read and silently empty the day shard.
         # A real change of state goes through the owner.
-        # Owner 2026-12-08 (parent): ownership is "do not downgrade", not "never replace". Venezia-Sassuolo
+        # ownership is "do not downgrade", not "never replace". Venezia-Sassuolo
         # 2026-12-07 17:30 kept a 365 entry (lineup_type predicted, checked 15:08Z) while an announced sheet for the
         # same fixture sat in lineups/ read at 20:26Z, so the served shard said a predicted XI for a match that had
         # a real team sheet. An announced sheet this run can see replaces a predicted entry; every other 365 entry
@@ -1143,7 +1143,7 @@ def main():
             authored['checked_at'] = merged['checked_at']
         idx['matches'][k] = merged
         updates[k], pops[k] = authored, dropped
-    # Owner 2026-12-09 (parent): this file has several writers and a run can outlive another lane's push. At 03:17Z
+    # this file has several writers and a run can outlive another lane's push. At 03:17Z
     # the lineups lane typed six fixtures not_covered and recorded post_whistle_checks on ten; the 03:18Z cycle of
     # this lane wrote back the copy it had read before that and put the previous entries back. The keys this run
     # authored are re-applied to the document on disk now; a key it did not touch keeps what the file says, and a
@@ -1216,7 +1216,7 @@ def main():
         except OSError:
             ent['bytes'] = None
 
-    # Owner 2026-12-07 (parent): the head-to-head block sits on the same page read as the lineup, and the
+    # the head-to-head block sits on the same page read as the lineup, and the
     # details screen is the one that shows it. It is published as its own file instead of being added to the
     # per-match lineup files: a lineup file that exists keeps its exact shape, an app that reads it sees nothing
     # new, and no fixture without a published XI gets a file that looks like one. A key read once keeps its
@@ -1259,7 +1259,7 @@ def main():
     for t, v in teams.items():
         v.pop('positions', None)
         write_if_changed(os.path.join(ROOT, TEAM_DIR, '%s.json' % t), v, stamp='read_at_utc')
-    # Owner 2026-12-07 (parent): the marker is the content, not the clock. This index carried the build second on
+    # the marker is the content, not the clock. This index carried the build second on
     # every run, so a 15-minute lane that rebuilt today's shard from it restamped the shard every quarter of an
     # hour while nothing in the XI had changed. The marker now moves only when the entries do.
     if prev and prev.get('updated_at') and (prev.get('matches') or {}) == idx['matches']:
@@ -1290,7 +1290,7 @@ def main():
             'referee_ar_source': rb.get('name_ar_source'),
             'source_url': 'https://www.fotmob.com/match/%s' % fid_for.get(k, ''), 'read_at_utc': now()}
     os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
-    # Owner 2026-12-07 (parent): same rule as the index above - the marker is the content. A partial read that
+    # same rule as the index above - the marker is the content. A partial read that
     # found nothing new must not restamp a file the centre lane reads every ten minutes.
     if old and old.get('updated_at') and (old.get('matches') or {}) == vr['matches']:
         vr['updated_at'] = old['updated_at']

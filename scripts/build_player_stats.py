@@ -281,7 +281,7 @@ def fixture_priority(row):
 
 
 # ------------------------------------------------------------------ shards
-# Owner 2026-12-08 (parent): one slug rule for the whole repo, imported rather than copied. A second
+# one slug rule for the whole repo, imported rather than copied. A second
 # implementation of the same idea drifts, and a match file whose name the worker's route regex rejects is a 404 for
 # a file that is committed and correct. build_match_details.slug() is what already names every file under lineups/.
 sys.path.insert(0, HERE)
@@ -451,7 +451,7 @@ def main():
                     if not p.get('player_id'):
                         continue
                     pid = str(p['player_id'])
-                    # Owner 2026-12-08: a key whose value is null is not an absent key - it is a dash on the
+                    # a key whose value is null is not an absent key - it is a dash on the
                     # screen. The shard carries "position": null for the players a source could not place, and
                     # copying that through put 314 null positions and 208 null photos in the file. Absent is
                     # absent: the key is dropped, and the player keeps his place in the squad.
@@ -550,7 +550,7 @@ def main():
         'counts': counts,
         'matches': matches,
     }
-    # Owner 2026-12-08: a fixture carried forward from the previous file keeps the keys it was built with, and an
+    # a fixture carried forward from the previous file keeps the keys it was built with, and an
     # earlier build wrote "position": null / "photo": null where the shard held no value. A null is a dash on the
     # screen, so every player entry is normalised here, whichever build produced it.
     for _fx in matches.values():

@@ -25,7 +25,7 @@ STANDINGS = os.path.join(ROOT, 'competition_standings.json')
 CANONICAL = os.path.join(ROOT, 'data', 'competition_canonical.json')
 PATCH = os.path.join(ROOT, 'data', 'competition_name_unification.json')
 
-# Variants the owner's own instruction settled on 2026-12-07 ("الدوري البرتغالي and الدوري البرتغالي الممتاز are two
+# Variants settled on 2026-12-07 ("الدوري البرتغالي and الدوري البرتغالي الممتاز are two
 # rows for one competition"). The unification patch lists البرتغالي الممتاز as missing from standings, not as a
 # duplicate, so the merge is recorded here with its reason rather than inferred from the strings.
 OWNER_VARIANTS = [
@@ -41,7 +41,7 @@ OWNER_VARIANTS = [
              '(دوري الدرجة الأولى الإنجليزي and الدوري الإنجليزي | الدرجة الأولى) and neither is preferred. 12 live '
              'matches carry the pipe spelling, and with no entry here the standings and scorers lookups found nothing '
              'under it while the same competition was served under the other two spellings')},
-    # Owner 2026-12-08 (the competition-id table he settled): four spellings on his list are competitions already
+    # The competition-id table (2026-12-08): four spellings on the list are competitions already
     # published under another name. They are aliases, not new keys - the id column of that table names one competition
     # for each pair, and a second key would split one competition's table in two.
     {'keys': ['البطولة المغربية الاحترافية إنوي', 'الدوري المغربي'], 'canonical': 'البطولة المغربية الاحترافية إنوي',
@@ -66,7 +66,7 @@ OWNER_VARIANTS = [
 ]
 
 
-# Competitions the owner follows that the centre does not serve, so the centre-string loop can never create them.
+# Competitions followed here that the centre does not serve, so the centre-string loop can never create them.
 # Without an entry here their spellings resolve to nothing and a scorer table stays no_source - silently, which is
 # the failure this file exists to prevent. The id is never written here: it comes from data/competition_ids_verified.json
 # where it was checked against 365's own competition record, and the build fails if a pinned name has no id there.
@@ -134,11 +134,11 @@ def build():
                 alias[k] = g['canonical']
                 why[k] = g.get('why') or 'listed as a spelling of %s' % g['canonical']
                 group_keys.setdefault(g['canonical'], []).append(k)
-    # Owner 2026-12-07 (parent): a name is not new until the entries we already hold say so. The alias list exists
+    # a name is not new until the entries we already hold say so. The alias list exists
     # so a second spelling resolves to the first entry; a matcher that never consults it makes the alias decorative,
     # and a renamed competition then appears twice - once under each spelling - which nobody notices until someone
     # counts. The groups above win over this, so an explicit decision still beats a recorded alias.
-    # Owner 2026-12-08 (parent 14:16Z): a name the groups above just decided is the canonical one must not be read
+    # a name the groups above just decided is the canonical one must not be read
     # back as an alias of the old name from the committed registry - that is how a rejected spelling survived its own
     # fix. The groups are the decision; the registry only fills in what they do not name.
     _decided = {g.get('canonical') for g in groups if g.get('canonical')}
@@ -164,7 +164,7 @@ def build():
                                'why': 'no standings table names it, so its id is its own Arabic name and nothing '
                                       'external confirms the identity. It still keys a scope list; it is listed here '
                                       'so nobody mistakes it for an id the source verified'})
-        # Owner 2026-12-07: a spelling the registry declares is an alias of a competition stays an alias even when
+        # a spelling the registry declares is an alias of a competition stays an alias even when
         # no fixture in today's centre carries it - otherwise the English name of a renamed competition is dropped
         # from the registry the first time a build runs without it, and the next source that spells it that way
         # creates a second entry.
@@ -172,7 +172,7 @@ def build():
             if k != canon and k not in entry['aliases']:
                 entry['aliases'].append(k)
         comps[canon] = entry
-    # Owner 2026-12-07 (parent): a competition he follows can be absent from the centre entirely. The centre-string
+    # a competition he follows can be absent from the centre entirely. The centre-string
     # loop above cannot create it, so a spelling the scorers lane serves would resolve to nothing. Pinned entries are
     # merged here, before the id assignment, so their ids still come from the verified file and nothing is guessed.
     for pin in PINNED_COMPETITIONS:
@@ -189,7 +189,7 @@ def build():
 
     # the alias target itself may have no standings entry while its variant does
     for name, e in comps.items():
-        # Owner 2026-12-07: this branch tested e['id'], which is always set ('name:...' when there is no standings
+        # this branch tested e['id'], which is always set ('name:...' when there is no standings
         # row), so a competition served under a new name could never borrow the id its alias already holds. The
         # question is whether a 365scores id was found, not whether the id string exists.
         if not e.get('c365_id'):
@@ -197,12 +197,12 @@ def build():
                 sid = (standings.get(a) or {}).get('competition_id')
                 if sid:
                     e['c365_id'], e['id'] = sid, 'c365:%s' % sid
-                    # Owner 2026-12-07 (parent): this branch gave the entry a standings id and left identity_source
+                    # this branch gave the entry a standings id and left identity_source
                     # saying no standings table names it, so c365:627 carried a table's id while claiming it had none.
                     # An id and the sentence that explains where it came from are set together or not at all.
                     e['identity_source'] = '365scores standings id'
                     break
-    # Owner 2026-12-07: a name-only competition gets an id only from the hand-verified file, where each id was checked
+    # a name-only competition gets an id only from the hand-verified file, where each id was checked
     # against 365's own competition record and standings response for that id. A competition absent from it stays
     # name-only and stays in `unresolved`, so a missing id never turns into a guess by name similarity.
     try:
@@ -212,23 +212,23 @@ def build():
     _by_name = {e['feed_name']: e for e in (_ver.get('entries') or [])}
     for _e in comps.values():
         _v = _by_name.get(_e['name_ar'])
-        # Owner 2026-12-07 (parent): a pinned competition takes its id from the hand-verified file even when the
+        # a pinned competition takes its id from the hand-verified file even when the
         # standings registry also names one, because that is the record where someone checked 365's own competition
         # page, and the entry has to say so rather than look like a table match.
         if _v and (not _e.get('c365_id') or _e.get('pinned')):
             _e['c365_id'] = str(_v['competition_id'])
             _e['id'] = 'c365:%s' % _e['c365_id']
-            # Owner 2026-12-08: the sentence carries the date the id was checked, read from the entry (or the file)
+            # the sentence carries the date the id was checked, read from the entry (or the file)
             # rather than frozen in the code - a row verified today must not claim it was verified on 12-07.
             _when = (_v.get('verified_at') or _ver.get('verified_at') or '2026-12-07T00:00:00Z')[:10]
             _e['identity_source'] = '365scores id verified by hand %s against 365 own competition record' % _when
-    # Owner 2026-12-07 (parent): a pinned competition with no id in the verified file would sit in the file as a
+    # a pinned competition with no id in the verified file would sit in the file as a
     # name-only entry that no source confirmed, which is the one thing this file must never do. Fail the build instead.
     _noid = [e['name_ar'] for e in comps.values() if e.get('pinned') and not e.get('c365_id')]
     if _noid:
         raise ValueError('pinned competition with no verified id in data/competition_ids_verified.json: %s' % ', '.join(_noid))
 
-    # Owner 2026-12-07: a rebuild must never silently overwrite something a human checked. A competition whose
+    # a rebuild must never silently overwrite something a human checked. A competition whose
     # identity_source was verified by hand keeps that wording even once a standings table starts naming an id for it,
     # because the generic string would erase the only record that someone looked at the source.
     try:

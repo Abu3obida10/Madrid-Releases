@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import build_competition_canonical as C  # noqa: E402
 import build_competition_tables as B  # noqa: E402
 
-# spelling -> the id of the competition it means. Owner 2026-12-08 (the competition-id table).
+# spelling -> the id of the competition it means. The competition-id table, 2026-12-08.
 ALIASES = [
     ("الدوري المغربي", "c365:557"),
     ("الدوري التركي الممتاز", "c365:78"),
@@ -72,7 +72,7 @@ class Decisions(unittest.TestCase):
         self.assertIn("دوري أبطال الخليج للأندية", entry["aliases"])
 
     def test_the_iraqi_first_division_is_not_the_iraqi_premier_league(self):
-        # owner 2026-12-08: 6822 is a different competition (20 clubs against 15), so it is never this name's id
+        # 6822 is a different competition (20 clubs against 15), so it is never this name's id
         self.assertNotEqual(self.by_string["الدوري العراقي الدرجة الأولى"].get("c365_id"), "6822")
 
     def test_every_name_he_gave_an_id_is_one_the_tables_build_asks_for(self):

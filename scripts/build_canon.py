@@ -223,7 +223,7 @@ def main():
             fot.setdefault(str(t['fotmob_id']), cid)
             rec['fotmob_ids'].append(str(t['fotmob_id']))
 
-    # Owner 2026-12-09 (parent 10:58): the id space decides the tag, but the map it decided from was built only from
+    # the id space decides the tag, but the map it decided from was built only from
     # team_crests.json - so a number the centre publishes as its own ys id (`2026-12-06|16:00|ys:1799393|ys:101668`)
     # was tagged `fm:` when the row reached the canon, and match_channels.json ended up holding the same fixture
     # twice under two prefixes. The centre's own team ids are ys ids by definition; register them before any row is
@@ -284,7 +284,7 @@ def main():
             continue
         hid, aid = mc_ids(best)
         for ar, target in ((m.get('home_ar'), hid), (m.get('away_ar'), aid)):
-            # a name is not an identity (owner 2026-12-06 05:48Z): the alignment pass was creating a team record keyed
+            # a name is not an identity: the alignment pass was creating a team record keyed
             # by the NAME when the centre row carried no id (`n:اياكس` next to the real `ys:8593`, `fm:101668` next to
             # `ys:101668`). Eleven such records appeared in one build, each duplicating a club that already existed,
             # and they would have been published on the next cycle. A placeholder side is counted and skipped.
@@ -292,7 +292,7 @@ def main():
                 placeholder_skipped.append(ar)
                 continue
             if ar and target and alias.get(norm(ar)) != target:
-                # Owner 2026-12-09: similarity is a proposal, evidence is confirmation, and a national-team name is
+                # similarity is a proposal, evidence is confirmation, and a national-team name is
                 # not a club. The row stays - this lane records, it does not close - and the refusal is written with
                 # its scope, so the count moves the day something goes wrong.
                 refusal = alias_refusal(ar, target)
@@ -375,7 +375,7 @@ def main():
         json.dump(mc, open(MC, 'w'), ensure_ascii=False, indent=1)
             # merge the published table under the freshly built one: a team another lane taught us is kept,
         # and names/fotmob ids accumulate instead of being dropped by the rebuild
-        # merge over what is PUBLISHED, not over a local snapshot (owner 2026-12-06 04:49Z): PREV went two
+        # merge over what is PUBLISHED, not over a local snapshot: PREV went two
         # hours stale and the rebuild then dropped 3 Arabic names the alias patch had just added, plus the
         # merged_from history of 23 teams. The clone is reset to origin/main at the top of every cycle, so
         # its copy of the file is the published one; PREV is only a fallback when that is absent.
@@ -402,7 +402,7 @@ def main():
                     if v not in rec.setdefault(k, []):
                         rec[k].append(v)
                         merged += 1
-            # provenance travels with the record (owner 2026-12-06 04:49Z): the rebuild recomputes names and
+            # provenance travels with the record: the rebuild recomputes names and
             # ids, not the history of how a club was merged or why a shared name was refused. Dropping those
             # fields made the table look 44 values lighter than the published one and the guard refused it.
             for k in ('merged_from', 'disambiguate', 'country', 'shared_with', 'name_resolution', 'source',
@@ -428,7 +428,7 @@ def main():
         if aa or ac:
             print('canon_alias_additions: %d name(s) added, %d record(s) created' % (aa, ac))
         # the file is shaped where it is written: a repeated list entry is one fact, not many, and dropping
-        # the repetition here is what lets a rebuild of identical content publish (owner 2026-12-07).
+        # the repetition here is what lets a rebuild of identical content publish.
         removed = sum(dedupe_record_lists(rec) for rec in teams.values())
         if removed:
             print('duplicate list entries removed: %d' % removed)
@@ -440,7 +440,7 @@ def main():
                            'canon is the identity; the name index is only a fallback.',
                    'teams': sorted(teams.values(), key=lambda r: r['cid']),
                    'alias_refused': refused_doc}
-        # owner 2026-12-06 04:14Z: the stamp describes the CONTENT. generated_at moves with the content,
+        # 14Z: the stamp describes the CONTENT. generated_at moves with the content,
         # and content_sha256 says what that content is, so a stale copy cannot read as a fresh one.
         _body = json.dumps({k: v for k, v in doc.items() if k not in ('generated_at', 'content_sha256')},
                            sort_keys=True, ensure_ascii=False, separators=(',', ':'))

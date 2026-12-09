@@ -31,7 +31,7 @@ TOL = 0.5
 
 # Labels we have decided cannot resolve to one channel, each with its reason. They are printed on every run with a
 # count, so a row that is skipped is never a silent skip: adding a second entry shows up as a diff in this file, and a
-# label that starts carrying tuning numbers is drift like any other. Owner 2026-12-07.
+# label that starts carrying tuning numbers is drift like any other.
 EXCLUDED_LABELS = {
     "MBC": ("MBC alone names a family, not a channel: MBC 1, MBC 2, MBC Action and MBC \u0645\u0635\u0631 are different "
             "channels on different frequencies, and the one source row that names it also carries an alias pointing at "
@@ -91,7 +91,7 @@ def main():
         index[ch.get("channel_id")] = [
             # centre is the two-decimal number the transponder listing prints; tune is the integer a viewer types where
             # the line records one. A published row matches when its number is within TOL of the centre, or equals the
-            # recorded tune exactly (owner 2026-12-07). Nothing else is loosened: a neighbouring transponder 1 MHz away
+            # recorded tune exactly. Nothing else is loosened: a neighbouring transponder 1 MHz away
             # is still drift, and a tune of 12523 does not let 12524 through.
             {"sat": s.get("satellite"), "pos": pos_norm(s.get("position")), "centre": float(s.get("frequency")),
              "tune": (float(s["frequency_tune"]) if s.get("frequency_tune") not in (None, "", 0) else None)}
@@ -152,7 +152,7 @@ def main():
         if has_sat:
             matches_with_sat += 1
 
-    # Provenance by content, not by clock (owner 2026-12-07). A layer rebuilt a second before the registry's last write
+    # Provenance by content, not by clock. A layer rebuilt a second before the registry's last write
     # used to look stale for ever, and a layer built from an older registry looked current as long as its clock was
     # later. The layer records the content stamp it was derived from; the guard recomputes it from the file it is
     # checking. Equal stamps mean the layer is in front of this registry by construction, whatever the times say.

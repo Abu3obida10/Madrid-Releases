@@ -72,7 +72,7 @@ class Window(unittest.TestCase):
         self.assertEqual(idx['2026-12-07|19:00|ys:3|ys:4']['lineup_type'], 'standard')
 
     def test_a_published_sheet_is_not_traded_for_a_placeholder_at_the_new_key(self):
-        # owner 2026-12-08: the old code deleted the entry that followed the moved key whenever the new key already
+        # the old code deleted the entry that followed the moved key whenever the new key already
         # had one. A standard row pointing at a real lineup file went, a placeholder stayed, and the run counted
         # the fixture as followed. Two rows for one fixture merge by what they know now.
         json.dump({'matches': [{'match_key': '2026-12-07|19:00|ys:3|ys:4',
@@ -117,7 +117,7 @@ class Window(unittest.TestCase):
         self.assertIn('downgraded 0', r.stdout)
 
     def test_a_sheet_on_disk_the_index_does_not_point_at_upgrades_the_row(self):
-        # owner 2026-12-08: this is the live shape. A sheet was written after the index row was built, the row kept
+        # this is the live shape. A sheet was written after the index row was built, the row kept
         # saying predicted with no file, and the shard served a prediction for a fixture whose announced XI was
         # already in lineups/. The tree answers for itself.
         os.makedirs(os.path.join(self.d, 'lineups'))
@@ -150,7 +150,7 @@ class Window(unittest.TestCase):
         self.assertIn('upgraded 0', r.stdout)
 
     def test_the_counts_are_recomputed_from_the_rows_after_an_upgrade(self):
-        # owner 2026-12-08: the Venezia run upgraded one row and left `lineup_standard: 286` beside 287 rows. A count
+        # the Venezia run upgraded one row and left `lineup_standard: 286` beside 287 rows. A count
         # derived from the rows is computed from them at the end of the run, never carried and adjusted.
         os.makedirs(os.path.join(self.d, 'lineups'))
         json.dump({'match_key': '2026-12-07|17:00|ys:1|ys:2', 'lineup_type': 'standard',
@@ -182,7 +182,7 @@ class Window(unittest.TestCase):
         self.assertEqual(doc['counts']['lineup_standard'], 1)   # ys:3|ys:4 only; the orphan is not a row
 
     def test_a_runs_total_is_not_a_field_in_the_file(self):
-        # owner 2026-12-08: `indexed_from_center` described what a run added, not what the file holds - carried at 5
+        # `indexed_from_center` described what a run added, not what the file holds - carried at 5
         # while 17 rows said they were indexed from the centre, and unrepairable because the note it would have to be
         # derived from is itself overwritten. A number that describes a run is a log line, not a field.
         json.dump({'schema': 1, 'counts': {'matches': 1, 'indexed_from_center': 5}, 'matches': {}},

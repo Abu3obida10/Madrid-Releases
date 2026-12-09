@@ -72,7 +72,7 @@ def resolve(name, ids):
         (r'^دبي الرياضية ?2$', lambda m: 'dubaisports2'),
         # «تطبيق ثمانية» is not a name rule: the label names the app channel, and a name rule would write it as a
         # mapped row with channel_kind 'tv' on a channel that carries no transponder. It stays a platform label,
-        # with the live id (owner 2026-12-09: the registry renamed thmanyah-app -> thmanyah2 for the tv channel and
+        # with the live id (the registry renamed thmanyah-app -> thmanyah2 for the tv channel and
         # kept thmanyahapp for the app; this rule and the table below still named the old ids).
         (r'^الشارقة الرياضية$', lambda m: 'sharjahsport'),
         (r'^الشارقة الرياضية ?2$', lambda m: 'sharjahsport2'),
@@ -181,7 +181,7 @@ def build():
     # The alias layer is a registry, not a snapshot of one window: a label that is not in this run's
     # match_channels keeps the mapping it was published with. Dropping it loses the Arabic/English merge in
     # build_broadcasts - the same channel then prints as two rows on the card - and takes its transponders with
-    # it. Owner 2026-12-07. A label with no id and no platform carries nothing, so it is not kept.
+    # it. A label with no id and no platform carries nothing, so it is not kept.
     carried = 0
     try:
         for a in (load('channel_alias_ar.json').get('aliases') or []):
@@ -262,7 +262,7 @@ def main():
     a, m = build()
     open(os.path.join(ROOT, 'channel_alias_ar.json'), 'w', encoding='utf8').write(
         json.dumps(a, ensure_ascii=False, indent=1) + '\n')
-    # Owner 2026-12-07 (parent): match_satellite_verified.json has one writer, derive_match_satellite.py, which
+    # match_satellite_verified.json has one writer, derive_match_satellite.py, which
     # records the registry digest and builds the 328-match layer the app reads. This builder reads the older inputs
     # (channel_sat_map.json + sat_frequencies.json) and emits a different schema with no digest, so writing it here
     # put a 255-match file on a 328-match path: a reader saw 73 matches deleted and could not tell it was a schema

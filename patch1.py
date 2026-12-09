@@ -65,7 +65,7 @@ old_pick = """        cand = [v for _, v in sum(ch_vals.values(), [])]
             row['commentator_variants'] = sorted({v for _, v in sum(com_vals.values(), [])})"""
 new_pick = """        auth = set(slot['auth'])
         def pick(vals):
-            # owner 2026-12-07: a value the app's own published layer carries is the one served; a
+            # a value the app's own published layer carries is the one served; a
             # source that disagrees is recorded as disputed and never strips the app's value.
             for src, v in sum(vals.values(), []):
                 if src in auth:

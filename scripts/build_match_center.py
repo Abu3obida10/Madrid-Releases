@@ -3212,10 +3212,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             # Madrid, Agosto v Al Ahly, Real Madrid v Betis - and the published file had carried all five. A row with
             # a written reason is not a row to hide.
             usable.append(rec)
-            held = [h for h in held if h.get('match_key') != rec.get('match_key')]
-            held.append({'match_key': rec.get('match_key'),
-                         'reason': 'published with kickoff_time_unknown: the source has not announced a kickoff and '
-                                   'the row says so on itself, so the fixture keeps its place'})
+            # A row this branch publishes is not held: `held` means "this build kept the row out", and an entry for
+            # a row that is in matches[] says the opposite of what happened. The reason belongs on the row, and the
+            # row carries it (kickoff_time_unknown, kickoff_state, kickoff_reason_ar), so nothing is lost by not
+            # repeating it here.
             continue
         if (rec.get('status') or '') == 'postponed':
             # Owner 2026-12-07 (parent): a postponed fixture with no announced kickoff is a real match with a real
@@ -3224,10 +3224,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             # published, flagged, and the reason stays in held[] as a record rather than as a gate.
             rec['kickoff_time_unknown'] = True
             usable.append(rec)
-            held = [h for h in held if h.get('match_key') != rec.get('match_key')]
-            held.append({'match_key': rec.get('match_key'),
-                         'reason': 'postponed with no announced kickoff: published with kickoff_time_unknown, '
-                                   'the key still carries no time'})
+            # Published, so not held: same rule as the branch above. The postponed state is on the row itself.
             continue
         held = [h for h in held if h.get('match_key') != rec.get('match_key')]
         held.append({'match_key': rec.get('match_key'),

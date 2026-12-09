@@ -13,6 +13,7 @@ published ones: the matcher is `scripts/build_expected_lineups.py::resolve`, the
 | `diffrun.py` | compares this cycle's dataset with the previous one: gained, lost, flipped, dropped-with-an-XI, reordered |
 | `source_first_seen.py` | the arrival ledger: when each source first published a sheet for each fixture, so the lead time is a measured number |
 | `ss_overlay.py` | the SofaScore side: the browser pass payload, the retirement ledger, `ss:` namespaced ids |
+| `seen_ledger.py` | the oldest sighting of a side's sheet, kept beside the current one: `first_seen_ever_utc` never resets |
 
 ## The one thing that is not in the repo yet
 

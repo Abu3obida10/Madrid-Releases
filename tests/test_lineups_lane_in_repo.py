@@ -11,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LANE = os.path.join(os.path.dirname(HERE), 'scripts', 'lineups_lane')
 
 FILES = ('build_dataset.py', 'build_shards.py', 'diffrun.py', 'source_first_seen.py', 'ss_overlay.py',
-         'run_cycle.py')
+         'run_cycle.py', 'seen_ledger.py')
 
 
 def src(name):

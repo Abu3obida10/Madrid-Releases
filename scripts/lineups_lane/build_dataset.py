@@ -7,6 +7,16 @@ CACHE = '/tmp/cache365'
 os.makedirs(CACHE, exist_ok=True)
 SEEN_PATH = '/tmp/lineups_seen.json'
 seen = json.load(open(SEEN_PATH)) if os.path.exists(SEEN_PATH) else {}
+# Owner 2026-12-09 13:47 Cairo (parent): `first_seen_ever_utc` reached this lane's dataset on 4 of 256 sides - the
+# four the SofaScore overlay writes - while the published document carried it on 106 of 106. The overlay was the only
+# writer, so a reader could not tell a field from a gap. The ledger is here, it only grows, and every side with an
+# eleven gets the stamp. The rule itself is pure (`seen_ledger`), so it is tested without running a cycle.
+EVER_PATH = '/tmp/lineups_seen_ever.json'
+ever = json.load(open(EVER_PATH)) if os.path.exists(EVER_PATH) else {}
+# appended, never first: this lane's own modules come from the work directory, and a repo copy sharing a name
+# (lineup_names) must never shadow them.
+sys.path.append(os.path.join(os.environ.get('LINEUPS_REPO', '/tmp/repo'), 'scripts', 'lineups_lane'))
+import seen_ledger  # noqa: E402
 
 # every read says how it was obtained and when the bytes were actually fetched. A cached
 # answer reporting the rebuild's clock as its read time is the same defect as a stale value
@@ -152,10 +162,11 @@ def side_obj(comp, members, gid, key, side):
     # changed, however many times we re-read it. Without this every rebuild looks like news.
     _sig = '|'.join(str(x) for x in sorted(p.get('player_id') for p in starters)) + '|' + str(lu.get('formation')) + '|' + str(lu.get('status'))
     _sh, _sc = sheet_identity(key, side, _sig) if has else (None, None)
+    ever_seen = None
     if has:
         sk = "%s|%s" % (key, side)
-        if sk not in seen:
-            seen[sk] = now.isoformat()
+        # the sheet that is on the screen now, and beside it the oldest sighting ever - the second one never resets
+        ever_seen = seen_ledger.stamp(seen, ever, sk, now.isoformat())
     return {
         "team_name_ar": (comp or {}).get('name'),
         "team_id": (comp or {}).get('id'),
@@ -170,6 +181,7 @@ def side_obj(comp, members, gid, key, side):
         "source_url": ("https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=%s" % gid) if has else None,
         "source_page_url": None,
         "first_seen_utc": seen.get("%s|%s" % (key, side)) if has else None,
+        "first_seen_ever_utc": ever_seen,
         "sources_seen": ["365scores"] if has else [],
         "single_source": True if has else None,
         "starters": starters if has else [],
@@ -448,6 +460,7 @@ print('rows reordered (same eleven, different order or position): %d' % _reorder
 json.dump(sheets, open(SHEETS_PATH, 'w'))
 json.dump(ds, open('/tmp/expected_lineups.json', 'w'), ensure_ascii=False, indent=1)
 json.dump(seen, open(SEEN_PATH, 'w'), ensure_ascii=False, indent=1)
+json.dump(ever, open(EVER_PATH, 'w'), ensure_ascii=False, indent=1)
 
 # Owner 2026-12-08 (parent): the SofaScore overlay is not optional. This build rebuilds every side from 365, so a
 # side only SofaScore has is wiped by the rebuild, and the four Egyptian fixtures lose their XI - the ones the owner

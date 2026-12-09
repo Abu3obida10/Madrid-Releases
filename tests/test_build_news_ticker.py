@@ -2913,3 +2913,44 @@ class AFeedRowCarriesTheSameVerdictAsSourceHealth(unittest.TestCase):
         self.assertEqual(rows['yallakora']['state'], 'mirror_only')
         self.assertEqual(rows['yallakora']['state_ar'], B.MIRROR_ONLY_WITH_CARRIED_AR)
         self.assertEqual(rows['yallakora']['items_display'], 9)
+
+
+class OneDeskDoesNotOwnTheStrip(unittest.TestCase):
+    """The strip is a league screen, not one club's feed.
+
+    Measured on the served file at 2026-12-09T22:03:06Z: five telegram channels held 147 of the 240 lines (61.3%)
+    and one of them held 37. A reader opening the strip read the same club's posts with the league underneath.
+    The rule is distribution: a desk may hold a share of the strip, and the lines over that share give way to the
+    newest lines of the other desks.
+    """
+
+    def pool(self, counts):
+        rows = []
+        for name, n in counts.items():
+            rows += [{'id': '%s-%d' % (name, i), 'source': name} for i in range(n)]
+        return rows
+
+    def test_a_busy_desk_gives_way_to_the_others(self):
+        stats = {}
+        pool = self.pool({'A': 30, 'B': 30, 'C': 30, 'D': 30, 'E': 30, 'F': 30})
+        items = B.apply_source_share(pool, 40, share=0.10, stats=stats)
+        per = {}
+        for it in items:
+            per[it['source']] = per.get(it['source'], 0) + 1
+        self.assertEqual(len(items), 40, 'the strip is filled by the other desks, not left short')
+        self.assertEqual(max(per.values()), 7, 'the ceiling rises one step for every desk, never for one desk')
+        self.assertEqual(len(per), 6)
+        self.assertEqual(stats['source_share']['ceiling'], 7)
+        self.assertEqual(stats['source_share']['sources_on_screen'], 6)
+
+    def test_a_quiet_hour_keeps_every_line_it_has(self):
+        pool = self.pool({'A': 10})
+        items = B.apply_source_share(pool, 240, share=0.10)
+        self.assertEqual(len(items), 10, 'a share rule must never shorten a strip that has nothing else to show')
+
+    def test_the_file_states_what_the_cap_and_the_share_took(self):
+        stats = {}
+        pool = self.pool({'A': 40, 'B': 40, 'C': 40})
+        B.apply_source_share(pool, 30, share=0.10, stats=stats)
+        self.assertEqual(stats['cap_cut'], {'before': 120, 'after': 30, 'dropped': 90})
+        self.assertEqual(stats['source_share']['limit'], 30)

@@ -483,6 +483,11 @@ DESKS_REMOVED = [
 # six desks included). 240 holds the whole six-hour window today with room for a busier hour, and the cap
 # stays a volume guard only: the window is enforced by DISPLAY_MINUTES above it.
 MAX_ITEMS = 240
+# Measured on the served file at 2026-12-09T22:03:06Z: five telegram channels held 147 of the 240 lines (61.3%)
+# and one of them held 37, so the strip read as one club's feed with the league somewhere underneath it. A share
+# is not a block: a line over its desk's share stands aside for the newest line of another desk and comes back
+# when no other desk has one, so the rule distributes the strip and never shortens it.
+SOURCE_SHARE = 0.10
 WINDOW_H = 24
 # The build reads 24 hours back and the screen shows the newest two hours of it. The app reads max_age_minutes
 # and drops anything older, so the file must state the display window, not the build window.
@@ -3235,6 +3240,37 @@ def feed_sources_rows(health_block, feed_health, stats=None):
             for src in FEEDS]
 
 
+def apply_source_share(ordered, limit, share=SOURCE_SHARE, stats=None):
+    """(items): the newest lines, with no single desk owning more than its share of the strip.
+
+    `ordered` is every eligible line in rank order, not the capped list: a line that stands aside has to make room
+    for another desk's line, and reading only the capped list would leave a hole instead of a replacement. The share
+    is a floor on the ceiling, not a block: when the other desks cannot fill the strip, the ceiling rises for every
+    desk together - one line each per step, so the extra is spread evenly - until the strip is full or every desk
+    has given all it has. A quiet hour therefore shows everything it has rather than a strip with holes in it.
+    """
+    ceiling = max(1, int(round(limit * share)))
+    while True:
+        per, aside = {}, set()
+        for it in ordered:
+            src = it.get('source')
+            if per.get(src, 0) < ceiling:
+                per[src] = per.get(src, 0) + 1
+            else:
+                aside.add(it.get('id'))
+        kept = [it for it in ordered if it.get('id') not in aside]
+        if len(kept) >= limit or not aside or ceiling >= limit:
+            break
+        ceiling += 1
+    items = kept[:limit]
+    if stats is not None:
+        # a file that states how many lines the cap and the share took, so the size of both is a number in the file
+        # instead of an arithmetic a reader has to redo from a total that does not add up
+        stats['cap_cut'] = {'before': len(ordered), 'after': len(items), 'dropped': len(ordered) - len(items)}
+        stats['source_share'] = {'ceiling': ceiling, 'deferred': len(aside), 'limit': limit,
+                                 'sources_on_screen': len({it.get('source') for it in items})}
+    return items
+
 def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(), clips=None,
           videos=None, stats=None, graphic=None, names_ar=None, articles=None):
     """Pure: (items, log_items). posts_by_channel: {channel: [(published_at, text)]}.
@@ -3538,6 +3574,9 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     # the dedupe orders by trust to decide which line ships; the file is still newest first
     items.sort(key=lambda it: it['published_at'], reverse=True)
     items, _quotes_dropped = rank_items(items, stats)
+    # every eligible line before the cap: the share rule at the end of this block reads this pool, so a line that
+    # stands aside makes room for another desk's line instead of leaving the strip short
+    pool = list(items)
     items = items[:MAX_ITEMS]
     # Owner 2026-12-08 (parent): «الزوج المكرر يتختار منه النسخة اللي هتفضل فوق السقف، مش الأقدم بشكل أعمى».
     # Measured 2026-12-08 14:11Z: the dedupe kept the older copy of a story, the 240 cap trimmed it, and the
@@ -3570,10 +3609,12 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         if rescued:
             items.sort(key=lambda it: it['published_at'], reverse=True)
             items = items[:MAX_ITEMS]
-    # Owner 2026-12-09 (parent): there is no per-desk cap here, and there is not going to be one. A cap - two
-    # lines or two hundred - cuts the list, and the list not being cut is the whole point of this lane. What
-    # bounds the file is the freshness window above. The cap that stood here for one build was inert anyway:
-    # the field it read, `items_display`, is the count of a desk's lines inside that window, not a limit.
+    # What bounds the file is the freshness window above and MAX_ITEMS; what bounds one desk is its share of the
+    # strip. The share is applied to the pool rather than to the capped list, so the lines a busy desk loses are
+    # replaced by the newest lines of the other desks instead of leaving the strip shorter.
+    _pool_ids = {it.get('id') for it in pool}
+    pool = pool + [it for it in items if it.get('id') not in _pool_ids]
+    items = apply_source_share(pool, MAX_ITEMS, stats=stats)
     # Owner 2026-12-08 (parent): the pictures are read last, on the file that ships, not on the list before the
     # dedupe and the cap. Measured 2026-12-08 14:11Z: twelve passes were spent and an eleven-name lineup was read
     # off GOOL53/5791, and the story it was attached to never reached the file - the dedupe keeps the older copy

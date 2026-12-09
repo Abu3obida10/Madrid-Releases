@@ -77,10 +77,12 @@ class OneSideAtTheKickoffIsFenced(unittest.TestCase):
         self.assertIsNone(g)
 
     def test_the_away_side_carries_it_too(self):
-        """A fixture is as often recognised by its away club: «الحسين الأردني» against «الحسين إربد» misses on the
-        home name while the away name matches exactly, and a rule that only credits the home side never fires."""
-        g, d = F.pick(row(home_ar='الحسين الأردني', away_ar='السيب', competition_ar='دوري أبطال آسيا 2'),
-                      [game(17, 'الحسين إربد', 'السيب', '2026-12-08T18:00:00Z', comp='دوري أبطال آسيا 2')], INDEX)
+        """A fixture is as often recognised by its away club: «سيلتا بيجو» for «سيلتا فيغو» on the home side misses
+        while the away name matches exactly, and a rule that only credits the home side never fires. (This test
+        used «الحسين الأردني» / «الحسين إربد»; that pair is documented in data/club_aliases_365.json now, so it
+        resolves at the exact window instead - see tests/test_club_alias_365.py.)"""
+        g, d = F.pick(row(home_ar='سيلتا فيغو', away_ar='ريال مدريد'),
+                      [game(17, 'سيلتا بيجو', 'ريال مدريد', '2026-12-08T18:00:00Z')], INDEX)
         self.assertEqual(g['id'], 17)
         self.assertEqual(d['matched_side'], 'away')
         self.assertLess(d['other_side_score'], F.NAME_MIN)

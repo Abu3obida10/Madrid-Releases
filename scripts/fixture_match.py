@@ -19,6 +19,8 @@ import os
 import re
 import unicodedata
 
+import club_alias_365  # noqa: E402  (documented pairs: evidence confirms, similarity only proposes)
+
 NAME_MIN = 0.85            # both club names must reach this against the listing's names
 NAME_MARGIN = 0.08         # and beat the runner-up by this much, or the competition decides
 # The window is two steps, and the decision records which one it used. A source's own kickoff can be half an hour
@@ -84,7 +86,14 @@ def token_sim(a, b):
 
 
 def team_sim(a, b):
-    """A club name is read as words first and characters second: «كيرات» against «كايرات ألماتي» is the same club."""
+    """A club name is read as words first and characters second: «كيرات» against «كايرات ألماتي» is the same club.
+
+    A pair the alias table documents is the same club outright - evidence, not a score - so it returns 1.0 here
+    and every lane gets it at once. «تشيبا» and «جيف يونايتد إيتشيهارا» share almost no letters and are one club;
+    no similarity function could propose that, and none is asked to.
+    """
+    if club_alias_365.same_club(a, b):
+        return 1.0
     return max(name_sim(a, b), 0.92 * token_sim(a, b))
 
 

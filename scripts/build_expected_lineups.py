@@ -364,7 +364,7 @@ def player(m, photo_by_id):
     }
 
 
-def side(competitor, members, prev):
+def side(competitor, members, prev, ever_prev=None):
     """One side's XI from the game page, or None when the source carries no XI for it."""
     lu = (competitor or {}).get('lineups') or {}
     rows = lu.get('members') or []
@@ -386,6 +386,13 @@ def side(competitor, members, prev):
     # as a team sheet. Only the exact word is confirmed.
     confirmed = str(lu.get('status') or '').strip() == 'مؤكد'
     first_seen = (prev or {}).get('first_seen_utc') or dt.datetime.now(dt.timezone.utc).isoformat()
+    # Owner 2026-12-09 08:09 (parent): `first_seen_utc` describes the sheet that is on the screen now, not the club.
+    # It resets when a sheet is withdrawn and comes back - which `prev` already gives us, because a side absent from
+    # the last build has no `prev` to inherit from. The oldest sighting ever is kept beside it and never reset: the
+    # row carries it for a side missing from this build, so a sheet that returns after a withdrawal still has its
+    # history, and a screen can tell a two-minute-old sheet from a six-hour-old one.
+    first_seen_ever = (ever_prev or (prev or {}).get('first_seen_ever_utc')
+                       or (prev or {}).get('first_seen_utc') or first_seen)
     out = {
         'team_name_ar': (competitor or {}).get('name'),
         'team_id': (competitor or {}).get('id'),
@@ -398,6 +405,7 @@ def side(competitor, members, prev):
         'source_url': None,
         'source_page_url': None,
         'first_seen_utc': first_seen,
+        'first_seen_ever_utc': first_seen_ever,
         'sources_seen': ['365scores'],
         'single_source': True,
         'starters': starters,
@@ -530,8 +538,13 @@ def main():
         g = page.get('game') or {}
         members = g.get('members') or []
         p = prev.get(key) or {}
-        h = side(g.get('homeCompetitor'), members, p.get('home'))
-        aw = side(g.get('awayCompetitor'), members, p.get('away'))
+        ever_prev = p.get('first_seen_ever') or {}
+        h = side(g.get('homeCompetitor'), members, p.get('home'), ever_prev.get('home'))
+        aw = side(g.get('awayCompetitor'), members, p.get('away'), ever_prev.get('away'))
+        # the row remembers the oldest sighting of each side even for a side missing from this build, so a sheet that
+        # comes back after being withdrawn does not lose it
+        base['first_seen_ever'] = {s: ((h if s == 'home' else aw) or {}).get('first_seen_ever_utc') or ever_prev.get(s)
+                                   for s in ('home', 'away')}
         for s in (h, aw):
             if s:
                 s['source_url'] = GAME % gid

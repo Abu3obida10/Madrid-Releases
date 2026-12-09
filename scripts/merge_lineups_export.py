@@ -12,8 +12,10 @@ The rules, in the order they decide:
   * `checked_at` is per fixture and is never inherited. An entry keeps the time of the read that produced it. The
     document never claims to be fresher than the oldest entry it vouches for: it carries `oldest_checked_at` and
     the count of entries that have no read time at all.
-  * a fixture the export does not carry keeps whatever the index already had. The merge adds and replaces by key;
-    it never deletes, and it never blanks a sheet the bot read itself.
+  * a fixture the export does not carry keeps whatever the index already had. The merge adds and replaces by key,
+    and it never blanks a sheet the bot read itself. It removes one thing only: a sheet this lane owns that the
+    export now speaks against - a source the lane read in this cycle with no XI for that side, or a carried sheet
+    the lane is retiring. Owner 2026-12-09 (parent): "a carried sheet must not stay attached as if it were read".
   * the per-match files the entries point at travel with them, and a predicted XI also lands in
     expected_lineups.json's `fixtures` (same per-fixture checked_at rule), which is what the shard builder reads.
 
@@ -187,6 +189,47 @@ def newer(incoming, current):
     return a >= b
 
 
+def withdrawal(e, cur):
+    """The sheet this row withdraws from the index, as (source, why), or None.
+
+    Owner 2026-12-09 (parent): "a carried sheet must not stay attached as if it were read". This merge only ever
+    added and replaced, so a sheet the lane stopped carrying stayed on the screen for ever: two Egyptian fixtures
+    were served as a SofaScore predicted XI read at 00:07Z while the source answered empty at 04:59 and again live
+    at 07:27. Two words withdraw a sheet, and both are about a source this lane can speak for:
+      read_no_sheet    the lane read that source for this fixture in this cycle and it carries no XI for that side;
+      carried_expired  the lane is retiring a sheet it published itself, because the copy it was carrying is older
+                       than the window in which a sheet can still be current.
+    A cycle that did not read the source is neither, which is the whole reason `sources_read` travels on every row:
+    before it, "the source has no sheet" and "nobody looked" were the same absent row, so a rule written to protect a
+    sheet from a source nobody read also protected a sheet the source had stopped carrying.
+    """
+    if not cur:
+        return None
+    if cur.get('lineup_type') not in ('predicted', 'standard'):
+        # there is no sheet here to withdraw: an entry that already says `none` is the same word this row would say
+        return None
+    if e.get('lineup_type') in ('predicted', 'standard'):
+        # the row carries a sheet of its own: replacing the entry is what happens, not withdrawing it
+        return None
+    read = {str(x) for x in (e.get('sources_read') or [])}
+    no_sheet = {str(x) for x in (e.get('sources_no_sheet') or [])}
+    retired = {}
+    for r in (e.get('sheets_retired') or []):
+        if isinstance(r, dict) and r.get('source'):
+            retired[str(r['source'])] = str(r.get('why') or 'carried_expired')
+    sides = e.get('sides') or {}
+    for side in ('home', 'away'):
+        src = str((cur.get('source_by_side') or {}).get(side) or cur.get('source') or '')
+        if src not in LANE_SOURCES:
+            # a sheet this lane does not own: only the source that produced it may withdraw it
+            continue
+        if src in retired:
+            return (src, retired[src])
+        if src in no_sheet and src in read and not ((sides.get(side) or {}).get('starters')):
+            return (src, 'read_no_sheet')
+    return None
+
+
 def index_entry(e, files_dir, lineups_dir=None):
     """The entry in the index's shape: the per-match file carries the sides, the index carries where it is."""
     out = {k: e.get(k) for k in INDEX_FIELDS if e.get(k) is not None}
@@ -225,7 +268,9 @@ def fixture_entry(e, state='predicted'):
            'source': e.get('source'), 'source_by_side': e.get('source_by_side'),
            'status_by_side': e.get('status_by_side'), 'name_script': e.get('name_script'),
            'read_mode': e.get('read_mode'), 'read_age_s': e.get('read_age_s'),
-           'rows': e.get('rows')}
+           'rows': e.get('rows'),
+           # a `none` row has to say why it is empty, or the screen shows an empty box instead of a reason
+           'reason_ar': e.get('reason_ar')}
     for side in ('home', 'away'):
         block = sides.get(side)
         if not block:
@@ -263,7 +308,8 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
     st = {'incoming': 0, 'not_lane_source': 0, 'merged_index': 0, 'kept_existing_newer': 0,
           'predicted_merged': 0, 'predicted_kept_newer': 0, 'confirmed_merged': 0, 'files_copied': 0, 'files_unchanged': 0,
           'docs_written': 0, 'docs_unchanged': 0, 'name_resolved': 0,
-          'sheets_before': 0, 'sheets_after': 0}
+          'sheets_before': 0, 'sheets_after': 0, 'sheets_withdrawn': 0, 'no_sheet_entry': 0}
+    withdrawn = []
     matches = index.setdefault('matches', {})
     st['sheets_before'] = sum(1 for e in matches.values()
                               if carries_a_sheet(e, sheet_paths(e, lineups_dir, files_dir)))
@@ -271,10 +317,33 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
     fixtures = {f.get('match_key'): i for i, f in enumerate(predicted.setdefault('fixtures', []))}
     for key, e in (export.get('matches') or {}).items():
         st['incoming'] += 1
-        if e.get('source') not in LANE_SOURCES:
-            st['not_lane_source'] += 1
-            continue
         cur = matches.get(key)
+        # Owner 2026-12-09 (parent): a row that withdraws a sheet is decided before the lane-source gate below,
+        # because that row is a no-sheet row and carries no `source` of its own. It still has to be newer than the
+        # sheet it withdraws: an older verdict never takes a newer sheet off the screen.
+        w = withdrawal(e, cur)
+        if w is not None:
+            if not newer(e.get('checked_at'), (cur or {}).get('checked_at')):
+                st['kept_existing_newer'] += 1
+                continue
+            st['sheets_withdrawn'] += 1
+            withdrawn.append({'match_key': key, 'source': w[0], 'why': w[1],
+                              'sheet_checked_at': (cur or {}).get('checked_at'),
+                              'entry_checked_at': e.get('checked_at'),
+                              'sources_read': list(e.get('sources_read') or [])})
+            matches.pop(key, None)
+            i = fixtures.get(key)
+            if i is not None:
+                predicted['fixtures'][i] = fixture_entry(e, 'none')
+            continue
+        if e.get('source') not in LANE_SOURCES:
+            # a row that names no lane source is either a sheet this lane did not produce, or a verdict row with no
+            # sheet at all; both are counted, and neither replaces anything
+            if e.get('lineup_type') in ('predicted', 'standard'):
+                st['not_lane_source'] += 1
+            else:
+                st['no_sheet_entry'] += 1
+            continue
         if cur is not None and not newer(e.get('checked_at'), cur.get('checked_at')):
             st['kept_existing_newer'] += 1
             continue
@@ -383,6 +452,9 @@ def merge(export, index, predicted, files_dir, lineups_dir, write):
         predicted['fixtures'][i] = f
         upgraded += 1
     st['confirmed_from_index'] = upgraded
+    # every withdrawn sheet is named with the two stamps that decided it, so a reader can audit the removal
+    # without re-running the cycle
+    st['withdrawn'] = withdrawn
     st['sheets_after'] = sum(1 for e in matches.values()
                              if carries_a_sheet(e, sheet_paths(e, lineups_dir, files_dir)))
     # Owner 2026-12-07 (parent): "Stamp what it merged: the export's own generated time and the number of entries it

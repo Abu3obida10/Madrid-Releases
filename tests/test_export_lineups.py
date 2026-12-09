@@ -134,3 +134,46 @@ class ARowIsTheRowHeStandsIn(unittest.TestCase):
         self.assertEqual(sorted({p['row_index'] for p in s['starters']}), [1, 2, 3, 4, 5])
         self.assertEqual({p['row_label_ar'] for p in s['starters']},
                          {'الصف الأول', 'الصف الثاني', 'الصف الثالث', 'الصف الرابع', 'الصف الخامس'})
+
+
+class ARowSaysWhichSourcesItRead(unittest.TestCase):
+    """Owner 2026-12-09 (parent): `sources_read` on every row, because "the source has no sheet" and "nobody looked"
+    used to be the same absent row, and a rule written to protect a sheet from a source nobody read also protected a
+    sheet the source had stopped carrying."""
+
+    def fixture(self, state='none', ss=None, checked='2026-12-09T04:05:09+00:00'):
+        f = {'match_key': KEY, 'state': state, 'checked_at': checked,
+             'home': {'starters': [], 'source': None}, 'away': {'starters': [], 'source': None}}
+        if ss is not None:
+            f['ss_state'] = ss
+        return f
+
+    def sides(self, f):
+        return {s: (f.get(s) or {}) for s in ('home', 'away')}
+
+    def test_a_365_only_cycle_names_365_and_never_a_sofascore_verdict(self):
+        f = self.fixture()
+        read = E.sources_read(f, self.sides(f))
+        self.assertEqual(read, ['365scores'])
+        self.assertEqual(E.sources_no_sheet(f, self.sides(f), read), ['365scores'])
+
+    def test_a_cycle_that_read_sofascore_and_found_nothing_says_so(self):
+        f = self.fixture(ss='none')
+        read = E.sources_read(f, self.sides(f))
+        self.assertIn('sofascore', read)
+        self.assertIn('sofascore', E.sources_no_sheet(f, self.sides(f), read))
+
+    def test_a_carried_sheet_is_not_a_read_of_this_cycle(self):
+        f = self.fixture(state='both', ss=E.SS_CARRIED)
+        f['home'] = {'starters': [{'player_id': 1}], 'source': 'sofascore'}
+        read = E.sources_read(f, self.sides(f))
+        self.assertNotIn('sofascore', read)
+        self.assertNotIn('sofascore', E.sources_no_sheet(f, self.sides(f), read))
+
+    def test_a_retired_sheet_travels_as_a_retirement_and_not_as_a_read(self):
+        f = self.fixture(ss=E.SS_RETIRED)
+        f['ss_retired'] = {'sofascore': {'why': 'carried_expired', 'age_s': 19620}}
+        read = E.sources_read(f, self.sides(f))
+        self.assertNotIn('sofascore', read)
+        self.assertEqual(E.sheets_retired(f),
+                         [{'why': 'carried_expired', 'age_s': 19620, 'source': 'sofascore'}])

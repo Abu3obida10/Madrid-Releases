@@ -245,3 +245,96 @@ class AConfirmedSheetIsNotAnAbsentOne(unittest.TestCase):
         self.assertEqual(predicted['counts']['by_state'].get('confirmed'), 1)
         self.assertEqual(sum(predicted['counts']['by_state'].values()), predicted['counts']['fixtures'])
         self.assertEqual(predicted['counts']['sides_confirmed'], 2)
+
+
+class ASheetTheSourceNoLongerCarriesIsWithdrawn(unittest.TestCase):
+    """Owner 2026-12-09 (parent): "a carried sheet must not stay attached as if it were read."
+
+    The merge only ever added and replaced, so a sheet the lane stopped carrying stayed on the screen for ever: two
+    Egyptian fixtures were served as a SofaScore predicted XI read at 00:07Z while the source answered empty at 04:59
+    and again live at 07:27. `sources_read` on the row is what separates "the source has no sheet" from "nobody
+    looked", and the two tests in the middle of this class are that pair: a 365-only cycle must leave the sheet
+    alone, and a cycle that read SofaScore and got nothing must take it away.
+    """
+
+    SHEET_AT = '2026-12-09T00:07:25.109Z'
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.files = os.path.join(self.tmp, 'export')
+        self.lineups = os.path.join(self.tmp, 'lineups')
+        os.makedirs(self.lineups)
+
+    def sheet_index(self, source='sofascore'):
+        return {'matches': {'k1': {'lineup_type': 'predicted', 'source': source,
+                                   'source_by_side': {'home': source, 'away': source},
+                                   'checked_at': self.SHEET_AT}}}
+
+    def predicted(self):
+        return {'fixtures': [{'match_key': 'k1', 'state': 'predicted', 'checked_at': self.SHEET_AT,
+                              'home': {'starters': [{'player_id': 1}]},
+                              'away': {'starters': [{'player_id': 2}]}}]}
+
+    def verdict(self, read=('365scores', 'sofascore'), no_sheet=('365scores', 'sofascore'),
+                retired=None, checked='2026-12-09T04:05:09+00:00'):
+        e = {'match_key': 'k1', 'checked_at': checked, 'lineup_type': None, 'source': None,
+             'sources_read': list(read), 'sources_no_sheet': list(no_sheet),
+             'sides': {'home': None, 'away': None}, 'reason_ar': 'التشكيل لم يُنشر بعد'}
+        if retired is not None:
+            e['sheets_retired'] = retired
+        return e
+
+    def merge(self, entry, index=None):
+        index = index or self.sheet_index()
+        predicted = self.predicted()
+        st = M.merge({'matches': {'k1': entry}}, index, predicted, self.files, self.lineups, write=False)
+        return st, index, predicted
+
+    def test_a_cycle_that_read_only_365_leaves_the_sofascore_sheet_alone(self):
+        st, index, predicted = self.merge(self.verdict(read=['365scores'], no_sheet=['365scores']))
+        self.assertIn('k1', index['matches'])
+        self.assertEqual(st['sheets_withdrawn'], 0)
+        self.assertEqual(predicted['fixtures'][0]['state'], 'predicted')
+
+    def test_a_cycle_that_read_sofascore_and_found_nothing_withdraws_the_sheet(self):
+        st, index, predicted = self.merge(self.verdict())
+        self.assertNotIn('k1', index['matches'])
+        self.assertEqual(st['sheets_withdrawn'], 1)
+        self.assertEqual(st['withdrawn'][0]['why'], 'read_no_sheet')
+        self.assertEqual(st['withdrawn'][0]['sheet_checked_at'], self.SHEET_AT)
+        self.assertEqual(predicted['fixtures'][0]['state'], 'none')
+
+    def test_a_retired_carry_withdraws_the_sheet_without_reading_the_source(self):
+        st, index, _ = self.merge(self.verdict(
+            read=['365scores'], no_sheet=['365scores'],
+            retired=[{'source': 'sofascore', 'why': 'carried_expired', 'age_s': 19620}]))
+        self.assertNotIn('k1', index['matches'])
+        self.assertEqual(st['withdrawn'][0]['why'], 'carried_expired')
+
+    def test_an_older_verdict_never_withdraws_a_newer_sheet(self):
+        st, index, _ = self.merge(self.verdict(checked='2026-12-08T22:00:00+00:00'))
+        self.assertIn('k1', index['matches'])
+        self.assertEqual(st['sheets_withdrawn'], 0)
+
+    def test_a_sheet_this_lane_does_not_own_is_never_withdrawn(self):
+        st, index, _ = self.merge(self.verdict(), index=self.sheet_index(source='fotmob'))
+        self.assertIn('k1', index['matches'])
+        self.assertEqual(st['sheets_withdrawn'], 0)
+
+    def test_an_entry_that_already_says_none_is_not_withdrawn(self):
+        # 19 of the served entries carry source 365scores and lineup_type none: they own no sheet, so a `none` row
+        # saying the same thing withdraws nothing and must not delete the entry.
+        index = {'matches': {'k1': {'lineup_type': 'none', 'source': '365scores',
+                                    'checked_at': self.SHEET_AT}}}
+        st, index, _ = self.merge(self.verdict(), index=index)
+        self.assertIn('k1', index['matches'])
+        self.assertEqual(st['sheets_withdrawn'], 0)
+
+    def test_a_row_that_still_carries_a_sheet_replaces_and_never_withdraws(self):
+        e = self.verdict()
+        e['lineup_type'] = 'predicted'
+        e['source'] = '365scores'
+        e['sides'] = {'home': {'starters': [{'player_id': 3}]}, 'away': None}
+        st, index, _ = self.merge(e)
+        self.assertEqual(st['sheets_withdrawn'], 0)
+        self.assertEqual(index['matches']['k1']['source'], '365scores')

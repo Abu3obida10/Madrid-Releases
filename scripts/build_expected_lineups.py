@@ -467,6 +467,58 @@ def attach_lines(fixtures):
     return with_line, without
 
 
+def rows_of(side):
+    """(rows, why) for one side: the row sizes a screen draws, built from the same `line` the players carry.
+
+    The reader says: `LineupsSection.kt:316-326` reads exactly one thing
+    inside each row object - `count` - and nothing else. So a row is `{"count": n}` and the whole row is that.
+    `row_index`, `position` and `label_ar` were proposed here and are not written: none of them has a reader, and a
+    field nothing reads is the defect family this lane has been deleting all day.
+
+    Two things in that reader fail the whole list rather than one row, and both are why the shape is this narrow:
+    a non-object element returns `emptyList()`, and a missing or zero `count` returns `emptyList()`. One bad row does
+    not degrade the screen, it empties it. Every element here is a dict built from at least one player, so `count` is
+    always a positive int by construction, and the tests assert it anyway because the guard is about the array.
+
+    `rows` was never built before this: `export_lineups.py:84` copies `sd.get('rows')`, so the published document
+    carried sides with an eleven and no rows on any of them and every screen rebuilt the partition itself. One fact,
+    one field: the builder that owns `line` owns the rows.
+
+    A side whose starters have no line of the source's own gets None, not a partition: the four overlay sides are
+    exactly that case, their pitch drawn from their formation, and a row read off a pitch we drew would be the
+    formation string wearing a coordinate's clothes. The count of those sides is printed by the run; the note stays
+    out of the document until something reads it.
+    """
+    starters = side.get('starters') or []
+    if len(starters) != 11:
+        return None, None
+    lines = [p.get('line') for p in starters]
+    if any(not isinstance(v, int) or isinstance(v, bool) for v in lines):
+        return None, 'no_source_rows'
+    counts = {}
+    for v in lines:
+        counts[v] = counts.get(v, 0) + 1
+    return [{'count': counts[k]} for k in sorted(counts)], None
+
+
+def attach_rows(fixtures):
+    """Write `rows` on every side that has an eleven. Returns (sides with rows, sides with an eleven and none) so the
+    run says the number instead of assuming it."""
+    with_rows = without = 0
+    for f in fixtures:
+        for s in ('home', 'away'):
+            side = f.get(s) or {}
+            if not side.get('starters'):
+                continue
+            rows, why = rows_of(side)
+            side['rows'] = rows
+            if rows:
+                with_rows += 1
+            else:
+                without += 1
+    return with_rows, without
+
+
 def by_source_counts(sides):
     """Sides, starters and sides with a line, counted per source the file itself names.
 
@@ -823,6 +875,9 @@ def main():
     # after the overlay, so a side the overlay added is covered by the same rule and gets None instead of a guess.
     _with_line, _without_line = attach_lines(fixtures)
     print('lines: %d sides with a line, %d without' % (_with_line, _without_line))
+    # the row structure a screen draws, from the same `line`: after attach_lines, so the two can never disagree
+    _with_rows, _without_rows = attach_rows(fixtures)
+    print('rows: %d sides with rows, %d sides with an eleven and none' % (_with_rows, _without_rows))
     waiting_counts = mark_waiting(fixtures, now)
     sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if s]
     starters = [p for s in sides for p in s.get('starters') or []]

@@ -31,6 +31,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import centre_row_checks as checks  # noqa: E402
+import kickoff_policy  # noqa: E402
 
 CENTER = os.path.join(ROOT, 'match_center.json')
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
@@ -47,6 +48,34 @@ def _parse(ts):
 
 def _iso(now):
     return now.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def _recount(doc):
+    """Make every counter describe the rows that are actually in the document.
+
+    The build counts its rows before this runs, so a held-back row left counts naming a row the file does not
+    carry: 1064 in a document of 1063. A count is a claim about the file it sits in, so it is recomputed here on
+    the rows that survived, and nowhere else - the build keeps counting what it built.
+    """
+    rows = doc.get('matches') or []
+    if isinstance(doc.get('kickoff_origins'), dict):
+        doc['kickoff_origins'] = kickoff_policy.origin_counts(rows)
+    ff = doc.get('follow_filter')
+    if isinstance(ff, dict) and isinstance(ff.get('counts'), dict):
+        reasons = {}
+        followed = 0
+        unclassified = 0
+        for r in rows:
+            reason = r.get('follow_reason') or 'unclassified'
+            reasons[reason] = reasons.get(reason, 0) + 1
+            if r.get('followed'):
+                followed += 1
+            elif reason == 'unclassified':
+                unclassified += 1
+        reasons.setdefault('unclassified', 0)
+        ff['counts'] = {'rows': len(rows), 'followed': followed,
+                        'not_followed': len(rows) - followed - unclassified,
+                        'unclassified': unclassified, 'reasons': reasons}
 
 
 def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
@@ -84,6 +113,7 @@ def quarantine(doc, prev_doc, channels_doc, family, old_state, now):
                      'first_seen': old.get('first_seen') or _iso(now),
                      'count': int(old.get('count') or 0) + 1})
     doc['matches'] = kept
+    _recount(doc)
     rows.sort(key=lambda x: x['match_key'] or '')
     over = [r['match_key'] for r in rows
             if (now - _parse(r['first_seen'])).total_seconds() > MAX_HOURS * 3600]

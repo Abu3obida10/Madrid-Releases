@@ -168,5 +168,28 @@ class TheRulesAreDataNotText(unittest.TestCase):
         self.assertEqual((st['max_rows'], st['max_hours']), (Q.MAX_ROWS, Q.MAX_HOURS))
 
 
+class TheCountersDescribeTheRowsThatSurvived(unittest.TestCase):
+    """A held-back row left the counters naming a row the document does not carry: 1064 in a file of 1063."""
+
+    def test_a_held_back_row_is_not_counted(self):
+        built = [row('a|1', 'two-source', kickoff_source_kind='own_read',
+                     follow_reason='competition', followed=True),
+                 row('b|2', kickoff_source_kind='own_read',
+                     follow_reason='competition_not_followed', followed=False)]
+        doc = {'matches': built,
+               'kickoff_origins': {'rows': 2, 'by_kind': {'own_read': 2}},
+               'follow_filter': {'counts': {'rows': 2, 'followed': 1, 'not_followed': 1,
+                                            'unclassified': 0, 'reasons': {}}}}
+        out, st = Q.quarantine(doc, None, {'matches': []}, FAMILY, None, NOW)
+        self.assertEqual(st['held_back'], 1)
+        self.assertEqual(len(out['matches']), 1)
+        self.assertEqual(out['kickoff_origins']['rows'], len(out['matches']))
+        self.assertEqual(sum(out['kickoff_origins']['by_kind'].values()), len(out['matches']))
+        counts = out['follow_filter']['counts']
+        self.assertEqual(counts['rows'], len(out['matches']))
+        self.assertEqual(counts['followed'] + counts['not_followed'] + counts['unclassified'], len(out['matches']))
+        self.assertEqual(counts['reasons'], {'competition_not_followed': 1, 'unclassified': 0})
+
+
 if __name__ == '__main__':
     unittest.main()

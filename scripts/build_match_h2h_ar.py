@@ -13,7 +13,11 @@ Usage: build_match_h2h_ar.py [--write] [--check]
 """
 import json
 import os
+import re
 import sys
+import unicodedata
+
+import competition_display  # one name per competition, one owner for the rule
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H2H = os.path.join(ROOT, 'match_h2h.json')
@@ -131,6 +135,169 @@ def derive_from_teams(fixtures):
     return out
 
 
+# --- league identity: when a name fits two competitions, the clubs on the row decide --------------
+
+# a league is mapped to a competition only when that competition's own table holds most of the
+# league's clubs and is about the size of the league. A table is evidence; a name is not.
+LEAGUE_MIN_TABLE = 4
+LEAGUE_MIN_SHARE = 0.6
+LEAGUE_SIZE_LO = 0.6
+LEAGUE_SIZE_HI = 1.7
+LEAGUE_MARGIN = 0.05
+
+# words that carry no country and no tier: two names sharing only these are different competitions
+GENERIC_TOKENS = {'دوري', 'الدوري', 'الممتاز', 'الدرجة', 'الاولي', 'البطولة', 'كاس', 'الكاس',
+                  'المحترف', 'المحترفة', 'ال', 'المجموعة', 'المجموعه'}
+
+
+def _fold(s):
+    """Compare Arabic club names the way the screen reads them, not byte for byte."""
+    if not s:
+        return ''
+    s = unicodedata.normalize('NFKD', s)
+    s = ''.join(c for c in s if not unicodedata.combining(c))
+    s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
+    s = re.sub(r'[^\w\u0600-\u06FF]+', ' ', s)
+    return re.sub(r'\s+', ' ', s).strip().lower()
+
+
+def load_league_identity(root=ROOT):
+    """League id -> the competition its clubs sit in.
+
+    The id is the identity; the Latin name is not - "Premier League" is England and Egypt both, and
+    "Premiership" is Scotland. So each league id is matched to the competition whose own standings
+    table holds its clubs, and only when one table holds them clearly.
+    """
+    details = os.path.join(root, 'match_details')
+    leagues = {}
+    if not os.path.isdir(details):
+        return {}, {}
+    for name in os.listdir(details):
+        if not name.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(details, name), encoding='utf-8') as f:
+                d = json.load(f)
+        except (ValueError, OSError):
+            continue
+        for side in ('home', 'away'):
+            t = (d.get('teams') or {}).get(side) or {}
+            lg = t.get('league') or {}
+            lid = lg.get('id')
+            if lid is None:
+                continue
+            e = leagues.setdefault(str(lid), {'latin': lg.get('name_latin'), 'seasons': {}})
+            club = d.get(side + '_ar')
+            if club:
+                # a league's clubs are read per season: three seasons of a league is three tables, and the
+                # share below is measured against the season that carries the most clubs, not all of them
+                e['seasons'].setdefault(str(t.get('season') or ''), set()).add(_fold(club))
+
+    tables = {}
+    sp = os.path.join(root, 'competition_standings.json')
+    if os.path.isfile(sp):
+        with open(sp, encoding='utf-8') as f:
+            body = json.load(f).get('competitions') or {}
+        for comp, c in body.items():
+            names = set()
+            for t in c.get('tables') or []:
+                rows = t.get('rows') or []
+                if len(rows) < LEAGUE_MIN_TABLE:
+                    continue
+                for r in rows:
+                    if r.get('name_ar'):
+                        names.add(_fold(r['name_ar']))
+            if len(names) >= LEAGUE_MIN_TABLE:
+                # one competition is one name: the pipe label and the readable label are the same table
+                shown = competition_display.display_ar(comp) or comp
+                tables[shown] = tables.get(shown, set()) | names
+
+    for e in leagues.values():
+        e['comp'], e['share'], e['teams'] = None, 0.0, set()
+        seasons = e.pop('seasons') or {}
+        if seasons:
+            e['teams'] = max(seasons.items(), key=lambda kv: (len(kv[1]), kv[0]))[1]
+        if not e['teams']:
+            continue
+        scored = []
+        for comp, names in tables.items():
+            if _is_cup(comp):
+                # a league cup's table holds the league's clubs: it is never the name of the league
+                continue
+            share = len(e['teams'] & names) / len(e['teams'])
+            ratio = len(names) / len(e['teams'])
+            if share >= LEAGUE_MIN_SHARE and LEAGUE_SIZE_LO <= ratio <= LEAGUE_SIZE_HI:
+                scored.append((share, comp))
+        scored.sort(reverse=True)
+        # the best table names the league; the row-level pass still needs both clubs in that table, so a
+        # league mapped one step off cannot name a row. Only a tie at the top leaves it unnamed.
+        if scored and (len(scored) == 1 or scored[0][0] > scored[1][0] + LEAGUE_MARGIN):
+            e['comp'], e['share'] = scored[0][1], scored[0][0]
+    return leagues, tables
+
+
+CUP_WORDS = ('كأس', 'كاس', 'كوبا', 'copa', 'cup', 'coupe', 'taca', 'taça', 'pokal', 'trophy', 'shield')
+
+
+def _is_cup(name):
+    """A league and its league cup hold the same clubs: the cup table cannot name a league row."""
+    low = (name or '').lower()
+    return any(w in low for w in CUP_WORDS)
+
+
+def _shares_identity(a, b):
+    """Two names are the same competition when they share a word that is not generic."""
+    ta = set(_fold(a).split()) - GENERIC_TOKENS
+    tb = set(_fold(b).split()) - GENERIC_TOKENS
+    return bool(ta & tb)
+
+
+def apply_league_identity(fixtures, leagues, tables):
+    """Name the competition from the clubs on the row, for the rows the name map cannot settle.
+
+    The row's Latin name only says which league is being talked about; it never names the competition -
+    "Premier League" is England and Egypt both. The name on the row is written only when both clubs sit in
+    that competition's own standings table, and a row whose published name shares no identity with that
+    competition is corrected and says what it was. A cup keeps its own name: a cup's clubs sit in their
+    league's table, so the league id under a cup match is the club's league, not the match's competition.
+    """
+    by_latin = {}
+    for e in leagues.values():
+        comp = e.get('comp')
+        if comp and not _is_cup(comp):
+            by_latin.setdefault(_fold(e['latin']), set()).add(comp)
+
+    filled = corrected = kept = ambiguous = 0
+    for f in fixtures:
+        for m in f.get('matches') or []:
+            comps = by_latin.get(_fold(m.get('league_latin'))) or set()
+            if not comps:
+                continue
+            h, a = _fold(m.get('home_ar')), _fold(m.get('away_ar'))
+            if not h or not a:
+                continue
+            hits = [c for c in comps
+                    if h in (tables.get(c) or set()) and a in (tables.get(c) or set())]
+            if len(hits) != 1:
+                ambiguous += len(hits) > 1
+                continue
+            comp = hits[0]
+            proof = '%s and %s sit in the %s table' % (m.get('home_ar'), m.get('away_ar'), comp)
+            if not m.get('league_ar'):
+                m['league_ar'] = comp
+                m['league_ar_source'] = 'clubs_in_league'
+                m['league_ar_evidence'] = proof
+                filled += 1
+            elif not _shares_identity(m['league_ar'], comp):
+                m['league_ar_evidence'] = 'was %s; %s' % (m['league_ar'], proof)
+                m['league_ar'] = comp
+                m['league_ar_source'] = 'clubs_in_league_corrected'
+                corrected += 1
+            else:
+                kept += 1
+    return filled, corrected, kept, ambiguous
+
+
 def main():
     write = '--write' in sys.argv
     doc = json.load(open(H2H, encoding='utf-8'))
@@ -159,6 +326,14 @@ def main():
                     missing.add(latin)
 
     derived = derive_from_teams(fixtures)
+
+    leagues, tables = load_league_identity()
+    from_clubs = corrected = kept_by_clubs = ambiguous = 0
+    if leagues:
+        from_clubs, corrected, kept_by_clubs, ambiguous = apply_league_identity(fixtures, leagues, tables)
+    else:
+        print('league identity: no match_details/ or competition_standings.json in the tree - the name map is all this pass can do')
+
     rows_after = sum(len(f.get('matches') or []) for f in fixtures)
     if rows_after != rows_before:
         sys.exit('refusing: %d rows became %d' % (rows_before, rows_after))
@@ -167,11 +342,18 @@ def main():
         sys.exit('refusing: league_ar on %d rows over the published %d' % (total_ar, had_ar))
 
     doc['h2h_league_ar'] = {'mapped': len(MAP), 'ambiguous': len(AMBIGUOUS),
-                            'rows_with_ar': total_ar, 'rows': rows_after}
-    print('rows %d, league_ar %d (filled %d, kept %d, from teams %d), unmapped %d'
-          % (rows_after, total_ar, filled, kept, derived, unmapped))
-    if missing:
-        print('source names with no Arabic and not on the ambiguous list: %s' % ', '.join(sorted(missing)))
+                            'rows_with_ar': total_ar, 'rows': rows_after,
+                            'leagues_mapped': sum(1 for e in leagues.values() if e.get('comp')),
+                            'from_clubs': from_clubs, 'corrected': corrected,
+                            'ambiguous_clubs': ambiguous}
+    still = {m.get('league_latin') for f in fixtures for m in (f.get('matches') or [])
+             if m.get('league_latin') and not m.get('league_ar') and m.get('league_latin') not in AMBIGUOUS}
+    unmapped = sum(1 for f in fixtures for m in (f.get('matches') or [])
+                   if m.get('league_latin') and not m.get('league_ar'))
+    print('rows %d, league_ar %d (filled %d, kept %d, from teams %d, from clubs %d, corrected %d), unmapped %d'
+          % (rows_after, total_ar, filled, kept, derived, from_clubs, corrected, unmapped))
+    if still:
+        print('source names with no Arabic and not on the ambiguous list: %s' % ', '.join(sorted(still)))
     if not write:
         print('dry run: nothing written')
         return 0

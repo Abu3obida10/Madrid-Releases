@@ -1,4 +1,4 @@
-"""The dated lineup shards are gone: nothing writes lineups_YYYYMMDD.json any more.
+"""The dated lineup shards are gone: nothing writes them, and nothing asks for them any more.
 
 Owner 2026-12-09 (parent 09:51). The dated shard had no reader: `grep -rn "lineups_" --include=*.kt` over the app
 returned two hits, both `lineups_index.json`, zero for `lineups_YYYYMMDD.json`. The builder behind them,
@@ -8,16 +8,36 @@ sites are deleted, and the behaviour its tests covered (Arabic names, the source
 covered on the real path in tests/test_expected_lineups.py, tests/test_export_lineups.py and
 tests/test_lineup_coords_guard.py.
 
-This module used to assert the shards existed. It now asserts they cannot come back: the file, the calls, and the
-make_state pattern are all absent. A test that only asserted the absence of a file would pass again the moment
-someone re-added a writer under another name, so the call scan is the part that matters.
+This module used to assert the shards existed. It now asserts they cannot come back, from both ends:
+
+  * the writer half - the builder file, its calls, and the make_state pattern are all absent. A test that only
+    asserted the absence of a file would pass again the moment someone re-added a writer under another name, so the
+    call scan is the part that matters;
+  * the reader half - the gate carries no shard reader and the coords guard has no shard mode, because a gate that
+    asks for files nobody publishes goes red on a change the owner asked for. And the file the app does read is
+    still built with the work in it: index_lineups_window.py runs here on a tree this test builds, and the entry it
+    writes is the one the app joins on.
 """
+import contextlib
+import io
+import json
 import os
 import re
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCAN_DIRS = ('scripts', '.github')
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+sys.path.insert(0, os.path.join(ROOT, 'scripts', 'feed_gate'))
+
+import lineup_coords_guard as G  # noqa: E402
+import validate_feeds as V  # noqa: E402
+
+INDEX_SCRIPT = os.path.join(ROOT, 'scripts', 'index_lineups_window.py')
 
 
 def _walk_text():
@@ -47,13 +67,73 @@ class TheShardWriterIsGone(unittest.TestCase):
     def test_make_state_carries_no_shard_pattern(self):
         with open(os.path.join(ROOT, 'scripts', 'make_state.py'), encoding='utf-8') as fh:
             src = fh.read()
-        self.assertIsNone(re.search(r'lineups_\\d\{8\}', src),
+        self.assertIsNone(re.search(r'lineups_\d{8}', src),
                           'make_state still carries a rule for lineups_YYYYMMDD.json')
 
     def test_the_workflows_do_not_build_a_window(self):
         for name in ('refresh-lineups.yml', 'refresh-match-details.yml'):
             with open(os.path.join(ROOT, '.github', 'workflows', name), encoding='utf-8') as fh:
                 self.assertNotIn('--window 7', fh.read(), '%s still builds a shard window' % name)
+
+
+class NoDatedShardIsAskedFor(unittest.TestCase):
+    def test_the_gate_carries_no_shard_reader(self):
+        for gone in ('check_lineup_shards', 'SHARD_RE', 'SHARD_WINDOW_DAYS'):
+            self.assertFalse(hasattr(V, gone),
+                             'validate_feeds still carries %s: the dated shards are not published, so a gate that '
+                             'asks for them goes red on a change the owner asked for' % gone)
+
+    def test_the_coords_guard_has_no_shard_mode(self):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                G.main(['x', '--shards'])
+
+    def test_the_coords_guard_still_reads_a_directory_it_is_given(self):
+        d = tempfile.mkdtemp()
+        try:
+            width = (10, 25, 40, 55, 70, 85, 95)
+            ys = (0, 25, 25, 25, 25, 50, 50, 50, 50, 75, 75)
+            side = {'formation': '4-4-2',
+                    'starters': [{'x': width[i % len(width)], 'y': y, 'position': 'CB'} for i, y in enumerate(ys)]}
+            json.dump({'match_key': 'k|1', 'lineup_source': '365scores', 'home': side, 'away': side},
+                      open(os.path.join(d, 'one.json'), 'w', encoding='utf-8'))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(G.main(['x', '--dir', d]), 0)
+        finally:
+            shutil.rmtree(d)
+
+
+class TheFileTheAppReadsCarriesTheWork(unittest.TestCase):
+    """index_lineups_window.py, run on a tree this test builds, still writes the entry the app joins on."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.d, 'scripts'))
+        self.script = os.path.join(self.d, 'scripts', 'index_lineups_window.py')
+        with open(INDEX_SCRIPT, encoding='utf-8') as src, open(self.script, 'w', encoding='utf-8') as dst:
+            dst.write(src.read())
+        json.dump({'matches': [{'match_key': '2026-12-07|17:00|ys:1|ys:2'}]},
+                  open(os.path.join(self.d, 'match_center.json'), 'w'))
+        json.dump({'schema': 1, 'counts': {'matches': 0}, 'matches': {}},
+                  open(os.path.join(self.d, 'lineups_index.json'), 'w'))
+        json.dump({'fixtures': []}, open(os.path.join(self.d, 'expected_lineups.json'), 'w'))
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def test_a_window_fixture_reaches_the_index(self):
+        r = subprocess.run([sys.executable, self.script, '--window', '1', '--today', '2026-12-07', '--write'],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        idx = json.load(open(os.path.join(self.d, 'lineups_index.json')))
+        self.assertIn('2026-12-07|17:00|ys:1|ys:2', idx['matches'])
+        self.assertEqual(idx['counts']['matches'], len(idx['matches']))
+
+    def test_no_dated_file_is_produced(self):
+        subprocess.run([sys.executable, self.script, '--window', '1', '--today', '2026-12-07', '--write'],
+                       capture_output=True, text=True)
+        dated = [n for n in os.listdir(self.d) if n.startswith('lineups_2') and n.endswith('.json')]
+        self.assertEqual(dated, [], 'the index lane produced a dated shard: %s' % dated)
 
 
 if __name__ == '__main__':

@@ -149,16 +149,14 @@ def collect(paths):
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--dir', default=None,
-                    help='directory to read (default: lineups/ for per-match documents, the repo root for --shards)')
-    ap.add_argument('--shards', action='store_true',
-                    help='read the served day shards lineups_YYYYMMDD.json instead of the per-match documents')
+                    help='directory to read (default: lineups/ for the per-match documents)')
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args(argv[1:])
 
-    if a.shards:
-        paths = sorted(glob.glob(os.path.join(a.dir or ROOT, 'lineups_2*.json')))
-    else:
-        paths = sorted(glob.glob(os.path.join(a.dir or os.path.join(ROOT, 'lineups'), '*.json')))
+    # Owner 2026-12-09 (parent 09:51): the dated day shards lineups_YYYYMMDD.json are gone - the app's own code
+    # reads lineups_index.json and names no dated file - so the mode that read them is gone with them. --dir still
+    # reads whatever documents it is pointed at.
+    paths = sorted(glob.glob(os.path.join(a.dir or os.path.join(ROOT, 'lineups'), '*.json')))
     findings, multi, empty, sides, per_source = collect(paths)
     hard = [f for f in findings if f[2] in HARD]
 

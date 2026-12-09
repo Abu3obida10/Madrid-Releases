@@ -3012,91 +3012,6 @@ def validate_file(name, path, spec, ctx):
     return res
 
 
-SHARD_RE = re.compile(r"^lineups_(\d{4})(\d{2})(\d{2})\.json$")
-SHARD_WINDOW_DAYS = 7
-
-
-def cairo_date(now):
-    from zoneinfo import ZoneInfo
-    return now.astimezone(ZoneInfo("Africa/Cairo")).date()
-
-
-def check_lineup_shards(directory, now):
-    """The per-matchday lineup shards (lineups_YYYYMMDD.json): today plus six, each built from the current index.
-
-    A shard built from yesterday's index must not pass quietly, and neither may a missing day or a lineup that
-    claims an answer it does not have. Returns a result in the same shape as validate_file, or None when the
-    directory has no lineups_index.json to compare with (a gate run on a partial checkout)."""
-    res = {"status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
-           "fields": {}, "metrics": {}, "errors": [], "warnings": []}
-    idx_path = os.path.join(directory, "lineups_index.json")
-    if not os.path.exists(idx_path):
-        return None
-    try:
-        idx_stamp = json.load(open(idx_path)).get("updated_at")
-    except Exception:                      # noqa: BLE001 - lineups_index.json has its own parse check
-        return None
-    idx_t = parse_iso(idx_stamp)
-    today = cairo_date(now)
-    want = [(today + dt.timedelta(days=i)).strftime("lineups_%Y%m%d.json") for i in range(SHARD_WINDOW_DAYS)]
-    missing = [n for n in want if not os.path.exists(os.path.join(directory, n))]
-    add_error(res, "shard_window_missing", len(missing),
-              "a day in today+6 has no shard file, so a screen showing it asks for a missing name", missing)
-    feed_keys = None
-    try:
-        feed_keys = {m.get("match_key") for m in json.load(open(os.path.join(directory, "match_center.json"))).get("matches") or []}
-    except Exception:                      # noqa: BLE001 - match_center has its own checks
-        pass
-    behind, bad_state, bad_counts, bad_date, dead = [], [], [], [], []
-    for n in want:
-        path = os.path.join(directory, n)
-        if not os.path.exists(path):
-            continue
-        res["records"] += 1
-        try:
-            doc = json.load(open(path))
-        except Exception as exc:           # noqa: BLE001
-            add_error(res, "parse", 1, "%s does not parse: %s" % (n, str(exc)[:120]), [n])
-            continue
-        built = parse_iso(doc.get("index_updated_at"))
-        if idx_t and (not built or built < idx_t):
-            behind.append("%s built from index %s, index is %s" % (n, doc.get("index_updated_at"), idx_stamp))
-        m = SHARD_RE.match(n)
-        if doc.get("date") != "%s-%s-%s" % m.groups():
-            bad_date.append(n)
-        matches = doc.get("matches") or {}
-        tally = {}
-        for key, r in matches.items():
-            st = r.get("state")
-            tally[st] = tally.get(st, 0) + 1
-            lu = r.get("lineup")
-            if feed_keys is not None and key not in feed_keys:
-                dead.append("%s %s" % (n, key))
-            pr = r.get("predicted")
-            if st == "predicted":
-                if not isinstance(pr, dict) or not ((pr.get("home") or {}).get("starters")
-                                                    or (pr.get("away") or {}).get("starters")):
-                    bad_state.append("%s %s: predicted without its XI (the data was thrown away)" % (n, key))
-            elif pr is not None:
-                bad_state.append("%s %s: state %s carries a predicted block" % (n, key, st))
-            if st == "standard":
-                if not isinstance(lu, dict) or not lu.get("home") or not lu.get("away"):
-                    bad_state.append("%s %s: standard without a lineup" % (n, key))
-            elif lu is not None:
-                bad_state.append("%s %s: state %s carries a lineup" % (n, key, st))
-        want_counts = dict(tally, matches=len(matches))
-        if (doc.get("counts") or {}) != want_counts:
-            bad_counts.append(n)
-    add_error(res, "shard_behind_index", len(behind), "shard was built from an older lineups_index.json", behind)
-    add_error(res, "shard_state", len(bad_state), "a lineup that does not match its state", bad_state)
-    add_error(res, "shard_dead_key", len(dead), "a shard match whose key match_center no longer carries", dead)
-    add_error(res, "shard_counts", len(bad_counts), "counts do not equal the matches by state", bad_counts)
-    add_error(res, "shard_date", len(bad_date), "the date inside the file is not the date in its name", bad_date)
-    if res["errors"]:
-        res["status"] = "fail"
-    return res
-
-
 # ---------------------------------------------------------------- allowances + regression
 
 def apply_allowances(res, allowed):
@@ -4690,9 +4605,6 @@ def main(argv=None):
             reports.append(r)
         results[name] = res
 
-    shards = check_lineup_shards(a.dir, ctx["now"])
-    if shards is not None:
-        results["lineups_shards"] = shards
     ch_entries = check_channel_entries(a.dir, ctx)
     ch_marker = check_version_marker(a.dir, ctx)
     if ch_entries is not None:

@@ -2876,19 +2876,33 @@ def feed_failure(err):
     return row
 
 
-def fetch_feed(src, now=None):
+def fetch_feed(src, now=None, diag=None):
     """(text, retried): one GET per feed, one retry on an HTTPError, cache-buster where the outlet serves a stale copy.
 
     A redirect that points at itself is not retried - see redirect_loop(). The retry stays for server errors,
     which can answer on a second try; a loop cannot answer at all.
+
+    `diag` carries back the answer's status code and the moment it was asked (`code`, `checked_at`). A desk whose
+    own address answers while a second address on the same desk is read is two facts, and only the first one was
+    being written down: measured 2026-12-09 22:20Z, kooora's row said the mirror served it while nothing said
+    whether the publisher's list had answered at all, so "the list is empty" and "the list never loaded" read the
+    same from the outside. The caller records both now, so the next reader does not have to guess which one it is.
     """
     url = src['url']
+    asked_at = (now or now_utc()).strftime('%Y-%m-%dT%H:%M:%SZ')
     if src.get('cache_bust'):
         url += ('&' if '?' in url else '?') + '_=%d' % int((now or now_utc()).timestamp())
     try:
-        body = urllib.request.urlopen(urllib.request.Request(quote_url(url), headers=FEED_HEADERS), timeout=25).read()
+        resp = urllib.request.urlopen(urllib.request.Request(quote_url(url), headers=FEED_HEADERS), timeout=25)
+        if diag is not None:
+            diag['code'] = getattr(resp, 'status', None) or 200
+            diag['checked_at'] = asked_at
+        body = resp.read()
         return body.decode('utf-8', 'replace'), False
     except urllib.error.HTTPError as err:
+        if diag is not None:
+            diag['code'] = err.code
+            diag['checked_at'] = asked_at
         # Owner 2026-12-08 (parent): a redirect that points at itself is not worth a second request. Retrying it
         # walks the same loop, spends the sleep and the request, and the run learns nothing it did not know on
         # the first try. It goes back to the caller as "nothing new this cycle".
@@ -2896,9 +2910,16 @@ def fetch_feed(src, now=None):
             raise
     time.sleep(FEED_RETRY_SECONDS)
     try:
-        body = urllib.request.urlopen(urllib.request.Request(quote_url(url), headers=FEED_HEADERS), timeout=25).read()
+        resp = urllib.request.urlopen(urllib.request.Request(quote_url(url), headers=FEED_HEADERS), timeout=25)
+        if diag is not None:
+            diag['code'] = getattr(resp, 'status', None) or 200
+            diag['checked_at'] = asked_at
+        body = resp.read()
         return body.decode('utf-8', 'replace'), True
     except urllib.error.HTTPError as err:
+        if diag is not None:
+            diag['code'] = err.code
+            diag['checked_at'] = asked_at
         err.retried = True
         raise
 
@@ -2925,6 +2946,15 @@ def list_is_ahead(list_rows, mirror_rows):
     """Whether the publisher's list carries something newer than the mirror by more than LIST_AHEAD_MIN minutes.
 
     A relative test: the mirror's own age does not enter into it. An empty mirror is behind any list that has a row.
+
+    `mirror_rows` is what the mirror can put on the screen, not every row it answered with. A Google News mirror
+    answers with links to Google and nothing else, and every one of those rows is dropped further down as
+    `mirror_link`; comparing the list against those rows kept a dead road because it was five minutes fresher than
+    the list, and then dropped it and published nothing. Measured 2026-12-09 22:20Z, all nine mirror desks: kooora's
+    mirror newest row 22:04Z against its list's 22:15Z, eleven minutes short of the gate and thirty rows of nothing
+    on the screen; elwatannews' list 21:37Z against a mirror 21:56Z, so its gate could never open at all. The desk
+    with rows that can be published keeps the relative test; a desk whose mirror cannot publish has nothing for the
+    list to be behind, and the list wins on its own rows inside the window.
     """
     if not list_rows:
         return False
@@ -3143,6 +3173,16 @@ def feed_source_row(src, h, stats=None, known_row=None):
            'screen_ahead_of_wire': bool(h.get('newest_display') and h.get('newest')
                                         and h.get('newest_display') > h.get('newest')),
            'error': h.get('error')}
+    # Which address on the desk actually carried the rows, and what the publisher's list answered. A desk with two
+    # addresses needs both facts on the row: `mirror_only` alone said the mirror was all there was, and could not
+    # tell a list that answered with nothing from a list that was never opened. Measured 2026-12-09 22:20Z: kooora
+    # and elwatannews both read as mirror-only with a list configured and answering 200.
+    if h.get('served_by'):
+        row['served_by'] = h['served_by']
+    if h.get('list_rows_in_window') is not None:
+        row['list_rows_in_window'] = h['list_rows_in_window']
+    if h.get('list_fetch'):
+        row['list_fetch'] = h['list_fetch']
     # Owner 2026-12-08 (parent): "the source that was not verified shows, with its reason written next to
     # it". `state` stays a machine word; `state_ar` is what the screen prints, so the row reads «المصدر رافض
     # الوصول» and never a bare Latin token.
@@ -4388,6 +4428,7 @@ def main(argv):
             mirror_rows = sum(1 for r in rows if is_mirror_link(r[2] if len(r) > 2 else None))
             served_by = 'mirror'
             list_in_window = None
+            list_fetch = None
             # Owner 2026-12-09 (parent): the list is opened when it is AHEAD of the mirror, not when the mirror is
             # old. «ميرور عمره ٢٠٠ دقيقة وليستته عمرها ١٠ دقايق = فجوة ١٩٠ دقيقة وإحنا ساكتين» - a mirror whose
             # newest row is under 360 minutes old is not stale by the absolute test and still leaves the screen
@@ -4396,15 +4437,24 @@ def main(argv):
             # inside the screen window. Measured 2026-12-09 11:40Z: aljazeera_sport mirror newest 07:40Z, list
             # 11:31Z, 3h51 apart while the mirror was 237 minutes old and passed the absolute test.
             if src.get('list_url') and src.get('list_news', True):
+                ldiag = {}
                 try:
-                    ltext, _ = fetch_feed(dict(src, url=src['list_url']), now)
+                    ltext, _ = fetch_feed(dict(src, url=src['list_url']), now, ldiag)
                     lrows = parse_publisher_list(ltext, src, {})
                 except Exception:  # noqa: BLE001 - a list that will not load leaves the mirror's rows in place
                     lrows = []
+                # what the list answered travels with the row: a list that answered 200 with nothing and a list that
+                # never answered are two different faults, and the health row used to say neither
+                list_fetch = {'code': ldiag.get('code'),
+                              'checked_at': ldiag.get('checked_at') or now.strftime('%Y-%m-%dT%H:%M:%SZ')}
                 # a list with 500 rows all from last week is as broken as an empty one: it is judged on the rows
                 # inside the window, and the number on the health row is the one that was measured
                 list_in_window = sum(1 for r in lrows if age_minutes(r[0], now) <= DISPLAY_MINUTES)
-                if list_in_window and list_is_ahead(lrows, rows):
+                # the mirror rows that will still be on the screen after the mirror_link drop, which is the only
+                # mirror the list has to beat (see list_is_ahead)
+                mirror_publishable = [r for r in rows
+                                      if not is_mirror_link(r[2] if len(r) > 2 else None)]
+                if list_in_window and list_is_ahead(lrows, mirror_publishable):
                     rows, served_by = lrows, 'list'
         except Exception as e:  # noqa: BLE001
             if redirect_loop(e):
@@ -4449,10 +4499,14 @@ def main(argv):
                                     'lang': src.get('lang'), 'publish': bool(src.get('publish')),
                                     'served_by': served_by, 'mirror_only': mirror_rows,
                                     'ms': int((time.time() - started) * 1000)}
-        if served_by == 'mirror' and list_in_window is not None:
-            # the desk had a list and stayed on the mirror: the row says the list was opened and had this many rows
-            # inside the window, so a fallback can never be read as a desk that never had a list at all
+        if list_in_window is not None:
+            # the desk had a list and the row says what it held inside the window, whether it served or not: a
+            # fallback can never be read as a desk that never had a list at all, and a list that served can be
+            # told from one that was never opened
             feed_health[src['name']]['list_rows_in_window'] = list_in_window
+        if list_fetch:
+            # the code and the moment, so "the list answered with nothing" and "the list never answered" stay apart
+            feed_health[src['name']]['list_fetch'] = list_fetch
         if alt_served:
             # which address actually carried the rows: the desk's own, or the alternate it moved to
             feed_health[src['name']]['served_by'] = alt_served

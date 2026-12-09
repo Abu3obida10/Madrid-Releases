@@ -584,6 +584,7 @@ def apply_channels(rec, ch):
 
 FOTMOB_TEAM_MAP = 'data/fotmob_team_ids.json'
 _FOTMOB_MAP_CACHE = None
+_FOTMOB_MAP_PATH = None
 
 
 def fotmob_team_map():
@@ -595,11 +596,15 @@ def fotmob_team_map():
     id from a match page the repo has already proved is the fixture. A map that is not there is not a failed build:
     the centre works without it and says so, because the match list must not stop for a file it can do without.
     """
-    global _FOTMOB_MAP_CACHE
-    if _FOTMOB_MAP_CACHE is not None:
-        return _FOTMOB_MAP_CACHE      # one read per build: this is called once per row
+    global _FOTMOB_MAP_CACHE, _FOTMOB_MAP_PATH
+    # The cache is keyed by the path it was read from, not just by "already read once": a build reads it once per row,
+    # but the same process is also used to prove that a missing map is not a failed build, and an unkeyed cache handed
+    # that check the map it had just loaded. One read per path, not one read per process.
+    path = os.path.join(ROOT, FOTMOB_TEAM_MAP)
+    if _FOTMOB_MAP_CACHE is not None and _FOTMOB_MAP_PATH == path:
+        return _FOTMOB_MAP_CACHE
     try:
-        with open(os.path.join(ROOT, FOTMOB_TEAM_MAP), encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             doc = json.load(f)
     except Exception:
         print('FOTMOB_TEAM_MAP missing: no FotMob team id is filled from %s this run' % FOTMOB_TEAM_MAP)
@@ -609,6 +614,7 @@ def fotmob_team_map():
         if isinstance(row, dict) and row.get('status') == 'bound' and str(row.get('fotmob_team_id') or '').isdigit():
             out[str(ys_id)] = row
     _FOTMOB_MAP_CACHE = out
+    _FOTMOB_MAP_PATH = path
     return out
 
 

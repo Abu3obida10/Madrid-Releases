@@ -22,6 +22,8 @@ import json
 import os
 import sys
 
+import feed_stamp
+
 VERIFIED_STATUSES = ('confirmed', 'broadcaster_confirmed')
 
 FIELD_NOTE = (
@@ -179,13 +181,25 @@ def main(argv=None):
         'applied_at': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
         'channels': [e.get('channel_id') for e in patch.get('entries') or []],
     }
-    if a.write:
-        doc['updated_at'] = doc['patch_applied']['applied_at']
-        with open(a.file, 'w', encoding='utf-8') as f:
-            json.dump(doc, f, ensure_ascii=False, indent=1)
-            f.write('\n')
     out = {'touched': touched, 'missing_channels': missing, 'dropped_lines': dropped_all,
            'verified_in_round_flipped': reflag, 'counts': counts, 'notes': notes}
+    if a.write:
+        # Owner 2026-12-09 (parent): this path wrote the file itself and moved `updated_at` only, so `generated_at`
+        # stood still while the content moved. The XTRA 1 patch on 2026-12-07 did exactly that and the file has
+        # carried a generated_at older than its own content ever since - the gate found it on 2026-12-09 as a frozen
+        # stamp. save_feed moves every write stamp the file carries and moves them only when the body changed, which
+        # is the rule every other writer in this repo already follows.
+        changed, stamp = feed_stamp.save_feed(a.file, doc)
+        if changed:
+            # `generated_at` is this file's second name for the same fact, and save_feed moves only the marker it
+            # owns (`updated_at`); it strips `generated_at` from the body as a mirror, never writes it. So the mirror
+            # is written here from the stamp save_feed just returned - one clock, one value - and the write goes back
+            # through save_feed, which sees an unchanged body and leaves `updated_at` exactly where it put it.
+            with open(a.file, encoding='utf-8') as fh:
+                written = json.load(fh)
+            written['generated_at'] = stamp
+            feed_stamp.save_feed(a.file, written)
+        out['written'] = {'changed': changed, 'stamp': stamp}
     if a.json:
         print(json.dumps(out, ensure_ascii=False, indent=1))
     else:

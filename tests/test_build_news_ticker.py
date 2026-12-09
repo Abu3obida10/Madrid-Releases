@@ -1,6 +1,9 @@
 import json
 import os
+import re
+import shutil
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
@@ -1374,6 +1377,73 @@ class GraphicMustBeALineup(unittest.TestCase):
         lines = self._run(real)
         self.assertEqual(len(lines), 6)
         self.assertIn('إريك جارسيا (5)', lines[0])
+
+
+class LineupBelongsToTheTeamInTheTitle(unittest.TestCase):
+    """Owner 2026-12-09 (parent): «01382b634042» was published as «تشكيلة ريال مدريد» with seven Arsenal players
+    in it, because the reader read the whole picture and that picture prints both teams.
+
+    The picture is split at the midline, the half is picked by the header and by the squads themselves, and a name
+    from the other team cannot reach the line. The picture in fixtures/ is the real one off the post.
+    """
+
+    TITLE = 'ماركا، التشكيلة المتوقعة ل ريال مدريد ضد ارسنال اليوم'
+    IMAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'marca_two_teams.jpg')
+
+    def test_the_team_after_the_lam_is_the_owner(self):
+        owner, other = B.lineup_owner(self.TITLE)
+        self.assertEqual(owner.get('cid'), 'ys:8633')
+        self.assertEqual(other.get('cid'), 'ys:9825')
+
+    def test_a_caption_that_names_no_team_is_not_attributed(self):
+        self.assertEqual(B.graphic_lineup_by_team('x.jpg', 'هدف رائع في الدقيقة 90', tempfile.mkdtemp()), {})
+
+    def test_the_two_team_picture_gives_the_team_the_title_names(self):
+        if not shutil.which('tesseract'):
+            self.skipTest('no tesseract on this machine')
+        with open(self.IMAGE, 'rb') as f:
+            data = f.read()
+        old = (B.get, B.post_image_url, B.get_bytes)
+        B.get = lambda url: 'embed'
+        B.post_image_url = lambda html: 'https://example.invalid/p.jpg'
+        B.get_bytes = lambda url: data
+        try:
+            lineup = B.graphic_lineup('RealMadridWorldHD/73191', B.load_names_ar(), {}, caption=self.TITLE)
+        finally:
+            (B.get, B.post_image_url, B.get_bytes) = old
+        self.assertEqual(getattr(lineup, 'team', None), 'ys:8633')
+        arsenal = {p.get('name_ar') for p in B.load_team_roster({'cid': 'ys:9825', 'fotmob_ids': []})}
+        self.assertEqual([n for n in lineup if re.sub(r' \(\d+\)$', '', n) in arsenal], [])
+        self.assertGreaterEqual(len(lineup), 7, list(lineup))
+        for name in lineup:
+            self.assertIsNone(re.search(r'[A-Za-z]', name), name)
+
+    def test_a_latin_name_takes_the_whole_lineup(self):
+        out = B._no_latin(['إريك جارسيا (5)', 'Timber'])
+        self.assertEqual(list(out), [])
+        self.assertEqual(out.reason, B.GRAPHIC_ABSENT_LATIN)
+        keep = ['إريك جارسيا (5)', 'جوليس كوندي (23)']
+        self.assertEqual(list(B._no_latin(keep)), keep)
+
+    def test_the_caption_is_the_gate(self):
+        self.assertTrue(B.lineup_caption('ماركا، التشكيلة المتوقعة ل ريال مدريد اليوم'))
+        self.assertTrue(B.lineup_caption('Real Madrid predicted lineup'))
+        self.assertTrue(B.lineup_caption('قائمة: رافينيا، رودري، كوبارسي، إريك جارسيا، جوان جارسيا، جيرارد مارتن'))
+        self.assertFalse(B.lineup_caption('هدف رائع في الدقيقة 90 لمبابي'))
+
+    def test_a_lineup_with_no_team_is_withdrawn_and_freed_to_be_read_again(self):
+        carried = [{'id': 'x1', 'lineup_ar': ['تيمبر', 'رايس'], 'graphic_retry_at': '2026-12-09T08:00:00Z',
+                    'body_ar': 'نص الخبر - التشكيلة المتوقعة من الرسم: تيمبر، رايس'}]
+        self.assertEqual(B.withdraw_unattributed_lineups(carried), 1)
+        self.assertNotIn('lineup_ar', carried[0])
+        self.assertNotIn('graphic_retry_at', carried[0])
+        self.assertEqual(carried[0]['body_ar'], 'نص الخبر')
+
+    def test_a_lineup_that_names_its_team_is_left_alone(self):
+        carried = [{'id': 'x2', 'lineup_ar': ['تيبو كورتوا (1)'], 'lineup_team': 'ys:8633',
+                    'body_ar': 'نص - التشكيلة من الرسم: تيبو كورتوا (1)'}]
+        self.assertEqual(B.withdraw_unattributed_lineups(carried), 0)
+        self.assertEqual(carried[0]['lineup_ar'], ['تيبو كورتوا (1)'])
 
 
 class HealthCannotLie(unittest.TestCase):

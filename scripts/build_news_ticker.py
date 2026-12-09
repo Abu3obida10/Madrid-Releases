@@ -28,6 +28,7 @@ the file already published, until a live source brings something newer.
 Usage: build_news_ticker.py [--write] [--now ISO] [--dump]
 """
 import datetime as dt
+import difflib
 import hashlib
 import json
 import math
@@ -1682,6 +1683,340 @@ def _merge_lineup(primary, secondary, tol_y=24, tol_x=90):
     return [p['ar'] for p in out]
 
 
+# ---- which team is on which half ---------------------------------------------------------------
+# Owner 2026-12-09 (parent): «01382b634042» reached the app as «تشكيلة ريال مدريد» with seven Arsenal players
+# in it, because the reader read the whole picture and that picture prints both teams. Measured on it (Marca,
+# 775x800): the left half reads 11 Arsenal names and 0 Real Madrid, the right half 8 Real Madrid and 0 Arsenal.
+# So the picture is split at the midline and only the half that belongs to the team the caption names is read.
+# The top of the picture is the header (the two teams, the stadium, the referee) and the bottom is the bench
+# strip: on this picture the header ends at 120px and the bench starts at 689px, and a band from 12% to 86%
+# holds the eleven names on the pitch and none of the bench.
+GRAPHIC_PITCH_TOP = 0.12
+GRAPHIC_PITCH_BOTTOM = 0.86
+GRAPHIC_ROSTER_MIN = 6        # the same bar as every other reader: fewer names than this is not a lineup
+# Owner 2026-12-09 (parent): the caption is a gate, not an ordering - the lineup word, or six names, or no OCR.
+GRAPHIC_CAPTION_NAMES = 6
+GRAPHIC_ABSENT_TWO_TEAMS = 'صورة فيها الفريقين — مش متأكد أنهي نص، فمش منشور'
+GRAPHIC_ABSENT_LATIN = 'تشكيلة فيها اسم لاتيني مش في القاموس — مش منشورة'
+# Owner 2026-12-09 (parent): the one item already on the file with the other team's XI. The re-read below is what
+# puts the right eleven under it; this entry only says which line stops advertising a lineup when the re-read
+# comes back empty. Delete it once the item has left the window.
+LINEUP_WITHDRAWN = {'01382b634042': '2026-12-09'}
+LINEUP_SENTENCE = re.compile(r'\s*[-–—]\s*التشكيلة[^:]{0,60}:.*$', re.S)
+# Owner 2026-12-09 (parent): «تشكيل/تشكيلة/formation/lineup/XI» - the five words that make a caption a
+# lineup caption. GRAPHIC_RETRY_WORD is the older, narrower one and still picks the retry queue.
+LINEUP_GATE_WORD = re.compile(r'تشكيل|formation|lineup|\bXI\b', re.IGNORECASE)
+TEAM_CANON = None
+
+
+def _fold_ar(s):
+    """Arabic folded to its letters: hamza and madda are alef, ة is ه, ى is ي, the diacritics are dropped."""
+    s = unicodedata.normalize('NFKD', s or '')
+    s = ''.join(c for c in s if not unicodedata.combining(c))
+    s = s.replace('\u0640', '')
+    s = re.sub('[أإآٱ]', 'ا', s)
+    s = re.sub('[ىئ]', 'ي', s)
+    s = s.replace('ؤ', 'و').replace('ة', 'ه')
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+def load_team_canon(path=None):
+    """The team canon: one row per team, with the Arabic and Latin names it is known by."""
+    global TEAM_CANON
+    if TEAM_CANON is None:
+        try:
+            with open(path or os.path.join(ROOT, 'team_canon.json'), encoding='utf-8') as f:
+                TEAM_CANON = (json.load(f) or {}).get('teams') or []
+        except Exception:
+            TEAM_CANON = []
+    return TEAM_CANON
+
+
+def teams_in_text(text, canon=None):
+    """Every team the text names, in the order it names them, as [(position, entry)]."""
+    flat = _fold_ar(text)
+    if not flat:
+        return []
+    hits = []
+    for entry in (canon if canon is not None else load_team_canon()):
+        for name in (entry.get('names_ar') or []):
+            key = _fold_ar(name)
+            if len(key) < 4:
+                continue
+            at = flat.find(key)
+            while at != -1:
+                hits.append((at, entry))
+                at = flat.find(key, at + 1)
+    hits.sort(key=lambda h: h[0])
+    out, seen = [], set()
+    for at, entry in hits:
+        if entry.get('cid') in seen:
+            continue
+        seen.add(entry.get('cid'))
+        out.append((at, entry))
+    return out
+
+
+def lineup_owner(caption, canon=None):
+    """The team the lineup is for, and the other team the caption names: «التشكيلة المتوقعة ل ريال مدريد».
+
+    The team after the «ل» is the owner - that is the caption saying whose XI this is. With no «ل» the first team
+    named is the owner, which is the order these captions use.
+    """
+    teams = teams_in_text(caption, canon)
+    if not teams:
+        return None, None
+    flat = _fold_ar(caption)
+    owner = teams[0][1]
+    for at, entry in teams:
+        if flat[max(0, at - 3):at].rstrip().endswith('\u0644'):
+            owner = entry
+            break
+    other = None
+    for _at, entry in teams:
+        if entry.get('cid') != owner.get('cid'):
+            other = entry
+            break
+    return owner, other
+
+
+def load_team_roster(entry, root=None):
+    """The squad a team canon entry points at, from the team blocks the app already carries."""
+    if not entry:
+        return []
+    ids = [str(x) for x in (entry.get('fotmob_ids') or [])]
+    cid = entry.get('cid') or ''
+    if cid.startswith('ys:') and cid[3:] not in ids:
+        ids.append(cid[3:])
+    base = root or os.path.join(ROOT, 'team_blocks')
+    for tid in ids:
+        try:
+            with open(os.path.join(base, '%s.json' % tid), encoding='utf-8') as f:
+                players = (json.load(f) or {}).get('players') or []
+        except Exception:
+            continue
+        if players:
+            return players
+    return []
+
+
+def _roster_index(players):
+    return [(_fold_name(p.get('name_latin') or ''), p) for p in (players or []) if p.get('name_latin')]
+
+
+def roster_match(word, index):
+    """The squad member this word names, or None. A surname two players share settles nothing."""
+    key = _fold_name(word)
+    if len(key) < 4:
+        return None
+    last = key.split()[-1]
+    exact = [p for k, p in index if k.split()[-1:] == [last]]
+    if len(exact) == 1:
+        return exact[0]
+    if exact:
+        return None
+    surnames = [k.split()[-1] for k, _p in index]
+    close = difflib.get_close_matches(last, surnames, n=2, cutoff=0.82)
+    if len(close) == 1:
+        return [p for k, p in index if k.split()[-1] == close[0]][0]
+    return None
+
+
+def roster_players_in(image_path, index, workdir, height=None):
+    """The squad members whose name is printed on this crop, in reading order and once each."""
+    if not index:
+        return []
+    toks = _ocr_tsv(image_path, 11, workdir) + _ocr_tsv(image_path, 6, workdir)
+    limit = (height or 0) * 0.08
+    out, seen = [], set()
+    for t in toks:
+        if t['conf'] < 40 or not re.search(r'[A-Za-z]{4,}', t['text']):
+            continue
+        if limit and t['h'] > limit:
+            continue
+        player = roster_match(t['text'], index)
+        if not player or player.get('name_latin') in seen:
+            continue
+        seen.add(player.get('name_latin'))
+        out.append({'latin': player.get('name_latin'), 'ar': player.get('name_ar') or '',
+                    'num': player.get('shirt_number'), 'top': t['t']})
+    return out
+
+
+def header_sides(image_path, workdir, teams):
+    """Which team the picture prints on its left and which on its right, from the strip above the pitch.
+
+    «ARSENAL - R. MADRID» is the header on the picture that started this: the team on the left of that line is
+    the team on the left of the picture. Nothing is decided here when the line cannot be read.
+    """
+    Image, _unused = _graphic_tools()
+    if Image is None:
+        return None, None
+    im = Image.open(image_path).convert('RGB')
+    W, H = im.size
+    strip = os.path.join(workdir, 'header.jpg')
+    im.crop((0, 0, W, max(1, int(H * 0.20)))).save(strip, quality=95)
+    toks = [t for t in (_ocr_tsv(strip, 11, workdir) + _ocr_tsv(strip, 6, workdir))
+            if re.search(r'[A-Za-z]{3,}', t['text']) and t['conf'] >= 40]
+    rows = {}
+    for t in toks:
+        rows.setdefault(round(t['t'] / 12), []).append(t)
+    line = None
+    for key in sorted(rows):
+        words = [t for t in rows[key] if re.search(r'[A-Za-z]{4,}', t['text'])]
+        if len(words) >= 2:
+            line = words
+            break
+    if not line:
+        return None, None
+    found = {}
+    for t in line:
+        token = _fold_name(t['text'])
+        if len(token) < 4:
+            continue
+        for entry in teams:
+            if not entry or entry.get('cid') in found:
+                continue
+            words = {w for name in (entry.get('names_latin') or [])
+                     for w in _fold_name(name).split() if len(w) >= 4}
+            if token in words:
+                found[entry.get('cid')] = (t['l'], entry)
+    if len(found) < 2:
+        return None, None
+    order = sorted(found.values(), key=lambda x: x[0])
+    return order[0][1], order[-1][1]
+
+
+def lineup_caption(text):
+    """Whether a caption promises a lineup at all - the gate before a single OCR pass is spent."""
+    body = text or ''
+    if LINEUP_GATE_WORD.search(body):
+        return True
+    return len(re.findall(r'[\u0621-\u064a]{4,}', body)) >= GRAPHIC_CAPTION_NAMES
+
+
+def _lineup_verdict(names, team):
+    """One team's read as lines the ticker can print, or the reason it is not published."""
+    if len(names) < GRAPHIC_ROSTER_MIN:
+        return {'blocked': True, 'team': team, 'count': len(names)}
+    latin = [n for n in names if not n['ar'] or re.search(r'[A-Za-z]', n['ar'])]
+    if latin:
+        return {'blocked': True, 'reason': GRAPHIC_ABSENT_LATIN, 'team': team, 'count': len(names)}
+    lineup = ['%s (%s)' % (n['ar'], n['num']) if n.get('num') else n['ar'] for n in names]
+    return {'lineup': lineup, 'team': team, 'count': len(names)}
+
+
+def graphic_lineup_by_team(path, caption, workdir):
+    """The lineup off the half that belongs to the team the caption names.
+
+    {} when the caption names no team this build can put a squad to - the caller then falls back to the readers
+    that read the whole picture. Otherwise the verdict is final: a lineup, or 'blocked' with the 'reason' the
+    caller writes beside the item when the picture cannot be attributed to one team.
+    """
+    owner, other = lineup_owner(caption)
+    if not owner:
+        return {}
+    roster = load_team_roster(owner)
+    if len(roster) < GRAPHIC_ROSTER_MIN:
+        return {}
+    index = _roster_index(roster)
+    other_index = _roster_index(load_team_roster(other)) if other else []
+    Image, _unused = _graphic_tools()
+    if Image is None:
+        return {}
+    try:
+        im = Image.open(path).convert('RGB')
+        W, H = im.size
+        top, bottom = int(H * GRAPHIC_PITCH_TOP), int(H * GRAPHIC_PITCH_BOTTOM)
+        crops = {}
+        for side, (x0, x1) in (('left', (0, W // 2)), ('right', (W // 2, W))):
+            crop = os.path.join(workdir, 'half_%s.jpg' % side)
+            im.crop((x0, top, x1, bottom)).save(crop, quality=95)
+            crops[side] = crop
+        whole = os.path.join(workdir, 'pitch.jpg')
+        im.crop((0, top, W, bottom)).save(whole, quality=95)
+    except Exception:
+        # a picture this reader cannot open is the caller's business: it counts the error, and the readers
+        # that read the whole file get their turn, which is where a broken download already ends up
+        return {}
+    team = owner.get('cid')
+    mine = {side: roster_players_in(crop, index, workdir, H) for side, crop in crops.items()}
+    theirs = {side: roster_players_in(crop, other_index, workdir, H) for side, crop in crops.items()}
+    if not other_index or not any(theirs.values()):
+        # one team on the picture: the whole pitch is that team's, and the squad is the filter that says so
+        return _lineup_verdict(roster_players_in(whole, index, workdir, H), team)
+    sides = [side for side in ('left', 'right') if mine.get(side)]
+    if len(sides) != 1:
+        # this team's squad is on both halves, or on neither: the picture cannot be split by team
+        return {'blocked': True, 'reason': GRAPHIC_ABSENT_TWO_TEAMS, 'team': team,
+                'count': sum(len(v) for v in mine.values())}
+    side = sides[0]
+    if theirs.get(side):
+        return {'blocked': True, 'reason': GRAPHIC_ABSENT_TWO_TEAMS, 'team': team, 'count': len(mine[side])}
+    left_team, right_team = header_sides(path, workdir, [owner, other])
+    picked = left_team if side == 'left' else right_team
+    if picked is not None and picked.get('cid') != team:
+        # the header and the squads disagree about which half this team is on
+        return {'blocked': True, 'reason': GRAPHIC_ABSENT_TWO_TEAMS, 'team': team, 'count': len(mine[side])}
+    return _lineup_verdict(mine[side], team)
+
+
+class Lineup(list):
+    """The names, and with them which team they are and why there are none.
+
+    Owner 2026-12-09 (parent): the reader has to say which team it read, and the caller has to be able to
+    tell a picture that is not a lineup from a picture it refused to attribute. Both ride on the list
+    itself, so the signature every existing caller and test double uses stays as it was.
+    """
+
+    def __init__(self, names=(), team=None, reason=None):
+        list.__init__(self, names)
+        self.team = team
+        self.reason = reason
+
+
+def _no_latin(lineup):
+    """A lineup carrying a Latin name is a lineup with a name nobody checked: the whole line goes, not the name.
+
+    Owner 2026-12-09 (parent): «لو الاسم مش في names_ar ومش عربي، الآيتم يتشال منه التشكيلة كلها».
+    """
+    for name in lineup or []:
+        text = re.sub(r'\s*\(\d+\)\s*$', '', name or '')
+        if text and re.search(r'[A-Za-z]', text):
+            return Lineup(reason=GRAPHIC_ABSENT_LATIN)
+    return Lineup(lineup)
+
+
+def withdraw_unattributed_lineups(carried):
+    """Lineups written before the reader knew which team it was reading are withdrawn, and freed to be read again.
+
+    Owner 2026-12-09 (parent): «01382b634042» shipped as «تشكيلة ريال مدريد» with seven Arsenal players in it. A
+    lineup with no team on it cannot be trusted and cannot be left on the screen, and the only way the same
+    picture gets a second chance is for the retry mark to come off with it.
+    """
+    n = 0
+    for it in (carried or []):
+        if not it.get('lineup_ar') or it.get('lineup_team'):
+            continue
+        it.pop('lineup_ar', None)
+        it.pop('graphic_retry_at', None)
+        body = LINEUP_SENTENCE.sub('', it.get('body_ar') or '').strip()
+        if body:
+            it['body_ar'] = body
+        else:
+            it.pop('body_ar', None)
+        n += 1
+    return n
+
+
+def drop_lineup_word(title):
+    """The lineup word out of a line that is carrying no lineup."""
+    t = re.sub(r'\s*التشكيلة(?:\s+المتوقعة)?\s*', ' ', title or '')
+    t = re.sub(r'\s+ل\s+', ' ', t)
+    t = re.sub(r'\s{2,}', ' ', t).strip(' ،-–')
+    return cap_title(t) if t and t != (title or '') else (title or '')
+
+
 def graphic_lineup(post, names_ar, counter=None, caption=None):
     """The lineup inside a post's picture, as lines the ticker can print, or [] when there is nothing to read.
 
@@ -1702,6 +2037,22 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
         path = os.path.join(workdir, 'post.jpg')
         with open(path, 'wb') as f:
             f.write(get_bytes(url))
+        # Owner 2026-12-09 (parent): a picture that prints both teams is split at the midline, and only the
+        # half that belongs to the team the caption names is read. The squad is the filter as well as the
+        # side, so a name from the other team cannot reach the line even when the split is wrong.
+        by_team = graphic_lineup_by_team(path, caption or '', workdir)
+        if by_team:
+            c.setdefault('tried', []).append({'post': post, 'image': url, 'team': by_team.get('team'),
+                                              'roster': by_team.get('count')})
+            if by_team.get('lineup'):
+                c['team_lineups'] = c.get('team_lineups', 0) + 1
+                c['team_players'] = c.get('team_players', 0) + len(by_team['lineup'])
+                return Lineup(by_team['lineup'], team=by_team.get('team'))
+            if by_team.get('reason'):
+                c['absent'] = c.get('absent', 0) + 1
+                return Lineup(reason=by_team['reason'])
+            c['team_short'] = c.get('team_short', 0) + 1
+            return Lineup()
         players = graphic_players(path, names_ar, workdir)
         # Owner 2026-12-08 (parent): two more readers for the graphics the numbered one cannot read, and both
         # only where the caption says the picture is a lineup. The Latin-by-name reader runs first because it
@@ -1738,7 +2089,7 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
         if len(named) >= GRAPHIC_MIN_NAMED:
             c['named_lineups'] = c.get('named_lineups', 0) + 1
             c['named_players'] = c.get('named_players', 0) + len(named)
-            return [p['ar'] for p in named]
+            return _no_latin([p['ar'] for p in named])
         mapped = _arabic_known([p['ar'] for p in arabic], names_ar)
         if len(arabic) >= GRAPHIC_ARABIC_MIN and mapped >= GRAPHIC_ARABIC_MAPPED:
             lineup = _merge_lineup(arabic, named)
@@ -1747,7 +2098,7 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
             c['arabic_mapped'] = c.get('arabic_mapped', 0) + mapped
             if len(lineup) > len(arabic):
                 c['unioned'] = c.get('unioned', 0) + len(lineup) - len(arabic)
-            return lineup
+            return _no_latin(lineup)
         if arabic:
             c['arabic_weak'] = c.get('arabic_weak', 0) + 1
         c['too_few'] = c.get('too_few', 0) + 1
@@ -1760,7 +2111,7 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
     if numbers < GRAPHIC_MIN_NUMBERS and mapped < GRAPHIC_MIN_MAPPED:
         c['weak'] = c.get('weak', 0) + 1
         return []
-    return ['%s (%d)' % (p['ar'], p['num']) if p['num'] else p['ar'] for p in players]
+    return _no_latin(['%s (%d)' % (p['ar'], p['num']) if p['num'] else p['ar'] for p in players])
 
 
 # Owner 2026-12-08 (parent): "مباراة X و Y" is a match page, not a headline. Measured 2026-12-08 on the served
@@ -2657,7 +3008,9 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             # for a caption too short to be the story, only when the tool is on the machine. The attempt itself
             # is made after the loop, best candidate first - a budget spent in channel order read five posters
             # and left the real lineup unread (measured 2026-12-08: attempted 6, too_few 5, weak 1, numbers 0).
-            if post and graphic is not None and len(title) < GRAPHIC_TITLE_MAX:
+            # Owner 2026-12-09 (parent): «الكابشن جيت مش ترتيب» - the lineup word, or six names, or the
+            # picture is not opened at all. Eleven posters were OCRd in one build for a result of too_few.
+            if post and graphic is not None and len(title) < GRAPHIC_TITLE_MAX and lineup_caption(text):
                 graphic_candidates.append({'item': item, 'post': post, 'title': title, 'text': text})
             items.append(item)
             log_items.append({'id': iid, 'channel': name, 'published_at': at})
@@ -2820,6 +3173,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         have.add(old.get('id'))
         if key:
             seen_keys.add(key)
+    # Owner 2026-12-09 (parent): «01382b634042» shipped as «تشكيلة ريال مدريد» with seven Arsenal players
+    # in it. A lineup with no team on it is withdrawn and the post is freed to be read again.
+    withdrawn = withdraw_unattributed_lineups(carried)
+    if withdrawn and graphic is not None:
+        graphic['withdrawn_unattributed'] = graphic.get('withdrawn_unattributed', 0) + withdrawn
     if carried:
         items = items + carried
         items.sort(key=lambda it: it['published_at'], reverse=True)
@@ -2853,6 +3211,8 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                     continue
                 if keeper.get('lineup_ar') and not loser.get('lineup_ar'):
                     loser['lineup_ar'] = keeper['lineup_ar']
+                    if keeper.get('lineup_team'):
+                        loser['lineup_team'] = keeper['lineup_team']
                 if len(keeper.get('body_ar') or '') > len(loser.get('body_ar') or ''):
                     loser['body_ar'] = keeper['body_ar']
                 if keeper.get('corroborated_by'):
@@ -2882,7 +3242,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if it.get('lineup_ar') or it.get('graphic_retry_at'):
                 continue
             text = ' '.join(x for x in (title, it.get('body_ar') or '') if x)
-            if not GRAPHIC_RETRY_WORD.search(text):
+            if not lineup_caption(text):
                 continue
             path = post_path(it.get('url'))
             if not path:
@@ -2905,10 +3265,20 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 cand['item']['graphic_retry_at'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')
             lineup = graphic_lineup(cand['post'], names_ar or {}, graphic, caption=cand['text'])
             if not lineup:
+                # Owner 2026-12-09 (parent): a picture that promised a lineup and cannot be attributed to
+                # one team says so on the item, instead of going quiet about it.
+                reason = getattr(lineup, 'reason', None)
+                if reason:
+                    cand['item']['lineup_absent'] = reason
+                    body = cand['item'].get('body_ar') or ''
+                    cand['item']['body_ar'] = (((body + ' - ') if body else '') + reason)[:900]
                 continue
             graphic['with_lineup'] = graphic.get('with_lineup', 0) + 1
             item = cand['item']
             item['lineup_ar'] = lineup
+            # Owner 2026-12-09 (parent): a lineup says which team it is. One that does not cannot be
+            # checked, and the carry withdraws a lineup that cannot be checked.
+            item['lineup_team'] = getattr(lineup, 'team', None) or 'unknown'
             # the app draws body_ar: a lineup that lived only in a list nobody reads is not served
             # Owner 2026-12-08 (parent): a predicted XI is published and named as predicted - «المتوقعة» in
             # the line itself, so nobody takes it for the confirmed eleven and calls the app a liar.
@@ -2919,6 +3289,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 label = label[:-2] + ' (ناقصة: %d من %d): ' % (len(lineup), GRAPHIC_XI)
             item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + label + '، '.join(lineup)
             item['body_ar'] = item['body_ar'][:900]
+    # Owner 2026-12-09 (parent): a line that says «التشكيلة المتوقعة» over no lineup is the same defect as
+    # a wrong one. Only the item the parent named is rewritten, and only while it has nothing to show.
+    for it in items:
+        if it.get('id') in LINEUP_WITHDRAWN and not it.get('lineup_ar'):
+            it['title_ar'] = drop_lineup_word(it.get('title_ar') or '')
     deep_ids = {it['id'] for it in deep}
     log_items = [l for l in log_items if l['id'] in deep_ids]
     del order
@@ -3951,6 +4326,8 @@ def dedupe_stories(items, feed_names=(), merged=None):
             keeper = hit['item']
             if it.get('lineup_ar') and not keeper.get('lineup_ar'):
                 keeper['lineup_ar'] = it['lineup_ar']
+                if it.get('lineup_team'):
+                    keeper['lineup_team'] = it['lineup_team']
             if len(it.get('body_ar') or '') > len(keeper.get('body_ar') or ''):
                 keeper['body_ar'] = it['body_ar']
             hit['members'].append(it['id'])

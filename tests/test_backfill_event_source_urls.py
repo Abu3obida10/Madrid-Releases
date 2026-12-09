@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A `confirmed` goal must name the page it was read from.
 
-Owner 2026-12-10 (parent 01:24): 108 goal events in the served `match_events.json` carried `state: confirmed` with
+108 goal events in the served `match_events.json` carried `state: confirmed` with
 `source_urls: []` - the strongest word in the file on a value with no page behind it. The page was never missing:
 the event names its source, the row carries the 365 game id, the row carries the read time. These tests hold the
 fill, and hold the cases where it must refuse.

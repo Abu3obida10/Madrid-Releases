@@ -78,6 +78,57 @@ class TickerTests(unittest.TestCase):
         self.assertEqual(stats['reasons_by_source']['chan'], {'unparseable_date': 1})
         self.assertEqual(stats['reasons_by_source']['youm7_sport'], {'unparseable_date': 1})
 
+    def test_a_desk_that_answers_but_has_stopped_moves_to_its_alternate(self):
+        # the desk's own address answers 200 with rows, all older than the screen window; the declared
+        # alternate carries a row from ten minutes ago. No one opens a file: the run moves on its own.
+        src = {'name': 'desk', 'url': 'https://primary.example/rss', 'alternates': [
+            {'url': 'https://alt.example/rss'}]}
+        calls = []
+
+        def fake_fetch(s, now):
+            calls.append(s['url'])
+            if s['url'] == 'https://primary.example/rss':
+                return ('<rss><channel><item><title>خبر قديم عن الأهلي</title>'
+                        '<link>https://primary.example/1</link>'
+                        '<pubDate>Sun, 06 Dec 2026 15:00:00 GMT</pubDate></item></channel></rss>', False)
+            return ('<rss><channel><item><title>الأهلي يفوز على الزمالك في الدوري</title>'
+                    '<link>https://alt.example/1</link>'
+                    '<pubDate>Sun, 06 Dec 2026 23:50:00 GMT</pubDate></item></channel></rss>', False)
+
+        orig = B.fetch_feed
+        B.fetch_feed = fake_fetch
+        try:
+            rows = B.parse_feed(fake_fetch(src, NOW)[0], src, {})
+            self.assertTrue(B.feed_content_is_stale(rows, NOW))
+            rows2, served, tries = B.try_alternates(src, rows, NOW)
+        finally:
+            B.fetch_feed = orig
+        self.assertEqual(served, 'https://alt.example/rss')
+        self.assertEqual(rows2[0][2], 'https://alt.example/1')
+        self.assertEqual(tries[0]['rows'], 1)
+        self.assertEqual(calls, ['https://primary.example/rss', 'https://alt.example/rss'])
+
+    def test_a_desk_that_is_moving_is_not_moved_to_its_alternate(self):
+        src = {'name': 'desk', 'url': 'https://primary.example/rss',
+               'alternates': [{'url': 'https://alt.example/rss'}]}
+        calls = []
+
+        def fake_fetch(s, now):
+            calls.append(s['url'])
+            raise AssertionError('the alternate must not be read while the desk is alive')
+
+        fresh = [('2026-12-06T23:55:00Z', 'الأهلي يفوز على الزمالك في الدوري', 'https://primary.example/1')]
+        self.assertFalse(B.feed_content_is_stale(fresh, NOW))
+        orig = B.fetch_feed
+        B.fetch_feed = fake_fetch
+        try:
+            rows, served, tries = B.try_alternates(src, fresh, NOW)
+        finally:
+            B.fetch_feed = orig
+        self.assertEqual(calls, [])
+        self.assertIsNone(served)
+        self.assertEqual(rows, fresh)
+
     def test_duplicate_headline_is_one_item(self):
         items, _ = B.build(posts(
             ('2026-12-06T20:00:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري'),

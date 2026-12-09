@@ -1943,6 +1943,53 @@ def fetch_feed(src, now=None):
         raise
 
 
+def feed_content_is_stale(rows, now):
+    """Whether a desk that answered has nothing newer than the screen window.
+
+    Owner 2026-12-09 (parent): a feed that answers 200 is not a feed that is alive. Measured on alarabiya_sport
+    at 04:01Z: ok true, 30 rows, 22 kept in 24h, and its newest row 2026-12-08T21:58Z - six hours old, nothing
+    inside the 360-minute display window. The request succeeded and the content had stopped, and only the second
+    fact matters to the strip. `stale` already follows this number; this is the same test, named once so the
+    switch below cannot drift from the verdict above.
+    """
+    if not rows:
+        return True
+    return age_minutes(rows[0][0], now) > DISPLAY_MINUTES
+
+
+def try_alternates(src, rows, now):
+    """(rows, served_by, tries): read a desk's declared alternate when its own address has stopped moving.
+
+    Owner 2026-12-09 (parent): "the switch to the alternate is automatic, without anyone opening a file". A desk
+    declares `alternates` (a list of addresses, or of dicts with `url` and an optional `cache_bust`) and the run
+    moves to the first one that carries something newer than the address that went quiet. The primary's own
+    rows are kept when no alternate beats them, so a declared-but-dead alternate costs one request and changes
+    nothing. Every attempt is returned, so the health row can say what was tried and what it answered.
+    """
+    alts = src.get('alternates') or []
+    if not alts or not feed_content_is_stale(rows, now):
+        return rows, None, []
+    primary_newest = rows[0][0] if rows else None
+    tries = []
+    for alt in alts:
+        url = alt.get('url') if isinstance(alt, dict) else alt
+        if not url:
+            continue
+        alt_src = dict(src, url=url, cache_bust=bool(alt.get('cache_bust')) if isinstance(alt, dict) else False)
+        try:
+            text, _ = fetch_feed(alt_src, now)
+            alt_rows = parse_feed(text, alt_src, {})
+        except Exception as e:  # noqa: BLE001
+            # an alternate that cannot be read is one line of evidence, never a failure of the desk
+            tries.append({'url': url, 'error': '%s: %s' % (type(e).__name__, str(e)[:80])})
+            continue
+        tries.append({'url': url, 'rows': len(alt_rows),
+                      'newest': alt_rows[0][0] if alt_rows else None})
+        if alt_rows and (primary_newest is None or alt_rows[0][0] > primary_newest):
+            return alt_rows, url, tries
+    return rows, None, tries
+
+
 def post_has_video(block):
     """Whether this post carries a video, read from markup the preview page already holds.
 
@@ -2850,6 +2897,12 @@ def main(argv):
                 # throttle. Six hundred milliseconds between them is cheap next to losing the site desks.
                 time.sleep(0.6)
             continue
+        # Owner 2026-12-09 (parent): the switch is automatic. A desk whose own address answered but whose
+        # newest row is older than the screen window is moved to its declared alternate in the same run, and the
+        # health row names which address served it. Nothing here runs for a desk that declared no alternate.
+        alt_served, alt_tries = None, []
+        if src.get('alternates'):
+            rows, alt_served, alt_tries = try_alternates(src, rows, now)
         if not rows:
             # a desk that answers with nothing is a failed source, not a quiet one: these desks publish around
             # the clock, and an empty answer is what a changed section id or a bot wall looks like from here.
@@ -2870,6 +2923,11 @@ def main(argv):
         feed_health[src['name']] = {'ok': True, 'rows': len(rows), 'newest': rows[0][0] if rows else None,
                                     'lang': src.get('lang'), 'publish': bool(src.get('publish')),
                                     'ms': int((time.time() - started) * 1000)}
+        if alt_served:
+            # which address actually carried the rows: the desk's own, or the alternate it moved to
+            feed_health[src['name']]['served_by'] = alt_served
+        if alt_tries:
+            feed_health[src['name']]['alternates'] = alt_tries
         if retried:
             # the desk answered on the second try: the row says so, so a recovered 301 is not a silent one
             feed_health[src['name']]['retried'] = True

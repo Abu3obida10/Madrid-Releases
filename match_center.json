@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-09T21:13:16Z#8b8aaf46",
+ "updated_at": "2026-12-09T21:16:31Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -148,7 +148,7 @@
    "home_ar_qualified_from": "الأهلي",
    "home_ar_qualified_reason": "generated from the country the club page states (مصر)",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 882796,
+   "kickoff_passed_s": 882990,
    "goals_state": "recorded"
   },
   {
@@ -338,7 +338,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050016/Kashiwa-Reysol-vs-Cong-An-Ha-Noi-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 731596,
+   "kickoff_passed_s": 731790,
    "goals_state": "recorded"
   },
   {
@@ -518,7 +518,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050017/Pohang-Steelers-vs-Shanghai-Port",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 731596,
+   "kickoff_passed_s": 731790,
    "goals_state": "recorded"
   },
   {
@@ -675,7 +675,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050018/Vissel-Kobe-vs-Newcastle-United-Jets",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 731596,
+   "kickoff_passed_s": 731790,
    "goals_state": "recorded"
   },
   {
@@ -833,7 +833,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050019/Beijing-Guoan-vs-Ratchaburi-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 723496,
+   "kickoff_passed_s": 723690,
    "goals_state": "recorded"
   },
   {
@@ -991,7 +991,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050020/Buriram-United-vs-Kyoto-Sanga",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 723496,
+   "kickoff_passed_s": 723690,
    "goals_state": "recorded"
   },
   {
@@ -1118,7 +1118,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/376740/مباراة-جوهور-دار-التعظيم-دايجون-هانا-سيتزن-في-دوري-أبطال-آسيا-للنخبة",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 723496,
+   "kickoff_passed_s": 723690,
    "goals_state": "recorded"
   },
   {
@@ -1292,7 +1292,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831643/Australia-U17-vs-Senegal-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 722596,
+   "kickoff_passed_s": 722790,
    "goals_state": "recorded"
   },
   {
@@ -1488,7 +1488,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831642/Mali-U17-vs-Dominican-Republic-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 722596,
+   "kickoff_passed_s": 722790,
    "goals_state": "recorded"
   },
   {
@@ -1664,7 +1664,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831644/South-Korea-U17-vs-Japan-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 720796,
+   "kickoff_passed_s": 720990,
    "goals_state": "recorded"
   },
   {
@@ -1864,7 +1864,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831645/Serbia-U17-vs-China-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 718996,
+   "kickoff_passed_s": 719190,
    "goals_state": "recorded"
   },
   {
@@ -2039,7 +2039,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831646/Greece-U17-vs-Ecuador-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 715396,
+   "kickoff_passed_s": 715590,
    "goals_state": "recorded"
   },
   {
@@ -2225,7 +2225,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/42967119/Bank-El-Ahly-vs-Smouha-SC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 713596,
+   "kickoff_passed_s": 713790,
    "goals_state": "recorded"
   },
   {
@@ -2404,7 +2404,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831647/Egypt-U17-vs-Colombia-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 713596,
+   "kickoff_passed_s": 713790,
    "goals_state": "recorded"
   },
   {
@@ -2566,7 +2566,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831648/France-U17-vs-Uganda-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 711796,
+   "kickoff_passed_s": 711990,
    "goals_state": "recorded"
   },
   {
@@ -2735,7 +2735,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831649/Venezuela-U17-vs-Algeria-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 711796,
+   "kickoff_passed_s": 711990,
    "goals_state": "recorded"
   },
   {
@@ -2938,7 +2938,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545822/Holstein-Kiel-vs-1.FC-Köln",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 706396,
+   "kickoff_passed_s": 706590,
    "goals_state": "recorded"
   },
   {
@@ -3113,7 +3113,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545817/VfB-Stuttgart-vs-SG-Dynamo-Dresden",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 706396,
+   "kickoff_passed_s": 706590,
    "goals_state": "recorded"
   },
   {
@@ -3279,7 +3279,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757984/Antequera-CF-vs-Levante-UD",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 702796,
+   "kickoff_passed_s": 702990,
    "goals_state": "recorded"
   },
   {
@@ -3467,7 +3467,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/73503342/Pyramids-FC-vs-Modern-Sport-Club",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 702796,
+   "kickoff_passed_s": 702990,
    "goals_state": "recorded"
   },
   {
@@ -3648,7 +3648,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758002/Reus-FC-Reddis-vs-Racing-Santander",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 702796,
+   "kickoff_passed_s": 702990,
    "goals_state": "recorded"
   },
   {
@@ -3827,7 +3827,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 700996,
+   "kickoff_passed_s": 701190,
    "goals_state": "recorded"
   },
   {
@@ -3987,7 +3987,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 699196,
+   "kickoff_passed_s": 699390,
    "goals_state": "recorded"
   },
   {
@@ -4176,7 +4176,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/89948890/CR-Belouizdad-vs-AS-Douanes-(Nouakchott)",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 699196,
+   "kickoff_passed_s": 699390,
    "goals_state": "recorded"
   },
   {
@@ -4336,7 +4336,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 699196,
+   "kickoff_passed_s": 699390,
    "goals_state": "recorded"
   },
   {
@@ -4539,7 +4539,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545819/FC-Bayern-Munich-vs-Hertha-BSC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 696496,
+   "kickoff_passed_s": 696690,
    "goals_state": "recorded"
   },
   {
@@ -4721,7 +4721,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545820/Borussia-Mönchengladbach-vs-SV-Darmstadt-98",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 696496,
+   "kickoff_passed_s": 696690,
    "goals_state": "recorded"
   },
   {
@@ -4886,7 +4886,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795539/Coventry-City-vs-Ipswich-Town",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 695596,
+   "kickoff_passed_s": 695790,
    "goals_state": "recorded"
   },
   {
@@ -5046,7 +5046,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6003675/Inter-Milan-vs-Genoa-CFC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 695596,
+   "kickoff_passed_s": 695790,
    "goals_state": "recorded"
   },
   {
@@ -5212,7 +5212,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758006/Gimnástica-de-Torrelavega-vs-Deportivo-Alavés",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 695596,
+   "kickoff_passed_s": 695790,
    "goals_state": "recorded"
   },
   {
@@ -5431,7 +5431,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757989/CE-Europa-vs-Rayo-Vallecano",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 695596,
+   "kickoff_passed_s": 695790,
    "goals_state": "recorded"
   },
   {
@@ -5638,7 +5638,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757993/FC-Cartagena-vs-Elche-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 695596,
+   "kickoff_passed_s": 695790,
    "goals_state": "recorded"
   },
   {
@@ -5804,7 +5804,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757997/CD-Numancia-vs-Athletic-Bilbao",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 695596,
+   "kickoff_passed_s": 695790,
    "goals_state": "recorded"
   },
   {
@@ -5985,7 +5985,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757988/CD-Extremadura-1924-vs-Real-Betis-Balompié",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 695596,
+   "kickoff_passed_s": 695790,
    "goals_state": "recorded"
   },
   {
@@ -6164,7 +6164,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054697/FC-Seoul-vs-Melbourne-Victory",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 645196,
+   "kickoff_passed_s": 645390,
    "goals_state": "recorded"
   },
   {
@@ -6326,7 +6326,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050022/Jeonbuk-Hyundai-Motors-vs-Gamba-Osaka",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 645196,
+   "kickoff_passed_s": 645390,
    "goals_state": "recorded"
   },
   {
@@ -6483,7 +6483,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6136074/The-Cong-Viettel-FC-vs-PERSIB-Bandung",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 645196,
+   "kickoff_passed_s": 645390,
    "goals_state": "recorded"
   },
   {
@@ -6655,7 +6655,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050023/Port-FC-vs-Kashima-Antlers",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 637096,
+   "kickoff_passed_s": 637290,
    "goals_state": "recorded"
   },
   {
@@ -6818,7 +6818,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/99377212/Cleopatra-FC-vs-Ghazl-El-Mahalla",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 627196,
+   "kickoff_passed_s": 627390,
    "goals_state": "recorded"
   },
   {
@@ -6974,7 +6974,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/10964852/El-Gouna-FC-vs-El-Sharkia-Enppi-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 627196,
+   "kickoff_passed_s": 627390,
    "goals_state": "recorded"
   },
   {
@@ -7153,7 +7153,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545821/1.FC-Kaiserslautern-vs-SC-Freiburg",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 619996,
+   "kickoff_passed_s": 620190,
    "goals_state": "recorded"
   },
   {
@@ -7372,7 +7372,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545818/Bayer-04-Leverkusen-vs-RB-Leipzig",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 619996,
+   "kickoff_passed_s": 620190,
    "goals_state": "recorded"
   },
   {
@@ -7542,7 +7542,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 618196,
+   "kickoff_passed_s": 618390,
    "goals_state": "recorded"
   },
   {
@@ -7720,7 +7720,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868239/Real-Sociedad-vs-Real-Madrid",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 616396,
+   "kickoff_passed_s": 616590,
    "goals_state": "recorded"
   },
   {
@@ -7903,7 +7903,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/31162584/Suez-Petrojet-FC-vs-Abo-Qir-Fertilizers",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 616396,
+   "kickoff_passed_s": 616590,
    "goals_state": "recorded"
   },
   {
@@ -8091,7 +8091,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757999/Club-Portugalete-vs-Deportivo-A-Coruña",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 616396,
+   "kickoff_passed_s": 616590,
    "goals_state": "recorded"
   },
   {
@@ -8254,7 +8254,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758004/UE-Sant-Andreu-vs-SD-Eibar",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 616396,
+   "kickoff_passed_s": 616590,
    "goals_state": "recorded"
   },
   {
@@ -8406,7 +8406,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/74148955/Zed-FC-vs-Wadi-Degla-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 616396,
+   "kickoff_passed_s": 616590,
    "goals_state": "recorded"
   },
   {
@@ -8557,7 +8557,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757982/UD-Almería-vs-Granada-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 612796,
+   "kickoff_passed_s": 612990,
    "goals_state": "recorded"
   },
   {
@@ -8732,7 +8732,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 612796,
+   "kickoff_passed_s": 612990,
    "goals_state": "recorded"
   },
   {
@@ -8943,7 +8943,7 @@
      "found": 4
     }
    },
-   "kickoff_passed_s": 612796,
+   "kickoff_passed_s": 612990,
    "goals_state": "not_recorded"
   },
   {
@@ -9102,7 +9102,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 612796,
+   "kickoff_passed_s": 612990,
    "goals_state": "recorded"
   },
   {
@@ -9268,7 +9268,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 612796,
+   "kickoff_passed_s": 612990,
    "goals_state": "recorded"
   },
   {
@@ -9413,7 +9413,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 612796,
+   "kickoff_passed_s": 612990,
    "goals_state": "recorded"
   },
   {
@@ -9585,7 +9585,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795538/Chelsea-FC-vs-Crystal-Palace",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 610996,
+   "kickoff_passed_s": 611190,
    "goals_state": "recorded"
   },
   {
@@ -9750,7 +9750,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795540/Hull-City-vs-Nottingham-Forest",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 610996,
+   "kickoff_passed_s": 611190,
    "goals_state": "recorded"
   },
   {
@@ -9922,7 +9922,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795541/Liverpool-FC-vs-Sunderland-AFC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 610996,
+   "kickoff_passed_s": 611190,
    "goals_state": "recorded"
   },
   {
@@ -10082,7 +10082,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795542/Manchester-City-vs-Leeds-United",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 610996,
+   "kickoff_passed_s": 611190,
    "goals_state": "recorded"
   },
   {
@@ -10258,7 +10258,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5793988/Dundee-FC-vs-Celtic-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 610096,
+   "kickoff_passed_s": 610290,
    "goals_state": "recorded"
   },
   {
@@ -10471,7 +10471,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545816/Eintracht-Frankfurt-vs-Borussia-Dortmund",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 610096,
+   "kickoff_passed_s": 610290,
    "goals_state": "recorded"
   },
   {
@@ -10641,7 +10641,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 610096,
+   "kickoff_passed_s": 610290,
    "goals_state": "recorded"
   },
   {
@@ -10813,7 +10813,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545823/VfL-Bochum-vs-FC-Augsburg",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 610096,
+   "kickoff_passed_s": 610290,
    "goals_state": "recorded"
   },
   {
@@ -10966,7 +10966,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 609196,
+   "kickoff_passed_s": 609390,
    "goals_state": "recorded"
   },
   {
@@ -11132,7 +11132,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6003678/Como-1907-vs-US-Cremonese",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 609196,
+   "kickoff_passed_s": 609390,
    "goals_state": "recorded"
   },
   {
@@ -11306,7 +11306,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758005/Sestao-River-vs-Villarreal-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 609196,
+   "kickoff_passed_s": 609390,
    "goals_state": "recorded"
   },
   {
@@ -11470,7 +11470,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757985/Arosa-SC-vs-Celta-de-Vigo",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 609196,
+   "kickoff_passed_s": 609390,
    "goals_state": "recorded"
   },
   {
@@ -11642,7 +11642,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795536/Aston-Villa-vs-Everton-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 608296,
+   "kickoff_passed_s": 608490,
    "goals_state": "recorded"
   },
   {
@@ -11788,7 +11788,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795535/AFC-Bournemouth-vs-Brighton-Hove-Albion",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 608296,
+   "kickoff_passed_s": 608490,
    "goals_state": "zero_zero"
   },
   {
@@ -11953,7 +11953,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795537/Brentford-FC-vs-Arsenal-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 608296,
+   "kickoff_passed_s": 608490,
    "goals_state": "recorded"
   },
   {
@@ -12165,7 +12165,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795543/Newcastle-United-vs-Manchester-United",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 608296,
+   "kickoff_passed_s": 608490,
    "goals_state": "recorded"
   },
   {
@@ -12344,7 +12344,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868237/FC-Barcelona-vs-Atlético-de-Madrid",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 607396,
+   "kickoff_passed_s": 607590,
    "goals_state": "recorded"
   },
   {
@@ -12520,7 +12520,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 598396,
+   "kickoff_passed_s": 598590,
    "goals_state": "recorded"
   },
   {
@@ -12680,7 +12680,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 592996,
+   "kickoff_passed_s": 593190,
    "goals_state": "recorded"
   },
   {
@@ -12852,7 +12852,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054760/Adelaide-United-vs-BG-Pathum-United",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 558796,
+   "kickoff_passed_s": 558990,
    "goals_state": "recorded"
   },
   {
@@ -13023,7 +13023,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054761/Lion-City-Sailors-vs-Tai-Po",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 558796,
+   "kickoff_passed_s": 558990,
    "goals_state": "recorded"
   },
   {
@@ -13195,7 +13195,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054842/Machida-Zelvia-vs-Tampines-Rovers",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 558796,
+   "kickoff_passed_s": 558990,
    "goals_state": "recorded"
   },
   {
@@ -13352,7 +13352,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054843/Shanghai-Shenhua-vs-Svay-Rieng",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 558796,
+   "kickoff_passed_s": 558990,
    "goals_state": "recorded"
   },
   {
@@ -13521,7 +13521,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054854/Kitchee-vs-Kuching-City",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 550696,
+   "kickoff_passed_s": 550890,
    "goals_state": "recorded"
   },
   {
@@ -13685,7 +13685,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054855/Phnom-Penh-Crown-vs-Gangwon-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 550696,
+   "kickoff_passed_s": 550890,
    "goals_state": "recorded"
   },
   {
@@ -13816,7 +13816,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 549796,
+   "kickoff_passed_s": 549990,
    "goals_state": "recorded"
   },
   {
@@ -13958,7 +13958,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5963609/Mansoura-SC-vs-El-Sekka-El-Hadid-SC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 549796,
+   "kickoff_passed_s": 549990,
    "goals_state": "recorded"
   },
   {
@@ -14083,7 +14083,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5963612/Pharco-FC-vs-Ismaily-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 549796,
+   "kickoff_passed_s": 549990,
    "goals_state": "recorded"
   },
   {
@@ -14225,7 +14225,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 549796,
+   "kickoff_passed_s": 549990,
    "goals_state": "recorded"
   },
   {
@@ -14399,7 +14399,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6838454/Italy-U17-vs-Belgium-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 547996,
+   "kickoff_passed_s": 548190,
    "goals_state": "recorded"
   },
   {
@@ -14602,7 +14602,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6838455/Croatia-U17-vs-Argentina-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 544396,
+   "kickoff_passed_s": 544590,
    "goals_state": "recorded"
   },
   {
@@ -14779,7 +14779,7 @@
    "scorers_state": "parsed",
    "away_ar_qualified_from": "الاتفاق",
    "away_ar_qualified_reason": "generated from the country the club page states (السعودية)",
-   "kickoff_passed_s": 541996,
+   "kickoff_passed_s": 542190,
    "goals_state": "recorded"
   },
   {
@@ -14959,7 +14959,7 @@
      "note": "generated from the country the club page states (السعودية); more than one team id prints this name"
     }
    ],
-   "kickoff_passed_s": 541696,
+   "kickoff_passed_s": 541890,
    "goals_state": "recorded"
   },
   {
@@ -15133,7 +15133,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6838456/Brazil-U17-vs-Morocco-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 540796,
+   "kickoff_passed_s": 540990,
    "goals_state": "recorded"
   },
   {
@@ -15290,7 +15290,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/11123791/Petrol-Asyut-vs-El-Mokawloon-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 540796,
+   "kickoff_passed_s": 540990,
    "goals_state": "recorded"
   },
   {
@@ -15457,7 +15457,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6838457/Spain-U17-vs-Republic-of-Ireland-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 537196,
+   "kickoff_passed_s": 537390,
    "goals_state": "recorded"
   },
   {
@@ -15643,7 +15643,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 531796,
+   "kickoff_passed_s": 531990,
    "goals_state": "recorded"
   },
   {
@@ -15859,7 +15859,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757986/CD-Atlético-Paso-vs-Sevilla-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 529996,
+   "kickoff_passed_s": 530190,
    "goals_state": "recorded"
   },
   {
@@ -16018,7 +16018,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758001/Real-Ávila-CF-vs-Getafe-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 529996,
+   "kickoff_passed_s": 530190,
    "goals_state": "recorded"
   },
   {
@@ -16180,7 +16180,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/97680324/Talaea-El-Gaish-vs-Ittihad-Alexandria-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 529996,
+   "kickoff_passed_s": 530190,
    "goals_state": "recorded"
   },
   {
@@ -16351,7 +16351,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757987/CD-Coria-vs-Málaga-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 522796,
+   "kickoff_passed_s": 522990,
    "goals_state": "recorded"
   },
   {
@@ -16525,7 +16525,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6003680/Juventus-FC-vs-US-Sassuolo",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 522796,
+   "kickoff_passed_s": 522990,
    "goals_state": "recorded"
   },
   {
@@ -16691,7 +16691,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757995/Real-Jaén-CF-vs-Valencia-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 522796,
+   "kickoff_passed_s": 522990,
    "goals_state": "recorded"
   },
   {
@@ -16868,7 +16868,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758008/Real-Zaragoza-vs-Burgos-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 522796,
+   "kickoff_passed_s": 522990,
    "goals_state": "recorded"
   },
   {
@@ -17041,7 +17041,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757983/SD-Amorebieta-vs-CA-Osasuna",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 522796,
+   "kickoff_passed_s": 522990,
    "goals_state": "recorded"
   },
   {
@@ -17220,7 +17220,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795544/Tottenham-Hotspur-vs-Fulham-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 522796,
+   "kickoff_passed_s": 522990,
    "goals_state": "recorded"
   },
   {
@@ -17344,7 +17344,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5963614/Baladiyat-El-Mahalla-vs-Dayrout-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 463396,
+   "kickoff_passed_s": 463590,
    "goals_state": "recorded"
   },
   {
@@ -17449,7 +17449,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5963615/El-Dakhlia-SC-vs-Tanta-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "needs_review",
-   "kickoff_passed_s": 463396,
+   "kickoff_passed_s": 463590,
    "goals_state": "not_recorded"
   },
   {
@@ -17588,7 +17588,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5963616/Maleyat-Kafr-Elzayat-vs-WE-Sports-Club",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 463396,
+   "kickoff_passed_s": 463590,
    "goals_state": "recorded"
   },
   {
@@ -17718,7 +17718,7 @@
    "absent": {
     "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    },
-   "kickoff_passed_s": 463396,
+   "kickoff_passed_s": 463590,
    "goals_state": "not_recorded"
   },
   {
@@ -17836,7 +17836,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5963618/Tersana-FC-vs-Entag-El-Harby",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 463396,
+   "kickoff_passed_s": 463590,
    "goals_state": "recorded"
   },
   {
@@ -18015,7 +18015,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5970214/NEOM-SC-vs-Al-Kholood-Club",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 462796,
+   "kickoff_passed_s": 462990,
    "goals_state": "recorded"
   },
   {
@@ -18215,7 +18215,7 @@
    ],
    "away_ar_qualified_from": "الاتحاد",
    "away_ar_qualified_reason": "generated from the country the club page states (السعودية)",
-   "kickoff_passed_s": 461896,
+   "kickoff_passed_s": 462090,
    "goals_state": "recorded"
   },
   {
@@ -18394,7 +18394,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6840745/Mali-U17-vs-Venezuela-U17",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 461596,
+   "kickoff_passed_s": 461790,
    "goals_state": "recorded"
   },
   {
@@ -18568,7 +18568,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6840747/Serbia-U17-vs-France-U17",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 454396,
+   "kickoff_passed_s": 454590,
    "goals_state": "recorded"
   },
   {
@@ -18752,7 +18752,7 @@
    "away_ar_qualified_from": "الفيصلي",
    "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 453496,
+   "kickoff_passed_s": 453690,
    "goals_state": "recorded"
   },
   {
@@ -18909,7 +18909,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/20493179/Durban-City-Football-Club-vs-Azam-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 450796,
+   "kickoff_passed_s": 450990,
    "goals_state": "recorded"
   },
   {
@@ -19091,7 +19091,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6840748/Japan-U17-vs-Colombia-U17",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 450796,
+   "kickoff_passed_s": 450990,
    "goals_state": "recorded"
   },
   {
@@ -19289,7 +19289,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5904827/Galatasaray-vs-Caykur-Rizespor",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 447196,
+   "kickoff_passed_s": 447390,
    "goals_state": "recorded"
   },
   {
@@ -19464,7 +19464,7 @@
    "away_ar_qualified_from": "القادسية",
    "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 445396,
+   "kickoff_passed_s": 445590,
    "goals_state": "recorded"
   },
   {
@@ -19653,7 +19653,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5846035/SCR-Altach-vs-Red-Bull-Salzburg",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 441796,
+   "kickoff_passed_s": 441990,
    "goals_state": "recorded"
   },
   {
@@ -19817,7 +19817,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/20498196/MC-Algiers-vs-Zamalek-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 439996,
+   "kickoff_passed_s": 440190,
    "goals_state": "recorded"
   },
   {
@@ -19971,7 +19971,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5781826/SC-Telstar-vs-FC-Groningen",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 439996,
+   "kickoff_passed_s": 440190,
    "goals_state": "recorded"
   },
   {
@@ -20136,7 +20136,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881244/FC-Bayern-Munich-vs-SC-Paderborn-07",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 438196,
+   "kickoff_passed_s": 438390,
    "goals_state": "recorded"
   },
   {
@@ -20298,7 +20298,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 438196,
+   "kickoff_passed_s": 438390,
    "goals_state": "recorded"
   },
   {
@@ -20457,7 +20457,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5749771/Bologna-FC-1909-vs-AS-Roma",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 437296,
+   "kickoff_passed_s": 437490,
    "goals_state": "recorded"
   },
   {
@@ -20654,7 +20654,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803016/FC-Toulouse-vs-Paris-Saint-Germain",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 437296,
+   "kickoff_passed_s": 437490,
    "goals_state": "recorded"
   },
   {
@@ -20802,7 +20802,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 437296,
+   "kickoff_passed_s": 437490,
    "goals_state": "recorded"
   },
   {
@@ -20992,7 +20992,7 @@
      "found": 2
     }
    },
-   "kickoff_passed_s": 436396,
+   "kickoff_passed_s": 436590,
    "goals_state": "not_recorded"
   },
   {
@@ -21180,7 +21180,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5836978/Sheffield-United-vs-West-Ham-United",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 436396,
+   "kickoff_passed_s": 436590,
    "goals_state": "recorded"
   },
   {
@@ -21391,7 +21391,7 @@
    "kickoff_source": "https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D8%A7%D9%84%D9%82%D8%AF%D9%85/%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9/%D9%85%D8%A7%D9%86%D8%B4%D8%B3%D8%AA%D8%B1-%D9%8A%D9%88%D9%86%D8%A7%D9%8A%D8%AA%D8%AF-v-%D9%83%D9%88%D9%81%D9%8A%D9%86%D8%AA%D8%B1%D9%8A-%D8%B3%D9%8A%D8%AA%D9%8A/CZOrQqbMex8477oaMUZi6",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -21493,7 +21493,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868152/Athletic-Bilbao-vs-Real-Madrid",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 280696,
+   "kickoff_passed_s": 280890,
    "goals_state": "recorded"
   },
   {
@@ -21606,7 +21606,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 277996,
+   "kickoff_passed_s": 278190,
    "goals_state": "recorded"
   },
   {
@@ -21743,7 +21743,7 @@
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T02:52:26.271Z",
    "carried_read_at_kind": "read",
-   "kickoff_passed_s": 90796,
+   "kickoff_passed_s": 90990,
    "goals_state": "not_recorded"
   },
   {
@@ -21763,15 +21763,15 @@
    "score": {
     "home": 2,
     "away": 4,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
    "score_home": 2,
    "score_away": 4,
-   "minute": 53,
+   "minute": 57,
    "minute_stale": null,
-   "status_note": "53'",
+   "status_note": "57'",
    "state": "single_source_ys",
    "channel_disputed": null,
    "channel_ar": "بي إن سبورت 1",
@@ -21827,7 +21827,7 @@
     ]
    },
    "source_url": "https://www.ysscores.com/ar/match/6106258/Arsenal-FC-vs-Real-Madrid",
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "note": "Real Madrid fixture after Athletic: Champions League at Arsenal, 21:00 CET per realmadrid.com.",
    "commentators": [
     {
@@ -21868,7 +21868,7 @@
     "source": "365scores"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 73,
+   "score_read_minutes": 76,
    "score_read_before_end": null,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -21878,8 +21878,8 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6106258/Arsenal-FC-vs-Real-Madrid",
    "kickoff_source_read_at": "2026-12-08T21:23:07Z",
    "commentator_read_at_utc": "2026-12-09T02:58:51Z",
-   "kickoff_passed_s": 4396,
-   "kickoff_implied_utc": "2026-12-09T20:04:29Z",
+   "kickoff_passed_s": 4590,
+   "kickoff_implied_utc": "2026-12-09T20:04:30Z",
    "kickoff_disagreement_minutes": 4.5
   },
   {
@@ -24458,7 +24458,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795548/Chelsea-FC-vs-Liverpool-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 376996,
+   "kickoff_passed_s": 377190,
    "goals_state": "recorded"
   },
   {
@@ -24560,7 +24560,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795545/AFC-Bournemouth-vs-Hull-City",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -24691,7 +24691,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795546/Aston-Villa-vs-Crystal-Palace",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -24801,7 +24801,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795550/Leeds-United-vs-Ipswich-Town",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -24885,7 +24885,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795553/Nottingham-Forest-vs-Brighton-Hove-Albion",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 358996,
+   "kickoff_passed_s": 359190,
    "goals_state": "zero_zero"
   },
   {
@@ -24998,7 +24998,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795547/Brentford-FC-vs-Manchester-City",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 349996,
+   "kickoff_passed_s": 350190,
    "goals_state": "recorded"
   },
   {
@@ -25108,7 +25108,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868157/Racing-Santander-vs-Deportivo-A-Coruña",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 375196,
+   "kickoff_passed_s": 375390,
    "goals_state": "recorded"
   },
   {
@@ -25230,7 +25230,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868158/Rayo-Vallecano-vs-Levante-UD",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367096,
+   "kickoff_passed_s": 367290,
    "goals_state": "recorded"
   },
   {
@@ -25347,7 +25347,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868160/Villarreal-CF-vs-Real-Sociedad",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 358996,
+   "kickoff_passed_s": 359190,
    "goals_state": "recorded"
   },
   {
@@ -25471,7 +25471,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868154/FC-Barcelona-vs-Celta-de-Vigo",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 349996,
+   "kickoff_passed_s": 350190,
    "goals_state": "recorded"
   },
   {
@@ -25575,7 +25575,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5749777/AC-Monza-vs-Como-1907",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 371596,
+   "kickoff_passed_s": 371790,
    "goals_state": "recorded"
   },
   {
@@ -25722,7 +25722,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5749773/Frosinone-Calcio-vs-Inter-Milan",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 360796,
+   "kickoff_passed_s": 360990,
    "goals_state": "recorded"
   },
   {
@@ -25819,7 +25819,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5749778/SSC-Napoli-vs-US-Lecce",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 350896,
+   "kickoff_passed_s": 351090,
    "goals_state": "recorded"
   },
   {
@@ -25923,7 +25923,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881242/FC-Augsburg-vs-1.FC-Köln",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 369796,
+   "kickoff_passed_s": 369990,
    "goals_state": "recorded"
   },
   {
@@ -26042,7 +26042,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881243/Bayer-04-Leverkusen-vs-Borussia-Mönchengladbach",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 369796,
+   "kickoff_passed_s": 369990,
    "goals_state": "recorded"
   },
   {
@@ -26147,7 +26147,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881247/SC-Freiburg-vs-TSG-1899-Hoffenheim",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 369796,
+   "kickoff_passed_s": 369990,
    "goals_state": "recorded"
   },
   {
@@ -26272,7 +26272,7 @@
      "found": 2
     }
    },
-   "kickoff_passed_s": 369796,
+   "kickoff_passed_s": 369990,
    "goals_state": "not_recorded"
   },
   {
@@ -26384,7 +26384,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881250/1.FC-Union-Berlin-vs-Hamburger-SV",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 369796,
+   "kickoff_passed_s": 369990,
    "goals_state": "recorded"
   },
   {
@@ -26506,7 +26506,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881245/Eintracht-Frankfurt-vs-SV-Werder-Bremen",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 358996,
+   "kickoff_passed_s": 359190,
    "goals_state": "recorded"
   },
   {
@@ -26609,7 +26609,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803010/LOSC-Lille-vs-AJ-Auxerre",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 363496,
+   "kickoff_passed_s": 363690,
    "goals_state": "recorded"
   },
   {
@@ -26714,7 +26714,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803009/RC-Lens-vs-Le-Havre-AC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 350896,
+   "kickoff_passed_s": 351090,
    "goals_state": "recorded"
   },
   {
@@ -26831,7 +26831,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803012/AS-Monaco-vs-Angers-SCO",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 350896,
+   "kickoff_passed_s": 351090,
    "goals_state": "recorded"
   },
   {
@@ -26915,7 +26915,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803013/Paris-FC-vs-Le-Mans-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 350896,
+   "kickoff_passed_s": 351090,
    "goals_state": "zero_zero"
   },
   {
@@ -27017,7 +27017,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803015/RC-Strasbourg-Alsace-vs-FC-Lorient",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 350896,
+   "kickoff_passed_s": 351090,
    "goals_state": "recorded"
   },
   {
@@ -27196,7 +27196,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5970207/Al-Fayha-FC-vs-Al-Fateh-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 377896,
+   "kickoff_passed_s": 378090,
    "goals_state": "recorded"
   },
   {
@@ -27341,7 +27341,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5970211/Al-Riyadh-SC-vs-Al-Hazem-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 369196,
+   "kickoff_passed_s": 369390,
    "goals_state": "recorded"
   },
   {
@@ -27435,7 +27435,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/86234052/Orlando-Pirates-vs-Renaissance-de-Berkane",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 375196,
+   "kickoff_passed_s": 375390,
    "goals_state": "zero_zero"
   },
   {
@@ -27541,7 +27541,7 @@
      "note": "the club page prints this qualified name (تونس); more than one team id prints this name"
     }
    ],
-   "kickoff_passed_s": 364396,
+   "kickoff_passed_s": 364590,
    "goals_state": "recorded"
   },
   {
@@ -27675,7 +27675,7 @@
      "found": 1
     }
    },
-   "kickoff_passed_s": 353596,
+   "kickoff_passed_s": 353790,
    "goals_state": "not_recorded"
   },
   {
@@ -27772,7 +27772,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/60792316/Red-Arrows-FC-vs-AS-Maniema-Union",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 375196,
+   "kickoff_passed_s": 375390,
    "goals_state": "recorded"
   },
   {
@@ -27888,7 +27888,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/81689681/Singida-Black-Stars-Sports-Club-vs-CR-Belouizdad",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 375196,
+   "kickoff_passed_s": 375390,
    "goals_state": "recorded"
   },
   {
@@ -27990,7 +27990,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/12662253/Al-Ahli-SC-Libya-vs-AS-FAR-Rabat",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 353596,
+   "kickoff_passed_s": 353790,
    "goals_state": "recorded"
   },
   {
@@ -28101,7 +28101,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -28209,7 +28209,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -28316,7 +28316,7 @@
      "found": 1
     }
    },
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "not_recorded"
   },
   {
@@ -28459,7 +28459,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -28548,7 +28548,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -28648,7 +28648,7 @@
      "found": 1
     }
    },
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "not_recorded"
   },
   {
@@ -28762,7 +28762,7 @@
      "found": 1
     }
    },
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "not_recorded"
   },
   {
@@ -28884,7 +28884,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -29006,7 +29006,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -29113,7 +29113,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -29222,7 +29222,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -29349,7 +29349,7 @@
      "found": 4
     }
    },
-   "kickoff_passed_s": 359896,
+   "kickoff_passed_s": 360090,
    "goals_state": "not_recorded"
   },
   {
@@ -29475,7 +29475,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 349996,
+   "kickoff_passed_s": 350190,
    "goals_state": "recorded"
   },
   {
@@ -29658,7 +29658,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5904823/Basaksehir-FK-vs-Fenerbahce",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 364396,
+   "kickoff_passed_s": 364590,
    "goals_state": "recorded"
   },
   {
@@ -29837,7 +29837,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5887695/CD-Nacional-vs-SL-Benfica",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 366196,
+   "kickoff_passed_s": 366390,
    "goals_state": "recorded"
   },
   {
@@ -30017,7 +30017,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5887697/CD-Santa-Clara-vs-FC-Porto",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 357196,
+   "kickoff_passed_s": 357390,
    "goals_state": "recorded"
   },
   {
@@ -30206,7 +30206,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5836970/Bolton-Wanderers-vs-Blackburn-Rovers",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 376996,
+   "kickoff_passed_s": 377190,
    "goals_state": "recorded"
   },
   {
@@ -30415,7 +30415,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 376996,
+   "kickoff_passed_s": 377190,
    "goals_state": "recorded"
   },
   {
@@ -30578,7 +30578,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 376996,
+   "kickoff_passed_s": 377190,
    "goals_state": "recorded"
   },
   {
@@ -30748,7 +30748,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 376996,
+   "kickoff_passed_s": 377190,
    "goals_state": "recorded"
   },
   {
@@ -30880,7 +30880,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -31006,7 +31006,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -31107,7 +31107,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -31217,7 +31217,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -31328,7 +31328,7 @@
     "source": "match_channels_pairs",
     "source_label": "btolat (list)"
    },
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -31450,7 +31450,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -31561,7 +31561,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 366196,
+   "kickoff_passed_s": 366390,
    "goals_state": "recorded"
   },
   {
@@ -31673,7 +31673,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5781830/Sparta-Rotterdam-vs-NEC-Nijmegen",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 358096,
+   "kickoff_passed_s": 358290,
    "goals_state": "recorded"
   },
   {
@@ -31784,7 +31784,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5781824/AZ-Alkmaar-vs-PSV-Eindhoven",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 353596,
+   "kickoff_passed_s": 353790,
    "goals_state": "recorded"
   },
   {
@@ -31861,7 +31861,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5781829/Fortuna-Sittard-vs-PEC-Zwolle",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 349996,
+   "kickoff_passed_s": 350190,
    "goals_state": "zero_zero"
   },
   {
@@ -32048,7 +32048,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -32247,7 +32247,7 @@
     "goals.home": "parsed: the goal list the scorer lane parsed names no goal on this side, though the score says there were some",
     "goals": "the published score was corrected to 1-4 from 2-4: the goal list on this row belongs to the superseded score and does not add up to the corrected one"
    },
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "not_recorded"
   },
   {
@@ -32356,7 +32356,7 @@
      "found": 1
     }
    },
-   "kickoff_passed_s": 364396,
+   "kickoff_passed_s": 364590,
    "goals_state": "not_recorded"
   },
   {
@@ -32444,7 +32444,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5846038/Rapid-Vienna-vs-LASK",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 355396,
+   "kickoff_passed_s": 355590,
    "goals_state": "recorded"
   },
   {
@@ -32564,7 +32564,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795549/Everton-FC-vs-Fulham-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 285196,
+   "kickoff_passed_s": 285390,
    "goals_state": "recorded"
   },
   {
@@ -32663,7 +32663,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795552/Newcastle-United-vs-Sunderland-AFC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 285196,
+   "kickoff_passed_s": 285390,
    "goals_state": "recorded"
   },
   {
@@ -32780,7 +32780,7 @@
     "source": "match_channels_pairs",
     "source_label": "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبورتس وTOD TV (read 2026-12-04 01:35 Cairo), btolat (list), goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
    },
-   "kickoff_passed_s": 276196,
+   "kickoff_passed_s": 276390,
    "goals_state": "recorded"
   },
   {
@@ -32881,7 +32881,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868156/CA-Osasuna-vs-Elche-CF",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 288796,
+   "kickoff_passed_s": 288990,
    "goals_state": "recorded"
   },
   {
@@ -32990,7 +32990,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868155/Getafe-CF-vs-Valencia-CF",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 272596,
+   "kickoff_passed_s": 272790,
    "goals_state": "recorded"
   },
   {
@@ -33112,7 +33112,7 @@
     "source": "match_channels_pairs",
     "source_label": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv), elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
    },
-   "kickoff_passed_s": 294196,
+   "kickoff_passed_s": 294390,
    "goals_state": "recorded"
   },
   {
@@ -33243,7 +33243,7 @@
     "source": "match_channels_pairs",
     "source_label": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv), elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
    },
-   "kickoff_passed_s": 285196,
+   "kickoff_passed_s": 285390,
    "goals_state": "not_recorded"
   },
   {
@@ -33364,7 +33364,7 @@
     "source": "match_channels_pairs",
     "source_label": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv), elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
    },
-   "kickoff_passed_s": 274396,
+   "kickoff_passed_s": 274590,
    "goals_state": "recorded"
   },
   {
@@ -33466,7 +33466,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5749770/AC-Milan-vs-Parma-Calcio-1913",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 264496,
+   "kickoff_passed_s": 264690,
    "goals_state": "recorded"
   },
   {
@@ -33589,7 +33589,7 @@
    "scorers_state": "parsed",
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:43Z",
-   "kickoff_passed_s": 283396,
+   "kickoff_passed_s": 283590,
    "goals_state": "recorded"
   },
   {
@@ -33734,7 +33734,7 @@
     "source": "match_channels_pairs",
     "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-05 23:51 UTC)"
    },
-   "kickoff_passed_s": 276196,
+   "kickoff_passed_s": 276390,
    "goals_state": "recorded"
   },
   {
@@ -33848,7 +33848,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803017/ESTAC-Troyes-vs-Olympique-Lyon",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 285196,
+   "kickoff_passed_s": 285390,
    "goals_state": "recorded"
   },
   {
@@ -33992,7 +33992,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803014/Stade-Rennais-FC-vs-Stade-Brestois-29",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 277096,
+   "kickoff_passed_s": 277290,
    "goals_state": "recorded"
   },
   {
@@ -34091,7 +34091,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803011/Olympique-Marseille-vs-OGC-Nice",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 264496,
+   "kickoff_passed_s": 264690,
    "goals_state": "recorded"
   },
   {
@@ -34190,7 +34190,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/38467722/Colombe-Sportive-du-Dja-et-Lobo-vs-Simba-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 277996,
+   "kickoff_passed_s": 278190,
    "goals_state": "zero_zero"
   },
   {
@@ -34300,7 +34300,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/49854829/Wiliete-Sport-Clube-de-Benguela-vs-CA-Petróleos-Luanda",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 277996,
+   "kickoff_passed_s": 278190,
    "goals_state": "recorded"
   },
   {
@@ -34418,7 +34418,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/81088244/Horoya-AC-vs-Pyramids-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 277996,
+   "kickoff_passed_s": 278190,
    "goals_state": "recorded"
   },
   {
@@ -34535,7 +34535,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/13961820/FC-Nouadhibou-vs-Esperance-Tunis",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 267196,
+   "kickoff_passed_s": 267390,
    "goals_state": "recorded"
   },
   {
@@ -34658,7 +34658,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/74857422/Black-Bulls-vs-USM-Alger",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 288796,
+   "kickoff_passed_s": 288990,
    "goals_state": "recorded"
   },
   {
@@ -34783,7 +34783,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/31087831/AS-Real-Bamako-vs-CS-Sfaxien",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 277996,
+   "kickoff_passed_s": 278190,
    "goals_state": "recorded"
   },
   {
@@ -34888,7 +34888,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:00Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:00Z",
-   "kickoff_passed_s": 291496,
+   "kickoff_passed_s": 291690,
    "goals_state": "recorded"
   },
   {
@@ -35025,7 +35025,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:01Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:01Z",
-   "kickoff_passed_s": 283396,
+   "kickoff_passed_s": 283590,
    "goals_state": "not_recorded"
   },
   {
@@ -35155,7 +35155,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:03Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:03Z",
-   "kickoff_passed_s": 280696,
+   "kickoff_passed_s": 280890,
    "goals_state": "not_recorded"
   },
   {
@@ -35250,7 +35250,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:04Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:04Z",
-   "kickoff_passed_s": 272596,
+   "kickoff_passed_s": 272790,
    "goals_state": "recorded"
   },
   {
@@ -35410,7 +35410,7 @@
     "source": "match_channels_pairs",
     "source_label": "btolat (list)"
    },
-   "kickoff_passed_s": 288796,
+   "kickoff_passed_s": 288990,
    "goals_state": "recorded"
   },
   {
@@ -35524,7 +35524,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:09Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:09Z",
-   "kickoff_passed_s": 277996,
+   "kickoff_passed_s": 278190,
    "goals_state": "recorded"
   },
   {
@@ -35631,7 +35631,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:10Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:10Z",
-   "kickoff_passed_s": 292396,
+   "kickoff_passed_s": 292590,
    "goals_state": "recorded"
   },
   {
@@ -35755,7 +35755,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5781827/SC-Heerenveen-vs-SC-Cambuur-Leeuwarden",
    "kickoff_source_read_at": "2026-12-08T06:43:00Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 295096,
+   "kickoff_passed_s": 295290,
    "goals_state": "not_recorded"
   },
   {
@@ -35883,7 +35883,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:12Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:12Z",
-   "kickoff_passed_s": 286996,
+   "kickoff_passed_s": 287190,
    "goals_state": "recorded"
   },
   {
@@ -36035,7 +36035,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5781828/Go-Ahead-Eagles-vs-FC-Twente-Enschede",
    "kickoff_source_read_at": "2026-12-08T06:43:00Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 286996,
+   "kickoff_passed_s": 287190,
    "goals_state": "not_recorded"
   },
   {
@@ -36244,7 +36244,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5846037/SV-Ried-vs-WSG-Tirol",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 286996,
+   "kickoff_passed_s": 287190,
    "goals_state": "recorded"
   },
   {
@@ -36368,7 +36368,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5846040/Wolfsberger-AC-vs-SC-Austria-Lustenau",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 286996,
+   "kickoff_passed_s": 287190,
    "goals_state": "recorded"
   },
   {
@@ -36455,7 +36455,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5846039/SK-Sturm-Graz-vs-Austria-Vienna",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 277996,
+   "kickoff_passed_s": 278190,
    "goals_state": "recorded"
   },
   {
@@ -36577,7 +36577,7 @@
    "scorers_state": "parsed",
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 267196,
+   "kickoff_passed_s": 267390,
    "goals_state": "recorded"
   },
   {
@@ -36729,7 +36729,7 @@
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 463396,
+   "kickoff_passed_s": 463590,
    "goals_state": "recorded"
   },
   {
@@ -36837,7 +36837,7 @@
    "absent": {
     "goals": "parsed: the goal list the scorer lane parsed names no goal on this side, though the score says there were some"
    },
-   "kickoff_passed_s": 364396,
+   "kickoff_passed_s": 364590,
    "goals_state": "not_recorded"
   },
   {
@@ -36967,7 +36967,7 @@
     "source": "match_channels_pairs",
     "source_label": "flysat (هوية القناة), ysscores"
    },
-   "kickoff_passed_s": 297796,
+   "kickoff_passed_s": 297990,
    "goals_state": "recorded"
   },
   {
@@ -37052,7 +37052,7 @@
     "source": "match_channels_pairs",
     "source_label": "flysat (هوية القناة), ysscores"
    },
-   "kickoff_passed_s": 288796,
+   "kickoff_passed_s": 288990,
    "goals_state": "zero_zero"
   },
   {
@@ -37157,7 +37157,7 @@
     "source": "match_channels_pairs",
     "source_label": "flysat (هوية القناة), ysscores"
    },
-   "kickoff_passed_s": 288796,
+   "kickoff_passed_s": 288990,
    "goals_state": "recorded"
   },
   {
@@ -37250,7 +37250,7 @@
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 288796,
+   "kickoff_passed_s": 288990,
    "goals_state": "recorded"
   },
   {
@@ -37349,7 +37349,7 @@
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4798246",
    "kickoff_source_read_at": "2026-12-06T00:17:29Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 288796,
+   "kickoff_passed_s": 288990,
    "goals_state": "recorded"
   },
   {
@@ -37468,7 +37468,7 @@
     "source": "match_channels_pairs",
     "source_label": "flysat (هوية القناة), ysscores"
    },
-   "kickoff_passed_s": 288796,
+   "kickoff_passed_s": 288990,
    "goals_state": "recorded"
   },
   {
@@ -37553,7 +37553,7 @@
    "kickoff_source_kind": "unrecorded",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 286996
+   "kickoff_passed_s": 287190
   },
   {
    "match_key": "2026-12-06|13:30|ys:53424|ys:49250",
@@ -37665,7 +37665,7 @@
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 286996,
+   "kickoff_passed_s": 287190,
    "goals_state": "recorded"
   },
   {
@@ -37789,7 +37789,7 @@
     "away": "key"
    },
    "away_team_id": 10179,
-   "kickoff_passed_s": 279796,
+   "kickoff_passed_s": 279990,
    "goals_state": "recorded"
   },
   {
@@ -37890,7 +37890,7 @@
    "absent": {
     "goals": "not_parsed: no source has parsed this match's goals yet"
    },
-   "kickoff_passed_s": 279796,
+   "kickoff_passed_s": 279990,
    "goals_state": "not_recorded"
   },
   {
@@ -38008,7 +38008,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5887696/x",
    "kickoff_source_read_at": "2026-12-06T00:17:29Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 279796,
+   "kickoff_passed_s": 279990,
    "goals_state": "recorded"
   },
   {
@@ -38100,7 +38100,7 @@
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4757215",
    "kickoff_source_read_at": "2026-12-06T00:17:29Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 279796,
+   "kickoff_passed_s": 279990,
    "goals_state": "recorded"
   },
   {
@@ -38209,7 +38209,7 @@
     "source": "match_channels_pairs",
     "source_label": "ysscores, لا يوجد مصدر بيدي مُعرّف"
    },
-   "kickoff_passed_s": 277996,
+   "kickoff_passed_s": 278190,
    "goals_state": "recorded"
   },
   {
@@ -38327,7 +38327,7 @@
     "source": "match_channels_pairs",
     "source_label": "ysscores"
    },
-   "kickoff_passed_s": 274396,
+   "kickoff_passed_s": 274590,
    "goals_state": "recorded"
   },
   {
@@ -38434,7 +38434,7 @@
     "source": "match_channels_pairs",
     "source_label": "flysat (هوية القناة), ysscores"
    },
-   "kickoff_passed_s": 270796,
+   "kickoff_passed_s": 270990,
    "goals_state": "recorded"
   },
   {
@@ -38531,7 +38531,7 @@
     "source": "match_channels_pairs",
     "source_label": "ysscores, لا يوجد مصدر بيدي مُعرّف"
    },
-   "kickoff_passed_s": 270796,
+   "kickoff_passed_s": 270990,
    "goals_state": "recorded"
   },
   {
@@ -38621,7 +38621,7 @@
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4757217",
    "kickoff_source_read_at": "2026-12-06T00:17:29Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 270796,
+   "kickoff_passed_s": 270990,
    "goals_state": "zero_zero"
   },
   {
@@ -38787,7 +38787,7 @@
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 263596,
+   "kickoff_passed_s": 263790,
    "goals_state": "recorded"
   },
   {
@@ -38866,7 +38866,7 @@
     "source": "match_channels_pairs",
     "source_label": "ysscores, لا يوجد مصدر بيدي مُعرّف"
    },
-   "kickoff_passed_s": 263596,
+   "kickoff_passed_s": 263790,
    "goals_state": "zero_zero"
   },
   {
@@ -38978,7 +38978,7 @@
    "scorers_state": "parsed",
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 261796,
+   "kickoff_passed_s": 261990,
    "goals_state": "recorded"
   },
   {
@@ -39108,7 +39108,7 @@
     "away": "key"
    },
    "away_team_id": 101917,
-   "kickoff_passed_s": 291196,
+   "kickoff_passed_s": 291390,
    "goals_state": "recorded"
   },
   {
@@ -39238,7 +39238,7 @@
     "away": "key"
    },
    "away_team_id": 1896040,
-   "kickoff_passed_s": 292396,
+   "kickoff_passed_s": 292590,
    "goals_state": "recorded"
   },
   {
@@ -39361,7 +39361,7 @@
     "away": "key"
    },
    "away_team_id": 59613672,
-   "kickoff_passed_s": 290296,
+   "kickoff_passed_s": 290490,
    "goals_state": "recorded"
   },
   {
@@ -39464,7 +39464,7 @@
     "away": "key"
    },
    "away_team_id": 582759,
-   "kickoff_passed_s": 280396,
+   "kickoff_passed_s": 280590,
    "goals_state": "recorded"
   },
   {
@@ -39589,7 +39589,7 @@
     "source": "match_channels_pairs",
     "source_label": "YSscores"
    },
-   "kickoff_passed_s": 934996,
+   "kickoff_passed_s": 935190,
    "goals_state": "recorded"
   },
   {
@@ -39710,7 +39710,7 @@
     "source": "match_channels_pairs",
     "source_label": "YSscores"
    },
-   "kickoff_passed_s": 926896,
+   "kickoff_passed_s": 927090,
    "goals_state": "recorded"
   },
   {
@@ -39860,7 +39860,7 @@
    "scorers_state": "parsed",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:12Z",
-   "kickoff_passed_s": 899896,
+   "kickoff_passed_s": 900090,
    "goals_state": "recorded"
   },
   {
@@ -39961,7 +39961,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:40Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 898996,
+   "kickoff_passed_s": 899190,
    "goals_state": "recorded"
   },
   {
@@ -40068,7 +40068,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 897196,
+   "kickoff_passed_s": 897390,
    "goals_state": "recorded"
   },
   {
@@ -40196,7 +40196,7 @@
     "away": "key"
    },
    "away_team_id": 67810243,
-   "kickoff_passed_s": 895396,
+   "kickoff_passed_s": 895590,
    "goals_state": "recorded"
   },
   {
@@ -40316,7 +40316,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:15Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 893596,
+   "kickoff_passed_s": 893790,
    "goals_state": "recorded"
   },
   {
@@ -40422,7 +40422,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375520",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 893596,
+   "kickoff_passed_s": 893790,
    "goals_state": "recorded"
   },
   {
@@ -40529,7 +40529,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:06Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:07Z",
-   "kickoff_passed_s": 893596,
+   "kickoff_passed_s": 893790,
    "goals_state": "recorded"
   },
   {
@@ -40657,7 +40657,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:51Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:04Z",
-   "kickoff_passed_s": 893596,
+   "kickoff_passed_s": 893790,
    "goals_state": "recorded"
   },
   {
@@ -40772,7 +40772,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/380173",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 891796,
+   "kickoff_passed_s": 891990,
    "goals_state": "recorded"
   },
   {
@@ -40888,7 +40888,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:33Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:12Z",
-   "kickoff_passed_s": 891796,
+   "kickoff_passed_s": 891990,
    "goals_state": "recorded"
   },
   {
@@ -40985,7 +40985,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 889996,
+   "kickoff_passed_s": 890190,
    "goals_state": "zero_zero"
   },
   {
@@ -41087,7 +41087,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:54Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:49Z",
-   "kickoff_passed_s": 889996,
+   "kickoff_passed_s": 890190,
    "goals_state": "recorded"
   },
   {
@@ -41189,7 +41189,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 889696,
+   "kickoff_passed_s": 889890,
    "goals_state": "recorded"
   },
   {
@@ -41291,7 +41291,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375614",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 889696,
+   "kickoff_passed_s": 889890,
    "goals_state": "recorded"
   },
   {
@@ -41419,7 +41419,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 889696,
+   "kickoff_passed_s": 889890,
    "goals_state": "recorded"
   },
   {
@@ -41536,7 +41536,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375610",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 889696,
+   "kickoff_passed_s": 889890,
    "goals_state": "recorded"
   },
   {
@@ -41642,7 +41642,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 888796,
+   "kickoff_passed_s": 888990,
    "goals_state": "recorded"
   },
   {
@@ -41781,7 +41781,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 888196,
+   "kickoff_passed_s": 888390,
    "goals_state": "recorded"
   },
   {
@@ -41880,7 +41880,7 @@
     "away": "key"
    },
    "away_team_id": 463259,
-   "kickoff_passed_s": 886996,
+   "kickoff_passed_s": 887190,
    "goals_state": "recorded"
   },
   {
@@ -42008,7 +42008,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 886396,
+   "kickoff_passed_s": 886590,
    "goals_state": "recorded"
   },
   {
@@ -42142,7 +42142,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375512",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 885496,
+   "kickoff_passed_s": 885690,
    "goals_state": "recorded"
   },
   {
@@ -42258,7 +42258,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/379033",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 884596,
+   "kickoff_passed_s": 884790,
    "goals_state": "recorded"
   },
   {
@@ -42382,7 +42382,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:20Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 883696,
+   "kickoff_passed_s": 883890,
    "goals_state": "recorded"
   },
   {
@@ -42482,7 +42482,7 @@
    "scorers_state": "parsed",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:34Z",
-   "kickoff_passed_s": 883696,
+   "kickoff_passed_s": 883890,
    "goals_state": "recorded"
   },
   {
@@ -42566,7 +42566,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:52Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:55Z",
-   "kickoff_passed_s": 882796,
+   "kickoff_passed_s": 882990,
    "goals_state": "zero_zero"
   },
   {
@@ -42680,7 +42680,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:58Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:57Z",
-   "kickoff_passed_s": 882796,
+   "kickoff_passed_s": 882990,
    "goals_state": "recorded"
   },
   {
@@ -42810,7 +42810,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:16Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 882796,
+   "kickoff_passed_s": 882990,
    "goals_state": "recorded"
   },
   {
@@ -42938,7 +42938,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:48Z",
-   "kickoff_passed_s": 881896,
+   "kickoff_passed_s": 882090,
    "goals_state": "recorded"
   },
   {
@@ -43060,7 +43060,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/379914",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 880996,
+   "kickoff_passed_s": 881190,
    "goals_state": "recorded"
   },
   {
@@ -43149,7 +43149,7 @@
    ],
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 880996,
+   "kickoff_passed_s": 881190,
    "goals_state": "zero_zero"
   },
   {
@@ -43267,7 +43267,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 880996,
+   "kickoff_passed_s": 881190,
    "goals_state": "recorded"
   },
   {
@@ -43405,7 +43405,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 880996,
+   "kickoff_passed_s": 881190,
    "goals_state": "recorded"
   },
   {
@@ -43519,7 +43519,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 880696,
+   "kickoff_passed_s": 880890,
    "goals_state": "recorded"
   },
   {
@@ -43646,7 +43646,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/374222",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 879196,
+   "kickoff_passed_s": 879390,
    "goals_state": "recorded"
   },
   {
@@ -43752,7 +43752,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868142/x",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 877396,
+   "kickoff_passed_s": 877590,
    "goals_state": "recorded"
   },
   {
@@ -43903,7 +43903,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 873796,
+   "kickoff_passed_s": 873990,
    "goals_state": "recorded"
   },
   {
@@ -44015,7 +44015,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/380175",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 871996,
+   "kickoff_passed_s": 872190,
    "goals_state": "recorded"
   },
   {
@@ -44114,7 +44114,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:06Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:54Z",
-   "kickoff_passed_s": 871996,
+   "kickoff_passed_s": 872190,
    "goals_state": "zero_zero"
   },
   {
@@ -44220,7 +44220,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:57Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:58Z",
-   "kickoff_passed_s": 871996,
+   "kickoff_passed_s": 872190,
    "goals_state": "recorded"
   },
   {
@@ -44335,7 +44335,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/374224",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 869296,
+   "kickoff_passed_s": 869490,
    "goals_state": "recorded"
   },
   {
@@ -44463,7 +44463,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:46Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:57Z",
-   "kickoff_passed_s": 869296,
+   "kickoff_passed_s": 869490,
    "goals_state": "recorded"
   },
   {
@@ -44597,7 +44597,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375519",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 868396,
+   "kickoff_passed_s": 868590,
    "goals_state": "recorded"
   },
   {
@@ -44713,7 +44713,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:18Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 866596,
+   "kickoff_passed_s": 866790,
    "goals_state": "recorded"
   },
   {
@@ -44802,7 +44802,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/54434840/x",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 810496,
+   "kickoff_passed_s": 810690,
    "goals_state": "recorded"
   },
   {
@@ -44926,7 +44926,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 808996,
+   "kickoff_passed_s": 809190,
    "goals_state": "recorded"
   },
   {
@@ -45052,7 +45052,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 808996,
+   "kickoff_passed_s": 809190,
    "goals_state": "recorded"
   },
   {
@@ -45170,7 +45170,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/32691662/x",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 808696,
+   "kickoff_passed_s": 808890,
    "goals_state": "recorded"
   },
   {
@@ -45310,7 +45310,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 807196,
+   "kickoff_passed_s": 807390,
    "goals_state": "recorded"
   },
   {
@@ -45419,7 +45419,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 805396,
+   "kickoff_passed_s": 805590,
    "goals_state": "recorded"
   },
   {
@@ -45554,7 +45554,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 802396,
+   "kickoff_passed_s": 802590,
    "goals_state": "recorded"
   },
   {
@@ -45643,7 +45643,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 801796,
+   "kickoff_passed_s": 801990,
    "goals_state": "zero_zero"
   },
   {
@@ -45784,7 +45784,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 799996,
+   "kickoff_passed_s": 800190,
    "goals_state": "recorded"
   },
   {
@@ -45908,7 +45908,7 @@
    "scorers_state": "parsed",
    "away_ar_qualified_from": "النجمة",
    "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
-   "kickoff_passed_s": 799096,
+   "kickoff_passed_s": 799290,
    "goals_state": "recorded"
   },
   {
@@ -46049,7 +46049,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 798196,
+   "kickoff_passed_s": 798390,
    "goals_state": "recorded"
   },
   {
@@ -46178,7 +46178,7 @@
    "scorers_state": "parsed",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 798196,
+   "kickoff_passed_s": 798390,
    "goals_state": "recorded"
   },
   {
@@ -46286,7 +46286,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:09Z",
-   "kickoff_passed_s": 796396,
+   "kickoff_passed_s": 796590,
    "goals_state": "recorded"
   },
   {
@@ -46404,7 +46404,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6018591/x",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 794296,
+   "kickoff_passed_s": 794490,
    "goals_state": "recorded"
   },
   {
@@ -46521,7 +46521,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:39Z",
-   "kickoff_passed_s": 790996,
+   "kickoff_passed_s": 791190,
    "goals_state": "recorded"
   },
   {
@@ -46629,7 +46629,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:07Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 789196,
+   "kickoff_passed_s": 789390,
    "goals_state": "recorded"
   },
   {
@@ -46730,7 +46730,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:42Z",
-   "kickoff_passed_s": 782896,
+   "kickoff_passed_s": 783090,
    "goals_state": "recorded"
   },
   {
@@ -46809,7 +46809,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375514",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 781996,
+   "kickoff_passed_s": 782190,
    "goals_state": "zero_zero"
   },
   {
@@ -46913,7 +46913,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5887683/x",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 781096,
+   "kickoff_passed_s": 781290,
    "goals_state": "recorded"
   },
   {
@@ -47037,7 +47037,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:16Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 781096,
+   "kickoff_passed_s": 781290,
    "goals_state": "recorded"
   },
   {
@@ -47116,7 +47116,7 @@
    "absent": {
     "goals": "not_parsed: no source has parsed this match's goals yet"
    },
-   "kickoff_passed_s": 462496,
+   "kickoff_passed_s": 462690,
    "goals_state": "not_recorded"
   },
   {
@@ -47241,7 +47241,7 @@
    "scorers_state": "parsed",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 461596,
+   "kickoff_passed_s": 461790,
    "goals_state": "recorded"
   },
   {
@@ -47359,7 +47359,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/380141",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 460696,
+   "kickoff_passed_s": 460890,
    "goals_state": "recorded"
   },
   {
@@ -47470,7 +47470,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 457996,
+   "kickoff_passed_s": 458190,
    "goals_state": "recorded"
   },
   {
@@ -47564,7 +47564,7 @@
     "source": "match_channels_pairs",
     "source_label": "ysscores.com/ar/match/6825655 (read 2026-12-04 05:17 Cairo)"
    },
-   "kickoff_passed_s": 454396,
+   "kickoff_passed_s": 454590,
    "goals_state": "recorded"
   },
   {
@@ -47657,7 +47657,7 @@
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4806889",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 454396,
+   "kickoff_passed_s": 454590,
    "goals_state": "recorded"
   },
   {
@@ -47766,7 +47766,7 @@
     "source": "match_channels_pairs",
     "source_label": "ysscores.com/ar/match/6825654 (read 2026-12-04 05:17 Cairo)"
    },
-   "kickoff_passed_s": 454396,
+   "kickoff_passed_s": 454590,
    "goals_state": "recorded"
   },
   {
@@ -47881,7 +47881,7 @@
    "scorers_state": "parsed",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 452896,
+   "kickoff_passed_s": 453090,
    "goals_state": "recorded"
   },
   {
@@ -47982,7 +47982,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/379960",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 452596,
+   "kickoff_passed_s": 452790,
    "goals_state": "recorded"
   },
   {
@@ -48096,7 +48096,7 @@
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4806893",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 452596,
+   "kickoff_passed_s": 452790,
    "goals_state": "recorded"
   },
   {
@@ -48195,7 +48195,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 448696,
+   "kickoff_passed_s": 448890,
    "goals_state": "recorded"
   },
   {
@@ -48298,7 +48298,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 370696,
+   "kickoff_passed_s": 370890,
    "goals_state": "recorded"
   },
   {
@@ -48415,7 +48415,7 @@
    },
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 370396,
+   "kickoff_passed_s": 370590,
    "goals_state": "recorded"
   },
   {
@@ -48515,7 +48515,7 @@
    "scorers_state": "parsed",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -48598,7 +48598,7 @@
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4741591",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 367996,
+   "kickoff_passed_s": 368190,
    "goals_state": "recorded"
   },
   {
@@ -48699,7 +48699,7 @@
    "scorers_state": "parsed",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 366196,
+   "kickoff_passed_s": 366390,
    "goals_state": "recorded"
   },
   {
@@ -48783,7 +48783,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/380147",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 366196,
+   "kickoff_passed_s": 366390,
    "goals_state": "recorded"
   },
   {
@@ -48866,7 +48866,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 362596,
+   "kickoff_passed_s": 362790,
    "goals_state": "zero_zero"
   },
   {
@@ -48967,7 +48967,7 @@
      "note": "the club page prints this qualified name (الكويت); more than one team id prints this name"
     }
    ],
-   "kickoff_passed_s": 362296,
+   "kickoff_passed_s": 362490,
    "goals_state": "recorded"
   },
   {
@@ -49081,7 +49081,7 @@
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4776046",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 288796,
+   "kickoff_passed_s": 288990,
    "goals_state": "recorded"
   },
   {
@@ -49178,7 +49178,7 @@
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4884295",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "needs_review",
-   "kickoff_passed_s": 283996,
+   "kickoff_passed_s": 284190,
    "goals_state": "not_recorded"
   },
   {
@@ -49281,7 +49281,7 @@
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 277996,
+   "kickoff_passed_s": 278190,
    "goals_state": "recorded"
   },
   {
@@ -49387,7 +49387,7 @@
    "kickoff_source": "https://webws.365scores.com/web/game/?gameId=4884299",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 275896,
+   "kickoff_passed_s": 276090,
    "goals_state": "recorded"
   },
   {
@@ -49506,7 +49506,7 @@
     "source": "match_channels_pairs",
     "source_label": "live-feed.net/tv-guide (read 2026-12-07T03:49:50Z), saudidory.com round-15 listings, القناة الناقلة ثمانية (read 2026-12-04 05:06 Cairo), so3ody.com/news/226571: جميع مباريات الجولة 14 حصريًا عبر ثمان"
    },
-   "kickoff_passed_s": 199996,
+   "kickoff_passed_s": 200190,
    "goals_state": "recorded"
   },
   {
@@ -49648,7 +49648,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 199696,
+   "kickoff_passed_s": 199890,
    "goals_state": "recorded"
   },
   {
@@ -49791,7 +49791,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:15Z",
-   "kickoff_passed_s": 191596,
+   "kickoff_passed_s": 191790,
    "goals_state": "recorded"
   },
   {
@@ -49940,7 +49940,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:15Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 191596,
+   "kickoff_passed_s": 191790,
    "goals_state": "recorded"
   },
   {
@@ -50109,7 +50109,7 @@
    ],
    "kickoff_source": "https://www.ysscores.com/ar/match/6050107/x",
    "kickoff_source_read_at": "2026-12-07T06:31:00Z",
-   "kickoff_passed_s": 183496,
+   "kickoff_passed_s": 183690,
    "goals_state": "not_recorded"
   },
   {
@@ -50231,7 +50231,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:17Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 186196,
+   "kickoff_passed_s": 186390,
    "goals_state": "not_recorded"
   },
   {
@@ -50383,7 +50383,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:18Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:18Z",
-   "kickoff_passed_s": 183496,
+   "kickoff_passed_s": 183690,
    "goals_state": "not_recorded"
   },
   {
@@ -50500,7 +50500,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:20Z",
-   "kickoff_passed_s": 183496,
+   "kickoff_passed_s": 183690,
    "goals_state": "not_recorded"
   },
   {
@@ -50626,7 +50626,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 178096,
+   "kickoff_passed_s": 178290,
    "goals_state": "not_recorded"
   },
   {
@@ -50780,7 +50780,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 177196,
+   "kickoff_passed_s": 177390,
    "goals_state": "not_recorded"
   },
   {
@@ -50992,7 +50992,7 @@
      }
     ]
    },
-   "kickoff_passed_s": 108796,
+   "kickoff_passed_s": 108990,
    "goals_state": "not_recorded"
   },
   {
@@ -51129,7 +51129,7 @@
     ],
     "away": []
    },
-   "kickoff_passed_s": 108796,
+   "kickoff_passed_s": 108990,
    "goals_state": "not_recorded"
   },
   {
@@ -51227,7 +51227,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 97996,
+   "kickoff_passed_s": 98190,
    "goals_state": "zero_zero"
   },
   {
@@ -51411,7 +51411,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 11596,
+   "kickoff_passed_s": 11790,
    "kickoff_implied_utc": "2026-12-09T18:08:51Z",
    "kickoff_disagreement_minutes": 8.8,
    "score_home": 0,
@@ -51442,7 +51442,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores"
    },
    "channel_ar": "أون سبورت",
@@ -51486,7 +51486,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": null,
-   "score_read_minutes": 193,
+   "score_read_minutes": 196,
    "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -51497,7 +51497,7 @@
    },
    "stadium_ar_previous": "ستاد برج العرب",
    "source_url": "https://www.ysscores.com/ar/match/5996778/Zamalek-SC-vs-El-Masry-SC",
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "kickoff_source": "https://www.ysscores.com/ar/match/5996778/Zamalek-SC-vs-El-Masry-SC",
    "kickoff_source_read_at": "2026-12-08T21:20:28Z",
    "commentators": [
@@ -51511,7 +51511,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 11596,
+   "kickoff_passed_s": 11790,
    "kickoff_implied_utc": "2026-12-09T18:06:51Z",
    "kickoff_disagreement_minutes": 6.8,
    "score_home": 1,
@@ -52789,7 +52789,7 @@
     }
    ],
    "kickoff_source_read_at": "2026-12-07T06:32:00Z",
-   "kickoff_passed_s": 205096,
+   "kickoff_passed_s": 205290,
    "goals_state": "not_recorded"
   },
   {
@@ -52920,7 +52920,7 @@
     }
    ],
    "kickoff_source_read_at": "2026-12-07T06:32:00Z",
-   "kickoff_passed_s": 196996,
+   "kickoff_passed_s": 197190,
    "goals_state": "recorded"
   },
   {
@@ -53090,7 +53090,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:33Z",
-   "kickoff_passed_s": 98896,
+   "kickoff_passed_s": 99090,
    "goals_state": "not_recorded"
   },
   {
@@ -53254,7 +53254,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 98896,
+   "kickoff_passed_s": 99090,
    "goals_state": "not_recorded"
   },
   {
@@ -53407,7 +53407,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 97996,
+   "kickoff_passed_s": 98190,
    "goals_state": "not_recorded"
   },
   {
@@ -53531,7 +53531,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:28Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:27Z",
-   "kickoff_passed_s": 91696,
+   "kickoff_passed_s": 91890,
    "goals_state": "not_recorded"
   },
   {
@@ -53657,7 +53657,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:31Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:33Z",
-   "kickoff_passed_s": 91696,
+   "kickoff_passed_s": 91890,
    "goals_state": "not_recorded"
   },
   {
@@ -53789,7 +53789,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:19Z",
-   "kickoff_passed_s": 91696,
+   "kickoff_passed_s": 91890,
    "goals_state": "not_recorded"
   },
   {
@@ -53925,7 +53925,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:24Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 91696,
+   "kickoff_passed_s": 91890,
    "goals_state": "not_recorded"
   },
   {
@@ -54050,7 +54050,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:30Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:25Z",
-   "kickoff_passed_s": 91696,
+   "kickoff_passed_s": 91890,
    "goals_state": "not_recorded"
   },
   {
@@ -54200,7 +54200,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:27Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:24Z",
-   "kickoff_passed_s": 90796,
+   "kickoff_passed_s": 90990,
    "goals_state": "not_recorded"
   },
   {
@@ -54348,7 +54348,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:22Z",
-   "kickoff_passed_s": 90796,
+   "kickoff_passed_s": 90990,
    "goals_state": "not_recorded"
   },
   {
@@ -54463,7 +54463,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 90796,
+   "kickoff_passed_s": 90990,
    "goals_state": "not_recorded"
   },
   {
@@ -54589,7 +54589,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 90796,
+   "kickoff_passed_s": 90990,
    "goals_state": "zero_zero"
   },
   {
@@ -54781,7 +54781,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 90796,
+   "kickoff_passed_s": 90990,
    "goals_state": "not_recorded"
   },
   {
@@ -54959,7 +54959,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 90796,
+   "kickoff_passed_s": 90990,
    "goals_state": "not_recorded"
   },
   {
@@ -55103,7 +55103,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 90796,
+   "kickoff_passed_s": 90990,
    "goals_state": "not_recorded"
   },
   {
@@ -55240,7 +55240,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 90796,
+   "kickoff_passed_s": 90990,
    "goals_state": "not_recorded"
   },
   {
@@ -55355,7 +55355,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 12496,
+   "kickoff_passed_s": 12690,
    "kickoff_implied_utc": "2026-12-09T17:46:12Z",
    "kickoff_disagreement_minutes": 1.2,
    "goals_state": "zero_zero"
@@ -55398,17 +55398,17 @@
    "match_key": "2026-12-09|19:45|ys:8430|ys:10194",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 70,
+   "minute": 73,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "referee_ar": "ماثيو كورليت",
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -55440,7 +55440,7 @@
    "state": "single_source_ys",
    "stats": null,
    "status": "finished",
-   "status_note": "70'",
+   "status_note": "73'",
    "team_id_note": null,
    "status_raw": "two-source",
    "commentator_state": null,
@@ -55458,7 +55458,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 88,
+   "score_read_minutes": 92,
    "score_read_before_end": true,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -55481,8 +55481,8 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:25Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:31Z",
-   "kickoff_passed_s": 5296,
-   "kickoff_implied_utc": "2026-12-09T19:47:54Z",
+   "kickoff_passed_s": 5490,
+   "kickoff_implied_utc": "2026-12-09T19:47:55Z",
    "kickoff_disagreement_minutes": 2.9,
    "absent": {
     "goals": "no_source: no scorer source covers this fixture",
@@ -55531,17 +55531,17 @@
    "match_key": "2026-12-09|19:45|ys:10170|ys:8427",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 72,
+   "minute": 75,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "referee_ar": "أنتوني باكهاوس",
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -55573,7 +55573,7 @@
    "state": "single_source_ys",
    "stats": null,
    "status": "finished",
-   "status_note": "72'",
+   "status_note": "75'",
    "team_id_note": null,
    "status_raw": "two-source",
    "commentator_state": null,
@@ -55591,7 +55591,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 88,
+   "score_read_minutes": 92,
    "score_read_before_end": true,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -55614,9 +55614,9 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:22Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:21Z",
-   "kickoff_passed_s": 5296,
-   "kickoff_implied_utc": "2026-12-09T19:45:59Z",
-   "kickoff_disagreement_minutes": 1.0,
+   "kickoff_passed_s": 5490,
+   "kickoff_implied_utc": "2026-12-09T19:46:05Z",
+   "kickoff_disagreement_minutes": 1.1,
    "absent": {
     "goals": "no_source: no scorer source covers this fixture",
     "goals_incomplete.home": {
@@ -55664,17 +55664,17 @@
    "match_key": "2026-12-09|19:45|ys:8411|ys:8462",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 70,
+   "minute": 73,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "referee_ar": "مات دونوهيو",
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -55691,7 +55691,7 @@
    "state": "single_source_ys",
    "stats": null,
    "status": "finished",
-   "status_note": "70'",
+   "status_note": "73'",
    "team_id_note": null,
    "status_raw": "single-source",
    "commentator_state": null,
@@ -55708,7 +55708,7 @@
     "source": "365scores"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 88,
+   "score_read_minutes": 92,
    "score_read_before_end": true,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -55730,7 +55730,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:10Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:30Z",
-   "kickoff_passed_s": 5296,
+   "kickoff_passed_s": 5490,
    "kickoff_implied_utc": "2026-12-09T19:48:10Z",
    "kickoff_disagreement_minutes": 3.2,
    "goals_state": "zero_zero"
@@ -55777,26 +55777,23 @@
    "match_key": "2026-12-09|20:00|ys:316652|ys:102035",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 53,
+   "minute": 57,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "referee_ar": null,
    "round_ar": null,
    "score": {
-    "home": 0,
+    "home": 1,
     "away": 0,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
    "score_away": 0,
-   "score_home": 0,
-   "scorers": {
-    "home": [],
-    "away": []
-   },
+   "score_home": 1,
+   "scorers": null,
    "side_correction": null,
    "source": "match_channels_projection",
    "source_url": "https://www.ysscores.com/ar/match/92960869/Renaissance-de-Berkane-vs-AS-FAR-Rabat",
@@ -55804,7 +55801,7 @@
    "state": "single_source_ys",
    "stats": null,
    "status": "finished",
-   "status_note": "53'",
+   "status_note": "57'",
    "team_id_note": null,
    "status_raw": "two-source",
    "commentator_state": "announced",
@@ -55817,7 +55814,7 @@
    "channel_state": "not_published_yet",
    "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 73,
+   "score_read_minutes": 76,
    "score_read_before_end": true,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -55841,10 +55838,13 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:04Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:10Z",
-   "kickoff_passed_s": 4396,
-   "kickoff_implied_utc": "2026-12-09T20:04:19Z",
+   "kickoff_passed_s": 4590,
+   "kickoff_implied_utc": "2026-12-09T20:04:20Z",
    "kickoff_disagreement_minutes": 4.3,
-   "goals_state": "zero_zero"
+   "absent": {
+    "goals": "no_source: no scorer source covers this fixture"
+   },
+   "goals_state": "not_recorded"
   },
   {
    "alias_patch": null,
@@ -55889,17 +55889,17 @@
    "match_key": "2026-12-09|20:00|ys:8466|ys:8191",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 54,
+   "minute": 57,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "referee_ar": "أندرو كيتشين",
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -55916,7 +55916,7 @@
    "state": "single_source_ys",
    "stats": null,
    "status": "finished",
-   "status_note": "54'",
+   "status_note": "57'",
    "team_id_note": null,
    "status_raw": "two-source",
    "commentator_state": "announced",
@@ -55945,7 +55945,7 @@
     "source": "365scores"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 73,
+   "score_read_minutes": 76,
    "score_read_before_end": true,
    "home_ar_renamed_from": "ساوثامبتون",
    "name_correction_notes": [
@@ -55973,9 +55973,9 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:33Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:10Z",
-   "kickoff_passed_s": 4396,
-   "kickoff_implied_utc": "2026-12-09T20:03:39Z",
-   "kickoff_disagreement_minutes": 3.6,
+   "kickoff_passed_s": 4590,
+   "kickoff_implied_utc": "2026-12-09T20:03:40Z",
+   "kickoff_disagreement_minutes": 3.7,
    "goals_state": "zero_zero"
   },
   {
@@ -56021,17 +56021,17 @@
    "match_key": "2026-12-09|20:00|ys:8650|ys:9773",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 55,
+   "minute": 58,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "referee_ar": "سردار غوزوبويوك",
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -56048,7 +56048,7 @@
    "state": "single_source_ys",
    "stats": null,
    "status": "finished",
-   "status_note": "55'",
+   "status_note": "58'",
    "team_id_note": null,
    "status_raw": "two-source",
    "commentator_state": "announced",
@@ -56079,7 +56079,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 73,
+   "score_read_minutes": 76,
    "score_read_before_end": true,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -56091,8 +56091,8 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:18Z",
-   "kickoff_passed_s": 4396,
-   "kickoff_implied_utc": "2026-12-09T20:02:59Z",
+   "kickoff_passed_s": 4590,
+   "kickoff_implied_utc": "2026-12-09T20:03:00Z",
    "kickoff_disagreement_minutes": 3.0,
    "goals_state": "zero_zero"
   },
@@ -56139,17 +56139,17 @@
    "match_key": "2026-12-09|20:00|ys:9789|ys:8636",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 52,
+   "minute": 55,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "referee_ar": "مايكل أوليفر",
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -56174,7 +56174,7 @@
    "state": "single_source_ys",
    "stats": null,
    "status": "finished",
-   "status_note": "52'",
+   "status_note": "55'",
    "team_id_note": null,
    "status_raw": "two-source",
    "commentator_state": "announced",
@@ -56204,7 +56204,7 @@
     "source": "365scores"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 73,
+   "score_read_minutes": 76,
    "score_read_before_end": true,
    "away_ar_renamed_from": "إنتر",
    "name_correction_notes": [
@@ -56225,9 +56225,9 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 4396,
-   "kickoff_implied_utc": "2026-12-09T20:06:04Z",
-   "kickoff_disagreement_minutes": 6.1,
+   "kickoff_passed_s": 4590,
+   "kickoff_implied_utc": "2026-12-09T20:06:10Z",
+   "kickoff_disagreement_minutes": 6.2,
    "absent": {
     "goals": "no_source: no scorer source covers this fixture"
    },
@@ -56276,17 +56276,17 @@
    "match_key": "2026-12-09|20:00|ys:10269|ys:8639",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 57,
+   "minute": 61,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "referee_ar": "دوناتاس رومساس",
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -56311,7 +56311,7 @@
    "state": "single_source_ys",
    "stats": null,
    "status": "finished",
-   "status_note": "57'",
+   "status_note": "60'",
    "team_id_note": null,
    "status_raw": "two-source",
    "commentator_state": "announced",
@@ -56339,7 +56339,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 73,
+   "score_read_minutes": 76,
    "score_read_before_end": true,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -56358,9 +56358,9 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:54Z",
-   "kickoff_passed_s": 4396,
-   "kickoff_implied_utc": "2026-12-09T20:00:39Z",
-   "kickoff_disagreement_minutes": 0.7,
+   "kickoff_passed_s": 4590,
+   "kickoff_implied_utc": "2026-12-09T20:00:30Z",
+   "kickoff_disagreement_minutes": 0.5,
    "absent": {
     "goals": "no_source: no scorer source covers this fixture"
    },
@@ -56409,17 +56409,17 @@
    "match_key": "2026-12-09|20:00|ys:8640|ys:9906",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 54,
+   "minute": 57,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "referee_ar": "خليل أوموت ميلير",
    "round_ar": null,
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -56444,7 +56444,7 @@
    "state": "single_source_ys",
    "stats": null,
    "status": "finished",
-   "status_note": "54'",
+   "status_note": "57'",
    "team_id_note": null,
    "status_raw": "two-source",
    "commentator_state": "announced",
@@ -56476,7 +56476,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 73,
+   "score_read_minutes": 76,
    "score_read_before_end": true,
    "home_ar_renamed_from": "إيندهوفن",
    "name_correction_notes": [
@@ -56499,8 +56499,8 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:34Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 4396,
-   "kickoff_implied_utc": "2026-12-09T20:04:04Z",
+   "kickoff_passed_s": 4590,
+   "kickoff_implied_utc": "2026-12-09T20:04:05Z",
    "kickoff_disagreement_minutes": 4.1,
    "absent": {
     "goals": "no_source: no scorer source covers this fixture"
@@ -56550,17 +56550,17 @@
    "match_key": "2026-12-09|20:00|ys:8588|ys:8402",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 55,
+   "minute": 58,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "referee_ar": "داني ماكيلي",
    "round_ar": null,
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -56592,7 +56592,7 @@
    "state": "single_source_ys",
    "stats": null,
    "status": "finished",
-   "status_note": "55'",
+   "status_note": "58'",
    "team_id_note": null,
    "status_raw": "two-source",
    "commentator_state": "announced",
@@ -56623,7 +56623,7 @@
     "source": "365scores"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 73,
+   "score_read_minutes": 76,
    "score_read_before_end": true,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -56635,7 +56635,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:55Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 4396,
+   "kickoff_passed_s": 4590,
    "kickoff_implied_utc": "2026-12-09T20:02:45Z",
    "kickoff_disagreement_minutes": 2.8,
    "absent": {
@@ -56796,7 +56796,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 178996,
+   "kickoff_passed_s": 179190,
    "goals_state": "not_recorded"
   },
   {
@@ -56910,7 +56910,7 @@
    "scorers_state": "parsed",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 187996,
+   "kickoff_passed_s": 188190,
    "goals_state": "not_recorded"
   },
   {
@@ -57048,7 +57048,7 @@
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 176296,
+   "kickoff_passed_s": 176490,
    "goals_state": "not_recorded"
   },
   {
@@ -57788,7 +57788,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 202396,
+   "kickoff_passed_s": 202590,
    "goals_state": "recorded"
   },
   {
@@ -57922,7 +57922,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 198796,
+   "kickoff_passed_s": 198990,
    "goals_state": "zero_zero"
   },
   {
@@ -58080,7 +58080,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 195196,
+   "kickoff_passed_s": 195390,
    "goals_state": "not_recorded"
   },
   {
@@ -58244,7 +58244,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 191596,
+   "kickoff_passed_s": 191790,
    "goals_state": "recorded"
   },
   {
@@ -58363,7 +58363,7 @@
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 184396,
+   "kickoff_passed_s": 184590,
    "goals_state": "not_recorded"
   },
   {
@@ -58511,7 +58511,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 177196,
+   "kickoff_passed_s": 177390,
    "goals_state": "not_recorded"
   },
   {
@@ -58628,7 +58628,7 @@
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 187996,
+   "kickoff_passed_s": 188190,
    "goals_state": "not_recorded"
   },
   {
@@ -58752,7 +58752,7 @@
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 187996,
+   "kickoff_passed_s": 188190,
    "goals_state": "not_recorded"
   },
   {
@@ -58872,7 +58872,7 @@
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 184396,
+   "kickoff_passed_s": 184590,
    "goals_state": "not_recorded"
   },
   {
@@ -58953,7 +58953,7 @@
    "score_source_state": null,
    "kickoff_slot_state": "no_table",
    "kickoff_source_kind": "unrecorded",
-   "kickoff_passed_s": 202396
+   "kickoff_passed_s": 202590
   },
   {
    "alias_patch": null,
@@ -59464,7 +59464,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 105196,
+   "kickoff_passed_s": 105390,
    "goals_state": "not_recorded"
   },
   {
@@ -59648,7 +59648,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 97096,
+   "kickoff_passed_s": 97290,
    "goals_state": "not_recorded"
   },
   {
@@ -59818,7 +59818,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 105196,
+   "kickoff_passed_s": 105390,
    "goals_state": "not_recorded"
   },
   {
@@ -59995,7 +59995,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 105196,
+   "kickoff_passed_s": 105390,
    "goals_state": "not_recorded"
   },
   {
@@ -60162,7 +60162,7 @@
    "scorers_state": "parsed",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 112396,
+   "kickoff_passed_s": 112590,
    "goals_state": "not_recorded"
   },
   {
@@ -60308,7 +60308,7 @@
     "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 106996,
+   "kickoff_passed_s": 107190,
    "goals_state": "not_recorded"
   },
   {
@@ -60480,7 +60480,7 @@
     "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 106996,
+   "kickoff_passed_s": 107190,
    "goals_state": "not_recorded"
   },
   {
@@ -60636,7 +60636,7 @@
     }
    },
    "scorers_state": "needs_review",
-   "kickoff_passed_s": 118696,
+   "kickoff_passed_s": 118890,
    "goals_state": "not_recorded"
   },
   {
@@ -60785,7 +60785,7 @@
     }
    },
    "scorers_state": "needs_review",
-   "kickoff_passed_s": 118396,
+   "kickoff_passed_s": 118590,
    "goals_state": "not_recorded"
   },
   {
@@ -60965,7 +60965,7 @@
     }
    },
    "scorers_state": "needs_review",
-   "kickoff_passed_s": 109396,
+   "kickoff_passed_s": 109590,
    "goals_state": "not_recorded"
   },
   {
@@ -61121,7 +61121,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:19Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:28Z",
-   "kickoff_passed_s": 91696,
+   "kickoff_passed_s": 91890,
    "goals_state": "not_recorded"
   },
   {
@@ -61234,7 +61234,7 @@
     "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    },
    "scorers_state": "needs_review",
-   "kickoff_passed_s": 123196,
+   "kickoff_passed_s": 123390,
    "goals_state": "not_recorded"
   },
   {
@@ -61344,7 +61344,7 @@
     "source_label": "match_live.json"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 123196,
+   "kickoff_passed_s": 123390,
    "goals_state": "zero_zero"
   },
   {
@@ -61468,7 +61468,7 @@
     "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    },
    "scorers_state": "needs_review",
-   "kickoff_passed_s": 123196,
+   "kickoff_passed_s": 123390,
    "goals_state": "not_recorded"
   },
   {
@@ -61581,7 +61581,7 @@
     "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    },
    "scorers_state": "needs_review",
-   "kickoff_passed_s": 123196,
+   "kickoff_passed_s": 123390,
    "goals_state": "not_recorded"
   },
   {
@@ -61694,7 +61694,7 @@
     "goals": "needs_review: the goal list the scorer lane read does not add up to the score, so the row is held for a person"
    },
    "scorers_state": "needs_review",
-   "kickoff_passed_s": 123196,
+   "kickoff_passed_s": 123390,
    "goals_state": "not_recorded"
   },
   {
@@ -61847,7 +61847,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 12496,
+   "kickoff_passed_s": 12690,
    "kickoff_implied_utc": "2026-12-09T17:45:59Z",
    "kickoff_disagreement_minutes": 1.0,
    "absent": {
@@ -61907,23 +61907,23 @@
    "match_key": "2026-12-09|20:00|ys:9977|ys:8695",
    "match_key_previous": null,
    "merged_keys": null,
-   "minute": 56,
+   "minute": 59,
    "minute_stale": null,
    "note": null,
    "opponent_conflict": null,
-   "read_at_utc": "2026-12-09T21:13:14.847Z",
+   "read_at_utc": "2026-12-09T21:16:30.066Z",
    "referee_ar": "جواو بينهيرو",
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
-    "home": 0,
+    "home": 1,
     "away": 1,
-    "as_of": "2026-12-09T21:13:14.847Z",
+    "as_of": "2026-12-09T21:16:30.066Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
    "score_away": 1,
-   "score_home": 0,
+   "score_home": 1,
    "scorers": {
     "home": [],
     "away": [
@@ -61944,7 +61944,7 @@
    "stats": null,
    "stats_gap": null,
    "status": "finished",
-   "status_note": "56'",
+   "status_note": "59'",
    "status_raw": null,
    "team_id_note": null,
    "commentator_state": "announced",
@@ -61972,7 +61972,7 @@
     "source_label": "match_live.json"
    },
    "kickoff_source_agreement": "single_source",
-   "score_read_minutes": 73,
+   "score_read_minutes": 76,
    "score_read_before_end": true,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -62004,11 +62004,12 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:16Z",
-   "kickoff_passed_s": 4396,
-   "kickoff_implied_utc": "2026-12-09T20:01:54Z",
+   "kickoff_passed_s": 4590,
+   "kickoff_implied_utc": "2026-12-09T20:01:55Z",
    "kickoff_disagreement_minutes": 1.9,
    "absent": {
-    "goals": "no_source: no scorer source covers this fixture"
+    "goals": "no_source: no scorer source covers this fixture",
+    "goals.home": "no_source: no scorer source covers this fixture"
    },
    "goals_state": "not_recorded"
   },
@@ -62177,7 +62178,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 7996,
+   "kickoff_passed_s": 8190,
    "commentator_absent_reason": "not_read_in_window",
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
@@ -62356,7 +62357,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 15196,
+   "kickoff_passed_s": 15390,
    "kickoff_implied_utc": "2026-12-09T17:03:10Z",
    "kickoff_disagreement_minutes": 3.2,
    "absent": {
@@ -62549,7 +62550,7 @@
      "found": 1
     }
    },
-   "kickoff_passed_s": 26896,
+   "kickoff_passed_s": 27090,
    "scorers_state": "parsed",
    "goals_state": "not_recorded"
   },
@@ -62695,7 +62696,7 @@
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T15:34:14.924Z",
    "carried_read_at_kind": "read",
-   "kickoff_passed_s": 26896,
+   "kickoff_passed_s": 27090,
    "scorers_state": "not_parsed",
    "goals_state": "zero_zero"
   },
@@ -62879,7 +62880,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 18796,
+   "kickoff_passed_s": 18990,
    "kickoff_implied_utc": "2026-12-09T16:03:43Z",
    "kickoff_disagreement_minutes": 3.7,
    "absent": {
@@ -63066,7 +63067,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 18796,
+   "kickoff_passed_s": 18990,
    "kickoff_implied_utc": "2026-12-09T16:03:03Z",
    "kickoff_disagreement_minutes": 3.0,
    "absent": {
@@ -63213,7 +63214,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 18796,
+   "kickoff_passed_s": 18990,
    "kickoff_implied_utc": "2026-12-09T16:08:03Z",
    "kickoff_disagreement_minutes": 8.1,
    "scorers_state": "not_parsed",
@@ -63391,7 +63392,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 18796,
+   "kickoff_passed_s": 18990,
    "kickoff_implied_utc": "2026-12-09T16:01:03Z",
    "kickoff_disagreement_minutes": 1.1,
    "absent": {
@@ -63571,7 +63572,7 @@
    },
    "kickoff_implied_utc": "2026-12-09T14:17:34Z",
    "kickoff_disagreement_minutes": 2.6,
-   "kickoff_passed_s": 25096,
+   "kickoff_passed_s": 25290,
    "read_carried_from_published": "2026-12-09T16:10:48.807Z",
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T16:10:48.807Z",
@@ -63716,7 +63717,7 @@
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "kickoff_implied_utc": "2026-12-09T15:30:53Z",
    "kickoff_disagreement_minutes": 0.9,
-   "kickoff_passed_s": 20596,
+   "kickoff_passed_s": 20790,
    "absent": {
     "goals": "not_parsed: no source has parsed this match's goals yet"
    },
@@ -63845,7 +63846,7 @@
     "source_label": "match_live.json"
    },
    "commentator_read_at_utc": "2026-12-09T02:47:25Z",
-   "kickoff_passed_s": 13396,
+   "kickoff_passed_s": 13590,
    "kickoff_implied_utc": "2026-12-09T17:34:27Z",
    "kickoff_disagreement_minutes": 4.5,
    "absent": {
@@ -63997,7 +63998,7 @@
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T14:58:57.188Z",
    "carried_read_at_kind": "read",
-   "kickoff_passed_s": 29596,
+   "kickoff_passed_s": 29790,
    "scorers_state": "parsed",
    "goals_state": "not_recorded"
   },
@@ -64162,7 +64163,7 @@
    "absent": {
     "goals": "no_source: no scorer source covers this fixture"
    },
-   "kickoff_passed_s": 29596,
+   "kickoff_passed_s": 29790,
    "scorers_state": "parsed",
    "goals_state": "not_recorded"
   },
@@ -64267,7 +64268,7 @@
    },
    "commentator_read_at_utc": "2026-12-09T02:29:46Z",
    "status_unresolved": "kickoff passed more than three hours ago and no result was read: the row cannot say whether the match was played",
-   "kickoff_passed_s": 36796,
+   "kickoff_passed_s": 36990,
    "read_carried_from_published": "2026-12-09T16:58:24.359Z",
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T16:58:24.359Z",
@@ -64385,7 +64386,7 @@
    },
    "commentator_read_at_utc": "2026-12-09T02:33:55Z",
    "status_unresolved": "kickoff passed more than three hours ago and no result was read: the row cannot say whether the match was played",
-   "kickoff_passed_s": 36796,
+   "kickoff_passed_s": 36990,
    "read_carried_from_published": "2026-12-09T16:58:24.359Z",
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T16:58:24.359Z",
@@ -64492,7 +64493,7 @@
    },
    "commentator_read_at_utc": "2026-12-09T02:31:50Z",
    "status_unresolved": "kickoff passed more than three hours ago and no result was read: the row cannot say whether the match was played",
-   "kickoff_passed_s": 36796,
+   "kickoff_passed_s": 36990,
    "read_carried_from_published": "2026-12-09T16:58:24.359Z",
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T16:58:24.359Z",
@@ -64599,7 +64600,7 @@
    },
    "commentator_read_at_utc": "2026-12-09T02:32:53Z",
    "status_unresolved": "kickoff passed more than three hours ago and no result was read: the row cannot say whether the match was played",
-   "kickoff_passed_s": 36796,
+   "kickoff_passed_s": 36990,
    "read_carried_from_published": "2026-12-09T16:58:24.359Z",
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T16:58:24.359Z",
@@ -64717,7 +64718,7 @@
    },
    "commentator_read_at_utc": "2026-12-09T02:30:48Z",
    "status_unresolved": "kickoff passed more than three hours ago and no result was read: the row cannot say whether the match was played",
-   "kickoff_passed_s": 36796,
+   "kickoff_passed_s": 36990,
    "read_carried_from_published": "2026-12-09T16:58:24.359Z",
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T16:58:24.359Z",
@@ -150993,7 +150994,7 @@
    "commentator_read_at_utc": "2026-12-09T02:40:09Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:10Z",
-   "kickoff_passed_s": 24196,
+   "kickoff_passed_s": 24390,
    "goals_state": "not_recorded"
   },
   {
@@ -151175,10 +151176,10 @@
   }
  ],
  "commentators_checked_at": "2026-12-09T20:04:26Z",
- "updated": "2026-12-09T21:13:16Z#8b8aaf46",
+ "updated": "2026-12-09T21:16:31Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-09T21:13:16Z",
+  "decided_at": "2026-12-09T21:16:30Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "0a4bef8875d88760cbb0e596b8fdcd992b2f323cf3be07e1b39bf7ccf18f257f",
   "alias_table_competitions_followed": 34,
@@ -151273,7 +151274,7 @@
    }
   ]
  },
- "built_from_sha": "40d07076a1ad1e0346ec2a2e2d950bba501c9de5",
+ "built_from_sha": "8bbb44f7ee0f4776fa646b92c332429b1b95c9f8",
  "carried_no_read": {
   "carried": 14,
   "no_read": 1,

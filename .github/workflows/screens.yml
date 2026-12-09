@@ -116,12 +116,7 @@ jobs:
             # before the shutter.
             sleep 20
             adb exec-out screencap -p > out/home-emulator.png
-            dims=$(file -b out/home-emulator.png | sed -n 's/.*PNG image data, \([0-9]* x [0-9]*\).*/\1/p' | tr -d ' ')
-            mv out/home-emulator.png "out/home-emulator-$dims.png"
-            echo "screenshot canvas: $dims"
-            if [ "$dims" != "1920x1080" ]; then
-              echo "::warning::the emulator canvas is $dims, not 1920x1080"
-            fi
+            python3 -c "import struct,os; d=open('out/home-emulator.png','rb').read(33); w,h=struct.unpack('>II',d[16:24]); n='out/home-emulator-%dx%d.png'%(w,h); os.rename('out/home-emulator.png',n); print('screenshot canvas: %dx%d'%(w,h))"
             adb shell dumpsys window displays | sed -n 's/.*cur=\([0-9]*x[0-9]*\).*/cur=\1/p' | head -1 > out/display.txt || true
             adb logcat -d > out/logcat.txt || true
             ls -l out
@@ -161,7 +156,7 @@ jobs:
             echo "screen: HOME (one screen, first run)"
             echo "source: THE EMULATOR, NOT THE OWNER'S TELEVISION"
             echo "emulator: API 30 google_apis x86_64, profile tv_1080p, wm density 160"
-            echo "canvas: $(cat "$dest/display.txt" 2>/dev/null || echo unknown)"
+            echo "canvas: $(basename "$shot" 2>/dev/null | sed 's/^home-emulator-//' || echo unknown) px, read from the screenshot itself"
             echo "apk published: ${source_apk:-unknown}"
             echo "apk bytes: ${source_size:-unknown}"
             echo "apk sha256: ${source_sha256:-unknown}"

@@ -896,6 +896,9 @@ DROP_STATE_REASONS = {
     'not_played': 'the fixture has not been played, so this value cannot exist yet',
     'removed_unwitnessed': ('the previous build published this and no page read this cycle states it, so it is '
                             'not restated'),
+    # Owner 2026-12-09 (parent 13:37): the sentence the dropped-field pass used to write into `absent` itself, which
+    # the classifier cannot read as a state - so the row stated why and was still counted as if it had not.
+    'not_read_this_cycle': ('the previous build published this field and this cycle read no source that states it'),
 }
 
 NESTED_DROP_REASON = ('the previous build published these and no source read this cycle states them; nothing '
@@ -2272,6 +2275,43 @@ def reconcile_probed_reasons(doc, row_probed):
 
 COVERAGE_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
                    'teams', 'players')
+
+
+def reclassify_dropped_fields(row):
+    """Give every dropped field a recognised state token and the sentence that explains it.
+
+    Owner 2026-12-08 (parent): every row the index serves - rebuilt, carried forward from an earlier cycle, or
+    stopped - has to account for every field it stopped publishing, with a state that is not an unknown one and a
+    sentence saying why. A carried row kept the state it was written with and none of the prose, so a correction
+    made two cycles ago read as a loss today. This is the last place every row passes through, so the invariant is
+    enforced here rather than in each of the three paths that build a row.
+
+    Owner 2026-12-09 (parent 13:37): the state used to be written as the sentence itself, and the classifier only
+    reads tokens, so a row that said exactly why a field was gone was counted `missing` - "nothing states why".
+    Measured on the served index at 11:32Z: 7 rows (players 4, coaches 3) counted `missing` while the per-match
+    file for the same build said `checked_absent`. The token for this fact already exists - `not_read_this_cycle`,
+    which `field_state` counts as checked_absent - and the sentence moves to `absent_reason`, where a reader still
+    gets it.
+    """
+    if not isinstance(row, dict):
+        return 0
+    absent = row.get('absent') if isinstance(row.get('absent'), dict) else {}
+    fields = (row.get('dropped') or {}).get('fields') if isinstance(row.get('dropped'), dict) else row.get('dropped')
+    if isinstance(fields, str):
+        fields = [fields]
+    fixed = 0
+    for f in (fields or []):
+        state = str(absent.get(f) or '').strip()
+        if not state or state in UNKNOWN_STATES:
+            state = 'not_read_this_cycle'
+            absent[f] = state
+            fixed += 1
+        if ' ' in state and len(state) > 40:
+            continue  # the state is itself the sentence
+        why = DROP_STATE_REASONS.get(state) or (
+            'the previous build published this field and this build has no source that states it (%s)' % state)
+        row.setdefault('absent_reason', {})[f] = why
+    return fixed
 
 
 def coverage_from_has(has, absent=None, sources=None, not_read=None):
@@ -3748,20 +3788,7 @@ def main():
         # one and a sentence saying why. A carried row kept the state it was written with and none of the prose, so
         # a correction made two cycles ago read as a loss today. This is the last place every row passes through,
         # so the invariant is enforced here rather than in each of the three paths that build a row.
-        _abs = _r.get('absent') if isinstance(_r.get('absent'), dict) else {}
-        _fields = (_r.get('dropped') or {}).get('fields') if isinstance(_r.get('dropped'), dict) else _r.get('dropped')
-        if isinstance(_fields, str):
-            _fields = [_fields]
-        for _f in (_fields or []):
-            _st = str(_abs.get(_f) or '').strip()
-            if not _st or _st in UNKNOWN_STATES:
-                _st = 'the previous build published this field and this cycle read no source that states it'
-                _abs[_f] = _st
-            if ' ' in _st and len(_st) > 40:
-                continue  # the state is itself the sentence
-            _why = DROP_STATE_REASONS.get(_st) or (
-                'the previous build published this field and this build has no source that states it (%s)' % _st)
-            _r.setdefault('absent_reason', {})[_f] = _why
+        reclassify_dropped_fields(_r)
         # Owner 2026-12-08 (parent 08:19): the same rule as the document pass, for the rows carried from an earlier
         # cycle and never rebuilt: a row that says a page was read for it may not say `not_probed` on a field. This
         # is the last place every row passes through - rebuilt, carried, stopped - so the invariant lives here too

@@ -2757,6 +2757,74 @@ def unread_followed_row(rec, comp, fg=None):
     return doc, row
 
 
+def is_postponed_without_time(rec):
+    """A postponed fixture the centre states no kickoff for, with the date it was scheduled on.
+
+    Three facts have to be on the row before it is this case: `status: postponed`, `kickoff_time_unknown: true`,
+    and a `date`. Without all three it is an ordinary unread fixture and nothing here applies.
+    """
+    return (str(rec.get('status') or '') == 'postponed'
+            and rec.get('kickoff_time_unknown') is True
+            and not rec.get('kickoff_utc')
+            and bool(str(rec.get('date') or '')[:10]))
+
+
+def postponed_row(rec, comp):
+    """The document and the index row for a postponed fixture the centre states no kickoff for.
+
+    A fixture the centre publishes as postponed is not a fixture to hide: the page is where the postponement is
+    said, and the centre already carries the sentence and where it came from. Nothing can be read for a match that
+    was not played, so every block is absent `not_probed` rather than a value this build did not witness, and the
+    reason is copied verbatim - this build writes no wording of its own. `date` is the centre's own date, so the
+    row can be placed on its day without a clock it does not have; `kickoff_utc` stays null.
+    """
+    mk = rec['match_key']
+    absent = {f: 'not_probed' for f in HAS_FIELDS}
+    postponed = {k: rec.get(v) for k, v in (
+        ('reason_ar', 'postponed_reason_ar'),
+        ('source_label', 'postponed_source_label'),
+        ('source_url', 'postponed_source_url'),
+        ('source_date', 'postponed_source_date'),
+        ('recorded_at_utc', 'postponed_recorded_at'),
+    ) if rec.get(v) not in (None, '')}
+    doc = {'schema': 'match-details/2', 'match_key': mk, 'kickoff_utc': None,
+           'date': rec.get('date'), 'kickoff_time_unknown': True,
+           'competition_ar': comp, 'competition_full_ar': rec.get('competition_full_ar'),
+           'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
+           'status': rec.get('status'), 'score': rec.get('score'),
+           'absent': dict(absent), 'conflicts': [], 'renderings': [],
+           'probed': False, 'index_only': True}
+    row = {'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
+           'kickoff_utc': None, 'date': rec.get('date'), 'kickoff_time_unknown': True,
+           'status': rec.get('status'),
+           'has': {f: False for f in HAS_FIELDS}, 'has_city': False,
+           'absent': dict(absent), 'conflicts': 0, 'probed': False, 'index_only': True,
+           'file': os.path.join(OUT_DIR, slug(mk) + '.json')}
+    if postponed:
+        doc['postponed'] = postponed
+        row['postponed'] = postponed
+    return doc, row
+
+
+def holds_out(match_key, row):
+    """Whether the index holds this row out because its key carries no kickoff time.
+
+    A key whose second field is not a time is unusable to a reader that splits it, so such a row is held out whole
+    with its reason. A postponed fixture is the one exception and it is the centre's own shape: it states both
+    facts that make a dateless key honest (`status: postponed` and `kickoff_time_unknown: true`) and its key is the
+    documented `postponed|ys:HOME|ys:AWAY`, which carries no time because there is none to carry. Holding it out
+    was the last thing keeping a fixture the centre publishes off the screen.
+    """
+    parts = str(match_key).split('|')
+    if len(parts) >= 2 and re.match(r'^\d{1,2}:\d{2}$', parts[1].strip()):
+        return False
+    if (parts[0].strip() == 'postponed'
+            and str(row.get('status') or '') == 'postponed'
+            and row.get('kickoff_time_unknown') is True):
+        return False
+    return True
+
+
 def proved_id(entry):
     """The FotMob match id an id entry proves, or None.
 
@@ -3202,6 +3270,7 @@ def main():
     unwitnessed_refused = 0
     probed_unread_examples = []
     unread_indexed = 0
+    postponed_indexed = 0
     id_proved_unread = []
     docs, index_rows, publication = {}, {}, {}
     stopped_rows = []
@@ -3288,7 +3357,14 @@ def main():
                 # number instead of re-deriving the case.
                 if id_proved_but_unread(rec, g365, fotmob_map, mk, attempt):
                     id_proved_unread.append(mk)
-                if rec.get('followed'):
+                if is_postponed_without_time(rec):
+                    # the fixture states its own state: publish it with the centre's date and no clock, rather
+                    # than filing it under "postponed and no new date has been announced" where no page exists
+                    _pd, _pr = postponed_row(rec, comp)
+                    docs[mk] = _pd
+                    index_rows[mk] = _pr
+                    postponed_indexed += 1
+                elif rec.get('followed'):
                     _nd, _nr = unread_followed_row(rec, comp, fg_reason)
                     docs[mk] = _nd
                     index_rows[mk] = _nr
@@ -4026,8 +4102,7 @@ def main():
     # and let it walk back in when a kickoff is announced.
     held_details = {}
     for mk in list(index_rows):
-        parts = str(mk).split('|')
-        if len(parts) >= 2 and re.match(r'^\d{1,2}:\d{2}$', parts[1].strip()):
+        if not holds_out(mk, index_rows[mk]):
             continue
         held_details[mk] = index_rows.pop(mk)
     if held_details:
@@ -4437,6 +4512,10 @@ def main():
         print('nothing read yet: %d fixtures, %d of them followed and now indexed as not_probed, '
               '%d still outside the index because the feed does not follow them'
               % (unread, unread_indexed, unread - unread_indexed))
+    if postponed_indexed:
+        print('postponed fixtures published with no kickoff: %d - the centre states the postponement and its '
+              'source, so the row says that instead of the fixture being absent from the index'
+              % postponed_indexed)
     if id_map_should_write(resolved_now, _fixes_filled, write):
         fotmob_map_doc = id_map_written(fotmob_map_doc, fotmob_map, resolved_now, _fixes_filled)
         with open(os.path.join(ROOT, ID_MAP_FILE), 'w', encoding='utf-8') as f:

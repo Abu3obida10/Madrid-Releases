@@ -278,7 +278,17 @@ def main():
         entry = lanes.get(lane)
         if not isinstance(entry, dict) or entry.get("cadence_min") in (None, 0):
             continue
-        own, own_field = own_time(path, fields)
+        got = own_time(path, fields)
+        if got is None:
+            # The file this lane names is not in the tree. ys_lineups.json was deleted on 2026-12-09 and the `lineups`
+            # lane stayed in LANE_FILES, so unpacking None here killed the writer before it wrote and cycle_stamp.json
+            # stopped moving at 07:35:14Z for eleven hours. violations() was fixed for the same crash and this loop
+            # was not, so the --check step went green while the writer stayed dead - the check cannot see the write it
+            # is supposed to guard. A missing file is not a comparison that can be made: the lane is named and
+            # skipped here exactly as the check names it, so the stale entry stays visible and the write still runs.
+            print('NO-OWN-FILE | %s | %s does not exist, so its stamp cannot be compared' % (lane, path))
+            continue
+        own, own_field = got
         if own is None:
             continue
         via = "" if own_field == fields[0] else " via %s" % own_field

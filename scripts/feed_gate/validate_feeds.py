@@ -4519,6 +4519,49 @@ def prune_match_details_baselines(data_dir, today):
     return removed
 
 
+# ---------------------------------------------------------------- resolver
+
+def resolver_block(root="."):
+    """How the FotMob id resolver ended, as health.json carries it.
+
+    Owner 2026-12-09 (parent 10:19): the resolver's exit code used to land in a run annotation nobody opens, and
+    data/fotmob_id_fixes.json sat at its 2026-12-06 stamp through at least two cycles without anything saying why.
+    The lane writes data/resolver_last_run.json itself (scripts/record_resolver_run.py); this puts the same numbers
+    where health is read.
+
+    A record that is not there is a value that says so - `present: false`, `exit_code: null` - never a zero, which
+    would read as a clean run. First run after a reset is exactly when nobody has a record yet.
+    """
+    path = os.path.join(root, "data", "resolver_last_run.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError) as e:
+        return {"present": False, "exit_code": None, "ok": None, "ran_at": None,
+                "fixes_updated_at": None, "fixes_age_hours": None, "fixes_matches": None, "log_tail": [],
+                "note": "no resolver run recorded (%s: %s)" % (type(e).__name__, path)}
+    code = doc.get("exit_code")
+    # Owner 2026-12-09 (parent 10:21): the fixes file stood still from 2026-12-06 and nobody noticed. This is the
+    # number that would have made someone notice. Null when there is no stamp to age - never zero.
+    fixes_at = doc.get("fixes_updated_at")
+    age_hours = None
+    try:
+        stamp = parse_iso(fixes_at) if fixes_at else None
+    except (TypeError, ValueError):
+        stamp = None
+    if stamp is not None:
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=dt.timezone.utc)
+        age_hours = round((now_utc() - stamp).total_seconds() / 3600.0, 1)
+    return {"present": True, "exit_code": code,
+            "ok": (code == 0) if isinstance(code, int) else None,
+            "ran_at": doc.get("ran_at") or doc.get("last_run_at"),
+            "fixes_updated_at": fixes_at,
+            "fixes_age_hours": age_hours,
+            "fixes_matches": doc.get("fixes_matches"),
+            "log_tail": list(doc.get("log_tail") or [])[-3:]}
+
+
 # ---------------------------------------------------------------- main
 
 def main(argv=None):
@@ -4862,6 +4905,9 @@ def main(argv=None):
         "regressions": regressions,
         "reports": reports,
         "match_details_baseline": md_block,
+        # A lane that fired and failed has to be readable here, not in an annotation nobody opens. A signal, not
+        # a verdict: it does not move `ok`.
+        "resolver": resolver_block(getattr(a, "dir", ".") or "."),
         # The key sets are the baseline's business. health.json is written and committed on every run, and
         # carrying every record key would turn a 35 KB file into a quarter of a megabyte per run.
         "files": {n: {k: v for k, v in r.items() if k != "sets"} for n, r in results.items()},

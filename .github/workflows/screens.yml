@@ -100,6 +100,15 @@ jobs:
           "$bt/apksigner" verify --print-certs work/screenshot.apk | sed -n '1,3p'
           echo "SHOT_APK=$PWD/work/screenshot.apk" >> "$GITHUB_ENV"
 
+      - name: Prove the APK came from a commit in the repository
+        env:
+          ALLOW_UNVERIFIED: ${{ vars.ALLOW_UNVERIFIED }}
+          EXPECT_TIP: ${{ vars.EXPECT_TIP }}
+        run: |
+          set -euo pipefail
+          curl -sSf "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/apk/provenance.json" -o work/provenance.json || true
+          python3 scripts/check_provenance.py
+
       - name: Boot the emulator and photograph the home screen
         uses: reactivecircus/android-emulator-runner@v2
         with:

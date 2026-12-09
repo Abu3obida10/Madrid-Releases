@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Refuse to photograph an APK whose source commit is not on record.
+
+A picture is only worth something if the binary in it can be traced to a commit.
+An APK published from a box with unpushed local commits looks exactly like one
+published from the tip: same package, same size, a versionCode one higher. So
+the run stops here unless the apk branch carries a provenance record for the
+newest APK, naming the commit it was built from, and the bytes on the branch
+match the hash that record states.
+
+provenance.json, written by whatever publishes the APK:
+
+    {"versionCode": 175, "sha256": "<64 hex>", "sourceCommit": "<40 or 7 hex>",
+     "sourceRef": "build-tree", "builtAt": "2026-12-09T06:40:00Z"}
+
+ALLOW_UNVERIFIED=1 (a repository variable) turns the stop into a loud warning,
+and the report then leads with it. Nothing else does.
+"""
+
+import json
+import os
+import re
+import sys
+
+OUT = os.environ.get("SCREENS_OUT") or os.path.join(os.environ.get("GITHUB_WORKSPACE", os.getcwd()), "out")
+ALLOW = os.environ.get("ALLOW_UNVERIFIED") == "1"
+EXPECT_TIP = (os.environ.get("EXPECT_TIP") or "").strip().lower()
+
+
+def write(status, message, version=None, commit=""):
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, "APK.txt"), "w") as f:
+        f.write("apk: %s\n" % os.environ.get("source_apk", "unknown"))
+        f.write("bytes: %s\n" % os.environ.get("source_size", "?"))
+        f.write("sha256: %s\n" % os.environ.get("source_sha256", "?"))
+        f.write("versionCode: %s\n" % (version if version is not None else "?"))
+        f.write("sourceCommit: %s\n" % (commit or "not recorded"))
+        f.write("provenance: %s\n" % status)
+        if message:
+            f.write("note: %s\n" % message)
+
+
+def fail(message):
+    print("PROVENANCE: blocked - " + message)
+    write("blocked", message)
+    if ALLOW:
+        print("::warning::ALLOW_UNVERIFIED=1, rendering anyway: " + message)
+        return 0
+    print("::error::" + message)
+    return 1
+
+
+def main():
+    apk = os.environ.get("source_apk", "")
+    sha = (os.environ.get("source_sha256") or "").lower()
+    m = re.match(r"arda-v([0-9.]+)-(\d+)-([0-9a-f]{7})\.apk$", apk)
+    if not m:
+        return fail("the published file name carries no version and commit: %r" % apk)
+    version, short = int(m.group(2)), m.group(3)
+
+    path = os.path.join("work", "provenance.json")
+    if not os.path.exists(path):
+        return fail("no provenance.json on the apk branch, so %s cannot be traced to a commit" % apk)
+    try:
+        prov = json.load(open(path))
+    except Exception as exc:
+        return fail("provenance.json will not parse: %r" % (exc,))
+
+    if int(prov.get("versionCode", -1)) != version:
+        return fail("provenance says versionCode %r, the file says %d" % (prov.get("versionCode"), version))
+    if (prov.get("sha256") or "").lower() != sha:
+        return fail("provenance sha256 %r does not match the published bytes %s" % (prov.get("sha256"), sha))
+    commit = (prov.get("sourceCommit") or "").lower()
+    if len(commit) < 7:
+        return fail("provenance names no source commit")
+    if not commit.startswith(short) and not short.startswith(commit[:7]):
+        return fail("provenance sourceCommit %s is not the %s in the file name" % (commit, short))
+    if EXPECT_TIP and not (commit.startswith(EXPECT_TIP) or EXPECT_TIP.startswith(commit[:7])):
+        return fail("built from %s, but the expected tip is %s" % (commit, EXPECT_TIP))
+
+    print("PROVENANCE: ok - %s is versionCode %d built from %s" % (apk, version, commit))
+    write("ok", "", version=version, commit=commit)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -516,8 +516,28 @@ def main():
     lines.append("Every picture here comes from a 1920x1080 x86_64 emulator.")
     lines.append("**Not the owner's television.** Same design canvas (1 design unit = 1 px), different device.")
     lines.append("")
-    lines.append("APK: `%s` (lib/ dropped, re-signed with a throwaway key: same dex, resources and assets)."
-                 % os.environ.get("source_apk", "unknown"))
+    # What was photographed, and whether its source commit is on record. A
+    # picture of a binary nobody can trace to a commit is not evidence of the
+    # code that is supposed to be running.
+    apk = os.environ.get("source_apk", "unknown")
+    prov = {}
+    apk_txt = os.path.join(OUT, "APK.txt")
+    if os.path.exists(apk_txt):
+        for line in open(apk_txt):
+            if ":" in line:
+                k, v = line.split(":", 1)
+                prov[k.strip()] = v.strip()
+    if prov.get("provenance") != "ok":
+        lines.append("**WARNING: this APK's source commit is not on record in the repository"
+                     " (%s). Treat the pictures as a look at this binary, not as proof of any commit.**"
+                     % (prov.get("note") or "no provenance"))
+        lines.append("")
+    lines.append("APK: `%s`" % apk)
+    lines.append("versionCode: %s  sha256: `%s`  source commit: %s" % (
+        prov.get("versionCode", "?"), prov.get("sha256", os.environ.get("source_sha256", "?")),
+        prov.get("sourceCommit", "not recorded")))
+    lines.append("")
+    lines.append("(lib/ dropped, re-signed with a throwaway key: same dex, resources and assets).")
     lines.append("")
     lines.append("The lines that decide whether a screen is healthy are in `signals.txt`"
                  " (`ArdaDesign`, `FATAL`, `AndroidRuntime`, `E/`), one block per screen."

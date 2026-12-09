@@ -103,6 +103,27 @@ def match_id_of(url, fallback):
     return m.group(1) if m else fallback
 
 
+def live_match_id(value, match_key, source_url=None):
+    """The match id this row can prove, or None when the number it carries is one of its own two team ids.
+
+    Owner 2026-12-09 (parent 13:24): this lane filled ys_match_id from the first `ys:` part of the match key
+    whenever the feed row carried none, and the first `ys:` part is the home team id. 69 of the 340 published
+    rows carried a team id where a match id belongs, and that number is copied into match_stats.json (68) and
+    kickoff_map.json (34), which read this file, so one wrong number here is three wrong files there.
+
+    A number equal to one of the fixture's own two team ids is not a match id by definition. The row's own page
+    url carries the real id on all 69 of them (`/match/<id>/`), so that is where it is read from; a row whose url
+    carries none keeps an EMPTY field rather than a wrong one. Empty is visible in the health check - a team id
+    reads as correct and survives every check that asks whether the field is filled.
+    """
+    teams = set(p[3:] for p in str(match_key or '').split('|') if p.startswith('ys:'))
+    v = str(value or '')
+    if v and v not in teams:
+        return v
+    m = re.search(r'/match/(\d+)/', str(source_url or ''))
+    return m.group(1) if m else None
+
+
 def result_block(h, cls):
     """The page's result block for one class, cut where the next block starts.
 
@@ -214,7 +235,9 @@ def row_from_feed(m):
     # applied was wiped by the next hourly rebuild.
     key, shape = row_key(m.get('date'), m.get('kickoff_utc'), hid, aid, m.get('match_key'))
     return {
-        'match_key': key, 'match_key_shape': shape, 'ys_match_id': str(m.get('ys_match_id')), 'date': m.get('date'),
+        'match_key': key, 'match_key_shape': shape,
+        'ys_match_id': live_match_id(m.get('ys_match_id'), m.get('match_key'), m.get('source_url')),
+        'date': m.get('date'),
         'home_id': hid, 'away_id': aid,
         'canon': row_canon({'kickoff_utc': m.get('kickoff_utc')}, hid, aid),
         'kickoff_utc': m.get('kickoff_utc'), 'home_ar': m.get('home_name_ar') or m.get('home'),
@@ -462,7 +485,12 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         allow_shrink=False, merge_published=False, read_error=None):
     feed = load(os.path.join(ROOT, 'match_channels.json'))['matches']
     lp = os.path.join(ROOT, 'match_live.json')
-    old = {r['ys_match_id']: r for r in load(lp).get('rows', [])} if os.path.exists(lp) else {}
+    _published = (load(lp).get('rows') or []) if os.path.exists(lp) else []
+    # a row's identity in this run is the number the feed carries, which may be one of its own team ids; the
+    # published ys_match_id is guarded (live_match_id), so the published file can no longer be the lookup key.
+    # match_key is the fallback key: it is the fixture's identity in both files and it does not change here.
+    old = {str(r.get('ys_match_id') or ''): r for r in _published if r.get('ys_match_id')}
+    old_by_key = {r.get('match_key'): r for r in _published if r.get('match_key')}
     cards_p = os.path.join(ROOT, 'ys_cards.json')
     cards = load(cards_p)
     win = []
@@ -482,18 +510,23 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     rows = {}
     for m in win:
         base = row_from_feed(m)
-        prev = old.get(base['ys_match_id'])
+        _rowkey = str(m.get('ys_match_id') or '')
+        prev = (old.get(_rowkey) if _rowkey else None) or old_by_key.get(base.get('match_key'))
         if prev:
             for k in ('status', 'minute', 'minute_text', 'score_home', 'score_away', 'stadium_ar', 'referee_ar', 'state', 'source_url', 'read_at_utc', 'score_null_after_retries'):
                 base[k] = prev.get(k)
-        rows[base['ys_match_id']] = base
+            # a row carried from the published file recovers its id from its own url too: the 69 rows that carry
+            # a team id today have /match/<id>/ in source_url, so the first run after this change publishes the
+            # real id on all of them instead of waiting for each one to be read again.
+            base['ys_match_id'] = live_match_id(base.get('ys_match_id'), base.get('match_key'), base.get('source_url'))
+        rows[_rowkey] = base
     stopped = None
     fetched = 0
     skipped = []
     if not offline and win:
         order = sorted(win, key=lambda m: priority(m, rows[str(m['ys_match_id'])], now))
         targets = order[:max_pages]
-        urls = {str(r['ys_match_id']): r['source_url'] for r in rows.values() if r.get('source_url')}
+        urls = {k: r['source_url'] for k, r in rows.items() if r.get('source_url')}
         pair_urls = {}
         # published urls first; the fixtures page (today's list) is read once, only when a target has no url yet
         need_list = any(str(m['ys_match_id']) not in urls for m in targets)
@@ -535,6 +568,10 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                          score_home=to_int(p['score_home']), score_away=to_int(p['score_away']),
                          stadium_ar=p['stadium_ar'] or r.get('stadium_ar'), referee_ar=p['referee_ar'] or r.get('referee_ar'),
                          state='single_source_ys', source_url=url, read_at_utc=iso(dt.datetime.now(dt.timezone.utc)))
+                # the page url is the proof of the id: /match/<id>/ IS the match id. The feed's number is kept
+                # only when it is not one of this fixture's own team ids, and the field stays empty when neither
+                # the feed nor the url carries an id (live_match_id).
+                r['ys_match_id'] = live_match_id(r.get('ys_match_id'), r.get('match_key'), url)
         except Stop as e:
             stopped = str(e)
     score_retries = reread_null_scores(rows, fetch, sleep, pause, offline=offline)
@@ -572,7 +609,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     if _qualified['changed'] or _qualified['conflicts']:
         print('team names qualified where two ids share a name: %d written (%d ids, %d still shared)'
               % (_qualified['changed'], _qualified['qualified'], len(_qualified['conflicts'])))
-    _out_rows = sorted(rows.values(), key=lambda r: (r['kickoff_utc'] or '', r['ys_match_id']))
+    _out_rows = sorted(rows.values(), key=lambda r: (r['kickoff_utc'] or '', str(r.get('ys_match_id') or '')))
     if merge_published:
         # Owner 2026-12-08 (parent): a run that reads the public source sees only its own window - today's
         # fixtures - and the shrink guard is right to refuse a rebuild that drops the 250 published rows the run
@@ -580,7 +617,10 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         # then speaks about what the run actually changed. Nothing is removed, and a row the run did read is the
         # run's version.
         _seen = {r.get('match_key') for r in _out_rows}
-        _out_rows += [r for r in (load(lp).get('rows') or []) if r.get('match_key') not in _seen]
+        # a carried row is not exempt from the id guard: it is published by this run, so it is published with a
+        # value this run can defend. Its own url carries the id where the number it arrived with is a team id.
+        _out_rows += [dict(r, ys_match_id=live_match_id(r.get('ys_match_id'), r.get('match_key'), r.get('source_url')))
+                      for r in (load(lp).get('rows') or []) if r.get('match_key') not in _seen]
         _out_rows.sort(key=lambda r: (r['kickoff_utc'] or '', str(r.get('ys_match_id') or '')))
     out = dict(
         block='match_live', schema='match_live v1: keyed by match_key and ys_match_id; status not_started|live|finished; minute is a number or null, the source text as printed is in minute_text',

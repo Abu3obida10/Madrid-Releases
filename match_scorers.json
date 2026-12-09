@@ -1,6 +1,6 @@
 {
  "schema": 3,
- "updated": "2026-12-08T23:41:24Z",
+ "updated": "2026-12-09T02:05:27Z",
  "note": "SHAPE: scorers is a FLAT LIST on every row and is never null (match_center.json uses an object {home:[],away:[]} instead). The list does not say why it is empty, scorers_state does: scorers_state=parsed with scorers [] means the match was parsed and has no goals; scorers_state=not_parsed with scorers [] means no source has parsed this match yet and final_score may still show goals, so a match nobody has parsed is not a match that lost its scorers. Goal scorers per finished match for the selected clubs (the favourites are always included). Merged from ysscores + FilGoal events, assists via kooora pass. Nothing is guessed: an unnamed scorer is null, an unparsed match is scorers_state not_parsed. photo is a source-hosted URL. state per scorer: two_source_agree | single_source_ysscores | single_source_filgoal_only. Join by match_key or ys_match_id/filgoal_id. | 2026-12-06: empty scorer lists backfilled from the live feed (live_ticks.json?detail=1, 365 game detail); entries added this way carry state=live_ticks_365. | 2026-12-07: 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed, and the field is a list on every row. | 2026-12-07 (schema 3): scorers_state takes a third value, needs_review - the source disagrees with itself (the centre's goal list does not add up to its own score), so the row is held for a person instead of published. The three values are parsed | not_parsed | needs_review, and no other value is written.",
  "rows": [
   {
@@ -1413,9 +1413,70 @@
     2,
     3
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:26:01Z: the page lists 2 home and 4 away goals against a 2-3 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "محمد جيتي",
+     "side": "home",
+     "minute": 28,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17932966045008.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "دييغو كولادو",
+     "side": "home",
+     "minute": 57,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/8621690196975.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ياسر أسبريا",
+     "side": "away",
+     "minute": 26,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/861695351586.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "دوني فان دي بيك",
+     "side": "away",
+     "minute": 41,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3941690117550.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "أولكسندر بيشور",
+     "side": "away",
+     "minute": 94,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/5051753397211.png",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
@@ -1661,9 +1722,94 @@
     6,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:26:13Z: the page lists 7 home and 1 away goals against a 6-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "مايكل أوليسي",
+     "side": "home",
+     "minute": 2,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17809488497421.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "جوشوا كيميش",
+     "side": "home",
+     "minute": 13,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/721690289073.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ألكسندر بافلوفيتش",
+     "side": "home",
+     "minute": 22,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17885540172706.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "توم بيشوف",
+     "side": "home",
+     "minute": 67,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/621690289075.png",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ألكسندر بافلوفيتش",
+     "side": "home",
+     "minute": 82,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17885540172706.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ألكسندر بافلوفيتش",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17885540172706.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "كيفن سيسا",
+     "side": "away",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2561690289125.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
@@ -2020,9 +2166,94 @@
     4,
     3
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:26:25Z: the page lists 5 home and 3 away goals against a 4-3 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "مارسيلو دوس سانتوس",
+     "side": "home",
+     "minute": 41,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17950305945342.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "إيبان ريبيرو",
+     "side": "home",
+     "minute": 78,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17961624747145.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ايمانول باز",
+     "side": "home",
+     "minute": 95,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7701733337318.png",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "إيبان ريبيرو",
+     "side": "home",
+     "minute": 107,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17961624747145.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "تيتي مورينتي",
+     "side": "away",
+     "minute": 8,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/6361724084374.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "إيزيكيل بونسي",
+     "side": "away",
+     "minute": 34,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/2801695297873.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "جرادي ديانجانا",
+     "side": "away",
+     "minute": 39,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/9871695341466.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
@@ -2381,9 +2612,46 @@
     3,
     0
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:26:37Z: the page lists 5 home and 0 away goals against a 3-0 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "بيتر كوركيس",
+     "side": "home",
+     "minute": 13,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17937226596189.png",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "محمد المغربي",
+     "side": "home",
+     "minute": 37,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2791722410718.png",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "محمد المغربي",
+     "side": "home",
+     "minute": 39,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/2791722410718.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
@@ -3098,9 +3366,46 @@
     1,
     2
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:26:48Z: the page lists 2 home and 2 away goals against a 1-2 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "اينجيرو أولاباريتا",
+     "side": "home",
+     "minute": 94,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/5651719558642.png",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "مارك ماتيو",
+     "side": "away",
+     "minute": 33,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imgs.ysscores.com/player/48/17940782343374.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "نويل لوبيز",
+     "side": "away",
+     "minute": 50,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17940788182484.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
@@ -3124,9 +3429,121 @@
     5,
     4
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:27:00Z: the page lists 6 home and 4 away goals against a 5-4 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "بيرو رودريغيز",
+     "side": "home",
+     "minute": 35,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17962354764436.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ديفيد ديلا",
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17962355411337.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "إيكر بيديرناليس",
+     "side": "home",
+     "minute": 57,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17962355794766.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 63,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3501733432351.png",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Josué Dorrio",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": "ماركوس أريولا",
+     "side": "home",
+     "minute": 103,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17962354851945.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "نعيم غارسيا",
+     "side": "away",
+     "minute": 3,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/7881721320378.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "إسماعيل الغربي",
+     "side": "away",
+     "minute": 22,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/17942986961730.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ألفارو تيخيرو",
+     "side": "away",
+     "minute": 27,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/4861721326615.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ألفارو موراتا",
+     "side": "away",
+     "minute": 85,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/9421718652950.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
@@ -3150,9 +3567,46 @@
     0,
     3
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:27:12Z: the page lists 0 home and 4 away goals against a 0-3 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "إيمانويل جولارتي",
+     "side": "away",
+     "minute": 17,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/3891722771124.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "خوان أوتيرو",
+     "side": "away",
+     "minute": 69,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/9571721909682.png",
+     "assist_ar": null,
+     "state": "two_source_agree",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "نيكيتا يوسيفوف",
+     "side": "away",
+     "minute": 93,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imgs.ysscores.com/player/48/6621727736014.png",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
@@ -4902,9 +5356,22 @@
     0,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:27:24Z: the page lists 0 home and 2 away goals against a 0-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "أحمد علاء",
+     "side": "away",
+     "minute": 29,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
@@ -6055,7 +6522,7 @@
    "scorers_complete": true,
    "audit_source": "filgoal.com/matches/380194 event log: 2 home (الداخلية) + 2 away (طنطا); ys lists four away goals in a 2-2 and is wrong on this match (read 2026-12-05 13:18 EET)",
    "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T23:27:36Z: the page lists 0 home and 2 away goals against a 2-2 score, so its list does not add up (fewer goals than the score) and none of it is published",
+   "note": "held for review at 2026-12-09T01:51:39Z: the page lists 0 home and 2 away goals against a 2-2 score, so its list does not add up (fewer goals than the score) and none of it is published",
    "goals_never_read": false,
    "goals_incomplete": {
     "expected": 4,
@@ -7821,14 +8288,64 @@
     1,
     2
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:28:00Z: the page lists 1 home and 4 away goals against a 1-2 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "سيرخيو كاناليس",
+     "side": "home",
+     "minute": 26,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/3640",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Sergio Canales",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=3640"
+    },
+    {
+     "player_name_ar": "جياكومو كوالياتا",
+     "side": "away",
+     "minute": 38,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v43/Athletes/74442",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Giacomo Quagliata",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=74442"
+    },
+    {
+     "player_name_ar": "بيير إميريك أوباميانج",
+     "side": "away",
+     "minute": 47,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v53/Athletes/1858",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Pierre Aubameyang",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=1858"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|13:00|racing-santander|deportivo-a-coruña"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|13:00|ys:102134|ys:164856",
@@ -8036,14 +8553,64 @@
     1,
     2
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:28:12Z: the page lists 2 home and 2 away goals against a 1-2 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "فابيو فييرا",
+     "side": "away",
+     "minute": 17,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imagecache.365scores.com/image/upload/v75/Athletes/77966",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Fábio Vieira",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=77966"
+    },
+    {
+     "player_name_ar": "أندريه إيليك",
+     "side": "home",
+     "minute": 20,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v34/Athletes/114263",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Andrej Ilić",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=114263"
+    },
+    {
+     "player_name_ar": "نيكولاس كابالدو",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/65717",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Nicolás Capaldo",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=65717"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|14:30|1.fc-union-berlin|hamburger-sv"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|14:30|ys:8178|ys:9788",
@@ -8061,14 +8628,80 @@
     3,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:28:24Z: the page lists 3 home and 2 away goals against a 3-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "وائل محيى",
+     "side": "away",
+     "minute": 4,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/223228",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Wael Mohya",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=223228"
+    },
+    {
+     "player_name_ar": "باتريك شيك",
+     "side": "home",
+     "minute": 80,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imagecache.365scores.com/image/upload/v57/Athletes/12123",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Patrik Schick",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=12123"
+    },
+    {
+     "player_name_ar": "باتريك شيك",
+     "side": "home",
+     "minute": 89,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v57/Athletes/12123",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Patrik Schick",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=12123"
+    },
+    {
+     "player_name_ar": "باتريك شيك",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imagecache.365scores.com/image/upload/v57/Athletes/12123",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Patrik Schick",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=12123"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|14:30|bayer-04-leverkusen|borussia-mönchengladbach"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|14:30|ys:8406|ys:8722",
@@ -8086,14 +8719,48 @@
     2,
     0
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:28:36Z: the page lists 3 home and 0 away goals against a 2-0 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "بورنا سوسا",
+     "side": "home",
+     "minute": 75,
+     "added": null,
+     "type": "own",
+     "photo": "https://imagecache.365scores.com/image/upload/v54/Athletes/38392",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Borna Sosa",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=38392"
+    },
+    {
+     "player_name_ar": "جحمي سيمبسون بوسي",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/144512",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Jahmai Simpson-Pusey",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=144512"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|14:30|fc-augsburg|1.fc-köln"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|14:30|ys:178475|ys:9905",
@@ -8239,14 +8906,136 @@
     2,
     6
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:28:48Z: the page lists 2 home and 7 away goals against a 2-6 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 42,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v45/Athletes/39109",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Mahmoud Trézéguet",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/156818",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Leandro Antunes",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 5,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v32/Athletes/50159",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Afimico Pululu",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 17,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v32/Athletes/50159",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Afimico Pululu",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 30,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v32/Athletes/50159",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Afimico Pululu",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 51,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v28/Athletes/44182",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Elton Acolatse",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 78,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/193728",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Aboubacar Diakité",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 88,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v25/Athletes/61144",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Hussain Qasim",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|14:40|al-riyadh-sc|al-hazem-sc"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:00|ys:8404|ys:8402",
@@ -8264,9 +9053,85 @@
     1,
     4
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "the score was corrected to 1-4 from [1, 4] and the list on this row does not add up to it",
+   "scorers": [
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 12,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/228353",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Paul Ngongo",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 3,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v32/Athletes/77166",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Joshua Kitolano",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 82,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/77034",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Andreas Helmersen",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 85,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/66848",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Jens Hauge",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 88,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/77088",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Patrick Berg",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
    "goals_incomplete": {
     "expected": 6,
     "found": 0,
@@ -8309,14 +9174,46 @@
     0,
     2
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:29:12Z: the page lists 0 home and 3 away goals against a 0-2 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 29,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v60/Athletes/79734",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Lucas Gourna-Douath",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 67,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/135906",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Mohamed Bachir Belloumi",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:00|afc-bournemouth|hull-city"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:00|ys:10252|ys:9826",
@@ -8334,14 +9231,112 @@
     3,
     3
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:29:24Z: the page lists 4 home and 4 away goals against a 3-3 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "جون فيليب ماتيتا",
+     "side": "away",
+     "minute": 13,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v83/Athletes/45455",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Jean Philippe Mateta",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=45455"
+    },
+    {
+     "player_name_ar": "يرمي بينو",
+     "side": "away",
+     "minute": 35,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v56/Athletes/82342",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Yeremy Pino",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=82342"
+    },
+    {
+     "player_name_ar": "جون فيليب ماتيتا",
+     "side": "away",
+     "minute": 42,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v83/Athletes/45455",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Jean Philippe Mateta",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=45455"
+    },
+    {
+     "player_name_ar": "أليسون إدوارد",
+     "side": "home",
+     "minute": 79,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v13/Athletes/172522",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Alysson Edward",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=172522"
+    },
+    {
+     "player_name_ar": "براين مادجو",
+     "side": "home",
+     "minute": 84,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v16/Athletes/200427",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Brian Madjo",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=200427"
+    },
+    {
+     "player_name_ar": "إبراهيم مباي",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/177975",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Ibrahim Mbaye",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=177975"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:00|aston-villa|crystal-palace"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:00|ys:8344|ys:8430",
@@ -8359,14 +9354,96 @@
     3,
     2
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:29:36Z: the page lists 4 home and 2 away goals against a 3-2 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "جاك مويلان",
+     "side": "home",
+     "minute": 11,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/133695",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Jack Moylan",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=133695"
+    },
+    {
+     "player_name_ar": "جاك مويلان",
+     "side": "home",
+     "minute": 40,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/133695",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Jack Moylan",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=133695"
+    },
+    {
+     "player_name_ar": "روبين كولويل",
+     "side": "home",
+     "minute": 43,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v37/Athletes/89045",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Rubin Colwill",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=89045"
+    },
+    {
+     "player_name_ar": "ريكو هاكيت",
+     "side": "away",
+     "minute": 60,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/101237",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Reeco Hackett",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=101237"
+    },
+    {
+     "player_name_ar": "ريكو هاكيت",
+     "side": "away",
+     "minute": 63,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/101237",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Reeco Hackett",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=101237"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:00|cardiff-city|lincoln-city"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:00|ys:9925|ys:8467",
@@ -8482,14 +9559,64 @@
     2,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:29:48Z: the page lists 3 home and 1 away goals against a 2-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "إيثان ليرد",
+     "side": "away",
+     "minute": 31,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/72452",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Ethan Laird",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=72452"
+    },
+    {
+     "player_name_ar": "كارلين جرانت",
+     "side": "home",
+     "minute": 37,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v39/Athletes/37925",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Karlan Grant",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=37925"
+    },
+    {
+     "player_name_ar": "تايلر بيندون",
+     "side": "home",
+     "minute": 47,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/138235",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Tyler Bindon",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=138235"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:00|charlton-athletic|birmingham-city"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:00|ys:9786|ys:8680",
@@ -8638,14 +9765,78 @@
     3,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:30:01Z: the page lists 4 home and 2 away goals against a 3-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 19,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/179909",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Charlie Cummins",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": "جوش ماغنيس",
+     "side": "away",
+     "minute": 25,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v38/Athletes/9423",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Josh Magennis",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=9423"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v8/Athletes/71961",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Taylor Perry",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": "جون كيماني غوردون",
+     "side": "home",
+     "minute": 74,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/138164",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Josh Gordon",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=138164"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:00|exeter-city|stevenage-fc"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:00|ys:10005|ys:9785",
@@ -8766,14 +9957,64 @@
     2,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:30:12Z: the page lists 4 home and 2 away goals against a 2-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "دومينيك كالفيرت لوين",
+     "side": "home",
+     "minute": 4,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v78/Athletes/45890",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Dominic Calvert-Lewin",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=45890"
+    },
+    {
+     "player_name_ar": "فلورينتينو لويس",
+     "side": "away",
+     "minute": 68,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v50/Athletes/65116",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Florentino Luis",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=65116"
+    },
+    {
+     "player_name_ar": "دومينيك كالفيرت لوين",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v78/Athletes/45890",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Dominic Calvert-Lewin",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=45890"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:00|leeds-united|ipswich-town"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:00|ys:10260|ys:8669",
@@ -8880,14 +10121,48 @@
     1,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:30:24Z: the page lists 2 home and 1 away goals against a 1-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "لويس أوبراين",
+     "side": "away",
+     "minute": 61,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v67/Athletes/68942",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Lewis O'Brien",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=68942"
+    },
+    {
+     "player_name_ar": "روايري ماكونفيل",
+     "side": "home",
+     "minute": 73,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v11/Athletes/188545",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Ruairi McConville",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=188545"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:00|norwich-city|wrexham-afc"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:00|ys:9799|ys:8351",
@@ -8905,14 +10180,79 @@
     2,
     2
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:30:36Z: the page lists 2 home and 3 away goals against a 2-2 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "جورج بايرز",
+     "side": "home",
+     "minute": 11,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/3706",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "George Byers",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=3706"
+    },
+    {
+     "player_name_ar": "جورج بايرز",
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/3706",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "George Byers",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=3706"
+    },
+    {
+     "player_name_ar": "يوسف أخامريش",
+     "side": "away",
+     "minute": 60,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/202939",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Yusuf Akhamrich",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=202939"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 67,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/91044",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Will Forrester",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:00|port-vale-fc|leyton-orient"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:00|ys:8462|ys:8659",
@@ -8930,14 +10270,48 @@
     0,
     2
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:30:48Z: the page lists 0 home and 3 away goals against a 0-2 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "جيمي مورغان",
+     "side": "away",
+     "minute": 21,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/124252",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Jimmy Morgan",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=124252"
+    },
+    {
+     "player_name_ar": "مايكل جونستون",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/49156",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Mikey Johnston",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=49156"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:00|portsmouth-fc|west-bromwich-albion"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:00|ys:9798|ys:10007",
@@ -9026,14 +10400,92 @@
     2,
     3
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:31:01Z: the page lists 2 home and 4 away goals against a 2-3 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "ماتيو ماكس ديبلي دياس",
+     "side": "away",
+     "minute": 19,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/131936",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Matt Dibley-Dias",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=131936"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 25,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/218517",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Luke Hannant",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 84,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/125778",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Dajaune Brown",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 89,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Yahya Bamba",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 109,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/117591",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Matty Jacob",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:00|rochdale-afc|newport-county"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:00|ys:8119|ys:10104",
@@ -9515,14 +10967,64 @@
     2,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:31:12Z: the page lists 3 home and 2 away goals against a 2-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "خورخي دي فروتوس",
+     "side": "home",
+     "minute": 24,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v39/Athletes/68280",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Jorge De Frutos",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=68280"
+    },
+    {
+     "player_name_ar": "ألفارو جارسيا",
+     "side": "home",
+     "minute": 57,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/5892",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Álvaro García",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=5892"
+    },
+    {
+     "player_name_ar": "إيتا يونج",
+     "side": "away",
+     "minute": 79,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/122045",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Etta Eyong",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=122045"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:15|rayo-vallecano|levante-ud"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|15:30|ys:10214|ys:9772",
@@ -9614,14 +11116,32 @@
     1,
     0
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:31:24Z: the page lists 2 home and 0 away goals against a 1-0 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "ديفين هاين",
+     "side": "home",
+     "minute": 39,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v13/Athletes/147949",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Devin Haen",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=147949"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|15:30|willem-ii-tilburg|feyenoord-rotterdam"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|16:00|ys:1933|ys:8695",
@@ -9724,14 +11244,32 @@
     1,
     0
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:31:36Z: the page lists 2 home and 0 away goals against a 1-0 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "غيث الزعلوني",
+     "side": "home",
+     "minute": 72,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imagecache.365scores.com/image/upload/v10/Athletes/145659",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Ghaith Zaalouni",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=145659"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|16:00|club-africain|young-africans-sc"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|16:00|ys:10056|ys:10012",
@@ -9808,9 +11346,55 @@
     2,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:31:48Z: the page lists 2 home and 2 away goals against a 2-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 32,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Tshibamba",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Fernando",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 15,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Mohamed Boulacsout",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
@@ -9834,14 +11418,48 @@
     1,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:32:00Z: the page lists 1 home and 2 away goals against a 1-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "كاميرون آرتشر",
+     "side": "away",
+     "minute": 11,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v68/Athletes/101407",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Cameron Archer",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=101407"
+    },
+    {
+     "player_name_ar": "اياسي أويدا",
+     "side": "home",
+     "minute": 67,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imagecache.365scores.com/image/upload/v40/Athletes/67428",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Ayase Ueda",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=67428"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|16:15|losc-lille|aj-auxerre"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|17:00|ys:9891|ys:8636",
@@ -9859,9 +11477,130 @@
     4,
     4
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:32:12Z: the page lists 5 home and 7 away goals against a 4-4 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 2,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v0/Athletes/150075",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Farès Ghedjemis",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 23,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v0/Athletes/101626",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Anthony Oyono",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 30,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v0/Athletes/76919",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Tomas Bobcek",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v0/Athletes/101098",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Alessio Zerbin",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 9,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v42/Athletes/50383",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Marcus Thuram",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 73,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/132144",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Pio Esposito",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v46/Athletes/72709",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Luis Henrique",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/132144",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Pio Esposito",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
@@ -9966,14 +11705,64 @@
     2,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:32:24Z: the page lists 2 home and 2 away goals against a 2-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "ميك شميتغنز",
+     "side": "away",
+     "minute": 20,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/197147",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Mick Schmetgens",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=197147"
+    },
+    {
+     "player_name_ar": "ماركو فريدل",
+     "side": "home",
+     "minute": 29,
+     "added": null,
+     "type": "own",
+     "photo": "https://imagecache.365scores.com/image/upload/v48/Athletes/46974",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Marco Friedl",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=46974"
+    },
+    {
+     "player_name_ar": "فارس شايبي",
+     "side": "home",
+     "minute": 64,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v51/Athletes/115814",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Fares Chaibi",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=115814"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|17:30|eintracht-frankfurt|sv-werder-bremen"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|17:30|ys:10205|ys:8560",
@@ -9991,14 +11780,80 @@
     3,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:32:36Z: the page lists 4 home and 1 away goals against a 3-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "كارلوس روميرو",
+     "side": "home",
+     "minute": 57,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/116646",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Carlos Romero",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=116646"
+    },
+    {
+     "player_name_ar": "جيورجيس ميكاوتادزي",
+     "side": "home",
+     "minute": 67,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v60/Athletes/72692",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Georges Mikautadze",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=72692"
+    },
+    {
+     "player_name_ar": "لوكا سوتشيتش",
+     "side": "away",
+     "minute": 78,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v41/Athletes/80670",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Luka Sučić",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=80670"
+    },
+    {
+     "player_name_ar": "أيوزي بيريز",
+     "side": "home",
+     "minute": 89,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v83/Athletes/4339",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Ayoze Pérez",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=4339"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|17:30|villarreal-cf|real-sociedad"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|17:45|ys:8614|ys:8464",
@@ -10164,14 +12019,32 @@
     0,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:32:48Z: the page lists 0 home and 2 away goals against a 0-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "ميغيل فريكلتون",
+     "side": "away",
+     "minute": 21,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/177852",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Miguel Freckleton",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=177852"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|18:30|rapid-vienna|lask"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|19:00|ys:102199|ys:102035",
@@ -10247,14 +12120,61 @@
     1,
     2
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:33:00Z: the page lists 1 home and 4 away goals against a 1-2 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v29/Athletes/109669",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Mexx Meerdink",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 9,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/80465",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Sven Mijnans",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v65/Athletes/51818",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Lutsharel Geertruida",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|19:00|az-alkmaar|psv-eindhoven"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|19:00|ys:102043|ys:102769",
@@ -10469,14 +12389,48 @@
     0,
     2
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:33:12Z: the page lists 0 home and 4 away goals against a 0-2 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "مامادو كوني",
+     "side": "away",
+     "minute": 49,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Mamadou Koné",
+     "name_lang": "ar",
+     "name_ar_matched_by": "exact_name",
+     "name_ar_source": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4735184"
+    },
+    {
+     "player_name_ar": "مامادو كوني",
+     "side": "away",
+     "minute": 58,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Mamadou Koné",
+     "name_lang": "ar",
+     "name_ar_matched_by": "exact_name",
+     "name_ar_source": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId=4735184"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|19:45|rc-strasbourg-alsace|fc-lorient"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|19:45|ys:9875|ys:9888",
@@ -10494,14 +12448,31 @@
     0,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:33:24Z: the page lists 0 home and 2 away goals against a 0-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 10,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v45/Athletes/53946",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Willem Geubbels",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|19:45|ssc-napoli|us-lecce"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|20:00|ys:6350|ys:10284",
@@ -10635,14 +12606,48 @@
     1,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:33:37Z: the page lists 2 home and 2 away goals against a 1-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "إيرلينج هالاند",
+     "side": "away",
+     "minute": 45,
+     "added": null,
+     "type": "penalty",
+     "photo": "https://imagecache.365scores.com/image/upload/v90/Athletes/65760",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Erling Haaland",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=65760"
+    },
+    {
+     "player_name_ar": "تياغو",
+     "side": "home",
+     "minute": 88,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v59/Athletes/74557",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Igor Thiago",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=74557"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|20:00|brentford-fc|manchester-city"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-05|20:00|ys:8634|ys:9910",
@@ -10660,14 +12665,96 @@
     4,
     1
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:33:48Z: the page lists 4 home and 2 away goals against a 4-1 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "جافي",
+     "side": "home",
+     "minute": 42,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v61/Athletes/98693",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Gavi",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=98693"
+    },
+    {
+     "player_name_ar": "أنتوني جوردون",
+     "side": "home",
+     "minute": 57,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v90/Athletes/72497",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Anthony Gordon",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=72497"
+    },
+    {
+     "player_name_ar": "رافينيا",
+     "side": "home",
+     "minute": 68,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v89/Athletes/39789",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Raphinha",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=39789"
+    },
+    {
+     "player_name_ar": "رافينيا",
+     "side": "home",
+     "minute": 81,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v89/Athletes/39789",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Raphinha",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=39789"
+    },
+    {
+     "player_name_ar": "فيليوت سفيدبيرج",
+     "side": "away",
+     "minute": 89,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/97429",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Williot Swedberg",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=97429"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-05|20:00|fc-barcelona|celta-de-vigo"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-06|11:15|ys:10228|ys:7788",
@@ -10944,7 +13031,7 @@
      "type": "normal",
      "photo": "https://imagecache.365scores.com/image/upload/v36/Athletes/56096",
      "assist_ar": null,
-     "state": "single_source_filgoal_only",
+     "state": "two_source_agree",
      "unverified": false,
      "audit_possible_flattened": false,
      "name_latin": "Dusan Vlahović",
@@ -10960,7 +13047,7 @@
      "type": "disallowed",
      "photo": "https://imgs.ysscores.com/player/48/8261700853927.png",
      "assist_ar": null,
-     "state": "single_source_ysscores",
+     "state": "two_source_agree",
      "unverified": false
     },
     {
@@ -10971,7 +13058,7 @@
      "type": "normal",
      "photo": "https://imagecache.365scores.com/image/upload/v58/Athletes/80119",
      "assist_ar": null,
-     "state": "single_source_filgoal_only",
+     "state": "two_source_agree",
      "unverified": false,
      "audit_possible_flattened": false,
      "name_latin": "Mohamed Bayo",
@@ -11003,7 +13090,7 @@
      "type": "normal",
      "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/79888",
      "assist_ar": null,
-     "state": "single_source_filgoal_only",
+     "state": "two_source_agree",
      "unverified": false,
      "audit_possible_flattened": false,
      "name_latin": "Oh Hyeon-Gyu",
@@ -11019,7 +13106,7 @@
      "type": "normal",
      "photo": "https://imagecache.365scores.com/image/upload/v58/Athletes/80119",
      "assist_ar": null,
-     "state": "single_source_filgoal_only",
+     "state": "two_source_agree",
      "unverified": false,
      "audit_possible_flattened": false,
      "name_latin": "Mohamed Bayo",
@@ -11067,7 +13154,7 @@
      "type": "normal",
      "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/79888",
      "assist_ar": null,
-     "state": "single_source_filgoal_only",
+     "state": "two_source_agree",
      "unverified": false,
      "audit_possible_flattened": false,
      "name_latin": "Oh Hyeon-Gyu",
@@ -11076,14 +13163,13 @@
      "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=79888"
     }
    ],
-   "note": "goals parsed from the ysscores match page at 2026-12-08T23:26:00Z; 1 added, 0 named",
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-06|13:00|beşiktaş-jk|samsunspor"
-   ],
-   "goals_never_read": true
+   ]
   },
   {
    "match_key": "2026-12-06|13:00|ys:1379116|ys:101628",
@@ -12045,18 +14131,17 @@
      "type": "disallowed",
      "photo": "https://imgs.ysscores.com/player/48/6901690547415.png",
      "assist_ar": null,
-     "state": "single_source_ysscores",
+     "state": "two_source_agree",
      "unverified": false
     }
    ],
-   "note": "goals parsed from the ysscores match page at 2026-12-08T23:26:00Z; 1 added, 0 named",
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
    "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-06|14:30|fc-schalke-04|borussia-dortmund"
-   ],
-   "goals_never_read": true
+   ]
   },
   {
    "match_key": "2026-12-06|15:15|ys:8315|ys:8633",
@@ -12490,14 +14575,61 @@
     3,
     0
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:34:36Z: the page lists 5 home and 0 away goals against a 3-0 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 10,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v91/Athletes/1439",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Mohamed Salah",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 24,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v3/Athletes/231487",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Ali Habesoglu",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v52/Athletes/38965",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Paul Onuachu",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-06|16:00|trabzonspor|corum-fk"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-06|16:00|ys:1799393|ys:101668",
@@ -12577,14 +14709,128 @@
     4,
     3
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:34:49Z: the page lists 6 home and 3 away goals against a 4-3 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": "جيوفاني فيرسيني",
+     "side": "away",
+     "minute": 23,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/218553",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Giovani Versini",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=218553"
+    },
+    {
+     "player_name_ar": "استيبان ليبول",
+     "side": "home",
+     "minute": 34,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/151512",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Esteban Lepaul",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=151512"
+    },
+    {
+     "player_name_ar": "إيليزر ماييدا",
+     "side": "home",
+     "minute": 37,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/115435",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Eliezer Mayenda",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=115435"
+    },
+    {
+     "player_name_ar": "استيبان ليبول",
+     "side": "home",
+     "minute": 72,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/151512",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Esteban Lepaul",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=151512"
+    },
+    {
+     "player_name_ar": "لودوفيتش أجورك",
+     "side": "away",
+     "minute": 78,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v37/Athletes/60318",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Ludovic Ajorque",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=60318"
+    },
+    {
+     "player_name_ar": "جوتيير لوريس",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v39/Athletes/2163",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Gautier Lloris",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=2163"
+    },
+    {
+     "player_name_ar": "ارنو نوردين",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/45489",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Arnaud Nordin",
+     "name_lang": "ar",
+     "name_ar_matched_by": "athlete_id",
+     "name_ar_source": "https://webws.365scores.com/web/athletes/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&athletes=45489"
+    }
+   ],
+   "note": "goals parsed from the ysscores match page at 2026-12-09T01:50:02Z; 0 added, 0 named",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-06|16:15|stade-rennais-fc|stade-brestois-29"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-06|16:30|ys:8232|ys:10269",
@@ -13189,14 +15435,31 @@
     1,
     0
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:35:00Z: the page lists 2 home and 0 away goals against a 1-0 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v72/Athletes/1841",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Pierre-Emile Hojbjerg",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "legacy_keys": [
     "2026-12-06|19:45|olympique-marseille|ogc-nice"
-   ]
+   ],
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-06|20:00|ys:9906|ys:8603",
@@ -13454,7 +15717,10 @@
    "away_slug": "rb-leipzig",
    "filgoal_id": null,
    "ys_match_id": "6106292",
-   "final_score": null,
+   "final_score": [
+    1,
+    1
+   ],
    "scorers": [
     {
      "player_name_ar": "ماسون ماونت",
@@ -13485,7 +15751,8 @@
     "2026-12-08|20:00|manchester-united|rb-leipzig"
    ],
    "scorers_absence": "absent_at_source",
-   "note": "goals parsed from the ysscores match page at 2026-12-08T23:26:00Z; 0 added, 0 named"
+   "note": "goals parsed from the ysscores match page at 2026-12-08T23:26:00Z; 0 added, 0 named; final_score taken from match_center at 2026-12-09T02:05:27Z: the centre had this fixture finished 1-1 (read at 2026-12-09T01:46:28.794Z) and the row carried no score of its own",
+   "final_score_source": "match_center"
   },
   {
    "match_key": "2026-12-09|20:00|ys:9825|ys:8633",
@@ -13672,7 +15939,7 @@
    ]
   },
   {
-   "match_key": "2026-12-05|18:00|ys:8638|ys:8563",
+   "match_key": "2026-12-23|18:00|ys:8638|ys:8563",
    "match_key_source": "match_channels: the record carries this fixture with both ys team ids",
    "date": "2026-12-23",
    "kickoff_utc": "2026-12-23T18:00:00Z",
@@ -13688,8 +15955,11 @@
    "scorers_state": "parsed",
    "match_key_rekeyed_from": "2026-12-05|18:00|olympiacos-piraeus|aek-athens",
    "legacy_keys": [
-    "2026-12-05|18:00|olympiacos-piraeus|aek-athens"
-   ]
+    "2026-12-05|18:00|olympiacos-piraeus|aek-athens",
+    "2026-12-05|18:00|ys:8638|ys:8563"
+   ],
+   "match_key_previous": "2026-12-05|18:00|ys:8638|ys:8563",
+   "note": "moved to the centre key 2026-12-23|18:00|ys:8638|ys:8563 at 2026-12-09T02:05:27Z: the fixture was postponed and this row carried no goals, so the old key named a match that does not exist"
   },
   {
    "match_key": "2026-12-24|18:00|ys:608449|ys:101745",
@@ -13857,7 +16127,7 @@
     "2027-01-05|15:00|el-gouna-fc|al-ahly-egypt"
    ],
    "scorers_absence": "absent_at_source",
-   "note": "the FilGoal match page was read at 2026-12-08T23:38:36Z and carries no goal event for this fixture",
+   "note": "the FilGoal match page was read at 2026-12-09T02:02:39Z and carries no goal event for this fixture",
    "scorers_source": "filgoal_page"
   },
   {
@@ -13881,10 +16151,10 @@
    ]
   },
   {
-   "match_key": "2027-01-08|17:00|ys:102049|ys:101745",
+   "match_key": "2027-01-08|NA|ys:102049|ys:101745",
    "match_key_source": "match_channels: the record carries this fixture with both ys team ids",
    "date": "2027-01-08",
-   "kickoff_utc": "2027-01-08T17:00:00Z",
+   "kickoff_utc": null,
    "competition": "كأس الكونفيدرالية",
    "home_name_ar": "الرجاء الرياضي",
    "away_name_ar": "الأهلي",
@@ -13897,14 +16167,21 @@
    "scorers_state": "parsed",
    "match_key_rekeyed_from": "2027-01-08|17:00|raja-club-athletic|al-ahly-egypt",
    "legacy_keys": [
-    "2027-01-08|17:00|raja-club-athletic|al-ahly-egypt"
-   ]
+    "2027-01-08|17:00|raja-club-athletic|al-ahly-egypt",
+    "2027-01-08|17:00|ys:102049|ys:101745"
+   ],
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن",
+   "kickoff_time_unknown": true,
+   "kickoff_date_unknown": true,
+   "match_key_previous": "2027-01-08|17:00|ys:102049|ys:101745",
+   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - كاف نزّل نافذة 8 إلى 10 يناير من غير يوم ولا وقت، فاليوم نفسه مخمّن مش مؤكد. المصادر بتختلف على اليوم (thesportsdb وdimascore بيقولوا 9 يناير) واللي بيحط 02:00 ص ده قيمة افتراضية بتظهر لما مفيش وقت مش وقت ماتش. الصف ما ينشرش وقت ولا تاريخ مؤكد لحد ما كاف يعلن, and the time this row carried (2027-01-08T17:00:00Z) is the claim its pin refused"
   },
   {
-   "match_key": "2027-01-10|14:00|ys:8633|ys:8581",
+   "match_key": "2027-01-10|NA|ys:8633|ys:8581",
    "match_key_source": "match_channels: the record carries this fixture with both ys team ids",
    "date": "2027-01-10",
-   "kickoff_utc": "2027-01-10T14:00:00Z",
+   "kickoff_utc": null,
    "competition": "الدوري الإسباني",
    "home_name_ar": "ريال مدريد",
    "away_name_ar": "ليفانتي",
@@ -13917,8 +16194,14 @@
    "scorers_state": "parsed",
    "match_key_rekeyed_from": "2027-01-10|14:00|real-madrid|levante-ud",
    "legacy_keys": [
-    "2027-01-10|14:00|real-madrid|levante-ud"
-   ]
+    "2027-01-10|14:00|real-madrid|levante-ud",
+    "2027-01-10|14:00|ys:8633|ys:8581"
+   ],
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
+   "kickoff_time_unknown": true,
+   "match_key_previous": "2027-01-10|14:00|ys:8633|ys:8581",
+   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش ليفانتي؛ النادي نفسه كاتب 10 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (2027-01-10T14:00:00Z) is the claim its pin refused"
   },
   {
    "match_key": "2027-01-13|18:00|ys:101754|ys:101745",
@@ -13941,10 +16224,10 @@
    ]
   },
   {
-   "match_key": "2027-01-15|17:00|ys:101667|ys:101745",
+   "match_key": "2027-01-15|NA|ys:101667|ys:101745",
    "match_key_source": "match_channels: the record carries this fixture with both ys team ids",
    "date": "2027-01-15",
-   "kickoff_utc": "2027-01-15T17:00:00Z",
+   "kickoff_utc": null,
    "competition": "كأس الكونفيدرالية",
    "home_name_ar": "أغوستو",
    "away_name_ar": "الأهلي",
@@ -13957,8 +16240,15 @@
    "scorers_state": "parsed",
    "match_key_rekeyed_from": "2027-01-15|17:00|cd-1º-de-agosto|al-ahly-egypt",
    "legacy_keys": [
-    "2027-01-15|17:00|cd-1º-de-agosto|al-ahly-egypt"
-   ]
+    "2027-01-15|17:00|cd-1º-de-agosto|al-ahly-egypt",
+    "2027-01-15|17:00|ys:101667|ys:101745"
+   ],
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير",
+   "kickoff_time_unknown": true,
+   "kickoff_date_unknown": true,
+   "match_key_previous": "2027-01-15|17:00|ys:101667|ys:101745",
+   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الكونفيدرالية ما أعلنتش وقت ماتش أول أغسطس؛ الأهلي نفسه كاتب الجولة الخامسة من 15 إلى 17 يناير (نافذة مش ميعاد)، والمصادر متضاربة: 17:00 GMT و16:00 وسبت 16 يناير, and the time this row carried (2027-01-15T17:00:00Z) is the claim its pin refused"
   },
   {
    "match_key": "2027-01-16|17:30|ys:10252|ys:10260",
@@ -13981,10 +16271,10 @@
    ]
   },
   {
-   "match_key": "2027-01-17|14:00|ys:9864|ys:8633",
+   "match_key": "2027-01-17|NA|ys:9864|ys:8633",
    "match_key_source": "match_channels: the record carries this fixture with both ys team ids",
    "date": "2027-01-17",
-   "kickoff_utc": "2027-01-17T14:00:00Z",
+   "kickoff_utc": null,
    "competition": "الدوري الإسباني",
    "home_name_ar": "ملقا",
    "away_name_ar": "ريال مدريد",
@@ -13997,8 +16287,14 @@
    "scorers_state": "parsed",
    "match_key_rekeyed_from": "2027-01-17|14:00|málaga-cf|real-madrid",
    "legacy_keys": [
-    "2027-01-17|14:00|málaga-cf|real-madrid"
-   ]
+    "2027-01-17|14:00|málaga-cf|real-madrid",
+    "2027-01-17|14:00|ys:9864|ys:8633"
+   ],
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
+   "kickoff_time_unknown": true,
+   "match_key_previous": "2027-01-17|14:00|ys:9864|ys:8633",
+   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش مالقا؛ النادي نفسه كاتب 17 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (2027-01-17T14:00:00Z) is the claim its pin refused"
   },
   {
    "match_key": "2027-01-19|20:00|ys:8633|ys:9977",
@@ -14041,10 +16337,10 @@
    ]
   },
   {
-   "match_key": "2027-01-24|14:00|ys:8633|ys:8603",
+   "match_key": "2027-01-24|NA|ys:8633|ys:8603",
    "match_key_source": "match_channels: the record carries this fixture with both ys team ids",
    "date": "2027-01-24",
-   "kickoff_utc": "2027-01-24T14:00:00Z",
+   "kickoff_utc": null,
    "competition": "الدوري الإسباني",
    "home_name_ar": "ريال مدريد",
    "away_name_ar": "ريال بيتيس",
@@ -14057,8 +16353,14 @@
    "scorers_state": "parsed",
    "match_key_rekeyed_from": "2027-01-24|14:00|real-madrid|real-betis-balompié",
    "legacy_keys": [
-    "2027-01-24|14:00|real-madrid|real-betis-balompié"
-   ]
+    "2027-01-24|14:00|real-madrid|real-betis-balompié",
+    "2027-01-24|14:00|ys:8633|ys:8603"
+   ],
+   "kickoff_state": "not_announced",
+   "kickoff_reason_ar": "الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا",
+   "kickoff_time_unknown": true,
+   "match_key_previous": "2027-01-24|14:00|ys:8633|ys:8603",
+   "note": "kickoff withheld at 2026-12-09T02:05:27Z: the centre publishes this fixture as not_announced - الليغا ما أعلنتش وقت ماتش بيتيس؛ النادي نفسه كاتب 24 يناير to-be-confirmed، والوقت اللي عندنا (15:00 CET) مش من أوقات الليغا, and the time this row carried (2027-01-24T14:00:00Z) is the claim its pin refused"
   },
   {
    "match_key": "2027-01-27|20:00|ys:9728|ys:8633",
@@ -15066,9 +17368,70 @@
     4,
     0
    ],
-   "scorers": [],
-   "note": "held for review at 2026-12-08T23:41:00Z: the page lists 5 home and 0 away goals against a 4-0 score, so its list does not add up (more goals than the score) and none of it is published",
-   "scorers_state": "needs_review",
+   "scorers": [
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 11,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/50668",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Mohammed Almajhad",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 37,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/48431",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Michael",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 55,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v30/Athletes/53788",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Sylla Sow",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 78,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v20/Athletes/26678",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Romell Quioto",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "scorers_state": "parsed",
    "ys_match_id_note": "2026-12-07: the value here was the home team id, not a match id - the old seed took the first ys: part of the match key, and match_live.json records that same number as ys_home_team_id. It is replaced with the match id match_live carries for this fixture",
    "scorers_source": "match_center",
    "score_verification": {
@@ -22062,10 +24425,36 @@
     1,
     1
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T19:31:39Z: the repo carries two different match ids for this fixture - match_live.json says 101747, match_live.json says 5996772 - and this job does not choose between them",
-   "goals_never_read": true
+   "scorers": [
+    {
+     "player_name_ar": "إسلام محارب",
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v12/Athletes/50180",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "محمد سعيد جهينة",
+     "side": "away",
+     "minute": 11,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/192775",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|15:00|ys:687954|ys:178268",
@@ -22083,10 +24472,48 @@
     3,
     0
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T19:31:39Z: the repo carries two different match ids for this fixture - match_live.json says 5996773, match_live.json says 687954 - and this job does not choose between them",
-   "goals_never_read": true
+   "scorers": [
+    {
+     "player_name_ar": "احمد ياسر ريان",
+     "side": "home",
+     "minute": 27,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/52852",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "احمد ياسر ريان",
+     "side": "home",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/52852",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "صلاح بوشامة",
+     "side": "home",
+     "minute": 73,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/161612",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|14:00|ys:101718|ys:101915",
@@ -22104,10 +24531,48 @@
     1,
     2
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T19:31:39Z: the repo carries two different match ids for this fixture - match_live.json says 101718, match_live.json says 77093782 - and this job does not choose between them",
-   "goals_never_read": true
+   "scorers": [
+    {
+     "player_name_ar": "تورليس نول",
+     "side": "home",
+     "minute": 54,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ماتيا غلوشيفيتش",
+     "side": "away",
+     "minute": 36,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "خالد الغنام",
+     "side": "away",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|14:50|ys:1523707|ys:582816",
@@ -22146,10 +24611,60 @@
     1,
     3
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T21:18:06Z: the repo carries two different match ids for this fixture - match_live.json says 101897, match_live.json says 6050110 - and this job does not choose between them",
-   "goals_never_read": true
+   "scorers": [
+    {
+     "player_name_ar": "أيوب العلوي",
+     "side": "home",
+     "minute": 72,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v16/Athletes/117066",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "عمرو سراج",
+     "side": "away",
+     "minute": 50,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v21/Athletes/55819",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "جواو فيليكس",
+     "side": "away",
+     "minute": 89,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v73/Athletes/60596",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "راكان الغامدي",
+     "side": "away",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v13/Athletes/197636",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|16:00|ys:101688|ys:101759",
@@ -22167,10 +24682,36 @@
     2,
     0
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T21:18:06Z: the repo carries two different match ids for this fixture - match_live.json says 101688, match_live.json says 6054518 - and this job does not choose between them",
-   "goals_never_read": true
+   "scorers": [
+    {
+     "player_name_ar": "مسعود جمعة",
+     "side": "home",
+     "minute": 35,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v13/Athletes/88380",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "عارف الحاج",
+     "side": "home",
+     "minute": 51,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v11/Athletes/140241",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|16:00|ys:101655|ys:165184",
@@ -22188,10 +24729,48 @@
     3,
     0
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T21:18:06Z: the repo carries two different match ids for this fixture - match_live.json says 101655, match_live.json says 6054519 - and this job does not choose between them",
-   "goals_never_read": true
+   "scorers": [
+    {
+     "player_name_ar": "ليونيل أتيبا",
+     "side": "home",
+     "minute": 61,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/146755",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "احمد زيرو",
+     "side": "home",
+     "minute": 77,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v18/Athletes/86807",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "مهند علي",
+     "side": "home",
+     "minute": 88,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v32/Athletes/68392",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|15:30|ys:101649|ys:149994",
@@ -22209,10 +24788,36 @@
     0,
     2
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T21:18:06Z: the repo carries two different match ids for this fixture - match_live.json says 101649, match_live.json says 73972291 - and this job does not choose between them",
-   "goals_never_read": true
+   "scorers": [
+    {
+     "player_name_ar": "فيكتور هنريكي",
+     "side": "away",
+     "minute": 26,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "سعد حدني",
+     "side": "away",
+     "minute": 72,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|15:30|ys:156000|ys:203826",
@@ -22230,10 +24835,60 @@
     2,
     2
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T21:18:06Z: the repo carries two different match ids for this fixture - match_live.json says 156000, match_live.json says 23626948 - and this job does not choose between them",
-   "goals_never_read": true
+   "scorers": [
+    {
+     "player_name_ar": "محمد حمد الغامدي",
+     "side": "home",
+     "minute": 40,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "بيبين دوسبورغ",
+     "side": "home",
+     "minute": 56,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "جيان تشارلز كاستيليتو",
+     "side": "away",
+     "minute": 34,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "تحسين جمشيد",
+     "side": "away",
+     "minute": 76,
+     "added": null,
+     "type": "normal",
+     "photo": null,
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|18:00|ys:608449|ys:101757",
@@ -22272,10 +24927,72 @@
     3,
     2
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T23:26:00Z: the repo carries two different match ids for this fixture - match_live.json says 6106419, match_live.json says 8478 - and this job does not choose between them",
-   "goals_never_read": true
+   "scorers": [
+    {
+     "player_name_ar": "كرييستوفر أسكيلدسين",
+     "side": "home",
+     "minute": 13,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v35/Athletes/73677",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "بيتر كريستيانسن",
+     "side": "home",
+     "minute": 19,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/62073",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "جياني ستينسنس",
+     "side": "home",
+     "minute": 77,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v21/Athletes/66684",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "جيفاريو ريد",
+     "side": "away",
+     "minute": 25,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/114801",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "لوتشيانو فالنتي",
+     "side": "away",
+     "minute": 87,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v23/Athletes/115813",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|17:45|ys:10205|ys:951893",
@@ -22314,10 +25031,60 @@
     2,
     2
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T23:26:00Z: the repo carries two different match ids for this fixture - match_live.json says 101766, match_live.json says 5996774 - and this job does not choose between them",
-   "goals_never_read": true
+   "scorers": [
+    {
+     "player_name_ar": "محمد حمدي إبراهيم",
+     "side": "home",
+     "minute": 11,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/122472",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "أنس وائل",
+     "side": "home",
+     "minute": 87,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v9/Athletes/228431",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "حسام غانم",
+     "side": "away",
+     "minute": 52,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/83180",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "إسلام عبداللاه",
+     "side": "away",
+     "minute": 62,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v20/Athletes/122012",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|18:15|ys:2530|ys:102119",
@@ -22335,10 +25102,60 @@
     4,
     0
    ],
-   "scorers": [],
-   "scorers_state": "needs_review",
-   "note": "held for review at 2026-12-08T23:26:00Z: the repo carries two different match ids for this fixture - match_live.json says 2530, match_live.json says 6050111 - and this job does not choose between them",
-   "goals_never_read": true
+   "scorers": [
+    {
+     "player_name_ar": "إدوارد سبيرتسيان",
+     "side": "home",
+     "minute": 17,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v25/Athletes/81099",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ويندرسون جالينو",
+     "side": "home",
+     "minute": 61,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v27/Athletes/52776",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "فراس البريكان",
+     "side": "home",
+     "minute": 75,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v45/Athletes/56802",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ايفان توني",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v68/Athletes/38192",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|19:45|ys:9841|ys:8451",
@@ -22356,9 +25173,36 @@
     2,
     0
    ],
-   "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers": [
+    {
+     "player_name_ar": "تومسون",
+     "side": "home",
+     "minute": 61,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v44/Athletes/101278",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "جاك إيكومي",
+     "side": "home",
+     "minute": 89,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v38/Athletes/115306",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|19:45|ys:10172|ys:8602",
@@ -22376,9 +25220,24 @@
     0,
     1
    ],
-   "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers": [
+    {
+     "player_name_ar": "لاديسلاف كرييتشي",
+     "side": "away",
+     "minute": 81,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v42/Athletes/76040",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|19:45|ys:10003|ys:8559",
@@ -22396,9 +25255,48 @@
     1,
     2
    ],
-   "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers": [
+    {
+     "player_name_ar": "روس ستيوارت",
+     "side": "home",
+     "minute": 88,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v28/Athletes/59698",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "غايتزكا لارازابال",
+     "side": "away",
+     "minute": 26,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v21/Athletes/69858",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ريان هاردي",
+     "side": "away",
+     "minute": 79,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v33/Athletes/50845",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|19:45|ys:10004|ys:8657",
@@ -22417,8 +25315,9 @@
     2
    ],
    "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers_state": "needs_review",
+   "note": "held for review at 2026-12-09T01:50:02Z: the centre lists 1 home and 2 away goals against a 2-2 score, so its list disagrees with its own score and none of it is published",
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-08|19:45|ys:8659|ys:8344",
@@ -22436,9 +25335,36 @@
     1,
     1
    ],
-   "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers": [
+    {
+     "player_name_ar": "أون هيجيبو",
+     "side": "home",
+     "minute": 18,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v28/Athletes/92184",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "جاك مويلان",
+     "side": "away",
+     "minute": 57,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v19/Athletes/133695",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|20:00|ys:8658|ys:9817",
@@ -22457,8 +25383,9 @@
     3
    ],
    "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers_state": "needs_review",
+   "note": "held for review at 2026-12-09T01:50:02Z: the centre lists 2 home and 3 away goals against a 3-3 score, so its list disagrees with its own score and none of it is published",
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-08|20:00|ys:8654|ys:8549",
@@ -22476,9 +25403,39 @@
     0,
     2
    ],
-   "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers": [
+    {
+     "player_name_ar": "ويل لانكشير",
+     "side": "away",
+     "minute": 41,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v11/Athletes/177214",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": null,
+     "side": "away",
+     "minute": 63,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v55/Athletes/84057",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Kyle Joseph",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|20:00|ys:10252|ys:9847",
@@ -22497,8 +25454,9 @@
     1
    ],
    "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers_state": "needs_review",
+   "note": "held for review at 2026-12-09T01:50:02Z: the repo carries two different match ids for this fixture - match_live.json says 10252, match_live.json says 6106282 - and this job does not choose between them",
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-08|20:00|ys:8686|ys:9768",
@@ -22517,8 +25475,8 @@
     0
    ],
    "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries an empty scorer object against a 0-0, so there is no list to disagree with; the row stays not_parsed until a page is read"
+   "scorers_state": "needs_review",
+   "note": "held for review at 2026-12-09T01:50:02Z: the repo carries two different match ids for this fixture - match_live.json says 6106275, match_live.json says 8686 - and this job does not choose between them"
   },
   {
    "match_key": "2026-12-08|20:00|ys:9823|ys:7787",
@@ -22536,9 +25494,108 @@
     3,
     5
    ],
-   "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers": [
+    {
+     "player_name_ar": "هيروكي إيتو",
+     "side": "home",
+     "minute": 5,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v56/Athletes/66983",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "لينارت كارل",
+     "side": "home",
+     "minute": 49,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v27/Athletes/202138",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "مايكل أوليز",
+     "side": "home",
+     "minute": 76,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v95/Athletes/65785",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ديفيد يوراسيك",
+     "side": "away",
+     "minute": 19,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v31/Athletes/102116",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "أوسكار كوبياك",
+     "side": "away",
+     "minute": 40,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v6/Athletes/232442",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "ديفيد يوراسيك",
+     "side": "away",
+     "minute": 45,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v31/Athletes/102116",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "أوسكار كوبياك",
+     "side": "away",
+     "minute": 64,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v6/Athletes/232442",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "مبارك سليمان",
+     "side": "away",
+     "minute": 78,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v5/Athletes/232571",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|20:00|ys:8563|ys:8637",
@@ -22556,9 +25613,84 @@
     3,
     3
    ],
-   "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers": [
+    {
+     "player_name_ar": "لوكا يوفيتش",
+     "side": "home",
+     "minute": 25,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v49/Athletes/41752",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "زيني",
+     "side": "home",
+     "minute": 66,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v29/Athletes/131944",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "زيني",
+     "side": "home",
+     "minute": 90,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v29/Athletes/131944",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "لوكاس توريرا\t",
+     "side": "away",
+     "minute": 41,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v34/Athletes/42542",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "باريش يلماز",
+     "side": "away",
+     "minute": 49,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/98697",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "باريش يلماز",
+     "side": "away",
+     "minute": 69,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v24/Athletes/98697",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|20:00|ys:8634|ys:8456",
@@ -22576,9 +25708,48 @@
     2,
     1
    ],
-   "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers": [
+    {
+     "player_name_ar": "فيرمين لوبيز",
+     "side": "home",
+     "minute": 34,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v36/Athletes/104702",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "رافينيا",
+     "side": "home",
+     "minute": 78,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v89/Athletes/39789",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "إيرلينج هالاند",
+     "side": "away",
+     "minute": 73,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v90/Athletes/65760",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   },
   {
    "match_key": "2026-12-08|20:00|ys:9875|ys:8342",
@@ -22597,8 +25768,9 @@
     1
    ],
    "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers_state": "needs_review",
+   "note": "held for review at 2026-12-09T01:50:02Z: the centre lists 2 home and 0 away goals against a 2-1 score, so its list disagrees with its own score and none of it is published",
+   "goals_never_read": true
   },
   {
    "match_key": "2026-12-08|19:45|ys:8655|ys:9850",
@@ -22616,144 +25788,78 @@
     2,
     2
    ],
-   "scorers": [],
-   "scorers_state": "not_parsed",
-   "note": "seeded from match_center at 2026-12-08T23:26:00Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
+   "scorers": [
+    {
+     "player_name_ar": "يوكي أوهاشي",
+     "side": "home",
+     "minute": 70,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v37/Athletes/83630",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": null,
+     "side": "home",
+     "minute": 72,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/174759",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false,
+     "name_latin": "Moussa Baradji",
+     "name_lang": "latin",
+     "name_ar_missing": "no Arabic spelling for this name in the name map"
+    },
+    {
+     "player_name_ar": "هاري دارلينغ",
+     "side": "away",
+     "minute": 5,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v26/Athletes/88463",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    },
+    {
+     "player_name_ar": "كيني مكلين",
+     "side": "away",
+     "minute": 50,
+     "added": null,
+     "type": "normal",
+     "photo": "https://imagecache.365scores.com/image/upload/v46/Athletes/49168",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
+    }
+   ],
+   "scorers_state": "parsed",
+   "note": "goals read from match_center.json at 2026-12-09T01:50:02Z: the centre already carried them and the row had none",
+   "goals_never_read": true,
+   "scorers_source": "match_center"
   }
  ],
- "updated_at": "2026-12-08T23:41:24Z",
+ "updated_at": "2026-12-09T02:05:27Z",
  "refresh_note": "2026-12-07 (gate): 19 goal entries dropped because no source named the player; a minute with nothing after it is not printed.\n2026-12-07 (shape): 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed. The field is a list on every row and the gate refuses a null.",
  "build": {
   "rows": 429,
   "reached": 78,
-  "added": 3,
+  "added": 0,
   "named": 0,
   "deduped": 0,
   "no_page": 55,
   "no_events": 31,
-  "refused": 42,
-  "refused_total": 42,
+  "refused": 1,
+  "refused_total": 1,
   "refused_rows": [
-   {
-    "match_key": "2026-12-01|18:30|ys:96925|ys:7732",
-    "before": {
-     "home": 2,
-     "away": 3
-    },
-    "after": {
-     "home": 2,
-     "away": 4
-    },
-    "final_score": [
-     2,
-     3
-    ]
-   },
-   {
-    "match_key": "2026-12-01|19:45|ys:9823|ys:8177",
-    "before": {
-     "home": 6,
-     "away": 1
-    },
-    "after": {
-     "home": 7,
-     "away": 1
-    },
-    "final_score": [
-     6,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-01|20:00|ys:8554|ys:10268",
-    "before": {
-     "home": 4,
-     "away": 3
-    },
-    "after": {
-     "home": 5,
-     "away": 3
-    },
-    "final_score": [
-     4,
-     3
-    ]
-   },
-   {
-    "match_key": "2026-12-02|15:00|ys:608449|ys:101752",
-    "before": {
-     "home": 3,
-     "away": 0
-    },
-    "after": {
-     "home": 5,
-     "away": 0
-    },
-    "final_score": [
-     3,
-     0
-    ]
-   },
-   {
-    "match_key": "2026-12-02|19:00|ys:8288|ys:9867",
-    "before": {
-     "home": 1,
-     "away": 2
-    },
-    "after": {
-     "home": 2,
-     "away": 2
-    },
-    "final_score": [
-     1,
-     2
-    ]
-   },
-   {
-    "match_key": "2026-12-02|19:00|ys:4032|ys:7854",
-    "before": {
-     "home": 5,
-     "away": 4
-    },
-    "after": {
-     "home": 6,
-     "away": 4
-    },
-    "final_score": [
-     5,
-     4
-    ]
-   },
-   {
-    "match_key": "2026-12-02|19:00|ys:4033|ys:9869",
-    "before": {
-     "home": 0,
-     "away": 3
-    },
-    "after": {
-     "home": 0,
-     "away": 4
-    },
-    "final_score": [
-     0,
-     3
-    ]
-   },
-   {
-    "match_key": "2026-12-03|12:30|ys:1702513|ys:316468",
-    "before": {
-     "home": 0,
-     "away": 1
-    },
-    "after": {
-     "home": 0,
-     "away": 2
-    },
-    "final_score": [
-     0,
-     1
-    ]
-   },
    {
     "match_key": "2026-12-04|12:30|ys:289696|ys:316494",
     "before": {
@@ -22768,501 +25874,6 @@
      2,
      2
     ]
-   },
-   {
-    "match_key": "2026-12-05|13:00|ys:8696|ys:9783",
-    "before": {
-     "home": 1,
-     "away": 2
-    },
-    "after": {
-     "home": 1,
-     "away": 4
-    },
-    "final_score": [
-     1,
-     2
-    ]
-   },
-   {
-    "match_key": "2026-12-05|14:30|ys:8149|ys:9790",
-    "before": {
-     "home": 1,
-     "away": 2
-    },
-    "after": {
-     "home": 2,
-     "away": 2
-    },
-    "final_score": [
-     1,
-     2
-    ]
-   },
-   {
-    "match_key": "2026-12-05|14:30|ys:8178|ys:9788",
-    "before": {
-     "home": 3,
-     "away": 1
-    },
-    "after": {
-     "home": 3,
-     "away": 2
-    },
-    "final_score": [
-     3,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|14:30|ys:8406|ys:8722",
-    "before": {
-     "home": 2,
-     "away": 0
-    },
-    "after": {
-     "home": 3,
-     "away": 0
-    },
-    "final_score": [
-     2,
-     0
-    ]
-   },
-   {
-    "match_key": "2026-12-05|14:40|ys:582739|ys:101911",
-    "before": {
-     "home": 2,
-     "away": 6
-    },
-    "after": {
-     "home": 2,
-     "away": 7
-    },
-    "final_score": [
-     2,
-     6
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:00|ys:8678|ys:8667",
-    "before": {
-     "home": 0,
-     "away": 2
-    },
-    "after": {
-     "home": 0,
-     "away": 3
-    },
-    "final_score": [
-     0,
-     2
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:00|ys:10252|ys:9826",
-    "before": {
-     "home": 3,
-     "away": 3
-    },
-    "after": {
-     "home": 4,
-     "away": 4
-    },
-    "final_score": [
-     3,
-     3
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:00|ys:8344|ys:8430",
-    "before": {
-     "home": 3,
-     "away": 2
-    },
-    "after": {
-     "home": 4,
-     "away": 2
-    },
-    "final_score": [
-     3,
-     2
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:00|ys:8451|ys:8658",
-    "before": {
-     "home": 2,
-     "away": 1
-    },
-    "after": {
-     "home": 3,
-     "away": 1
-    },
-    "final_score": [
-     2,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:00|ys:9833|ys:10253",
-    "before": {
-     "home": 3,
-     "away": 1
-    },
-    "after": {
-     "home": 4,
-     "away": 2
-    },
-    "final_score": [
-     3,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:00|ys:8463|ys:9902",
-    "before": {
-     "home": 2,
-     "away": 1
-    },
-    "after": {
-     "home": 4,
-     "away": 2
-    },
-    "final_score": [
-     2,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:00|ys:9850|ys:9841",
-    "before": {
-     "home": 1,
-     "away": 1
-    },
-    "after": {
-     "home": 2,
-     "away": 1
-    },
-    "final_score": [
-     1,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:00|ys:9799|ys:8351",
-    "before": {
-     "home": 2,
-     "away": 2
-    },
-    "after": {
-     "home": 2,
-     "away": 3
-    },
-    "final_score": [
-     2,
-     2
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:00|ys:8462|ys:8659",
-    "before": {
-     "home": 0,
-     "away": 2
-    },
-    "after": {
-     "home": 0,
-     "away": 3
-    },
-    "final_score": [
-     0,
-     2
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:00|ys:8493|ys:10262",
-    "before": {
-     "home": 2,
-     "away": 3
-    },
-    "after": {
-     "home": 2,
-     "away": 4
-    },
-    "final_score": [
-     2,
-     3
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:15|ys:8370|ys:8581",
-    "before": {
-     "home": 2,
-     "away": 1
-    },
-    "after": {
-     "home": 3,
-     "away": 2
-    },
-    "final_score": [
-     2,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|15:30|ys:8525|ys:10235",
-    "before": {
-     "home": 1,
-     "away": 0
-    },
-    "after": {
-     "home": 2,
-     "away": 0
-    },
-    "final_score": [
-     1,
-     0
-    ]
-   },
-   {
-    "match_key": "2026-12-05|16:00|ys:102102|ys:165084",
-    "before": {
-     "home": 1,
-     "away": 0
-    },
-    "after": {
-     "home": 2,
-     "away": 0
-    },
-    "final_score": [
-     1,
-     0
-    ]
-   },
-   {
-    "match_key": "2026-12-05|16:00|ys:101667|ys:102049",
-    "before": {
-     "home": 2,
-     "away": 1
-    },
-    "after": {
-     "home": 2,
-     "away": 2
-    },
-    "final_score": [
-     2,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|16:15|ys:8639|ys:8583",
-    "before": {
-     "home": 1,
-     "away": 1
-    },
-    "after": {
-     "home": 1,
-     "away": 2
-    },
-    "final_score": [
-     1,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|17:00|ys:9891|ys:8636",
-    "before": {
-     "home": 4,
-     "away": 4
-    },
-    "after": {
-     "home": 5,
-     "away": 7
-    },
-    "final_score": [
-     4,
-     4
-    ]
-   },
-   {
-    "match_key": "2026-12-05|17:30|ys:9810|ys:8697",
-    "before": {
-     "home": 2,
-     "away": 1
-    },
-    "after": {
-     "home": 2,
-     "away": 2
-    },
-    "final_score": [
-     2,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|17:30|ys:10205|ys:8560",
-    "before": {
-     "home": 3,
-     "away": 1
-    },
-    "after": {
-     "home": 4,
-     "away": 1
-    },
-    "final_score": [
-     3,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|18:30|ys:10015|ys:9977",
-    "before": {
-     "home": 0,
-     "away": 1
-    },
-    "after": {
-     "home": 0,
-     "away": 2
-    },
-    "final_score": [
-     0,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|19:00|ys:10229|ys:8640",
-    "before": {
-     "home": 1,
-     "away": 2
-    },
-    "after": {
-     "home": 1,
-     "away": 4
-    },
-    "final_score": [
-     1,
-     2
-    ]
-   },
-   {
-    "match_key": "2026-12-05|19:45|ys:9848|ys:8689",
-    "before": {
-     "home": 0,
-     "away": 2
-    },
-    "after": {
-     "home": 0,
-     "away": 4
-    },
-    "final_score": [
-     0,
-     2
-    ]
-   },
-   {
-    "match_key": "2026-12-05|19:45|ys:9875|ys:9888",
-    "before": {
-     "home": 0,
-     "away": 1
-    },
-    "after": {
-     "home": 0,
-     "away": 2
-    },
-    "final_score": [
-     0,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|20:00|ys:9937|ys:8456",
-    "before": {
-     "home": 1,
-     "away": 1
-    },
-    "after": {
-     "home": 2,
-     "away": 2
-    },
-    "final_score": [
-     1,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-05|20:00|ys:8634|ys:9910",
-    "before": {
-     "home": 4,
-     "away": 1
-    },
-    "after": {
-     "home": 4,
-     "away": 2
-    },
-    "final_score": [
-     4,
-     1
-    ]
-   },
-   {
-    "match_key": "2026-12-06|16:00|ys:9752|ys:357274",
-    "before": {
-     "home": 3,
-     "away": 0
-    },
-    "after": {
-     "home": 5,
-     "away": 0
-    },
-    "final_score": [
-     3,
-     0
-    ]
-   },
-   {
-    "match_key": "2026-12-06|16:15|ys:9851|ys:8521",
-    "before": {
-     "home": 4,
-     "away": 3
-    },
-    "after": {
-     "home": 6,
-     "away": 3
-    },
-    "final_score": [
-     4,
-     3
-    ]
-   },
-   {
-    "match_key": "2026-12-06|19:45|ys:8592|ys:9831",
-    "before": {
-     "home": 1,
-     "away": 0
-    },
-    "after": {
-     "home": 2,
-     "away": 0
-    },
-    "final_score": [
-     1,
-     0
-    ]
-   },
-   {
-    "match_key": "2026-12-06|12:35|ys:1793879|ys:59613672",
-    "before": {
-     "home": 4,
-     "away": 0
-    },
-    "after": {
-     "home": 5,
-     "away": 0
-    },
-    "final_score": [
-     4,
-     0
-    ]
    }
   ],
   "duplicates_merged": 0,
@@ -23273,11 +25884,14 @@
    "no_score": 0
   },
   "stop": 404,
+  "published_with_page_disagreement": 0,
+  "score_from_centre": 1,
+  "score_from_centre_held": 0,
   "coverage": {
    "rows": 429,
-   "parsed": 348,
-   "not_parsed": 16,
-   "needs_review": 65,
+   "parsed": 410,
+   "not_parsed": 2,
+   "needs_review": 17,
    "absent_at_source": 2,
    "no_page": 55,
    "ids_attached": 0,
@@ -23288,17 +25902,17 @@
  "rekey": {
   "rows_in": 429,
   "rows_out": 429,
-  "already_canonical": 421,
+  "already_canonical": 427,
   "duplicate_canonical": 0,
   "rekeyed_by_legacy": 0,
   "rekeyed_by_id": 0,
   "merged": 0,
-  "unkeyed_name_key": 8,
+  "unkeyed_name_key": 2,
   "rows_without_key": 0,
   "keyed_from_id_without_key": 0,
   "superseded": 0,
   "unkeyed_reasons": {
-   "no_id_in_row": 8
+   "no_id_in_row": 2
   },
   "centre_legacy_keys": 553
  },

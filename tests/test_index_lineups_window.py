@@ -364,3 +364,37 @@ class TheSlotTheCentreCarries(unittest.TestCase):
         self.assertNotIn('2026-12-07|20:00|ys:3|ys:4', idx)
         self.assertEqual(idx['2026-12-07|19:00|ys:3|ys:4']['file'], 'lineups/old.json')
         self.assertEqual(idx['2026-12-07|19:00|ys:3|ys:4']['lineup_type'], 'standard')
+
+
+class TheWriterField(unittest.TestCase):
+    """built_from_sha names the code that wrote the file, so it never counts as a content change (owner 2026-12-09)."""
+
+    def test_it_is_stripped_from_the_comparison(self):
+        import index_lineups_window as W
+        self.assertEqual(W.comparable({'updated_at': 'x', 'built_from_sha': 'a' * 40, 'matches': {}}),
+                         {'updated_at': 'x', 'matches': {}})
+
+    def test_a_rerun_that_only_differs_by_the_writer_writes_nothing(self):
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, 'scripts'))
+        script = os.path.join(d, 'scripts', 'index_lineups_window.py')
+        with open(SCRIPT, encoding='utf-8') as src, open(script, 'w', encoding='utf-8') as dst:
+            dst.write(src.read())
+        json.dump({'matches': [{'match_key': '2026-12-07|19:00|ys:3|ys:4'}]},
+                  open(os.path.join(d, 'match_center.json'), 'w'))
+        json.dump({'fixtures': []}, open(os.path.join(d, 'expected_lineups.json'), 'w'))
+        json.dump({'schema': 1, 'updated_at': '2026-12-09T00:00:00Z', 'built_from_sha': 'a' * 40,
+                   'counts': {'matches': 1},
+                   'matches': {'2026-12-07|19:00|ys:3|ys:4': {'file': 'lineups/x.json', 'lineup_type': 'standard'}}},
+                  open(os.path.join(d, 'lineups_index.json'), 'w'))
+        first = run(script, '--window', '0', '--today', '2026-12-07', '--write')   # settle the file once
+        self.assertEqual(first.returncode, 0, first.stderr)
+        path = os.path.join(d, 'lineups_index.json')
+        settled = json.load(open(path))
+        settled['built_from_sha'] = 'b' * 40                                       # a different code revision
+        json.dump(settled, open(path, 'w'))
+        r = run(script, '--window', '0', '--today', '2026-12-07', '--write')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        idx = json.load(open(path))
+        self.assertEqual(idx['updated_at'], settled['updated_at'])
+        self.assertIn('nothing added', r.stdout)

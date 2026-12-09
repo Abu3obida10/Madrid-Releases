@@ -36,10 +36,28 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:                                        # the shared rule for "which code wrote this file"
+    from feed_stamp import code_sha
+except Exception:                           # noqa: BLE001 - a tree without it writes the index without the field
+    def code_sha(directory=None):
+        return None
+
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CENTER = os.path.join(ROOT, 'match_center.json')
 INDEX = os.path.join(ROOT, 'lineups_index.json')
 PREDICTED = os.path.join(ROOT, 'expected_lineups.json')
+
+
+def comparable(index):
+    """The index without the field that names the writer.
+
+    Owner 2026-12-09 (parent): built_from_sha describes the write, not the rows, so it is kept out of the comparison
+    that decides whether anything changed - a code-only change must not move updated_at on a file whose rows are the
+    same. The field is set at write time, after the comparison has been made.
+    """
+    return {k: v for k, v in index.items() if k != 'built_from_sha'}
 
 
 def cairo_today():
@@ -212,7 +230,7 @@ def main(argv):
         window = [(today + dt.timedelta(days=i)).isoformat() for i in range(days)]
     index = json.load(open(INDEX, encoding='utf-8'))
     entries = index['matches']
-    orig = json.dumps(index, sort_keys=True)  # the content as it was read, to tell a real change from a rerun
+    orig = json.dumps(comparable(index), sort_keys=True)  # the content as it was read, to tell a real change from a rerun
     try:
         pred = {r['match_key']: r for r in (json.load(open(PREDICTED, encoding='utf-8')).get('fixtures') or [])
                 if r.get('match_key')}
@@ -371,9 +389,14 @@ def main(argv):
         index['entries_without_checked_at'] = len(entries) - len(stamps)
         index['oldest_checked_at'] = stamps[0] if stamps else None
         index['newest_checked_at'] = stamps[-1] if stamps else None
-        if json.dumps(index, sort_keys=True) == orig:
+        if json.dumps(comparable(index), sort_keys=True) == orig:
             print('nothing added: lineups_index.json is unchanged, marker kept')
             return 0
+        sha = code_sha(ROOT)
+        if sha:
+            index['built_from_sha'] = sha
+        else:
+            index.pop('built_from_sha', None)
         index['updated_at'] = now
         with open(INDEX, 'w', encoding='utf-8') as fh:
             json.dump(index, fh, ensure_ascii=False, indent=1)

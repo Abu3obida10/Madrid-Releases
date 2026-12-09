@@ -1687,6 +1687,28 @@ class AQuietChannelIsNamedAsSilent(unittest.TestCase):
                                         'last_post_at': '2026-12-09T14:00:00Z'})
         self.assertEqual(block['channel_silent'], [])
 
+    def test_a_channel_quiet_for_two_days_is_paused_by_the_clock(self):
+        # 2026-12-09 (parent): the pause is the threshold, not a list somebody edits, and it lifts itself.
+        block = self.block('AlwanSports', {'ok': True, 'posts': 5, 'yielded': True, 'posts_24h': 0,
+                                           'last_post_at': '2026-11-29T04:00:00Z'})
+        self.assertEqual([r['name'] for r in block['paused']], ['AlwanSports'])
+        self.assertEqual([r['name'] for r in block['channel_silent']], [])
+        self.assertEqual(block['degraded_counts']['paused'], 1)
+        self.assertGreaterEqual(block['paused'][0]['silent_hours'], B.CHANNEL_PAUSE_HOURS)
+        self.assertEqual(B.STATE_AR['paused'], 'القناة ساكتة ٤٨ ساعة — متوقفة لحد أول بوست جديد')
+
+    def test_a_paused_channel_comes_back_on_its_own_with_a_new_post(self):
+        block = self.block('AlwanSports', {'ok': True, 'posts': 5, 'yielded': True, 'posts_24h': 2,
+                                           'last_post_at': '2026-12-09T14:30:00Z'})
+        self.assertEqual(block['paused'], [])
+        self.assertEqual(block['channel_silent'], [])
+
+    def test_sixteen_hours_is_silent_and_not_paused(self):
+        block = self.block('d_s29', {'ok': True, 'posts': 19, 'yielded': True, 'posts_24h': 11,
+                                     'last_post_at': '2026-12-08T23:18:00Z'})
+        self.assertEqual([r['name'] for r in block['channel_silent']], ['d_s29'])
+        self.assertEqual(block['paused'], [])
+
     def test_a_preview_off_channel_is_not_called_silent(self):
         block = self.block('Satellite2024', {'ok': True, 'posts': 0, 'preview_off': True, 'posts_24h': 0})
         self.assertEqual(block['channel_silent'], [])
@@ -2792,9 +2814,13 @@ class ChannelNewest(unittest.TestCase):
         self.assertEqual(max(r[0] for r in rows), '2026-12-09T08:26:45Z')
         self.assertNotEqual(rows[0][0], '2026-12-09T08:26:45Z')
 
-    def test_zttt_is_paused_not_fetched(self):
+    def test_the_pause_is_the_clock_not_a_list(self):
+        # 2026-12-09 (parent): the manual pause list is gone - a channel quiet for CHANNEL_PAUSE_HOURS is paused
+        # by the clock and comes back on its first new post. What is left of the old mechanism is the record.
         self.assertNotIn('ZTT9I', B.CHANNELS)
-        self.assertEqual([c['name'] for c in B.CHANNELS_PAUSED], ['ZTT9I'])
+        self.assertEqual([c['name'] for c in B.CHANNELS_PAUSED_RECORD], ['ZTT9I'])
+        self.assertEqual(B.CHANNEL_PAUSE_HOURS, 48)
+        self.assertFalse(hasattr(B, 'CHANNELS_PAUSED'))
 
 
 class ListAhead(unittest.TestCase):

@@ -115,7 +115,9 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
 # Owner 2026-12-09 (parent): a channel that has gone quiet is paused, not deleted. It is not fetched, the date and the
 # measurement stay here, and putting its name back in CHANNELS is the whole of bringing it back. These channels post
 # around matches like the rest, so silence is a reason to stop spending a request on them, not a verdict.
-CHANNELS_PAUSED = [
+# The pause is no longer a list a person edits: a channel quiet for CHANNEL_PAUSE_HOURS is paused by the clock
+# and comes back by itself on its first new post. The one entry that used to live here is kept as a record.
+CHANNELS_PAUSED_RECORD = [
     {'name': 'ZTT9I', 'decided': '2026-12-09',
      'reason': 'last post 2026-12-03T20:12Z, 5 days of silence at the measurement (2026-12-09 11:12Z)'},
 ]
@@ -2599,6 +2601,10 @@ MIRROR_LINK = 'news.google.com/rss/articles'
 # Measured 2026-12-09: 12 channels carried 54 of the build's items, so a channel going quiet is a hole in the
 # coverage that nothing else reports. Six hours of silence is the mark, and it is a state, not a red gate.
 CHANNEL_SILENT_HOURS = 6
+# A channel quiet for two days is not quiet any more, it is paused - and the pause is the clock, not a list
+# somebody maintains. It comes back on its own the first build that carries a new post, so nothing here has to be
+# edited when a channel wakes up or dies: the threshold is the list.
+CHANNEL_PAUSE_HOURS = 48
 
 
 def is_mirror_link(url):
@@ -3000,6 +3006,7 @@ STATE_AR = {'stale': 'الديسك ده وقف',
             'cadence_unknown': 'مفيش تاريخ كفاية نحكم بيه على إيقاع المصدر',
             'mirror_only': 'كل صفوفه مرايا جوجل — مستثنى من النشر',
             'channel_silent': 'القناة ساكتة من ٦ ساعات أو أكتر',
+            'paused': 'القناة ساكتة ٤٨ ساعة — متوقفة لحد أول بوست جديد',
             'preview_off': 'القناة قافلة المعاينة',
             'failed': 'المصدر مش راد',
             'empty': 'المصدر رد ومفيش عنده جديد',
@@ -3740,6 +3747,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     channel_empty_rows = []
     preview_off_rows = []
     channel_silent_rows = []
+    paused_rows = []
     for name, row in sorted(per.items()):
         if not row.get('ok'):
             failed_rows.append({'name': name, 'kind': 'channel', 'state': 'fetch',
@@ -3753,6 +3761,17 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         # A preview page that redirected is a closed door, not a quiet channel: it answers, it just carries no
         # post at all, and no amount of waiting changes that. It gets its own state so `empty_streak` keeps
         # meaning silence and nothing else.
+        if (row.get('ok') and not row.get('preview_off')
+                and _hours_since(row.get('last_post_at') or row.get('newest')) >= CHANNEL_PAUSE_HOURS):
+            # two days without a post: paused by the clock, not by a name in a list. Still read every build, so
+            # the first new post brings it back in the same cycle with nobody editing anything.
+            paused_rows.append({'name': name, 'kind': 'channel', 'state': 'paused',
+                                'posts_24h': row.get('posts_24h'),
+                                'last_post_at': row.get('last_post_at') or row.get('newest'),
+                                'silent_hours': round(_hours_since(row.get('last_post_at')
+                                                                  or row.get('newest')), 1),
+                                'since': _since(name, 'paused')})
+            continue
         if row.get('ok') and not row.get('preview_off') and (row.get('posts_24h') == 0
                               or _hours_since(row.get('last_post_at') or row.get('newest'))
                               >= CHANNEL_SILENT_HOURS):
@@ -4049,7 +4068,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                                 # a desk whose only rows were mirrors is excluded, not quiet: its own count so
                                 # the size of the exclusion never hides inside another number
                                 'mirror_only': len(mirror_only_rows),
-                                'channel_silent': len(channel_silent_rows)},
+                                'channel_silent': len(channel_silent_rows),
+                                'paused': len(paused_rows)},
             # Owner 2026-12-09 (parent): the numbers `stale` is judged against, so a reader can redo the
             # arithmetic instead of trusting a colour.
             'content': {'items_in_window': _in_window,
@@ -4075,6 +4095,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # a channel that answered but has posted nothing for CHANNEL_SILENT_HOURS: named with its last post,
             # because "the channel went quiet" is a coverage hole and the only row that would say so
             'channel_silent': channel_silent_rows,
+            # paused by the clock: quiet for CHANNEL_PAUSE_HOURS, back on its first new post
+            'paused': paused_rows,
             'mirror_only_note': ('%d ديسكات مصدرها مرايا بس — مستثناة' % len(mirror_only_rows))
             if mirror_only_rows else None,
             'redirected': redirect_rows,
@@ -4090,7 +4112,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                          'empty': channels_empty, 'failed': channels_failed,
                          'preview_off': [r['name'] for r in preview_off_rows],
                          'removed': CHANNELS_REMOVED,
-                         'paused': CHANNELS_PAUSED},
+                         'paused_record': CHANNELS_PAUSED_RECORD},
             # the denominator follows FEEDS, so it states how many of those can publish at all: 14 total with
             # 11 publishing and 3 off by design is a different sentence from a clean 14/14.
             # Owner 2026-12-08 (parent): `failed` and `stale` are two different faults and the counters now

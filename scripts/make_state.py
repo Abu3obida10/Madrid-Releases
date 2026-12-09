@@ -149,6 +149,19 @@ def entry(name, prev):
         stamp = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
     return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": stamp, "rows": rows, "group": "main"}
 
+def carry_lane(out, old):
+    """Keep the mirror lane's kickoff counts across a rebuild (owner 2026-12-09, 15:50).
+
+    Every lane rebuilds state.json, and the four counts are measured by live_from_lane.py alone. A rebuild that
+    dropped them would erase the measurement minutes after it was written. The object carries its own `run_at`, so a
+    copy carried by another lane's rebuild says when it was measured instead of passing for fresh.
+    """
+    lane = old.get('lane')
+    if isinstance(lane, dict):
+        out['lane'] = lane
+    return out
+
+
 def build():
     sp = os.path.join(ROOT, "state.json")
     old = json.load(open(sp)) if os.path.exists(sp) else {}
@@ -156,7 +169,9 @@ def build():
     names = sorted(os.path.basename(f) for f in glob.glob(os.path.join(ROOT, "*.json"))
                    if os.path.basename(f) != "state.json" and os.path.basename(f) not in SKIP)
     files = {n: entry(n, prev) for n in names}
-    return {"schema": 1, "version": 1, "generated_at": old.get("generated_at"), "conflicts": old.get("conflicts", []), "files": files}
+    out = {"schema": 1, "version": 1, "generated_at": old.get("generated_at"),
+           "conflicts": old.get("conflicts", []), "files": files}
+    return carry_lane(out, old)
 
 if __name__ == "__main__":
     # The satellite layer is derived from channels_frequencies.json and then checked against it on every build

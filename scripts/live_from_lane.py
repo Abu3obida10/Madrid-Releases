@@ -915,6 +915,30 @@ def reconcile_kickoffs(rows, centre_rows, at_utc=None):
     return fixed, unjoined, ambiguous, unannounced
 
 
+def write_lane_counts(root, fixed, unjoined, ambiguous, unannounced):
+    """The four kickoff counts go into state.json, not only into this run's log (owner 2026-12-09, 15:50).
+
+    The log line in finish_rows printed only when a counter was non-zero, so a clean cycle said nothing anywhere and
+    the number could not be read by anyone who did not happen to open that run's log. state.json is the file a reader
+    opens: the counts live there under one named object, written on every run, zeros included, because zeros are the
+    information that the reconciliation ran and had nothing to correct. make_state.py carries the object forward so a
+    rebuild by another lane cannot drop it, and the object carries its own `run_at`, so a copy carried by a rebuild
+    says when it was measured instead of passing for fresh.
+    """
+    path = os.path.join(root, 'state.json')
+    try:
+        doc = json.load(open(path, encoding='utf8'))
+    except Exception as e:  # noqa: BLE001 - a run without state.json still measured; the log line is its record
+        print('lane counts: state.json not readable (%s), the counts printed above are this run\'s only record' % e)
+        return
+    if not isinstance(doc, dict):
+        print('lane counts: state.json is not an object, the counts printed above are this run\'s only record')
+        return
+    doc['lane'] = {'fixed': fixed, 'unjoined': unjoined, 'ambiguous': ambiguous, 'unannounced': unannounced,
+                   'run_at': dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')}
+    open(path, 'w', encoding='utf8').write(json.dumps(doc, ensure_ascii=False, indent=1) + '\n')
+
+
 def finish_rows(live, root):
     """Identity, key shape, canon and channel ids for every row, the same steps for a normal run and a paused one."""
     no_id = 0
@@ -982,6 +1006,9 @@ def finish_rows(live, root):
         print('centre unavailable for kickoff reconciliation:', e)
         _ce = []
     fixed, unjoined, ambiguous, unannounced = reconcile_kickoffs(live.get('rows') or [], _ce)
+    # Owner 2026-12-09 (parent, 15:50): a count that only prints when it is not zero is a count nobody reads. The four
+    # go into state.json on every run, before the print guard, so a clean cycle records its zeros as well.
+    write_lane_counts(root, fixed, unjoined, ambiguous, unannounced)
     if fixed or unjoined or ambiguous or unannounced:
         print('kickoff: %d row(s) took the centre kickoff for the fixture they are | %d row(s) have no centre row | '
               '%d pair(s) the centre carries twice, left alone | %d row(s) keep their own time because the centre '

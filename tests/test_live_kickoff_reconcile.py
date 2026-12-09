@@ -5,8 +5,11 @@ centre's key carries the centre's own HH:MM. Four rows on the published wire hel
 kickoff that said another. These tests use the two shapes that actually happened: a swapped pair under the right
 keys, and a not_started row read days ago that the centre has since moved.
 """
+import json
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
@@ -151,10 +154,6 @@ class Untouched(unittest.TestCase):
         self.assertEqual(rows[0]['kickoff_utc'], '2026-12-06T12:20:00Z')
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class UnannouncedFixture(unittest.TestCase):
     """Owner 2026-12-09 (parent 15:42): the centre publishes 13 fixtures keyed `date|NA|ys:H|ys:A` - the organiser
     has not announced a kickoff - and the loop built the pair map only for rows that had a time, so none of the 13
@@ -196,3 +195,62 @@ class UnannouncedFixture(unittest.TestCase):
         self.assertEqual(rows[0]['match_key'], self.NA_KEY)
         self.assertEqual(rows[0]['kickoff_utc'], '')
         self.assertEqual(rows[0]['rekeyed_from'], '2027-01-10|17:00|ys:8633|ys:8581')
+
+
+class TheCountsAreWrittenNotPrinted(unittest.TestCase):
+    """Owner 2026-12-09 (parent, 15:50): the four counts printed only when one was non-zero, so a clean cycle left no
+    record of the measurement anywhere and a reader could not tell a run that reconciled and found nothing from a run
+    that never happened. They are written into state.json on every run, zeros included, under one named object.
+    """
+
+    def _root(self, doc):
+        root = tempfile.mkdtemp()
+        # the run reports the temp dirs it leaves behind, and a test that leaks three of them raises that count
+        self.addCleanup(shutil.rmtree, root, True)
+        with open(os.path.join(root, 'state.json'), 'w', encoding='utf8') as fh:
+            json.dump(doc, fh)
+        return root
+
+    def _written(self, root):
+        with open(os.path.join(root, 'state.json'), encoding='utf8') as fh:
+            return json.load(fh)
+
+    def test_a_clean_cycle_writes_its_zeros(self):
+        root = self._root({'schema': 1, 'version': 1, 'conflicts': [], 'files': {'a.json': {'rows': 1}}})
+        L.write_lane_counts(root, 0, 0, 0, 0)
+        doc = self._written(root)
+        self.assertEqual({k: doc['lane'][k] for k in ('fixed', 'unjoined', 'ambiguous', 'unannounced')},
+                         {'fixed': 0, 'unjoined': 0, 'ambiguous': 0, 'unannounced': 0})
+        self.assertTrue(doc['lane']['run_at'].endswith('Z'))
+        # the manifest is not this function's to drop: it writes one object into the file it found
+        self.assertEqual(doc['files'], {'a.json': {'rows': 1}})
+        self.assertEqual(doc['schema'], 1)
+
+    def test_the_counts_are_one_named_object_not_loose_root_keys(self):
+        root = self._root({'schema': 1, 'version': 1, 'conflicts': [], 'files': {}})
+        L.write_lane_counts(root, 2, 1, 0, 3)
+        doc = self._written(root)
+        self.assertEqual([doc['lane'][k] for k in ('fixed', 'unjoined', 'ambiguous', 'unannounced')], [2, 1, 0, 3])
+        for k in ('fixed', 'unjoined', 'ambiguous', 'unannounced'):
+            self.assertNotIn(k, doc)
+
+    def test_a_state_file_that_is_not_there_is_said_out_loud_and_nothing_is_written(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        L.write_lane_counts(root, 0, 0, 0, 0)
+        self.assertFalse(os.path.exists(os.path.join(root, 'state.json')))
+
+    def test_a_rebuild_by_another_lane_keeps_the_counts(self):
+        import make_state as M
+        lane = {'fixed': 0, 'unjoined': 1, 'ambiguous': 0, 'unannounced': 4, 'run_at': '2026-12-09T13:50:00Z'}
+        out = M.carry_lane({'schema': 1, 'files': {}}, {'lane': lane})
+        self.assertEqual(out['lane'], lane)
+
+    def test_a_state_file_that_never_had_counts_gains_no_empty_object(self):
+        import make_state as M
+        out = M.carry_lane({'schema': 1, 'files': {}}, {'schema': 1, 'files': {}})
+        self.assertNotIn('lane', out)
+
+
+if __name__ == '__main__':
+    unittest.main()

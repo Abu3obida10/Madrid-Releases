@@ -9,10 +9,15 @@ a later build. Owner 2026-12-08: "لو الاسم بيتحسب كل دورة م�
 زادوا" - a name that flips because two fixtures were added is the moving-window defect again. A new id gets the
 rule applied once and its decision written down the same way.
 
-The rules, in order (owner 2026-12-08):
-  1. majority    the spelling the centre prints most often, when it prints one strictly more often than another.
-  2. orthography the same name written two ways - hamza (أ/ا), ta marbuta (ة/ه), alef maqsura (ى/ي), spaces.
+The rules, in order (owner 2026-12-08, reordered by the owner 2026-12-09):
+  1. orthography the same name written two ways - hamza (أ/ا), ta marbuta (ة/ه), alef maqsura (ى/ي), spaces.
                  One deterministic rule, not a row per name. The marked form wins: أ over ا, ة over ه, ى over ي.
+                 Read BEFORE any count: when every spelling folds to the same word, the count is only saying how
+                 many desks typed it that way, and a majority of a misspelling is still a misspelling. Owner
+                 2026-12-09: "the three orthography rows are clean by luck, not by rule - the first source that
+                 writes الاهلي ten times would outvote الأهلي and nothing would stop it."
+  2. majority    the spelling the centre prints most often, when it prints one strictly more often than another.
+                 This is for the names that are not the same word: an abbreviation against a full name.
   3. longer      genuinely different names: the longer one, because a short name can be ambiguous (باريس is
                  Paris FC as easily as Paris Saint-Germain). The data carries the full name; the app shortens
                  for display.
@@ -69,13 +74,16 @@ def decide(spellings, tid=None):
     if tid and str(tid) in OWNER_PINNED:
         winner = sorted(counts, key=lambda n: (-len(n), -_marked(n), n))[0]
         return winner, 'longer', 'owner 2026-12-08: the centre prints it two ways'
+    # Owner 2026-12-09 (parent): the orthography rule reads before the count. One word spelled two ways is decided
+    # by which spelling is written correctly, not by how many desks typed it the other way - otherwise a new source
+    # that misspells a hamza often enough takes the name, and the table is clean only until that day.
+    if len({fold(n) for n in counts}) == 1:
+        winner = sorted(counts, key=lambda n: (-_marked(n), -len(n), n))[0]
+        return winner, 'orthography', 'orthography'
     ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     top, second = ranked[0], ranked[1]
     if top[1] > second[1]:
         return top[0], 'majority', '%d vs %d' % (top[1], second[1])
-    if len({fold(n) for n in counts}) == 1:
-        winner = sorted(counts, key=lambda n: (-_marked(n), -len(n), n))[0]
-        return winner, 'orthography', 'orthography'
     winner = sorted(counts, key=lambda n: (-len(n), -_marked(n), n))[0]
     return winner, 'longer', '%d vs %d characters' % (len(winner), len(min(counts, key=len)))
 

@@ -103,11 +103,13 @@ class TheRowNamesItsSource(unittest.TestCase):
         self.assertIsNone(rec.get('kickoff_source_read_at'))
 
     def test_a_pinned_correction_keeps_the_page_that_settled_it(self):
+        # 2026-12-09 (parent): a pin names its fixture by its sides and date; its old key is not an identity
         pins = {'corrections': [{'kickoff_utc': '2026-12-20T20:00:00Z',
-                                 'match_key': '2026-12-20|17:30|ys:1|ys:2',
+                                 'home_team_id': 1, 'away_team_id': 2, 'date': '2026-12-20',
+                                 'match_key_before': '2026-12-20|17:30|ys:1|ys:2',
                                  'evidence': {'source_url': 'https://club.test/nota'},
                                  'note_ar': 'النادي أعلن'}]}
-        rec = run(row(), pins=pins)
+        rec = run(row(home_team_id=1, away_team_id=2), pins=pins)
         self.assertEqual(rec['kickoff_source_kind'], K.KIND_PINNED)
         self.assertEqual(rec['kickoff_source'], 'https://club.test/nota')
         self.assertEqual(rec['kickoff_slot_state'], K.SLOT_NOT_CHECKED_DECIDED)

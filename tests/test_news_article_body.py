@@ -107,7 +107,10 @@ class ArticleBodyTest(unittest.TestCase):
 
     def test_the_four_desks_we_read_are_the_ones_with_a_publisher_link(self):
         hosts = [h for h, _ in B.ARTICLE_CONTAINERS]
-        self.assertEqual(sorted(hosts), ['aawsat.com', 'almountakhab.com', 'youm7.com'])
+        # 2026-12-09: c53 (sitemap body) added the three desks whose publisher list the build reads. The set is the
+        # three original containers plus those three, and nothing else.
+        self.assertEqual(sorted(hosts), ['aawsat.com', 'aljazeera.net', 'almountakhab.com', 'elwatannews.com',
+                                         'kooora.com', 'youm7.com'])
 
 
 class ArticleInTheBuildTest(unittest.TestCase):

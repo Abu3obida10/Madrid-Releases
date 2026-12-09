@@ -53,7 +53,7 @@ class Guard(unittest.TestCase):
 class Workflow(unittest.TestCase):
     def test_the_commit_names_the_file_and_a_refusal_keeps_the_published_one(self):
         s = open(os.path.join(ROOT, '.github', 'workflows', 'refresh-lineups.yml'), encoding='utf-8').read()
-        self.assertIn('git add lineups lineups_index.json lineups_*.json data/match_venue_ref.json '
+        self.assertIn('git add lineups lineups_index.json data/match_venue_ref.json '
                       'data/fotmob_page_h2h.json expected_lineups.json state.json', s)
         self.assertIn('guard_expected_lineups.py', s)
         self.assertIn('git checkout -q -- expected_lineups.json', s)

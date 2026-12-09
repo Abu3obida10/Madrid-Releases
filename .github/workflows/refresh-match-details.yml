@@ -144,14 +144,13 @@ jobs:
           # base, so restoring a copy built from an older base would replace the publisher's entries, its aggregate
           # fields and its checked_at values - the same clobber refresh-lineups was cured of tonight.
           KEEP="data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json"
-          SHARDS=$(ls lineups_*.json 2>/dev/null || true)
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           # --parents (2026-12-09 01:00Z): a plain `cp -r data/x.json /tmp/keep/` flattens the file, and the
           # restore below then drops it in the repo root. A root *.json the worker does not serve is exactly
           # what file_manifest_guard fails on: that retry's checkout carried 93 root json files instead of 90
           # (filgoal_match_pages.json, fotmob_match_ids.json, fixture_365_ids.json, flattened out of data/),
           # so the guard named three files this lane never publishes and the run stayed red.
-          cp -r --parents $KEEP $SHARDS /tmp/keep/
+          cp -r --parents $KEEP /tmp/keep/
           for i in 1 2 3 4 5; do
             if [ "$i" -gt 1 ]; then
               sleep $((i*3))
@@ -167,7 +166,7 @@ jobs:
             # Owner 2026-12-09 (parent): data/fotmob_id_fixes.json was written by the resolver every cycle and never
             # committed, so the attempt log the queue now reads was frozen at 2026-12-06 and every cycle re-read the
             # same fixtures. The file prunes itself to the fixtures the centre still carries, so it stays bounded.
-            git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_*.json lineups_index.json
+            git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_index.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "match_details cycle $(date -u +%H:%MZ): deep per-match dataset rebuilt"
             if git push origin HEAD:main; then

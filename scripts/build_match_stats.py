@@ -51,6 +51,13 @@ N_PER_RUN = int(os.environ.get('N_STATS', '18'))
 # was moving. Finished backlog gets its own budget: 60 reads a run, 78 in total, about six minutes at the 4s gap
 # inside the lane's 20-minute timeout, so the queue clears in one run instead of three.
 FINISHED_BACKLOG_PER_RUN = int(os.environ.get('N_STATS_FINISHED', '60'))
+# Owner 2026-12-09 (parent 04:50): a page this lane already read and got nothing from - no stats block, or a
+# fetch that failed - answers the same way on the next run, and the queue is oldest-kickoff-first, so those
+# rows held the head of the 60-read budget and the fixtures that had just finished waited behind them (44
+# candidates for 60 reads today, 79 when the 35 still to play finish). A row is retried when its own
+# retry_after_utc passes, at rank 3 on a budget of its own.
+NO_STATS_RETRY_HOURS = int(os.environ.get('N_STATS_NO_STATS_RETRY_HOURS', '6'))
+NO_STATS_RETRIES_PER_RUN = int(os.environ.get('N_STATS_NO_STATS_RETRIES', '6'))
 WINDOW_PAST_DAYS = 3
 # Owner 2026-12-08 (parent): this cache existed and never worked. STATS_CACHE pointed at the runner's temp
 # directory, which is thrown away with the runner, so every run started cold and paid for all 18 pages. The
@@ -1005,6 +1012,12 @@ def main():
         # they were read and which sources were read for them, so the served file showed 380 rows of stats with no
         # provenance at all - the content never shrank, the statement of where it came from did. A carried row
         # carries its provenance with it; a row read in this run overwrites both below.
+        # Owner 2026-12-09 (parent 04:50): the record of why a row has no numbers, and of where it moved
+        # from, has to survive the build that follows, or the file states a condition and then loses the
+        # sentence that explains it. Carried as they are; a read in this run overwrites them below.
+        for _carried in ('stats_absent', 'state_was', 'state_since_utc', 'reason', 'retry_after_utc'):
+            if old.get(_carried) and _carried not in entry:
+                entry[_carried] = old[_carried]
         if old.get('read_at_utc'):
             entry['read_at_utc'] = old['read_at_utc']
         if old.get('sources_read'):
@@ -1062,6 +1075,13 @@ def main():
             entry['state'] = 'not_started'
             continue
         needs = not old.get('stats')
+        if needs and (old.get('state') or '') in ('no_stats_on_page', 'fotmob_unreadable'):
+            # a page already measured empty, or a fetch already failed, is not queued again before its own
+            # retry_after_utc: see NO_STATS_RETRY_HOURS. Without this the dead rows sit at the head of the
+            # queue every run and the fixtures that just finished starve behind them.
+            _retry = str(old.get('retry_after_utc') or '')
+            if _retry and NOW < _retry:
+                needs = False
         # Owner 2026-12-08: a match read while it was still being played keeps the numbers from that
         # minute forever, because "a finished match is read once and kept" assumes the one read
         # happened after the whistle. Sevilla 6-1 Malaga served minute-39 numbers for three hours
@@ -1090,7 +1110,10 @@ def main():
                 except Exception:
                     needs = True
         if needs:
-            rank = 0 if correction else (1 if status in ('finished', 'ft') else 2)
+            # Owner 2026-12-09 (parent 04:50): a retry does not take a first-time read's slot. It queues at
+            # rank 3, behind corrections, first-time finished reads and live refreshes, on its own budget.
+            _retry_row = (old.get('state') or '') in ('no_stats_on_page', 'fotmob_unreadable')
+            rank = 0 if correction else (3 if _retry_row else (1 if status in ('finished', 'ft') else 2))
             wanted.append((rank, ko, entry, mid, status))
 
     # corrections (numbers published from a match still in play) first, newest kickoff first: the match
@@ -1101,11 +1124,15 @@ def main():
     fetched = 0
     fetched_live = 0
     fetched_finished = 0
+    fetched_retry = 0
     for _p, _ko, entry, mid, status in wanted:
         # two budgets, counted apart: live rows and corrections keep the 18 they always had, the finished backlog
         # gets its own 60. One shared counter is what let a finished row wait behind every live refresh.
         if _p == 1:
             if fetched_finished >= FINISHED_BACKLOG_PER_RUN:
+                continue
+        elif _p == 3:
+            if fetched_retry >= NO_STATS_RETRIES_PER_RUN:
                 continue
         elif fetched_live >= N_PER_RUN:
             continue
@@ -1114,6 +1141,8 @@ def main():
         fetched += 1
         if _p == 1:
             fetched_finished += 1
+        elif _p == 3:
+            fetched_retry += 1
         else:
             fetched_live += 1
         fm_url = 'https://www.fotmob.com/match/%s' % mid
@@ -1142,7 +1171,11 @@ def main():
         rows = build_rows(fot['values'], ys, fm_url, ys_url, NOW)
         if rows:
             entry['stats'] = rows
-            entry.pop('stats_absent', None)
+            # Owner 2026-12-09 (parent 04:50): the record of a condition that has ended is a lie once the
+            # condition is gone. A row that comes back with numbers drops the whole record, not just the
+            # state string: stats_absent, retry_after_utc, state_was and state_since_utc all go.
+            for _stale in ('stats_absent', 'retry_after_utc', 'state_was', 'state_since_utc'):
+                entry.pop(_stale, None)
             entry['state'] = phase_state(status, entry.get('kickoff_utc'), NOW_DT, bool(fot['values']))
             # the time the page was really read: this run's clock when it was fetched, the cache file's
             # own time when it was reused
@@ -1162,12 +1195,16 @@ def main():
                 'page_url': fm_url,
                 'read_at_utc': fm_read_at,
             }
+            entry['retry_after_utc'] = (NOW_DT + datetime.timedelta(hours=NO_STATS_RETRY_HOURS)
+                                        ).strftime('%Y-%m-%dT%H:%M:%SZ')
             move_state(entry, old, 'no_stats_on_page')
             print('STATS %s | %s | no rows (fotmob %s, ys %s) | %s'
                   % (entry['match_key'], entry['state'], how, ys_how, entry['stats_absent']['reason']))
         else:
             entry['state'] = 'fotmob_unreadable'
             entry['reason'] = (how if body is None else 'no stats from either source')
+            entry['retry_after_utc'] = (NOW_DT + datetime.timedelta(hours=NO_STATS_RETRY_HOURS)
+                                        ).strftime('%Y-%m-%dT%H:%M:%SZ')
             print('STATS %s | %s | no rows (fotmob %s, ys %s) | %s'
                   % (entry['match_key'], entry['state'], how, ys_how, entry['reason']))
 
@@ -1190,7 +1227,8 @@ def main():
                   'FotMob id; fotmob_unreadable = the page could not be read at all (fetch failed); '
                   'no_stats_on_page = the page was fetched and carried no stats - stats_absent names what was '
                   'looked for and not found, with the page and the read time; not_started = not played yet; '
-                  'not_read = never read by any run. A row that changed state carries state_was and '
+                  'not_read = never read by any run. A row that was read and got nothing (either state) carries '
+                  'retry_after_utc and is not read again before it. A row that changed state carries state_was and '
                   'state_since_utc. '
                   'A row is rewritten only when it needs a read: a finished match is read once and kept. '
                   'backfill_reason = the row was read outside the normal window on purpose, and the reason '

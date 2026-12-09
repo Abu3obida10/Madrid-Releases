@@ -3012,6 +3012,58 @@ def validate_file(name, path, spec, ctx):
     return res
 
 
+def check_lineup_index(directory, now):
+    """The lineup file the app reads: every row names a fixture the centre carries and a sheet that is there.
+
+    Owner 2026-12-09 (parent 09:53): the dated shards lineups_YYYYMMDD.json went with their writer, and this is the
+    file the app actually reads - its Kotlin names lineups_index.json twice and the dated shards not at all. The
+    gate had been measuring the dead copy and not the live one, which is worse than no coverage because it reads as
+    coverage. Measured 2026-12-09T07:52Z on 6d2c424b3: 589 rows, 0 keys the centre no longer carries, 0 rows
+    pointing at a file that is not in the tree, and counts.matches equal to the rows.
+
+    Returns None when the tree has no lineups_index.json (a gate run on a partial checkout).
+    """
+    path = os.path.join(directory, "lineups_index.json")
+    if not os.path.exists(path):
+        return None
+    res = {"status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
+           "fields": {}, "metrics": {}, "errors": [], "warnings": []}
+    try:
+        doc = json.load(open(path))
+    except Exception as exc:               # noqa: BLE001 - the file is not in the schema, so this is its parse check
+        add_error(res, "parse", 1, "lineups_index.json does not parse: %s" % str(exc)[:120], [])
+        res["status"] = "fail"
+        return res
+    rows = doc.get("matches") if isinstance(doc, dict) else None
+    if not isinstance(rows, dict):
+        add_error(res, "matches_not_a_map", 1, "the file carries no `matches` object keyed by match_key", [])
+        res["status"] = "fail"
+        return res
+    res["records"] = len(rows)
+    res["complete"] = sum(1 for v in rows.values() if isinstance(v, dict) and v.get("file"))
+    centre_keys = None
+    try:
+        centre = json.load(open(os.path.join(directory, "match_center.json")))
+        centre_keys = {m.get("match_key") for m in centre.get("matches") or [] if m.get("match_key")}
+    except Exception:                      # noqa: BLE001 - match_center has its own checks
+        pass
+    dead = sorted(k for k in rows if centre_keys is not None and k not in centre_keys)
+    missing = sorted(k for k, v in rows.items()
+                     if isinstance(v, dict) and v.get("file")
+                     and not os.path.exists(os.path.join(directory, v["file"])))
+    counts = doc.get("counts") or {}
+    bad_counts = counts.get("matches") != len(rows)
+    add_error(res, "index_dead_key", len(dead), "an index row names a fixture match_center no longer carries", dead)
+    add_error(res, "index_file_missing", len(missing),
+              "an index row points at a lineup file that is not in the tree", missing)
+    if bad_counts:
+        add_error(res, "index_counts", 1, "counts.matches is %r and the file carries %d row(s)"
+                  % (counts.get("matches"), len(rows)), [])
+    if res["errors"]:
+        res["status"] = "fail"
+    return res
+
+
 # ---------------------------------------------------------------- allowances + regression
 
 def apply_allowances(res, allowed):
@@ -4604,6 +4656,13 @@ def main(argv=None):
             r["file"] = name
             reports.append(r)
         results[name] = res
+
+    # lineups_index.json is the lineup file the app reads. Until 2026-12-09 the gate measured only the dated shards
+    # copied out of it, so the live file had no reader in the gate while its dead copy had one.
+    li = check_lineup_index(a.dir, ctx["now"])
+    if li is not None:
+        apply_allowances(li, (limits.get("allow") or {}).get("lineups_index") or {})
+        results["lineups_index"] = li
 
     ch_entries = check_channel_entries(a.dir, ctx)
     ch_marker = check_version_marker(a.dir, ctx)

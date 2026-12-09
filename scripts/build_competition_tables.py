@@ -2109,6 +2109,34 @@ def apply_empty_state_ar(doc):
     return changed
 
 
+def clear_publish_claims(doc):
+    """A record that is not published must not carry the fields that say it is.
+
+    Owner 2026-12-09 (parent): two alias records (الدوري المغربي, الرابطة المحترفة الجزائرية الأولى) kept
+    `published_from: source_response` and `published_rows: 16` copied from the entry that carries their rows, while
+    `published` was false and `row_count` was 0. A reader that looks at `published` is right, but a reader that looks
+    at `published_from` or `published_rows` alone draws Morocco and Algeria twice. The flag and the fields that restate
+    it have to agree on every record, so they are cleared here whenever the flag is not true.
+    """
+    changed = 0
+    for name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        pt = rec.get('published_table')
+        if not isinstance(pt, dict) or pt.get('published') is True:
+            continue
+        touched = False
+        if pt.get('published_from') is not None:
+            pt['published_from'] = None
+            touched = True
+        if pt.get('published_rows') not in (None, 0):
+            pt['published_rows'] = 0
+            touched = True
+        if touched:
+            changed += 1
+    return changed
+
+
 def stamp_row_reads(doc):
     """Every published row carries the time its source was read.
 
@@ -2154,6 +2182,10 @@ def write(path, doc, guard=True):
         if renamed:
             print('%s: %d key(s) renamed, and the entry that carries their rows says so'
                   % (os.path.basename(path), renamed))
+    _cleared = clear_publish_claims(doc)
+    if _cleared:
+        print('%s: %d unpublished record(s) no longer claim a published row count'
+              % (os.path.basename(path), _cleared))
     _stamped = stamp_row_reads(doc)
     if _stamped:
         print('%s: %d row(s) carry the time their source was read'

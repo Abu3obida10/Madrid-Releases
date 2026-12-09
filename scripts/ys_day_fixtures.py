@@ -179,6 +179,26 @@ def listing_zone(html):
     return name
 
 
+# Owner 2026-12-09 (parent 12:37): the listing's clocks are pinned to this zone. The page names a zone per session -
+# Asia/Riyadh to a plain fetch, Cairo to a browser session in Cairo, Pacific on 2026-12-07 and America/New_York on the
+# 10:18Z run - and a zone that moves between runs makes every time in the layer wrong by three to seven hours with
+# nothing in the data to say so. The pin is declared, and a page that names a different zone is refused outright
+# rather than read: an explicit refusal is cheaper than fifteen rows with one wrong time among them.
+LISTING_ZONE = 'Africa/Cairo'
+
+
+def pinned_listing_zone(post_html, session_page):
+    """The zone the layer is written in, and what the page said: (zone, found).
+
+    The zone is `LISTING_ZONE` unless the page names another one, and then it is None and the caller refuses the
+    layer with the name the page gave. A page that names nothing is read as the pin, and says so in the data.
+    """
+    found = listing_zone(post_html) or listing_zone(session_page)
+    if found and found != LISTING_ZONE:
+        return None, found
+    return LISTING_ZONE, found or ''
+
+
 def session_zone(post_html, session_page):
     """The zone a day listing's clocks are written in.
 
@@ -482,6 +502,7 @@ def main(argv=None):
         except Exception as e:  # noqa: BLE001 - no session cookie, the POST below will refuse and say so
             print('the fixtures page did not answer: %s' % e); return 2
         today = dt.date.today()
+        zone_said = ''
         for n in range(args.days):
             day = today + dt.timedelta(days=n)
             try:
@@ -495,12 +516,22 @@ def main(argv=None):
                     far_stopped = '%s: %s' % (day, e)
                     break
                 print('day %s did not answer: %s' % (day, e)); return 2
-            fetched.append((day, html, DATE_URL + '?' + locale_date(day), session_zone(html, session_page)))
+            zone_used, zone_found = pinned_listing_zone(html, session_page)
+            if zone_used is None:
+                print('REFUSED, nothing written:')
+                print('  ! the listing names %s as the zone its clocks are written in, and the layer is pinned to %s'
+                      % (zone_found, LISTING_ZONE))
+                print('  ! a zone that changes between runs puts every time in the layer three to seven hours out, '
+                      'so the layer is refused rather than read')
+                return 1
+            if zone_found:
+                zone_said = zone_found
+            fetched.append((day, html, DATE_URL + '?' + locale_date(day), zone_used))
             if n < args.days - 1 and args.pace > 0:
                 time.sleep(args.pace)
             sources[str(day)] = {'url': DATE_URL, 'get_date': locale_date(day),
                                  'sha256': hashlib.sha256(html.encode('utf-8')).hexdigest(),
-                                 'fetched_at': now_utc()}
+                                 'fetched_at': now_utc(), 'listing_zone': zone_used}
 
     rows, skipped, problems, needs = build(fetched, feed, teams, comps, aliases, exclusions,
                                           side_corrections=(json.load(open(SIDE_CORRECTIONS, encoding='utf-8'))
@@ -519,6 +550,10 @@ def main(argv=None):
         # Owner 2026-12-08 (docs/reader-freshness.md): the file carries when its source was actually read, so a
         # reader that stopped reading is visible in the data instead of only in a log nobody opens.
         'source_read_at': now_utc(), 'source_read_ok': True, 'far_stopped': far_stopped,
+        # Owner 2026-12-09 (parent 12:37): the zone the times in this file were computed in, and what the page said
+        # it prints in. Equal means the page agreed with the pin; an empty 'listing_zone_page_said' means the page
+        # named no zone and the pin alone decided.
+        'listing_zone': LISTING_ZONE, 'listing_zone_page_said': zone_said,
         'sources': sources,
         'counts': {'rows': len(rows), 'skipped': len(skipped),
                    'skipped_by_reason': {k: sum(1 for s in skipped if s['reason'].startswith(k))

@@ -37,5 +37,23 @@ class SessionZone(unittest.TestCase):
         self.assertIsNone(Y.session_zone(FRAGMENT, SESSION_PAGE.replace('America/Los_Angeles', 'Mars/Base')))
 
 
+class PinnedZone(unittest.TestCase):
+    """Owner 2026-12-09 (parent 12:37): the layer is written in one zone, and a page that names another is refused."""
+
+    def test_a_page_that_names_another_zone_is_refused_with_the_name_it_gave(self):
+        self.assertEqual(Y.pinned_listing_zone(FRAGMENT, SESSION_PAGE), (None, 'America/Los_Angeles'))
+
+    def test_a_page_that_names_the_pinned_zone_is_read(self):
+        page = SESSION_PAGE.replace('America/Los_Angeles', 'Africa/Cairo')
+        self.assertEqual(Y.pinned_listing_zone(FRAGMENT, page), ('Africa/Cairo', 'Africa/Cairo'))
+
+    def test_a_page_that_names_no_zone_is_read_as_the_pin_and_says_the_page_said_nothing(self):
+        self.assertEqual(Y.pinned_listing_zone(FRAGMENT, '<html></html>'), ('Africa/Cairo', ''))
+
+    def test_a_zone_the_fragment_prints_is_held_to_the_pin_too(self):
+        frag = SESSION_PAGE.replace('America/Los_Angeles', 'Asia/Riyadh') + FRAGMENT
+        self.assertEqual(Y.pinned_listing_zone(frag, SESSION_PAGE), (None, 'Asia/Riyadh'))
+
+
 if __name__ == '__main__':
     unittest.main()

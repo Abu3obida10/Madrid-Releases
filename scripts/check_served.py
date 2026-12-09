@@ -57,7 +57,9 @@ FEEDS = [
     ('cycle_stamp.json', 200),
     ('channels_frequencies.json', 10000),
     ('crests_by_id.json', 20000),
-    ('ys_lineups.json', 10000),
+    # 2026-12-09: `ys_lineups.json` was deleted from the repo by 64ec09c98 ("remove a file nothing reads"),
+    # so the worker answers unknown_file for it and this check failed every run on a file that no longer exists.
+    # The entry comes back the day the file does; until then requiring it is a stale assertion, not a check.
 ]
 
 # A path nobody publishes. It must 404. If it answers 200, something is answering for the worker.

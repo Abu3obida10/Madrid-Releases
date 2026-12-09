@@ -38,9 +38,14 @@ class TheGoalKeepsItsState(unittest.TestCase):
         out = BMC.tick_scorers(tick)
         assert out['home'][0]['state'] == 'live_ticks_365'
 
-    def test_a_disallowed_goal_is_still_not_published(self):
+    def test_a_disallowed_goal_is_published_with_its_type(self):
+        # the rule is inverted: a cancelled goal used to be dropped here, so the card could not draw one at all.
+        # It stays now, typed, and every count that means "goals" skips it (see counts_as_a_goal).
         row = {'scorers': [{'side': 'home', 'player_name_ar': 'x', 'minute': 5, 'type': 'disallowed'}]}
-        assert BMC.scorer_file_scorers(row) is None
+        out = BMC.scorer_file_scorers(row)
+        assert out is not None
+        assert [e['type'] for e in out['home']] == ['disallowed']
+        assert BMC.named_goal_count(out) == 0
 
 
 class TheRowKeepsItsScorersState(unittest.TestCase):

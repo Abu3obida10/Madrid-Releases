@@ -91,7 +91,7 @@ RAW_TICKS_URL = RAW_BASE + 'live_ticks.json'
 TIMEOUT = 30
 
 # match_scorers types -> the vocabulary match_center already uses
-SCORER_TYPE = {'normal': 'goal', 'penalty': 'penalty_goal', 'own': 'own_goal'}
+SCORER_TYPE = {'normal': 'goal', 'penalty': 'penalty_goal', 'own': 'own_goal', 'disallowed': 'disallowed'}
 PROOF_FIELDS = ('source', 'side_basis', 'ticks_agree', 'verified_url', 'verified_at')
 
 
@@ -968,7 +968,7 @@ def scorer_file_scorers(sc_row):
         if e.get('type') is None:
             t = 'goal'
         if t is None:
-            continue  # disallowed: not a goal
+            continue  # a type this vocabulary does not name: not published rather than published as a goal
         side = 'away' if e.get('side') == 'away' else 'home'
         entry = {'player': e.get('player_name_ar'), 'minute': e.get('minute'),
                  'type': t, 'photo': e.get('photo')}
@@ -1037,17 +1037,32 @@ def cap_scorers_to_score(sc, score, label=''):
     for side in ('home', 'away'):
         rows = list((sc or {}).get(side) or [])
         n = (score or {}).get(side)
-        if isinstance(n, int) and len(rows) > n:
-            print('scorers %s %s: %d rows for %d goals, extras dropped' % (label or '?', side, len(rows), n))
-            rows = rows[:n]
-        elif isinstance(n, int) and len(rows) < n:
-            print('scorers %s %s: %d rows for %d goals (missing name)' % (label or '?', side, len(rows), n))
-        sc[side] = rows
+        goals = [e for e in rows if counts_as_a_goal(e)]
+        # a disallowed goal is published beside the goals and is never what the cap is about: it is not one of the
+        # n, so it is not counted and it is not one of the rows that gets dropped.
+        rest = [e for e in rows if not counts_as_a_goal(e)]
+        if isinstance(n, int) and len(goals) > n:
+            print('scorers %s %s: %d rows for %d goals, extras dropped' % (label or '?', side, len(goals), n))
+            goals = goals[:n]
+        elif isinstance(n, int) and len(goals) < n:
+            print('scorers %s %s: %d rows for %d goals (missing name)' % (label or '?', side, len(goals), n))
+        sc[side] = sorted(goals + rest, key=lambda e: (e.get('minute') is None, e.get('minute') or 0))
     return sc
 
 
+def counts_as_a_goal(entry):
+    """Whether a scorer row is a goal. A disallowed goal is an event, not a goal, so no count may include it.
+
+    Every number in this file that means "goals" goes through here: a cancelled goal added to a count inflates it,
+    and a count that decides how many rows to keep would then drop a real goal to make room for one that never
+    counted.
+    """
+    return str((entry or {}).get('type') or 'goal') != 'disallowed'
+
+
 def named_goal_count(sc):
-    return sum(1 for side in ('home', 'away') for e in (sc.get(side) or []) if e.get('player'))
+    return sum(1 for side in ('home', 'away') for e in (sc.get(side) or [])
+               if e.get('player') and counts_as_a_goal(e))
 
 
 def scorer_row_names(sc_row):
@@ -1058,7 +1073,8 @@ def scorer_row_names(sc_row):
     whichever row came first in the file, which published 4 named goals on Shrewsbury 3-2 Burton while the
     other row for the same fixture named 5. Counting the names is how the two rows are told apart.
     """
-    return sum(1 for e in ((sc_row or {}).get('scorers') or []) if e.get('player_name_ar'))
+    return sum(1 for e in ((sc_row or {}).get('scorers') or [])
+               if e.get('player_name_ar') and str(e.get('type') or '') != 'disallowed')
 
 
 # The scorer lane's own three words for why it has no list, said as a sentence a person can read. Owner

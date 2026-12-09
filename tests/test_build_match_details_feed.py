@@ -1626,3 +1626,32 @@ class AGoallessDrawHasNoGoalList(unittest.TestCase):
         removal = src.index("_absent_eff[_f] = 'removed_unwitnessed'", token)
         self.assertLess(guard, token, 'the score is checked before the reason is written')
         self.assertLess(token, removal, 'the removal marker stays the fallback')
+
+
+class ADroppedCompetitionNameDoesNotComeBack(unittest.TestCase):
+    """Owner 2026-12-09 (parent): match_h2h.json removes a competition name when the clubs prove another
+    competition, and the carry from the previous file must not put the rejected name back. A meeting printed
+    without its competition is worse than a shorter list - the rule page_h2h_block already states."""
+
+    def test_a_meeting_whose_name_was_dropped_is_not_printed(self):
+        h = {'state': 'ok', 'finished_matches': 2, 'matches': [
+            {'utc': 'u1', 'home_ar': 'أ', 'away_ar': 'ب', 'score_home': 1, 'score_away': 0,
+             'league_ar': 'الدوري الإيطالي'},
+            {'utc': 'u2', 'home_ar': 'ج', 'away_ar': 'د', 'score_home': 2, 'score_away': 2, 'league_ar': None,
+             'league_ar_dropped': {'was': 'الدوري الإيطالي', 'competition': 'الدوري البرازيلي'}}]}
+        out = b.h2h_block(h)
+        self.assertEqual([m['utc'] for m in out['matches']], ['u1'])
+
+    def test_a_dropped_name_is_not_carried_back_from_the_previous_file(self):
+        prev = {'h2h': {'matches': [{'utc': 'u2', 'home_ar': 'ج', 'away_ar': 'د',
+                                     'competition_ar': 'الدوري الإيطالي'}]}}
+        doc = {'h2h': {'matches': [{'utc': 'u2', 'home_ar': 'ج', 'away_ar': 'د'}]}}
+        self.assertEqual(b.carry_h2h_labels(doc, prev, dropped={('u2', 'ج', 'د')}), 0)
+        self.assertNotIn('competition_ar', doc['h2h']['matches'][0])
+
+    def test_a_meeting_that_was_not_dropped_still_carries_its_label(self):
+        prev = {'h2h': {'matches': [{'utc': 'u1', 'home_ar': 'أ', 'away_ar': 'ب',
+                                     'competition_ar': 'دوري أبطال آسيا'}]}}
+        doc = {'h2h': {'matches': [{'utc': 'u1', 'home_ar': 'أ', 'away_ar': 'ب'}]}}
+        self.assertEqual(b.carry_h2h_labels(doc, prev, dropped={('u2', 'ج', 'د')}), 1)
+        self.assertEqual(doc['h2h']['matches'][0]['competition_ar'], 'دوري أبطال آسيا')

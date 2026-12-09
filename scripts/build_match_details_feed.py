@@ -719,7 +719,7 @@ def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
     return row
 
 
-def carry_h2h_labels(doc, prev_doc):
+def carry_h2h_labels(doc, prev_doc, dropped=()):
     """A head-to-head meeting keeps the Arabic competition label the last build published for it.
 
     Owner 2026-12-08 (parent): 28 rows were frozen because a meeting's league had no Arabic name in
@@ -729,6 +729,10 @@ def carry_h2h_labels(doc, prev_doc):
     """
     new_rows = (doc.get('h2h') or {}).get('matches') or []
     old_rows = ((prev_doc or {}).get('h2h') or {}).get('matches') or []
+    # Owner 2026-12-09 (parent): a name this build removed by evidence is not carried back. Carrying is for a
+    # label this cycle could not restate; it is not a way for a rejected name to come back in through the
+    # previous file, which is the same value outliving the fact it described.
+    no_carry = set(dropped or ())
     if not new_rows or not old_rows:
         return 0
     known = {}
@@ -738,7 +742,10 @@ def carry_h2h_labels(doc, prev_doc):
     carried = 0
     for r in new_rows:
         if not r.get('competition_ar'):
-            label = known.get((r.get('utc'), r.get('home_ar'), r.get('away_ar')))
+            key = (r.get('utc'), r.get('home_ar'), r.get('away_ar'))
+            if key in no_carry:
+                continue
+            label = known.get(key)
             if label:
                 r['competition_ar'] = competition_label(label)
                 r['competition_ar_carried'] = True
@@ -1586,9 +1593,13 @@ def h2h_block(h):
                 'source_url': h.get('source_url'), 'read_at_utc': h.get('read_at_utc')}
     if h.get('state') != 'ok' or not h.get('matches'):
         return None
+    # Owner 2026-12-09 (parent): a meeting whose competition name was removed by evidence is not printed. The
+    # row carries `league_ar_dropped` when the clubs proved a competition its Latin label does not name, and a
+    # meeting printed without its competition is worse than a shorter list - the same rule page_h2h_block states.
+    kept = [m for m in h['matches'] if not (m.get('league_ar_dropped') and not m.get('league_ar'))]
     rows = [{'utc': m.get('utc'), 'home_ar': m.get('home_ar'), 'away_ar': m.get('away_ar'),
              'score_home': m.get('score_home'), 'score_away': m.get('score_away'),
-             'competition_ar': competition_label(m.get('league_ar'))} for m in h['matches'][:10]]
+             'competition_ar': competition_label(m.get('league_ar'))} for m in kept[:10]]
     out = {'matches': rows, 'finished_matches': h.get('finished_matches'), 'source': S_H2H}
     if h.get('summary_published') and h.get('summary'):
         out['summary'] = h['summary']
@@ -2717,6 +2728,10 @@ def main():
     venue_ref = (load('data/match_venue_ref.json') or {}).get('matches') or {}
     fg_pages = (load('data/filgoal_match_pages.json') or {}).get('matches') or {}
     h2h = {v['match_key']: v for v in (load('match_h2h.json') or {}).get('fixtures') or [] if v.get('match_key')}
+    # the meetings whose competition name match_h2h.json removed by evidence: the carry must not restore it
+    h2h_names_dropped = {(m.get('utc'), m.get('home_ar'), m.get('away_ar'))
+                         for v in h2h.values() for m in (v.get('matches') or [])
+                         if m.get('league_ar_dropped') and not m.get('league_ar')}
     # the page's own head-to-head block, published by the lineup lane for every fixture it read (2026-12-07)
     page_h2h_doc = load('data/fotmob_page_h2h.json')
     page_h2h = (page_h2h_doc or {}).get('matches') or {}
@@ -3384,7 +3399,7 @@ def main():
                         'competition_ar': competition_label(rec.get('competition_ar')),
                         'competition_full_ar': competition_label(rec.get('competition_full_ar')),
                         'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar')}
-        _carried_labels = carry_h2h_labels(doc, published_doc(mk))
+        _carried_labels = carry_h2h_labels(doc, published_doc(mk), dropped=h2h_names_dropped)
         stopped, allowed = note_dropped(doc, prev_row, allow=allow)
         # Owner 2026-12-07 (parent): the same rule at any depth, from the file this build replaces.
         stopped = sorted(set(stopped) | set(note_nested(doc, published_doc(mk), allow=allow, reads=reads)))

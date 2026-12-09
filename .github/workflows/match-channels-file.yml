@@ -1,0 +1,50 @@
+name: match-channels-file
+# The served match_channels.json gets its own lane: read the sources, write the file, push it.
+#
+# Measured on refresh-channels-30 run 48343589567 (2026-12-09 16:00:55Z): the job spent 34.0 of its 45 minutes in
+# its Channels step - 20.8 in forward_walk.py, the rest in the page fetch - and match_channels.json stood at
+# 15:53:37Z while the cadence is 30 minutes. That lane keeps the walk and the 12-page budget; this one skips the
+# walk and reads 3 pages, which is what fits inside a five-minute publish.
+on:
+  workflow_dispatch:
+  schedule:
+    # offset from the 30-minute lane so the two writers do not meet in the same concurrency group
+    - cron: '5,35 * * * *'
+concurrency:
+  group: match-channels-file
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  channels-file:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures
+      - name: Build match_channels.json
+        run: |
+          MC_YS_PAGES=2 MC_YS_GAP=20 python3 scripts/refresh_channels.py
+          python3 scripts/merge_channel_fill.py --write
+          python3 scripts/build_broadcasts.py --write
+          python3 scripts/channel_merge.py --write
+          python3 scripts/channels_side_order.py --write
+      - name: Say when the file was last looked at
+        run: python3 scripts/stamp_feed_freshness.py
+      - name: State, commit, push
+        run: |
+          python3 scripts/make_state.py
+          python3 scripts/make_state.py --check || true
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -qm "channels: the served file, built in its own lane"
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((i*5))
+            git fetch -q origin main && git rebase -q origin/main || exit 1
+          done
+          echo "::error::match-channels-file could not push after 3 attempts"
+          exit 1

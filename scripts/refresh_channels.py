@@ -737,7 +737,12 @@ def main(argv):
     # because a row with an unresolved identity has no channel to find.
     try:
         import ys_channel_layer
-        ys_channel_layer.maybe_fetch_in_cycle(12, 30)
+        # The page budget is the lane's clock: one GET per page, 62 s apart, so 12 pages is ~12 minutes of the
+        # run. A lane that has to publish inside a few minutes reads fewer pages rather than skipping the fetch,
+        # and the number is an environment knob so the long lane keeps its 12 and the short one asks for its own.
+        _pages = int(os.environ.get('MC_YS_PAGES') or 12)
+        _gap = int(os.environ.get('MC_YS_GAP') or 30)
+        ys_channel_layer.maybe_fetch_in_cycle(_pages, _gap)
     except Exception as e:  # a fetch problem must not stop the publish that was already written
         print('ys fetch round failed: %s' % e)
     try:

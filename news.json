@@ -1,10 +1,10 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-09T04:58:51Z",
- "refreshed_at": "2026-12-09T04:58:51Z",
- "built_from_sha": "e7be2e8bc40cd36a58893b1cf04ad3dd6e0825d8",
- "newest_item_at": "2026-12-09T04:38:36Z",
+ "updated_at": "2026-12-09T05:01:15Z",
+ "refreshed_at": "2026-12-09T05:01:15Z",
+ "built_from_sha": "e0242148776b05102234027a235712b2a898578b",
+ "newest_item_at": "2026-12-09T05:00:00Z",
  "max_age_minutes": 360,
  "desks_removed": [
   {
@@ -16,32 +16,23 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-09T04:58:51Z",
+  "checked_at": "2026-12-09T05:01:15Z",
   "ok": false,
   "degraded": true,
-  "failed": [],
-  "not_read": [
-   {
-    "name": "shorouknews",
-    "kind": "feed",
-    "state": "empty",
-    "newest_on_wire": "2026-12-09T04:49:27Z",
-    "newest_on_screen": null,
-    "items_kept": 0,
-    "items_display": 0,
-    "error": "answered with 30 rows and kept none in 24h: no row inside the window",
-    "since": "2026-12-09T04:37:37Z"
-   },
+  "failed": [
    {
     "name": "alarabiya_sport",
     "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-08T21:58:00Z",
-    "newest_on_screen": null,
-    "items_kept": 22,
-    "items_display": 0,
-    "error": "answered with 30 rows, kept 22 in 24h, all older than the 360-minute display window",
-    "since": "2026-12-09T04:02:55Z"
+    "state": "throttled",
+    "error": "failed twice: throttled: HTTP Error 429: Too Many Requests"
+   }
+  ],
+  "not_read": [
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "throttled",
+    "error": "failed twice: throttled: HTTP Error 429: Too Many Requests"
    },
    {
     "name": "alaraby_sport",
@@ -74,17 +65,6 @@
    }
   ],
   "stale": [
-   {
-    "name": "alarabiya_sport",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-08T21:58:00Z",
-    "newest_on_screen": null,
-    "items_kept": 22,
-    "items_display": 0,
-    "error": "answered with 30 rows, kept 22 in 24h, all older than the 360-minute display window",
-    "since": "2026-12-09T04:02:55Z"
-   },
    {
     "name": "almountakhab",
     "kind": "feed",
@@ -126,42 +106,20 @@
   },
   "feeds": {
    "declared": 13,
-   "read": 9,
-   "known": 4,
-   "not_read": 4,
-   "unexplained": 0,
+   "read": 10,
+   "known": 2,
+   "not_read": 3,
+   "unexplained": 1,
    "total": 16,
    "publishing": 12,
    "off_by_design": 3,
-   "failed": 0,
+   "failed": 1,
    "refused_known": 1,
-   "stale": 2,
-   "empty": 1,
+   "stale": 1,
+   "empty": 0,
    "redirected": 0
   },
   "known": [
-   {
-    "name": "shorouknews",
-    "kind": "feed",
-    "state": "empty",
-    "newest_on_wire": "2026-12-09T04:49:27Z",
-    "newest_on_screen": null,
-    "items_kept": 0,
-    "items_display": 0,
-    "error": "answered with 30 rows and kept none in 24h: no row inside the window",
-    "since": "2026-12-09T04:37:37Z"
-   },
-   {
-    "name": "alarabiya_sport",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-08T21:58:00Z",
-    "newest_on_screen": null,
-    "items_kept": 22,
-    "items_display": 0,
-    "error": "answered with 30 rows, kept 22 in 24h, all older than the 360-minute display window",
-    "since": "2026-12-09T04:02:55Z"
-   },
    {
     "name": "almountakhab",
     "kind": "feed",
@@ -204,9 +162,11 @@
     "detail": null
    }
   ],
-  "throttled": [],
+  "throttled": [
+   "alarabiya_sport"
+  ],
   "throttle_alert": false,
-  "carried": 16,
+  "carried": 15,
   "graphic": {
    "attempted": 12,
    "no_image": 1,
@@ -317,15 +277,15 @@
    "attempted": 10,
    "with_body": 10
   },
-  "clips_dropped": 46,
+  "clips_dropped": 45,
   "videos_dropped": 26,
-  "story_dupes": 0,
+  "story_dupes": 1,
   "dropped_by_reason": {
-   "outside_window": 113,
+   "outside_window": 106,
    "cut_line": 8,
-   "listing": 13,
+   "listing": 12,
    "seen_title": 8,
-   "not_sport": 135,
+   "not_sport": 136,
    "phase": 19,
    "not_news": 4,
    "archive": 2,
@@ -599,14 +559,14 @@
    "ok": true,
    "state": "ok",
    "items": 17,
-   "items_display": 9,
+   "items_display": 10,
    "videos_dropped": 0,
    "clips_dropped": 3,
    "dropped_by_reason": {
     "watch": 3
    },
-   "newest": "2026-12-09T04:30:00Z",
-   "newest_on_wire": "2026-12-09T04:30:00Z",
+   "newest": "2026-12-09T05:00:00Z",
+   "newest_on_wire": "2026-12-09T05:00:00Z",
    "error": null
   },
   {
@@ -627,7 +587,8 @@
    },
    "newest": "2026-12-09T03:14:00Z",
    "newest_on_wire": "2026-12-09T04:33:00Z",
-   "error": null
+   "error": null,
+   "retried": true
   },
   {
    "name": "shorouknews",
@@ -636,18 +597,18 @@
    "lang": "ar",
    "publish": true,
    "ok": true,
-   "state": "empty",
-   "items": 0,
-   "items_display": 0,
+   "state": "ok",
+   "items": 1,
+   "items_display": 1,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {
-    "not_sport": 30
+    "not_sport": 29
    },
-   "newest": null,
+   "newest": "2026-12-09T02:02:14Z",
    "newest_on_wire": "2026-12-09T04:49:27Z",
-   "error": "answered with 30 rows and kept none in 24h: no row inside the window",
-   "since": "2026-12-09T04:37:37Z"
+   "error": null,
+   "retried": true
   },
   {
    "name": "elwatannews",
@@ -657,15 +618,15 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 7,
+   "items": 8,
    "items_display": 3,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {
-    "not_sport": 23
+    "not_sport": 22
    },
    "newest": "2026-12-09T01:45:40Z",
-   "newest_on_wire": "2026-12-09T04:33:19Z",
+   "newest_on_wire": "2026-12-09T04:37:18Z",
    "error": null
   },
   {
@@ -704,7 +665,8 @@
    },
    "newest": "2026-12-08T23:30:00Z",
    "newest_on_wire": "2026-12-08T23:30:00Z",
-   "error": null
+   "error": null,
+   "retried": true
   },
   {
    "name": "kooora",
@@ -715,7 +677,7 @@
    "ok": true,
    "state": "ok",
    "items": 28,
-   "items_display": 2,
+   "items_display": 1,
    "videos_dropped": 0,
    "clips_dropped": 2,
    "dropped_by_reason": {
@@ -734,7 +696,7 @@
    "ok": true,
    "state": "ok",
    "items": 28,
-   "items_display": 3,
+   "items_display": 2,
    "videos_dropped": 0,
    "clips_dropped": 2,
    "dropped_by_reason": {
@@ -750,20 +712,17 @@
    "url": "https://news.google.com/rss/search?q=site:alarabiya.net/sport&hl=ar&gl=EG&ceid=EG:ar",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "stale",
-   "items": 22,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
-   "clips_dropped": 1,
-   "dropped_by_reason": {
-    "listing": 1,
-    "outside_window": 7
-   },
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-08T21:58:00Z",
-   "error": "answered with 30 rows, kept 22 in 24h, all older than the 360-minute display window",
-   "since": "2026-12-09T04:02:55Z"
+   "newest_on_wire": null,
+   "error": "failed twice: throttled: HTTP Error 429: Too Many Requests",
+   "retried": true
   },
   {
    "name": "aljazeera_sport",
@@ -813,15 +772,15 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 15,
-   "items_display": 4,
+   "items": 12,
+   "items_display": 3,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {
-    "not_sport": 15
+    "not_sport": 18
    },
    "newest": "2026-12-09T04:38:36Z",
-   "newest_on_wire": "2026-12-09T04:38:36Z",
+   "newest_on_wire": "2026-12-09T05:01:32Z",
    "error": null
   },
   {
@@ -896,6 +855,14 @@
  ],
  "items": [
   {
+   "id": "4009d5f9deb6",
+   "title_ar": "التشكيل المتوقع للزمالك أمام المصري في الدوري.. عواد يقود حراسة المرمى",
+   "published_at": "2026-12-09T05:00:00Z",
+   "source": "youm7_sport",
+   "url": "https://www.youm7.com/story/2026/12/9/التشكيل-المتوقع-للزمالك-أمام-المصري-في-الدوري-عواد-يقود-حراسة/7646107",
+   "body_ar": "استقر الجهاز الفني للفريق الأول لكرة القدم بنادي الزمالك، بقيادة معتمد جمال، على ملامح التشكيل المتوقع لمواجهة المصري ، المقرر إقامتها في الثامنة مساء اليوم الأربعاء، على استاد برج العرب، ضمن منافسات الجولة العاشرة من بطولة الدوري المصري الممتاز . ويسعى الزمالك لتحقيق الفوز وحصد النقاط الثلاث، لمواصلة انتصاراته المحلية ومطاردة صدارة جدول ترتيب الدوري، خاصة بعد الفوز على الجونة بهدفين مقابل هدف في الجولة التاسعة. ومن المتوقع أن يعتمد معتمد جمال على محمد عواد في حراسة المرمى، وأمامه في خط الدفاع محمود بنتايج ومحمود حمدي الونش ومحمد إسماعيل وعمر جابر، لتأمين الخط الخلفي والتصدي للمحاولات الهجومية للفريق البورسعيدي. وفي خط الوسط، يتواجد محمد شحاتة وأحمد ربيع وأحمد فتوح وعبد الله السعيد، حيث يعول الجهاز الفني على خبرات لاعبيه وقدراتهم في السيطرة على منطقة وسط الملعب وصناعة الفرص الهجومية. ومن المتوقع أن يقود الثنائي شيكو بانزا وأحمد شريف خط هجوم الزمالك أمام المصري، في محاولة لاستغلال الفرص ا"
+  },
+  {
    "id": "74167b26e421",
    "title_ar": "إصابة 7 أشخاص في هجمات روسية على زابوريجيا الأوكرانية",
    "published_at": "2026-12-09T04:38:36Z",
@@ -911,14 +878,6 @@
    "body_ar": "يختتم الفريق الأول لكرة القدم بالنادي الأهلي تدريباته اليوم الأربعاء، استعدادًا لمواجهة غزل المحلة، المقرر إقامتها غدًا الخميس، ضمن منافسات بطولة الدوري المصري الممتاز، في لقاء يسعى خلاله الفريق الأحمر لتحقيق نتيجة إيجابية ومواصلة مشواره في المسابقة. ومن المقرر أن تقام المباراة في الثامنة مساء غداً الخميس على استاد غزل المحلة، وسط ترقب جماهيري للمواجهة التي تمثل اختبارًا مهمًا للأهلي خارج ملعبه. ويعمل الجهاز الفني للأهلي خلال التدريب الأخير على وضع اللمسات النهائية لخطة المباراة، مع التركيز على تنفيذ الجوانب التكتيكية والتعليمات الفنية التي يرغب في تطبيقها أمام أصحاب الأرض. كما يحرص الجهاز الفني على تجهيز اللاعبين من الناحيتين البدنية والفنية، والاطمئنان على الحالة البدنية لجميع العناصر المتاحة قبل الاستقرار على التشكيل الأساسي الذي سيخوض المواجهة. ويدخل الأهلي المباراة بطموح تحقيق الفوز وحصد النقاط الثلاث، في ظل أهمية المواجهة ضمن مشواره ببطولة الدوري الممتاز، ورغبته في مواصلة المنافسة "
   },
   {
-   "id": "49a85244d73a",
-   "title_ar": "ذكرى انتصار هيروشيما.. كيف أصبح الأهلي أحد كبار مونديال الأندية؟",
-   "published_at": "2026-12-09T04:30:00Z",
-   "source": "youm7_sport",
-   "url": "https://www.youm7.com/story/2026/12/9/ذكرى-انتصار-هيروشيما-كيف-أصبح-الأهلي-أحد-كبار-مونديال-الأندية/7646148",
-   "body_ar": "تحل اليوم الأربعاء 9 ديسمبر ذكرى انتصار تاريخي للنادي الأهلي على سانفريس هيروشيما الياباني، بهدفين مقابل هدف، في بطولة كأس العالم للأندية التي أقيمت باليابان عام 2012، بعدما نجح الفريق الأحمر في حسم المواجهة بفضل هدفي السيد حمدي ومحمد أبو تريكة. وحقق الأهلي بهذا الفوز انطلاقة قوية في البطولة، ونجح في التأهل إلى الدور نصف النهائي، ليواصل مشواره بين كبار أندية العالم، قبل أن ينهي مشاركته في المركز الرابع، ليحقق ثاني أفضل إنجاز له في تاريخ مشاركاته بمونديال الأندية آنذاك. ونجح الأهلي في التفوق على الفريق الياباني خلال المباراة الافتتاحية لمشواره في البطولة، بعدما سجل السيد حمدي ومحمد أبو تريكة هدفي الفوز، ليحجز الفريق مقعده في الدور نصف النهائي ويواصل المنافسة على تحقيق إنجاز عالمي جديد. وخسر الأهلي في الدور نصف النهائي أمام كورينثيانز البرازيلي بهدف دون مقابل، قبل أن يتعرض للهزيمة أمام مونتيري المكسيكي بهدفين نظيفين في مباراة تحديد المركزين الثالث والرابع، لينهي البطولة في المركز الرابع. و"
-  },
-  {
    "id": "ebbe472d1277",
    "title_ar": "4 مساهمات في 6 مباريات بس ظهر في كل القمم ما خذلنا في اي مباراة",
    "published_at": "2026-12-09T02:19:32Z",
@@ -931,7 +890,15 @@
    "published_at": "2026-12-09T02:05:42Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxORFBFQkw0Y1gwZ2ZhX2JGU3ltVF94czlGdnFsZkxUZktOODB4VUJkS21zSGV4QjlFWDJqZ2NhOV9KemJZVDRVZjByeDJmcmRoX0FsbUV4bmZXazJJekdHLXd1dXF3eXRRb2hudjJSMDJQNmdSRHJ5Yk1zSktHZ3RDYXBUeGNRVlZKMkRUV29tYnlpYU9HRlB4UUpja2ZvbkdYZTZud2l0WQ?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
+  },
+  {
+   "id": "f504d350e08b",
+   "title_ar": "باريس سان جيرمان ينجو بتعادل صعب في أبطال أوروبا",
+   "published_at": "2026-12-09T01:53:44Z",
+   "source": "shorouknews",
+   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOQzlNZmNKX0JaSTJNbWhxVmx3LUZlaHhvbVhqZlBfdUtydlR3OFVRNmFUcWNGeUxiUXE5V1kyNEMzNVJEYkVKTkZ4RHQ4T1g4LU41VUdxbHpTTHVSS2xFRWJZczdNbjgzZkE5YzEzdHJlcEZrR09nWkNtUlR3cWxHSXdpem94VFBSRW9iYmV0SWU4QlNEOU1MVVRBU1VTVUd3bmMwOGdFOA?oc=5",
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "126802c82b46",
@@ -939,14 +906,6 @@
    "published_at": "2026-12-09T01:58:35Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209689"
-  },
-  {
-   "id": "edcc1bfc95e9",
-   "title_ar": "الزمالك يطلب تأجيل مباراته أمام إنبي في كأس مصر",
-   "published_at": "2026-12-09T01:56:54Z",
-   "source": "shorouknews",
-   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPeHQzVjlrVHd5ZGZFNVRaRW50M3hvU3RXalFBTER1YzROTWN1QXFGR0ZhYS1qeGQtVFU3bVVxVl9xaDJFb0QzR2xwT0JQYUZ0SFhUOU5jdkk1aEFrNHZrVkFtbmVIeUxTZ2xnX2FYeVdEeFJnRHhlODlLelJ4ckswaWQ3eXdEVXNvUi1SLWxMeVpOLXBNU3NCZzZtYzAzWldDdDYwMTdRMA?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
   },
   {
    "id": "385204bb6b5a",
@@ -984,6 +943,14 @@
    "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFBQLXF3QVVBN0dmLUJReWJQdWNkZDBOMndyZXJfaXhJRllHcDZDWkh0VWpGUTlwNnF3MjN1a2ZxVW1CS3NOUmxXaUpRM2VJQ1ZGVU83YXVqblZyR29Y?oc=5"
   },
   {
+   "id": "49a85244d73a",
+   "title_ar": "ذكرى انتصار هيروشيما.. كيف أصبح الأهلي أحد كبار مونديال الأندية؟",
+   "published_at": "2026-12-09T04:30:00Z",
+   "source": "youm7_sport",
+   "url": "https://www.youm7.com/story/2026/12/9/ذكرى-انتصار-هيروشيما-كيف-أصبح-الأهلي-أحد-كبار-مونديال-الأندية/7646148",
+   "body_ar": "تحل اليوم الأربعاء 9 ديسمبر ذكرى انتصار تاريخي للنادي الأهلي على سانفريس هيروشيما الياباني، بهدفين مقابل هدف، في بطولة كأس العالم للأندية التي أقيمت باليابان عام 2012، بعدما نجح الفريق الأحمر في حسم المواجهة بفضل هدفي السيد حمدي ومحمد أبو تريكة. وحقق الأهلي بهذا الفوز انطلاقة قوية في البطولة، ونجح في التأهل إلى الدور نصف النهائي، ليواصل مشواره بين كبار أندية العالم، قبل أن ينهي مشاركته في المركز الرابع، ليحقق ثاني أفضل إنجاز له في تاريخ مشاركاته بمونديال الأندية آنذاك. ونجح الأهلي في التفوق على الفريق الياباني خلال المباراة الافتتاحية لمشواره في البطولة، بعدما سجل السيد حمدي ومحمد أبو تريكة هدفي الفوز، ليحجز الفريق مقعده في الدور نصف النهائي ويواصل المنافسة على تحقيق إنجاز عالمي جديد. وخسر الأهلي في الدور نصف النهائي أمام كورينثيانز البرازيلي بهدف دون مقابل، قبل أن يتعرض للهزيمة أمام مونتيري المكسيكي بهدفين نظيفين في مباراة تحديد المركزين الثالث والرابع، لينهي البطولة في المركز الرابع. و"
+  },
+  {
    "id": "f3d621d74189",
    "title_ar": "مودرن سبورت يتحدى القناة في الجولة العاشرة بالدوري.. الليلة",
    "published_at": "2026-12-09T04:00:00Z",
@@ -997,7 +964,7 @@
    "published_at": "2026-12-09T03:34:56Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNQXlEZGVHcGVaYlVPeUZnTU1lM0VMX2N3VTBnWDN3a2VBenA5bTU5VEpvV1ZrRUZZbkx4WDJ3TngxM3EyS29rUk5PNWM3T01VTXNWY1pod0lzNHNOWUhwTUVMY29NMkd2NmQxbkxFdFF1SEdHSWJtMlpiVVFZY3ZBNVR2cVhkdENXZjkzMGZJM2FsaEt0TEVzeTZpRjBCbzdfTHVvNnhzZw?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "45d319f7b897",
@@ -1031,12 +998,12 @@
    "body_ar": "يعقد مجلس إدارة النادي المصري الجديد، برئاسة كامل أبو علي، أولى اجتماعاته الرسمية اليوم الأربعاء، لمناقشة عدد من الملفات المهمة داخل القلعة الخضراء، بعد نجاح قائمة كامل أبو علي بالكامل في انتخابات مجلس الإدارة للدورة الانتخابية 2026-2030، وحصولها على ثقة أعضاء الجمعية العمومية. ومن المنتظر أن يشهد الاجتماع مناقشة عدد من الملفات المتعلقة بمستقبل النادي خلال المرحلة المقبلة، وعلى رأسها الملفات الإنشائية، ومستقبل قطاع كرة القدم، إلى جانب استعراض المشروعات المستقبلية وتوزيع المهام والاختصاصات على أعضاء المجلس، بما يضمن تنظيم العمل داخل مختلف القطاعات. ويضع مجلس إدارة المصري الجديد عددًا من الملفات المهمة على طاولة اجتماعه الأول، في مقدمتها تحديد ملامح خطة العمل خلال المرحلة المقبلة، ومناقشة المشروعات الإنشائية والتطويرية داخل النادي، بالإضافة إلى بحث احتياجات قطاع كرة القدم وتوفير الاستقرار للفريق الأول. كما يناقش المجلس توزيع المهام والاختصاصات على الأعضاء، لتحديد مسؤوليات كل عضو في إدارة ا"
   },
   {
-   "id": "f504d350e08b",
-   "title_ar": "باريس سان جيرمان ينجو بتعادل صعب في أبطال أوروبا",
-   "published_at": "2026-12-09T01:53:44Z",
+   "id": "edcc1bfc95e9",
+   "title_ar": "الزمالك يطلب تأجيل مباراته أمام إنبي في كأس مصر",
+   "published_at": "2026-12-09T01:56:54Z",
    "source": "shorouknews",
-   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOQzlNZmNKX0JaSTJNbWhxVmx3LUZlaHhvbVhqZlBfdUtydlR3OFVRNmFUcWNGeUxiUXE5V1kyNEMzNVJEYkVKTkZ4RHQ4T1g4LU41VUdxbHpTTHVSS2xFRWJZczdNbjgzZkE5YzEzdHJlcEZrR09nWkNtUlR3cWxHSXdpem94VFBSRW9iYmV0SWU4QlNEOU1MVVRBU1VTVUd3bmMwOGdFOA?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxPeHQzVjlrVHd5ZGZFNVRaRW50M3hvU3RXalFBTER1YzROTWN1QXFGR0ZhYS1qeGQtVFU3bVVxVl9xaDJFb0QzR2xwT0JQYUZ0SFhUOU5jdkk1aEFrNHZrVkFtbmVIeUxTZ2xnX2FYeVdEeFJnRHhlODlLelJ4ckswaWQ3eXdEVXNvUi1SLWxMeVpOLXBNU3NCZzZtYzAzWldDdDYwMTdRMA?oc=5",
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "126f1c681795",
@@ -1044,7 +1011,7 @@
    "published_at": "2026-12-09T01:41:02Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNMnREcm5JeVlCclMyQmY1ZG4tbzZvblpEcDNUcDU2ME9nVkxqUHdtVzJsUzZTSmNVM3RPRS02NTZPTjJ6U1ZVc0Z1YzNMdmJ2NEJGdlRSZVJnd2F3RDhmWXhYSHpvMTB0S1dkbkJ4LVI0cFk0YXd6cUhRejg0RGtpX1NhN2FuY1RKcDZZRlh3Tk9TVnBTcExYdDNPTzB4MjdHUUFuN3lNZw?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "a1a8918884bd",
@@ -1052,7 +1019,7 @@
    "published_at": "2026-12-09T01:28:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNSFdYZTE1MXhTOXc2am10NDluTk44ZktUaUR5Tnh1Z2l1S1FWQWliWDFjclc4VmhYVWdTU3AyOVAyd1RCd2R2enRMMEd4Mk40MVBRZlE2azZZVlI1emVUYWltREc4eFluUUE2a3cwWTZITmtXYTN6MW9NSnVlcjFvVTNTYTBnclZUdnZ3ajlmbFYtWXFsVDFFOFVwUF9lcVZlbUZVRXdpOA?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "f82bcfe0846d",
@@ -1060,7 +1027,7 @@
    "published_at": "2026-12-09T01:25:12Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOWDE2Um0wRTFqSmYxcUs3UHA4MzRDRTdZbXdzZ1NMV3ItVnRnTDFWTklFVEF5Y3QyX05kTWg2enh3VjNnUXIybDAwdDd0NmZEUUV5eFp0RlJERTNwbWF4SlQ0emNOeFZ6VlpVRlQ3MjZZMHphMVlSYTBYX19XcFBmcHNwTkpwVTVid2dfRnhCVGtUT05fdjNXZV9rTThHWjZ4Z21KRnV5cw?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "c14e8655d02b",
@@ -1068,7 +1035,7 @@
    "published_at": "2026-12-09T01:23:02Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNVm44WEMzSG82bE91eWtXN3JCMnJSRnQxRHBnX21KVkFwbXJPY3JmcGxhbmlpYjZoaFoxRlFOREphSzdJeTJRRmZMZE1Sd2NuQ2U1dDlqMzBHZ2tGeFRSUjRlR2ZfbjFqWU40WlVIWWp3R1hTbTVaQXNkSDJLclFwcWxqdEZweUdMYTNEU3FrVzRCQ3RqNlpONk5IWm1EcWk5d1dHTUFVTQ?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "a8ecae809623",
@@ -1076,7 +1043,7 @@
    "published_at": "2026-12-09T01:20:43Z",
    "source": "shorouknews",
    "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNOS15M0EyNUl4WkJIeE5xMnlZRjJQYzlzbmtiWUdUUUNFNVA2UXZHYmVvREh4bll6cVJBLWVac04yR1RITVMxeWZRYThMNjVMcEVyWXMxNXQzVnhsMkYtcVhRYjI2VnZxdm9iWFR0bG1jamtTT0NsbTE5ZU5PS0tDNC10cXpTQXY1SHRXRGt1WTRPWE5NcDVkamZMLVFSN1VyUTZ1eVU2VQ?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "1ad0b4a5eaa3",
@@ -1192,7 +1159,7 @@
    "published_at": "2026-12-08T23:50:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMiyANBVV95cUxPTV9wRnA4RnQxTFF2QUFpYTRfeEVCY0pmSzQ1UlhqQlpDWkoteE8xT0Vud3lBc1lNUEJXR3RlbTc4QWR1a3EyVTVqSzgtaGRtOU9icnE1Mk9BZGtrQ0FsQWJEd2hiWEJmM2txRTJxQjd3SWFsM1RmdEFvelN4RmxOY1dhZUlKcTJPVVVzNWl4NzQ4WHk0Z0JUeTZsTWRScFRJSGhnVWdtTjBLdGNadXZEX1NSdDRvR01ObjlMZzZ3R0F1X1JkaUFOYlRORFJJOXNyUmc2OS02NjRDQ3JWUUJJUFhhWDVQYi1DT3NiV18zUk9iLXRNNFYxc29Hbl9ISW1iclFuajNCY0dYNWJhNExIN1NBLVNXdVFLcXAwNkdrV25LZzVMeU5rM29jRUs3bVZRNzVXR0JnWHU4QUJCZXpfRTEyWGZjdzBHenBqdjdYTmVKU01BWVlGeGxmZnNEMlppaERKSjV6ZzY4QmVUTjFLLTYxcS1qai1feXluY3ZCWEJMTmpPYXVWMjVCVU1pMjl3Q1dyUVgyOGU1MDdiUVJ4LUhSUXJ1ck0tNUt5R2NzaEVLcTBTUGZxaDduTjV1RXc4NGlmcUNmVnXSAc4DQVVfeXFMTTc0S1d6blpnc2NDUUlOVlBUN0lDNWx0cVBLQm1aWEJTbHVOOUpjSVNMNktiYlJwWllvOE00VHVqNGhtYm1xTlNVMl8zQUhDdmloQ0ZFcl9iSG1LNlJJN0xoQW5ucFE0UzgzLTVFOG96QzBmZkFOVnhNbUo3dk1zVDNtZmplb2lVUVpic0JDZFZ2dS1rSWRuTTJjVl94UEc0blhMelJsMmRWS3pvTGVmVXU1SWo3al9WRWIxc2RielhVdGU5VXJod2dFaHNvbFc0a2N1LXV5VDBhbERQWHRQUFh3UnRWQXExclFQVXNOYXA0Zlg5TzlZS1FuRlJ4WEE5Y09xWlRqTGlnRHRac2pHa2plX1B0aXdwSURkOS1tOFpTTmk4MENSTHNLTzl0enU4cDJMc2hVcXFqMGZ2MzExWm9SRWkwcURrTmNFdG9pd01rVWx4T3NIQTUwTzZrV0FvSzkyZ0hMalpXNDVqa2V2b05mZVhfS0xCV040RWVsMjlVWHo1ZE05YmlvZGtGdjVlSTRUQldHay1sQS1OSHAxNWdvcVFGWDBTYnZZdWtjUWJZekoyeF9SMkZDQTl2b25Za3hDdjQ0U1ROOVpUaldR?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "deaf751af09b",
@@ -1232,7 +1199,7 @@
    "published_at": "2026-12-08T23:38:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi5AJBVV95cUxQQV8yLXdrZ1RjQW9JR0dyazJBd3J0ME1OdTI3emV5Z1RvbHo2aGRRdGNKM3dKNi1wbVVIakdRcTdsUjhIMEQ3OGx5S3FVWDhJYXppLXR2VFZJWlhIT3drZFJTaE9ORzMweUZxNUczcXQ2LUZqc1ZmbTZMczhkQTNxcTBfWkJkQzdnVkpTTUdEdDVzNFMyZDRocHVhU1E0WmEzcGpSSGhJeXhjRWROdTMyTXUwVklnc19JaFprWG82RjVSelk2d0JDeTB5cVZCa281NndkWjFRMGtnaVR6d3RQSThJQ0cyZGVPdUI3bUhIR2tLSFJFaWFEbTRoaDVlU294ck9YNmgxQ3VYZzYtbVp5NXJtZ1ZOVWhHMFM3S3NsS3hFay1TSlRSX29WcDlOSGxSX0Z0UU91SFpKS1ExdUZ2dkJ5dGN1UkVZM3VvTEtHYXZ0QzBQN3NRUU45a1pZMzZrSThWVtIB6gJBVV95cUxQcXlvcmd6aEtvLTRwMDhQX3RQaktfNllVYldsOVozRU5PaEtwX01acFNwakZWZk42emw1TWNqWFBQZ2tEQ0JiYnNGaHFKQzJ4dmhPS3gxcEpEdzNucF9rNWdFeGtmMjNsdjdpcDZyLThIY2tNSW9mekEyMnhUekc5R2tEdjNDSVFVeDh0TWFFeWpsM2FtU3AzWWI0anN6TTVrVVpYQW1tQXlIbVdvUk9YQjktQlM1SGZyVE9EVHVxVkRjQkRGbk1fRDhVaUJmM2JGdUxiZ2htNEVWSG5LbXJUV0sxM0dSOHdYQ2NUNHBJc3c2ekFTUHpQMFFjRzNaeDBkb1RKRlIxY1RmN1BKcTZCaF9lNmU3amdfRUxBOWhBSHhXR3pPN1o4ZXdTR1dGMGFZX29BRmc5TW1qOFhPMExacmJBakRPeVZkM0JiS3JCUEoxa3ljejhaTjI1RGpXNEhsWEpIZF9hMkUxZw?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "9b44b239912c",
@@ -1285,7 +1252,7 @@
    "published_at": "2026-12-08T23:27:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMiiAVBVV95cUxPNzIzbTBmRm5pbDhIa3BMT3pfLW9YS05UbEY2WUxlTDBpS1NmVDJMU0JKd1VQTWdKdE1DZkNZZ1RjRC1VNURGbW12ZTZfSF9wYl81VnRNUkNvbURPUFBVR1VPQWxtaHd3X1VDRnB2aG1mdmxPUGVPYnB1UFlYZmRBcVd2MXVKZGd5aG9fR1phTXFaZ3REUDhTNDJOeFdwTlpMUDhxTS1fdmZrMFNTYk84R214OE1ZVjdjZV8za3NaSmRHS3Znbkdvb09qU1k1cGlXRjd4RUIxcW1rbFZIVVhoZThLYV9zSUgyRmpDTVhkYmZpT2w2cVBLT1pzdEtadnZlQnBwVk01azJpNUliMmtaV1BGWFpyMm80bXZhbHl4X0pVMjJfZ0NjaDkyY2RVUWg3UlNPMGVDUm9RZTAzSnJ6U215V0hfelRocGtrVnlTb0wyTTZXNDZqNjh4MWVMZjgyaWlKaER2dGoxX28yOEdVTmZoaDdGUlpsQmJZdkpqNnY2VWhSSTZkaUZuakprdGVHX3p0SkZYemMxNzlUeU9mRXh4dTc4RHhDS3NpWkxORF9MakEyVTVSdjNzOE92bERzREM0Z0xzaE4tTHc3dnNOd05HNTJGU25EMUlGVS16d3lOTDdwSF9RTENaNVdFak1TZThIeFJGbnRMOGNBOUZOaENnSFZONUxCWTVPd3h3RTFJMkFDVmFKLXRVN01ZbEdjNWxZcG5ZR1ZKcnczc09fVjgwNmg0UDUzMDVlUVZyYXN6SUxteDlFbUk5bjY4aE9KSUMxODRWVjJhcWlzSHg3eDJ1LVVUQ2gxRC1VcHNheFpqTEM1RHZpdThqY1Y3VEpkMWgyM1BDZm7SAY4FQVVfeXFMTWJIY3ZuREU4X2xnaXdyYVN1M19yQ1g2QlBCdkFBZzYyOVoybl9TcmtJTERCTlhNZURJSE5vLWJGME9jQzEzS25RT1JNMk1BM2gzdzZ0cE5WU0o1TEVZZ1NLSXlhdXZKN3h3WW9HMXlOS2plbV9TYWRoQmxSV2NpNmgyZHZ3WWw1aXV6ZHNkaGNhb2lMRXFTMjI1LXJ4NkVSWVFYaWNxcTQwVUJsZjJXcGNMME52R0YyUE1fNlNRRE5SamxISFRqY2RPYUFzcnFJQUp0bm1SNFZEczJwYnJMZ3FqNkhLS2c0Z0o4dmRYN0lJRFAtN0NsbzkyQWd3TXptVG5PRUEtWVNmcTc1aE1JbmdXS2s4R3ViQXM2MmZrLXBrTjFSUndUVFF4c25rcFpNM0t6bm1jRVZTRzVaNF91VmUyNFExR2VzdmpuN2U4aGJMU2dTUlc4REt6N185NW51aUxJS1M1RmVrNE5xTGtNc1VhNUpibDVab1VMX3daaGdpUDItYUp0dDFwekJLa214MjdtVWR6bjFYelh0eEpyMVpQekNUNTB0VGh1RUFrWHk3ckdvRVJsaXo3dzFHNnpMVUVDQ1hmLWU2d0QwU29DV2hoMXI4UW1PV1JtdXE0b2tFcEZxeWZyVk5udlZuSzE4SW5IdXNaVGhYWEE4RmNGLUx1eXA4RW5teVVXaVFFY0hLY0lodFdHUWo4MzNTWXZmRmVnLWxUV0ZHSHNRZHVBZWNfdHJHa3I5Wmh5bmRmWURFZVluQXpDZHZTaHBBZnNZZmRoemRlTTl1Mm1NdHdqNGtaZUxLdVZjcGE5akpFY0JKVmVIYmx3RUk5eEd1bjdxRzlpOWpLb25jTEFPV19n?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "b1ed6796a375",
@@ -1293,7 +1260,7 @@
    "published_at": "2026-12-08T23:23:45Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209671",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "e57a2381c588",
@@ -1308,7 +1275,7 @@
    "published_at": "2026-12-08T23:23:00Z",
    "source": "yallakora",
    "url": "https://news.google.com/rss/articles/CBMi8wRBVV95cUxPVE1aS0ZXNVljSWwtb0JzbG40Z2xOLTA3eE44Yy1nclpxV2djREFLMFRsYWUzTU5LbzcyVmVyVFNkTnBZU1gwTmNta1lSRW81Tjd2WjFKVmllRlpKNVJRcWNHQm41N09FUXVBdm1VbDlEVWpwa3lneno2aGRSYUVPVVRzQjFCaVh5RHBUYXNVeUhFSVBuaVNMaFcwZ2k0SFlyMWt4VC1YekFMZndWRXpUYm9DdU5XdWo0cEcyZzJUc2NLRmJ1U0wtbDhyVnIxSFN6cDUycFV6ODRveHhZUGRaa2djZHhXS1l5MTRGdzRtZTNQTXNFN3BrbWoxbW9tUm1QY0lqVFBJWDVOMkZFTTBtZ3cySEhIN3dSZlQwVWZsdGx1RlJUREhLMWdJUi1VbV95UElKNWFWbDNmV3JtSnlEeS03Qzc4T0ZqaEd1d0Vsamh6dGVKZ1Qzb01DTVhYUFVfMTFYWHZRaFVMTEs1cnFRbVFlRUxseWhkbkFCSUVJSElXSHUxN2otRXNsdUd6eS1TaExxVmphQjAtV3FRRlVzcVVNVmp4T1V1bkdxS3FpcVRUTzlTMEJDd3Z4VXhYZFJ4RkIwT1lEWjkwbk9WUVpqb1Y2TUNyX25Oem52YWRFeE9JbGZabi1kbTRDUzRJQURjbG1Td1Ztd3EwWFpWZlY2VExHWENBcjUxVjlDb29UQ2hPc0tUUTFaSU9XUXVhalhUeGd6NkVoRmNjQ0JGM09GMVBVRjdHVnJ4eHFybks0RUUxMUY1YUxMN1JvcUc4X2lRaXUyTUJDdlZiS3hodzIxa3VXMWQ0elFIVzZkRzlUOTdhQjjSAfgEQVVfeXFMTnpRUG5aNEFqaU0xV3ZhUjAwRWdLVXdMLS1JTlZyLU1nSmJZZWtXajBkamJHM19QRjFGQkpMWjRrUFBwUEExcW9XWjJPWEJ4OGNuS0I5YVNtcjFfSTNzN3F5ZW1keHI3MS1VbHBBVnFvcDkxWThtYU1vWEFicFhJNDVQTXc4ZE5Wd3F4aXdlV0dBcF9lXzd3R2pQTWo4UXVNWlpONGF0YkRhWmZHbzJHa25hSm5DUF9rNlJaa1J4TENIaUhtNEdJc1lMS0c5Y1N1WG9XanN0OTlCcWsycFlkOWlldHItd3Ztc0JPMXpxNDBTWW5JQlZHeWw0QVJEYTlhXzBLWVJaZVdDNmloZlROTTc3aTk2ZkNFT2JZU3VLNFNpX2p4cGlINlpZU1hsb0NteEpBY2J3QVFyc3M4SGZMSnF6YUt6VDVZTDU1T0QzanFwTG5rUmdvVzZ6T3RKTFJHUFM0VzVBQXBJZkkxYmtrUlRJX3Atb2xkWFZ0Y2wwTnNCMS1BdWxIeFNUZ1d5U0RJa3gzalJRXy1PZ1RBSGttUm02U1dzbHVaVG9MTkw1bHY1WFo4VkJCNjhjeE91VWowbTIxdnAxcEVWd0xiZFIwQnUtMF81Z3AwQi1lUVFOVmtTUUZDQnRaZ2lfenU0bXJTT1NhUERjMWdoLVNMZjJ3bHpyQ0ZzbUZndE1YVGp3OV9IWGQtM2RzcWprbzBFOXd4eXNpRUdYRkJMdTczT0VKeFA2Y0ozN1RSQWJfMHRSX29LRzhNRGVydFhsTW1wdUxKRDgwZUZ4VGtfa1YyNjNqbmJaQ2RrcmprVjBmQ3hHbHE5c19UOUlwelM?oc=5",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "b676421dc8b6",
@@ -1324,7 +1291,7 @@
    "published_at": "2026-12-08T23:17:19Z",
    "source": "PSG_Arabic_3",
    "url": "https://t.me/PSG_Arabic_3/209669",
-   "carried_at": "2026-12-09T04:58:51Z"
+   "carried_at": "2026-12-09T05:01:15Z"
   },
   {
    "id": "38262baf9d56",
@@ -1346,13 +1313,6 @@
    "published_at": "2026-12-08T23:10:16Z",
    "source": "elwatannews",
    "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFBiUTVGU21MZy1iVjZMMlNsV3hIbFgwMnlab3RuOEZ6RXJJZnVReFJDSjRHN0Y0NkNhcGFEOHRUdEcxTjFMLWVJSmJucDl4dDAxQ2RUejhSMlZzdmNz?oc=5"
-  },
-  {
-   "id": "c44fc1089294",
-   "title_ar": "رئيس الاتحاد السكندري: الأهلي لم يفاوض مصطفى إبراهيم",
-   "published_at": "2026-12-08T23:10:00Z",
-   "source": "almasryalyoum",
-   "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE5QeWpTeEZQUHJjZER1Z2k5akZBb1l1UDNScnMtU1pOcnJzb3BBMWxtTXZWNUltZldVOTdUZ1FCTnd6c1FtRTU2SWIzWGNka0tqUUdnRkd0VXpBWmJsYXVF?oc=5"
   },
   {
    "id": "5c044f60dedd",
@@ -1382,43 +1342,6 @@
    "published_at": "2026-12-08T23:00:24Z",
    "source": "aljazeera_sport",
    "url": "https://news.google.com/rss/articles/CBMixAJBVV95cUxPT2Z1Wm80MTBjMkQ0MG5DNm9HNEdXa1g2V3FPaFJaWUdkZlRvMmxrbHpSeWtPRVg5cGdKRUltQTJxSGhGbjZURGo0c3BSbjIzODJpX0MwazN2NENNaXJSZjJBbjh2djE1SGlwYmNhcUdvM0ZRQVZUWTV3Z0l4dTQ3bnk2b0VuVHFrWElTbXhZWFlWUjBqN2ZSLU83bmR5eC1BckZlWGh1OHhHQ3lmc0otbnJGNGhGMTZtdVduTURnV3Zvc2pBSldQMW5PaDlpMmVUOGdlcE9rMDIxUVhDM1A1ZUdRbVdObkRQUl91THMyN3FuUFRoTkw0dFhPRllBbmFiQUVHeTFtaVlfbVpfa1ExcTBrVWVnaVVyNVREaGY2RXl4TllPd2w2OXViQTV2NWtfRHB0ZGVta3lXZDBVWXA1ZmdVYVI?oc=5"
-  },
-  {
-   "id": "b0f175159bf8",
-   "title_ar": "فيرمين لوبيز ضاحكًا: عليك الركض كثيرًا وإلا سيلحق بك فليك",
-   "published_at": "2026-12-08T22:58:40Z",
-   "source": "kooora",
-   "url": "https://news.google.com/rss/articles/CBMivgRBVV95cUxPeWxYNVFPSjl1d3Jod29YOVRMbl83MVFhS3RoU0FRclpvU2lFSGZHNmVGcVN6U0hJb19TOXZSVC1KU3NUdXhPWm1VN3pDRFFTYjRsbXN6RDRKNVJtajBnLWRnbUZ6ZE9iZ1lYYmZvUE01d0FfdHBYeU9ISkVuNjBoOWxxVnFiMUxzZ3d5c2dtZzF0T1VGc2o0Y0I4MDg4SkRqLXBsVFJ4bFp3SjN5dDZjM1MtX0gzSUhUeGp6Vzk2OTBHNjNXNjIzQklQdkZrYWNsVURvLUMwVFIwb3k0UmMtaFJhbE90SG5CNVg2X0oyWlU3SzVhQnRGMERLM25YVVJIMnVOYm5LOW5DLV9yMF9OSGQ0dzBHOVVId0E1aU1qcHdBUV9sR3RkY0ZfbzB0c1JhbHBqN0syOEVBckYxQ19GSlZxZUVIblEtcHdta2tOcFZ1SlNjOHN1Ri1PZzBCMlVDcTdmN0hsLU1VUkJPQ213SUxIR1YySWlYNDJSWTVDMmM1VWw5YkVYcFc2eUdfdGpqejVNSUQtTTdTYk85N2FITGRhTEpPWXpweEtEZWxCN1dwOE5jRmExVVlrNmo1Sm9ZNVQxZ2hTS0xaS1lRSXNMLUFuLUtlemJUQkZ5WUM1MV83cDNZWEZIS0hndVdNa1ZWUFlWRkxsdHBXZXlUcHhFMDZLUHRsTUZmQ1VfQXV5WGVsRzBUcTNuMHp5Uy1EbFVOQ19uLW1LcllUcDFCU1lSUnlyNW1hRVg1SkgwaXZR?oc=5"
-  },
-  {
-   "id": "9fa5f36846d6",
-   "title_ar": "إنريكي بعد التعادل أمام أستون فيلا: سعيد جدًا لأننا لعبنا أسوأ مباراة لنا",
-   "published_at": "2026-12-08T22:58:38Z",
-   "source": "btolat",
-   "url": "https://news.google.com/rss/articles/CBMiSkFVX3lxTE5XU213c1BEaWxKaFNOWG8wWjM0cmVwRm91NzNVTVlZdGRkcDhieDBORng1blgtbGJyanV3OEtWMl9kWmM2UHVxSTFR0gFTQVVfeXFMTzhyYmphMzFYWWRxYUY3dzlUY2xZNFcxMHNjWWtfUGYydG1PSGtmTTlUOXRkb1RXUUZ3ZzVqYjYtcEVhQ1BtME80NWRUUWgtZGRERkk?oc=5"
-  },
-  {
-   "id": "3dcf1a2e545d",
-   "title_ar": "ويليان باتشو هو سابع مدافع في باريس سان جيرمان يسجّل في 2026/27 في جميع المسابقات...",
-   "published_at": "2026-12-08T22:58:33Z",
-   "source": "PSG_Arabic_3",
-   "url": "https://t.me/PSG_Arabic_3/209666",
-   "body_ar": "ويليان باتشو هو سابع مدافع في باريس سان جيرمان يسجّل في 2026/27 في جميع المسابقات، وهو رقم يفوق ما سجّله أي فريق آخر من نخبة الدوريات الأوروبية الخمس.",
-   "carried_at": "2026-12-09T04:58:51Z"
-  },
-  {
-   "id": "ec5e7f9c1bcc",
-   "title_ar": "«أبطال أوروبا»: مشاجرة باللكمات في التعادل بين غلاطة سراي وآيك أثينا",
-   "published_at": "2026-12-08T22:58:14Z",
-   "source": "aawsat_sport",
-   "url": "https://aawsat.com/node/5350660"
-  },
-  {
-   "id": "1519d03768d2",
-   "title_ar": "رافينيا يصبح أول لاعب يسجل 26 هدفًا أو أكثر في جميع المسابقات خلال أول 20 مباراة لبرشلونة في موسم منذ ليونيل ميسي...",
-   "published_at": "2026-12-08T22:57:58Z",
-   "source": "Offsideahdaff",
-   "url": "https://t.me/Offsideahdaff/395176"
   }
  ]
 }

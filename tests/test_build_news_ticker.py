@@ -1451,6 +1451,54 @@ class LineupBelongsToTheTeamInTheTitle(unittest.TestCase):
         self.assertEqual(carried[0]['lineup_ar'], ['تيبو كورتوا (1)'])
 
 
+class NoDeskWritesMoreThanItShows(unittest.TestCase):
+    """Owner 2026-12-09 (parent): «مفيش مصدر بيتكتب منه في الملف أكتر من items_display بتاعه» and «مصدر آخر
+    قراية ناجحة له أقدم من ٦ ساعات → صفر آيتم في الملف».
+
+    Measured on the served file at 12:05Z: 240 lines, caps adding up to 106, and 44 lines over their own desk's
+    cap - 26 of them aljazeera_sport with 28 lines against a cap of 2.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 9, 12, 0, tzinfo=B.dt.timezone.utc)
+    FEEDS = [{'name': 'a', 'url': 'u', 'items_display': 2}, {'name': 'b', 'url': 'u'}]
+
+    def _items(self, name, n, at='2026-12-09T11:%02d:00Z'):
+        return [{'id': '%s%d' % (name, i), 'source': name, 'published_at': at % (i + 40)} for i in range(n)]
+
+    def test_a_desk_keeps_only_what_it_can_show(self):
+        got, dropped = B.cap_by_display(self._items('a', 5), self.FEEDS, self.NOW)
+        self.assertEqual([it['id'] for it in got], ['a0', 'a1'])
+        self.assertEqual(dropped, 3)
+
+    def test_a_desk_with_no_cap_keeps_everything(self):
+        got, dropped = B.cap_by_display(self._items('b', 5), self.FEEDS, self.NOW)
+        self.assertEqual(len(got), 5)
+        self.assertEqual(dropped, 0)
+
+    def test_a_desk_quiet_for_six_hours_writes_nothing(self):
+        old = self._items('a', 2, at='2026-12-09T04:%02d:00Z')
+        got, dropped = B.cap_by_display(old, self.FEEDS, self.NOW)
+        self.assertEqual(got, [])
+        self.assertEqual(dropped, 2)
+
+    def test_the_dropped_lines_are_counted_for_the_log(self):
+        stats = {}
+        B.cap_by_display(self._items('a', 5), self.FEEDS, self.NOW, stats)
+        self.assertEqual(stats.get('over_display_cap'), 3)
+        self.assertEqual(stats.get('closed_desk_lines'), 0)
+
+    def test_the_row_carries_the_day_the_desk_closed(self):
+        row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
+                                {'ok': True, 'items_display': 0, 'newest_display': '2026-12-09T05:40:00Z',
+                                 'closed_since': '2026-12-09'})
+        self.assertEqual(row['closed_since'], '2026-12-09')
+
+    def test_an_open_desk_carries_no_closing_date(self):
+        row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
+                                {'ok': True, 'items_display': 3, 'newest_display': '2026-12-09T11:50:00Z'})
+        self.assertIsNone(row['closed_since'])
+
+
 class HealthCannotLie(unittest.TestCase):
     """Owner 2026-12-08 (parent): a desk that kept nothing is a failure, whatever bucket it moved to.
 

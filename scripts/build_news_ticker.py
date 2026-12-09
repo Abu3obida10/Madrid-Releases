@@ -2886,6 +2886,54 @@ def feed_state(h):
     return 'ok'
 
 
+# Owner 2026-12-09 (parent): «مصدر آخر قراية ناجحة له أقدم من ٦ ساعات → صفر آيتم في الملف».
+FEED_CLOSED_HOURS = 6
+
+
+def cap_by_display(items, feeds, now, stats=None):
+    """No desk writes more lines into the file than it can show, and a desk quiet for six hours writes none.
+
+    Owner 2026-12-09 (parent): «مفيش مصدر بيتكتب منه في الملف أكتر من items_display بتاعه». The file said 240
+    news lines while the caps added up to 106; the rest was space, and a count that lied about what the app
+    has. Measured on the served file at 12:05Z: 44 of the 240 were over their own desk's cap, 26 of them
+    aljazeera_sport with 28 lines against a cap of 2. The cap keeps the newest lines of each desk, because
+    the list arrives newest first.
+    """
+    caps = {}
+    for src in (feeds or []):
+        cap = src.get('items_display')
+        if isinstance(cap, int) and cap >= 0:
+            caps[src['name']] = cap
+    if not caps:
+        return items, 0
+    newest = {}
+    for it in items:
+        name = it.get('source')
+        at = it.get('published_at') or ''
+        if at > newest.get(name, ''):
+            newest[name] = at
+    kept, seen, dropped, closed = [], {}, 0, 0
+    for it in items:
+        name = it.get('source')
+        if name not in caps:
+            kept.append(it)
+            continue
+        at = newest.get(name)
+        if at and age_minutes(at, now) > FEED_CLOSED_HOURS * 60:
+            dropped += 1
+            closed += 1
+            continue
+        if seen.get(name, 0) >= caps[name]:
+            dropped += 1
+            continue
+        seen[name] = seen.get(name, 0) + 1
+        kept.append(it)
+    if stats is not None:
+        stats['over_display_cap'] = dropped - closed
+        stats['closed_desk_lines'] = closed
+    return kept, dropped
+
+
 def feed_source_row(src, h, stats=None, known_row=None):
     """One served row per feed, with the two invariants the row kept breaking.
 
@@ -2905,6 +2953,9 @@ def feed_source_row(src, h, stats=None, known_row=None):
            'dropped_by_reason': (stats or {}).get('reasons_by_source', {}).get(src['name'], {}),
            'newest': h.get('newest_display') if h.get('items_display') else None,
            'newest_on_wire': h.get('newest'),
+           # Owner 2026-12-09 (parent): a desk whose freshest line is six hours old is closed, and the row
+           # says since when - the date of that last line - instead of reading like a desk having a quiet hour.
+           'closed_since': h.get('closed_since'),
            'error': h.get('error')}
     # Owner 2026-12-08 (parent): "the source that was not verified shows, with its reason written next to
     # it". `state` stays a machine word; `state_ar` is what the screen prints, so the row reads «المصدر رافض
@@ -3247,6 +3298,12 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         if rescued:
             items.sort(key=lambda it: it['published_at'], reverse=True)
             items = items[:MAX_ITEMS]
+    # Owner 2026-12-09 (parent): the cap and the closed desk are applied to the list that ships, before a single
+    # picture is opened, so no OCR is spent on a line the file will not carry.
+    items, over_cap = cap_by_display(items, feeds, now, stats)
+    if over_cap:
+        keep_ids = {it.get('id') for it in items}
+        log_items = [l for l in log_items if l['id'] in keep_ids]
     # Owner 2026-12-08 (parent): the pictures are read last, on the file that ships, not on the list before the
     # dedupe and the cap. Measured 2026-12-08 14:11Z: twelve passes were spent and an eleven-name lineup was read
     # off GOOL53/5791, and the story it was attached to never reached the file - the dedupe keeps the older copy
@@ -3944,6 +4001,14 @@ def main(argv):
         feed_health[name]['newest_display'] = max(
             (l['published_at'] for l in log_items
              if l['channel'] == name and age_minutes(l['published_at'], now) <= display_minutes()), default=None)
+        # Owner 2026-12-09 (parent): «مصدر آخر قراية ناجحة له أقدم من ٦ ساعات → صفر آيتم في الملف، وfeed_sources
+        # بتسجل closed_since». The date is the day of the desk's own last line, so the row says since when, and
+        # the field is gone on the first build that carries a newer line.
+        last_line = feed_health[name].get('newest_display')
+        if last_line and age_minutes(last_line, now) > FEED_CLOSED_HOURS * 60:
+            feed_health[name]['closed_since'] = last_line[:10]
+        else:
+            feed_health[name].pop('closed_since', None)
         feed_health[name]['clips_dropped'] = clips.get(name, 0)
         feed_health[name]['videos_dropped'] = videos.get(name, 0)
         feed_health[name]['entered'] = [{'id': l['id'], 'published_at': l['published_at']}

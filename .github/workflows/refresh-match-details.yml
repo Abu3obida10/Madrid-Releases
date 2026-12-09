@@ -94,6 +94,14 @@ jobs:
           # matches, and a red run that says so is worth more than a green one that published nothing. It prints
           # H2H_MEETINGS before/after, so the number is read from the log and from counts in the file.
           python3 scripts/build_match_h2h.py --write --backfill-limit 400 --backfill-seconds 900
+          # Owner 2026-12-09 (parent): build_match_h2h_ar.py was written, proved by its own --check, and run by
+          # nothing in .github/workflows - so the published match_h2h.json served 1298 rows that carry a Latin
+          # competition name and no Arabic one, while the map inside the script already named 826 of them. The
+          # pass had never run over the published file. It runs here, straight after the builder and before the
+          # details build, so the index and the match files this run writes carry the Arabic name instead of a
+          # Latin one on an Arabic screen. No `|| true` and no continue-on-error: a pass that fails and passes is
+          # the refresh_channels.py defect. It prints its own counters, so the number is read from the log.
+          python3 scripts/build_match_h2h_ar.py --write
           # Owner 2026-12-09 (parent): resolve_fotmob_ids.py was written, proved, and run by nothing at all. 383 of
           # the 740 followed fixtures had no proved FotMob match id, and build_match_h2h.py queues a fixture only
           # when it holds an id, so those 383 were never read for head-to-head: 404 of 740 followed fixtures were

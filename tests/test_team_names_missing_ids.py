@@ -79,8 +79,9 @@ class TheTableReportsWhatItCannotDecide(unittest.TestCase):
         self.assertEqual(pi.missing_name_problems(doc), [('99', 'home_ar', 'أ')])
         with open(os.path.join(ROOT, 'scripts', 'publish_integrity.py'), encoding='utf-8') as f:
             src = f.read()
-        line = [l for l in src.splitlines() if l.strip().startswith('failed = bool(')][0]
+        line = [l for l in src.splitlines() if l.strip().startswith('file_problems = bool(')][0]
         self.assertIn('no_name', line, 'an undecided team has to fail the run, not only print')
+        self.assertIn('failed = file_problems', src, 'a problem in the files has to reach the exit code')
 
     def test_the_centre_publishes_the_list(self):
         with open(os.path.join(ROOT, 'scripts', 'build_match_center.py'), encoding='utf-8') as f:

@@ -11,6 +11,13 @@ The step the repo owns (`scripts/export_lineups.py`) is run from the repo, never
 been fixed. A lane that runs its own fork of a repo file is a lane that finds out about the repo's changes at the
 worst possible moment.
 
+`build_dataset` is run from the repo for the same reason, and it took longer to see. Owner 2026-12-09 14:38 Cairo
+(parent): the lane ran `cd /tmp && python3 build_dataset.py`, and that copy was five patches behind main - 25,566 B
+against 27,475 B - so the numbers it printed for a whole day came from code that is not the code that ships. The step
+now names the repo's file and runs in the repo's directory, which is also the directory its modules sit in: a name
+both trees share (`lineup_names`) can only resolve to the lane's copy from there. There is one driver, and it is this
+one.
+
 `build_shards` is not a step here. Owner 2026-12-09 13:45 Cairo (parent): it writes `lineups_index.json` and the
 `lineups/` files inside the work tree, which this lane resets every cycle and never publishes. A step whose output
 nobody serves is not a step, and running it only made a failure there look like part of a clean cycle. What the cycle
@@ -24,22 +31,47 @@ import time
 
 WORK = os.environ.get('LINEUPS_WORK', '/tmp')
 REPO = os.environ.get('LINEUPS_REPO', '/tmp/repo')
+LANE = os.path.join(REPO, 'scripts', 'lineups_lane')
+
+
+def lane_dir(repo=None):
+    """The lane's own directory inside the repo, read from REPO at call time."""
+    return os.path.join(repo or REPO, 'scripts', 'lineups_lane')
+
+
+class LaneMissing(Exception):
+    """The lane directory is not where LINEUPS_REPO says it is.
+
+    Owner 2026-12-09 (parent): a wrong LINEUPS_REPO used to turn every step into `failed` with `exit: None`, because
+    a subprocess refuses a cwd that does not exist and the handler read that as the step's own failure - the same
+    shape the owner rejected in `&&`: a failure that reads as something else. One error, before the first step, that
+    names the path it looked for and the path it was given.
+    """
 
 
 def steps(repo=None):
     """The cycle, in order: (name, command, what it needs first)."""
     repo = repo or REPO
+    lane = os.path.join(repo, 'scripts', 'lineups_lane')
+    # every step is a file in the repo, named by its path there: the copy that runs is the copy that ships
     return [
-        ('build_dataset', [sys.executable, 'build_dataset.py'], ()),
-        ('diffrun', [sys.executable, 'diffrun.py'], ('build_dataset',)),
-        ('source_first_seen', [sys.executable, 'source_first_seen.py'], ('build_dataset',)),
+        ('build_dataset', [sys.executable, os.path.join(lane, 'build_dataset.py')], ()),
+        ('diffrun', [sys.executable, os.path.join(lane, 'diffrun.py')], ('build_dataset',)),
+        ('source_first_seen', [sys.executable, os.path.join(lane, 'source_first_seen.py')], ('build_dataset',)),
         ('export', [sys.executable, os.path.join(repo, 'scripts', 'export_lineups.py')], ('build_dataset',)),
     ]
 
 
 def run(cycle=None, cwd=None, timeout=900):
     cycle = cycle if cycle is not None else steps()
-    cwd = cwd or WORK
+    # the driver's directory, not the data directory: running a script puts its own directory first on sys.path, and
+    # from anywhere else a shared module name resolves to whichever copy is nearer. Checked before the first step: a
+    # missing directory is one error that names both paths, not N steps that failed with no exit code.
+    if cwd is None:
+        cwd = lane_dir()
+        if not os.path.isdir(cwd):
+            raise LaneMissing('the lane directory is not there: looked for %s and LINEUPS_REPO is %r'
+                              % (cwd, REPO))
     out = []
     failed = set()
     for step in cycle:
@@ -71,7 +103,15 @@ def summary(results):
 
 
 def main():
-    results = run()
+    try:
+        results = run()
+    except LaneMissing as exc:
+        doc = {'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+               'error': str(exc), 'ran': 0, 'steps': [],
+               'summary': {'failed': [], 'blocked': [], 'ok': []}}
+        print(json.dumps(doc, ensure_ascii=False))
+        print('error: %s' % exc)
+        return 2
     doc = {'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
            'steps': results, 'summary': summary(results)}
     print(json.dumps(doc, ensure_ascii=False))

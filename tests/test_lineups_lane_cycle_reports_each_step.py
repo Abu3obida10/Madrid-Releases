@@ -5,7 +5,9 @@ ran and the log looked like a quiet cycle - the failure that reads as success. T
 per step, `failed` named, dependants `blocked_by` it, and an empty `failed` list as the only clean signal.
 """
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,6 +28,21 @@ def bad(name, needs=()):
 
 
 class ACycleSaysWhichStepFailed(unittest.TestCase):
+    """The default cwd is the lane's own directory in the repo, so the tests make one and point REPO at it.
+
+    Owner 2026-12-09 (parent): a test that passes some other cwd tests something other than what runs. The temp tree
+    here has `scripts/lineups_lane`, which is exactly what the default resolves to.
+    """
+
+    def setUp(self):
+        self._tree = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self._tree, 'scripts', 'lineups_lane'))
+        self._repo = run_cycle.REPO
+        run_cycle.REPO = self._tree
+
+    def tearDown(self):
+        run_cycle.REPO = self._repo
+        shutil.rmtree(self._tree, ignore_errors=True)
 
     def test_a_clean_cycle_reports_no_failures(self):
         results = run_cycle.run([ok('a'), ok('b', ('a',))])
@@ -73,6 +90,25 @@ class ACycleSaysWhichStepFailed(unittest.TestCase):
     def test_the_cycle_is_the_dataset_and_what_reads_it(self):
         self.assertEqual([name for name, _, _ in run_cycle.steps()],
                          ['build_dataset', 'diffrun', 'source_first_seen', 'export'])
+
+
+class ALaneDirectoryThatIsNotThere(unittest.TestCase):
+    """A wrong LINEUPS_REPO is one error that names both paths, before any step runs."""
+
+    def test_a_missing_lane_directory_stops_the_cycle_before_the_first_step(self):
+        marker = os.path.join(tempfile.mkdtemp(), 'ran')
+        saved = run_cycle.REPO
+        bad = os.path.join(tempfile.mkdtemp(), 'not-a-repo')
+        run_cycle.REPO = bad
+        try:
+            with self.assertRaises(run_cycle.LaneMissing) as caught:
+                run_cycle.run([('touch', [PY, '-c', 'open(%r, "w").write("ran")' % marker])])
+        finally:
+            run_cycle.REPO = saved
+        self.assertFalse(os.path.exists(marker), 'no step may run when the lane directory is missing')
+        said = str(caught.exception)
+        self.assertIn(os.path.join(bad, 'scripts', 'lineups_lane'), said)
+        self.assertIn(bad, said)
 
 
 if __name__ == '__main__':

@@ -9,8 +9,8 @@ So this reads every lane script, resolves what it writes, and sorts each write i
   work        under /tmp, or the .prev.json sibling - the lane's own scratch, nobody serves it
   handoff     the export file the exporter writes for the publisher: allowed, and only from export_lineups.py
   published   the delivered copy of the published document: never allowed from a script
-  repo_env    a path built from LINEUPS_REPO: allowed only in build_shards.py, which writes the index and the
-              lineups/ files inside a working clone, and is not a cycle step
+  repo_env    a path built from LINEUPS_REPO: allowed in no file at all. build_shards.py was the one that did it and
+              it is deleted; the kind stays here so the next file that tries is named rather than missed
   repo        a literal path inside this checkout: never allowed
   unresolved  a target this test cannot name: a failure, not a pass
 
@@ -36,9 +36,11 @@ PREV = '/downloads/lineups/expected_lineups.prev.json'
 WRITE_MODES = ('w', 'a', 'x', '+')
 ENV = '<LINEUPS_REPO>'
 # the one file allowed to write inside LINEUPS_REPO, with the reason kept beside it
-REPO_ENV_WRITERS = {os.path.join('scripts', 'lineups_lane', 'build_shards.py'):
-                        'writes lineups_index.json and lineups/ inside a working clone, never a published checkout, '
-                        'and is not a cycle step'}
+# Owner 2026-12-09 14:57 Cairo (parent): zero exceptions. build_shards.py was the one file that wrote a repo-relative
+# path (lineups_index.json, lineups/), it was dead - no workflow, no script, not a cycle step - and it is deleted
+# rather than allowlisted. If a future lane file needs to write inside the checkout, the answer is the export step,
+# not a name in this set.
+REPO_ENV_WRITERS = {}
 
 
 def _resolve(node, consts, defaults, namespaces, locals_=None):
@@ -220,10 +222,11 @@ class NoLaneScriptWritesAPublishedFile(unittest.TestCase):
         writers = [f for f, writes in self.results.items() if any(k == 'handoff' for k, _ in writes)]
         self.assertEqual(writers, [os.path.join('scripts', 'export_lineups.py')])
 
-    def test_only_the_named_clone_writer_touches_a_repo_relative_path(self):
+    def test_no_lane_script_touches_a_repo_relative_path(self):
         writers = sorted(f for f, writes in self.results.items() if any(k == 'repo_env' for k, _ in writes))
-        self.assertEqual(writers, sorted(REPO_ENV_WRITERS))
-        # and the exception stays harmless only while it is not a cycle step
+        self.assertEqual(writers, [])
+        self.assertEqual(REPO_ENV_WRITERS, {})
+        # build_shards.py was the last one, and it is deleted: if the name comes back as a cycle step, this says so
         steps = [name for name, _, _ in run_cycle.steps(repo=ROOT)]
         self.assertNotIn('build_shards', steps)
 

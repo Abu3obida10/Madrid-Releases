@@ -10,7 +10,11 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 LANE = os.path.join(os.path.dirname(HERE), 'scripts', 'lineups_lane')
 
-FILES = ('build_dataset.py', 'build_shards.py', 'diffrun.py', 'source_first_seen.py', 'ss_overlay.py',
+# Owner 2026-12-09 14:57 Cairo (parent): build_shards.py is deleted, not just dropped from this tuple. It was out of
+# the cycle and nobody called it, and it was the only lane file that would write lineups_index.json and lineups/ if
+# LINEUPS_REPO pointed at a real checkout. The rule that replaces it lives in
+# tests/test_lineups_lane_writes_nothing_published.py and allows no exception.
+FILES = ('build_dataset.py', 'diffrun.py', 'source_first_seen.py', 'ss_overlay.py',
          'run_cycle.py', 'seen_ledger.py', 'read_stamp.py')
 
 
@@ -21,7 +25,7 @@ def src(name):
 
 class TheDriverIsInTheRepo(unittest.TestCase):
 
-    def test_all_five_are_in_the_tree(self):
+    def test_every_lane_file_is_in_the_tree(self):
         for name in FILES:
             self.assertTrue(os.path.exists(os.path.join(LANE, name)), name)
 

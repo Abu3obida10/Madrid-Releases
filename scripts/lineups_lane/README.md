@@ -7,7 +7,6 @@ published ones: the matcher is `scripts/build_expected_lineups.py::resolve`, the
 
 | file | what it does |
 | --- | --- |
-| `build_shards.py` | refreshes `lineups_index.json` and the `lineups/` files in the work tree. **Not a cycle step** (2026-12-09): its output is reset every cycle and never published |
 | `run_cycle.py` | the cycle itself: runs each step on its own, records `ok` / `failed` / `blocked_by` per step, and prints `failed: [...]`. Never a `&&` chain |
 | `build_dataset.py` | one cycle: reads the centre, the 365 day listings and the game pages, applies the SofaScore overlay payload, resolves every fixture through the published matcher, writes `expected_lineups.json` |
 | `diffrun.py` | compares this cycle's dataset with the previous one: gained, lost, flipped, dropped-with-an-XI, reordered |
@@ -29,10 +28,15 @@ Run it as:
 
     LINEUPS_REPO=/tmp/repo python3 scripts/lineups_lane/run_cycle.py
 
-`run_cycle.py` runs each step on its own and prints `failed: [...]`. The step the repo owns, `scripts/export_lineups.py`,
-is run from the repo, never from a lane copy in `/tmp`. `build_shards.py` is not a cycle step: it writes the index and
-the `lineups/` files inside the work tree, which is reset every cycle and never published, so it cannot change what is
-served and a failure in it only made a clean cycle look broken.
+`run_cycle.py` runs each step on its own and prints `failed: [...]`. Every step names a file in this directory (or
+`scripts/export_lineups.py`), and the cycle runs from here, so the copy that executes is the copy that ships.
+
+`build_shards.py` is gone (2026-12-09, owner). It was already out of the cycle - its output was reset every cycle and
+never published - but it was the one file in this directory that would write `lineups_index.json` and `lineups/` if
+someone pointed `LINEUPS_REPO` at a real checkout. Dead code that cannot write to a published file is dead code; dead
+code that can is a live risk with nothing behind it. `tests/test_lineups_lane_writes_nothing_published.py` now holds
+the rule with no exceptions: no lane script writes a published file, and the only writer of the export handoff is
+`scripts/export_lineups.py`.
 
 On 2026-12-09 the publisher deleted `scripts/build_lineups_day.py` (`b84e2a382`) and fixed this file in the repo. The
 lane kept running its older `/tmp` copy, which still called the deleted builder. The step died, the `&&` chain

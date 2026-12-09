@@ -18,9 +18,11 @@ now names the repo's file and runs in the repo's directory, which is also the di
 both trees share (`lineup_names`) can only resolve to the lane's copy from there. There is one driver, and it is this
 one.
 
-`build_shards` is not a step here. Owner 2026-12-09 13:45 Cairo (parent): it writes `lineups_index.json` and the
-`lineups/` files inside the work tree, which this lane resets every cycle and never publishes. A step whose output
-nobody serves is not a step, and running it only made a failure there look like part of a clean cycle. What the cycle
+`build_shards` is not a step here, and its file is gone. Owner 2026-12-09 13:45 Cairo (parent): it wrote
+`lineups_index.json` and the `lineups/` files inside the work tree, which this lane resets every cycle and never
+publishes. A step whose output nobody serves is not a step, and running it only made a failure there look like part of
+a clean cycle. Owner 2026-12-09 14:57: with nothing calling it, it was deleted - it was also the only lane file that
+would write a published file if LINEUPS_REPO pointed at a real checkout. What the cycle
 is: the dataset and the three things that read it.
 """
 import json

@@ -2138,6 +2138,77 @@ def clear_publish_claims(doc):
     return changed
 
 
+ABJAD = 'أبجدهوزحطيكلمنسعفصقرشتمن'
+
+
+def group_label(num):
+    """The Arabic name of a group by its number: 1 -> المجموعة أ."""
+    try:
+        i = int(num)
+    except (TypeError, ValueError):
+        return None
+    if 1 <= i <= len(ABJAD):
+        return 'المجموعة %s' % ABJAD[i - 1]
+    return 'المجموعة %d' % i
+
+
+def _is_arabic(text):
+    return any('\u0600' <= ch <= '\u06ff' for ch in (text or ''))
+
+
+def publish_group_tables(doc):
+    """A competition played in groups publishes every group as its own table.
+
+    Owner 2026-12-09 (parent): compare_published refused a groups competition outright - "a cup or a qualifier
+    answers with one table per group and has no single table of its own" - right about not passing the first group
+    off as the competition, wrong about withholding all of them. A split group table beats a hidden one: the World
+    Cup, the Euros, the Nations League and the African and European qualifiers were carrying 556 rows that never
+    reached a screen. Every group is published as its own table under the competition's one legal name, each labelled
+    with its group, and a competition missing a group is published with the groups it has and says which one is
+    missing instead of disappearing.
+
+    A group whose source name is not Arabic gets its display label from its own number ("المجموعة أ") and keeps the
+    source string in name_source, so nothing is translated by guess.
+    """
+    published = missing = groups = rows = 0
+    for name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict) or rec.get('status') != 'groups':
+            continue
+        tables = [t for t in (rec.get('tables') or []) if isinstance(t, dict)]
+        if not tables:
+            continue
+        seen, empty = [], []
+        for t in tables:
+            label = group_label(t.get('group_num'))
+            if not _is_arabic(t.get('name_ar')):
+                if t.get('name_ar'):
+                    t['name_source'] = t['name_ar']
+                t['name_ar'] = label
+            if t.get('rows'):
+                seen.append(t); groups += 1; rows += len(t['rows'])
+            else:
+                empty.append(t.get('group_num'))
+        if not seen:
+            continue
+        pt = rec.get('published_table')
+        if not isinstance(pt, dict):
+            pt = rec['published_table'] = {}
+        pt['published'] = True
+        pt['published_rows'] = sum(len(t['rows']) for t in seen)
+        pt['published_from'] = 'source_response'
+        pt['provenance'] = 'single_source'
+        pt['source'] = rec.get('source_name') or '365scores'
+        pt['source_url'] = rec.get('source_url')
+        pt['read_at'] = rec.get('fetched_at')
+        pt['tables_published'] = len(seen)
+        pt.pop('note', None)
+        if empty:
+            rec['groups_missing'] = sorted(x for x in empty if x is not None)
+            missing += 1
+        published += 1
+    return {'competitions': published, 'groups': groups, 'rows': rows, 'with_missing_group': missing}
+
+
 def stamp_row_reads(doc):
     """Every published row carries the time its source was read.
 
@@ -2183,6 +2254,12 @@ def write(path, doc, guard=True):
         if renamed:
             print('%s: %d key(s) renamed, and the entry that carries their rows says so'
                   % (os.path.basename(path), renamed))
+    _groups = publish_group_tables(doc)
+    if _groups['competitions']:
+        print('%s: %d groups competition(s) published as %d group table(s), %d row(s)%s'
+              % (os.path.basename(path), _groups['competitions'], _groups['groups'], _groups['rows'],
+                 (', %d with a missing group named' % _groups['with_missing_group'])
+                 if _groups['with_missing_group'] else ''))
     _cleared = clear_publish_claims(doc)
     if _cleared:
         print('%s: %d unpublished record(s) no longer claim a published row count'

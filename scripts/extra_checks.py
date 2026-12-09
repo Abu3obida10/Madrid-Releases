@@ -137,7 +137,7 @@ def minute_phase(M, lines):
     def walk(o, path):
         nonlocal total, without
         if isinstance(o, dict):
-            looks_like_goal = any(k in o for k in ("scorer", "player", "player_name"))
+            looks_like_goal = any(k in o for k in ("player_ar", "player", "scorer", "player_name"))
             has_minute_key = any(k in o for k in _MINUTE_KEYS)
             if looks_like_goal and has_minute_key:
                 total += 1

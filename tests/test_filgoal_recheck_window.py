@@ -35,9 +35,9 @@ class AWeekOutIsReadAgain(unittest.TestCase):
     def test_an_error_retried_an_hour_ago_waits_its_six_hours(self):
         # 133 error rows sit inside the week: asking again on every half-hourly run is 6k page reads a day
         e = page(0, error=True)
-        e['tried_at'] = (NOW - datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        e['last_attempt_at'] = (NOW - datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
         self.assertFalse(F.recheck_due(row(72), e, NOW))
-        e['tried_at'] = (NOW - datetime.timedelta(hours=7)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        e['last_attempt_at'] = (NOW - datetime.timedelta(hours=7)).strftime('%Y-%m-%dT%H:%M:%SZ')
         self.assertTrue(F.recheck_due(row(72), e, NOW))
 
     def test_the_two_rows_that_verify_today_are_inside_the_window(self):
@@ -67,6 +67,22 @@ class OutsideTheWindowNothingMoves(unittest.TestCase):
     def test_the_boundary_is_the_week_itself(self):
         self.assertTrue(F.recheck_due(row(167), page(200, error=True), NOW))
         self.assertFalse(F.recheck_due(row(169), page(200, error=True), NOW))
+
+
+class EveryEntrySaysWhenItWasLastTried(unittest.TestCase):
+    def test_an_attempt_writes_its_own_stamp_and_the_time_it_is_due_again(self):
+        st = F.attempt_stamps(NOW)
+        self.assertEqual(st['last_attempt_at'], '2026-12-09T12:00:00Z')
+        self.assertEqual(st['recheck_after'], '2026-12-09T18:00:00Z')
+
+    def test_the_stamp_is_what_the_rule_reads(self):
+        # a row stamped now is not due, whatever else the entry carries
+        e = dict(page(0, error=True), **F.attempt_stamps(NOW))
+        self.assertFalse(F.recheck_due(row(72), e, NOW))
+        self.assertTrue(F.recheck_due(row(72), e, NOW + datetime.timedelta(hours=7)))
+
+    def test_an_entry_from_before_the_stamps_is_due_once(self):
+        self.assertTrue(F.recheck_due(row(72), {'error': 'no_candidate_page_verified'}, NOW))
 
 
 class TheDayPagesInsideTheWindowAreFetchedFresh(unittest.TestCase):

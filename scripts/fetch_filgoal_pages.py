@@ -102,6 +102,18 @@ def cairo(dt_utc):
     return dt_utc + datetime.timedelta(hours=2)
 
 
+def attempt_stamps(now=None):
+    """When this attempt happened, and when the row is due again - written on every entry, success or error.
+
+    Owner 2026-12-09 (parent 13:59): the six-hour re-check is a decision, and a decision that lives only in a
+    report is one the next reader has to re-derive by counting rows. Every entry carries its own
+    `last_attempt_at` and the `recheck_after` it implies, so the file says when each row was last tried.
+    """
+    at = now or datetime.datetime.utcnow()
+    return {'last_attempt_at': at.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'recheck_after': (at + datetime.timedelta(hours=RECHECK_MAX_AGE_HOURS)).strftime('%Y-%m-%dT%H:%M:%SZ')}
+
+
 def kickoff_dt(row):
     """The row's kickoff as a UTC datetime, or None. A row with no time is never re-checked by age."""
     k = str((row or {}).get('kickoff_utc') or '')[:19]
@@ -131,22 +143,14 @@ def recheck_due(row, entry, now):
     hours_out = (ko - now).total_seconds() / 3600.0
     if hours_out < 0 or hours_out > RECHECK_HOURS:
         return False
-    if entry.get('error'):
-        # an error is worth another look, but not on every half-hourly run: the stamp the attempt writes is what
-        # keeps a page that is not there from being asked for 48 times a day (133 error rows sit inside the week).
-        tried = str(entry.get('tried_at') or '')[:19]
-        if len(tried) < 19:
-            return True
-        try:
-            return (now - datetime.datetime.strptime(tried, '%Y-%m-%dT%H:%M:%S')).total_seconds() / 3600.0 \
-                >= RECHECK_MAX_AGE_HOURS
-        except ValueError:
-            return True
-    read = str(entry.get('read_at_utc') or '')[:19]
-    if len(read) < 19:
+    # the row's own stamp, not a count of rows: every attempt writes `last_attempt_at` and the `recheck_after`
+    # it implies, so the next reader reads the file instead of guessing when this was last tried. An entry
+    # written before the stamps existed has no `last_attempt_at` and is due once.
+    stamp = str(entry.get('last_attempt_at') or entry.get('read_at_utc') or '')[:19]
+    if len(stamp) < 19:
         return True
     try:
-        age = (now - datetime.datetime.strptime(read, '%Y-%m-%dT%H:%M:%S')).total_seconds() / 3600.0
+        age = (now - datetime.datetime.strptime(stamp, '%Y-%m-%dT%H:%M:%S')).total_seconds() / 3600.0
     except ValueError:
         return True
     return age >= RECHECK_MAX_AGE_HOURS
@@ -163,7 +167,15 @@ def day_in_window(day, now=None):
 
 
 def list_day(day, refresh=False):
-    """The day's match ids and kickoff times, plus the slug names that let us match them."""
+    """The slug links that name the matches, plus the viewModelData ids.
+
+    Two lists come off this page and they are not the same list (measured 2026-12-09 over 43 cached day pages):
+    the rendered match links carry 2108 distinct match ids, and the viewModelData block carries 1118, of which
+    most are not in the links at all. Nothing in this file matches on the viewModelData ids - the candidates
+    come from `slugs`, because a slug carries the team names and an id does not - so `ids` is returned for
+    information only. Read it as "ids this page mentions", never as "the matches on this day": a count taken
+    from it is not a count of fixtures we can read.
+    """
     body = get('https://www.filgoal.com/matches/?date=%s' % day, 'list_%s.html' % day, refresh)
     ids = {}
     vm = re.search(r'viewModelData\s*=\s*(\[.*?\]);', body, re.S)
@@ -353,7 +365,12 @@ def main():
                    'JSON-LD Place, referee and the coaches from the #match-aux block and the two team '
                    'blocks. channel/commentator are on the same page and are NOT written here (channel '
                    'lane owns them). A page is attached to a fixture only on same Cairo date + kickoff '
-                   'within 20 minutes + a slug name match; unmatched pages are counted.',
+                   'within 20 minutes + a slug name match; unmatched pages are counted. Every entry carries '
+                   'last_attempt_at and recheck_after: a fixture inside %d hours of kickoff is read again once '
+                   'its attempt is %d hours old, and an entry that says error is due the same way, so no row '
+                   'keeps a verdict older than the window. `list_day` also returns a viewModelData id list that '
+                   'nothing matches on and that is not the day\'s match list.' % (RECHECK_HOURS,
+                                                                                  RECHECK_MAX_AGE_HOURS),
            'matches': {}, 'counts': {}}
     prev = {}
     if os.path.exists(os.path.join(ROOT, OUT)) and not refresh:
@@ -458,9 +475,9 @@ def main():
                 facts['filgoal_match_id'] = fid
                 facts['matched_on'] = {'kickoff_cairo': kickoff,
                                        'slug': all_slugs.get(fid, '')}
+                facts.update(attempt_stamps())
                 return mk, facts
-        return mk, {'error': 'no_candidate_page_verified', 'tried': cands,
-                   'tried_at': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')}
+        return mk, dict({'error': 'no_candidate_page_verified', 'tried': cands}, **attempt_stamps())
 
     with ThreadPoolExecutor(max_workers=6) as ex:
         for mk, facts in ex.map(one, jobs):
@@ -481,6 +498,8 @@ def main():
         'unmatched_fixtures': unmatched,
         'rechecked': len(rechecked),
         'recheck_deferred': recheck_deferred,
+        'recheck_hours': RECHECK_HOURS,
+        'recheck_max_age_hours': RECHECK_MAX_AGE_HOURS,
     }
     os.makedirs(os.path.join(ROOT, 'data'), exist_ok=True)
     with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:

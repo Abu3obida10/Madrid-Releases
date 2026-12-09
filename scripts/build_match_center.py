@@ -2624,6 +2624,24 @@ def _kickoff_passed(kickoff_utc, now):
     return ko < cur
 
 
+def _kickoff_passed_s(kickoff_utc, now):
+    """Seconds since the fixture's own kickoff, or None while the time is still ahead.
+
+    A row that never gets a result has nothing else in it that says its time has moved, so it reads as upcoming for
+    as long as it exists. This is the fact a surface needs to say the time passed; it is not a status, and no status
+    value is added for it - the values in this file are the ones the app already understands.
+    """
+    if not kickoff_utc:
+        return None
+    try:
+        ko = dt.datetime.strptime(str(kickoff_utc)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+        cur = dt.datetime.strptime(str(now)[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    d = int((cur - ko).total_seconds())
+    return d if d > 0 else None
+
+
 def label_channel_gaps(rows, lanes_failed, now=None):
     """A row with no channel says which kind of gap it is, and a channel is never invented to fill it.
 
@@ -3627,8 +3645,24 @@ def main(argv=None):
     if named:
         print('competition name: %d row(s) published under one readable name instead of a joined label' % named)
 
-    before = json.dumps(prev_doc.get('matches'), ensure_ascii=False, sort_keys=True)
-    after = json.dumps(doc.get('matches'), ensure_ascii=False, sort_keys=True)
+    # how long ago each fixture's own time was: a fact, so a surface can tell a row whose time passed with no result
+    # from one that is still ahead. Null while the time is ahead. It is not a status and adds no status value.
+    _stamp_now = now_utc()
+    _passed = 0
+    for rec in doc['matches']:
+        rec['kickoff_passed_s'] = _kickoff_passed_s(rec.get('kickoff_utc'), _stamp_now)
+        if rec['kickoff_passed_s']:
+            _passed += 1
+    print('kickoff passed: %d row(s) carry kickoff_passed_s' % _passed)
+
+    def _comparable(rs):
+        # kickoff_passed_s moves every build by design, so it does not count as a content change: a file compared on
+        # it would rewrite itself every run and the guard below would never fire.
+        return json.dumps([{k: v for k, v in (r or {}).items() if k != 'kickoff_passed_s'} for r in (rs or [])],
+                          ensure_ascii=False, sort_keys=True)
+
+    before = _comparable(prev_doc.get('matches'))
+    after = _comparable(doc.get('matches'))
     # Owner 2026-12-09 (parent): held[] is rebuilt by every build, so the file has to be written when the record
     # changes even if no match row did - otherwise a stale record survives every run that has no other news.
     if before == after and json.dumps(prev_doc.get('held') or [], ensure_ascii=False, sort_keys=True) == \

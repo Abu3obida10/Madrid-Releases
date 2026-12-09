@@ -56,6 +56,31 @@ def parse_iso(s):
         return None
 
 
+def kickoff_passed_s(kickoff_utc, now):
+    """Seconds since the fixture's own kickoff, or None while the time is still ahead.
+
+    A fact about the row, not a state on it: a row whose time passed with no result carries nothing else that says
+    the time moved, so every surface that lists what is coming keeps listing it. The surface decides what to draw.
+    """
+    ko = parse_iso(kickoff_utc)
+    if not ko or not now:
+        return None
+    d = int((now - ko).total_seconds())
+    return d if d > 0 else None
+
+
+def content_without_ages(doc):
+    """The rows with the ticking age removed, for the change comparison only.
+
+    kickoff_passed_s moves every run by design, so a file compared on it would rewrite itself every run and the
+    version marker would stop meaning anything. The field is still written; it just does not count as news.
+    """
+    out = dict(doc)
+    out['rows'] = [{k: v for k, v in (r or {}).items() if k != 'kickoff_passed_s'}
+                   for r in (doc.get('rows') or [])]
+    return out
+
+
 def get(u):
     # بعض الروابط تحمل أسماء فرق/بطولات بحروف غير ASCII (مثل é) — ترميزها قبل الطلب
     u = urllib.parse.quote(u, safe=":/?#[]@!$&'()*+,;=%")
@@ -647,6 +672,9 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         _out_rows += [dict(r, ys_match_id=live_match_id(r.get('ys_match_id'), r.get('match_key'), r.get('source_url')))
                       for r in (load(lp).get('rows') or []) if r.get('match_key') not in _seen]
         _out_rows.sort(key=lambda r: (r['kickoff_utc'] or '', str(r.get('ys_match_id') or '')))
+    # how long ago each fixture's own time was. Stamped on the carried rows too: this run publishes them.
+    for _r in _out_rows:
+        _r['kickoff_passed_s'] = kickoff_passed_s(_r.get('kickoff_utc'), now)
     out = dict(
         block='match_live', schema='match_live v1: keyed by match_key and ys_match_id; status not_started|live|finished; minute is a number or null, the source text as printed is in minute_text',
         source='ysscores match pages (one GET per page, 62 s apart, stop on 403/429) joined to match_channels.json',
@@ -670,12 +698,16 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     else:
         # owner 2026-12-07: the marker is derived from the content, never hand-set (updated_at=iso(now) below
         # would move it on a no-op run and hide a real change on a rebuild that kept the same rows)
-        changed, stamp = save_feed(lp, out)
+        changed, stamp = save_feed(lp, out, content=content_without_ages)
         print('match_live changed:', changed, '| marker', stamp)
         # Owner 2026-12-08 (parent): the same rows are published as the tick map, because the app reads
         # live_ticks.json and not match_live.json. A skipped run leaves both files alone: its rows are the ones
         # already published, and a fresh generated_utc over old state would read as a live file that is not one.
-        print('live_ticks rows touched:', write_ticks(out['rows'], now, read_error=read_error))
+        # the tick rows are the same rows minus the age: live_ticks is re-served every few seconds and a field
+        # that ticks would make every poll look like a content change.
+        print('live_ticks rows touched:', write_ticks(
+            [{k: v for k, v in r.items() if k != 'kickoff_passed_s'} for r in out['rows']],
+            now, read_error=read_error))
     # ys_cards.json: fill stadium/referee only where a page printed them; create the row when it is missing. Other rows untouched.
     by_id = {str(r.get('id')): r for r in cards['rows']}
     changed = 0

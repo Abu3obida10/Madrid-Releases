@@ -308,13 +308,15 @@ def withdraw_ceiling_ok(withdrawn_rows, ceiling=WITHDRAW_CEILING):
 
 
 def guard_allows(before_ids, after_ids, before_stats, after_stats, withdrawn_stats,
-                 prev_row_count, row_count, orphan_count):
+                 prev_row_count, row_count, orphan_count, withdrawn_ids=0):
     """A field that covers fewer rows after a run means this build dropped something: publish nothing.
 
     A row withdrawn for a wrong id is an accounted drop, not a lost one: it counts towards what the file
-    carried, so withdrawing four rows with numbers does not read as the build losing four rows.
+    carried, so withdrawing four rows with numbers does not read as the build losing four rows. The same holds for
+    an id withdrawn because no page exists at that number, and for numbers taken out of the confirmed count
+    because the id behind them was never checked: both are accounted drops, named in counts.
     """
-    return not (after_ids < before_ids
+    return not (after_ids + withdrawn_ids < before_ids
                 or after_stats + withdrawn_stats < before_stats
                 or row_count < prev_row_count - orphan_count)
 
@@ -813,6 +815,75 @@ def repair_fotmob_ids(kept, live_rows):
     return fixed, refused
 
 
+YS_SOURCES = ('ys_id_same_numbering', 'ys_only', 'ys_number_page_verified', 'ys_number_unverified')
+YS_PROVEN = 'ys_number_page_verified'
+YS_ONLY = 'ys_only'
+YS_PENDING = 'ys_number_unverified'
+YS_STATS_REASON = (
+    'the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob '
+    'match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and '
+    'served as unavailable until a read proves the id or finds no page at that number.')
+
+
+def label_ys_ids(kept, quiet=False):
+    """Say which of three different things a number copied from the live feed is, instead of one word for all three.
+
+    Owner 2026-12-10 (parent 00:20): `ys_id_same_numbering` claimed both sites number matches the same way. On the
+    served file the 288 rows carrying it were three populations: 191 the FotMob page itself confirmed as this
+    fixture, 19 whose number has no page at all, and 70 no run had ever checked. One label cannot say that, and a
+    reader cannot tell a proved id from a guess.
+
+    So: a proved id keeps its number under `ys_number_page_verified`; a number with no page leaves
+    `fotmob_match_id` (into `fotmob_id_rejected`) and the row is `ys_only`, keeping the numbers YSscores gave it at
+    that same number; a number no run has checked keeps the row's numbers under `stats_unverified` with
+    `stats_state: unverified_id` and a written reason, so they are neither deleted nor served as confirmed, and a
+    later read that proves the id moves them back. Idempotent: a second call changes nothing.
+    """
+    out = {'page_verified': 0, 'ys_only': 0, 'unverified': 0, 'stats_demoted': 0, 'ids_withdrawn': 0}
+    is_map = hasattr(kept, 'values')
+    # a row is replaced by a copy, never mutated: the writer merges this run's fields against the rows it read, and
+    # a field changed in place on the object it read would compare equal to itself and never reach the file.
+    for k, m in (list(kept.items()) if is_map else list(enumerate(kept))):
+        if m.get('fotmob_id_source') not in YS_SOURCES:
+            continue
+        m = dict(m)
+        kept[k] = m
+        check = m.get('id_check')
+        if check in ('verified', 'stale_team_id'):
+            # the page was read and it is this fixture: the number is a FotMob match id, whatever it arrived as
+            m['fotmob_id_source'] = YS_PROVEN
+            out['page_verified'] += 1
+            if m.get('stats_unverified') and not m.get('stats'):
+                m['stats'] = m.pop('stats_unverified')
+            if m.get('stats'):
+                m.pop('stats_unverified', None)
+                m.pop('stats_state', None)
+                m.pop('stats_unverified_reason', None)
+            continue
+        if check == 'unchecked':
+            # there is no page at this number, so it is not a match id: it leaves the id field and the row keeps
+            # the numbers YSscores answered with at that same number
+            if m.get('fotmob_match_id'):
+                m['fotmob_id_rejected'] = str(m.get('fotmob_match_id'))
+                m['fotmob_match_id'] = None
+                out['ids_withdrawn'] += 1
+            m['fotmob_id_source'] = YS_ONLY
+            out['ys_only'] += 1
+            continue
+        m['fotmob_id_source'] = YS_PENDING
+        out['unverified'] += 1
+        if m.get('stats'):
+            m['stats_unverified'] = m.pop('stats')
+            out['stats_demoted'] += 1
+        if m.get('stats_unverified'):
+            m['stats_state'] = 'unverified_id'
+            m['stats_unverified_reason'] = YS_STATS_REASON
+    if any(out.values()) and not quiet:
+        print('YS_IDS page_verified %(page_verified)d | ys_only %(ys_only)d | unverified %(unverified)d'
+              ' | stats unconfirmed %(stats_demoted)d | ids withdrawn %(ids_withdrawn)d' % out)
+    return out
+
+
 def main():
     live_path = os.path.join(ROOT, 'match_live.json')
     out_path = os.path.join(ROOT, 'match_stats.json')
@@ -1089,7 +1160,8 @@ def main():
         # Owner 2026-12-09 (parent 04:50): the record of why a row has no numbers, and of where it moved
         # from, has to survive the build that follows, or the file states a condition and then loses the
         # sentence that explains it. Carried as they are; a read in this run overwrites them below.
-        for _carried in ('stats_absent', 'state_was', 'state_since_utc', 'reason', 'retry_after_utc'):
+        for _carried in ('stats_absent', 'state_was', 'state_since_utc', 'reason', 'retry_after_utc',
+                         'stats_unverified'):
             if old.get(_carried) and _carried not in entry:
                 entry[_carried] = old[_carried]
         if old.get('read_at_utc'):
@@ -1296,6 +1368,13 @@ def main():
     base_note = prev.get('note') or ('Per-match team stats, two-source verified (FotMob + YSscores). '
                                     'Values are as the source reports them: no derived values, no units added. '
                                     'A stat absent from every source has no row (never zero).')
+    ys_note = (' fotmob_id_source names where the id came from and how far it is proved: ys_number_page_verified ='
+               ' the number arrived in the live feed as ys_match_id and the FotMob page itself proved it is this'
+               ' fixture; ys_only = there is no page at that number, so the row has no fotmob_match_id and its'
+               ' numbers are YSscores\'; ys_number_unverified = the number arrived in the live feed and no run has'
+               ' checked it. A row whose id is unproved keeps the numbers it was read with under stats_unverified,'
+               ' with stats_state unverified_id and a reason, and serves no stats until a read proves or refutes the'
+               ' id.')
     id_note = (' id_check says what is known about a row\'s fotmob_match_id, from the page\'s own schema.org '
                'SportsEvent block compared with the ids the fixture is keyed by: verified = the page is this '
                'fixture; stale_team_id = the page is this fixture and one team id on the key is stale (its numbers '
@@ -1552,6 +1631,7 @@ def main():
     # instead of waiting for a read that will never come.
     identity = load_identity()
     id_counts = apply_identity(kept, identity)
+    ys_counts = label_ys_ids(kept)
 
     key_map = {}
     prev_km = prev.get('key_map') or {}
@@ -1597,7 +1677,9 @@ def main():
     # a row taken off the wire for a wrong id is an accounted drop, not a shrinking file: the guard compares
     # against what the file carried plus what this build deliberately withdrew, and prints the number.
     withdrawn_stats = (sum(1 for m in id_unverified_rows if prev_stats_by_key.get(m.get('match_key')))
-                       + len(unplayed_dropped))
+                       + len(unplayed_dropped)
+                       + ys_counts['stats_demoted'])
+    withdrawn_ids = ys_counts['ids_withdrawn']
     before_ids = sum(1 for m in prev_rows if m.get('fotmob_match_id'))
     after_ids = sum(1 for m in kept.values() if m.get('fotmob_match_id'))
     before_stats = sum(1 for m in prev_rows if m.get('stats'))
@@ -1608,10 +1690,11 @@ def main():
               % (len(id_unverified_rows), WITHDRAW_CEILING))
         return 3
     if not guard_allows(before_ids, after_ids, before_stats, after_stats, withdrawn_stats,
-                        len(prev_rows), len(kept), len(orphans)):
-        print('GUARD_REFUSED fotmob ids %d -> %d | rows with stats %d -> %d (+%d withdrawn for a wrong id)'
-              ' | rows %d -> %d: nothing written'
-              % (before_ids, after_ids, before_stats, after_stats, withdrawn_stats, len(prev_rows), len(kept)))
+                        len(prev_rows), len(kept), len(orphans), withdrawn_ids=withdrawn_ids):
+        print('GUARD_REFUSED fotmob ids %d -> %d (+%d withdrawn) | rows with stats %d -> %d (+%d withdrawn for a'
+              ' wrong or unproved id) | rows %d -> %d: nothing written'
+              % (before_ids, after_ids, withdrawn_ids, before_stats, after_stats, withdrawn_stats,
+                 len(prev_rows), len(kept)))
         return 3
     if id_unverified_rows:
         print('ID_WITHDRAWN %d fixture(s) whose page is another match: %s'
@@ -1626,7 +1709,8 @@ def main():
         'block': 'match_stats',
         'updated_at': NOW,
         'note': (base_note if 'state: finished' in base_note else base_note + state_note)
-                + ('' if 'id_check says' in base_note else id_note),
+                + ('' if 'id_check says' in base_note else id_note)
+                + ('' if 'fotmob_id_source names' in base_note else ys_note),
         'sources': prev.get('sources'),
         # a row whose page is another match does not ship: it stays in `kept` to be re-checked, and it is
         # counted here with the reason, so the number on the wire and the number of withdrawn rows are one story.
@@ -1648,6 +1732,12 @@ def main():
             # rows the centre carries but cannot key: they ship on the key they already have, and this is the
             # number of them, so an exception is a counted exception and never a silent one.
             'join_gap': _by_id['unkeyable'],
+            # the id's own accounting, in the four states the file can be in: a number the page proved, a number
+            # with no page, a number nothing checked, and the numbers held back because of the last one.
+            'ys_number_page_verified': ys_counts['page_verified'],
+            'ys_only': ys_counts['ys_only'],
+            'ys_number_unverified': ys_counts['unverified'],
+            'stats_unverified_id': ys_counts['stats_demoted'],
         },
         # the keys themselves, capped and with the real total beside the cap so a truncated list is never read as
         # the whole of it
@@ -1679,6 +1769,15 @@ def main():
     if isinstance(_disk, dict) and isinstance(_disk.get('matches'), list):
         doc['matches'] = lineup_index_merge.merge_rows(_disk['matches'], (prev or {}).get('matches') or [],
                                                       doc['matches'])
+        # the merge is the last writer of a row's fields, so the labels are applied to the rows that ship: a row
+        # this run did not touch comes back from the disk with the label the file carries, and it is the same rule.
+        _shipped = label_ys_ids(doc['matches'], quiet=True)
+        # a population, not this run's delta: a row demoted by an earlier build still carries its numbers under
+        # stats_unverified, and a reader asking how many are held back wants the file's answer, not tonight's.
+        doc['counts'].update({'ys_number_page_verified': _shipped['page_verified'],
+                              'ys_only': _shipped['ys_only'],
+                              'ys_number_unverified': _shipped['unverified'],
+                              'stats_unverified_id': sum(1 for r in doc['matches'] if r.get('stats_unverified'))})
     # owner 2026-12-07: the marker describes the content. This writer used to stamp its own clock, so five body
     # changes today went out under an unchanged stamp (d3386c4, 42bea8e, 712a037, d980172, d5313d4).
     try:

@@ -1,0 +1,77 @@
+name: kickoff-reread
+
+# Works the kickoff re-read queue. refresh-channels-live.yml builds data/kickoff_reread_queue.json; this reads it.
+#
+# Owner 2026-12-09 03:14 (parent): the queue held 459 rows, 458 of them `no source recorded for the time`, 67 past
+# their deadline, and nothing in the repo read the file. The queue script's own header says it writes the list "so
+# the lane that does the reading has a queue instead of a memory" - this is that lane, and it runs in its own
+# workflow so the reader and the writer of the queue are never the same cycle.
+#
+# 12 rows a cycle is a hard cap, not a time budget: a short cycle leaves the rest for the next one. 60 s sits
+# between the day-listing reads because ysscores rate-limits hard, and a run that comes back empty because it was
+# too fast is the failure mode that looks green.
+
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kickoff-reread
+  cancel-in-progress: false
+
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: The worker's own tests
+        env:
+          PYTHONPATH: scripts
+        run: python3 -m unittest tests.test_kickoff_reread_worker
+
+      - name: Work the queue
+        run: python3 scripts/kickoff_reread_worker.py --limit 12 --gap 60
+
+      - name: Publish
+        run: |
+          set -o pipefail
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          # stage only what this lane owns; a correction also moves match_center.json and match_stats.json, because
+          # the app joins the detail screen to the centre on the same key
+          git add match_channels.json fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json 2>/dev/null || git add match_channels.json fixture_layer.json data/kickoff_reread_worker.json
+          if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing to publish"; exit 0; fi
+          git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
+          # actions/checkout is a depth-1 clone, so a rebase replays this commit as add/add on every file. Rebuild
+          # the commit on the newest main instead, carrying exactly what the commit touched - a diff cannot miss a
+          # file, a hand-written list can.
+          keep=$(git diff --name-only HEAD^ HEAD)
+          rm -rf /tmp/keep && mkdir -p /tmp/keep
+          for f in $keep; do mkdir -p "/tmp/keep/$(dirname "$f")"; cp "$f" "/tmp/keep/$f"; done
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main --depth=1
+            git checkout -q -B kickoff-reread-build origin/main
+            for f in $keep; do
+              if [ -f "/tmp/keep/$f" ]; then mkdir -p "$(dirname "$f")"; cp "/tmp/keep/$f" "$f"; fi
+            done
+            git add match_channels.json fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json 2>/dev/null || true
+            if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing left to publish on attempt $i"; exit 0; fi
+            git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
+            if git push origin HEAD:main; then echo "KICKOFF REREAD: pushed on attempt $i"; exit 0; fi
+            echo "KICKOFF REREAD: push raced, rebuilding on the newest main in $((i*5))s"
+            sleep $((i*5))
+          done
+          echo "::error::KICKOFF REREAD: could not land the reads after 5 pushes"
+          exit 1

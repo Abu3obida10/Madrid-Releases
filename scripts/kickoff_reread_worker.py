@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""Work the kickoff re-read queue: read the page for the fixtures whose time nobody has re-read.
+
+Owner 2026-12-09 03:14 (parent). scripts/kickoff_reread_queue.py writes WHICH fixtures are overdue for a re-read
+and by when, "so the lane that does the reading has a queue instead of a memory". Nothing read that file: 459 rows,
+458 of them `no source recorded for the time`, 67 already past their deadline. A written list nobody works is not a
+result. This is the worker.
+
+Rules it runs under, all of them the owner's:
+
+  * the rows due now, oldest deadline first, at most --limit (12) per run - a hard cap, not a time budget;
+  * one read per calendar day, not one per fixture: the day listing states every clock on that date, and the site
+    rate-limits hard, so --gap seconds sit between day reads;
+  * a fixture the listing no longer carries is refused with the reason and the moment it was refused, and is not
+    tried again once its day has passed;
+  * the read lands in two places, because one is not enough: the published row in match_channels.json (in place when
+    the time agrees, a re-keying correction when it does not) and the layer row's own `source` for the same match -
+    without the second, the old row stays `unrecorded` forever;
+  * nothing is guessed: a fixture that is not on the listing has no time to read, and no value is written.
+
+The queue is built by refresh-channels-live.yml. This worker runs in its own workflow so that the reader and the
+writer of the queue are never the same run.
+
+usage: kickoff_reread_worker.py [--root DIR] [--limit 12] [--gap 60] [--now ISO] [--dry-run]
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+import ys_day_fixtures as ydf                      # noqa: E402  the day listing's own reader
+from apply_match_channels_patch import apply_centre, apply_patch, apply_stats  # noqa: E402  a correction
+# re-keys in place, and the centre and the stats join the app on the same key: a correction that stops at
+# match_channels leaves the detail screen pointing at a key nothing else carries.
+from feed_stamp import save_feed                    # noqa: E402  the one place a feed's marker moves
+
+QUEUE = 'data/kickoff_reread_queue.json'
+STATE = 'data/kickoff_reread_worker.json'
+CHANNELS = 'match_channels.json'
+LAYER = 'fixture_layer.json'
+GAP = 60.0
+LIMIT = 12
+KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
+
+
+def now_z(now=None):
+    return (now or dt.datetime.utcnow()).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def due_in(row):
+    v = row.get('due_in_days')
+    return 0 if v is None else int(v)
+
+
+def pair_of(match_key):
+    m = KEY.match(str(match_key or ''))
+    return (m.group(3), m.group(4)) if m else (None, None)
+
+
+def key_of(kickoff_utc, home, away):
+    return '%s|%s|ys:%s|ys:%s' % (kickoff_utc[:10], kickoff_utc[11:16], home, away)
+
+
+def due_rows(queue, state, limit=LIMIT, today=None):
+    """The rows to read now: due, oldest deadline first, at most `limit`, minus the refusals that stand.
+
+    A refusal stands once the fixture's day has passed - there is no page left to read - and is retried while the
+    match is still to come, because a listing that did not carry the fixture yet may carry it later.
+    """
+    today = today or dt.datetime.utcnow().strftime('%Y-%m-%d')
+    refused = (state or {}).get('refused') or {}
+    rows = [r for r in (queue.get('rows') or []) if due_in(r) <= 0]
+    rows.sort(key=lambda r: (due_in(r), r.get('kickoff_utc') or '', r.get('match_key') or ''))
+    out = []
+    for r in rows:
+        ref = refused.get(r.get('match_key'))
+        if ref and str(ref.get('date') or '') < today:
+            continue
+        out.append(r)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def listing_day(row):
+    """The day listing that carries this fixture: the site prints Pacific wall clock, the key is UTC.
+
+    A 20:00 kickoff in Pacific is the next UTC day, so reading the listing for the key's own date would look for a
+    fixture on a page that cannot carry it. No kickoff, no day: the row is left for the queue's next build.
+    """
+    ko = str(row.get('kickoff_utc') or '')
+    if len(ko) < 19:
+        return None
+    try:
+        inst = dt.datetime.strptime(ko[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+    return inst.astimezone(ydf.PACIFIC).date().isoformat()
+
+
+def find_listed(day_rows, match_key):
+    """The listing's row for this fixture, by the id pair it prints. The sides may be listed either way round."""
+    home, away = pair_of(match_key)
+    if not home or not away:
+        return None
+    want = {home, away}
+    for r in day_rows:
+        if set(r.get('ids') or []) == want:
+            return r
+    return None
+
+
+def read_entry(url, read_at, value_utc):
+    """The record a listing read leaves behind: the page, the moment, the value, and how strong the read is."""
+    return {'kind': 'listing_read', 'feed': 'ys_day', 'url': url, 'read_at_utc': read_at, 'value_utc': value_utc}
+
+
+def plan(rows, listings):
+    """What this run would do with each row, decided before anything is written.
+
+    `listings` maps a date to {'rows', 'url', 'read_at_utc'} for the day listing that was read.
+    """
+    out = {'recorded': [], 'corrections': [], 'refused': [], 'unread': []}
+    for r in rows:
+        day = listing_day(r)
+        got = listings.get(day) if day else None
+        if not got:
+            out['unread'].append({'match_key': r.get('match_key'), 'date': day,
+                                  'why': 'the day listing for %s was not read' % day})
+            continue
+        hit = find_listed(got['rows'], r.get('match_key'))
+        if hit is None:
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+                                   'why': 'not on the day listing for %s' % day})
+            continue
+        try:
+            ko = ydf.kickoff_utc(dt.date.fromisoformat(day), hit['clock']).strftime('%Y-%m-%dT%H:%M:%SZ')
+        except Exception as e:                       # noqa: BLE001 - a page that will not parse is a refusal
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+                                   'why': 'the listing clock could not be read: %s' % e})
+            continue
+        entry = read_entry(got['url'], got['read_at_utc'], ko)
+        if ko == r.get('kickoff_utc'):
+            out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry})
+            continue
+        home, away = pair_of(r.get('match_key'))
+        out['corrections'].append({'retired_key': r.get('match_key'), 'new_key': key_of(ko, home, away),
+                                   'kickoff_utc': ko, 'entry': entry, 'date': ko[:10]})
+    return out
+
+
+READS_KEPT = 5
+
+
+def record_on_row(row, entry):
+    """Put the read on a published row without touching its time. Returns True when the row changed.
+
+    The newest read goes first, and `kickoff_source_read_at` moves to it: the field says when the source of the
+    published time was read, and a re-read that found the same value is the freshest statement of that. The page the
+    row names is kept as it was - replacing a page read with a listing read would weaken the record, not freshen it.
+    A re-read at a different moment is a second entry, not a duplicate of the first; the list keeps the newest five.
+    """
+    before = (row.get('kickoff_source'), row.get('kickoff_source_read_at'), json.dumps(row.get('kickoff_sources'),
+                                                                                       sort_keys=True))
+    listed = [x for x in (row.get('kickoff_sources') or []) if isinstance(x, dict)]
+    same = [x for x in listed if x.get('url') == entry['url'] and x.get('value_utc') == entry['value_utc']
+            and x.get('read_at_utc') == entry['read_at_utc']]
+    if not same:
+        listed.insert(0, dict(entry))
+    row['kickoff_sources'] = listed[:READS_KEPT]
+    if not row.get('kickoff_source'):
+        row['kickoff_source'] = entry['url']
+    row['kickoff_source_read_at'] = entry['read_at_utc']
+    after = (row.get('kickoff_source'), row.get('kickoff_source_read_at'), json.dumps(row.get('kickoff_sources'),
+                                                                                      sort_keys=True))
+    return before != after
+
+
+def correction_patch(c):
+    """A correction in the shape apply_match_channels_patch.py reads: the time moves and the record moves with it."""
+    ko = c['kickoff_utc']
+    row = {'match_key': c['new_key'], 'date': ko[:10], 'kickoff_utc': ko, 'kickoff_gmt': ko[11:16],
+           'kickoff_source': c['entry']['url'], 'kickoff_sources': [dict(c['entry'])],
+           'kickoff_source_count': 1, 'kickoff_state': 'single_source'}
+    return {'corrections': [{'retired_key': c['retired_key'], 'new_key': c['new_key'], 'row': row}]}
+
+
+def apply_plan(plan_out, channels, layer, now=None):
+    """Land the plan in both places. Returns the counts and every refusal that a write itself produced."""
+    counts = {'recorded': 0, 'corrected': 0, 'refused': len(plan_out['refused']), 'layer_updated': 0,
+              'layer_missing': 0, 'write_refused': 0}
+    landed = []
+    refusals = list(plan_out['refused'])
+    by_key = {m.get('match_key'): m for m in channels.get('matches') or []}
+    layer_by_key = {r.get('match_key'): r for r in layer.get('rows') or []}
+
+    for rec in plan_out['recorded']:
+        row = by_key.get(rec['match_key'])
+        if row is not None and record_on_row(row, rec['entry']):
+            counts['recorded'] += 1
+        lrow = layer_by_key.get(rec['match_key'])
+        if lrow is None:
+            counts['layer_missing'] += 1
+        else:
+            lrow['source'] = dict(rec['entry'])
+            counts['layer_updated'] += 1
+
+    for c in plan_out['corrections']:
+        patch = correction_patch(c)
+        res = apply_patch(channels, patch)
+        if res.get('problems'):
+            counts['write_refused'] += 1
+            refusals.append({'match_key': c['retired_key'], 'date': c['date'], 'at': now_z(now),
+                             'why': 'the correction was refused: %s' % '; '.join(res['problems'][:2])})
+            continue
+        counts['corrected'] += 1
+        landed.append(patch)
+        by_key = {m.get('match_key'): m for m in channels.get('matches') or []}
+        # the layer row for the same match moves with the correction: a layer row left at the old time is the
+        # stale copy that made this queue necessary in the first place.
+        lrow = layer_by_key.pop(c['retired_key'], None) or layer_by_key.pop(c['new_key'], None)
+        if lrow is None:
+            counts['layer_missing'] += 1
+        else:
+            history = list(lrow.get('key_history') or [])
+            if c['retired_key'] not in history:
+                history.append(c['retired_key'])
+            lrow['key_history'] = history[-6:]
+            lrow['match_key'] = c['new_key']
+            lrow['kickoff_utc'] = c['kickoff_utc']
+            lrow['date'] = c['kickoff_utc'][:10]
+            lrow['source'] = dict(c['entry'])
+            layer_by_key[c['new_key']] = lrow
+            counts['layer_updated'] += 1
+    return counts, refusals, landed
+
+
+def move_downstream(root, patches, now=None):
+    """The same corrections in match_center.json and match_stats.json, on the key the app clicks through."""
+    moved = {}
+    for patch in patches:
+        for name, fn in (('match_center.json', apply_centre), ('match_stats.json', apply_stats)):
+            q = os.path.join(root, name)
+            if not os.path.exists(q):
+                continue
+            doc = json.load(open(q, encoding='utf-8'))
+            side = fn(doc, patch)
+            if side.get('moved'):
+                save_feed(q, doc, now=now)
+                moved[name] = moved.get(name, 0) + side['moved']
+    return moved
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--root', default=ROOT)
+    ap.add_argument('--limit', type=int, default=LIMIT, help='hard cap on rows read in one run')
+    ap.add_argument('--gap', type=float, default=GAP, help='seconds between day-listing reads')
+    ap.add_argument('--now', default=None, help='ISO instant to treat as now (tests)')
+    ap.add_argument('--dry-run', action='store_true')
+    a = ap.parse_args(argv)
+
+    now = dt.datetime.strptime(a.now, '%Y-%m-%dT%H:%M:%SZ') if a.now else dt.datetime.utcnow()
+    qpath = os.path.join(a.root, QUEUE)
+    if not os.path.exists(qpath):
+        print(json.dumps({'skipped': 'no queue file at %s' % qpath}))
+        return 0
+    queue = json.load(open(qpath, encoding='utf-8'))
+    spath = os.path.join(a.root, STATE)
+    state = json.load(open(spath, encoding='utf-8')) if os.path.exists(spath) else {'schema': 1, 'refused': {}}
+
+    rows = due_rows(queue, state, a.limit, today=now.strftime('%Y-%m-%d'))
+    due_total = len([r for r in (queue.get('rows') or []) if due_in(r) <= 0])
+
+    listings = {}
+    read_at = now_z(now)
+    for n, day in enumerate(sorted({d for d in (listing_day(r) for r in rows) if d})):
+        if n and a.gap:
+            time.sleep(a.gap)                     # the site rate-limits hard; one read per day, spaced
+        d = dt.date.fromisoformat(day)
+        url = ydf.DATE_URL + '?' + ydf.locale_date(d)
+        try:
+            html = ydf.fetch(ydf.DATE_URL, {'get_date': ydf.locale_date(d)})
+        except Exception as e:                    # noqa: BLE001 - a page that would not load is not a read
+            print('day listing %s failed: %s' % (day, e), file=sys.stderr)
+            continue
+        listings[day] = {'rows': ydf.parse_day(html), 'url': url, 'read_at_utc': read_at}
+
+    plan_out = plan(rows, listings)
+    if a.dry_run:
+        print(json.dumps({'rows': len(rows), 'due_total': due_total, 'days_read': len(listings),
+                          'planned': {k: len(v) for k, v in plan_out.items()},
+                          'refused': plan_out['refused'][:5]}, ensure_ascii=False, indent=1))
+        return 0
+
+    channels = json.load(open(os.path.join(a.root, CHANNELS), encoding='utf-8'))
+    layer = json.load(open(os.path.join(a.root, LAYER), encoding='utf-8'))
+    counts, refusals, landed = apply_plan(plan_out, channels, layer, now=now)
+    counts['moved_downstream'] = move_downstream(a.root, landed, now=now)
+
+    for r in refusals:
+        state.setdefault('refused', {})[r['match_key']] = {'why': r['why'], 'at': r['at'], 'date': r['date']}
+    state['schema'] = 1
+    state['last_run'] = now_z(now)
+    state['counts'] = counts
+    state['remaining_due'] = max(0, due_total - len(rows))
+    state['limit'] = a.limit
+
+    changed, stamp = save_feed(os.path.join(a.root, CHANNELS), channels, now=now)
+    if counts['layer_updated']:
+        layer['generated_at'] = now_z(now)
+        with open(os.path.join(a.root, LAYER), 'w', encoding='utf-8') as f:
+            json.dump(layer, f, ensure_ascii=False, indent=1)
+    with open(spath, 'w', encoding='utf-8') as f:
+        json.dump(state, f, ensure_ascii=False, indent=1)
+
+    print(json.dumps({'rows': len(rows), 'due_total': due_total, 'days_read': len(listings),
+                      'counts': counts, 'channels_changed': changed, 'marker': stamp,
+                      'remaining_due': state['remaining_due'],
+                      'refused': refusals[:5]}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -58,7 +58,7 @@ class WhatTheReplacedBaselineSaid(unittest.TestCase):
             fresh = dict(base['files']['match_center.json'])
             old = dict(base)
             old['accepted_at'] = OLD_TS
-            old['files'] = {'match_center.json': dict(fresh, records=99, complete_ratio=1.0,
+            old['files'] = {'match_center.json': dict(fresh, coverage_rows=99, complete_ratio=1.0,
                                                       baseline_from_ts='2026-12-07T01:00:00Z')}
             _write(tmp, old)
 
@@ -68,14 +68,14 @@ class WhatTheReplacedBaselineSaid(unittest.TestCase):
             sup = new['superseded_baseline']
             self.assertEqual(sup['accepted_at'], OLD_TS)
             kept = sup['files']['match_center.json']
-            self.assertEqual(kept['records'], 99)
+            self.assertEqual(kept['coverage_rows'], 99)
             self.assertEqual(kept['complete_ratio'], 1.0)
             self.assertEqual(kept['baseline_from_ts'], '2026-12-07T01:00:00Z')
             self.assertIn('supersedes the baseline accepted at %s' % OLD_TS, new['note'])
-            self.assertIn('records 99 -> %s' % fresh['records'], new['note'])
+            self.assertIn('coverage rows 99 -> %s' % fresh['coverage_rows'], new['note'])
             self.assertIn('100.0% ->', new['note'])
             # the new numbers are the reference, and the old ones are not read back as it
-            self.assertEqual(new['files']['match_center.json']['records'], fresh['records'])
+            self.assertEqual(new['files']['match_center.json']['coverage_rows'], fresh['coverage_rows'])
             self.assertEqual(new['accepted_at'], json.loads(json.dumps(new))['accepted_at'])
 
     def test_a_rebaseline_that_moved_nothing_says_nothing(self):
@@ -85,8 +85,8 @@ class WhatTheReplacedBaselineSaid(unittest.TestCase):
             first = _read(tmp)
             gate(tmp, only='match_center.json', extra=['--update-baseline', '--force-baseline'])
             second = _read(tmp)
-            self.assertEqual(first['files']['match_center.json']['records'],
-                             second['files']['match_center.json']['records'])
+            self.assertEqual(first['files']['match_center.json']['coverage_rows'],
+                             second['files']['match_center.json']['coverage_rows'])
             self.assertNotIn('superseded_baseline', second)
 
     def test_a_truncated_old_baseline_does_not_stop_the_write(self):
@@ -121,7 +121,7 @@ class TheHelpersOnTheirOwn(unittest.TestCase):
         sup = {'accepted_at': OLD_TS,
                'files': {'a.json': {'records': 85, 'content_records': 54, 'complete_ratio': 1.0}}}
         text = V.superseded_note(sup, {'a.json': {'records': 85, 'content_records': 60, 'complete_ratio': 1.0}})
-        self.assertIn('a.json content_records 54 -> 60 (records and complete unchanged)', text)
+        self.assertIn('a.json content_records 54 -> 60 (coverage rows and complete unchanged)', text)
         self.assertNotIn('records 85 -> 85', text)
 
     def test_a_file_that_left_the_baseline_is_named(self):

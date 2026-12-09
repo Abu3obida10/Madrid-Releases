@@ -564,6 +564,11 @@ def field_of(path):
 def kickoff_passed(row, spec, now):
     """True when this record's kickoff is at or before now, i.e. when a missing value is a missing value.
 
+    Owner 2026-12-09 (parent, 18:11): "rows with no kickoff are included here and excluded from metric denominators -
+    never use this count as a denominator." That sentence is the whole guard on this rule: the coverage population
+    and a metric's denominator are two populations, and on 2026-12-09 a regression message printed one beside a
+    ratio computed on the other (past_match_without_score read 7 of 414 while the message said "records 436 -> 429").
+
     Owner 2026-12-07 (parent): "change it to judge only records whose kickoff has passed, and keep the future out of the
     denominator entirely." On 2026-12-07 match_center held 495 records: 136 were future fixtures with no score, which
     is correct, and they were 30 points of score_home's ratio without one score being lost. Only 15 past records lacked
@@ -951,7 +956,12 @@ def add_metric(res, check, count, total, detail, sample=None):
     keys = []
     for s in sample or []:
         keys.append(str(s[0]) if isinstance(s, (list, tuple)) else str(s))
+    # `total` is the population this metric measured. Without it the only denominator in the run was the file's
+    # coverage records, and a regression message printed that number beside a ratio computed on a different
+    # population: on 2026-12-09 past_match_without_score read 7 of 414 while the message said "records 436 -> 429"
+    # (owner 2026-12-09 18:08: "رقم في التقرير مصدره الملف مايدعمهوش = نفس العيب").
     res["metrics"][check] = {"count": count,
+                             "total": total,
                              "ratio": round(count / total, 4) if total else 0.0,
                              "detail": detail,
                              "rows": keys[:5]}
@@ -3988,7 +3998,7 @@ def write_history(path, health, keep=1):
         "errors": health["summary"]["errors"],
         "warnings": health["summary"]["warnings"],
         "findings": findings_of(health),
-        "files": {n: {"records": r.get("records", 0),
+        "files": {n: {"coverage_rows": r.get("records", 0), "records": r.get("records", 0),
                       "complete": r.get("complete", 0),
                       "ratio": r.get("complete_ratio", 0.0),
                       "sha": r.get("sha256"),
@@ -4061,12 +4071,12 @@ def coverage_of(res):
         if not isinstance(v, dict):
             return v
         out = {"ratio": v.get("ratio", 0.0)}
-        for c in ("present", "count"):
+        for c in ("present", "count", "total"):
             if c in v:
                 out[c] = v[c]
         return out
 
-    return {"records": res.get("records", 0),
+    return {"coverage_rows": res.get("records", 0),
             "content_records": res.get("content_records", 0),
             "content_fields": {k: v for k, v in (res.get("content_fields") or {}).items()},
             "complete_ratio": res.get("complete_ratio", 0.0),
@@ -4098,8 +4108,10 @@ def superseded_of(old, new_files):
         if not isinstance(cur, dict):
             gone.append(name)
             continue
-        if any(entry.get(k) != cur.get(k) for k in ("records", "content_records", "complete_ratio")):
-            moved[name] = {"records": entry.get("records", 0),
+        if any(entry.get(k, entry.get("records") if k == "coverage_rows" else None)
+               != cur.get(k, cur.get("records") if k == "coverage_rows" else None)
+               for k in ("coverage_rows", "content_records", "complete_ratio")):
+            moved[name] = {"coverage_rows": entry.get("coverage_rows", entry.get("records", 0)),
                            "content_records": entry.get("content_records", 0),
                            "complete_ratio": entry.get("complete_ratio", 0.0),
                            "baseline_from_ts": entry.get("baseline_from_ts") or ""}
@@ -4134,17 +4146,18 @@ def superseded_note(sup, new_files, limit=4):
     for name in names[:limit]:
         entry = sup["files"][name]
         cur = new_files.get(name) or {}
-        old_rec, new_rec = entry.get("records"), cur.get("records", 0)
+        old_rec = entry.get("coverage_rows", entry.get("records"))
+        new_rec = cur.get("coverage_rows", cur.get("records", 0))
         old_pct = float(entry.get("complete_ratio") or 0.0) * 100.0
         new_pct = float(cur.get("complete_ratio") or 0.0) * 100.0
         # A file whose records and ratio stand still but whose content_records moved is still a different
         # reference, and printing "85 -> 85, 100.0% -> 100.0%" reads as a bug in the note. Say which number
         # moved instead of printing the two that did not.
         if old_rec != new_rec or abs(old_pct - new_pct) >= 0.05:
-            parts.append("%s records %s -> %s, complete %.1f%% -> %.1f%%"
+            parts.append("%s coverage rows %s -> %s, complete %.1f%% -> %.1f%%"
                          % (name, old_rec, new_rec, old_pct, new_pct))
         else:
-            parts.append("%s content_records %s -> %s (records and complete unchanged)"
+            parts.append("%s content_records %s -> %s (coverage rows and complete unchanged)"
                          % (name, entry.get("content_records"), cur.get("content_records", 0)))
     if len(names) > limit:
         parts.append("and %d more file(s)" % (len(names) - limit))
@@ -4258,6 +4271,8 @@ def baseline_accepted_at():
 def _renamed_baseline(cov):
     """The baseline read with the counter names the gate uses today, and nothing else changed."""
     out = dict(cov)
+    if "coverage_rows" not in out and "records" in out:
+        out["coverage_rows"] = out["records"]
     for old, new in RENAMED_METRICS.items():
         metrics = dict(out.get("metrics") or {})
         if old in metrics and new not in metrics:
@@ -4284,7 +4299,35 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
         return {"regressions": out, "reports": reports, "ratchet": {}}
     metric_margin = metric_margin or {}
     now_cov, base_cov = coverage_of(res), _renamed_baseline(base)
-    b_rec, n_rec = base_cov.get("records") or 0, now_cov["records"]
+    b_rec = base_cov.get("coverage_rows") or base_cov.get("records") or 0
+    n_rec = now_cov.get("coverage_rows") or now_cov.get("records") or 0
+
+    def _measured(entry):
+        """The rows this metric measured, or None when the baseline predates the field.
+
+        Owner 2026-12-09 (parent 18:08): the file's coverage records and a metric's own denominator are two
+        populations and were printed as one. A message about a metric says the metric's denominator or says it is
+        not recorded; it never borrows the file's count.
+        """
+        if isinstance(entry, dict) and entry.get("total") is not None:
+            return entry["total"]
+        # A baseline written before this field carries only count and ratio, and the denominator is still in
+        # those two numbers: 7 / 0.0169 = 414. It is labelled as derived where it is printed, so nobody reads a
+        # reconstruction as a recorded value.
+        if isinstance(entry, dict):
+            c, r = entry.get("count"), entry.get("ratio")
+            if isinstance(c, int) and isinstance(r, (int, float)) and r > 0:
+                return int(round(c / r))
+        return None
+
+    def _rows_measured(b_entry, n_entry):
+        """`414 -> 418 rows measured`, or the honest half of it when the baseline predates the field."""
+        nb, nn = _measured(b_entry), _measured(n_entry)
+        if nb is not None and nn is not None:
+            return "%d -> %d rows measured" % (nb, nn)
+        if nn is not None:
+            return "%d rows measured now (the baseline carries no denominator for this metric)" % nn
+        return "an unrecorded number of rows measured"
     if b_rec and n_rec < b_rec - max(min_rows, int(round(b_rec * margin_records))):
         if res.get("window_measured"):
             # The rows are a moving window: a smaller file can be a quieter six hours with nothing lost, so the
@@ -4518,16 +4561,16 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                 fell = []
             if fell:
                 out.append({"check": "metric_worse",
-                            "detail": "%s %.1f%% -> %.1f%% with records %d -> %d: %d record(s) that were present "
+                            "detail": "%s %.1f%% -> %.1f%% over %s: %d record(s) that were present "
                                       "and fine are defective now: %s%s"
-                                      % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, b_rec, n_rec, len(fell),
+                                      % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _rows_measured(b, n), len(fell),
                                          ", ".join(fell[:6]),
                                          (" (+%d more)" % (len(fell) - 6)) if len(fell) > 6 else "")})
             elif _ratio_of(n) > _ratio_of(b) + allowed:
                 reports.append({"check": "metric_diluted",
-                                "detail": "%s %.1f%% -> %.1f%% with records %d -> %d: no record lost the field, "
+                                "detail": "%s %.1f%% -> %.1f%% over %s: no record lost the field, "
                                           "%d record(s) are new and arrive without it%s"
-                                          % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, b_rec, n_rec, len(fresh),
+                                          % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _rows_measured(b, n), len(fresh),
                                              ("; %d came back" % len(back)) if back else "")})
             continue
         # A baseline written before this change carries no row keys, so this file is measured on counts until
@@ -4538,16 +4581,21 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
         # fixtures whose source has nothing yet adds defective records without taking one away: the ratio
         # rises and nothing is lost. A record that had the value and lost it lowers the fine count and fails.
         # Owner 2026-12-07 (parent): "the count is the thing a reader sees".
-        b_ok = max(0, b_rec - _count_of(b, b_rec))
-        n_ok = max(0, n_rec - _count_of(n, n_rec))
+        # The fine count is this metric's rows minus this metric's defects. It used the file's coverage records as
+        # its denominator, so a metric measuring 414 past rows reported a fine count out of 436.
+        b_den, n_den = _measured(b), _measured(n)
+        b_ok = max(0, (b_den if b_den is not None else b_rec) - _count_of(b, b_rec))
+        n_ok = max(0, (n_den if n_den is not None else n_rec) - _count_of(n, n_rec))
+        fine_known = b_den is not None and n_den is not None
         rose = _ratio_of(n) > _ratio_of(b) + allowed
         if b_ok and n_ok < b_ok - 1:
             where = [str(x) for x in (((res.get("metrics") or {}).get(m) or {}).get("rows") or []) if x][:6]
             out.append({"check": "metric_worse",
-                        "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%) with records %d -> %d and fine count "
-                                  "%d -> %d: the count of records without the defect fell%s"
+                        "detail": "%s %.1f%% -> %.1f%% (baseline %.1f%%) over %s%s: the count of "
+                                  "records without the defect fell%s"
                                   % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _ratio_of(b) * 100,
-                                     b_rec, n_rec, b_ok, n_ok,
+                                     _rows_measured(b, n),
+                                     (" (fine %d -> %d)" % (b_ok, n_ok)) if fine_known else "",
                                      ("; records carrying it: " + ", ".join(where)) if where else "")})
         elif rose:
             if m == "crest_missing_for_team_id":
@@ -4559,9 +4607,10 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                              baseline_accepted_at())})
             else:
                 reports.append({"check": "metric_diluted",
-                                "detail": "%s %.1f%% -> %.1f%% with records %d -> %d and fine count %d -> %d: "
+                                "detail": "%s %.1f%% -> %.1f%% over %s%s: "
                                           "the ratio rose, the count did not fall"
-                                          % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, b_rec, n_rec, b_ok, n_ok)})
+                                          % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _rows_measured(b, n),
+                                             (" (fine %d -> %d)" % (b_ok, n_ok)) if fine_known else "")})
     # A counter the baseline does not carry cannot be compared, and saying nothing about it is the silent
     # pass this gate exists to avoid: on 2026-12-07 four matches lost their status and three rows lost their
     # provenance while every counter in the baseline was still satisfied. A new counter says so until someone
@@ -6072,7 +6121,14 @@ def main(argv=None):
         "centre_quarantine": centre_quarantine_block(getattr(a, "dir", ".") or "."),
         # The key sets are the baseline's business. health.json is written and committed on every run, and
         # carrying every record key would turn a 35 KB file into a quarter of a megabyte per run.
-        "files": {n: {k: v for k, v in r.items() if k != "sets"} for n, r in results.items()},
+        # Owner 2026-12-09 (parent, 18:11): "records ده اسم كذّاب ... سمّيه coverage_rows أو population_rows - أي اسم
+        # بيقول إنه تعداد تغطية مش مقام." The field is the file's coverage population: it includes rows with no
+        # kickoff, which a metric's denominator excludes. `records` stays in this block for one cycle because the
+        # publisher's lane reads health.json and a rename is not worth landing hours before a deploy; every reader
+        # inside this file uses coverage_rows, and `records` is dropped from here in the next change.
+        "files": {n: dict({k: v for k, v in r.items() if k != "sets"},
+                          coverage_rows=r.get("records", 0))
+                  for n, r in results.items()},
         "limits": {"coverage_margin": margin, "record_margin": record_margin,
                    "min_rows": min_rows, "crest_sample": sample,
                    "limits_file": limit_file if os.path.exists(limit_file) else "",

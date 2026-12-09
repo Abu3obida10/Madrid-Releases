@@ -49,6 +49,15 @@ PLACEHOLDERS = {
 }
 # Markers that mean the builder leaked its own template into a line the screen shows.
 JUNK_RE = re.compile(r"•\s*\[\s*\]|\[\s*\]|\{\{|\}\}|\bNone\b|\bnull\b|\bundefined\b|\bNaN\b")
+# Owner 2026-12-09 (parent): the news lane leaked the single-brace form of its own template into a headline and
+# nothing caught it. JUNK_RE only knew the double-brace shape, and a headline is a free-text field, which the junk
+# check skipped altogether - so `{title}` as a headline was invisible to the gate. A brace token is never prose and
+# never a vocabulary word, so this marker is looked for in every string field, free text included. A brace token at
+# the start of a URL or a path is an endpoint the file documents (`/match/{id}/`), not a leak, so that shape is
+# excused by construction rather than by a list of files. Measured before adding it: 0 non-url brace tokens in the
+# 2525 served JSON files, so no published row changes meaning.
+TEMPLATE_TOKEN_RE = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
+ENDPOINT_SHAPE_RE = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.\-]*://|/)")
 TRAILING_ELLIPSIS = ("…", "...")
 
 MIN_FREQ, MAX_FREQ = 1000, 30000        # MHz; Ku 10700-12750, C 3400-4200, Ka 18000-22000
@@ -172,7 +181,14 @@ SPECS = {
         "key": "id",
         "key_fields": ["title_ar", "published_at"],
         "free_text": ["title_ar"],      # a headline is prose; a dash in it is punctuation
-        "enum": set(),
+        # body_kind is the vocabulary the news lane writes about the item's own body, three words:
+        #   article - the source gave a body for this item
+        #   post    - the item is a short post, not an article
+        #   none    - the source was read and had no body for it
+        # `none` is one of the three words, not a value somebody forgot to fill. Counted as a placeholder it put 59
+        # errors on news.json at 08:44Z on 2026-12-09 (62 in the file itself) while the real placeholder count in
+        # that file was 0 - and the false count hid any real placeholder beside it (parent 2026-12-09).
+        "enum": {"body_kind"},
         "enum_paths": [],
         "kickoff_fields": ["published_at"],
         "max_age_min": 1560,    # last 24 hours by design; a day of slack before it is a warning
@@ -1016,7 +1032,11 @@ def check_text_hygiene(res, rows, spec):
                 (dash_warn if fld in free else dash_err).append((key, where, v[:80]))
             if v.lower() in PLACEHOLDERS and fld not in enum and not in_enum_tree:
                 ph_err.append((key, where, v))
-            if fld not in free and not in_enum_tree and JUNK_RE.search(v):
+            # A leaked brace token is checked in every field: prose is not where `{title}` belongs, and a vocabulary
+            # word is never written as `{kind}`. Everything else JUNK_RE knows stays exempt in prose, where a bracket
+            # or the word `null` can be the writer's own text.
+            template = bool(TEMPLATE_TOKEN_RE.search(v)) and not ENDPOINT_SHAPE_RE.match(v)
+            if template or (fld not in free and not in_enum_tree and JUNK_RE.search(v)):
                 junk_err.append((key, where, v[:80]))
     add_error(res, "dash", len(dash_err), "em/en dash used as a value in a rendered field", dash_err)
     add_warning(res, "dash_in_prose", len(dash_warn), "em/en dash inside a prose field", dash_warn)

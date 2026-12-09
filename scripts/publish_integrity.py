@@ -30,6 +30,7 @@ row-count check pass. Catching that needs each served file's age against its own
 madrid-centre-dispatch /watch reports per file since 2026-12-08T04:20Z.
 """
 import argparse
+import datetime
 import hashlib
 import json
 import os
@@ -110,6 +111,59 @@ def rows_of(doc):
     return None
 
 
+# Owner 2026-12-09 (parent): "العدد مش مقياس ... vanished بس هو اللي يبقى أحمر: الماتش لسه في match_center ومفيش له
+# صف." A row count that falls is not a loss on its own. match_scorers.json fell 623 -> 429 on 2026-12-08 and nothing
+# was lost: 188 of the 259 keys that went are the same matches under their ys: keys, the other 71 aged out of the
+# centre, and 65 matches came in. What is a loss is a match the centre still carries, finished, with a score, and no
+# row anywhere. That number is 0 of 400 finished matches today, and it is the one this lane is red for.
+CENTRE_PROJECTIONS = ('match_scorers.json',)
+
+# Owner 2026-12-09 (parent): "لو المرجع عمره أكبر من ٢٦ ساعة، الحارس يبقى أحمر ويقول المرجع قديم." The reference is
+# written by the daily lane (publish-integrity.yml, 03:20Z) and the 30-minute lane runs --no-write. It went 35 hours
+# without being written, so every run compared today against a state older than a day and then reported on it.
+REFERENCE_MAX_AGE_H = 26
+
+
+def row_list(doc):
+    """The rows a file carries, whatever it calls them."""
+    if isinstance(doc, list):
+        return doc
+    if isinstance(doc, dict):
+        for k in ROW_KEYS:
+            v = doc.get(k)
+            if isinstance(v, list):
+                return v
+    return []
+
+
+def unserved_finished(centre, keys):
+    """Finished matches the centre carries that no row of this file carries.
+
+    A file that projects the centre match by match has to carry one row per finished match. A row missing there is a
+    match whose goals the app cannot show, and no amount of re-keying explains it.
+    """
+    rows = centre.get('matches') if isinstance(centre, dict) else centre
+    out = []
+    for m in rows or []:
+        if not isinstance(m, dict) or m.get('status') != 'finished':
+            continue
+        score = m.get('score')
+        if not isinstance(score, dict) or score.get('home') is None or score.get('away') is None:
+            continue
+        if m.get('match_key') not in keys:
+            out.append(m.get('match_key'))
+    return out
+
+
+def age_hours(stamp):
+    """How old a recorded stamp is, in hours. None when the stamp cannot be read."""
+    try:
+        when = datetime.datetime.strptime(stamp, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+    except Exception:
+        return None
+    return (datetime.datetime.now(datetime.timezone.utc) - when).total_seconds() / 3600.0
+
+
 def state_path(path, failed):
     """Where this run's record goes.
 
@@ -141,14 +195,26 @@ def main():
     listing = json.loads(fetch(a.base + '/v1/files'))
     manifest_rows = {r['file']: r for r in (listing.get('files') or []) if isinstance(r, dict) and r.get('file')}
     served = sorted(manifest_rows)
-    prev = {}
+    prev, prev_stamp = {}, None
     if os.path.exists(a.state):
         try:
-            prev = (json.load(open(a.state)) or {}).get('files') or {}
+            _doc = json.load(open(a.state)) or {}
+            prev = _doc.get('files') or {}
+            prev_stamp = _doc.get('checked_at')
         except Exception as e:
             print('publish_integrity: cannot read %s: %s (treating this as the first run)' % (a.state, e))
+    prev_age = age_hours(prev_stamp) if prev_stamp else None
+    # A reference older than the limit says nothing about today. It is not a pass and it is not a drop: it is a lane
+    # that could not compare, and a lane that could not compare is red.
+    stale = prev_age if (prev_age is not None and prev_age > REFERENCE_MAX_AGE_H) else None
+    centre = None
+    if os.path.exists('match_center.json'):
+        try:
+            centre = json.load(open('match_center.json', encoding='utf-8'))
+        except Exception:
+            centre = None
 
-    now, bad, dropped, gone, key_time, no_name = {}, [], [], [], [], []
+    now, bad, fell, gone, key_time, no_name, vanished = {}, [], [], [], [], [], []
     fetched = 0
     stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     for name in served:
@@ -191,20 +257,32 @@ def main():
         if name in MISSING_NAME_FILES:
             no_name.extend((name,) + p for p in missing_name_problems(doc))
         old = (prev.get(name) or {}).get('rows')
-        if isinstance(rows, int) and isinstance(old, int) and old > 0:
-            if rows < old * (1.0 - a.max_drop):
-                dropped.append((name, old, rows))
+        if isinstance(rows, int) and isinstance(old, int) and old > 0 and rows < old * (1.0 - a.max_drop):
+            # Reported, not judged: re-keying and ageing out both move this number without losing a row.
+            fell.append((name, old, rows))
+        if name in CENTRE_PROJECTIONS and centre is not None:
+            keys = {r.get('match_key') for r in row_list(doc) if isinstance(r, dict) and r.get('match_key')}
+            lost = unserved_finished(centre, keys)
+            now[name]['vanished'] = len(lost)
+            was = (prev.get(name) or {}).get('vanished')
+            if isinstance(was, int) and len(lost) > was:
+                vanished.extend((name, k) for k in lost)
     for name in prev:
         if name not in now:
             gone.append(name)
 
-    print('publish_integrity %s: served %d files, parsed %d, %d damaged, %d dropped, %d no longer served, '
-          '%d request(s) to the worker'
-          % (stamp, len(served), len(served) - len(bad), len(bad), len(dropped), len(gone), 1 + fetched))
+    print('publish_integrity %s: served %d files, parsed %d, %d damaged, %d vanished, %d row count(s) fell, '
+          '%d no longer served, %d request(s) to the worker'
+          % (stamp, len(served), len(served) - len(bad), len(bad), len(vanished), len(fell), len(gone), 1 + fetched))
     for name, why in bad:
         print('  DAMAGED  %-28s %s' % (name, why))
-    for name, old, new in dropped:
-        print('  DROPPED  %-28s %d -> %d rows' % (name, old, new))
+    if stale is not None:
+        print('  STALE    %-28s the reference was written %s, %.1fh ago (limit %dh) - this run compared today '
+              'against an old state and has no opinion on today' % (a.state, prev_stamp, stale, REFERENCE_MAX_AGE_H))
+    for name, key in vanished:
+        print('  VANISHED %-28s %s is finished in match_center and no row carries it' % (name, key))
+    for name, old, new in fell:
+        print('  ROWS FELL %-28s %d -> %d rows (re-keyed or aged out, not a loss on its own)' % (name, old, new))
     for name in gone:
         print('  GONE     %-28s served yesterday, not today' % name)
     for name, key, ko, home, away in key_time:
@@ -214,14 +292,26 @@ def main():
     for name, tid, field, nm in no_name:
         print('  NO-NAME  %-28s team %s has no decided name (row says %s in %s)' % (name, tid, nm, field))
 
-    failed = bool(bad or dropped or gone or key_time or no_name)
+    # A stale reference is not doubt about the files, it is doubt about the reference, and the cure for it is a fresh
+    # one. Two daily runs of this lane failed on a row count that had only been re-keyed, and because a failing run
+    # never writes the reference, every later run compared against the same old state and failed the same way. A run
+    # whose only problem is a stale reference is still red - it had no opinion on today - but it writes what it
+    # measured, so the next run has something current to compare against. A run that found a problem in the files
+    # still does not overwrite the reference: that is the doubt it must not clear for itself.
+    file_problems = bool(bad or vanished or gone or key_time or no_name)
+    failed = file_problems or stale is not None
     if not a.no_write:
         written = write_state(a.state,
                               {'checked_at': stamp, 'base': a.base, 'max_drop': a.max_drop, 'files': now},
-                              failed)
-        print('publish_integrity: wrote %s%s'
-              % (written, ' - this run failed, so the reference it compares against is still the last run that '
-                          'passed' if failed else ''))
+                              file_problems)
+        if file_problems:
+            note = (' - this run found a problem in the files, so the reference it compares against is still the '
+                    'last run that passed')
+        elif stale is not None:
+            note = ' - the reference was stale and this run refreshed it; the next run can judge today'
+        else:
+            note = ''
+        print('publish_integrity: wrote %s%s' % (written, note))
 
     return 1 if failed else 0
 

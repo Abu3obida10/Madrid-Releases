@@ -58,7 +58,7 @@ jobs:
       - name: Prepare a screenshot build of the newest published APK
         run: |
           set -euo pipefail
-          mkdir -p work/app
+          mkdir -p work
           # blob:none keeps the fetch to trees only; the APK itself comes from the
           # raw URL, so a 300 MB release branch is not pulled down.
           git fetch -q --filter=blob:none --depth 1 origin apk
@@ -69,21 +69,27 @@ jobs:
           echo "source_size=$(stat -c%s work/original.apk)" >> "$GITHUB_ENV"
           echo "source_sha256=$(sha256sum work/original.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
-          unzip -q work/original.apk -d work/app
-          rm -rf work/app/lib work/app/META-INF
-          (cd work/app && zip -qr ../stripped.apk .)
-
           bt=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/* 2>/dev/null | sort -V | tail -1)
           if [ -z "$bt" ] || [ ! -x "$bt/apksigner" ]; then
             echo "::error::no apksigner in the runner image build-tools"
             exit 1
           fi
           echo "build-tools: $bt"
+
+          # Delete the arm-only native libraries and the old signature instead of
+          # re-zipping the tree: every other entry then stays exactly as AGP wrote
+          # it. That matters, because targetSdk 30 refuses an APK whose
+          # resources.arsc is not stored uncompressed and 4-byte aligned
+          # (INSTALL_PARSE_FAILED, -124), which is what a fresh zip produced.
+          cp work/original.apk work/stripped.apk
+          zip -q -d work/stripped.apk "lib/*" "META-INF/*"
+          "$bt/zipalign" -f -p 4 work/stripped.apk work/aligned.apk
+          unzip -v work/aligned.apk resources.arsc | tail -2
+
           keytool -genkeypair -keystore work/shot.jks -storepass shotpass -keypass shotpass \
             -alias shot -keyalg RSA -keysize 2048 -validity 1 -dname 'CN=emulator-screenshot'
-          "$bt/apksigner" sign \
-            --ks work/shot.jks --ks-pass pass:shotpass --key-pass pass:shotpass \
-            --out work/screenshot.apk work/stripped.apk
+          "$bt/apksigner" sign --ks work/shot.jks --ks-pass pass:shotpass --key-pass pass:shotpass \
+            --out work/screenshot.apk work/aligned.apk
           "$bt/apksigner" verify --print-certs work/screenshot.apk | sed -n '1,3p'
           echo "SHOT_APK=$PWD/work/screenshot.apk" >> "$GITHUB_ENV"
 

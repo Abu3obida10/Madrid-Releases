@@ -94,6 +94,33 @@ class Labels(unittest.TestCase):
         rows = self.run_rows([row('none', 'الدوري العراقي', '2026-12-10T18:00:00Z', b.NO_XI_AR)], got)
         self.assertEqual(rows[0]['reason_ar'], b.NO_XI_AR)
 
+    def test_the_fallback_sentence_names_our_work_and_not_the_source(self):
+        """A reader takes «صفحة المصدر» as the source falling short, and it is our mapping that is not done."""
+        self.assertNotIn('المصدر', b.NOT_MAPPED_REASON_AR_FALLBACK)
+        self.assertEqual(b.not_mapped_reason_ar(None), b.NOT_MAPPED_REASON_AR_FALLBACK)
+        self.assertEqual(b.not_mapped_reason_ar('unclassified'), b.NOT_MAPPED_REASON_AR_FALLBACK)
+
+    def test_the_file_label_names_the_file_and_nothing_else(self):
+        self.assertNotIn('المصدر', b.NO_XI_AR)
+        self.assertIn('الملف', b.NO_XI_AR)
+
+    def test_every_sentence_that_names_the_source_is_one_this_file_can_evidence(self):
+        """The inventory, pinned by name: a new sentence about the source means touching this list on purpose.
+
+        `NOT_MEASURED_AR` and `WAITING_AR` are our own state; `READ_ZERO_AR` names the page and blames our parse;
+        the four map entries are chosen by `unmapped_coverage.classify`, which records the listing it measured in
+        `coverage_evidence`. Anything else that starts naming the source fails here.
+        """
+        named = {b.NOT_MEASURED_AR, b.READ_ZERO_AR, b.WAITING_AR,
+                 b.NOT_MAPPED_REASON_AR['source_does_not_cover'],
+                 b.NOT_MAPPED_REASON_AR['name_variant_in_listing'],
+                 b.NOT_MAPPED_REASON_AR['names_disagree_at_kickoff'],
+                 b.NOT_MAPPED_REASON_AR['no_game_near_kickoff']}
+        everything = set(b.NOT_MAPPED_REASON_AR.values())
+        everything |= {getattr(b, n) for n in dir(b) if n.endswith('_AR') and isinstance(getattr(b, n), str)}
+        everything.add(b.NOT_MAPPED_REASON_AR_FALLBACK)
+        self.assertEqual({x for x in everything if 'المصدر' in x}, named)
+
     def test_the_registry_on_disk_records_a_read_time_and_a_count_on_every_row(self):
         with open(b.COVERAGE_PATH, encoding='utf-8') as fh:
             doc = json.load(fh)

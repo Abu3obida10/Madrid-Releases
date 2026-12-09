@@ -365,16 +365,18 @@ NOT_MAPPED_REASON_AR = {
     'two_candidates': 'أكتر من ماتش في القائمة يطابق الاسمين',
     'competition_differs': 'الماتش في القائمة تحت بطولة تانية',
 }
-NOT_MAPPED_REASON_AR_FALLBACK = 'لم تُحدَّد صفحة المصدر لهذه المباراة بعد'
+# This sentence was «لم تُحدَّد صفحة المصدر لهذه المباراة بعد», and a reader takes «صفحة المصدر» as the source
+# falling short. It is our mapping that is not done, so the sentence says that.
+NOT_MAPPED_REASON_AR_FALLBACK = 'المباراة دي لسه مش متعيّنة على صفحة قراية'
 
 
 def not_mapped_reason_ar(reason):
     """The sentence the screen draws for a fixture with no source page, chosen by the class the matcher computed.
 
-    A class this map does not name keeps the old sentence: it is true of a fixture nothing has classified yet, and
-    it is the only one that may say "yet". The seven served rows measured 2026-12-09 were five
-    `source_does_not_cover`, one `name_variant_in_listing` and one `names_disagree_at_kickoff`, and all seven drew
-    the "yet" sentence.
+    A class this map does not name keeps the fallback sentence, which is true of a fixture nothing has classified
+    yet: our own mapping is not done. It names our work and never the source, because a reader takes "the source
+    page" as the source falling short. The seven served rows measured 2026-12-09 were five `source_does_not_cover`,
+    one `name_variant_in_listing` and one `names_disagree_at_kickoff`, and all seven drew the fallback.
     """
     return NOT_MAPPED_REASON_AR.get(str(reason or ''), NOT_MAPPED_REASON_AR_FALLBACK)
 

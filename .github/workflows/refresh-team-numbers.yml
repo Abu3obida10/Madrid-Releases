@@ -66,7 +66,7 @@ jobs:
             git add match_team_numbers.json state.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "team numbers cycle $(date -u +%H:%MZ): season rows and last five meetings rebuilt"
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_team_numbers' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files match_team_numbers.json state.json
               exit 0
             fi

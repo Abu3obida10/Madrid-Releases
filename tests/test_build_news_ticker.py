@@ -3692,3 +3692,36 @@ class TheMirrorIsAskedOnceEverySixBuilds(unittest.TestCase):
         block = B.source_health_block(now, {}, {'kooora': {'ok': True, 'items_kept': 3,
                                                            'mirror_cache_entry': entry}}, [], {}, {}, {}, None)
         self.assertEqual(block['mirror_cache'], {'kooora': entry})
+
+
+class TheBodyIsTheRestOfThePost(unittest.TestCase):
+    """A post with more than a headline served its first sentence twice, once as the title and again under it.
+
+    2026-12-10: measured on the served file at 13:43Z, 12 rows whose body_ar begins with its own title_ar. Every one
+    of them is a post, and every one carried on past the title (26 to 297 more characters), so the text was there and
+    only the repeat was wrong. `startswith` is exact: a body that differs from the title by spacing is left whole.
+    """
+
+    def test_a_body_that_starts_with_its_title_is_cut_to_what_follows_it(self):
+        title = 'مورينيو يعادل أنشيلوتي برصيد 146 فوزًا'
+        body = title + ' فاز كلاهما في 73٪ من مبارياتهما، أي فوزين أكثر من ميغيل مونوز.'
+        self.assertEqual(B.body_after_title(title, body),
+                         'فاز كلاهما في 73٪ من مبارياتهما، أي فوزين أكثر من ميغيل مونوز.')
+
+    def test_a_body_that_differs_from_the_title_only_by_spacing_is_left_whole(self):
+        title = 'قبل مواجهة برشلونة؛ ملقا يعلن إنهاء عقد المدرب'
+        body = 'قبل مواجهة برشلونة ؛ ملقا يعلن إنهاء عقد المدرب بالتراضي'
+        self.assertEqual(B.body_after_title(title, body), body)
+
+    def test_a_remainder_too_short_to_stand_alone_is_not_a_body(self):
+        title = 'خبر طويل بما يكفي ليكون عنوانًا كاملًا على الشريط'
+        self.assertEqual(B.body_after_title(title, title + ' تم.'), '')
+
+    def test_the_row_built_from_a_post_does_not_repeat_its_headline(self):
+        head = 'مورينيو يعادل أنشيلوتي برصيد 146 فوزًا في أول 200 مباراة على رأس ريال مدريد'
+        text = head + '. فاز كلاهما في 73٪ من مبارياتهما، أي فوزين أكثر من ميغيل مونوز، وبلغ كل منهما نهائيين.'
+        items, _ = B.build(posts(('2026-12-06T20:00:00Z', text)), NOW)
+        self.assertEqual(len(items), 1)
+        self.assertIn('body_ar', items[0], 'the post carries a body: it is longer than its title')
+        self.assertFalse(items[0]['body_ar'].startswith(items[0]['title_ar']))
+        self.assertIn('فاز كلاهما', items[0]['body_ar'])

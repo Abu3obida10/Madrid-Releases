@@ -1128,6 +1128,27 @@ DANGLING = ('و', 'أو', 'في', 'من', 'على', 'إلى', 'عن', 'مع', '�
 BODY_MAX = 600
 
 
+# a remainder shorter than this is not a body a reader can use: it is the tail of a sentence whose head is the
+# title. Measured 2026-12-10 on the 12 rows that repeat their title: the smallest remainder was 26 characters.
+BODY_AFTER_TITLE_MIN = 20
+
+
+def body_after_title(title, body):
+    """The post's text without the headline it repeats, or '' when what is left cannot stand on its own.
+
+    2026-12-10: `body_text` returns the whole post, and the title is its first line, so every post with more than a
+    headline served its opening sentence twice. `startswith` is exact on purpose: a body that differs from the title
+    by spacing only (measured the same day on f7aa846ab3df and 95980319c01e) is left whole, because cutting it on a
+    guess would be editing a sentence nobody asked us to edit.
+    """
+    body = (body or '').strip()
+    title = (title or '').strip()
+    if not title or not body.startswith(title):
+        return body
+    rest = body[len(title):].lstrip()
+    return rest if len(rest) >= BODY_AFTER_TITLE_MIN else ''
+
+
 def body_text(text, source=None):
     """The whole post, in the source's own words, for a reader who wants the story and not just the bar's line.
 
@@ -4098,7 +4119,13 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             # the line it came from is not a body, so it rides only when it adds something to read.
             body = body_text(text, name)
             if len(body) > len(title) + 20:
-                item['body_ar'] = body
+                # 2026-12-10: the body is the rest of the post, not the whole of it. It carried the headline too,
+                # so a post with more than a headline wrote its first sentence on the screen twice - once as the
+                # title and again at the head of the body box. Measured on the served file at 13:43Z: 12 rows, all
+                # of them posts, body starts with its own title.
+                rest = body_after_title(title, body)
+                if rest:
+                    item['body_ar'] = rest
             # The caption points at a picture and the picture holds the news. Only
             # for a caption too short to be the story, only when the tool is on the machine. The attempt itself
             # is made after the loop, best candidate first - a budget spent in channel order read five posters

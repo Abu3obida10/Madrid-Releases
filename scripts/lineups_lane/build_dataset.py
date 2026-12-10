@@ -1,5 +1,16 @@
 import hashlib, json, re, sys, time, datetime, difflib, urllib.request, urllib.parse, collections, os
 
+# The repo's `scripts` directory is found from this file, not from LINEUPS_REPO, and a copy that is not inside the repo
+# says so here. Run from /tmp, this file's own imports fail as `No module named 'listing_ttl'` - which reads as a module
+# missing from the repo, when what is running is an old copy outside it. One error that names both paths, the way
+# `LaneMissing` names both paths for the cycle.
+_SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if not os.path.exists(os.path.join(_SCRIPTS, 'build_expected_lineups.py')):
+    raise SystemExit('this file is not inside the repo: looked for build_expected_lineups.py in %s (from __file__), '
+                     'and LINEUPS_REPO is %r. The lane runs from the repo: %s'
+                     % (_SCRIPTS, os.environ.get('LINEUPS_REPO'),
+                        os.path.join(os.environ.get('LINEUPS_REPO') or '/tmp/repo', 'scripts', 'lineups_lane')))
+
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120"
 BASE = "https://webws.365scores.com/web"
 now = datetime.datetime.now(datetime.timezone.utc)
@@ -195,7 +206,7 @@ def side_obj(comp, members, gid, key, side):
 # the repo's scripts directory is found from this file, not from LINEUPS_REPO: a lane started without that variable
 # used to append a directory that does not exist and die on the first shared import. The file that executes knows
 # where it lives.
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.append(_SCRIPTS)
 import lineup_names, listing_ttl, lineup_carry  # noqa: E402,F401
 # these two come from this directory by path, because the lane runs from /tmp
 # and /tmp carries older copies of both. The file that executes is the file in the repo.

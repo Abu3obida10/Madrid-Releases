@@ -75,6 +75,12 @@ jobs:
         scripts/check_layer_freshness.py
         scripts/identity_guard.py
         scripts/lineup_coords_guard.py
+        # 2026-12-10: `rows` is the one field the lineups screen reads to draw its bands, and it reads `count`
+        # and nothing else. The shape is asserted in tests/test_expected_lineups_rows.py, but that module runs
+        # only in the daily suite, and until 0182 the harness that ran it counted a failing subtest as a pass.
+        # This line judges the published file itself: 2 sides (9 rows) were still in the old shape on the file of
+        # 2026-12-09T23:08Z. Expect it red until the next accepted lineups build writes the file again.
+        scripts/expected_rows_shape_guard.py
         scripts/live_lane_guard.py
         scripts/stats_guard.py
         scripts/guard_regressions.py

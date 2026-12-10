@@ -1,15 +1,15 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-10T04:25:15Z",
- "centre_updated_at": "2026-12-10T04:13:25Z",
+ "updated_at": "2026-12-10T04:31:36Z",
+ "centre_updated_at": "2026-12-10T04:25:26Z",
  "source_stamps": {
-  "match_center.json": "2026-12-10T04:13:25Z",
+  "match_center.json": "2026-12-10T04:25:26Z",
   "ys_match_page.json": "2026-12-05T12:33:12Z",
   "fotmob_match_ids.json": "2026-12-10T02:37:57Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of four states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_probed (no page was read for this fixture, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the four up per field; only missing is a defect count.",
- "centre_age_min": 11,
+ "centre_age_min": 6,
  "coverage_counts": {
   "venue": {
    "present": 795,
@@ -30,8 +30,8 @@
    "missing": 0
   },
   "coaches": {
-   "present": 729,
-   "checked_absent": 81,
+   "present": 725,
+   "checked_absent": 85,
    "not_probed": 141,
    "missing": 0
   },
@@ -78,6 +78,7 @@
    "not_read_this_cycle": 2
   },
   "coaches": {
+   "photo_without_a_name": 4,
    "removed_unwitnessed": 26,
    "no_source": 52,
    "probed_empty": 3
@@ -131,7 +132,7 @@
   "venue": 795,
   "referee": 472,
   "round": 736,
-  "coaches": 729,
+  "coaches": 725,
   "form": 634,
   "h2h": 472,
   "stats": 379,
@@ -147,6 +148,7 @@
   "unread_reason_unmeasured": 52,
   "matches": 951,
   "conflicts": 61,
+  "coach_photo_only": 4,
   "conflicts_dropped": 0,
   "renderings": 234
  },
@@ -3699,7 +3701,7 @@
     "venue": true,
     "referee": true,
     "round": true,
-    "coaches": true,
+    "coaches": false,
     "form": false,
     "h2h": true,
     "stats": true,
@@ -3711,7 +3713,8 @@
    "absent": {
     "form": "no_team_page",
     "players": "no_source",
-    "venue.city": "probed_empty"
+    "venue.city": "probed_empty",
+    "coaches": "photo_without_a_name"
    },
    "conflicts": 0,
    "probed": true,
@@ -3721,7 +3724,7 @@
     "venue": "present",
     "referee": "present",
     "round": "present",
-    "coaches": "present",
+    "coaches": "checked_absent",
     "form": "checked_absent",
     "h2h": "present",
     "stats": "present",
@@ -16832,7 +16835,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-10T04:13:24.962Z",
+    "as_of": "2026-12-10T04:25:25.530Z",
     "source": "live-lane/365scores"
    },
    "competition_full_ar": null,
@@ -17816,7 +17819,7 @@
     "venue": true,
     "referee": false,
     "round": true,
-    "coaches": true,
+    "coaches": false,
     "form": false,
     "h2h": false,
     "stats": false,
@@ -17832,7 +17835,8 @@
     "stats": "not_played",
     "goals": "not_played",
     "players": "no_source",
-    "venue.city": "probed_empty"
+    "venue.city": "probed_empty",
+    "coaches": "photo_without_a_name"
    },
    "conflicts": 0,
    "probed": true,
@@ -17842,7 +17846,7 @@
     "venue": "present",
     "referee": "checked_absent",
     "round": "present",
-    "coaches": "present",
+    "coaches": "checked_absent",
     "form": "checked_absent",
     "h2h": "checked_absent",
     "stats": "checked_absent",
@@ -18139,7 +18143,6 @@
    "absent": {
     "h2h": "removed_unwitnessed",
     "venue.city": "probed_empty",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "status_365.status_id": "not_read_this_cycle",
     "status_365.value": "not_read_this_cycle"
    },
@@ -20980,7 +20983,6 @@
    "absent": {
     "form": "no_team_page",
     "venue.city": "probed_empty",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "first_read.why": "the sources read this cycle (venue/ref page, lineup file) do not state first_read at all",
@@ -20988,11 +20990,11 @@
     "absent_dropped.referee": "the sources read this cycle (no source at all) do not state absent_dropped at all",
     "players": "no_source",
     "venue_365": "the 365 game names أركاداج x الجزيرة, not this fixture",
+    "venue.name_ar": "not_read_this_cycle",
     "referee.name_ar": "not_read_this_cycle",
     "status_365.status_id": "not_read_this_cycle",
     "status_365.value": "not_read_this_cycle",
-    "venue.country_code": "not_read_this_cycle",
-    "venue.name_ar": "not_read_this_cycle"
+    "venue.country_code": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -21270,17 +21272,16 @@
    "has_city": false,
    "absent": {
     "venue.city": "probed_empty",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "first_read.why": "the sources read this cycle (venue/ref page, lineup file) do not state first_read at all",
     "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all",
     "absent_dropped.referee": "the sources read this cycle (no source at all) do not state absent_dropped at all",
     "venue_365": "the 365 game names الريان x التعاون, not this fixture",
+    "venue.name_ar": "not_read_this_cycle",
     "referee.name_ar": "not_read_this_cycle",
     "status_365.status_id": "not_read_this_cycle",
-    "status_365.value": "not_read_this_cycle",
-    "venue.name_ar": "not_read_this_cycle"
+    "status_365.value": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -21921,7 +21922,7 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
+    "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
     "status_365.status_id": "not_read_this_cycle",
     "status_365.value": "not_read_this_cycle"
    },
@@ -24174,9 +24175,9 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
-    "first_read.why": "the sources read this cycle (filgoal page) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (filgoal page) do not state first_read at all",
+    "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -24220,7 +24221,8 @@
    "absent": {
     "stats": "not_played",
     "goals": "not_played",
-    "venue.city": "probed_empty"
+    "venue.city": "probed_empty",
+    "referee.name_latin": "the source states the referee in Arabic only; no Latin spelling is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -24239,18 +24241,7 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null,
-   "stopped": {
-    "fields": [
-     "referee.name_latin",
-     "referee.name_latin_script"
-    ],
-    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-    "reasons": {
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
-     "referee.name_latin_script": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it"
-    }
-   }
+   "competition_full_ar": null
   },
   "2026-12-12|15:00|ys:9902|ys:10261": {
    "competition_ar": "الدوري الإنجليزي",
@@ -24317,7 +24308,8 @@
    "absent": {
     "stats": "not_played",
     "goals": "not_played",
-    "venue.city": "probed_empty"
+    "venue.city": "probed_empty",
+    "referee.name_latin": "the source states the referee in Arabic only; no Latin spelling is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -24336,18 +24328,7 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null,
-   "stopped": {
-    "fields": [
-     "referee.name_latin",
-     "referee.name_latin_script"
-    ],
-    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-    "reasons": {
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
-     "referee.name_latin_script": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it"
-    }
-   }
+   "competition_full_ar": null
   },
   "2026-12-12|17:30|ys:8456|ys:8455": {
    "competition_ar": "الدوري الإنجليزي",
@@ -25672,9 +25653,9 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
-    "first_read.why": "the sources read this cycle (filgoal page) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (filgoal page) do not state first_read at all",
+    "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -25817,7 +25798,8 @@
     "goals": "not_played",
     "venue.city": "probed_empty",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "referee.name_latin": "the source states the referee in Arabic only; no Latin spelling is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -25837,18 +25819,7 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null,
-   "stopped": {
-    "fields": [
-     "referee.name_latin",
-     "referee.name_latin_script"
-    ],
-    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-    "reasons": {
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "referee.name_latin_script": "this build rebuilt referee and had no value at this path; the sources read this cycle (no source at all) do not state it"
-    }
-   }
+   "competition_full_ar": null
   },
   "2026-12-12|15:00|ys:8451|ys:10003": {
    "competition_ar": "دوري الدرجة الأولى الإنجليزي",
@@ -26129,7 +26100,8 @@
    "absent": {
     "stats": "not_played",
     "goals": "not_played",
-    "venue.city": "probed_empty"
+    "venue.city": "probed_empty",
+    "referee.name_latin": "the source states the referee in Arabic only; no Latin spelling is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -26148,18 +26120,7 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null,
-   "stopped": {
-    "fields": [
-     "referee.name_latin",
-     "referee.name_latin_script"
-    ],
-    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-    "reasons": {
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
-     "referee.name_latin_script": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it"
-    }
-   }
+   "competition_full_ar": null
   },
   "2026-12-13|14:00|ys:10204|ys:8668": {
    "competition_ar": "الدوري الإنجليزي",
@@ -26183,7 +26144,8 @@
    "absent": {
     "stats": "not_played",
     "goals": "not_played",
-    "venue.city": "probed_empty"
+    "venue.city": "probed_empty",
+    "referee.name_latin": "the source states the referee in Arabic only; no Latin spelling is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -26202,18 +26164,7 @@
     "players": "present"
    },
    "score": null,
-   "competition_full_ar": null,
-   "stopped": {
-    "fields": [
-     "referee.name_latin",
-     "referee.name_latin_script"
-    ],
-    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-    "reasons": {
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
-     "referee.name_latin_script": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it"
-    }
-   }
+   "competition_full_ar": null
   },
   "2026-12-13|14:00|ys:8472|ys:10203": {
    "competition_ar": "الدوري الإنجليزي",
@@ -26866,7 +26817,6 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
@@ -26894,7 +26844,8 @@
      "first_read.why",
      "referee",
      "status_365.status_id",
-     "status_365.value"
+     "status_365.value",
+     "venue.name_latin"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -27176,7 +27127,6 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
@@ -27204,7 +27154,8 @@
      "first_read.why",
      "referee",
      "status_365.status_id",
-     "status_365.value"
+     "status_365.value",
+     "venue.name_latin"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -27963,7 +27914,6 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
@@ -27991,7 +27941,8 @@
      "first_read.why",
      "referee",
      "status_365.status_id",
-     "status_365.value"
+     "status_365.value",
+     "venue.name_latin"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -28278,7 +28229,6 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "first_read.why": "the sources read this cycle (filgoal page) do not state first_read at all",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
@@ -28306,7 +28256,8 @@
      "first_read.why",
      "referee",
      "status_365.status_id",
-     "status_365.value"
+     "status_365.value",
+     "venue.name_latin"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -28583,7 +28534,6 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
@@ -28611,7 +28561,8 @@
      "first_read.why",
      "referee",
      "status_365.status_id",
-     "status_365.value"
+     "status_365.value",
+     "venue.name_latin"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -30338,7 +30289,6 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
@@ -30366,7 +30316,8 @@
      "first_read.why",
      "referee",
      "status_365.status_id",
-     "status_365.value"
+     "status_365.value",
+     "venue.name_latin"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -33123,7 +33074,6 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
@@ -33151,7 +33101,8 @@
      "first_read.why",
      "referee",
      "status_365.status_id",
-     "status_365.value"
+     "status_365.value",
+     "venue.name_latin"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -34718,7 +34669,6 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
@@ -34746,7 +34696,8 @@
      "first_read.why",
      "referee",
      "status_365.status_id",
-     "status_365.value"
+     "status_365.value",
+     "venue.name_latin"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -35156,7 +35107,6 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
@@ -35184,7 +35134,8 @@
      "first_read.why",
      "referee",
      "status_365.status_id",
-     "status_365.value"
+     "status_365.value",
+     "venue.name_latin"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -35218,7 +35169,6 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
@@ -35246,7 +35196,8 @@
      "first_read.why",
      "referee",
      "status_365.status_id",
-     "status_365.value"
+     "status_365.value",
+     "venue.name_latin"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -38185,7 +38136,6 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
    "conflicts": 0,
@@ -38210,7 +38160,8 @@
     "fields": [
      "referee",
      "status_365.status_id",
-     "status_365.value"
+     "status_365.value",
+     "venue.name_latin"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -40743,8 +40694,8 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -40824,7 +40775,7 @@
     "venue": true,
     "referee": false,
     "round": true,
-    "coaches": true,
+    "coaches": false,
     "form": false,
     "h2h": false,
     "stats": false,
@@ -40842,7 +40793,8 @@
     "players": "no_source",
     "venue.city": "probed_empty",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "coaches": "photo_without_a_name"
    },
    "conflicts": 0,
    "probed": true,
@@ -40853,7 +40805,7 @@
     "venue": "present",
     "referee": "checked_absent",
     "round": "present",
-    "coaches": "present",
+    "coaches": "checked_absent",
     "form": "checked_absent",
     "h2h": "checked_absent",
     "stats": "checked_absent",
@@ -43744,7 +43696,7 @@
     "venue": false,
     "referee": true,
     "round": true,
-    "coaches": true,
+    "coaches": false,
     "form": false,
     "h2h": true,
     "stats": true,
@@ -43758,7 +43710,8 @@
     "form": "no_team_page",
     "goals": "goals_missing",
     "players": "no_source",
-    "venue.city": "not_read_this_cycle"
+    "venue.city": "not_read_this_cycle",
+    "coaches": "photo_without_a_name"
    },
    "conflicts": 0,
    "probed": true,
@@ -43771,7 +43724,7 @@
     "venue": "checked_absent",
     "referee": "present",
     "round": "present",
-    "coaches": "present",
+    "coaches": "checked_absent",
     "form": "checked_absent",
     "h2h": "present",
     "stats": "present",

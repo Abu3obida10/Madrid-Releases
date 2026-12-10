@@ -1,219 +1,4 @@
---6dc6813347aa9f002723053899c220b296de729c7a0c65c3164c60e14597
-Content-Disposition: form-data; name="detail.js"
-
-// detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
-// No network, no state. worker.js owns scheduling and storage.
-
-export const MAJOR_IDS = new Set([7, 11, 17, 25, 35, 649, 552]); // PL, LaLiga, Serie A, Bundesliga, Ligue 1, Saudi League, Egyptian Premier League
-// 552 = Egyptian Premier League. 365 names it just "Premier League" in competitionDisplayName (same string as England 7), so the name regex below can never match it; the id is the only reliable key.
-export function isMajor(id, name) {
-  if (MAJOR_IDS.has(+id)) return true;
-  const n = String(name || '');
-  if (/^Egypt.*Premier League/i.test(n)) return true; // kept as a fallback only: real display name is "Premier League", never matches
-  if (/^(UEFA )?Champions League/i.test(n)) return true;
-  return false;
-}
-
-export function photoUrl(athleteId, imageVersion) {
-  if (!athleteId || imageVersion == null) return null;
-  return 'https://imagecache.365scores.com/image/upload/v' + imageVersion + '/Athletes/' + athleteId;
-}
-
-// Parse one 365 game-detail response (lineups=true).
-// Returns {lineup:{home,away}|null, cards:[], subs:[], pl:{id:{name,aid,iv}}} or null.
-export function parseDetail(j) {
-  const g = j && j.game; if (!g) return null;
-  const mem = {};
-  for (const m of g.members || []) mem[m.id] = { id: m.id, name: m.name || null, short_name: m.shortName || null, number: m.jerseyNumber ?? null, aid: m.athleteId || null, iv: m.imageVersion ?? null };
-  const pl = {}; const use = id => { const p = mem[id]; if (p) pl[id] = { name: p.name, aid: p.aid, iv: p.iv }; return p; };
-  const lineup = {}; let any = false;
-  for (const side of ['home', 'away']) {
-    const c = g[side + 'Competitor']; const lu = c && c.lineups; if (!lu || !Array.isArray(lu.members)) continue;
-    const starters = [], bench = [];
-    for (const x of lu.members) {
-      const p = use(x.id); if (!p) continue;
-      const base = { id: p.id, name: p.name, short_name: p.short_name, number: p.number, position: (x.position && x.position.name) || null, aid: p.aid, iv: p.iv };
-      if (x.statusText === 'Starting') { const y = x.yardFormation || {}; starters.push({ ...base, x: y.fieldSide ?? null, y: y.fieldLine ?? null }); }
-      else if (x.statusText === 'Substitute') bench.push(base);
-    }
-    if (starters.length) { any = true; lineup[side] = { formation: lu.formation || null, is_probable: !!lu.isProbable, status: lu.status || null, starters, bench }; }
-  }
-  const hid = g.homeCompetitor && g.homeCompetitor.id, aid = g.awayCompetitor && g.awayCompetitor.id;
-  const cards = [], subs = [], goals = [], vars = [];
-  for (const e of g.events || []) {
-    const et = e.eventType || {}; const nm = String(et.name || '');
-    const team = e.competitorId === hid ? 'home' : (e.competitorId === aid ? 'away' : null);
-    if (!team) continue;
-    const base = { seq: e.order ?? e.num ?? null, minute: typeof e.gameTime === 'number' ? Math.floor(e.gameTime) : null, team };
-    if (e.addedTime > 0) base.added = e.addedTime;
-    if (et.id === 1) { const as = e.extraPlayers && e.extraPlayers[0]; use(e.playerId); if (as) use(as); goals.push({ ...base, player_id: e.playerId ?? null, assist_id: as ?? null }); continue; }
-    // 365 marks a disallowed goal as eventType.id 11 ("Goal Disallowed") with subTypeId 25 / subTypeName "Var"
-    // (checked against gameId 4741965, Man Utd x Coventry 2026-12-05, the 43' goal). The event carries NO playerId
-    // at all, so nothing here can name a player. Only subTypeId 25 is evidenced, so the label 365 sends is passed
-    // through as reason_ar rather than mapped to a guess; an unknown subtype still surfaces with its own label.
-    if (et.id === 11 || /disallow/i.test(nm)) { vars.push({ ...base, label: et.name ?? null, reason_ar: et.subTypeName ?? null, sub_type_id: et.subTypeId ?? null, player_id: e.playerId ?? null }); continue; }
-    if (/card/i.test(nm)) {
-      const type = /second/i.test(nm) ? 'second_yellow' : (/red/i.test(nm) ? 'red' : (/yellow/i.test(nm) ? 'yellow' : null)); if (!type) continue;
-      use(e.playerId); cards.push({ ...base, type, player_id: e.playerId ?? null });
-    } else if (et.id === 1000 || /^substitution$/i.test(nm)) {
-      // playerId is the player coming on, extraPlayers[0] the player going off (checked against the lineup of a real match)
-      const out = e.extraPlayers && e.extraPlayers[0];
-      use(e.playerId); use(out); subs.push({ ...base, in_id: e.playerId ?? null, out_id: out ?? null });
-    }
-  }
-  return { lineup: any ? lineup : null, cards, subs, goals, vars, pl };
-}
-
-// Join live goal events to the static scorer rows.
-// evs: goal events (any order, cancelled ones excluded by the caller). rows: scorers for the match.
-// Returns Map(seq -> {name, photo, assist}) only for events matched with confidence.
-export function resolveGoals(evs, rows) {
-  const out = new Map();
-  for (const team of ['home', 'away']) {
-    const a = evs.filter(e => e.team === team).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.seq - y.seq);
-    const b = rows.filter(r => r.side === team && r.type !== 'disallowed' && r.type != null && r.name)
-      .map((r, i) => ({ ...r, i })).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.i - y.i);
-    const ok = r => !r.unverified;
-    if (a.length && a.length === b.length) {
-      a.forEach((e, n) => { const r = b[n]; if (ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3) out.set(e.seq, { name: r.name, photo: r.photo || null, assist: r.assist || null }); });
-    } else if (a.length) {
-      const used = new Set();
-      for (const e of a) {
-        const c = b.filter(r => !used.has(r.i) && ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3);
-        if (c.length === 1) { used.add(c[0].i); out.set(e.seq, { name: c[0].name, photo: c[0].photo || null, assist: c[0].assist || null }); }
-      }
-    }
-  }
-  return out;
-}
-
-// compact rows kept in state
-export function compactRows(scorers) {
-  return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
-}
---6dc6813347aa9f002723053899c220b296de729c7a0c65c3164c60e14597
-Content-Disposition: form-data; name="livescore.js"
-
-// livescore.js - LiveScore as an independent source for status, minute and score.
-// Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
-// team_canon (cid ys:<id>) and ys_names (latin -> arabic, reversed); a LiveScore row joins
-// only when BOTH names match after normalisation AND the kickoff is within +/-10 minutes.
-// No inferred identity: an unmatched row stays unmatched.
-
-const STOP = new Set(['sc','fc','club','cf','cd','afc','ssc','ac','ca','de','the','fk','sk','if','bk','ff','u17','u19','u20','u23']);
-
-export function normName(s){
-  let x = String(s || '');
-  try { x = x.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
-  x = x.replace(/\u0131/g,'i').replace(/\u00f8/g,'o').replace(/\u00df/g,'ss').replace(/\u0111/g,'d');
-  x = x.toLowerCase().replace(/[^a-z0-9\s]/g,' ');
-  return x.split(/\s+/).filter(t => t && !STOP.has(t)).join(' ');
-}
-
-function ratio(a,b){
-  if (a === b) return 1;
-  const m = a.length, n = b.length;
-  if (!m || !n) return 0;
-  const d = new Array(n+1); for (let j=0;j<=n;j++) d[j]=j;
-  for (let i=1;i<=m;i++){ let prev=d[0]; d[0]=i;
-    for (let j=1;j<=n;j++){ const tmp=d[j]; d[j]=Math.min(d[j]+1, d[j-1]+1, prev + (a[i-1]===b[j-1]?0:1)); prev=tmp; } }
-  return 1 - d[n]/Math.max(m,n);
-}
-function nameEq(a,b){
-  if (!a || !b) return false;
-  if (a === b || a.includes(b) || b.includes(a)) return true;
-  return ratio(a,b) > 0.85;
-}
-
-// arabic -> set(latin), built from team_canon teams[] and ys_names teams{lat:ar}
-export function buildIndex(teamCanon, ysNames){
-  const ar2lat = new Map();
-  const add = (ar, lat) => { const a = String(ar||'').trim(), l = normName(lat); if (!a || !l) return;
-    if (!ar2lat.has(a)) ar2lat.set(a, new Set()); ar2lat.get(a).add(l); };
-  for (const t of (teamCanon && teamCanon.teams) || []){
-    for (const a of t.names_ar || []) for (const l of t.names_latin || []) add(a, l);
-  }
-  for (const [lat, ar] of Object.entries((ysNames && ysNames.teams) || {})) if (typeof ar === 'string') add(ar, lat);
-  const byCid = new Map();
-  for (const t of (teamCanon && teamCanon.teams) || []) byCid.set(t.cid, t);
-  return { ar2lat, byCid };
-}
-
-function latinFor(idx, cid, arName){
-  const out = new Set();
-  const t = idx.byCid.get(cid);
-  for (const l of (t && t.names_latin) || []){ const n = normName(l); if (n) out.add(n); }
-  if (arName && idx.ar2lat.has(String(arName).trim())) for (const n of idx.ar2lat.get(String(arName).trim())) out.add(n);
-  return out;
-}
-
-const EPS_NS = new Set(['NS','Postp.','Canc.','Abn.','Awrd.']);
-export function parseEps(eps){
-  const s = String(eps == null ? '' : eps).trim();
-  if (!s) return { status: null, minute: null };
-  if (/^FT$/i.test(s) || /^AET$/i.test(s) || /^FT.?Pen/i.test(s) || /^AP$/i.test(s)) return { status: 'FT', minute: null };
-  if (/^HT$/i.test(s)) return { status: 'HT', minute: null };
-  if (/^Pen/i.test(s)) return { status: 'penalties', minute: null };
-  if (/^2nd Half$/i.test(s)) return { status: 'LIVE', minute: null };
-  if (EPS_NS.has(s)) return { status: 'not_started', minute: null };
-  const m = /^(\d{1,3})(?:\+(\d{1,2}))?'?$/.exec(s);
-  if (m) return { status: 'LIVE', minute: Number(m[1]) + (m[2] ? Number(m[2]) : 0) };
-  return { status: null, minute: null };
-}
-
-// minute is only carried when it is consistent with the kickoff (spec 4)
-export function minuteConsistent(minute, koMs, nowMs, status){
-  if (minute == null) return null;
-  const elapsedMin = Math.floor((nowMs - koMs) / 60000);
-  if (elapsedMin < 0) return null;
-  let allowance = 15;                                  // half time
-  if (elapsedMin > 45 + 15) allowance = 15 + 15;       // second half plus the break
-  if (minute > elapsedMin + 2) return null;            // a clock ahead of the wall clock
-  if (minute < elapsedMin - 45 - allowance) return null;
-  if (status === 'penalties' || status === 'FT') return null;
-  return minute;
-}
-
-// rows: [{key, ko, home, away, har, aar}]  events: LiveScore Events[]
-export function resolve(rows, events, idx, nowMs){
-  const byKey = new Map();
-  const cand = [];
-  for (const e of events || []){
-    let koMs = null; const esd = String(e.Esd || '');
-    if (esd.length >= 14){
-      koMs = Date.UTC(+esd.slice(0,4), +esd.slice(4,6)-1, +esd.slice(6,8), +esd.slice(8,10), +esd.slice(10,12), +esd.slice(12,14));
-    }
-    if (!koMs) continue;
-    const hn = normName((e.T1 && e.T1[0] && e.T1[0].Nm) || '');
-    const an = normName((e.T2 && e.T2[0] && e.T2[0].Nm) || '');
-    if (!hn || !an) continue;
-    cand.push({ e, koMs, hn, an });
-  }
-  for (const r of rows){
-    const parts = String(r.key || '').split('|');
-    const cidH = 'ys:' + String(parts[2] || '').replace(/^ys:/,'');
-    const cidA = 'ys:' + String(parts[3] || '').replace(/^ys:/,'');
-    const hSet = latinFor(idx, cidH, r.har), aSet = latinFor(idx, cidA, r.aar);
-    if (!hSet.size || !aSet.size) continue;
-    const hits = cand.filter(c => Math.abs(c.koMs - r.ko) <= 10*60000
-      && [...hSet].some(x => nameEq(x, c.hn)) && [...aSet].some(x => nameEq(x, c.an)));
-    if (hits.length !== 1) continue;                    // ambiguous or absent: no row
-    const e = hits[0].e, p = parseEps(e.Eps);
-    const minute = minuteConsistent(p.minute, r.ko, nowMs, p.status);
-    byKey.set(r.key, {
-      status: p.status, minute, minute_state: minute == null ? 'not_reported' : 'reported',
-      status_word: String(e.Eps == null ? '' : e.Eps),
-      // Tr excludes the shootout (Mali U17: Tr 2-2 with Trp 5-4), Trp is the shootout itself. Both are published
-      // numbers, so neither is derived from the other and neither is inferred from the other.
-      score: [Number(e.Tr1), Number(e.Tr2)],
-      pen: (e.Trp1 != null && e.Trp2 != null && e.Trp1 !== '' && e.Trp2 !== '') ? [Number(e.Trp1), Number(e.Trp2)] : null,
-      kickoff_utc: new Date(hits[0].koMs).toISOString(),
-      home_latin: (e.T1 && e.T1[0] && e.T1[0].Nm) || null, away_latin: (e.T2 && e.T2[0] && e.T2[0].Nm) || null
-    });
-  }
-  return byKey;
-}
---6dc6813347aa9f002723053899c220b296de729c7a0c65c3164c60e14597
+--8f5955cd793bec2e9344341c8e65e2c221ab3bfbda36694efbf08ee61a9d
 Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
@@ -296,7 +81,7 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---6dc6813347aa9f002723053899c220b296de729c7a0c65c3164c60e14597
+--8f5955cd793bec2e9344341c8e65e2c221ab3bfbda36694efbf08ee61a9d
 Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
@@ -367,11 +152,11 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---6dc6813347aa9f002723053899c220b296de729c7a0c65c3164c60e14597
+--8f5955cd793bec2e9344341c8e65e2c221ab3bfbda36694efbf08ee61a9d
 Content-Disposition: form-data; name="sources.js"
 
 export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "AlwanSports", "title": "Alwan Sports", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "sport_news_6", "title": "أخبار كرة القدم | sport news", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "RealMadridWorldHD", "title": "عالم ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Milan_Arabic", "title": "🔴 ميلان بالعربية ⚫️", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "Madrid50k", "title": "ريال مدريد بالعربية️️³⁶. ¹⁵🏆", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ReallMadridNews", "title": "ريال مدريد نيوز", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "RealMadridNewsHD", "title": "ريال مدريد نيوز HD", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Arsenal_Arabic_Channel", "title": "ارسنال بالعربي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Ahly_News72", "title": "الاهلي المصري | Al Ahly News", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "PSG_Arabic_3", "title": "باريس سان جيرمان بالعربية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "mercato077", "title": "ميركاتو - Mercato", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "koraa_plus11", "title": "كورة بلس", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "c77m2", "title": "أخبار الكورة", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "news_koora", "title": "اخبار كرة القدم العالمية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "arab_football", "title": "اخبار كرة العرب", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ahlinews7", "title": "أخبار الأهلي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "SPLHD", "title": "الدوري السعودي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}, {"handle": "infosat44", "title": "SERVERS SHARING INFO SAT", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ZTT9I", "title": "اخبار ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "OWSR_3", "title": "OWSR", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "connecttechnologyplus", "title": "Connect technology Plus", "cadence_s": 60, "role": "news, corroboration only"}]};
---6dc6813347aa9f002723053899c220b296de729c7a0c65c3164c60e14597
+--8f5955cd793bec2e9344341c8e65e2c221ab3bfbda36694efbf08ee61a9d
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -544,7 +329,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-08T09:19Z#2d363b9f';
+const BUILD='2026-12-10T15:14Z#row-read-age';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 const RAMP=['Koortk_Goals','MEDIAYSMSPORTS1','magicoo3','OffsideOffside1'];
 const HOLD_MS=4000, CANCEL_KEEP_MS=12*3600e3;
@@ -687,7 +472,7 @@ export class Hub{
       // which excludes kicks. A goal-event count is not safe there either: Spain U17 v Argentina U17 published 2-3 because
       // one Argentina kick was logged as a goal at minute 120. No Tr means no score - null, and score_state says why.
       if(__kicks){ if(__lf0&&Array.isArray(__lf0.score)){ hg=__lf0.score[0]; ag=__lf0.score[1]; scoreSource='livescore_tr'; } else { hg=null; ag=null; scoreSource=null; scoreState='penalties_unknown'; } }
-      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:m.status365||m.status,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,score_is_current:(!!scoreSource&&scoreSource!=='365_goal_events'),last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE'}; const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:m.status365||m.status,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,score_is_current:(!!scoreSource&&scoreSource!=='365_goal_events'),last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE'}; const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
         // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the
@@ -720,11 +505,31 @@ export class Hub{
     for(const f of this.st.fx){ if(ms[f.key]) continue; if(f.ko>now-300e3||f.ko<now-6*3600e3) continue;
       const late=now-f.ko; const isDelayed=!!f.dl||late>=300e3;
       if(!isDelayed) continue;
+      // A row built from the schedule is an inference with a shelf life. "Kickoff passed and no live row" is
+      // evidence at +6 minutes and stops being evidence long before it stops being printed: on 2026-12-09 five
+      // Iraqi league rows still said delayed 172 minutes after kickoff, with the result published at the source.
+      // After 120 minutes with nothing from any source - no live row, and no delayed flag on the fixture itself -
+      // the row is not published at all. No row makes no claim, while `delayed` on a finished match keeps a person
+      // waiting for a game that is over. A fixture the source itself flagged (f.dl) keeps its row to the 6h bound.
+      if(!f.dl&&late>=120*60e3){
+        if(!this.st.glog) this.st.glog=[];
+        this.st.glog.push({t:now,ch:'live',e:'schedule row dropped after 120 min with no source: '+f.key});
+        continue; }
       ms[f.key]={held_events:0,minute:null,minute_text:null,minute_at:null,status_text:'Delayed',status:'delayed',status_source:'schedule',
         delayed:true,kickoff_utc:new Date(f.ko).toISOString(),delayed_since_utc:new Date(f.ko+300e3).toISOString(),minutes_past_kickoff:Math.floor(late/60000),
         score_365_folded:null,shootout:null,score_source:null,score_is_current:false,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
         home_goals:0,away_goals:0,last_event_seq:0,events:[],confidence:{score:'none',baseline:'schedule'},seen_by:[],stale:false,coverage:'score_only'}; }
-    /* 2026-12-09 (parent 04:52Z): a SCHEDULE-generated LIVE status may not outlive the lane's 3 h window. With a score it becomes FT, without one UNKNOWN, and a stale row never claims a current score. */ for(const __k of Object.keys(ms)){const row=ms[__k];if(String(row.status_source||'')==='schedule'&&String(row.status||'').toUpperCase()==='LIVE'){const ko=Date.parse(__k.slice(0,10)+'T'+__k.slice(11,16)+':00Z');if(ko&&now-ko>3*3600e3){row.status=(row.home_goals!=null&&row.away_goals!=null)?'FT':'UNKNOWN';row.status_note='schedule status past the 3 h window';row.status_source='schedule_window_guard';}}row.status_stale=(row.stale===true);if(row.stale===true)row.score_is_current=false;} this.decorate(ms,now,wantDetail);
+    /* 2026-12-09 (parent 04:52Z): a SCHEDULE-generated LIVE status may not outlive the lane's 3 h window. With a score it becomes FT, without one UNKNOWN, and a stale row never claims a current score. */ for(const __k of Object.keys(ms)){const row=ms[__k];if(String(row.status_source||'')==='schedule'&&String(row.status||'').toUpperCase()==='LIVE'){const ko=Date.parse(__k.slice(0,10)+'T'+__k.slice(11,16)+':00Z');if(ko&&now-ko>3*3600e3){row.status=(row.home_goals!=null&&row.away_goals!=null)?'FT':'UNKNOWN';row.status_note='schedule status past the 3 h window';row.status_source='schedule_window_guard';}}row.status_stale=(row.stale===true);if(row.stale===true)row.score_is_current=false;}
+    /* 2026-12-10 (parent 17:00Z): the app's freshness gate reads this file's build time, and the file is rebuilt on every
+       request, so a match whose score stopped being read still looks live. A row's score is as old as the read behind it:
+       lastSeenAt is stamped at every read that can move a score (365 detail, 365 list, telegram), and the row's own stale
+       flag already thresholds that same stamp at 180 s. minute_at is the age of the last minute CHANGE and stops at HT and
+       FT, so it is not a read age and must not be used here. Null only where the row has no read behind it at all - a row
+       built from the schedule has none, and the loop below still gives it the field. */
+    for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;
+      const __t=__r.read_at_utc?Date.parse(__r.read_at_utc):NaN;
+      __r.score_read_age_s=(isNaN(__t)?null:Math.max(0,Math.round((now-__t)/1000))); }
+    this.decorate(ms,now,wantDetail);
     const lastOk=Math.max(0,...Object.values(this.st.ok).map(x=>x.at||0));
     const out={schema:1,build:'v109',/* 2026-12-08 (parent 08:15Z): generated_utc was stamped with `now` on every request, so it said "when this request was served" under a name that means "when this data was generated". Two fetches 6s apart moved it 12.7s with the ticks unchanged. The app reads exactly this field - MatchRepository.kt:235 computes tickAgeSeconds from it - so the screen showed a 7-minute-old score as 0 seconds old. It now carries lastOk, the last successful poll that wrote these ticks, and served_at_utc carries the serve time under its own name. age_s and stale_ms already measure from lastOk and agree with it. */generated_utc:lastOk?new Date(lastOk).toISOString():null,served_at_utc:new Date(now).toISOString(),stale_ms:lastOk?now-lastOk:null,// 2026-12-07 (parent 18:47Z): a score with no age on it reads as a frozen screen. Say where it came from and how old it is.
 served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round((now-lastOk)/1000):null,last_poll_utc:lastOk?new Date(lastOk).toISOString():null,paused:!this.st.active,source_degraded:Object.entries(this.st.deg||{}).filter(([,d])=>d&&d.degraded).map(([source,d])=>({source,since:d.degraded.at,why:d.degraded.why,fails:d.fails})),matches:ms}; if(inclOff) out.off_list=off; if(wantDetail&&this.dtUp) out.upcoming=this.dtUp; return out;
@@ -841,7 +646,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
       if(mlDelayedTick(t)){
         const atD=new Date(now).toISOString();
         rows.push(Object.assign({},r,{status:'scheduled',status_note:'delayed',minute:null,
-          score_home:null,score_away:null,score:null,read_at_utc:atD,score_as_of_utc:null,score_is_current:false,
+          score_home:null,score_away:null,score:null,score_as_of_utc:null,score_is_current:false,
           overlay_source:'worker-ticks',ticks_status:t.status||null,ticks_status_text:t.status_text||null,
           minutes_past_kickoff:(t.minutes_past_kickoff==null?null:t.minutes_past_kickoff)}));
         touched++; if(sample.length<40) sample.push(r.match_key);
@@ -2372,5 +2177,219 @@ async function liveRoutes(req, env, u) {
   if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
   return new Response(r.content, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, ...__kvHdr() } });
 }
+--8f5955cd793bec2e9344341c8e65e2c221ab3bfbda36694efbf08ee61a9d
+Content-Disposition: form-data; name="detail.js"
 
---6dc6813347aa9f002723053899c220b296de729c7a0c65c3164c60e14597--
+// detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
+// No network, no state. worker.js owns scheduling and storage.
+
+export const MAJOR_IDS = new Set([7, 11, 17, 25, 35, 649, 552]); // PL, LaLiga, Serie A, Bundesliga, Ligue 1, Saudi League, Egyptian Premier League
+// 552 = Egyptian Premier League. 365 names it just "Premier League" in competitionDisplayName (same string as England 7), so the name regex below can never match it; the id is the only reliable key.
+export function isMajor(id, name) {
+  if (MAJOR_IDS.has(+id)) return true;
+  const n = String(name || '');
+  if (/^Egypt.*Premier League/i.test(n)) return true; // kept as a fallback only: real display name is "Premier League", never matches
+  if (/^(UEFA )?Champions League/i.test(n)) return true;
+  return false;
+}
+
+export function photoUrl(athleteId, imageVersion) {
+  if (!athleteId || imageVersion == null) return null;
+  return 'https://imagecache.365scores.com/image/upload/v' + imageVersion + '/Athletes/' + athleteId;
+}
+
+// Parse one 365 game-detail response (lineups=true).
+// Returns {lineup:{home,away}|null, cards:[], subs:[], pl:{id:{name,aid,iv}}} or null.
+export function parseDetail(j) {
+  const g = j && j.game; if (!g) return null;
+  const mem = {};
+  for (const m of g.members || []) mem[m.id] = { id: m.id, name: m.name || null, short_name: m.shortName || null, number: m.jerseyNumber ?? null, aid: m.athleteId || null, iv: m.imageVersion ?? null };
+  const pl = {}; const use = id => { const p = mem[id]; if (p) pl[id] = { name: p.name, aid: p.aid, iv: p.iv }; return p; };
+  const lineup = {}; let any = false;
+  for (const side of ['home', 'away']) {
+    const c = g[side + 'Competitor']; const lu = c && c.lineups; if (!lu || !Array.isArray(lu.members)) continue;
+    const starters = [], bench = [];
+    for (const x of lu.members) {
+      const p = use(x.id); if (!p) continue;
+      const base = { id: p.id, name: p.name, short_name: p.short_name, number: p.number, position: (x.position && x.position.name) || null, aid: p.aid, iv: p.iv };
+      if (x.statusText === 'Starting') { const y = x.yardFormation || {}; starters.push({ ...base, x: y.fieldSide ?? null, y: y.fieldLine ?? null }); }
+      else if (x.statusText === 'Substitute') bench.push(base);
+    }
+    if (starters.length) { any = true; lineup[side] = { formation: lu.formation || null, is_probable: !!lu.isProbable, status: lu.status || null, starters, bench }; }
+  }
+  const hid = g.homeCompetitor && g.homeCompetitor.id, aid = g.awayCompetitor && g.awayCompetitor.id;
+  const cards = [], subs = [], goals = [], vars = [];
+  for (const e of g.events || []) {
+    const et = e.eventType || {}; const nm = String(et.name || '');
+    const team = e.competitorId === hid ? 'home' : (e.competitorId === aid ? 'away' : null);
+    if (!team) continue;
+    const base = { seq: e.order ?? e.num ?? null, minute: typeof e.gameTime === 'number' ? Math.floor(e.gameTime) : null, team };
+    if (e.addedTime > 0) base.added = e.addedTime;
+    if (et.id === 1) { const as = e.extraPlayers && e.extraPlayers[0]; use(e.playerId); if (as) use(as); goals.push({ ...base, player_id: e.playerId ?? null, assist_id: as ?? null }); continue; }
+    // 365 marks a disallowed goal as eventType.id 11 ("Goal Disallowed") with subTypeId 25 / subTypeName "Var"
+    // (checked against gameId 4741965, Man Utd x Coventry 2026-12-05, the 43' goal). The event carries NO playerId
+    // at all, so nothing here can name a player. Only subTypeId 25 is evidenced, so the label 365 sends is passed
+    // through as reason_ar rather than mapped to a guess; an unknown subtype still surfaces with its own label.
+    if (et.id === 11 || /disallow/i.test(nm)) { vars.push({ ...base, label: et.name ?? null, reason_ar: et.subTypeName ?? null, sub_type_id: et.subTypeId ?? null, player_id: e.playerId ?? null }); continue; }
+    if (/card/i.test(nm)) {
+      const type = /second/i.test(nm) ? 'second_yellow' : (/red/i.test(nm) ? 'red' : (/yellow/i.test(nm) ? 'yellow' : null)); if (!type) continue;
+      use(e.playerId); cards.push({ ...base, type, player_id: e.playerId ?? null });
+    } else if (et.id === 1000 || /^substitution$/i.test(nm)) {
+      // playerId is the player coming on, extraPlayers[0] the player going off (checked against the lineup of a real match)
+      const out = e.extraPlayers && e.extraPlayers[0];
+      use(e.playerId); use(out); subs.push({ ...base, in_id: e.playerId ?? null, out_id: out ?? null });
+    }
+  }
+  return { lineup: any ? lineup : null, cards, subs, goals, vars, pl };
+}
+
+// Join live goal events to the static scorer rows.
+// evs: goal events (any order, cancelled ones excluded by the caller). rows: scorers for the match.
+// Returns Map(seq -> {name, photo, assist}) only for events matched with confidence.
+export function resolveGoals(evs, rows) {
+  const out = new Map();
+  for (const team of ['home', 'away']) {
+    const a = evs.filter(e => e.team === team).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.seq - y.seq);
+    const b = rows.filter(r => r.side === team && r.type !== 'disallowed' && r.type != null && r.name)
+      .map((r, i) => ({ ...r, i })).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.i - y.i);
+    const ok = r => !r.unverified;
+    if (a.length && a.length === b.length) {
+      a.forEach((e, n) => { const r = b[n]; if (ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3) out.set(e.seq, { name: r.name, photo: r.photo || null, assist: r.assist || null }); });
+    } else if (a.length) {
+      const used = new Set();
+      for (const e of a) {
+        const c = b.filter(r => !used.has(r.i) && ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3);
+        if (c.length === 1) { used.add(c[0].i); out.set(e.seq, { name: c[0].name, photo: c[0].photo || null, assist: c[0].assist || null }); }
+      }
+    }
+  }
+  return out;
+}
+
+// compact rows kept in state
+export function compactRows(scorers) {
+  return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
+}
+--8f5955cd793bec2e9344341c8e65e2c221ab3bfbda36694efbf08ee61a9d
+Content-Disposition: form-data; name="livescore.js"
+
+// livescore.js - LiveScore as an independent source for status, minute and score.
+// Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
+// team_canon (cid ys:<id>) and ys_names (latin -> arabic, reversed); a LiveScore row joins
+// only when BOTH names match after normalisation AND the kickoff is within +/-10 minutes.
+// No inferred identity: an unmatched row stays unmatched.
+
+const STOP = new Set(['sc','fc','club','cf','cd','afc','ssc','ac','ca','de','the','fk','sk','if','bk','ff','u17','u19','u20','u23']);
+
+export function normName(s){
+  let x = String(s || '');
+  try { x = x.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
+  x = x.replace(/\u0131/g,'i').replace(/\u00f8/g,'o').replace(/\u00df/g,'ss').replace(/\u0111/g,'d');
+  x = x.toLowerCase().replace(/[^a-z0-9\s]/g,' ');
+  return x.split(/\s+/).filter(t => t && !STOP.has(t)).join(' ');
+}
+
+function ratio(a,b){
+  if (a === b) return 1;
+  const m = a.length, n = b.length;
+  if (!m || !n) return 0;
+  const d = new Array(n+1); for (let j=0;j<=n;j++) d[j]=j;
+  for (let i=1;i<=m;i++){ let prev=d[0]; d[0]=i;
+    for (let j=1;j<=n;j++){ const tmp=d[j]; d[j]=Math.min(d[j]+1, d[j-1]+1, prev + (a[i-1]===b[j-1]?0:1)); prev=tmp; } }
+  return 1 - d[n]/Math.max(m,n);
+}
+function nameEq(a,b){
+  if (!a || !b) return false;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  return ratio(a,b) > 0.85;
+}
+
+// arabic -> set(latin), built from team_canon teams[] and ys_names teams{lat:ar}
+export function buildIndex(teamCanon, ysNames){
+  const ar2lat = new Map();
+  const add = (ar, lat) => { const a = String(ar||'').trim(), l = normName(lat); if (!a || !l) return;
+    if (!ar2lat.has(a)) ar2lat.set(a, new Set()); ar2lat.get(a).add(l); };
+  for (const t of (teamCanon && teamCanon.teams) || []){
+    for (const a of t.names_ar || []) for (const l of t.names_latin || []) add(a, l);
+  }
+  for (const [lat, ar] of Object.entries((ysNames && ysNames.teams) || {})) if (typeof ar === 'string') add(ar, lat);
+  const byCid = new Map();
+  for (const t of (teamCanon && teamCanon.teams) || []) byCid.set(t.cid, t);
+  return { ar2lat, byCid };
+}
+
+function latinFor(idx, cid, arName){
+  const out = new Set();
+  const t = idx.byCid.get(cid);
+  for (const l of (t && t.names_latin) || []){ const n = normName(l); if (n) out.add(n); }
+  if (arName && idx.ar2lat.has(String(arName).trim())) for (const n of idx.ar2lat.get(String(arName).trim())) out.add(n);
+  return out;
+}
+
+const EPS_NS = new Set(['NS','Postp.','Canc.','Abn.','Awrd.']);
+export function parseEps(eps){
+  const s = String(eps == null ? '' : eps).trim();
+  if (!s) return { status: null, minute: null };
+  if (/^FT$/i.test(s) || /^AET$/i.test(s) || /^FT.?Pen/i.test(s) || /^AP$/i.test(s)) return { status: 'FT', minute: null };
+  if (/^HT$/i.test(s)) return { status: 'HT', minute: null };
+  if (/^Pen/i.test(s)) return { status: 'penalties', minute: null };
+  if (/^2nd Half$/i.test(s)) return { status: 'LIVE', minute: null };
+  if (EPS_NS.has(s)) return { status: 'not_started', minute: null };
+  const m = /^(\d{1,3})(?:\+(\d{1,2}))?'?$/.exec(s);
+  if (m) return { status: 'LIVE', minute: Number(m[1]) + (m[2] ? Number(m[2]) : 0) };
+  return { status: null, minute: null };
+}
+
+// minute is only carried when it is consistent with the kickoff (spec 4)
+export function minuteConsistent(minute, koMs, nowMs, status){
+  if (minute == null) return null;
+  const elapsedMin = Math.floor((nowMs - koMs) / 60000);
+  if (elapsedMin < 0) return null;
+  let allowance = 15;                                  // half time
+  if (elapsedMin > 45 + 15) allowance = 15 + 15;       // second half plus the break
+  if (minute > elapsedMin + 2) return null;            // a clock ahead of the wall clock
+  if (minute < elapsedMin - 45 - allowance) return null;
+  if (status === 'penalties' || status === 'FT') return null;
+  return minute;
+}
+
+// rows: [{key, ko, home, away, har, aar}]  events: LiveScore Events[]
+export function resolve(rows, events, idx, nowMs){
+  const byKey = new Map();
+  const cand = [];
+  for (const e of events || []){
+    let koMs = null; const esd = String(e.Esd || '');
+    if (esd.length >= 14){
+      koMs = Date.UTC(+esd.slice(0,4), +esd.slice(4,6)-1, +esd.slice(6,8), +esd.slice(8,10), +esd.slice(10,12), +esd.slice(12,14));
+    }
+    if (!koMs) continue;
+    const hn = normName((e.T1 && e.T1[0] && e.T1[0].Nm) || '');
+    const an = normName((e.T2 && e.T2[0] && e.T2[0].Nm) || '');
+    if (!hn || !an) continue;
+    cand.push({ e, koMs, hn, an });
+  }
+  for (const r of rows){
+    const parts = String(r.key || '').split('|');
+    const cidH = 'ys:' + String(parts[2] || '').replace(/^ys:/,'');
+    const cidA = 'ys:' + String(parts[3] || '').replace(/^ys:/,'');
+    const hSet = latinFor(idx, cidH, r.har), aSet = latinFor(idx, cidA, r.aar);
+    if (!hSet.size || !aSet.size) continue;
+    const hits = cand.filter(c => Math.abs(c.koMs - r.ko) <= 10*60000
+      && [...hSet].some(x => nameEq(x, c.hn)) && [...aSet].some(x => nameEq(x, c.an)));
+    if (hits.length !== 1) continue;                    // ambiguous or absent: no row
+    const e = hits[0].e, p = parseEps(e.Eps);
+    const minute = minuteConsistent(p.minute, r.ko, nowMs, p.status);
+    byKey.set(r.key, {
+      status: p.status, minute, minute_state: minute == null ? 'not_reported' : 'reported',
+      status_word: String(e.Eps == null ? '' : e.Eps),
+      // Tr excludes the shootout (Mali U17: Tr 2-2 with Trp 5-4), Trp is the shootout itself. Both are published
+      // numbers, so neither is derived from the other and neither is inferred from the other.
+      score: [Number(e.Tr1), Number(e.Tr2)],
+      pen: (e.Trp1 != null && e.Trp2 != null && e.Trp1 !== '' && e.Trp2 !== '') ? [Number(e.Trp1), Number(e.Trp2)] : null,
+      kickoff_utc: new Date(hits[0].koMs).toISOString(),
+      home_latin: (e.T1 && e.T1[0] && e.T1[0].Nm) || null, away_latin: (e.T2 && e.T2[0] && e.T2[0].Nm) || null
+    });
+  }
+  return byKey;
+}
+--8f5955cd793bec2e9344341c8e65e2c221ab3bfbda36694efbf08ee61a9d--

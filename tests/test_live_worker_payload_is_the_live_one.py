@@ -163,10 +163,12 @@ class APendingPatchMayOnlyAdd(unittest.TestCase):
             gone = sorted(self.live - after)
             self.assertEqual(gone, [], '%s removes names the live worker has: %s' % (os.path.basename(p), gone))
 
-    def test_the_read_age_patch_takes_the_age_from_a_read_stamp_not_from_the_minute(self):
-        p = os.path.join(PENDING, 'row-read-age.patch')
-        self.assertTrue(os.path.exists(p), 'the per-row read age patch is missing')
-        text = apply_patch(self.payload, p).decode('utf-8', 'replace')
+    def test_the_deployed_worker_takes_the_age_from_a_read_stamp_not_from_the_minute(self):
+        # 2026-12-10: the patch that added this field was deployed and moved out of worker/pending/, so the question
+        # is asked of the bytes the worker runs. lastSeenAt is the stamp every read sets and the one the row's own
+        # stale flag thresholds at 180 s. It is a number of ms, so the row has to carry it as an ISO string: a raw
+        # number in an ISO field parses to NaN and the row loses its age without saying so.
+        text = self.payload.decode('utf-8', 'replace')
         # lastSeenAt is the stamp every read sets and the one the row's own stale flag thresholds at 180 s. It is a
         # number of ms, so the row has to carry it as an ISO string: a raw number in an ISO field parses to NaN and
         # the row loses its age without saying so.
@@ -176,9 +178,8 @@ class APendingPatchMayOnlyAdd(unittest.TestCase):
         self.assertNotIn('read_at_utc:m.read_at_utc??m.lastSeenAt??null', text)
         self.assertNotIn('score_read_age_s=(__r.minute_at?', text)
 
-    def test_the_read_age_patch_puts_the_field_on_every_row(self):
-        p = os.path.join(PENDING, 'row-read-age.patch')
-        text = apply_patch(self.payload, p).decode('utf-8', 'replace')
+    def test_the_deployed_worker_puts_the_field_on_every_row(self):
+        text = self.payload.decode('utf-8', 'replace')
         # the loop runs over every row of the served map, not only over the rows that happen to carry a stamp
         self.assertIn("for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;",
                       text)

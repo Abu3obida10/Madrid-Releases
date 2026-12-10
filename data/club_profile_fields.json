@@ -1,0 +1,204 @@
+{
+ "schema": "club-profile-fields/2",
+ "read_me_first": "This is a register of what is written and what is shown, not of what is true. A field marked written_from_source has a value in a published file with a source on it; a field marked no_permitted_source has no value anywhere, on purpose; a field marked not_requested was asked for by nobody and is not being chased. The reason is on every row so the next person does not mistake an absence for an oversight and fill it from a source the owner excluded.",
+ "why_this_file_exists": "A field that is merely absent gets filled by the next agent from whatever is nearest to hand. A field with a status, a priority and a reason cannot be filled without someone deleting the reason first.",
+ "measured_at_utc": "2026-12-10T11:40:00Z",
+ "owner_decision_2026_12_10": "He asked for match information, not a club encyclopaedia: «انا مش عايز مش عايز مثلا انتقالات الفرق ولا الملاعب بتاعتها». Transfers dropped, stadiums not shown, the remaining absent fields deprioritised rather than removed.",
+ "status_values": {
+  "written_from_source": "a value exists in a published file with a source_url on it",
+  "no_permitted_source": "no value is written anywhere, and no read of a source whose terms permit this use has happened",
+  "not_requested": "nobody asked for it; it is not being chased and no source is being looked for"
+ },
+ "priority_values": {
+  "now": "in scope for the match screens being built now",
+  "no_new_work": "kept in the data, no new work built on it, not displayed",
+  "not_first": "stays in the register, deliberately not worked on yet",
+  "dropped": "removed from the list"
+ },
+ "fields": [
+  {
+   "field": "name_ar",
+   "status": "written_from_source",
+   "priority": "now",
+   "displayed": true,
+   "source_read_permitted_now": true,
+   "sources": [
+    "365scores standings (name_ar verbatim, one read per competition with source_url and fetched_at)",
+    "match_center.json home_ar/away_ar for the centre rows"
+   ],
+   "note": "315/315 clubs in the followed competitions carry an Arabic name from a source row. club_profile/index.json carries 0 Arabic names."
+  },
+  {
+   "field": "name_latin",
+   "status": "written_from_source",
+   "priority": "now",
+   "displayed": true,
+   "source_read_permitted_now": false,
+   "sources": [
+    "club_profile/index.json (FotMob team page, already published)"
+   ],
+   "note": "309/315 clubs after the club_ties_365 tie. Already published; not read again and not extended."
+  },
+  {
+   "field": "crest",
+   "status": "written_from_source",
+   "priority": "now",
+   "displayed": true,
+   "source_read_permitted_now": true,
+   "sources": [
+    "competition_standings.json row crest (365scores image cache, bound to source_competitor_id)",
+    "crests_by_id.json (ysscores team page og:image, bound to the source team id)"
+   ],
+   "note": "315/315 clubs carry a crest from a source bound to an id, never to a name."
+  },
+  {
+   "field": "stadium",
+   "status": "written_from_source",
+   "priority": "no_new_work",
+   "displayed": false,
+   "source_read_permitted_now": false,
+   "sources": [
+    "club_profile/index.json (FotMob team page, already published)"
+   ],
+   "note": "Not shown on screen (owner, 2026-12-10: «ولا الملاعب بتاعتها»). Kept as a field, no new work built on it, and a stadium name this repo generated is dropped rather than displayed. 308/315 clubs."
+  },
+  {
+   "field": "capacity",
+   "status": "written_from_source",
+   "priority": "no_new_work",
+   "displayed": false,
+   "source_read_permitted_now": false,
+   "sources": [
+    "club_profile/index.json (FotMob team page, already published)"
+   ],
+   "note": "Same status as the stadium: kept, not displayed, no new work. 308/315 clubs."
+  },
+  {
+   "field": "city",
+   "status": "written_from_source",
+   "priority": "now",
+   "displayed": true,
+   "source_read_permitted_now": false,
+   "sources": [
+    "club_profile/index.json (FotMob team page, already published)"
+   ],
+   "note": "308/315 clubs after the ties."
+  },
+  {
+   "field": "coach",
+   "status": "written_from_source",
+   "priority": "now",
+   "displayed": true,
+   "source_read_permitted_now": false,
+   "sources": [
+    "team_blocks/<team id>.json coach block (FotMob team page, already published)"
+   ],
+   "note": "232/315 clubs after the ties. The coach Arabic name in that block is generated for 373 of 410 blocks and curated for 1, so it is not a sourced Arabic name and must not be published as one."
+  },
+  {
+   "field": "standing_row",
+   "status": "written_from_source",
+   "priority": "now",
+   "displayed": true,
+   "source_read_permitted_now": true,
+   "sources": [
+    "competition_standings.json rows (365scores web/standings, Arabic names verbatim, read per competition)"
+   ],
+   "note": "315/315 clubs carry rank, played, won, drawn, lost, goals_for, goals_against and points from the source row."
+  },
+  {
+   "field": "season",
+   "status": "written_from_source",
+   "priority": "now",
+   "displayed": true,
+   "source_read_permitted_now": false,
+   "sources": [
+    "club_profile/index.json season (FotMob team page, already published)"
+   ],
+   "note": "309/315 clubs after the ties. The standings block itself carries no season field, so a table drawn from it alone cannot say which season it is. This is the gap the owner named on 2026-12-10."
+  },
+  {
+   "field": "last5",
+   "status": "written_from_source",
+   "priority": "now",
+   "displayed": true,
+   "source_read_permitted_now": false,
+   "sources": [
+    "team_blocks/<team id>.json form (FotMob team page, already published)"
+   ],
+   "note": "238/315 clubs after the ties."
+  },
+  {
+   "field": "top5_players",
+   "status": "written_from_source",
+   "priority": "now",
+   "displayed": true,
+   "source_read_permitted_now": false,
+   "sources": [
+    "team_blocks/<team id>.json players (FotMob team page, already published)"
+   ],
+   "note": "237/315 clubs after the ties, with a position and an age on each of the five."
+  },
+  {
+   "field": "transfers",
+   "status": "not_requested",
+   "priority": "dropped",
+   "displayed": false,
+   "source_read_permitted_now": false,
+   "sources": [],
+   "note": "Owner, 2026-12-10, in his own words: «انا مش عايز مش عايز مثلا انتقالات الفرق». Dropped from the list; no source is being looked for."
+  },
+  {
+   "field": "founded",
+   "status": "no_permitted_source",
+   "priority": "not_first",
+   "displayed": false,
+   "source_read_permitted_now": false,
+   "sources": [],
+   "note": "Deprioritised by the owner on 2026-12-10, not removed. No source with terms that permit this use has been read for it; the stadium opened year that exists is the ground, not the club."
+  },
+  {
+   "field": "coach_appointed",
+   "status": "no_permitted_source",
+   "priority": "not_first",
+   "displayed": false,
+   "source_read_permitted_now": false,
+   "sources": [],
+   "note": "Deprioritised by the owner on 2026-12-10, not removed. The coach block carries the name only."
+  },
+  {
+   "field": "honours",
+   "status": "no_permitted_source",
+   "priority": "not_first",
+   "displayed": false,
+   "source_read_permitted_now": false,
+   "sources": [],
+   "note": "Deprioritised by the owner on 2026-12-10, not removed."
+  },
+  {
+   "field": "injuries",
+   "status": "no_permitted_source",
+   "priority": "not_first",
+   "displayed": false,
+   "source_read_permitted_now": false,
+   "sources": [],
+   "note": "Deprioritised by the owner on 2026-12-10, not removed."
+  }
+ ],
+ "counts": {
+  "fields": 16,
+  "written_from_source": 11,
+  "no_permitted_source": 4,
+  "not_requested": 1,
+  "not_displayed": 7,
+  "names_not_permitted_source": [
+   "founded",
+   "coach_appointed",
+   "honours",
+   "injuries"
+  ],
+  "names_not_requested": [
+   "transfers"
+  ]
+ }
+}

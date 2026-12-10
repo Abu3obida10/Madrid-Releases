@@ -249,6 +249,13 @@ def main():
             it['section'] = kind_of.get(it.get('channel')) or 'sport'
         if not it.get('kind'):
             it['kind'] = 'other'
+        # 2026-12-10: the same post reaches this loop twice, once from the route and once from the lane's own
+        # fetch, and the own fetch comes second with no kind of its own - so the route's classification was
+        # overwritten by 'other' and the file published a bare row. A copy that carries no classification does not
+        # erase one that was just made.
+        held = merged.get(key) or {}
+        if it.get('kind') == 'other' and held.get('kind') not in (None, 'other'):
+            it = dict(it, kind=held['kind'])
         merged[key] = it
     items = sorted(merged.values(), key=lambda i: i.get('post_time_utc') or '', reverse=True)
 

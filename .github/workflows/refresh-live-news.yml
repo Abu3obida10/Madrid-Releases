@@ -29,6 +29,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Unit tests
+        # 2026-12-10 (parent): this lane had no tests at all, so the merge that decides what the ticker carries
+        # was guarded by nothing. The suite pins the behaviours the script's own comments claim: a dead source
+        # cannot empty the file, one post is one row, and a bare duplicate does not erase a classification.
+        run: python3 scripts/run_tests.py tests.test_build_live_news
       - name: Build the ticker
         # never fatal: a dead or throttled source is skipped for this cycle and retried next time,
         # and the published items stay in the file
@@ -53,7 +58,7 @@ jobs:
               continue
             fi
             python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add state.json && (git diff --cached --quiet || git commit --amend --no-edit)
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "pushed on attempt $i"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_live_news' bash scripts/push.sh; then echo "pushed on attempt $i"; exit 0; fi
             echo "push raced, retrying in $((i*5))s"
             sleep $((i*5))
           done

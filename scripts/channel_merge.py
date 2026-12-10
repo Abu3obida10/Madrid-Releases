@@ -19,6 +19,7 @@ Usage: channel_merge.py [--write] [--match KEY] [--disputed]
 import datetime as dt
 import json
 import feed_stamp
+import match_identity
 import os
 import re
 import sys
@@ -1096,18 +1097,30 @@ SCOPE_DROPPED = os.path.join(ROOT, 'data', 'scope_dropped_channels.json')
 
 
 def scope_filter(rows, centre_keys=None, shown=None, fav_ids=(), path=None, hidden=None):
-    """Delete the channel rows for fixtures outside his 34, with the centre's own exception and no second rule.
+    """Mark the channel rows for fixtures outside the 34 followed competitions, with the centre's own exception and no
+    second rule.
+
+    2026-12-10: the rows are no longer deleted. Hiding a row and deleting it are two different acts, and this lane was
+    paying for the hiding with the data: 365 rows left the file every cycle, and every one of them had to be read from
+    a source again if that competition were followed later. The screen does not walk these rows anyway -
+    combined_table_build joins them to the centre on match_key - so a row the centre does not carry cannot reach the
+    screen whether it is in the file or not. What the deletion did do was silence centre_guard, which counts the
+    fixtures on both sides. So an out-of-scope row stays, byte for byte, and carries `scope: hidden` and
+    `scope_reason`; centre_guard, the re-read queue and the OCR pass skip the marked ones, and the guard's numbers
+    stay what they were.
+
 
     the two files are read on the same screen, so a row the centre dropped and
     this file kept (or the other way round) is worse than the extra bytes. The decision is the centre's: a row the
     centre still carries is kept whatever its own competition string says, and a row the centre does not carry is
-    kept only when its competition is one his list shows or the fixture is one of his three clubs.
+    kept only when its competition is one the followed list shows or the fixture is one of the three followed clubs.
 
-    Three states, three different sentences. `show` is a competition the table has classified and his list carries,
-    so there is nothing unresolved about it and it says nothing. `hidden` is a competition the table has classified
-    as out of scope. Only a string the table has never classified is unresolved, and only that one is flagged: a row
-    on his own list was being told "not in his 34 and the alias table has never classified it" while the table said
-    `show` about the same string - the flag was describing the filter's own gap, not the row's.
+    Three states, three different sentences. `show` is a competition the table has classified and the followed list
+    carries, so there is nothing unresolved about it and it says nothing. `hidden` is a competition the table has
+    classified as out of scope. Only a string the table has never classified is unresolved, and only that one is
+    flagged: a row on the followed list was being told "not in the 34 followed competitions and the alias table has
+    never classified it" while the table said `show` about the same string - the flag was describing the filter's
+    own gap, not the row's.
     """
     if hidden is None:
         hidden = set()
@@ -1152,25 +1165,40 @@ def scope_filter(rows, centre_keys=None, shown=None, fav_ids=(), path=None, hidd
             kept.append(row)
             continue
         if comp in shown:
-            # classified as one his list shows: kept, and nothing about it is unresolved
+            # classified as one the followed list shows: kept, and nothing about it is unresolved
             kept.append(row)
             continue
         if comp not in hidden:
-            row['scope_unresolved'] = ('this competition string is not in his 34 and the alias table has never '
-                                       'classified it, so the row is kept and flagged (checked %s)' % now())
+            row['scope_unresolved'] = ('this competition string is not in the 34 followed competitions and the '
+                                       'alias table has never classified it, so the row is kept and flagged '
+                                       '(checked %s)' % now())
             kept.append(row)
             continue
+        # outside the 34 followed competitions and not one of the three followed clubs: the row stays and is
+        # marked, it is not removed
+        row['scope'] = 'hidden'
+        row['scope_reason'] = ('this competition is outside the 34 competitions the launcher follows and the fixture '
+                               'is not one of the three clubs it follows, so the row stays in this file and is '
+                               'skipped by every lane that walks fixtures (checked %s)' % now())
+        kept.append(row)
         dropped.append({'match_key': key, 'competition': comp, 'reason': 'out_of_scope_34', 'at_utc': now()})
     if dropped:
         try:
             with open(path or SCOPE_DROPPED, 'w', encoding='utf-8') as f:
                 json.dump({'schema': 1, 'generated_at': now(),
-                           'note': ('rows deleted from match_channels.json for being outside his 34 competitions. '
-                                    'A match of Al Ahly, Real Madrid or Manchester United is never in this list.'),
+                           'note': ('rows kept in match_channels.json and marked scope=hidden for being outside the '
+                                    '34 competitions the launcher follows; this file is the record of which rows were '
+                                    'marked, not a list of deletions. A match of Al Ahly, Real Madrid or Manchester '
+                                    'United is never in this list.'),
                            'rows': dropped}, f, ensure_ascii=False, indent=1)
         except OSError as e:
             print('scope: could not record the dropped rows (%s)' % e)
     return kept, dropped
+
+
+def is_hidden(row):
+    """A row this lane marked as outside the 34 followed competitions. The rule lives in match_identity."""
+    return match_identity.scope_hidden(row)
 
 
 def main():
@@ -1178,15 +1206,20 @@ def main():
     only = sys.argv[sys.argv.index('--match') + 1] if '--match' in sys.argv else None
     show_disputed = '--disputed' in sys.argv
     doc = json.load(open(MC, encoding='utf-8'))
-    rows = doc['matches']
-    # the ceiling, applied to the rows this lane holds before anything is merged or written
-    rows, _scope_dropped = scope_filter(rows)
-    # 2026-12-10: the floor is measured here, on the file this run replaces, after the scope filter, before the
-    # merge rewrites one of them - the rows this lane is responsible for.
-    prev_value = platform_floor(rows)
-    if _scope_dropped:
-        print('out of scope: %d row(s) deleted from match_channels.json (outside his 34, not one of his three clubs)'
-              % len(_scope_dropped))
+    order = {}
+    for _i, _r in enumerate(doc['matches']):
+        order.setdefault(_r.get('match_key'), _i)
+    # the ceiling: a row outside the 34 followed competitions stays in the file, marked, and is not merged here
+    all_rows, _scope_hidden = scope_filter(doc['matches'])
+    if _scope_hidden:
+        print('out of scope: %d row(s) kept in match_channels.json and marked scope=hidden (outside the 34 followed '
+              'competitions, not one of the three followed clubs); not merged here, and skipped by every lane that '
+              'walks fixtures' % len(_scope_hidden))
+    rows = [r for r in all_rows if not is_hidden(r)]
+    hidden_rows = [r for r in all_rows if is_hidden(r)]
+    # 2026-12-10: the floor is measured here, on the file this run replaces, before the merge rewrites one of
+    # them - the rows this lane is responsible for. The hidden rows are still in that file, so they count.
+    prev_value = platform_floor(all_rows)
     doc['matches'] = rows
     ids = channel_ids()
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1223,7 +1256,7 @@ def main():
     prev_merged = {}
     prev_platform = {}
     prev_fields = {}
-    for m in rows:
+    for m in all_rows:
         for b in m.get('broadcasts') or []:
             prev_platform[row_key(m['match_key'], b)] = b.get('platform')
             # 2026-12-10: the id is the identity, but the two sides of this run need not carry one for the same
@@ -1340,9 +1373,9 @@ def main():
               % (len(rejected), ', '.join('%s=%s' % (x['channel'], x['platform_rejected']) for x in rejected[:5])))
     # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
     # platform). An added row may carry no platform; a platform the file already carried may not be lost.
-    entries, value, null = platform_counts(rows)
-
-    recorded, blocking = platform_losses(prev_platform, rows)
+    file_rows = rows + hidden_rows
+    entries, value, null = platform_counts(file_rows)
+    recorded, blocking = platform_losses(prev_platform, file_rows)
     floor = None if prev_value is None else prev_value - len(recorded)
     print('platform: entries %d value %d null %d (value floor %d: %d on the file this run replaces, less %d the '
           'rules dropped)' % (entries, value, null, floor, prev_value, len(recorded)))
@@ -1377,6 +1410,7 @@ def main():
            'counts': {'merged_rows': merged_rows, 'disputed_rows': len(disputed), 'changes': len(changes),
                       'platform_entries': entries, 'platform_value': value, 'platform_null': null},
            'changes': (prev.get('changes') or [])[-200:] + changes}
+    doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
     if write:
         changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',
                                                                      'dropped': _scope_dropped})

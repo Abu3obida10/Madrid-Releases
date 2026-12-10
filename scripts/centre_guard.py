@@ -44,7 +44,9 @@ def compare(ch, ct):
         k = match_identity.identity_of(m)
         if k:
             centre.setdefault(k, m)
-    for m in ch.get('matches') or []:
+    # a row outside the 34 followed competitions stays in the channel file and is marked; it is not a fixture this
+    # guard counts, so the numbers it reports are the ones it reported while those rows were being deleted
+    for m in match_identity.visible_rows(ch.get('matches') or []):
         k = match_identity.identity_of(m)
         if k:
             chan.setdefault(k, m)

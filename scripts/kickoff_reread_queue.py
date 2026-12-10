@@ -19,6 +19,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import match_identity  # noqa: E402  the one scope rule
 
 
 def _iso(s):
@@ -62,7 +63,7 @@ def build(feed, now, days_floor=2, days_ahead=18):
     lo = now + dt.timedelta(days=days_floor)
     hi = now + dt.timedelta(days=days_ahead)
     rows = []
-    for m in feed.get('matches') or []:
+    for m in match_identity.visible_rows(feed.get('matches') or []):
         ko = _iso(m.get('kickoff_utc'))
         if ko is None or ko > hi or ko < now:
             continue

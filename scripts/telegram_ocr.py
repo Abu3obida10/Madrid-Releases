@@ -33,6 +33,7 @@ import urllib.request
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import match_identity  # noqa: E402  the one scope rule
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -196,7 +197,7 @@ def main():
         ensure_tessdata()
     except Exception as e:  # noqa: BLE001
         print('OCR unavailable: %s' % e)
-    rows = json.load(open(MC, encoding='utf-8'))['matches']
+    rows = match_identity.visible_rows(json.load(open(MC, encoding='utf-8'))['matches'])
     labels = label_list(json.load(open(ALIAS, encoding='utf-8')))
 
     health, matches = {}, {}

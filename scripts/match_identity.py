@@ -223,6 +223,24 @@ def retime_canon(canon, kickoff_utc):
         return canon
     return '|'.join([new_time] + parts[1:])
 
+# --- the scope mark ---------------------------------------------------------------------------------------------
+# 2026-12-10: a fixture outside the 34 followed competitions is no longer deleted from match_channels.json -
+# deleting it to hide it cost the data and silenced centre_guard, which counts the fixtures on both sides. The row
+# stays byte for byte and carries scope: hidden with a written scope_reason, and every lane that walks fixtures asks
+# this one question instead of remembering the field name. One rule, one place: a second copy of `== "hidden"` in
+# another file is how two lanes end up disagreeing about what a hidden row is.
+HIDDEN = 'hidden'
+
+
+def scope_hidden(row):
+    """True when the row is in the file but outside the 34 followed competitions. Written by scope_filter."""
+    return (row.get('scope') or '') == HIDDEN
+
+
+def visible_rows(rows):
+    """The rows a lane that walks fixtures should see: everything the file carries except the marked ones."""
+    return [r for r in (rows or []) if not scope_hidden(r)]
+
 
 def rejected_key(item):
     """The key a `rejected_legacy_keys` entry names, in either shape the field is written in.

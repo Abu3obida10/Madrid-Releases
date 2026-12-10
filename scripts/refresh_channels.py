@@ -636,10 +636,15 @@ def main(argv):
         if not table:
             print('empty table', url); continue
         report[str(day)] = dict(apply(feed, table, day, 'goal.com/ar daily table ' + str(day), now), url=url)
-    # The matcher lane's fixture layer, appended HERE and not in a second script: match_channels.json has one writer, a
-    # fixture is born in this file, and the projection carries it into the centre. Append only, never overwrite, never
-    # re-key, and one invalid row refuses the whole layer (fixture_layer_merge.py). Three numbers every run, so a quiet
-    # layer is visible. Owner 2026-12-07.
+    # The matcher lane's fixture layer, appended HERE and not in a second script: a fixture is born in this file, and
+    # the projection carries it into the centre. Append only, never overwrite, never re-key, and one invalid row
+    # refuses the whole layer (fixture_layer_merge.py). Three numbers every run, so a quiet layer is visible.
+    # Owner 2026-12-07.
+    #
+    # 2026-12-10 (patch 0059): this comment used to say match_channels.json has one writer. It had seventeen, and a
+    # rule that lives in a comment is not a rule. What is enforced now is narrower and true: feed_stamp.save_feed
+    # refuses a write to this file that does not declare what it did to the scope, and the record beside the file
+    # moves with every write, so a commit that moves the file carries its record.
     _fl_error = None
     _fl = {}
     _dl = {}

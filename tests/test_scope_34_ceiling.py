@@ -18,6 +18,10 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import build_match_center as C  # noqa: E402
 import build_match_scorers as S  # noqa: E402
 import channel_merge as M  # noqa: E402
+import centre_guard as G  # noqa: E402
+import kickoff_reread_queue as Q  # noqa: E402
+import match_identity  # noqa: E402
+import datetime as dt  # noqa: E402
 
 SHOWN = 'الدوري المصري'
 HIDDEN = 'الدوري الهولندي'
@@ -135,11 +139,19 @@ class TheChannelFileFollowsTheCentre(unittest.TestCase):
         self.assertEqual(len(kept), 1)
         self.assertEqual(dropped, [])
 
-    def test_a_hidden_row_the_centre_dropped_is_dropped_here_too(self):
-        rows = [{'match_key': 'k2', 'competition': HIDDEN}]
-        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN}, path=self.path)
-        self.assertEqual(kept, [])
+    def test_a_hidden_row_the_centre_does_not_carry_is_kept_and_marked(self):
+        """2026-12-10: the row is no longer deleted. Hiding and deleting were the same act here, and the file was
+        paying for the hiding with the data - 365 rows a cycle, each one a source read again if that competition were
+        followed later. The screen joins on the centre, so a marked row cannot reach it either way."""
+        rows = [{'match_key': 'k2', 'competition': HIDDEN, 'channel': 'قناة'}]
+        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN},
+                                       path=self.path)
+        self.assertEqual([r['match_key'] for r in kept], ['k2'])
+        self.assertEqual(kept[0]['scope'], 'hidden')
+        self.assertIn('outside the 34 competitions', kept[0]['scope_reason'])
+        self.assertEqual(kept[0]['channel'], 'قناة', 'the row is marked, not emptied')
         self.assertEqual(len(dropped), 1)
+        self.assertEqual(dropped[0]['reason'], 'out_of_scope_34')
 
     def test_the_dropped_row_is_recorded_in_the_file_it_was_given(self):
         # the redirection must not be a way of not recording at all: the row still lands, in the test's own file
@@ -179,10 +191,57 @@ class TheChannelFileFollowsTheCentre(unittest.TestCase):
         rows = [{'match_key': 'a', 'competition': SHOWN}, {'match_key': 'b', 'competition': HIDDEN},
                 {'match_key': 'c', 'competition': UNKNOWN}]
         kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN}, path=self.path)
-        self.assertEqual([r['match_key'] for r in kept], ['a', 'c'])
-        self.assertEqual([r['match_key'] for r in dropped], ['b'])
+        self.assertEqual([r['match_key'] for r in kept], ['a', 'b', 'c'], 'every row stays in the file')
+        self.assertEqual([r['match_key'] for r in dropped], ['b'], 'and the record names the one that is hidden')
+        self.assertNotIn('scope', kept[0])
         self.assertNotIn('scope_unresolved', kept[0])
-        self.assertIn('scope_unresolved', kept[1])
+        self.assertEqual(kept[1]['scope'], 'hidden')
+        self.assertNotIn('scope', kept[2])
+        self.assertIn('scope_unresolved', kept[2])
+
+
+class TheMarkedRowsStayAndTheReadersSkipThem(unittest.TestCase):
+    """One rule, asked by every lane that walks fixtures: match_identity.scope_hidden.
+
+    Deleting the rows was doing two jobs - keeping them off the screen and keeping them out of the counts. The screen
+    never walked them (it joins the centre on match_key), so only the second job was real, and it was being paid for
+    with the data. The mark keeps the second job and gives the rows back.
+    """
+
+    def test_the_rule_lives_in_one_place(self):
+        self.assertTrue(match_identity.scope_hidden({'scope': 'hidden'}))
+        self.assertFalse(match_identity.scope_hidden({'scope': 'shown'}))
+        self.assertFalse(match_identity.scope_hidden({}))
+        self.assertFalse(match_identity.scope_hidden({'scope': None}))
+        self.assertEqual([r['match_key'] for r in match_identity.visible_rows(
+            [{'match_key': 'a'}, {'match_key': 'b', 'scope': 'hidden'}])], ['a'])
+
+    def test_the_guard_counts_the_same_fixtures_it_counted_before(self):
+        ch = {'matches': [{'match_key': '2026-12-10|13:00|ys:1|ys:2'},
+                          {'match_key': '2026-12-10|18:00|ys:3|ys:4', 'scope': 'hidden'}]}
+        ct = {'matches': [{'match_key': '2026-12-10|13:00|ys:1|ys:2'}]}
+        chan, centre, missing, only, name_diff, kick_diff, names = G.compare(ch, ct)
+        self.assertEqual(sorted(chan), sorted(centre), 'the marked row is not a fixture on the channel side')
+        self.assertEqual(missing, [])
+        self.assertEqual(only, [])
+        self.assertEqual(kick_diff, [])
+
+    def test_the_reread_queue_does_not_ask_about_a_marked_row(self):
+        now = dt.datetime(2026, 12, 10, 3, 0, tzinfo=dt.timezone.utc)
+        feed = {'matches': [
+            {'match_key': '2026-12-13|18:00|ys:1|ys:2', 'kickoff_utc': '2026-12-13T18:00:00Z'},
+            {'match_key': '2026-12-13|20:00|ys:3|ys:4', 'kickoff_utc': '2026-12-13T20:00:00Z',
+             'scope': 'hidden'}]}
+        rows = Q.build(feed, now)['rows']
+        self.assertEqual([r['match_key'] for r in rows], ['2026-12-13|18:00|ys:1|ys:2'])
+
+    def test_the_ocr_pass_reads_the_file_through_the_same_rule(self):
+        """The OCR pass walks rows and spends a picture read on each one, so a marked row is a cost and a claim it
+        should never make. It is asserted at the source because running it needs tesseract and a network."""
+        with open(os.path.join(ROOT, 'scripts', 'telegram_ocr.py'), encoding='utf-8') as fh:
+            src = fh.read()
+        self.assertIn('match_identity.visible_rows(', src)
+        self.assertNotIn("rows = json.load(open(MC, encoding='utf-8'))['matches']", src)
 
 
 if __name__ == '__main__':

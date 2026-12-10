@@ -334,16 +334,23 @@ def withdraw_ceiling_ok(withdrawn_rows, ceiling=WITHDRAW_CEILING):
 
 
 def guard_allows(before_ids, after_ids, before_stats, after_stats, withdrawn_stats,
-                 prev_row_count, row_count, orphan_count, withdrawn_ids=0):
+                 prev_row_count, row_count, orphan_count, withdrawn_ids=0,
+                 orphan_ids=0, orphan_stats=0):
     """A field that covers fewer rows after a run means this build dropped something: publish nothing.
 
     A row withdrawn for a wrong id is an accounted drop, not a lost one: it counts towards what the file
     carried, so withdrawing four rows with numbers does not read as the build losing four rows. The same holds for
     an id withdrawn because no page exists at that number, and for numbers taken out of the confirmed count
     because the id behind them was never checked: both are accounted drops, named in counts.
+
+    Pipeline parent 2026-12-11: a row moved to `orphans[]` is an accounted drop on all three counts, not on the row
+    count alone. It left because match_channels - this file's key space - no longer carries its key, it travels whole
+    with its id and its stats, and the orphan record carries the reason. Counting that move on the row test only left
+    the id and the stats tests refusing forever over a loss that had not happened: one fact, measured the same way on
+    all three counts. What the file carried is what it still serves, plus what it withdrew, plus what it moved.
     """
-    return not (after_ids + withdrawn_ids < before_ids
-                or after_stats + withdrawn_stats < before_stats
+    return not (after_ids + withdrawn_ids + orphan_ids < before_ids
+                or after_stats + withdrawn_stats + orphan_stats < before_stats
                 or row_count < prev_row_count - orphan_count)
 
 
@@ -2152,6 +2159,13 @@ def main():
                        + len(unplayed_dropped)
                        + ys_counts['stats_demoted'])
     withdrawn_ids = ys_counts['ids_withdrawn']
+    # Pipeline parent 2026-12-11: only a row this build moved out of `matches[]` counts as moved. An orphan the
+    # previous file already carried was never in before_ids or before_stats, so counting it on the after side would
+    # inflate the count and let a real loss hide behind a row that was already off the wire last build.
+    prev_keys = set(m.get('match_key') for m in prev_rows)
+    moved_orphans = [o for o in orphans if (o.get('row') or {}).get('match_key') in prev_keys]
+    orphan_ids = sum(1 for o in moved_orphans if (o.get('row') or {}).get('fotmob_match_id'))
+    orphan_stats = sum(1 for o in moved_orphans if (o.get('row') or {}).get('stats'))
     before_ids = sum(1 for m in prev_rows if m.get('fotmob_match_id'))
     after_ids = sum(1 for m in kept.values() if m.get('fotmob_match_id'))
     before_stats = sum(1 for m in prev_rows if m.get('stats'))
@@ -2166,11 +2180,12 @@ def main():
                        why='withdrawn %d exceeds ceiling %d' % (len(id_unverified_rows), WITHDRAW_CEILING))
         return 3
     if not guard_allows(before_ids, after_ids, before_stats, after_stats, withdrawn_stats,
-                        len(prev_rows), len(kept), len(orphans), withdrawn_ids=withdrawn_ids):
-        print('GUARD_REFUSED fotmob ids %d -> %d (+%d withdrawn) | rows with stats %d -> %d (+%d withdrawn for a'
-              ' wrong or unproved id) | rows %d -> %d: nothing written'
-              % (before_ids, after_ids, withdrawn_ids, before_stats, after_stats, withdrawn_stats,
-                 len(prev_rows), len(kept)))
+                        len(prev_rows), len(kept), len(moved_orphans), withdrawn_ids=withdrawn_ids,
+                        orphan_ids=orphan_ids, orphan_stats=orphan_stats):
+        print('GUARD_REFUSED fotmob ids %d -> %d (+%d withdrawn, +%d moved to orphans) | rows with stats %d -> %d'
+              ' (+%d withdrawn, +%d moved to orphans) | rows %d -> %d (+%d moved to orphans): nothing written'
+              % (before_ids, after_ids, withdrawn_ids, orphan_ids, before_stats, after_stats, withdrawn_stats,
+                 orphan_stats, len(prev_rows), len(kept), len(moved_orphans)))
         record_refusal(out_path, prev, nonnull(prev), 'not computed',
                        why='fotmob ids %d -> %d | rows with stats %d -> %d | rows %d -> %d'
                            % (before_ids, after_ids, before_stats, after_stats, len(prev_rows), len(kept)))

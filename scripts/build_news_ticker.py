@@ -1298,6 +1298,14 @@ def label_body_kind(items, articles=None):
         else:
             it['body_kind'] = 'none'
             c['no_body_articles'] += 1
+        # 2026-12-10: what we hold, next to what the source published. `text` and `image` are measurements; a
+        # row whose picture was never read carries no `body_have` at all rather than claiming `none`.
+        if (it.get('body_ar') or '').strip():
+            it['body_have'] = 'text'
+        elif it.get('has_image') is True:
+            it['body_have'] = 'image'
+        elif it.get('has_image') is False:
+            it['body_have'] = 'none'
     return c
 
 
@@ -3311,8 +3319,27 @@ def post_has_video(block):
     return 'tgme_widget_message_video' in b or '<video' in b
 
 
+def post_has_photo(block):
+    """Whether this post carries a picture, from the same markup the preview page already holds.
+
+    2026-12-10: `body_kind` says what the source published, and `post` is the source's own word for a channel
+    post, so it stays whatever the row contains. This answers the other question - what WE hold - and it is the
+    only way `body_have: image` is a measurement instead of a guess. No second request: Telegram prints the
+    picture as a tgme_widget_message_photo_wrap anchor with the file in its background-image, and the emoji are
+    background images too, so they are skipped by their own host exactly as post_image_url skips them.
+    """
+    b = block or ''
+    if 'tgme_widget_message_photo_wrap' in b:
+        return True
+    for u in re.findall(r"background-image:url\('([^']+)'\)", b):
+        if 'telegram.org/img/emoji' not in u:
+            return True
+    return False
+
+
 def parse_channel(html, diag=None):
-    """[(published_at ISO, text, post, has_video)] in page order (oldest first), from the public t.me/s preview.
+    """[(published_at ISO, text, post, has_video, has_photo)] in page order (oldest first), from the public
+    t.me/s preview.
 
     The post id comes from the preview's own data-post attribute, so every item can carry the url it came
     from without a second request.
@@ -3335,7 +3362,8 @@ def parse_channel(html, diag=None):
             continue
         post = re.search(r'data-post="([^"]+)"', block)
         out.append((at.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                    clean(body.group(1)), post.group(1) if post else None, post_has_video(block)))
+                    clean(body.group(1)), post.group(1) if post else None, post_has_video(block),
+                    post_has_photo(block)))
     return out
 
 
@@ -3597,6 +3625,9 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             at, text = row[0], row[1]
             post = row[2] if len(row) > 2 else None
             video = bool(row[3]) if len(row) > 3 else False
+            # a row cached by an older build has four fields and no verdict on the picture: it is left out
+            # rather than called a photo or called nothing
+            photo = bool(row[4]) if len(row) > 4 else None
             try:
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:
@@ -3664,6 +3695,10 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             iid = item_id(title)
             item = {'id': iid, 'title_ar': title, 'published_at': at,
                     'source': name, 'url': ('https://t.me/%s' % post) if post else None}
+            if photo is not None:
+                # 2026-12-10: measured, not assumed - `label_body_kind` turns it into `body_have`, so a row with
+                # no words says whether its substance is a picture or nothing at all.
+                item['has_image'] = photo
             # The line is capped for the bar, the story is not. A body no longer than
             # the line it came from is not a body, so it rides only when it adds something to read.
             body = body_text(text, name)

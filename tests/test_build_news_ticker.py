@@ -3329,3 +3329,42 @@ class TheAljazeeraDeskReadsTheFeedTheSiteDeclares(unittest.TestCase):
         # the sitemap stays closed by robots.txt: the feed is the road, the crawl is still not
         self.assertIs(d['list_news'], False)
         self.assertIs(d['body_match'], False)
+
+
+class BodyHaveSaysWhatWeHold(unittest.TestCase):
+    """`body_kind` is the source's word; `body_have` is what this build actually holds.
+
+    2026-12-10: 19 of the 79 rows on the served file were `body_kind: post` with no words at all, and the label
+    read as a promise of text that was not there. `post` stays (it is what the channel published), and the new
+    field answers the other question: text, a picture we could not read, or nothing at all.
+    """
+
+    def test_a_picture_is_read_off_the_markup_the_page_already_holds(self):
+        self.assertTrue(B.post_has_photo('<a class="tgme_widget_message_photo_wrap" href="#"></a>'))
+        self.assertTrue(B.post_has_photo(
+            "<i style=\"background-image:url('https://cdn.example/p.jpg')\"></i>"))
+        # an emoji is a background image too, and a post carrying only emoji carries no picture
+        self.assertFalse(B.post_has_photo(
+            "<i style=\"background-image:url('https://telegram.org/img/emoji/1.png')\"></i>"))
+        self.assertFalse(B.post_has_photo('<div class="tgme_widget_message_text">خبر</div>'))
+
+    def test_a_post_with_no_words_and_a_picture_says_image(self):
+        items = [{'id': 'a', 'url': 'https://t.me/c/1', 'has_image': True}]
+        B.label_body_kind(items, {})
+        self.assertEqual(items[0]['body_kind'], 'post')
+        self.assertEqual(items[0]['body_have'], 'image')
+
+    def test_a_post_with_no_words_and_no_picture_says_none(self):
+        items = [{'id': 'b', 'url': 'https://t.me/c/2', 'has_image': False}]
+        B.label_body_kind(items, {})
+        self.assertEqual(items[0]['body_have'], 'none')
+
+    def test_a_row_whose_picture_was_never_read_claims_nothing(self):
+        items = [{'id': 'c', 'url': 'https://t.me/c/3'}]
+        B.label_body_kind(items, {})
+        self.assertNotIn('body_have', items[0])
+
+    def test_a_row_with_text_says_text(self):
+        items = [{'id': 'd', 'url': 'https://t.me/c/4', 'body_ar': 'نص الخبر كامل', 'has_image': True}]
+        B.label_body_kind(items, {})
+        self.assertEqual(items[0]['body_have'], 'text')

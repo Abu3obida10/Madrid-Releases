@@ -7,11 +7,21 @@ make_state, name_spelling_guard, feed_gate/validate_feeds) and nothing
 regenerated it, so it drifted 21 competitions behind data/competition_canonical.json
 and kept a friendlies bucket holding the spellings of 12 real competitions.
 
-The map is now an output. Its inputs are the three files that own the facts:
+The map is now an output. Its inputs are the two files that own the facts:
 
   data/competition_canonical.json      ids, names and aliases (the registry)
-  competition_standings_dedup.json     whether a competition has a standings table
-  match_channels.json                  how many match rows carry each spelling
+  data/competition_alias_table.json    the followed list, for `in_his_list`
+
+2026-12-11: every entry used to carry four counters - `matches`, `table_rows`,
+`has_table` and `status` - read from `match_channels.json` and
+`competition_standings_dedup.json`. Both of those files are rewritten by their
+own lanes every cycle, so the map's numbers moved under it and the equality test
+between the map and this builder was red after every channels cycle. A guard that
+flips red and green on a timer teaches people to ignore it, and then to ignore the
+guard beside it. No consumer read any of the four (they read `stable_key`,
+`spellings` and `name_ar`), so they are gone: the map is now a function of the
+registry and the followed list, and the test between it and this builder means
+what it says - the file is not hand-edited.
 
 The map is the union of the registry with the entries the registry does not own
 but which must still resolve: four competitions that carry standings tables,
@@ -38,14 +48,11 @@ from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REGISTRY = os.path.join(ROOT, 'data', 'competition_canonical.json')
-STANDINGS = os.path.join(ROOT, 'competition_standings_dedup.json')
-CHANNELS = os.path.join(ROOT, 'match_channels.json')
 ALIASES = os.path.join(ROOT, 'data', 'competition_alias_table.json')
 OUT = os.path.join(ROOT, 'competition_ids_canonical_map.json')
 
 # Competitions the registry does not carry that do carry a standings table.
-# Keeping them is not a guess: the table below is the evidence, and the build
-# records its row count on the entry.
+# Keeping them is not a guess: the table below is the evidence.
 TABLE_ONLY = [
     ('تصفيات أمم أوروبا', 'no registry record; carries a standings table'),
     ('كأس العالم', 'no registry record; carries a standings table'),
@@ -54,8 +61,7 @@ TABLE_ONLY = [
 ]
 
 # Names the registry does not carry, kept so a known competition still resolves
-# the day a match appears under it. No table and no match row today; the build
-# recomputes both on every run, so an entry that gains data shows it.
+# the day a match appears under it.
 NAME_ONLY = [
     ('كأس السوبر المصري', 'known competition, no table and no match row today'),
     ('كأس السوبر الإنجليزي', 'known competition, no table and no match row today'),
@@ -86,33 +92,6 @@ def load(path, key=None):
     return doc[key] if key else doc
 
 
-def table_rows(standings, names):
-    """Rows and the shape the map already used: league, groups, or no_table."""
-    total = 0
-    grouped = False
-    for name in names:
-        entry = standings.get(name)
-        if not entry:
-            continue
-        for table in entry.get('tables') or []:
-            total += len(table.get('rows') or [])
-            if table.get('group_num') or table.get('kind') == 'group':
-                grouped = True
-    status = 'no_table' if total == 0 else ('groups' if grouped else 'league')
-    return total, status
-
-
-def match_counts(rows, names):
-    counts = {}
-    for name in names:
-        counts[name] = 0
-    for row in rows:
-        name = row.get('competition')
-        if name in counts:
-            counts[name] += 1
-    return counts
-
-
 def carried_spellings(registry_ids, owned):
     """Spellings the previous map filed under a key the registry still owns.
 
@@ -140,8 +119,6 @@ def carried_spellings(registry_ids, owned):
 
 def build():
     registry = load(REGISTRY, 'competitions')
-    standings = load(STANDINGS, 'competitions')
-    channels = load(CHANNELS, 'matches')
     followed = set(load(ALIASES).get('followed') or [])
 
     entries = []
@@ -163,19 +140,13 @@ def build():
             if spelling not in spellings:
                 spellings.append(spelling)
                 sources[spelling] = 'carried'
-        rows, shape = table_rows(standings, spellings)
-        counts = match_counts(channels, spellings)
         entries.append({
             'stable_key': record['id'],
             'competition_id': record.get('c365_id'),
             'name_ar': name,
             'spellings': spellings,
             'spelling_source': sources,
-            'has_table': rows > 0,
-            'table_rows': rows,
-            'matches': sum(counts.values()),
             'in_his_list': any(s in followed for s in spellings),
-            'status': shape,
             'kind': 'registry',
             'note': record.get('identity_source'),
         })
@@ -185,19 +156,13 @@ def build():
     def extra(name, status, note):
         if name in seen:
             raise SystemExit('declared extra %r is already owned by %s' % (name, seen[name]))
-        rows, shape = table_rows(standings, [name])
-        counts = match_counts(channels, [name])
         entries.append({
             'stable_key': 'name:' + name,
             'competition_id': None,
             'name_ar': name,
             'spellings': [name],
             'spelling_source': {name: 'declared'},
-            'has_table': rows > 0,
-            'table_rows': rows,
-            'matches': sum(counts.values()),
             'in_his_list': name in followed,
-            'status': shape,
             'kind': status,
             'note': note,
         })
@@ -214,17 +179,14 @@ def build():
     by_kind = {}
     for entry in entries:
         by_kind[entry['kind']] = by_kind.get(entry['kind'], 0) + 1
-    with_table = sum(1 for e in entries if e['has_table'])
     counts = {
         'competitions': len(entries),
-        'with_table': with_table,
-        'without_table': len(entries) - with_table,
         'in_his_list': sum(1 for e in entries if e['in_his_list']),
         'by_kind': by_kind,
     }
 
     doc = {
-        'schema': 2,
+        'schema': 3,
         'generated_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
         'generator': 'scripts/build_competition_ids_map.py',
         'purpose': (
@@ -234,8 +196,6 @@ def build():
         ),
         'sources': [
             'data/competition_canonical.json',
-            'competition_standings_dedup.json',
-            'match_channels.json',
             'data/competition_alias_table.json',
         ],
         'counts': counts,

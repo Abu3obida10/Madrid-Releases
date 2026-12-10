@@ -10,8 +10,16 @@ the map was stale.
 
 These tests are that comparison. A competition the registry carries has to have an entry, a
 spelling has to answer to one key, the friendlies entry has to hold friendlies labels only, and
-the file has to equal what scripts/build_competition_ids_map.py builds from the same three
-inputs - so a hand edit fails here instead of drifting again.
+the file has to equal what scripts/build_competition_ids_map.py builds from the same registry
+and followed list - so a hand edit fails here instead of drifting again.
+
+2026-12-11: the equality used to compare four counters as well (`matches`, `table_rows`,
+`has_table`, `status`), read from match_channels.json and competition_standings_dedup.json.
+Both are rewritten by their own lanes every cycle, so the test was red after every channels
+cycle and green again after the next rebuild - a guard that flips on a timer is a counter, not
+a guard, and it teaches people to ignore the guard beside it. The counters are gone from the
+map (no consumer read them) and this file now guards what it was written to guard: the map is
+not hand-edited, and no entry carries a number another lane owns.
 """
 import os
 import sys
@@ -88,11 +96,19 @@ class MapFollowsTheRegistry(unittest.TestCase):
     def test_counts_agree_with_the_entries(self):
         counts = self.doc['counts']
         self.assertEqual(counts['competitions'], len(self.doc['competitions']))
-        self.assertEqual(counts['with_table'], sum(1 for e in self.doc['competitions'] if e['has_table']))
         by_kind = {}
         for entry in self.doc['competitions']:
             by_kind[entry['kind']] = by_kind.get(entry['kind'], 0) + 1
         self.assertEqual(counts['by_kind'], by_kind)
+
+    def test_an_entry_carries_no_counter_from_another_lane(self):
+        """A number another lane rewrites every cycle makes this file flap, not catch anything."""
+        borrowed = {'matches', 'table_rows', 'has_table', 'status'}
+        for entry in self.doc['competitions']:
+            self.assertEqual(borrowed & set(entry), set(),
+                             'entry %s carries a counter read from a per-cycle file' % entry['stable_key'])
+        self.assertNotIn('with_table', self.doc['counts'])
+        self.assertNotIn('without_table', self.doc['counts'])
 
     def test_an_entry_is_registry_backed_or_declared(self):
         declared = ({'name:' + n for n, _ in B.TABLE_ONLY} | {'name:' + n for n, _ in B.NAME_ONLY}

@@ -2646,6 +2646,124 @@ def apply_commentator_absent(rec, ca):
     return 1
 
 
+FILGOAL_PAGES = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
+
+# The letters two sites spell the same name with. `جواد بدة` and `جواد بده`,
+# `عبدالله` and `عبد الله`, `المبروكي` and `مبروكي` are one man written twice, and calling them a disagreement
+# would put a conflict on the card that no reader could ever resolve.
+_NAME_FOLD = {'\u0623': '\u0627', '\u0625': '\u0627', '\u0622': '\u0627', '\u0629': '\u0647',
+              '\u0649': '\u064a', '\u0624': '\u0648', '\u0626': '\u064a', '\u0671': '\u0627'}
+
+
+def fold_person_name(name):
+    """The comparison form of a person's name: diacritics, the space and the article are not the man.
+
+    A leading `ال` is dropped only where it is the article: the word itself is `الله`, and stripping it turned
+    `عبدالله الغامدي` and `عبد الله الغامدي` into two different people on the first run of this rule.
+    """
+    s = re.sub('[\u064B-\u0652\u0640]', '', (name or ''))
+    s = ''.join(_NAME_FOLD.get(c, c) for c in s)
+    out = []
+    for t in s.split():
+        if t.startswith('\u0627\u0644') and len(t) >= 5 and len(t) - 2 >= 3:
+            t = t[2:]
+        out.append(t)
+    return ''.join(out)
+
+
+def load_filgoal_commentators():
+    """match_key -> the commentator a filgoal match page printed, with the page and the moment it was read."""
+    try:
+        with open(FILGOAL_PAGES, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for mk, e in (doc.get('matches') or {}).items():
+        if not isinstance(e, dict) or e.get('error'):
+            continue
+        name = ((e.get('aux') or {}).get('commentator') or '').strip()
+        if not name or not e.get('read_at_utc'):
+            continue
+        out[mk] = {'name_ar': name, 'source': 'filgoal_match_page', 'source_label': 'data/filgoal_match_pages.json',
+                   'source_url': e.get('source_url'), 'read_at_utc': e.get('read_at_utc')}
+    return out
+
+
+def apply_commentator_dispute(rec, fg):
+    """Two sources, one match, two names: both are kept and neither is chosen.
+
+    platforms for one match is not a conflict ... both kept": the row keeps the name it carries, and the second
+    name goes beside it with the page it came from and the moment it was read. A spelling difference is not a
+    conflict either - the card is the only writer of a spelling, so its form wins and the other is recorded as a
+    variant, not buried. Nothing here ever overwrites `commentator_ar`: a build that picked one would be a
+    decision nobody asked this lane to make, and a wrong pick is trusted less than a visible disagreement.
+    """
+    if not fg:
+        return 0
+    cur = (rec.get('commentator_ar') or '').strip()
+    other = (fg.get('name_ar') or '').strip()
+    if not cur or not other:
+        return 0
+    changed = 0
+    if cur == other:
+        for k in ('commentator_dispute', 'commentator_name_variant'):
+            if k in rec:
+                rec.pop(k, None)
+                changed += 1
+        return changed
+    if fold_person_name(cur) == fold_person_name(other):
+        variant = {'kept': cur, 'other': other, 'source': fg.get('source'),
+                   'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc'),
+                   'rule': 'one person, two spellings; the card is the only writer of a spelling'}
+        if rec.get('commentator_name_variant') != variant:
+            rec['commentator_name_variant'] = variant
+            changed += 1
+        if 'commentator_dispute' in rec:
+            rec.pop('commentator_dispute', None)
+            changed += 1
+        return changed
+    prov = rec.get('commentator_provenance') or {}
+    dispute = {'status': 'both kept: two sources name two people',
+               'rule': 'neither name is chosen and neither is dropped; a detail pane reads both with their pages',
+               'values': [{'name_ar': cur, 'source': prov.get('source'), 'source_label': prov.get('source_label'),
+                           'source_url': prov.get('source_url'), 'read_at_utc': prov.get('read_at_utc')},
+                          {'name_ar': other, 'source': fg.get('source'), 'source_label': fg.get('source_label'),
+                           'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')}]}
+    if rec.get('commentator_dispute') != dispute:
+        rec['commentator_dispute'] = dispute
+        changed += 1
+    if 'commentator_name_variant' in rec:
+        rec.pop('commentator_name_variant', None)
+        changed += 1
+    return changed
+
+
+def mark_commentator_page_not_recorded(rec):
+    """A name on the card with no page behind it says so, instead of leaving the field quiet.
+
+    a value nobody can trace reads exactly like a value with nothing wrong with it.
+    Eight of the eleven names that differ from another source came from `match_channels.json` or the live lane
+    with no page and no read time, and the provenance they carried named a file - which looks like evidence and
+    is not. The gap is written where the gap is, so it can be counted instead of sitting in an empty field.
+    """
+    if not (rec.get('commentator_ar') or '').strip():
+        return 0
+    prov = rec.get('commentator_provenance')
+    if not isinstance(prov, dict):
+        prov = {}
+    missing = not (prov.get('source_url') and prov.get('read_at_utc'))
+    if missing and not prov.get('page_not_recorded'):
+        prov['page_not_recorded'] = True
+        rec['commentator_provenance'] = prov
+        return 1
+    if not missing and prov.get('page_not_recorded'):
+        prov.pop('page_not_recorded', None)
+        rec['commentator_provenance'] = prov
+        return 1
+    return 0
+
+
 def apply_ys_ref(rec, ys_ref):
     """The referee the ysscores match page carries, read by the channel lane. It may replace its own older name.
 
@@ -3696,6 +3814,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     vf_by_key = load_venue_fill()
     rf_by_key = load_referee_fill()
     ca_by_key = load_commentator_absent()
+    fg_commentators = load_filgoal_commentators()
 
     ch_for = {}
     added_from_channels = []
@@ -3810,6 +3929,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
+        apply_commentator_dispute(rec, fg_commentators.get(rec.get('match_key')))
+        mark_commentator_page_not_recorded(rec)
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         goals_absent[0] += mark_absent_goals(rec, sc_for.get(id(old)))
@@ -3864,6 +3985,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
+        apply_commentator_dispute(rec, fg_commentators.get(rec.get('match_key')))
+        mark_commentator_page_not_recorded(rec)
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         out.append(rec)

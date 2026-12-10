@@ -52,7 +52,10 @@ jobs:
             # the refspec is written out: which branch this run is on, and what origin/main points at right now.
             echo "upstream: $(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>&1 || echo none)"
             echo "origin/main before push: $(git ls-remote origin main 2>&1 | head -1)"
-            if PUSH_CMD='git push' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_kingofsat_channels tests.test_channels_frequencies_schema' bash scripts/push.sh; then
+            # 2026-12-10: `git push` with no refspec pushes to whatever upstream the checkout has. The run at
+            # 15:12Z printed the proof: upstream origin/main, origin/main c6234d43 before the push and 0eb9dbaa
+            # after it. The refspec is written out here so the destination is a decision, not a checkout default.
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_kingofsat_channels tests.test_channels_frequencies_schema' bash scripts/push.sh; then
               echo "pushed the refreshed ledger on attempt $attempt"
               echo "origin/main after push: $(git ls-remote origin main 2>&1 | head -1)"
               exit 0

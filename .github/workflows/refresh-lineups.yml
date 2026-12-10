@@ -135,7 +135,7 @@ jobs:
           restore-keys: match-pages-
       - name: Unit tests
         if: steps.gate.outputs.count != '0'
-        run: python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache
+        run: python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache tests.test_a_latin_sheet_gets_its_arabic_by_id
       - name: Read those XIs, rebuild today and tomorrow, commit
         if: steps.gate.outputs.count != '0'
         env:
@@ -189,6 +189,11 @@ jobs:
           # a 72-hour window was never in the file at all - measured on 2026-12-09T23:39Z, 35 of the 88 fixtures in
           # the next 72 hours were on 2026-12-12 and not one of them had a row. Three days is the window the brief
           # asks for, and the page cap below still bounds the cost of a cycle.
+          # 2026-12-10 (parent): a sheet that arrives from a Latin source published the source's own transliteration
+          # as the Arabic name (44 players). The Arabic name is copied from 365 for the same athlete, joined by his
+          # 365 id; this writes that link for the players it does not hold yet, before the builder reads it. A player
+          # 365 cannot settle by id stays Latin, which is the answer the parent asked for over an invented name.
+          python3 scripts/player_id_365.py --build --write || echo 'player_id_365: the crosswalk was not refreshed this run'
           python3 scripts/build_expected_lineups.py --days 3 --limit 200
           # 2026-12-10 04:34 Cairo: the resolver tries the exact ys->365 id pair first, so the
           # crosswalk decides how often the exact rule can fire. Until this line nothing measured it: every row
@@ -270,7 +275,7 @@ jobs:
             git add lineups lineups_index.json team_blocks team_blocks_index.json data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json expected_lineups.json state.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache tests.test_a_latin_sheet_gets_its_arabic_by_id' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files lineups_index.json state.json
               if [ "${GUARD_REFUSED:-0}" = "1" ]; then
                 echo "::error::expected_lineups.json build REFUSED, the served file is frozen: $(python3 -c 'import json; r = json.load(open("/tmp/guard_record.json")); print("kept %s of %s, lost %s since %s" % (r["kept"], r["expected"], len(r["lost"]), r["at"]))')"

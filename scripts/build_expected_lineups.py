@@ -1159,7 +1159,11 @@ def main():
     import sofascore_overlay
     _ss, _ss_status, _ss_age = sofascore_overlay.load_payload(os.path.join(ROOT, sofascore_overlay.PAYLOAD_PATH), now)
     _ss_ever = {(k, sd): ((r.get('first_seen_ever') or {}).get(sd)) for k, r in prev.items() for sd in ('home', 'away')}
-    ss_summary = sofascore_overlay.apply(fixtures, _ss, _ss_status, _ss_age, _ss_ever)
+    # the Arabic name of a Latin-sourced player comes from 365, by his 365 id: the crosswalk is the link, and a
+    # player it does not hold keeps his Latin name instead of the sheet's transliteration (player_id_365.py).
+    import player_id_365  # noqa: PLC0415
+    ss_summary = sofascore_overlay.apply(fixtures, _ss, _ss_status, _ss_age, _ss_ever,
+                                         crosswalk=player_id_365.load())
     print('sofascore overlay: %s' % json.dumps(ss_summary, ensure_ascii=False))
     _drawn = place_overlay_sides(fixtures)
     if _drawn:

@@ -83,18 +83,32 @@ def compare(ours, theirs):
             'only_sofascore': [b for b in theirs if not any(agree(a, b) for a in ours)]}
 
 
-def players(rows):
+def players(rows, crosswalk=None):
+    """The eleven, with the Arabic name read from an Arabic source by id - never the sheet's own transliteration.
+
+    Owner 2026-12-10 (parent): 44 players published with `name_ar_source: sofascore` carried the source's machine
+    transliteration («Ahmed El Aash» -> «أحمد العاش» where 365 prints «أحمد العش»). The Arabic name is now copied
+    from 365 for the same athlete, joined by his 365 id (`scripts/player_id_365.py`, which stores the link);
+    a player with no such link keeps his Latin name and says `name_ar_source: latin`. The sheet's own Arabic is not
+    written anywhere: `tests/test_details_no_generated_names.py` is the rule - a rule-built spelling is not carried
+    beside the value, because a field that exists gets drawn by some consumer.
+    """
     out = []
     for p in rows or []:
         code, label = POS.get((p.get('pos') or '').upper(), ('', ''))
         pid = p.get('id')
         num = p.get('num')
+        link = (crosswalk or {}).get('ss:%s' % pid) if pid else None
+        name_ar = (link or {}).get('name_ar')
         out.append({
             'player_id': ('ss:%s' % pid) if pid else None,
             'player_id_source': SOURCE,
             'shirt_number': int(num) if str(num or '').isdigit() else num,
-            'name_ar': p.get('ar'),
-            'name_ar_source': SOURCE if p.get('ar') else None,
+            # `name_ar` is the field the card prints, so a player with no Arabic name carries his Latin name there
+            # and says `name_ar_source: latin` - the shape the 290 Latin rows in the published file already have.
+            'name_ar': name_ar or p.get('name'),
+            'name_ar_source': '365scores' if name_ar else 'latin',
+            'name_ar_365_id': (link or {}).get('player_365_id'),
             'name_latin': p.get('name'),
             'position': code,
             'position_ar': label,
@@ -129,7 +143,7 @@ def row_state(r):
     return 'xi_available'
 
 
-def apply(fixtures, payload, status, read_age_s=None, ever_prev=None):
+def apply(fixtures, payload, status, read_age_s=None, ever_prev=None, crosswalk=None):
     """Write the SofaScore verdicts and sides onto `fixtures` in place. Returns the counts the run publishes.
 
     `status` is load_payload's verdict. With no usable payload nothing is added and the summary says why, so "we
@@ -185,7 +199,7 @@ def apply(fixtures, payload, status, read_age_s=None, ever_prev=None):
                 'first_seen_ever_utc': (f.get('first_seen_ever') or {}).get(s) or ever_prev.get((key, s)) or read_at,
                 'sources_seen': [SOURCE],
                 'single_source': True,
-                'starters': players(theirs),
+                'starters': players(theirs, crosswalk),
                 'bench': [],
             }
             (f.setdefault('first_seen_ever', {}))[s] = f[s]['first_seen_ever_utc']

@@ -40,6 +40,31 @@ def fixture(**over):
 
 
 class StandingsSides(unittest.TestCase):
+    def test_a_competition_keyed_by_the_sources_own_name_is_found_by_the_name_it_carries(self):
+        keyed = {'updated_at': 'x', 'competitions': {'دوري ORA': {
+            'status': 'league', 'display_ar': 'الدوري المصري',
+            'keys': ['دوري ORA', 'الدوري المصري'], 'aliases': ['الدوري المصري'],
+            'tables': [{'kind': 'league', 'rows': [
+                {'rank': 1, 'name_ar': 'بيراميدز', 'source_competitor_id': '9001', 'points': 27,
+                 'played': 9, 'read_at': '2026-12-10T08:20:13Z'},
+                {'rank': 2, 'name_ar': 'الأهلي المصري', 'source_competitor_id': '9002', 'points': 24,
+                 'played': 9, 'read_at': '2026-12-10T08:20:13Z'}]}]}}}
+        block, why = feed.standings_sides(fixture(competition_ar='الدوري المصري', home_ar='الأهلي المصري',
+                                                 away_ar='بيراميدز'), keyed, {})
+        self.assertIsNone(why)
+        self.assertEqual(block['sides']['home']['rank'], 2)
+        self.assertEqual(block['sides']['away']['rank'], 1)
+
+    def test_a_near_name_is_not_a_match_and_another_leagues_table_is_not_used(self):
+        other = {'updated_at': 'x', 'competitions': {'دوري ORA': {
+            'status': 'league', 'display_ar': 'الدوري المصري', 'keys': ['دوري ORA'],
+            'tables': [{'kind': 'league', 'rows': [
+                {'rank': 1, 'name_ar': 'الأهلي المصري', 'source_competitor_id': '9002', 'points': 24,
+                 'played': 9, 'read_at': '2026-12-10T08:20:13Z'}]}]}}}
+        block, why = feed.standings_sides(fixture(competition_ar='الدوري المصري الممتاز'), other, {})
+        self.assertIsNone(block)
+        self.assertEqual(why, 'no_standings_table_for_competition')
+
     def test_the_two_rows_are_tied_by_the_sources_own_competitor_id(self):
         block, why = feed.standings_sides(fixture(), STANDINGS, {'131': '8633', '133': '9864'})
         self.assertIsNone(why)
@@ -77,8 +102,29 @@ class StandingsSides(unittest.TestCase):
         self.assertIsNone(block)
         self.assertEqual(why, 'name_matches_more_than_one_row')
 
-    def test_a_competition_with_no_table_publishes_nothing_and_says_so(self):
+    def test_a_competition_missing_from_the_file_is_a_gap_and_says_so(self):
         block, why = feed.standings_sides(fixture(competition_ar='دوري مش موجود'), STANDINGS, {})
+        self.assertIsNone(block)
+        self.assertEqual(why, 'no_standings_table_for_competition')
+
+    def test_a_cup_the_source_does_not_tabulate_is_not_applicable_not_a_gap(self):
+        cups = {'updated_at': 'x', 'competitions': {'كأس ألمانيا': {
+            'status': 'no_table_in_source', 'tables': []}}}
+        block, why = feed.standings_sides(fixture(competition_ar='كأس ألمانيا'), cups, {})
+        self.assertIsNone(block)
+        self.assertEqual(why, 'not_applicable:no_table_in_source')
+
+    def test_a_page_that_could_not_be_reached_is_its_own_reason(self):
+        down = {'updated_at': 'x', 'competitions': {'الدوري المصري': {
+            'status': 'unreachable', 'tables': []}}}
+        block, why = feed.standings_sides(fixture(competition_ar='الدوري المصري'), down, {})
+        self.assertIsNone(block)
+        self.assertEqual(why, 'source_unreachable')
+
+    def test_a_league_the_source_states_and_does_not_tabulate_stays_a_gap(self):
+        empty = {'updated_at': 'x', 'competitions': {'الدوري المصري': {
+            'status': 'league', 'tables': []}}}
+        block, why = feed.standings_sides(fixture(competition_ar='الدوري المصري'), empty, {})
         self.assertIsNone(block)
         self.assertEqual(why, 'no_standings_table_for_competition')
 

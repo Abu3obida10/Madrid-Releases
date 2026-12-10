@@ -2994,6 +2994,52 @@ def channel_block(rec, centre_updated_at=None):
     return block
 
 
+# A competition's own table sometimes spells a club with a word the shared key must not fold away. «منتخب» in
+# front of a club is how one Egyptian table prints السويس بتروجيت, while the same word elsewhere means a national
+# side - removing it as a fold would make «منتخب مصر» and «مصر» one club, which is two different teams. So the pair
+# is written here as a name the source printed, scoped to the competition it was read in, and it is not a rule that
+# reaches any other competition or any other word.
+SCOPED_CLUB_ALIASES = {
+    'الدوري المصري': {'منتخب السويس بتروجيت': 'السويس بتروجيت'},
+}
+
+
+def scoped_club_alias(name, competition):
+    """The name this competition's table prints for a club, or None when the pair is not written down."""
+    table = SCOPED_CLUB_ALIASES.get(str(competition or '').strip()) or {}
+    return table.get(str(name or '').strip())
+
+
+def competition_entry(doc, name):
+    """The competition's entry in a published file, found by the value the file carries and not only by its key.
+
+    A competition is keyed by whatever the source called it when the file was built - `دوري ORA` for the Egyptian
+    league, with `display_ar` saying `الدوري المصري` and `keys` listing both - so a lookup on the key alone
+    reported a table that was there as a table that does not exist, and the counter could not tell "the source
+    publishes none" from "it is here under another name". Every field the file states as a name for the
+    competition is tried, and only an exact string counts: a near match here would put another league's table on
+    this fixture, which is the defect this lookup exists to avoid.
+    """
+    comps = (doc or {}).get('competitions') or {}
+    name = str(name or '').strip()
+    if not name:
+        return None
+    entry = comps.get(name)
+    if isinstance(entry, dict):
+        return entry
+    for _key, _entry in comps.items():
+        if not isinstance(_entry, dict):
+            continue
+        for _field in ('display_ar', 'his_list_name'):
+            if str(_entry.get(_field) or '').strip() == name:
+                return _entry
+        for _field in ('keys', 'aliases'):
+            _vals = _entry.get(_field) or []
+            if isinstance(_vals, list) and name in [str(v).strip() for v in _vals]:
+                return _entry
+    return None
+
+
 def standings_sides(rec, standings, ties, name_competitions=None):
     """Where each side of this fixture sits in its competition's table, or the reason it cannot be said.
 
@@ -3008,12 +3054,22 @@ def standings_sides(rec, standings, ties, name_competitions=None):
     reviewed by name later; it does not change the match, which is decided inside the fixture's own competition.
     """
     competition = str(rec.get('competition_ar') or '').strip()
-    comp = ((standings or {}).get('competitions') or {}).get(competition)
+    comp = competition_entry(standings, competition)
     if not isinstance(comp, dict):
+        # no entry states this competition under any of its names: a table is expected and missing, which is a
+        # gap to close
         return None, 'no_standings_table_for_competition'
     rows = [r for t in (comp.get('tables') or []) if isinstance(t, dict)
             for r in (t.get('rows') or []) if isinstance(r, dict)]
     if not rows:
+        # the file's own status separates "a cup, the source publishes no table for it" from "the page could not
+        # be reached" and from "a league the source states and does not tabulate". One word for all three made
+        # the gap look larger than it is and left nobody able to tell which of them to go and fix.
+        status = str(comp.get('status') or '').strip()
+        if status == 'no_table_in_source':
+            return None, 'not_applicable:no_table_in_source'
+        if status == 'unreachable':
+            return None, 'source_unreachable'
         return None, 'no_standings_table_for_competition'
     by_competitor = {}
     for r in rows:
@@ -3026,13 +3082,27 @@ def standings_sides(rec, standings, ties, name_competitions=None):
         row = by_competitor.get(str(rec.get('%s_team_id' % side) or ''))
         matched_by = 'id'
         if row is None:
+            # a repeated name is settled by the competition the fixture is in, not by the name: the table of this
+            # competition is the only one consulted, and a row the key calls the same club or the same club plus a
+            # qualifier is the candidate. Two candidates inside one competition is still not a tie.
             same = [r for r in rows
-                    if club_name_key.compare(name, r.get('name_ar')) == club_name_key.SAME]
+                    if club_name_key.compare(name,
+                                             scoped_club_alias(r.get('name_ar'), competition)
+                                             or r.get('name_ar')) in (club_name_key.SAME,
+                                                                      club_name_key.AMBIGUOUS)]
             if len(same) > 1:
                 return None, 'name_matches_more_than_one_row'
             if not same:
                 return None, 'team_not_in_the_table'
-            row, matched_by = same[0], 'name'
+            row = same[0]
+            row_name = scoped_club_alias(row.get('name_ar'), competition) or row.get('name_ar')
+            verdict = club_name_key.compare(name, row_name)
+            if scoped_club_alias(row.get('name_ar'), competition):
+                matched_by = 'name_scoped_alias'
+            elif verdict == club_name_key.SAME:
+                matched_by = 'name'
+            else:
+                matched_by = 'name_within_competition'
         sides[side] = {'rank': row.get('rank'),
                        'team_ar': row.get('name_ar'),
                        'played': row.get('played'),
@@ -3056,6 +3126,44 @@ def standings_sides(rec, standings, ties, name_competitions=None):
     return block, None
 
 
+def events_block(rec, events_doc):
+    """The goals, cards and substitutions the events file carries for this fixture, in the order they happened.
+
+    The events lane publishes a row per fixture and this document published none of it, so a card that has the
+    lineups and the channels still could not say what happened in the match. The row is tied to the fixture by its
+    own match_key - the same key, not a name - and each event keeps the minute, the side, the man and the state the
+    file states, so an event one source carries is not printed as if two had confirmed it.
+
+    A fixture the file does not carry publishes no block and records why; an empty list is a fact the file states
+    and is published as one.
+    """
+    key = str(rec.get('match_key') or '')
+    rows = (events_doc or {}).get('matches') or []
+    row = None
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        if str(r.get('match_key') or '') == key or key in (r.get('legacy_keys') or []):
+            row = r
+            break
+    if row is None:
+        return None, 'no_events_row_for_this_fixture'
+    events = [e for e in (row.get('events') or []) if isinstance(e, dict)]
+    block = {
+        'events': [{'type': e.get('type'), 'minute': e.get('minute'), 'side': e.get('team'),
+                    'player_ar': e.get('player_ar'), 'assist_ar': e.get('assist_ar'),
+                    'state': e.get('state')} for e in events],
+        'detail_source': {'file': 'match_events.json',
+                          'file_updated_at': (events_doc or {}).get('updated_at'),
+                          'value_read_at_utc': row.get('read_at_utc')},
+    }
+    if row.get('ft_scorers'):
+        block['full_time_scorers'] = [{'side': s.get('team'), 'player_ar': s.get('player_ar'),
+                                       'minutes': s.get('minutes')}
+                                      for s in row['ft_scorers'] if isinstance(s, dict)]
+    return block, None
+
+
 def scorers_sides(rec, scorers):
     """The scorers table's rows for this fixture's two sides, and where each man stands in it.
 
@@ -3069,7 +3177,7 @@ def scorers_sides(rec, scorers):
     which failure it was, because a striker's goals put under the wrong badge is worse than an empty card.
     """
     competition = str(rec.get('competition_ar') or '').strip()
-    comp = ((scorers or {}).get('competitions') or {}).get(competition)
+    comp = competition_entry(scorers, competition)
     if not isinstance(comp, dict):
         return None, 'no_scorers_table_for_competition'
     rows = [r for r in (comp.get('scorers') or []) if isinstance(r, dict)]
@@ -3078,17 +3186,22 @@ def scorers_sides(rec, scorers):
     sides = {}
     for side in ('home', 'away'):
         name = rec.get('%s_ar' % side)
-        same, ambiguous = [], []
-        for r in rows:
-            verdict = club_name_key.compare(name, r.get('team_ar'))
-            if verdict == club_name_key.SAME:
-                same.append(r)
-            elif verdict == club_name_key.AMBIGUOUS:
-                ambiguous.append(r)
-        if ambiguous:
+        # a repeated name is settled inside this competition: the top-scorers table belongs to one competition, so
+        # a row the key calls the same club or the same club plus a qualifier is this side's row, and two of them
+        # is still not a tie
+        same = [r for r in rows
+                if club_name_key.compare(name,
+                                         scoped_club_alias(r.get('team_ar'), competition)
+                                         or r.get('team_ar')) in (club_name_key.SAME,
+                                                                  club_name_key.AMBIGUOUS)]
+        if len({str(r.get('team_ar') or '').strip() for r in same}) > 1:
+            # two clubs' rows answer to this name inside one competition: the qualifier the key could not
+            # settle is the difference between them, so the block is withheld rather than merged
             return None, 'team_name_is_ambiguous'
         sides[side] = {'team_ar': name,
-                       'matched_by': 'name',
+                       'matched_by': ('name' if all(
+                           club_name_key.compare(name, r.get('team_ar')) == club_name_key.SAME for r in same)
+                           else 'name_within_competition'),
                        'players': [{'rank': r.get('rank'),
                                     'player_ar': r.get('player_ar'),
                                     'goals': r.get('value'),
@@ -4925,6 +5038,7 @@ def main():
         if _cid and _tid is not None:
             standings_ties[_cid] = str(_tid)
     scorers_doc = load('competition_scorers.json') or {}
+    events_doc = load('match_events.json') or {}
     standings_names = {}
     for _comp_name, _comp in standings.items():
         for _tbl in (_comp.get('tables') or []):
@@ -5449,6 +5563,13 @@ def main():
             doc['scorers'] = _scorers
         elif _scorers_why:
             doc.setdefault('absent', {})['scorers'] = _scorers_why
+        # what happened in the match, from the events lane's own row for this fixture: no row, no block, and the
+        # document says which of the two it is
+        _events, _events_why = events_block(rec, events_doc)
+        if _events:
+            doc['events'] = _events
+        elif _events_why:
+            doc.setdefault('absent', {})['events'] = _events_why
         # ---- absence, with the reason the source that owns the field can give
         # One `probed` flag for the whole fixture let a row say a page had been read
         # when the page that states the field had never been fetched. Each field now answers for its own source.

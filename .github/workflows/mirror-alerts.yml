@@ -36,6 +36,11 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Unit tests
+        # 2026-12-10 (parent): the lane's only guard was the script's own refusals, and nothing tested them. These
+        # pin what it must refuse (no alerts, no stamp, a stamp that does not parse, an unreadable route) and what
+        # it must leave alone (a dry run, a --check, an identical document).
+        run: python3 scripts/run_tests.py tests.test_mirror_alerts
       - name: Read the worker alerts route
         run: python3 scripts/mirror_alerts.py --check
 
@@ -57,7 +62,7 @@ jobs:
             git add match_alerts.json state.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "alerts: match_alerts.json mirrored from the worker route"
-            if PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD='python3 scripts/run_tests.py tests.test_mirror_alerts' bash scripts/push.sh; then
               cat /tmp/push.out
               python3 scripts/push_verify.py --files match_alerts.json state.json
               exit 0

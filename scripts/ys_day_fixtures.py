@@ -375,7 +375,7 @@ def apply_side_corrections(rows, doc, day, zone):
 
 
 def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corrections=None, shift=None,
-          shift_why=None):
+          shift_why=None, slots=None):
     """The layer document, its rows and every row it refused, with the reason."""
     rows, skipped, problems, needs = [], [], [], []
     pairs = known_pairs(feed)
@@ -388,10 +388,20 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
         # built with no time (keyed `date|NA|`, the shape the gate already reads for a fixture with no announced
         # kickoff) and say why, and nothing about them is inferred from the page's wall clock.
         zone_unknown = not zone
-        for r in apply_side_corrections(parse_day(html), side_corrections, day, zone or LISTING_ZONE):
+        parsed = apply_side_corrections(parse_day(html), side_corrections, day, zone or LISTING_ZONE)
+        # the page's own default clock is not a kickoff: a row whose clock is repeated down the page and is not one of
+        # its competition's recorded slots is built with no time, and says which read said what.
+        default_clock = {} if zone_unknown else default_clock_strips(parsed, day, zone, slots=slots, comps=comps,
+                                                                    aliases=aliases)
+        for r in parsed:
             pair = tuple(r['ids'])
+            clock_reason = default_clock.get(pair)
             if zone_unknown:
                 ko = None
+                key = '%s|NA|ys:%s|ys:%s' % (day.isoformat(), r['ids'][0], r['ids'][1])
+            elif clock_reason:
+                # the conversion is kept as the record of the read, never as the row's time
+                ko = kickoff_utc(day, r['clock'], zone)
                 key = '%s|NA|ys:%s|ys:%s' % (day.isoformat(), r['ids'][0], r['ids'][1])
             else:
                 ko = kickoff_utc(day, r['clock'], zone)
@@ -405,6 +415,12 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                                 'match_id': r['match_id'], 'reason': 'not a fixture that has not started (data-status %s)' % r['status']})
                 continue
             if pair in pairs:
+                if clock_reason:
+                    skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
+                                    'match_id': r['match_id'],
+                                    'reason': clock_reason + ' (والزوج موجود في match_channels، فالوقت هناك من قراية '
+                                              'تانية)'})
+                    continue
                 if zone_unknown:
                     skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
                                     'match_id': r['match_id'],
@@ -492,16 +508,23 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
             seen.add(key)
             row = {
                 'match_key': key,
-                'date': day.isoformat() if zone_unknown else ko.strftime('%Y-%m-%d'),
-                'kickoff_utc': None if zone_unknown else ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                'date': day.isoformat() if (zone_unknown or clock_reason) else ko.strftime('%Y-%m-%d'),
+                'kickoff_utc': None if (zone_unknown or clock_reason) else ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
                 'competition_ar': label, 'round_ar': r['round'],
                 'home_ar': r['home'], 'away_ar': r['away'],
                 'home_team_id': r['ids'][0], 'away_team_id': r['ids'][1],
-                'kickoff_state': 'not_announced' if zone_unknown else 'single_source',
+                'kickoff_state': 'not_announced' if (zone_unknown or clock_reason) else 'single_source',
                 'status': None, 'score': None,
                 'country_source': countries,
+                # a clock the page defaulted is not adopted as the time, but the read that printed it stays on the
+                # row as the evidence it is
                 'source': None if zone_unknown else fixture_source(url, ko, r, day, zone=zone),
             }
+            if clock_reason:
+                row['kickoff_time_unknown'] = True
+                row['kickoff_reason_ar'] = clock_reason
+                row['kickoff_source_kind'] = 'listing_default_clock'
+                row['source']['slot_state'] = 'not_announced'
             if zone_unknown:
                 # the three fields the merge and the publish gate read before they accept an NA key
                 row['kickoff_time_unknown'] = True
@@ -526,6 +549,71 @@ def followed_names(path=ALIAS_TABLE):
         if e.get('maps_to') in followed:
             names.add(e.get('centre_string'))
     return names
+
+
+SLOTS_PATH = os.path.join(ROOT, 'data', 'kickoff_slots.json')
+
+
+def default_clock_strips(parsed, day, zone, slots=None, comps=None, aliases=None):
+    """{ids tuple: reason} for the rows on one day page whose clock is the page's default, not the competition's.
+
+    2026-12-10: nine La Liga fixtures reached the centre carrying 14:00Z, all nine from one read of a day page that
+    printed `08:00 ص` on every one of them, and 14:00Z is not one of La Liga's four recorded winter weekend slots. A
+    clock printed once and repeated down a page is the page's own default, not a kickoff: publishing it is worse
+    than publishing no time at all, because whoever plans on it misses the match. The rule is applied here, where
+    the clock is read, so the value is never written and the guard downstream has nothing to undo; the read itself
+    stays on the row as evidence, with the reason it was not adopted as the time.
+
+    A competition with no recorded slots is not judged: there is nothing to compare against, so its rows keep what
+    the page said. That is the difference between a shared clock that is a real round (three o'clock on a Saturday)
+    and one that is not.
+    """
+    if zone is None or not parsed:
+        return {}
+    if slots is None:
+        try:
+            import kickoff_policy
+            slots = kickoff_policy.load_slots(SLOTS_PATH)
+        except Exception:
+            slots = {}
+    comps = comps or {}
+    groups = {}
+    for r in parsed:
+        clock = r.get('clock')
+        if not isinstance(clock, (tuple, list)) or len(clock) != 3:
+            continue
+        groups.setdefault(tuple(clock), []).append(r)
+    out = {}
+    for clock, group in groups.items():
+        if len(group) < 2:
+            continue
+        try:
+            ko = kickoff_utc(day, clock, zone)
+        except Exception:
+            continue
+        hhmm = ko.strftime('%H:%M')
+        day_iso = day.isoformat() if hasattr(day, 'isoformat') else str(day)
+        for r in group:
+            label = r['comp']
+            if label not in comps and aliases and label in aliases:
+                label = aliases[label]
+            rules = slots.get(label)
+            if not rules:
+                continue
+            allowed = set()
+            for rule in rules:
+                lo, hi = rule.get('lo'), rule.get('hi')
+                if lo is not None and day_iso < lo.strftime('%Y-%m-%d'):
+                    continue
+                if hi is not None and day_iso > hi.strftime('%Y-%m-%d'):
+                    continue
+                allowed |= rule.get('utc') or set()
+            if not allowed or hhmm in allowed:
+                continue
+            out[tuple(r['ids'])] = (
+                'الصفحة طبعت الساعة %s على %d ماتشات في نفس القراية، وهي مش من أوقات %s المسجّلة — الوقت مش معلن'
+                % (r['clock'][0] + ':' + r['clock'][1] + ' ' + r['clock'][2], len(group), label))
+    return out
 
 
 def fixture_source(url, ko, r, day=None, read_at=None, zone=None):

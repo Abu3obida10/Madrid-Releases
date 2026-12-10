@@ -605,3 +605,53 @@ class TheLayerIsShiftedByTheOffsetItsOwnRowsAgreeOn(unittest.TestCase):
                                     shift_why=Y.zone_shift([(DAY, self.page(self.rows(3)), "x")], self.feed(3))["why"])
         self.assertTrue(problems)
         self.assertIn("fewer than the 5", problems[0])
+
+
+class DefaultClockTest(unittest.TestCase):
+    """A clock the page repeats down its own rows is the page's default, not a kickoff.
+
+    2026-12-10: nine La Liga fixtures reached the centre carrying 14:00Z, all nine from one read of a day page that
+    printed `08:00 ص` on every row, and 14:00Z is not one of La Liga's four recorded winter weekend slots. The rule
+    belongs where the clock is read: a value never written needs no guard to undo it.
+    """
+
+    DAY = dt.date(2027, 1, 10)
+    SLOTS = {"الدوري الإسباني": [{"utc": {"13:00", "15:15", "17:30", "20:00"},
+                                 "lo": dt.datetime(2026, 10, 25, tzinfo=dt.timezone.utc),
+                                 "hi": dt.datetime(2027, 3, 28, tzinfo=dt.timezone.utc)}]}
+
+    def rows(self, n, clock=("08", "00", "ص"), comp="الدوري الإسباني", first=100):
+        return [{"ids": [str(first + i), str(first + 100 + i)], "clock": clock, "comp": comp,
+                 "home": "h%d" % i, "away": "a%d" % i, "round": "10", "match_id": str(first + i),
+                 "status": "not_started"} for i in range(n)]
+
+    def test_a_clock_repeated_down_the_page_and_not_a_slot_is_stripped(self):
+        got = Y.default_clock_strips(self.rows(9), self.DAY, "America/Chicago", slots=self.SLOTS,
+                                     comps={"الدوري الإسباني": {}})
+        self.assertEqual(len(got), 9)
+        reason = got[("100", "200")]
+        self.assertIn("الدوري الإسباني", reason)
+        self.assertIn("9", reason, "the reason says how many matches the page printed that clock on")
+        self.assertIn("مش معلن", reason)
+
+    def test_a_shared_clock_that_is_a_recorded_slot_is_kept(self):
+        # three o'clock on a Saturday is a round, not a default
+        got = Y.default_clock_strips(self.rows(6, clock=("15", "00", "م")), dt.date(2027, 1, 9), "UTC",
+                                     slots={"الدوري الإنجليزي": [{"utc": {"15:00"}, "lo": None, "hi": None}]},
+                                     comps={"الدوري الإنجليزي": {}})
+        self.assertEqual(got, {})
+
+    def test_a_competition_with_no_recorded_slots_is_not_judged(self):
+        got = Y.default_clock_strips(self.rows(5), self.DAY, "America/Chicago", slots={},
+                                     comps={"الدوري الإسباني": {}})
+        self.assertEqual(got, {}, "nothing to compare against, so the page's clock stands")
+
+    def test_a_clock_on_one_row_is_not_a_default(self):
+        got = Y.default_clock_strips(self.rows(1), self.DAY, "America/Chicago", slots=self.SLOTS,
+                                     comps={"الدوري الإسباني": {}})
+        self.assertEqual(got, {})
+
+    def test_a_rule_outside_its_window_does_not_judge_the_day(self):
+        got = Y.default_clock_strips(self.rows(9), dt.date(2027, 6, 1), "America/Chicago", slots=self.SLOTS,
+                                     comps={"الدوري الإسباني": {}})
+        self.assertEqual(got, {}, "the recorded slots are a winter table and say nothing about June")

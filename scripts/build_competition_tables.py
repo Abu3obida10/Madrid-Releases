@@ -1213,6 +1213,10 @@ def build_scorers(only):
             k, t = src['365']
             rec['scorers'] = scorers_rows(t.get('scorers'), '365scores')
             rec['assists'] = scorers_rows(t.get('assists'), '365scores')
+            # the pipeline says once, on the record, when the source sent no penalties stat at all; a null on every
+            # row with nothing beside it reads as a bug in this build, and it is not one.
+            if t.get('penalties_absent'):
+                rec['penalties_absent'] = t.get('penalties_absent')
             rec['sources'].append({'name': '365scores', 'competition': k,
                                    'url': STATS % (t.get('source_365_competition_id') or ''),
                                    'fetched_at': t.get('fetched_at'), 'names_ar': True})

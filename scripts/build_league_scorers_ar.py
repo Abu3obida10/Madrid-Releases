@@ -40,6 +40,13 @@ STATS = 'https://webws.365scores.com/web/stats/?' + P + '&competitions=%s'
 # row carried the athlete id and never carried the image. 365's own athlete image is one GET away per id:
 # /v1/Athletes/65760 answers 200 image/png. The photo is set from the entity id this fetch already reads.
 ATHLETE_365 = 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Athletes/%s'
+# Owner 2026-12-11 (parent): the goals table carries two stats on the same row - typeId 1 (goals) and typeId 10
+# (penalties scored) - and this build read only the goals one, so every competition that reached the published file
+# through this pipeline wrote `penalties: null`. Measured on the live response for c365:552 (دوري ORA) at 01:16Z:
+# 20 of 20 goals rows carry typeId 10, and صلاح محسن is 5 goals / 4 penalties. The assists table carries no typeId 10,
+# so the read is only made on the goals table. A row the source prints as 0 is 0: it is known, and null would say we
+# do not know. Null is only for a row the source sent no penalties stat for.
+PENALTY_STAT_TYPE_ID = 10
 GOALS_TABLE, ASSISTS_TABLE = 'الأهداف', 'صناعة'
 
 
@@ -191,10 +198,15 @@ def athlete_tables(d):
     return []
 
 
-def rows_of(table, teams, prefer=None):
+def rows_of(table, teams, prefer=None, penalties=False):
     """A row's value is the table's own primary stat, not one fixed typeId: 365 puts goals in typeId 1 and
     assists in typeId 2, so reading typeId 1 everywhere published every assist count as null (2026-12-06).
-    prefer names the expected typeId; the first stat that carries a value is the fallback."""
+    prefer names the expected typeId; the first stat that carries a value is the fallback.
+
+    `penalties` asks for the second stat the goals table carries: typeId 10, penalties scored. The assists table has
+    no such stat, so this is only asked for on the goals table and the field is only written there. A source that
+    prints 0 gives 0 - a known zero, not a missing one.
+    """
     out = []
     for r in table.get('rows') or []:
         ent = r.get('entity') or {}
@@ -211,11 +223,23 @@ def rows_of(table, teams, prefer=None):
             val = int(float(val))
         except (TypeError, ValueError):
             pass
+        pen = None
+        if penalties:
+            for st in (r.get('stats') or []):
+                if str(st.get('typeId')) == str(PENALTY_STAT_TYPE_ID):
+                    try:
+                        pen = int(float(st.get('value')))
+                    except (TypeError, ValueError):
+                        pen = None
+                    break
         pname = re.sub(r'\s+', ' ', (ent.get('name') or '')).strip()
-        out.append({'rank': (r.get('position') or 0) + 1, 'player_ar': pname,
-                    'player_365_id': str(ent.get('id')), 'team_ar': teams.get(str(ent.get('competitorId'))),
-                    'photo': (ATHLETE_365 % ent['id']) if ent.get('id') else None,
-                    'value': val})
+        row = {'rank': (r.get('position') or 0) + 1, 'player_ar': pname,
+               'player_365_id': str(ent.get('id')), 'team_ar': teams.get(str(ent.get('competitorId'))),
+               'photo': (ATHLETE_365 % ent['id']) if ent.get('id') else None,
+               'value': val}
+        if penalties:
+            row['penalties'] = pen
+        out.append(row)
     return out
 
 
@@ -307,7 +331,7 @@ def main():
         tables = athlete_tables(d)
         goals = next((t for t in tables if t.get('name') == GOALS_TABLE), None)
         assists = next((t for t in tables if t.get('name') == ASSISTS_TABLE), None)
-        sc = rows_of(goals, teams, prefer=1) if goals else []
+        sc = rows_of(goals, teams, prefer=1, penalties=True) if goals else []
         asst = rows_of(assists, teams, prefer=2) if assists else []
         if not sc:
             stats['carried'] += 1
@@ -343,6 +367,14 @@ def main():
                      'source': '365scores', 'fetched_at': stamp(), 'scorers': sc, 'assists': asst,
                      'has_team_column': any(r.get('team_ar') for r in sc + asst),
                      'rows_without_team': sum(1 for r in sc + asst if not r.get('team_ar'))})
+        # A competition whose source sent no penalties stat at all says so once, on the record, with the reason -
+        # not on every row. A row the source printed as 0 is 0 and never reaches this branch.
+        if sc and not any(r.get('penalties') is not None for r in sc):
+            comp['penalties_absent'] = ('365 answered the goals table for %s with no typeId %d on any of its %d rows, '
+                                        'so this list carries no penalties rather than a zero it was not given'
+                                        % (cid, PENALTY_STAT_TYPE_ID, len(sc)))
+        else:
+            comp.pop('penalties_absent', None)
         if filled:
             print('  %s: %d clubs filled from the team cache' % (name, filled))
         stats['refreshed'] += 1

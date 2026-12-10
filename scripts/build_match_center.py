@@ -3730,6 +3730,55 @@ def settle_round(rec, page=None):
     return state
 
 
+# The round cell the screen draws, and the reason a row draws none. Same rule as the referee cell: the field holds a
+# round a page stated, and a round nobody can re-check comes off the cell with its reason written where it was.
+ROUND_NAMED = 'named'
+ROUND_ABSENT_REMOVED = 'removed_unwitnessed'
+
+
+def round_witnessed(rec):
+    """A round is witnessed when the row says which page it was read off and when that read happened."""
+    prov = rec.get('round_ar_provenance') or {}
+    return bool(prov.get('source_url') and prov.get('read_at_utc'))
+
+
+def settle_round_line(rec):
+    """What the round cell shows: a round a page stated, or a state that takes the cell off the card.
+
+    2026-12-10: measured on the served centre at tip 27f4ea18 (699 rows), `round_ar` carried a round on 146 rows and
+    only 69 of them named the page it was read off - the other 77 carried `source: unrecorded, witness: none`, a round
+    that arrived in the row and nobody can re-check. The rule here for a field that is not certain is the same one
+    the referee cell follows: it comes off the screen and the row says why, because a blank reads "this match has no
+    round" when the truth is that no page was recorded.
+
+    So the cell holds a round only when a page stated it. Anything else is taken off the field and kept on the row:
+    `round_dropped` holds the words with the lane that gave them (the `<field>_dropped` shape `guard_fields` reads as
+    a justified drop). Returns 'named', 'removed_unwitnessed', or the state the row already carried.
+    """
+    name = (rec.get('round_ar') or '').strip()
+    if not name:
+        if not rec.get('round_ar_absent'):
+            rec['round_ar_absent'] = ROUND_NOT_READ
+        return rec['round_ar_absent']
+    if round_witnessed(rec):
+        rec.pop('round_ar_absent', None)
+        return ROUND_NAMED
+    prov = rec.get('round_ar_provenance') or {}
+    held = rec.get('round_dropped') if isinstance(rec.get('round_dropped'), dict) else {}
+    if (held.get('value') or '').strip() != name:
+        kept = {'reason': ROUND_ABSENT_REMOVED, 'value': name,
+                'named_by': prov.get('source') or held.get('named_by') or 'unrecorded'}
+        if prov.get('source_label'):
+            kept['source_label'] = prov['source_label']
+        if prov:
+            kept['provenance'] = dict(prov)
+        rec['round_dropped'] = kept
+    rec['round_ar'] = None
+    rec.pop('round_ar_provenance', None)
+    rec['round_ar_absent'] = ROUND_ABSENT_REMOVED
+    return ROUND_ABSENT_REMOVED
+
+
 def stadium_latin_alternative(rec, dv=None):
     """The Latin name the screen can print where the Arabic came off, when it is on the row the screen draws.
 
@@ -4903,7 +4952,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             return _ys_pages.get(str(_ch.get('ys_match_id') or ''))
         return None
 
-    _rnd, _stad, _comp = {}, {}, {}
+    _rnd, _rnd_line, _stad, _comp = {}, {}, {}, {}
     _dv_by_key = load_match_details_venues()
 
     def dv_of(rec):
@@ -4918,6 +4967,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _from_details += apply_details_venue(rec, dv_of(rec))
         _s = settle_round(rec, _page)
         _rnd[_s] = _rnd.get(_s, 0) + 1
+        _s = settle_round_line(rec)
+        _rnd_line[_s] = _rnd_line.get(_s, 0) + 1
         _s = settle_stadium(rec, [p for p in (vr_of(rec), ys_of(rec), lv_of(rec), _page) if isinstance(p, dict)],
                             latin=stadium_latin_alternative(rec, dv_of(rec)))
         _stad[_s] = _stad.get(_s, 0) + 1
@@ -4927,6 +4978,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
           % (_rnd.get('named', 0),
              sum(1 for rec in out if ((rec.get('round_ar_provenance') or {}).get('source_url'))),
              _rnd.get(ROUND_NOT_READ, 0), _rnd.get(ROUND_PAGE_HAS_NONE, 0), _rnd.get(LATIN_ONLY, 0)))
+    print('round cell: named %d | removed_unwitnessed %d | not_read %d | page_has_no_round %d | '
+          'named_in_latin_only %d' % (_rnd_line.get(ROUND_NAMED, 0), _rnd_line.get(ROUND_ABSENT_REMOVED, 0),
+                                      _rnd_line.get(ROUND_NOT_READ, 0), _rnd_line.get(ROUND_PAGE_HAS_NONE, 0),
+                                      _rnd_line.get(LATIN_ONLY, 0)))
     print('stadium: named %d | not_published %d | not_read %d | page_has_no_stadium %d | named_in_latin_only %d'
           % (_stad.get('named', 0), _stad.get(STADIUM_NOT_PUBLISHED, 0), _stad.get(STADIUM_NOT_READ, 0),
              _stad.get(STADIUM_PAGE_HAS_NONE, 0), _stad.get(LATIN_ONLY, 0)))

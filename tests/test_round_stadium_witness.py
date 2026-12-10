@@ -188,7 +188,7 @@ class TheRemovalWaitsForTheLatin(unittest.TestCase):
         self.assertNotIn('stadium_generated_kept', rec)
 
     def test_a_latin_that_only_sits_in_the_details_file_is_not_an_alternative(self):
-        # the owner's rule: this patch may not depend on another lane landing first. A Latin name in match_details is
+        # this patch may not depend on another lane landing first. A Latin name in match_details is
         # not on the row the screen draws, so the generated name stays until the row itself carries the Latin.
         rec = dict(self.GENERATED)
         self.assertIsNone(B.stadium_latin_alternative(rec, {'name_latin': 'BMO Stadium'}))
@@ -237,3 +237,53 @@ class APlayerNameIsNotAStadium(unittest.TestCase):
                 self.assertEqual(got['k']['stadium_ar'], 'استاد السلام')
             finally:
                 B.MATCH_DETAILS_DIR = old
+
+
+class TheRoundCellShowsOnlyARoundAPageStated(unittest.TestCase):
+    """Measured on the served centre at tip 27f4ea18: `round_ar` on 146 of 699 rows, and only 69 of them named the page
+    the round was read off. The other 77 carried `source: unrecorded, witness: none`. A field that is
+    not certain comes off the screen with its reason written where it was, because a blank reads "this match has no
+    round" when the truth is that no page was recorded."""
+
+    PAGE = {'source_url': 'https://www.ysscores.com/ar/match/5836989/Wrexham-vs-Charlton',
+            'read_at_utc': '2026-12-06T01:11:48Z'}
+
+    def test_a_round_a_page_stated_is_shown(self):
+        rec = {'match_key': 'k', 'round_ar': 'الجولة 12',
+               'round_ar_provenance': dict(self.PAGE, source='ys_match_page')}
+        self.assertEqual(B.settle_round_line(rec), B.ROUND_NAMED)
+        self.assertEqual(rec['round_ar'], 'الجولة 12')
+        self.assertNotIn('round_ar_absent', rec)
+
+    def test_a_round_nobody_can_re_check_comes_off_the_cell_and_stays_on_the_row(self):
+        rec = {'match_key': 'k', 'round_ar': 'الجولة 6',
+               'round_ar_provenance': {'source': 'unrecorded', 'source_label': 'match_center.json',
+                                       'witness': 'none'}}
+        self.assertEqual(B.settle_round_line(rec), B.ROUND_ABSENT_REMOVED)
+        self.assertIsNone(rec['round_ar'])
+        self.assertEqual(rec['round_ar_absent'], 'removed_unwitnessed')
+        self.assertEqual(rec['round_dropped']['value'], 'الجولة 6')
+        self.assertEqual(rec['round_dropped']['reason'], 'removed_unwitnessed')
+        self.assertEqual(rec['round_dropped']['named_by'], 'unrecorded')
+        self.assertEqual(rec['round_dropped']['source_label'], 'match_center.json')
+
+    def test_a_row_with_no_round_keeps_the_state_the_settle_wrote(self):
+        rec = {'match_key': 'k', 'round_ar_absent': 'page_has_no_round'}
+        self.assertEqual(B.settle_round_line(rec), 'page_has_no_round')
+        self.assertNotIn('round_dropped', rec)
+
+    def test_a_row_with_no_state_at_all_says_not_read_not_blank(self):
+        rec = {'match_key': 'k'}
+        self.assertEqual(B.settle_round_line(rec), B.ROUND_NOT_READ)
+        self.assertEqual(rec['round_ar_absent'], 'not_read')
+
+    def test_the_absent_map_is_not_used_for_the_round_cell(self):
+        rec = {'match_key': 'k', 'absent': {'home': 'not_probed'}}
+        B.settle_round_line(rec)
+        self.assertEqual(rec['absent'], {'home': 'not_probed'})
+
+    def test_a_round_with_a_url_and_no_read_time_is_not_witnessed(self):
+        rec = {'match_key': 'k', 'round_ar': 'الجولة 6',
+               'round_ar_provenance': {'source': 'ys_match_page', 'source_url': 'https://x'}}
+        self.assertEqual(B.settle_round_line(rec), B.ROUND_ABSENT_REMOVED)
+        self.assertIsNone(rec['round_ar'])

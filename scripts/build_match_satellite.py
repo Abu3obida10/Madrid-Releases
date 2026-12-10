@@ -70,13 +70,58 @@ def pick_row(sf, m, aliases):
         if same(r["home_en"], r["home_ar"]) and same(r["away_en"], r["away_ar"]): return r
     return None
 
+# Minutes after which a source's last read counts as old. A source whose cadence nobody has written down has no
+# threshold: it is neither stale nor fresh, and calling it either would be a guess dressed as a measurement.
+# live-feed: the page is read on every run of this lane (13,43 * * * * plus the live lane) -> 30 minutes.
+# filgoal: read once a day -> 26 hours, so one missed daily read is not stale and two are.
+# match_channels: its writer runs every 30 minutes (match-channels-file.yml, 5,35 * * * *), and no stale number is
+# set for it yet; None means "not judged", not "fine".
+SOURCE_STALE_AFTER_MINUTES = {"live-feed": 30, "filgoal": 26 * 60, "match_channels": None}
+
+
+def _age_minutes(fetched, now):
+    """Minutes since the stamp, or None when the stamp is missing or unreadable. Never 0 by default."""
+    text = str(fetched or "").strip()
+    if not text or text == "unknown":
+        return None
+    if text.endswith("Z"):
+        text = text[:-1]
+    try:
+        then = dt.datetime.strptime(text[:19], "%Y-%m-%dT%H:%M:%S")
+        ref = dt.datetime.strptime(str(now)[:19].rstrip("Z"), "%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        return None
+    return int((ref - then).total_seconds() // 60)
+
+
+def source_ages(freshness, now):
+    """Write each source's age and threshold, and return the names whose age is past their threshold.
+
+    2026-12-10: "age_min = (now - fetched_at_utc) بالدقايق، ولو fetched_at_utc بـnull يبقى age_min
+    بـnull" and "لو مفيش وقت، اكتب unknown صريح، مش null وسايبه".
+    """
+    stale = []
+    for name, row in (freshness or {}).items():
+        if not isinstance(row, dict):
+            continue
+        if not row.get("fetched_at_utc"):
+            row["fetched_at_utc"] = "unknown"
+        age = _age_minutes(row.get("fetched_at_utc"), now)
+        row["age_min"] = age
+        limit = SOURCE_STALE_AFTER_MINUTES.get(name)
+        row["stale_after_minutes"] = limit
+        if limit is not None and age is not None and age > limit:
+            stale.append(name)
+    return sorted(stale)
+
+
 def main():
     ms, sf, mc = load("match_satellite.json"), load("sat_feeds.json"), load("match_channels.json")
     al = {r["match_key"]: (r.get("home_aliases") or []) + (r.get("away_aliases") or []) + [r.get("home_en"), r.get("away_en")]
           for r in mc["matches"] if r.get("match_key")}
     joined = promoted = added = 0
     for m in ms["matches"]:
-        # Owner 2026-12-07 (parent): the key's tail was handed to the matcher as team-slug aliases, but a
+        # 2026-12-07: the key's tail was handed to the matcher as team-slug aliases, but a
         # postponed key is `postponed|ys:HOME|ys:AWAY`, so its tail is two ids and the first was matched as a
         # slug. A wrong alias is worse than none: only the parts that are not ids are slugs.
         slugs = [x for x in (m.get("match_key") or "").split("|")[2:]
@@ -116,6 +161,11 @@ def main():
     rd = sf["read_at_utc"]
     ms["generated_at_utc"] = ms["livefeed_read_at_utc"] = rd
     ms.setdefault("source_freshness", {})["live-feed"] = {"fetched_at_utc": rd, "rows": len(sf["matches"])}
+    # 2026-12-10 (parent): "الحقل اللي بيتقرا ومحدش بيكتبه أسوأ من حقل مشيل، لأنه بيطمّن ... فيتكتب من
+    # source_freshness بعتبة حقيقية لكل مصدر." `stale_sources` was read by build_sources.py:114 and written
+    # nowhere, so the "old sources" line on the sources screen could never appear; `age_min` was carried forward
+    # from an old build and read 0 for a five-day-old read. Both are computed here, from the stamps in the file.
+    ms["stale_sources"] = source_ages(ms.get("source_freshness") or {}, rd)
     # 2026-12-08: this file's rows carry no id of their own, so they are not rekeyed here. The counter says how
     # much of it the centre's key space cannot reach, and how much of that the centre already maps from an old key.
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

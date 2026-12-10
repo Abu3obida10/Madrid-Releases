@@ -35,6 +35,12 @@ jobs:
       - name: Refresh the live-feed part of match_satellite.json
         if: always()
         run: python3 scripts/build_match_satellite.py
+      # 2026-12-10 (parent): this script had no workflow at all. `satellites.json`, `sat_frequencies.json` and
+      # `channel_sat_map.json` are written by it, and the only build anyone could point at was a manual one on
+      # 2026-12-06 - which is why they read 3.5 and 4 days old while the lane above them was running.
+      - name: Rebuild satellites.json, sat_frequencies.json and channel_sat_map.json
+        if: always()
+        run: python3 scripts/build_sat_data.py
       - name: State, check, commit, push
         if: always()
         run: |

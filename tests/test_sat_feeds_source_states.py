@@ -75,7 +75,8 @@ class TheStatesAreSeparate(unittest.TestCase):
         with open(os.path.join(ROOT, '.github', 'workflows', 'refresh-satellite.yml'), encoding='utf8') as fh:
             yml = fh.read()
         self.assertIn('if: always()', yml)
-        self.assertEqual(yml.count('if: always()'), 2)
+        self.assertEqual(yml.count('if: always()'), 3)
+        self.assertIn('python3 scripts/build_sat_data.py', yml)
 
 
 if __name__ == '__main__':

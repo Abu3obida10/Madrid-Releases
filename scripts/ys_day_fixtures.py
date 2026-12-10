@@ -239,6 +239,38 @@ def kickoff_utc(day, clock, zone):
     return local.astimezone(dt.timezone.utc)
 
 
+def pair_in_channels(r, key, ko, ch_kickoff):
+    """The skip for a pair the channel file already holds, with what the two reads disagree about written down.
+
+    2026-12-10 (parent): the walker read أندورا x تنريفي off the December 17 listing at 18:00Z, found the pair
+    already in match_channels on December 16 at 20:00Z, and recorded the skip as one sentence. The right date sat
+    in this file's skip list for three days while the row published the wrong one, and nothing could tell a
+    duplicate from a correction, because the skip did not carry the difference. A skip that says only "already
+    there" is unauditable: the pair is the same and the kickoff is not. So the skip carries both keys, the signed
+    gap and whether the day moved, and `disagreements` in the document is the same records read back.
+    """
+    layer_ko = ko.strftime('%Y-%m-%dT%H:%M:%SZ') if ko else None
+    out = {'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
+           'match_id': r['match_id'], 'match_key': key,
+           'channels_kickoff_utc': ch_kickoff, 'layer_kickoff_utc': layer_ko}
+    gap = signed_hours(layer_ko, ch_kickoff) if (layer_ko and ch_kickoff) else None
+    if gap is None:
+        out['code'] = 'pair_in_channels_no_time'
+        out['reason'] = ('the id pair is already in match_channels and one of the two reads carries no time, '
+                         'so there is nothing to compare')
+        return out
+    out['gap_hours'] = round(gap, 2)
+    out['date_differs'] = str(layer_ko)[:10] != str(ch_kickoff)[:10]
+    if abs(gap) < 1 / 60.0:
+        out['code'] = 'pair_in_channels_same_key'
+        out['reason'] = 'the id pair is already in match_channels at the same minute: nothing to add'
+        return out
+    out['code'] = 'pair_in_channels_disagrees'
+    out['reason'] = ('the id pair is already in match_channels at %s and this listing read %s: %+.2f hours, %s day'
+                     % (ch_kickoff, layer_ko, gap, 'another' if out['date_differs'] else 'the same'))
+    return out
+
+
 def key_of(kickoff, ids):
     return '%s|%s|ys:%s|ys:%s' % (kickoff.strftime('%Y-%m-%d'), kickoff.strftime('%H:%M'), ids[0], ids[1])
 
@@ -503,18 +535,19 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 key = key_of(ko, r['ids'])
             if r['status'] != NOT_STARTED:
                 skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
-                                'match_id': r['match_id'], 'reason': 'not a fixture that has not started (data-status %s)' % r['status']})
+                                'match_id': r['match_id'], 'code': 'not_started',
+                                'reason': 'not a fixture that has not started (data-status %s)' % r['status']})
                 continue
             if pair in pairs:
                 if clock_reason:
                     skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
-                                    'match_id': r['match_id'],
+                                    'match_id': r['match_id'], 'code': 'pair_in_channels_clock_unread',
                                     'reason': clock_reason + ' (والزوج موجود في match_channels، فالوقت هناك من قراية '
                                               'تانية)'})
                     continue
                 if zone_unknown:
                     skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
-                                    'match_id': r['match_id'],
+                                    'match_id': r['match_id'], 'code': 'pair_in_channels_no_zone',
                                     'reason': 'the id pair is already in match_channels (the listing names no zone '
                                               'this layer can use, so its clock was not read)'})
                     continue
@@ -531,17 +564,16 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                         # the layer was shifted by the offset its rows agree on, and this row still disagrees: it is
                         # published nowhere rather than with a clock the rest of the layer contradicts.
                         skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
-                                        'match_id': r['match_id'],
+                                        'match_id': r['match_id'], 'code': 'pair_in_channels_zone_shift_gap',
                                         'reason': 'the clock is still %.0f hours from match_channels after the zone '
                                                   'shift' % gap})
                 else:
-                    skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
-                                    'match_id': r['match_id'], 'match_key': key,
-                                    'reason': 'the id pair is already in match_channels'})
+                    skipped.append(pair_in_channels(r, key, ko, pairs.get(pair)))
                 continue
             if key in seen:
                 skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
-                                'match_id': r['match_id'], 'match_key': key, 'reason': 'duplicate key in this layer'})
+                                'match_id': r['match_id'], 'match_key': key, 'code': 'duplicate_key',
+                                'reason': 'duplicate key in this layer'})
                 continue
             # a listing label that names a competition already published under another label is mapped onto that
             # label, never declared a second time: two labels for one round is how a table ends up with seven
@@ -555,12 +587,12 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 # an exclusion is a decision written down in competition_country.json, not a
                 # fixture that fell through a gap. It is counted and named, never silently dropped.
                 skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
-                                'match_id': r['match_id'], 'match_key': key,
+                                'match_id': r['match_id'], 'match_key': key, 'code': 'excluded',
                                 'reason': 'excluded by competition_country.json: %s' % exclusions[r['comp']]})
                 continue
             if not declared:
                 skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
-                                'match_id': r['match_id'], 'match_key': key,
+                                'match_id': r['match_id'], 'match_key': key, 'code': 'competition_not_declared',
                                 'reason': 'competition is not declared in competition_country.json'})
                 continue
             countries, why = {}, None
@@ -594,7 +626,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                                    'basis': 'ysscores team page h1 "%s - %s"' % (entry.get('club') or tid, country)}
             if why:
                 skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
-                                'match_id': r['match_id'], 'match_key': key, 'reason': why})
+                                'match_id': r['match_id'], 'match_key': key, 'code': 'side_without_country', 'reason': why})
                 continue
             seen.add(key)
             row = {
@@ -749,7 +781,7 @@ def far_filter(rows, skipped, first_day, after, names=None):
     for r in rows:
         if r['date'] >= cut and r.get('competition_ar') not in names:
             skipped.append({'comp': r.get('competition_ar'), 'home_ar': r.get('home_ar'), 'away_ar': r.get('away_ar'),
-                            'match_id': r.get('match_id'), 'match_key': r.get('match_key'),
+                            'match_id': r.get('match_id'), 'match_key': r.get('match_key'), 'code': 'beyond_near_window',
                             'reason': 'beyond the near window and not a followed competition'})
         else:
             keep.append(r)
@@ -854,7 +886,9 @@ def main(argv=None):
         'window': [str(fetched[0][0]), str(fetched[-1][0])],
         'rule': ('Append-only patch to match_channels. The key is <utc date>|<utc HH:MM>|ys:<home id>|ys:<away id>, '
                  'and both ids are read off the listing row itself, never resolved from a name. Only a fixture that '
-                 'has not started is appended; a pair already in match_channels is skipped; a kickoff is never '
+                 'has not started is appended; a pair already in match_channels is skipped, and when the layer read a '
+                 'different kickoff for it the skip carries both keys, the gap and whether the day moved, and '
+                 'the same records are published as `disagreements`; a kickoff is never '
                  'corrected here. A side is only appended when it already carries a country and its competition is '
                  'declared, because the publish gate fails on either being missing.'),
         # docs/reader-freshness.md: the file carries when its source was actually read, so a
@@ -887,7 +921,13 @@ def main(argv=None):
                                'zone_page_said': zone_used or ''} if shift_doc['shift'] else None),
         'rows_without_a_time': sum(1 for r in rows if not r.get('kickoff_utc')),
         'sources': sources,
+        # the skips where the layer read a kickoff the channel file already holds differently: the pair is the
+        # same, the time is not. Read back out of `skipped` so the two lists cannot say different things.
+        'disagreements': [s for s in skipped if s.get('code') == 'pair_in_channels_disagrees'],
         'counts': {'rows': len(rows), 'skipped': len(skipped),
+                   'disagreements': sum(1 for s in skipped if s.get('code') == 'pair_in_channels_disagrees'),
+                   'skipped_by_code': {k: sum(1 for s in skipped if s.get('code') == k)
+                                       for k in sorted({str(s.get('code') or 'no_code') for s in skipped})},
                    'skipped_by_reason': {k: sum(1 for s in skipped if s['reason'].startswith(k))
                                          for k in ('competition is not declared', 'excluded by competition_country.json',
                                                    'the id pair is already',

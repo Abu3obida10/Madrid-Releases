@@ -165,7 +165,7 @@ class Build(unittest.TestCase):
                              "home": "برشلونه", "away": "مانشستر سيتي"}]}
         rows, skipped, _, _ = build(html(row(home="برشلونة", away="مان سيتي")), feed=feed)
         self.assertEqual(rows, [])
-        self.assertEqual(skipped[0]["reason"], "the id pair is already in match_channels")
+        self.assertEqual(skipped[0]["code"], "pair_in_channels_same_key")
 
     def test_a_legacy_key_is_identity_too(self):
         feed = {"matches": [{"match_key": "2026-12-09|20:00|ys:1|ys:2",
@@ -210,7 +210,9 @@ class Build(unittest.TestCase):
         feed = {"matches": [{"match_key": "2026-12-08|19:30|ys:8634|ys:8456", "kickoff_utc": "2026-12-08T19:30:00Z"}]}
         rows, skipped, problems, needs = build(html(row()), feed=feed)
         self.assertEqual((rows, problems), ([], []))
-        self.assertEqual(skipped[0]["reason"], "the id pair is already in match_channels")
+        self.assertEqual(skipped[0]["code"], "pair_in_channels_disagrees")
+        self.assertEqual(skipped[0]["gap_hours"], 0.5)
+        self.assertFalse(skipped[0]["date_differs"])
 
 
 class Layer(unittest.TestCase):

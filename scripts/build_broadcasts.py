@@ -343,7 +343,7 @@ def main():
         except Exception:  # noqa: BLE001
             _prev = None
             _prev_null = None
-        # 35: the alias table is not the only place the file already knows a platform.
+        # 2026-12-07 19:35: the alias table is not the only place the file already knows a platform.
         # channel_merge.py has carried a platform from the published row for the same channel since this morning,
         # matched on match_key+name first and name alone second; this build only ever asked the aliases, so a
         # channel the published file already places could come out null here and push the guard below over its

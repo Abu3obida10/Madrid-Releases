@@ -106,7 +106,7 @@ jobs:
             git fetch -q origin main && git reset -q --hard origin/main
             python3 scripts/backfill_scores.py || echo "score backfill: reader failed, the published scores stand"
             python3 scripts/build_match_center.py
-            # 52): pipeline/commentator_absent.json stopped at 2026-12-09T00:33
+            # pipeline/commentator_absent.json stopped at 2026-12-09T00:33
             # because nothing in this repo wrote it, and a match missing from it reads as "nobody asked" -
             # the worst state, not the quietest. It now carries one state for every match the centre just
             # built, and it is deliberately NOT `|| echo`-guarded: it reads only local files, so a failure

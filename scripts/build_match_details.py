@@ -834,7 +834,7 @@ def write_if_changed(path, doc, stamp='updated_at'):
 
     Every run would otherwise rewrite all 550 files and put 10 MB of identical JSON in the commit history.
     """
-    # 10 Cairo: the worker serves lineups/<name>.json - __LV_DIR_PATH in
+    # 2026-12-09 00:10 Cairo: the worker serves lineups/<name>.json - __LV_DIR_PATH in
     # worker/madrid-live.deployed is /^(match_details|lineups|player_stats)\// - so a document written here reaches a
     # screen exactly as expected_lineups.json does. Same normalisation as the predicted document: the eleven in
     # display order (goalkeeper first) and the fallback a screen draws when a player has no photo. Done before the

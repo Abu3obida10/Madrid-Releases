@@ -105,8 +105,10 @@ class Registry(unittest.TestCase):
         self.assertNotIn('liveonsat', text)
 
     def test_a_conflict_keeps_both_values(self):
+        # the ids are a numbering, not a fixture: a new disagreement takes the next number, and what this guards
+        # is that every entry keeps both values and that no number is used twice or skipped.
         ids = [c['id'] for c in DOC.get('conflicts') or []]
-        self.assertEqual(ids, ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8'])
+        self.assertEqual(ids, ['C%d' % n for n in range(1, len(ids) + 1)])
         self.assertEqual([c['id'] for c in DOC['conflicts'] if len(c['values']) != 2], [])
 
     def test_the_counts_block_describes_the_file(self):

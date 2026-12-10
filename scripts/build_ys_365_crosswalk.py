@@ -44,7 +44,18 @@ ALLSCORES = 'https://webws.365scores.com/web/games/allscores/?' + P + '&startDat
 #                             went back to the page this round, so the pair is only as good as that record.
 # A pair is never REVERIFIED_NOW because it was re-typed. (parent 2026-12-11: record the old ones as
 # recorded_not_reverified, and keep the test able to tell the two apart.)
+# The seventh element is the read time of a REVERIFIED_NOW pair (2026-12-11T01:05Z): the moment the source was read,
+# written as a field so the file's stamp can be derived from its own content instead of typed beside it.
+# The evidence object says what was checked in the same breath as the pair: `checked` is written only for a pair
+# read from its source in this round, and a pair carried from an older note carries no `checked` at all. A free-text
+# field that describes a check cannot be left saying the page was read when nobody went back to it (parent
+# 2026-12-11); the status is `reverification`, and the note stays in `because` as it was written, with its date.
 REVERIFIED_NOW = 'reverified_now'
+# The note a pair was recorded from says a page was read on the day it was written. Carried as-is beside a pair
+# nobody went back to, it is a second voice in the same row - the status says not verified and the note says
+# checked - and a reader believes whichever he reads first. The carried note keeps every word and gains its
+# status in front of it (parent 2026-12-11).
+NOT_REVERIFIED = 'not re-verified this round: '
 RECORDED_NOT_REVERIFIED = 'recorded_not_reverified'
 PINNED = [
     ('ys:8370', '174', 'رايو فاييكانو', 'الدوري الإسباني',
@@ -103,12 +114,12 @@ PINNED = [
     # differently (365 «بولتون وانديررز», ys «بولتون واندررز»), so neither the exact-name vote nor the name fallback
     # can pair them, and the Championship's cross-check reported the row as "not in the published table".
     ('ys:8559', '118', 'بولتون وانديررز', 'دوري الدرجة الأولى الإنجليزي',
-     '365 game 4745987 read 2026-12-11T01:05Z from webws.365scores.com/web/game/?gameId=4745987: kickoff '
+     '365 game 4745987 read 2026-12-10T23:05Z (01:05 EET) from webws.365scores.com/web/game/?gameId=4745987: kickoff '
      '2026-12-08T21:45+02:00 (19:45Z), home competitor 28 سوانزي سيتي 1-2 away competitor 118 بولتون وانديررز. The ys '
      'side of the same fixture is match_key 2026-12-08|19:45|ys:10003|ys:8559 in match_details/, away بولتون '
      'واندررز, same kickoff, same 1-2, and ys:10003 is already paired to competitor 28 from this fixture - so the '
      'away side of a fixture already joined on the home side is 8559 = 118.',
-     REVERIFIED_NOW),
+     REVERIFIED_NOW, '2026-12-10T23:05Z'),
 ]
 
 
@@ -137,6 +148,17 @@ def games_for(date_iso, cache):
     return cache[date_iso]
 
 
+def content_as_of(doc):
+    """The newest read time the document's own evidence carries, or None when it carries none.
+
+    Read from the `read_at` field of a pair, never from prose: the notes quote fixture kickoffs and header dates,
+    and a stamp that took the newest timestamp in the text would be a stamp about a kickoff, not about a read.
+    """
+    times = [p['evidence']['read_at'] for p in doc.get('pairs') or []
+             if isinstance(p.get('evidence'), dict) and p['evidence'].get('read_at')]
+    return max(times) if times else None
+
+
 def merge_pinned(pairs, conflicts, pinned=PINNED):
     """Add the hand-checked pairs that no kickoff vote produced, and return the ones added.
 
@@ -150,6 +172,11 @@ def merge_pinned(pairs, conflicts, pinned=PINNED):
         ys_id, c365, name, comp = entry[:4]
         because = entry[4] if len(entry) > 4 else None
         reverification = entry[5] if len(entry) > 5 else None
+        read_at = entry[6] if len(entry) > 6 else None
+        if reverification == REVERIFIED_NOW and not read_at:
+            # a pair read this round knows when it was read. Without that moment the file cannot say how old its
+            # own content is, and a stamp typed beside the content is the thing this replaces (parent 2026-12-11).
+            raise ValueError('%s is marked %s but carries no read time' % (ys_id, REVERIFIED_NOW))
         if have_ys.get(ys_id) == c365:
             continue
         if ys_id in have_ys or c365 in have_c:
@@ -159,12 +186,17 @@ def merge_pinned(pairs, conflicts, pinned=PINNED):
             continue
         have_ys[ys_id] = c365
         have_c[c365] = ys_id
-        evidence = {'source': 'pinned', 'ys_name': name, 'c365_name': name, 'competition': comp,
-                    'checked': '365scores competitor page and the competition agree with the ys name'}
-        if because:
-            evidence['because'] = because
+        evidence = {'source': 'pinned', 'ys_name': name, 'c365_name': name, 'competition': comp}
+        if reverification == REVERIFIED_NOW:
+            # written only where it is true: the pair was read from its source in this round of work. A pair
+            # carried from an older note gets no `checked` key, so no field here claims a page was read today.
+            evidence['checked'] = ('read from the source in this round of work: the pair is what that read '
+                                   'returned')
+            evidence['read_at'] = read_at
         if reverification:
             evidence['reverification'] = reverification
+        if because:
+            evidence['because'] = because if reverification == REVERIFIED_NOW else NOT_REVERIFIED + because
         pairs.append({'ys_id': ys_id, 'c365': c365, 'evidence': evidence,
                       'votes': 0, 'names': [name], 'pinned': True})
         added.append((ys_id, c365))
@@ -266,10 +298,15 @@ def main():
                  'PINNED pairs whose teams never produced a kickoff vote. Rejected candidates are kept so the '
                  'misses stay auditable.'),
         'generated_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'content_as_of': None,
         'pairs': pairs, 'conflicts': conflicts, 'rejected': rejected,
         'stats': {'pairs': len(pairs), 'pinned': len(pinned), 'conflicts': len(conflicts),
                   'rejected': len(rejected), 'ys_ids': len(by_ys), 'c365_ids': len(by_c)},
     }
+    # derived from the document's own text, never typed: the newest read time any evidence line carries. A patch
+    # that adds a read later than the build moves this stamp with the content it added, and one that forgets is
+    # caught by the test that compares the two instead of being served as a fresh file (parent 2026-12-11).
+    doc['content_as_of'] = content_as_of(doc) or doc['generated_at']
     print('pairs %d | pinned %d | conflicts %d | rejected %d | ys ids seen %d'
           % (len(pairs), len(pinned), len(conflicts), len(rejected), len(by_ys)))
     for r in rejected[:5]:

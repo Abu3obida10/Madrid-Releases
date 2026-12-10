@@ -1376,9 +1376,11 @@ def _norm_key(s):
     return norm(s or '')
 
 
-# His list spells the English second tier تشامبيون شيب; the feed and 365 spell it تشامبيونز شيب, one letter
-# apart. Two strings for one competition is exactly how a screen ends up empty for a competition he follows,
-# so his spelling is carried here as an alias of the linked key rather than becoming a third key of its own.
+# 2026-12-10: the feed and 365 spell the English second tier تشامبيونز شيب, and تشامبيون شيب is the same name one
+# letter apart - the published map carried it before the registry did. Two strings for one competition is exactly
+# how a screen ends up empty, so the variant is bridged here to the key the sources print instead of becoming a
+# third key of its own. Measured 2026-12-10: the variant is on neither the followed list nor the centre's strings,
+# so no call site reaches this entry today; the registry alias is what resolves the id.
 HIS_SPELLING = {'تشامبيون شيب': 'تشامبيونز شيب'}
 
 # «دوري روشن السعودي» stays. The feed and the centre both print «الدوري

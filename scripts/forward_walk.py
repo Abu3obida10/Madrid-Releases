@@ -544,6 +544,39 @@ def candidates_from_kickoff_map(payload: dict, url: str | None = None, read_at_u
     return out
 
 
+def derive_counts(layer, last_run=None):
+    """The counts describe the rows this file holds, not the run that last touched it.
+
+    2026-12-10 (parent): the published fixture_layer.json said `counts.rows: 47` over a list of 173, `by_feed`
+    summed to 47 and `kickoff_state` to 47. This file is append-only, so a run adds rows and a count taken from
+    one run goes stale the moment the next run appends - and it was published under a name that reads as a fact
+    about the file. Every count here is derived from `layer['rows']` at the moment the file is written; the
+    numbers that belong to one run live under `last_run` and say so in their name.
+
+    Nothing reads these keys today (`make_state.py` maps this file to the `rows` array, not to `counts.rows`),
+    so deriving them breaks no reader.
+    """
+    rows = layer.get('rows') or []
+    by_feed = {}
+    kickoff_state = {}
+    for r in rows:
+        feed = ((r.get('source') or {}).get('feed') or 'unknown')
+        by_feed[feed] = by_feed.get(feed, 0) + 1
+        state = r.get('kickoff_state') or 'unstated'
+        kickoff_state[state] = kickoff_state.get(state, 0) + 1
+    layer['counts'] = {'rows': len(rows), 'by_feed': by_feed, 'kickoff_state': kickoff_state}
+    if last_run is not None:
+        layer['counts']['last_run'] = dict(last_run)
+    return layer['counts']
+
+
+def save_layer(path, layer, last_run=None):
+    """Write the layer with its counts derived from the rows being written. The only writer of this file."""
+    derive_counts(layer, last_run)
+    with open(path, 'w', encoding='utf8') as fh:
+        json.dump(layer, fh, ensure_ascii=False, indent=1)
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--served', required=True, help='base URL of the served worker')
@@ -573,10 +606,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     layer['rows'] = rows_out
     layer['sources'] = sources_block(layer.get('sources'), kickoff_map, centre)
     layer['generated_at'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
-    layer.setdefault('counts', {})
-    layer['counts']['appended_last_run'] = len(appended)
-    with open(args.layer, 'w', encoding='utf8') as fh:
-        json.dump(layer, fh, ensure_ascii=False, indent=1)
+    save_layer(args.layer, layer, {'appended': len(appended), 'refused': len(refused)})
     return 0
 
 

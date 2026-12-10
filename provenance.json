@@ -1,36 +1,36 @@
 {
  "schema": 1,
- "apk_file": "arda-v0.1.117-217-b285689.apk",
- "version_name": "0.1.117",
- "version_code": 217,
+ "apk_file": "arda-v0.1.118-218-9206f73.apk",
+ "version_name": "0.1.118",
+ "version_code": 218,
  "application_id": "com.uobidah.madridlauncher",
  "source_repo": "Abu3obida10/Real-TV",
  "source_ref": "qr-transfer-2422e77",
- "build_commit": "b28568936596071e72ec573628cc8eb77770c092",
- "code_commit": "b28568936596071e72ec573628cc8eb77770c092",
- "parent_commit": "ba7a718ad277893396dd171f420881df7f26403b",
+ "build_commit": "9206f730b206492c616028cde5139909dc0fec74",
+ "code_commit": "9206f730b206492c616028cde5139909dc0fec74",
+ "parent_commit": "b28568936596071e72ec573628cc8eb77770c092",
  "signed": {
-  "sha256": "e46387a03ece3c511e41bdf16090718293136c849e661e2b87bd6dfe75960b81",
-  "byte_size": 5073809
+  "sha256": "3a877901f4f703444510f27ccec93964a3a8caa495871f42e24571bda40ca2aa",
+  "byte_size": 5088576
  },
  "signer_sha256": "a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a",
  "signer_dn": "CN=Arda Launcher, OU=Launcher, O=Mostafa Hassan, L=Alexandria, C=EG",
- "built_at_utc": "2026-12-10T09:44:01Z",
+ "built_at_utc": "2026-12-10T10:08:47Z",
  "changes": [
-  "island: the order between the match and the prayer is decided in one call (islandFor) and the states that win are enumerated positively - Live, GoalMoment, HalfTime, Substitution, Caution - so a state added later yields to the prayer by default (island_prayer_order_v3)",
-  "island: a card shown during a live match is the match happening, so it keeps the strip through the adhan window (island_prayer_order_v3)",
-  "island: the prayer card is served once per window and the served window is recorded by the caller; the overlay's own copy of the record is deleted so one record cannot disagree with another (island_prayer_once, island_prayer_once_delta)",
-  "home: the adhan slot stands down for the whole window the island owns, not only while the island's card is drawing, so the slot's card cannot come back eight seconds later - the 8 December double-card complaint (island_slot_standdown, island_prayer_rung)",
-  "radio: a stream's label carries the riwayah its publisher url says, so the three عبدالباسط rows and the three الحصري rows are tellable apart without playing them, and the feed's own trailing stars, dashes and underscores are trimmed off the name (radio_riwaya_label_v2)",
-  "match line: the goal chip is 40dp and holds two lines, one player's goals group into a single chip with the minute under the name, so a scorer's name is no longer cut to «طاهر محمد ط...» (MatchLine v2 full file, blob 70c7725b)",
-  "build: the branch tip compiles again - ba7a718 called islandWithPriority and prayerIsland in HomeScreen without importing either"
+  "settings: the section is a rail of panes instead of one long page - SettingsRail (p5-settings-rail-637f58dd), SettingsHome (p6-settings-home-cf0b6b1e) and SettingsPanes, 743 lines (p9a-settings-panes-955dc4a2)",
+  "settings: the prayer places come from assets/places_eg.json (p3a-places-asset-2b5ce861) and PrayerPlaces reads them, prefs first so a broken asset cannot stop the launcher starting (p3b-prayer-places-01988b98)",
+  "match line: FitText draws the strip, so a long scorer name shrinks to fit instead of being cut (fittext_strip_v1-44432b83)",
+  "quran readers: the grid is 8x9 with the shuraim face (quran_readers_grid_8x9-f947db1b, qari_shuraim_face-73f5282b). The arch mode is gone, and its render shot with it - a picture of a screen the app no longer has is worse than no picture",
+  "recitation: no second grid drawn behind the section (recitation_no_second_grid_back-d947fbe3)",
+  "crest book: a row whose ys_team_id is missing is dropped. optInt answers 0 for an absent key, so every unidentified team was filed under 0 and the last one in the file stood in for all of them",
+  "build: the unit test source set compiles again. ScreenIdAliasTest still asserted ScreenId.RECITATIONS after 0.1.117 merged the two talawat doors into QURAN_READERS, so every render test in that source set had been dead since 217 and assembleRelease never noticed, because it compiles main only"
  ],
  "verification": {
-  "dex": "classes.dex sha256 58465c4950cdeacf748fe622fdd7a05813b84e31f33cea264c65cbea00002b7a",
-  "badging": "versionCode 217, versionName 0.1.117",
+  "dex": "classes.dex sha256 3a8887bad18aab77c52a6e15ce2da0773905f4d5841a52e50e6a40db1fc143fb",
+  "badging": "versionCode 218, versionName 0.1.118",
   "signer": "apkverify pending",
   "installed_on_device": false,
   "render_1920x1080": false
  },
- "notes": "Not installed or launched on any Android device or emulator - no device exists in this environment. No 1920x1080 render was taken from this build. META-INF/version-control-info.textproto still says NO_VALID_GIT_FOUND; the commit is in classes.dex as BuildConfig.GIT_REVISION. Not in this build: the weather card patch (its four file bases are this tree plus one trailing newline, needs a re-cut), island-match-design (Island.kt base c17eba9 is a different file, re-cut pending), the chip layout v1 patch (no copy of it exists on this lane, so the card went in as a full-file replacement instead), p15_v4, p17, p18, qr_pair_transfer, the ibtihalat delete patch, LiveClock feedAt, the Kodi row layout fix, the 12 zero-assert dump tests, and the screen-settings.png rename."
+ "notes": "Not installed or launched on any Android device or emulator - no device exists in this environment. No 1920x1080 render was taken from this build. Not in this build, each waiting on a cut against this tree's blobs: p7 (SettingsScreen base 3608546f, this tree 4d8fe908), p8 and p8b (SettingsExtras base b1a63d09, this tree 5fc8f926), p1b (never sent to this lane), p4 (applies, held for 219), p20 (DrawerScreens base 795edcbd vs 98c7bc9e, ScreenId base cb39e21d vs 04bf4155), p21 (HomeScreen base b4ecc990 vs 85b13354), p22 (applies, held for 219), delete_ibtihalat_player_screen (blob 4a8dc19f vs the patch base), qr v6/v7/v8, and the MatchActivity.onCreate i/o move."
 }

@@ -8,9 +8,9 @@
  "away_ar": "سان جيلواز",
  "status": "finished",
  "score": {
-  "home": 1,
-  "away": 1,
-  "as_of": "2026-12-10T20:51:04.029Z",
+  "home": 2,
+  "away": 2,
+  "as_of": "2026-12-10T22:07:36Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
@@ -31,6 +31,13 @@
   "stopped_removed.referee.name_latin": "not_read_this_cycle",
   "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
   "stopped_removed.stopped_removed.no_read_reason_code": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.away": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.competition": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.date": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.home": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.is_home": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.match_url": "not_read_this_cycle",
+  "goals": "goals_fewer_than_score",
   "form": "no_block_for_away_side"
  },
  "conflicts": [],
@@ -39,7 +46,7 @@
  "index_only": true,
  "no_read_reason_code": "page_found_for_other_fixture",
  "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match",
- "written_at": "2026-12-10T21:03:24Z",
+ "written_at": "2026-12-10T22:26:21Z",
  "venue": {
   "name_ar": "بارك أولمبيك ليون",
   "name_ar_source": "source",
@@ -478,15 +485,17 @@
   "data_as_of": "the sources read this cycle (filgoal page, probe page) do not state data_as_of at all",
   "form": "no_block_for_away_side",
   "stopped_removed.data_as_of": "the sources read this cycle (filgoal page, lineup file, probe page) do not state stopped_removed at all",
-  "goals": "not_played",
+  "goals": "goals_fewer_than_score",
   "teams.home.next_match.away": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
   "teams.home.next_match.competition": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
   "teams.home.next_match.date": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
   "teams.home.next_match.home": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
   "teams.home.next_match.is_home": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
-  "teams.home.next_match.match_url": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it"
+  "teams.home.next_match.match_url": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
+  "goals_witness.rule": "not_read_this_cycle",
+  "goals_witness.state": "not_read_this_cycle"
  },
- "value_changed_at": "2026-12-10T21:03:24Z",
+ "value_changed_at": "2026-12-10T22:26:21Z",
  "stopped_removed": {
   "no_read_reason_code": "the_document_publishes_a_value_at_this_path",
   "referee.name_latin": "the_document_publishes_a_value_at_this_path",
@@ -503,7 +512,13 @@
  "rejected_stop_names": [
   "stopped_removed.referee.name_latin",
   "stopped_removed.stopped_removed.data_as_of",
-  "stopped_removed.stopped_removed.no_read_reason_code"
+  "stopped_removed.stopped_removed.no_read_reason_code",
+  "stopped_removed.teams.home.next_match.away",
+  "stopped_removed.teams.home.next_match.competition",
+  "stopped_removed.teams.home.next_match.date",
+  "stopped_removed.teams.home.next_match.home",
+  "stopped_removed.teams.home.next_match.is_home",
+  "stopped_removed.teams.home.next_match.match_url"
  ],
  "lineups": {
   "home": {
@@ -973,34 +988,19 @@
   }
  },
  "data_as_of": "2026-12-08T21:22:07.030730+00:00",
- "data_as_of_absent": {
-  "goals": "states_no_read_time: the block carries a value and states no read time at all"
+ "data_as_of_absent": {},
+ "absent_reason": {
+  "goals": "the goal list on this row says 1-1 and the score says 2-2, so the list is dropped and the score stands; the fixture is read again next build"
  },
- "goals": [
-  {
-   "minute": 33,
-   "team": "home",
-   "player_ar": "كايل بوداش",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v21/Athletes/231184",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 2,
+   "away": 2
   },
-  {
-   "minute": 22,
-   "team": "away",
-   "player_ar": "جيلهيرم سميث",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v17/Athletes/157280",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
-  }
- ],
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
- },
- "score_at_validation": "1-1"
+  "found": {
+   "home": 1,
+   "away": 1
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
+ }
 }

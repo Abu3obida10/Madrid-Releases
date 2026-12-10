@@ -8,9 +8,9 @@
  "away_ar": "فيرينتسفاروشي",
  "status": "finished",
  "score": {
-  "home": 1,
+  "home": 2,
   "away": 1,
-  "as_of": "2026-12-10T20:51:04.029Z",
+  "as_of": "2026-12-10T22:07:36Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
@@ -33,7 +33,8 @@
   "referee.name_latin": "the source states the referee in Arabic only; no Latin spelling is invented",
   "stopped_removed.referee.read_age_hours": "not_read_this_cycle",
   "stopped_removed.referee.stale_reading": "not_read_this_cycle",
-  "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle"
+  "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
+  "goals": "goals_fewer_than_score"
  },
  "first_read": {
   "reads": [
@@ -130,12 +131,12 @@
    "state": "checked_absent"
   }
  },
- "written_at": "2026-12-10T21:03:24Z",
+ "written_at": "2026-12-10T22:26:21Z",
  "round": {
   "value": "الجولة 6",
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828659",
-  "read_at_utc": "2026-12-10T21:03:11Z",
+  "read_at_utc": "2026-12-10T22:25:45Z",
   "note": "composed from the source's roundName and roundNum"
  },
  "absent_dropped": {
@@ -150,10 +151,12 @@
   "standings": "no_standings_table_for_competition",
   "data_as_of": "the sources read this cycle (no source at all) do not state data_as_of at all",
   "stopped_removed.data_as_of": "the sources read this cycle (lineup file) do not state stopped_removed at all",
-  "goals": "not_played",
-  "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers"
+  "goals": "goals_fewer_than_score",
+  "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
+  "goals_witness.rule": "not_read_this_cycle",
+  "goals_witness.state": "not_read_this_cycle"
  },
- "value_changed_at": "2026-12-10T21:03:24Z",
+ "value_changed_at": "2026-12-10T22:26:21Z",
  "referee": {
   "name_ar": "أندريس تريمانيس",
   "name_ar_source": "source",
@@ -173,7 +176,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 20.5
+  "read_age_hours": 21.9
  },
  "h2h": null,
  "lineups": {
@@ -805,31 +808,7 @@
   "stopped_removed.stopped_removed.data_as_of"
  ],
  "data_as_of": "2026-12-08T14:24:06Z",
- "data_as_of_absent": {
-  "goals": "states_no_read_time: the block carries a value and states no read time at all"
- },
- "goals": [
-  {
-   "minute": 5,
-   "team": "home",
-   "player_ar": "يانيك أنييرو",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v7/Athletes/140982",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
-  },
-  {
-   "minute": 37,
-   "team": "away",
-   "player_ar": "ليني جوزيف",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/100500",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
-  }
- ],
+ "data_as_of_absent": {},
  "player_stats": {
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828659",
@@ -1149,9 +1128,18 @@
    ]
   }
  },
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
+ "absent_reason": {
+  "goals": "the goal list on this row says 1-1 and the score says 2-1, so the list is dropped and the score stands; the fixture is read again next build"
  },
- "score_at_validation": "1-1"
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 2,
+   "away": 1
+  },
+  "found": {
+   "home": 1,
+   "away": 1
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
+ }
 }

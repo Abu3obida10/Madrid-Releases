@@ -204,16 +204,21 @@ def main(argv=None):
         # file then named two instants for one write: `generated_at` came from the first call and `updated_at` from
         # the second, which rewrote the body and moved the marker again. That is why the test comparing them passed
         # when the two calls landed inside the same second and failed when the clock ticked between them.
+        # the block the last real change wrote, read BEFORE the write below. `save_feed` writes the file on every
+        # call, not only when the content it compares moved, so a clock inside the body lands on disk on every run
+        # and then reads back as the file's own previous value - which is why this restore never fired: by the time
+        # it looked, the file already carried the new instant. Read the previous block first, put it back after.
+        prev = {}
+        if os.path.exists(a.file):
+            with open(a.file, encoding='utf-8') as fh:
+                prev = json.load(fh)
         changed, stamp = feed_stamp.save_feed(
             a.file, doc, content=_content,
             fields=feed_stamp.STAMP_FIELDS + feed_stamp.MIRROR_FIELDS)
-        if not changed:
+        if not changed and prev.get('patch_applied') and doc.get('patch_applied') != prev.get('patch_applied'):
             # nothing moved, so the record of when the content last moved stays where it was
-            with open(a.file, encoding='utf-8') as fh:
-                prev = json.load(fh)
-            if prev.get('patch_applied') and doc.get('patch_applied') != prev.get('patch_applied'):
-                doc['patch_applied'] = prev['patch_applied']
-                feed_stamp.save_feed(a.file, doc, content=_content)
+            doc['patch_applied'] = prev['patch_applied']
+            feed_stamp.save_feed(a.file, doc, content=_content)
         out['written'] = {'changed': changed, 'stamp': stamp}
     if a.json:
         print(json.dumps(out, ensure_ascii=False, indent=1))

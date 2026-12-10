@@ -65,8 +65,54 @@ GUARD_SLACK = 5
 BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "match_satellite_baseline.json")
 
 
+def guard_refusals(new_count, prev_count, floor, floor_reason, prev_path, out, slack,
+                   baseline_before=None, baseline_after=None, baseline_lane=None):
+    """Every reason this rebuild must not be published, one line each, in the order they are checked.
+
+    Empty list means it publishes. Both checks are independent: a count can be under the repo's floor, or a fall
+    against the file being replaced, or both, and each says so with its own numbers so a reader can tell which
+    rule refused and against what.
+    """
+    lines = []
+    if floor is not None and new_count < floor:
+        lines.append("refusing to write %s: %d matches, below the recorded baseline of %d in %s%s. The baseline "
+                     "moves only by committing a new count to that file with the reason beside it, so a fall it "
+                     "does not explain is not published.\n"
+                     % (out, new_count, floor, BASELINE, (" (%s)" % floor_reason) if floor_reason else ""))
+    if prev_count is not None and new_count < prev_count - slack:
+        # A shrink the baseline already wrote down, with the reason beside it, is not a silent one: the file records
+        # the transition it explains (before -> after), and a build that lands exactly on that transition is the one
+        # the person who committed the baseline was describing. The exception is spent by the publish itself: once
+        # the layer is at `after`, prev_count no longer equals `before`, so nothing is excused any more.
+        # A recorded transition is a level, not a floor: 329 -> 295, and up to `lane_measured` (296), which is the
+        # same commit's own reading of the layer in the lane. Anything above that ceiling is a fall nobody wrote
+        # down and is refused like any other, which is the point of recording a number instead of lowering the guard.
+        # The ceiling is a NUMBER from the file. The `reason` is prose for a person and is never read here: the first
+        # person to reword it must not change what the guard does.
+        ceiling = baseline_after
+        if baseline_after is not None and isinstance(baseline_lane, int) and baseline_lane >= baseline_after:
+            ceiling = baseline_lane
+        elif baseline_after is not None:
+            lines.append("note: %s records no lane_measured, so %d is the only explained count (tolerance 0)\n"
+                         % (BASELINE, baseline_after))
+        explained = (baseline_before is not None and ceiling is not None
+                     and prev_count == baseline_before and baseline_after <= new_count <= ceiling)
+        if explained:
+            lines.append("note: %d matches against the %d in %s is a fall of %d, and it is the one recorded in %s "
+                         "(before %d, after %d). Publishing it is allowed this once: update or remove that baseline "
+                         "in the same commit, because it describes a transition that will have happened.\n"
+                         % (new_count, prev_count, prev_path, prev_count - new_count, BASELINE,
+                            baseline_before, baseline_after))
+        else:
+            lines.append("refusing to write %s: %d matches against the %d in %s, a fall of %d (the guard allows "
+                         "%d). A rebuild that loses this many matches is a bug in the inputs or a second writer on "
+                         "this path, not a result to publish.\n"
+                         % (out, new_count, prev_count, prev_path, prev_count - new_count, slack))
+    return lines
+
+
 def baseline_floor():
-    """(count, reason) recorded beside this script, or (None, None) when nobody has recorded one.
+    """(count, reason, before, after, lane_measured) recorded beside this script, or five Nones if nobody has.
 
     A recorded count that cannot be read is not a pass and not a refusal: it is named on stderr and the guard falls
     back to the published file, because a baseline nobody can parse must not silently become either.
@@ -75,17 +121,20 @@ def baseline_floor():
         with open(BASELINE, encoding="utf-8") as f:
             doc = json.load(f) or {}
     except FileNotFoundError:
-        return None, None
+        return None, None, None, None
     except (OSError, ValueError) as e:
         sys.stderr.write("note: %s could not be read (%s), so the guard measures the published file instead\n"
                          % (BASELINE, e))
-        return None, None
+        return None, None, None, None, None
     count = doc.get("matches")
     if not isinstance(count, int) or count <= 0:
         sys.stderr.write("note: %s carries no usable 'matches' count, so the guard measures the published file "
                          "instead\n" % BASELINE)
-        return None, None
-    return count, (doc.get("reason") or "").strip()
+        return None, None, None, None, None
+    before = doc.get("before") if isinstance(doc.get("before"), int) else None
+    after = doc.get("after") if isinstance(doc.get("after"), int) else None
+    lane = doc.get("lane_measured") if isinstance(doc.get("lane_measured"), int) else None
+    return count, (doc.get("reason") or "").strip(), before, after, lane
 
 
 def content_stamp(cf):
@@ -708,27 +757,35 @@ def main():
                          "checked against a published file (pass --previous <published file> to measure one)\n"
                          % prev_path)
     new_count = len(doc.get("matches") or [])
-    # the baseline describes the published layer, so it is consulted by a run that is publishing one: either it was
-    # told which published file it replaces, or it is writing that file in place. A build into a scratch path with
-    # neither is a probe (a test, a dry run) and is measured against the published file as before, because a probe
-    # carrying three fixtures is not a layer that lost 292 matches.
-    publishing = bool(args.previous) or os.path.abspath(args.out).startswith(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep)
-    floor, floor_reason = baseline_floor()
+    # Two different statements, and neither may swallow the other:
+    #   --previous  "compare me with the file I replace"          - true of any run that names one
+    #   the baseline "do not go below the layer this repo serves" - true only of a run that publishes that layer
+    # A run writing a scratch path with --previous is a probe against a file, so it is held to the file and not to
+    # the repo's floor. A run writing the published file in place is publishing, so it is held to both.
+    #
+    # 2026-12-10: the floor used to REPLACE the published-file comparison - `if floor is None and prev_count ...` -
+    # so once the baseline existed, a build of 300 could be moved over a published 329 and 29 matches would vanish
+    # with nothing said. The guard that protected a shrink became the reason the other protection stopped running.
+    # The lane writes /tmp/msv.json and `mv`s it over the published file, so "is --out inside the repo" is not the
+    # question: the question is whether the file this run measures or replaces IS the layer the repo serves. A
+    # --previous naming any other path (a test's published.json in a temp directory) is a probe against that file.
+    published_layer = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                   'match_satellite_verified.json')
+    publishing = (os.path.abspath(prev_path) == published_layer
+                  or os.path.abspath(args.out) == published_layer
+                  or os.path.abspath(args.out).startswith(
+                      os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep))
+    floor, floor_reason, floor_before, floor_after, floor_lane = baseline_floor()
     if not publishing:
         floor = None
-    if floor is not None and new_count < floor:
-        sys.stderr.write("refusing to write %s: %d matches, below the recorded baseline of %d in %s%s. The baseline "
-                         "moves only by committing a new count to that file with the reason beside it, so a fall it "
-                         "does not explain is not published.\n"
-                         % (args.out, new_count, floor, BASELINE,
-                            (" (%s)" % floor_reason) if floor_reason else ""))
-        return 3
-    if floor is None and prev_count is not None and new_count < prev_count - guard_slack:
-        sys.stderr.write("refusing to write %s: %d matches against the %d in %s, a fall of %d (the guard "
-                         "allows %d). A rebuild that loses this many matches is a bug in the inputs or a second "
-                         "writer on this path, not a result to publish.\n"
-                         % (args.out, new_count, prev_count, prev_path, prev_count - new_count, guard_slack))
+    # both are evaluated, and every refusal is printed by name: a guard that returns at the first failing check
+    # hides the rest, which is how two failing tests came to look like tests that disagreed with the guard.
+    lines = guard_refusals(new_count, prev_count, floor, floor_reason, prev_path, args.out, guard_slack,
+                           floor_before if publishing else None, floor_after if publishing else None,
+                           floor_lane if publishing else None)
+    for line in lines:
+        sys.stderr.write(line)
+    if any(line.startswith("refusing") for line in lines):
         return 3
 
     if not unchanged:

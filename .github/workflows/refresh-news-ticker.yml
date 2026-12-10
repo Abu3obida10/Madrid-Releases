@@ -32,7 +32,9 @@ concurrency:
   # every couple of minutes, the queued ticker run was replaced each time, and 11 of 25 runs were cancelled. Two
   # lanes that both write on a schedule must not be able to cancel each other. Its own group, named for its file.
   group: news-ticker
-  cancel-in-progress: true
+  # Pipeline parent 2026-12-10: back to `false`, because the decision written above it says so. A sweep that gave 33
+  # workflows `true` (bdc2c60c1c86) read the value and not the decision it sat under.
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:

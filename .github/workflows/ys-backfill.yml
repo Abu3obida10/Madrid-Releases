@@ -13,7 +13,9 @@ concurrency:
   # 90-minute backfill be silently cancelled while queued. Its own group: the two lanes write different files
   # and neither has a reason to cancel the other.
   group: ys-backfill
-  cancel-in-progress: true
+  # Pipeline parent 2026-12-10: back to `false`, because the decision written above it says so. A sweep that gave 33
+  # workflows `true` (bdc2c60c1c86) read the value and not the decision it sat under.
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:

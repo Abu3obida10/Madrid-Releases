@@ -126,7 +126,7 @@ jobs:
             python3 scripts/stage_guard.py --check
             git commit -qm "tables: standings from 365scores through the table maps"
             # a refusal here is a lost race, not a broken build: fall through to the reset-and-reapply branch
-            if python3 scripts/stage_guard.py --check-commit HEAD && PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' bash scripts/push.sh; then
+            if python3 scripts/stage_guard.py --check-commit HEAD && PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD='python3 scripts/run_tests.py tests.test_a_standings_row_carries_its_tables_age tests.test_carry_by_stable_id tests.test_carry_effect tests.test_match_table_ids_are_filled_when_known tests.test_stage_guard tests.test_standings_carry_a_season tests.test_standings_rows_get_the_id_the_file_holds' bash scripts/push.sh; then
               cat /tmp/push.out
               python3 scripts/push_verify.py --files match_table.json league_table_map.json team_name_map.json state.json
               exit 0

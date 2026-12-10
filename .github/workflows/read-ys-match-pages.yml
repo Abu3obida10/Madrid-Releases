@@ -1,0 +1,49 @@
+name: read-ys-match-pages
+# The ysscores match pages, read again so a page's own age stops being the file's age.
+#
+# Owner 2026-12-10 (parent): ys_match_page.json had four readers and no writer, so every referee, round and stadium
+# the centre drew out of it was exactly as old as one `generated_at` from 2026-12-06. The script reads one page at a
+# time, 2.5 seconds apart, and stops by itself on 403, 429 or a challenge page.
+#
+# Every 12 hours, and not faster. 222 pages twice a day is 444 requests a day, which leaves a wide margin under the
+# two-day age the pages are allowed. A single 403 ends the run: it writes what it has and nothing retries inside the
+# hour. There is no retry step, no second identity and no second attempt - a block is an answer, not a queue.
+on:
+  schedule:
+    - cron: '0 */12 * * *'
+  workflow_dispatch:
+concurrency:
+  # 2026-12-10 (parent): false is the default now. A scheduled lane that cancels its own run throws away the pages it
+  # already read, and this lane's run is eleven minutes of deliberate delay.
+  group: read-ys-match-pages
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the stale pages, one at a time, 2.5 seconds apart
+        id: read
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          python3 scripts/read_ys_match_pages.py --delay 2.5 --max-age-days 2
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+      - name: Commit and push what the read produced
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-ys-pages-bot"
+          git config user.email "madrid-ys-pages-bot@users.noreply.github.com"
+          git add ys_match_page.json
+          if git diff --cached --quiet; then echo "nothing read this run"; exit 0; fi
+          git commit -qm "ys match pages: $(date -u +%H:%MZ) pages carrying their own read time"
+          PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh
+      - name: A blocked read is reported, not retried
+        if: steps.read.outputs.exit != '0' && steps.read.outputs.exit != '2'
+        run: |
+          echo "::warning title=ysscores pages::the read stopped with exit ${{ steps.read.outputs.exit }} (3 = blocked, 4 = repeated errors). What it read was committed; nothing retries before the next scheduled run."

@@ -6496,6 +6496,9 @@ def main(argv=None):
     _verdict, _line = classify_older_read(doc.get('matches'), prev_doc.get('matches'))
     print(_line)
     if _verdict == 'refused':
+        # 2026-12-11 (parent): the refusal goes on match_center.json. The line this guard prints has never reached
+        # the file, so a centre held back by an older read and a centre nobody rebuilt published the same bytes.
+        record_refusal(CENTER, doc, nonnull(prev_doc), nonnull(doc), why=_line)
         return 1
     if _verdict == 'no_new_live_read':
         # nothing to publish and nothing wrong: the run is green and writes no commit
@@ -6511,6 +6514,7 @@ def main(argv=None):
     print('channel_ar: %d rows say not_checked | %d say none_available' % (nc, na))
     fresh, stale, no_read = settle_referee_reading(doc, now_utc())
     print('referee_ar: %d read for this build | %d older | %d with no read time' % (fresh, stale, no_read))
+    write_attempt(doc, nonnull(doc), False)
     changed, marker = save_feed(CENTER, doc)
     print('wrote match_center.json at %s (changed: %s)' % (marker, changed))
     return 0

@@ -20,8 +20,8 @@ import subprocess
 # The marker pair this writer moves, and the groups a body comparison strips. All four come from the one
 # definition of a write stamp: the served header and the writing revision describe the write, not the rows, so a
 # re-stamp of them is not a content change and must not move updated_at.
-from stamp_fields import (WRITE_STAMPS, MIRROR_FIELDS, SERVE_FIELDS, WRITER_FIELDS, READ_CLOCK_FIELD,
-                          READ_CLOCK_FIELDS)
+from stamp_fields import (WRITE_STAMPS, MIRROR_FIELDS, SERVE_FIELDS, WRITER_FIELDS, ATTEMPT_FIELDS,
+                          READ_CLOCK_FIELD, READ_CLOCK_FIELDS)
 
 STAMP_FIELDS = WRITE_STAMPS
 
@@ -44,7 +44,7 @@ def body(doc):
     if not isinstance(doc, dict):
         return doc
     return {k: v for k, v in doc.items()
-            if k not in STAMP_FIELDS + MIRROR_FIELDS + SERVE_FIELDS + WRITER_FIELDS}
+            if k not in STAMP_FIELDS + MIRROR_FIELDS + SERVE_FIELDS + WRITER_FIELDS + ATTEMPT_FIELDS}
 
 
 def code_sha(directory=None):

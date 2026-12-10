@@ -54,6 +54,7 @@ CDN_PACE = float(os.environ.get('FOTMOB_CDN_PACE', '5'))   # data.fotmob.com sta
 BUDGET = float(os.environ.get('LS_BUDGET', '300'))
 WRITE = '--write' in sys.argv
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from write_attempt import nonnull, record_refusal, write_attempt  # noqa: E402  the one attempt record every guard writes
 from league_scorers_guard import (league_of, body_is_sourced, pick_stats_urls, repair_unsourced,  # noqa: E402
                                   guard_no_copies)
 
@@ -276,7 +277,14 @@ res = [r for r in res if r['fotmob_league_id'] != 1000004282]
 res, _repaired = repair_unsourced(res, nows)
 if _repaired:
     print('REPAIRED', [(r['fotmob_league_id'], r['competition_ar']) for r in _repaired])
-guard_no_copies(res)
+try:
+    guard_no_copies(res)
+except ValueError as _nocopies:
+    # 2026-12-11 (parent): this guard raises from another module, so nothing was ever written where a reader of
+    # league_scorers.json could see that two competitions were about to carry the same rows.
+    record_refusal(OUT, {'competitions': res}, nonnull(prev_doc), nonnull({'competitions': res}),
+                   why=str(_nocopies))
+    raise
 doc = {'schema': 1, 'updated': nows,
        'note': 'Top 15 scorers (with penalties, null if no SubStatValue) and assists per competition from FotMob '
                'static stats files. Names are English as the source writes them (no guessed Arabic); team_ar from '
@@ -290,11 +298,15 @@ if dropped and '--allow-shrink' not in sys.argv:
     print('REFUSED: this build would drop %d competition(s) the published file carries: %s'
           % (len(dropped), ', '.join(str(x) for x in dropped)))
     print('the file on disk is unchanged; --allow-shrink publishes the smaller file on purpose')
+    record_refusal(OUT, {'competitions': res}, nonnull(prev_doc), nonnull({'competitions': res}),
+                   why='this build would drop %d competition(s) the published file carries'
+                       % len(dropped))
     sys.exit(1)
 if WRITE:
     # 2026-12-10: the write was a bare json.dump, so `updated` moved with the clock instead of with the rows and the
     # file named a fresh instant over three-day-old content. save_feed moves the stamps only when the body moved.
     from feed_stamp import save_feed
+    write_attempt(doc, nonnull(doc), False)
     changed, stamp = save_feed(OUT, doc)
     json.dump(cache, open(CK, 'w'), ensure_ascii=False, indent=1)
     print('written', OUT, '(changed)' if changed else '(unchanged)', stamp)

@@ -2214,6 +2214,7 @@ def main():
                          'that only ysscores named. Omit it and the merge reads one source as it always did.')
     a = ap.parse_args()
     doc = json.load(open(OUT, encoding='utf-8'))
+    _before_nn = nonnull(doc)  # the leaves on disk, before this run touches the document it loaded
     doc['schema'] = SCHEMA
     # assigned, not setdefault: the note is part of the contract, and a contract that can only be written
     # once is how the published shape ends up describing a file that no longer looks like that.
@@ -2363,6 +2364,9 @@ def main():
         return 0
     merged_rows = (doc2.get('rekey') or {}).get('merged', 0) + merged_dup
     if len(doc2['rows']) + merged_rows + len(_scope_dropped) < prev_n:
+        record_refusal(OUT, doc2, _before_nn, nonnull(doc2),
+                       why='rows %d over the published %d (%d merges and %d out-of-scope deletions accounted)'
+                           % (len(doc2['rows']), prev_n, merged_rows, len(_scope_dropped)))
         raise SystemExit('refusing to write: %d rows over the published %d (%d merges and %d out-of-scope '
                          'deletions accounted)'
                          % (len(doc2['rows']), prev_n, merged_rows, len(_scope_dropped)))
@@ -2411,6 +2415,8 @@ def main():
     if dup_report.get('chalked_off_dropped'):
         print('REFUSING TO WRITE: the collapse would drop %d chalked-off goal(s) that a copy of their fixture '
               'carried, so this run publishes nothing' % dup_report['chalked_off_dropped'])
+        record_refusal(OUT, doc2, _before_nn, nonnull(doc2),
+                       why='the collapse would drop %d chalked-off goal(s)' % dup_report['chalked_off_dropped'])
         return 2
     if a.write:
         # the rows already in the file are skipped by --skip-done, so a name fix has to run
@@ -2418,6 +2424,7 @@ def main():
         _moved = sum(len(move_latin_names(row.get('scorers') or [])) for row in doc2.get('rows') or [])
         if _moved:
             print('latin names moved out of the Arabic field: %d' % _moved)
+        write_attempt(doc2, nonnull(doc2), False)
         changed, was, marker = write_feed(doc2)
         print('written', OUT, '| changed %s | marker %s -> %s' % (changed, was, marker))
 

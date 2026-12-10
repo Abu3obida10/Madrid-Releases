@@ -27,6 +27,8 @@ import json
 import os
 import sys
 
+from write_attempt import nonnull, record_refusal, write_attempt  # the one attempt record every guard writes
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'channels_frequencies.json')
 
@@ -126,16 +128,22 @@ def main():
         # it. It refuses, names both counts and the flag, and exits non-zero so a workflow step stops instead of
         # publishing a thinner registry.
         try:
-            live = json.load(open(OUT, encoding='utf-8')).get('channels') or []
+            _live_doc = json.load(open(OUT, encoding='utf-8'))
         except (OSError, ValueError):
-            live = []
+            _live_doc = {}
+        live = _live_doc.get('channels') or []
         if len(rows) < len(live) and '--replace-registry' not in sys.argv:
             print('refusing to write: this script emits %d channels and %s holds %d, so writing would drop %d '
                   'channels and every frequency of theirs. It is not the writer of the live registry - '
                   'build_kingofsat_channels.py maintains that file in place. Pass --replace-registry only if '
                   'replacing the registry really is the intent.'
                   % (len(rows), os.path.basename(OUT), len(live), len(live) - len(rows)))
+            # 2026-12-11 (parent): the refusal goes on the registry it protects, so a frozen
+            # channels_frequencies.json says it is frozen instead of looking like a file nobody rebuilt.
+            record_refusal(OUT, doc, nonnull(_live_doc), nonnull(doc),
+                           why='this script emits %d channels and the file holds %d' % (len(rows), len(live)))
             return 2
+        write_attempt(doc, nonnull(doc), False)
         json.dump(doc, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         print('written', OUT)
     print(' '.join('%s=%s' % (k, v) for k, v in doc['counts'].items()))

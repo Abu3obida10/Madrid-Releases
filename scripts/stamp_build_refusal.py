@@ -13,11 +13,18 @@ budget is not a source that gave nothing. A reader of the file sees that the ser
 The key is only rewritten when the verdict changes. The same refusal every cycle leaves the first `since` standing
 and does not commit the file again; the red run carries the ongoing news. A passing build removes the key, so the
 key's presence is the claim "the file you are reading is not this cycle's build".
+
+2026-12-11 (parent): the same file carries the uniform `write_attempt` block every guard in this repo writes, so one
+reader can ask one question of every published file. Because this script only rewrites the file when the verdict
+changes, `refusals` here counts verdict changes rather than cycles, and `since` - not `refusals` - is what says how
+long the file has been frozen. `non_null` is the fixture count the guard itself compares, named in `why`.
 """
 import argparse
 import json
 import os
 import sys
+
+from write_attempt import KEY as ATTEMPT_KEY, nonnull, write_attempt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEY = 'last_build_refused'
@@ -58,6 +65,7 @@ def main():
             print('stamp: the build passed and no refusal is recorded; nothing to change')
             return 0
         del doc[KEY]
+        write_attempt(doc, nonnull(doc), False)
         dump(doc, a.file, trailing_newline)
         print('stamp: the build passed; %s removed, the served file is this cycle\'s build' % KEY)
         return 0
@@ -81,6 +89,14 @@ def main():
               % (prev.get('since'), new['kept'], new['expected']))
         return 0
     doc[KEY] = new
+    _previous = (doc.get(ATTEMPT_KEY) or {}).get('refusals') if isinstance(doc.get(ATTEMPT_KEY), dict) else None
+    try:
+        _refusals = int(_previous or 0) + 1
+    except (TypeError, ValueError):
+        _refusals = 1
+    write_attempt(doc, new['comparable'], True, before=new['expected'], refusals=_refusals,
+                  since=new['since'],
+                  why='fixtures with an XI: kept %s of %s' % (new['kept'], new['expected']))
     dump(doc, a.file, trailing_newline)
     print('stamp: wrote %s: kept %s of %s, lost %s %s since %s'
           % (KEY, new['kept'], new['expected'], len(new['lost']), new['lost_by_cause'] or '', new['since']))

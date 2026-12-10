@@ -26,6 +26,7 @@ import unicodedata
 import urllib.parse
 import urllib.request
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+from write_attempt import nonnull, record_refusal, write_attempt  # the one attempt record every guard writes
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
@@ -445,14 +446,6 @@ def fill_ids(doc, verbose=True):
     return filled
 
 
-def nonnull(o):
-    if isinstance(o, dict):
-        return sum(nonnull(v) for v in o.values())
-    if isinstance(o, list):
-        return sum(nonnull(v) for v in o)
-    return 0 if o is None else 1
-
-
 def apply_source_marks(doc, links):
     """Mark every table the file cannot date, mark the ones with no source, drop the ones declared not a table.
 
@@ -752,6 +745,9 @@ def main():
           % (before, after, after - before, _dropped))
     if after + _dropped < before:
         print('REFUSING to write: this build would thin the file')
+        # 2026-12-11 (parent): the refusal is written on match_table.json itself. A guard that only returns 1 leaves
+        # the served file frozen with nothing saying a build tried, and a frozen table and a quiet one look alike.
+        record_refusal(TABLE, doc, before, after, why='non-null values would fall %d -> %d' % (before, after))
         return 1
     if should_write(write, stats, _named):
         mark_written(doc, built=True)
@@ -760,6 +756,7 @@ def main():
                        'refreshed; home/away splits, crests and ys_team_id are carried from the previous build '
                        'because 365scores does not publish them.')
         doc['block'] = 'tables: league_id -> standings, rows sorted by rank'
+        write_attempt(doc, after, False)
         tmp = TABLE + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)

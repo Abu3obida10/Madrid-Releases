@@ -34,7 +34,12 @@ WRITER_FIELDS = ("built_from_sha",)
 GUARD_FIELDS = ("guard",)
 #   heartbeat_at    the writer's own pulse, not a read of the source
 HEARTBEAT_FIELDS = ("heartbeat_at",)
-SERVICE_FIELDS = SERVE_FIELDS + WRITER_FIELDS + GUARD_FIELDS + HEARTBEAT_FIELDS
+#   write_attempt   the guard's own record of the last attempt to write this file (scripts/write_attempt.py). It
+#                   carries the instant of the attempt, so leaving it in a body comparison would move every feed's
+#                   marker on every cycle and make a build that changed nothing look like a change. It describes the
+#                   write, not the rows, which is what puts it here rather than in the content.
+ATTEMPT_FIELDS = ("write_attempt",)
+SERVICE_FIELDS = SERVE_FIELDS + WRITER_FIELDS + GUARD_FIELDS + HEARTBEAT_FIELDS + ATTEMPT_FIELDS
 
 # The read clock: when this file's sources were last read, whether or not they said anything new. It is not a write
 # stamp and it is not content - a cycle that reads and finds nothing new moves this and nothing else, which is how a

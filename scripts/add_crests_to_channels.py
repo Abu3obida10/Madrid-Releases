@@ -29,6 +29,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 import feed_stamp  # noqa: E402
+from write_attempt import nonnull, record_refusal, write_attempt  # noqa: E402  one attempt record for every guard
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -108,6 +109,12 @@ def resolve(tiers, name_ar, name_en, fm_id=None, comp=None, pairs=None):
 def main():
     with open(CH, encoding="utf-8") as f:
         doc = json.load(f)
+    # the file as it stands before this run touches it: what a refusal would have replaced
+    try:
+        with open(CH, encoding="utf-8") as f:
+            _on_disk = json.load(f)
+    except (OSError, ValueError):
+        _on_disk = {}
     with open(CRESTS, encoding="utf-8") as f:
         teams = json.load(f).get("teams") or []
     # crests_extra.json holds the teams team_crests.json could not resolve (exact FotMob identity,
@@ -185,10 +192,15 @@ def main():
 
     # ---- safety valve: never publish a thinner file ----
     if not matches:
-        sys.exit("refusing to write: 0 matches in %s" % CH)
+        _why = "0 matches in %s" % CH
+        record_refusal(CH, doc, nonnull(_on_disk), nonnull(doc), why=_why)
+        sys.exit("refusing to write: " + _why)
     if prev_resolved and resolved < prev_resolved * 0.9:
-        sys.exit("refusing to write: crests resolved fell %d -> %d (source outage?)" % (prev_resolved, resolved))
+        _why = "crests resolved fell %d -> %d (source outage?)" % (prev_resolved, resolved)
+        record_refusal(CH, doc, nonnull(_on_disk), nonnull(doc), why=_why)
+        sys.exit("refusing to write: " + _why)
 
+    write_attempt(doc, nonnull(doc), False)
     feed_stamp.save_feed(CH, doc, scope={'merged': False, 'by': 'add_crests_to_channels'})
 
     slots = len(matches) * 2

@@ -18,6 +18,7 @@ import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two ids print the same name
 from refresh_channels import repair_doubled_qualifier  # one qualifier where two were written, one copy of the rule
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+from write_attempt import nonnull, record_refusal, write_attempt  # the one attempt record every guard writes
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIST_URL = 'https://www.ysscores.com/ar/fixtures'
@@ -722,6 +723,11 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
                                published_stamp=(load(lp).get('updated') if os.path.exists(lp) else None),
                                run=os.environ.get('GITHUB_RUN_ID'))
         if refusal:
+            # 2026-12-11 (parent): the refusal goes on the file it protects. A guard that only returns a dict leaves
+            # match_live.json frozen with nothing on it to say a build tried, and the served bytes look the same
+            # whether the lane is holding a bad rebuild back or has not run for six hours.
+            _on_disk = load(lp) if os.path.exists(lp) else {}
+            record_refusal(lp, out, nonnull(_on_disk), nonnull(out), why=refusal)
             return dict(window=len(win), fetched=fetched, stopped=stopped, skipped=skipped, cards_changed=0,
                         refused=refusal, rows=len(out['rows']), published=len(old))
     if skip_match_live:
@@ -729,6 +735,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
     else:
         # owner 2026-12-07: the marker is derived from the content, never hand-set (updated_at=iso(now) below
         # would move it on a no-op run and hide a real change on a rebuild that kept the same rows)
+        write_attempt(out, nonnull(out), False)
         changed, stamp = save_feed(lp, out, content=content_without_ages)
         print('match_live changed:', changed, '| marker', stamp)
         # Owner 2026-12-08 (parent): the same rows are published as the tick map, because the app reads

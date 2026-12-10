@@ -45,14 +45,29 @@ class TheWriteRefusesWhatItCannotStand(unittest.TestCase):
         with io.open(self.path, encoding='utf-8') as f:
             return json.load(f)
 
+    def _read_kept(self):
+        """The published document as the refusal left it, minus the guard's own record of the attempt.
+
+        2026-12-11 (parent): a refusal now records itself on the file it protected, so the file can no longer come
+        back byte-identical - that equality is what made a frozen table look untouched. What the guard promises is
+        unchanged and is asserted in the same test: every published value comes back the same, and the one thing the
+        refusal may add is the record saying the build was held back.
+        """
+        doc = self._read()
+        record = doc.pop('write_attempt', None)
+        self.assertIsNotNone(record, 'the refusal left no record on the published file')
+        self.assertTrue(record.get('refused'), 'the record does not say the build was refused')
+        self.assertGreater(record.get('refusals') or 0, 0)
+        return doc
+
     def test_a_skeleton_with_no_names_key_is_refused_and_left_alone(self):
         """The exact document that disarmed the guard on 2026-12-10."""
         self._put({'rows': [], 'built': 'player_names_ar.json'})
         code = B.write_guarded(_doc({'Arda Güler': {'ar': 'أردا جولر'}}), {'Arda Güler': {'ar': 'أردا جولر'}},
                                self.path)
         self.assertEqual(code, 1)
-        self.assertEqual(self._read(), {'rows': [], 'built': 'player_names_ar.json'},
-                         'the refusal has to leave the published file exactly as it was')
+        self.assertEqual(self._read_kept(), {'rows': [], 'built': 'player_names_ar.json'},
+                         'the refusal has to leave every published value exactly as it was')
 
     def test_zero_names_over_a_named_table_is_refused(self):
         self._put(_doc({'A': {'ar': 'أ'}}))
@@ -92,7 +107,7 @@ class TheWriteRefusesWhatItCannotStand(unittest.TestCase):
         before = self._read()
         doc = _doc({'A': {'ar': 'أ'}})
         self.assertEqual(B.write_guarded(doc, doc['names'], self.path), 1)
-        self.assertEqual(self._read(), before)
+        self.assertEqual(self._read_kept(), before)
 
     def test_a_reference_under_the_floor_is_not_a_reference(self):
         """The 4-name skeleton that passed the total guard at 13:36Z would have stopped here."""
@@ -100,7 +115,7 @@ class TheWriteRefusesWhatItCannotStand(unittest.TestCase):
         before = self._read()
         doc = _doc({str(i): {'ar': 'أ'} for i in range(5)})
         self.assertEqual(B.write_guarded(doc, doc['names'], self.path), 1)
-        self.assertEqual(self._read(), before)
+        self.assertEqual(self._read_kept(), before)
 
     def test_the_first_write_to_a_missing_file_is_not_a_refusal(self):
         doc = _doc({'A': {'ar': 'أ'}})

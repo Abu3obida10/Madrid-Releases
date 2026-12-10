@@ -49,6 +49,7 @@ from datetime import datetime, timezone
 # flag, not restated here: two copies of one rule drift, and the copy nothing exercises is the one that breaks.
 # tests/test_satellite_provenance.py runs this script end to end, so the import cannot go missing unnoticed.
 from set_primary_lines import NOT_PRINTED
+from write_attempt import nonnull, record_refusal, write_attempt  # the one attempt record every guard writes
 from freq_sources import measured_sources, source_names
 
 # How many matches this layer may lose between two builds before the build refuses to publish. The incident the guard
@@ -733,11 +734,32 @@ def main():
     # commit the running checkout did not have - and a NameError names neither the constant nor the file, so the step
     # just died. The guard now fails closed with its own message: a missing constant refuses the write and says which
     # constant, in which file, instead of crashing the workflow with a traceback nobody can act on.
+    # The record a refusal leaves goes on the served layer, and only when this run is publishing it. A probe is a
+    # build held against a file to see what it would do; writing its refusal into the repo's own layer would put a
+    # test's verdict on a published file (2026-12-11: a test run of this guard wrote its refusal onto
+    # match_satellite_verified.json, which is exactly the kind of write a probe must never make).
+    _published_layer = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                    'match_satellite_verified.json')
+    _repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
+    _publishing_now = (os.path.abspath(args.previous or args.out) == _published_layer
+                       or os.path.abspath(args.out) == _published_layer
+                       or os.path.abspath(args.out).startswith(_repo))
+    refusal_target = _published_layer if _publishing_now else None
+    prev_doc_for_guard = {}
+    if refusal_target:
+        try:
+            with open(refusal_target, encoding="utf-8") as _f:
+                prev_doc_for_guard = json.load(_f)
+        except (OSError, ValueError):
+            prev_doc_for_guard = {}
     guard_slack = globals().get("GUARD_SLACK")
     if not isinstance(guard_slack, int):
         sys.stderr.write("refusing to write %s: the delete guard cannot run because GUARD_SLACK is not defined in this "
                          "checkout (it belongs at module level in scripts/derive_match_satellite.py). A rebuild that "
                          "cannot be checked is not a rebuild to publish.\n" % args.out)
+        if refusal_target:
+            record_refusal(refusal_target, doc, nonnull(prev_doc_for_guard), nonnull(doc),
+                           why='the delete guard cannot run: GUARD_SLACK is not defined in this checkout')
         return 3
 
     # the guard measures the file this run REPLACES, never the path it happens to write to. The lane writes a
@@ -786,9 +808,13 @@ def main():
     for line in lines:
         sys.stderr.write(line)
     if any(line.startswith("refusing") for line in lines):
+        if refusal_target:
+            record_refusal(refusal_target, doc, nonnull(prev_doc_for_guard), nonnull(doc),
+                           why=' '.join(line.strip() for line in lines if line.startswith("refusing"))[:400])
         return 3
 
     if not unchanged:
+        write_attempt(doc, nonnull(doc), False)
         with open(args.out, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
 

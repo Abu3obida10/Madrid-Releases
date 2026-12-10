@@ -28,6 +28,8 @@ Exit 1 in --strict on any mismatch, unknown id or undeclared competition.
 """
 import argparse, collections, json, sys
 
+from write_attempt import record_refusal  # the one attempt record every guard writes
+
 
 def load(path, key=None):
     raw = json.load(open(path, encoding='utf-8'))
@@ -176,7 +178,13 @@ def main():
             print('    NEW FAILURE %s' % k)
         for k in stale:
             print('    BASELINE STALE %s (it passes now, delete the line)' % k)
-    return 1 if (new or stale) else 0
+    if new or stale:
+        # 2026-12-11 (parent): a gate that fails the cycle and writes nothing leaves the centre looking like a file
+        # nobody rebuilt. The refusal goes on the centre it judged, so the frozen file says what is holding it.
+        record_refusal(a.centre, {}, 'not computed', 'not computed',
+                       why='country gate: %d new failure(s), %d baseline line(s) stale' % (len(new), len(stale)))
+        return 1
+    return 0
 
 
 if __name__ == '__main__':

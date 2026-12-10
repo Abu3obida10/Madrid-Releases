@@ -2151,6 +2151,10 @@ def main():
         print('GUARD_REFUSED withdrawn %d exceeds ceiling %d: that many fixtures off the wire in one build is a '
               'data incident, not a repair - nothing written'
               % (len(id_unverified_rows), WITHDRAW_CEILING))
+        # the build is refused before it assembles its document, so there is no would-be count to record; the
+        # block says so rather than carrying a zero that would read as "this build would have published nothing"
+        record_refusal(out_path, prev, nonnull(prev), 'not computed',
+                       why='withdrawn %d exceeds ceiling %d' % (len(id_unverified_rows), WITHDRAW_CEILING))
         return 3
     if not guard_allows(before_ids, after_ids, before_stats, after_stats, withdrawn_stats,
                         len(prev_rows), len(kept), len(orphans), withdrawn_ids=withdrawn_ids):
@@ -2158,6 +2162,9 @@ def main():
               ' wrong or unproved id) | rows %d -> %d: nothing written'
               % (before_ids, after_ids, withdrawn_ids, before_stats, after_stats, withdrawn_stats,
                  len(prev_rows), len(kept)))
+        record_refusal(out_path, prev, nonnull(prev), 'not computed',
+                       why='fotmob ids %d -> %d | rows with stats %d -> %d | rows %d -> %d'
+                           % (before_ids, after_ids, before_stats, after_stats, len(prev_rows), len(kept)))
         return 3
     if id_unverified_rows:
         print('ID_WITHDRAWN %d fixture(s) whose page is another match: %s'
@@ -2319,6 +2326,7 @@ def main():
     # could tell them apart. `last_read_at` moves on every run; `updated_at` still moves only when the rows do,
     # because the comparison below is narrowed to leave `last_read_at` out of it. The commit still happens: the file
     # carries new information, and stamp_only_files compares the whole body.
+    write_attempt(doc, nonnull(doc), False)
     doc['last_read_at'] = now_z()
     _changed, _marker = save_feed(out_path, doc,
                                   content=lambda d: {k: v for k, v in d.items() if k != 'last_read_at'})

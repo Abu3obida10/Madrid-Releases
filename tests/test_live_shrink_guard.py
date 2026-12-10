@@ -36,16 +36,31 @@ class LiveShrinkGuard(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def test_the_offline_rebuild_leaves_the_published_file_alone(self):
+    def test_a_refused_rebuild_publishes_nothing_and_records_the_refusal(self):
+        """Every published value comes back as it was, and the file says the build was held back.
+
+        This test used to assert that a refused build left match_live.json byte-identical. That equality is exactly
+        what let a frozen feed look untouched for hours, so it is not the promise: the promise is that no live row
+        changes, plus the new one that the refusal is visible on the file (2026-12-11, parent).
+        """
         published = len(json.loads(self.before.decode('utf-8')).get('rows') or [])
         self.assertGreater(published, 50, 'the real file is not big enough for this test to mean anything')
         run = subprocess.run(['python3', os.path.join(self.tmp, 'scripts', 'live_job.py'), '--offline'],
                              capture_output=True, text=True, timeout=180, cwd=self.tmp)
         after = open(os.path.join(self.tmp, 'match_live.json'), 'rb').read()
-        self.assertEqual(after, self.before,
+        # 2026-12-11 (parent): a refused build records the refusal on the file it protected, so the file cannot come
+        # back byte-identical - that byte equality is what made a frozen feed look untouched. What the guard promises
+        # is unchanged and is asserted here in full, in the same test as the record: every published value comes back
+        # the same, and the one thing the write may add is the record saying the build was held back.
+        before_doc = json.loads(self.before.decode('utf-8'))
+        after_doc = json.loads(after.decode('utf-8'))
+        attempt = after_doc.pop('write_attempt', None)
+        self.assertEqual(after_doc, before_doc,
                          'the offline rebuild rewrote the published live file: %d rows became %s'
-                         % (published, (json.loads(after.decode('utf-8')).get('rows') or '') and
-                            len(json.loads(after.decode('utf-8'))['rows'])))
+                         % (published, (after_doc.get('rows') or '') and len(after_doc['rows'])))
+        self.assertIsNotNone(attempt, 'the refusal left no record on the published file')
+        self.assertTrue(attempt.get('refused'), 'the record does not say the build was refused')
+        self.assertGreater(attempt.get('refusals') or 0, 0)
         self.assertEqual(run.returncode, 1, 'the refusal did not fail the run: %s' % run.stdout[-800:])
         self.assertIn('refusing to publish', run.stderr)
 

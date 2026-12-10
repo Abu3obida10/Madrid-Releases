@@ -50,10 +50,16 @@ import check_layer_freshness as freshness  # noqa: E402  a write reports how old
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+from write_attempt import nonnull, record_refusal, write_attempt  # the one attempt record every guard writes
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = 'match_details'
 INDEX = 'match_details/index.json'   # inside the served match_details/ path: fetched by path, no worker change
+
+
+def _index_path():
+    """The index on disk, as the writer below names it: the refusal record goes on that same file."""
+    return os.path.join(ROOT, INDEX)
 
 
 def competition_label(raw):
@@ -7041,11 +7047,17 @@ def main():
     if _meta_stops:
         print('REFUSED write: %d row(s) stopped on a build stamp, which is not a field: %s'
               % (len(_meta_stops), '; '.join('%s %s' % (mk, ','.join(fs)) for mk, fs in _meta_stops[:5])))
+        # 2026-12-11 (parent): the refusal is written on the index it protects. This guard refuses before the index
+        # is assembled, so there is no would-be count to record and the block says so.
+        record_refusal(_index_path(), {}, 'not computed', 'not computed',
+                       why='%d row(s) stopped on a build stamp' % len(_meta_stops))
         return 3
 
     if probed_unread_built:
         print('REFUSED write: %d cell(s) on probed rows say not_probed (built this cycle): %s'
               % (probed_unread_built, '; '.join(probed_unread_examples)))
+        record_refusal(_index_path(), {}, 'not computed', 'not computed',
+                       why='%d cell(s) on probed rows say not_probed' % probed_unread_built)
         return 3
 
     # The split the gate needs to keep `venue_missing` worth reading: four answers per field, and a
@@ -7108,6 +7120,9 @@ def main():
         if _lost and '--i-know-coverage-drops' not in sys.argv:
             print('REFUSED write: coverage lost without a written reason %s: nothing written'
                   % json.dumps(_lost, ensure_ascii=False))
+            record_refusal(_index_path(), index, nonnull(_prev_idx), nonnull(index),
+                           why='coverage lost without a written reason %s'
+                               % json.dumps(_lost, ensure_ascii=False)[:200])
             return 3
 
     # one funnel for every document that reaches disk: a value and a reason it is missing never both stand,
@@ -7376,6 +7391,7 @@ def main():
         # clock that carries the stall is the one the file held before this write, so the first run after a stall
         # reports it, with no cron involved.
         _prev_read = str((_prev_idx or {}).get('source_read_at') or '')
+        write_attempt(index, nonnull(index), False)
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:
             json.dump(index, f, ensure_ascii=False, indent=1)
         print('wrote %d match files + %s' % (len(docs), INDEX))

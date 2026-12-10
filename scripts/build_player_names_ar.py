@@ -40,6 +40,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+from write_attempt import nonnull, record_refusal, write_attempt  # the one attempt record every guard writes
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'player_names_ar.json')
@@ -324,6 +325,8 @@ def write_guarded(doc, names, path, fresh=0, carried=0, unresolved=0, feed_updat
             print('  would have written: %d names (%d fresh, %d carried), %d unresolved'
                   % (len(names), fresh, carried, unresolved))
             print('  kept: the published file as it is')
+            # nothing can be recorded on a file that could not be parsed, and inventing a count would be worse than
+            # the silence this replaces
             return 1
         main_doc, main_why = reference_from_main(path)
         base = 'origin/main'
@@ -341,7 +344,11 @@ def write_guarded(doc, names, path, fresh=0, carried=0, unresolved=0, feed_updat
             kept = published.get('names') if isinstance(published, dict) else None
             print('  kept: the published file as it is, %d name(s)'
                   % (len(kept) if isinstance(kept, dict) else 0))
+            # 2026-12-11 (parent): the refusal goes on player_names_ar.json, so a table frozen by this guard reads
+            # as frozen instead of as one nobody has rebuilt.
+            record_refusal(path, doc, nonnull(published), nonnull(doc), why=why)
             return 1
+    write_attempt(doc, nonnull(doc), False)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)

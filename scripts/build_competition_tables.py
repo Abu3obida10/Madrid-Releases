@@ -2246,79 +2246,10 @@ def fold_level_keys(doc):
     return sum(len(v) for v in folded.values())
 
 
-def nonnull(o, top=True):
-    # write_attempt is the record of this guard's own last attempt. It is left out of the count on both sides, so a
-    # refusal can never make the next build look thinner than the file it is replacing (found 2026-12-08: the record
-    # added 3 leaves to the stored file, every later build was 3 short and was refused again, forever).
-    if isinstance(o, dict):
-        return sum(nonnull(v, False) for k, v in o.items() if not (top and k == 'write_attempt'))
-    if isinstance(o, list):
-        return sum(nonnull(v, False) for v in o)
-    return 0 if o is None else 1
-
-
-def write_attempt(doc, non_null, refused, before=None, refusals=None, drops=None):
-    """Every doc carries one record of the last attempt to write it, refused or not.
-
-    The block has the same keys whether the write was refused or made, so recording a refusal never changes
-    the count the guard compares. Without that, the first refusal would add leaves to the file on disk, and
-    the next build - identical but without the block - would look thinner than the file it was replacing and
-    be refused forever. A file locked by the record of its own refusal is worse than a silent one.
-    """
-    block = {'at': stamp(), 'non_null': non_null, 'refused': bool(refused)}
-    # before and refusals are written only when a write was refused. The block said what the refused build would
-    # have written but not what it would have replaced, so a reader had to recompute the drop to know whether the
-    # guard stopped over ten leaves or ten thousand (2026-12-09: 13071 -> 13061, ten leaves, three hours of file).
-    # refusals counts the attempts refused since the last write that landed, so a guard that keeps stopping says so
-    # on the file instead of looking like one bad cycle.
-    if before is not None:
-        block['before'] = before
-    if refusals is not None:
-        block['refusals'] = refusals
-    # Pipeline parent 2026-12-11: a refusal used to say only the two totals, so a reader could not tell a build that
-    # lost data from a build whose shrink was declared and blocked by the count alone. Both numbers are on the file
-    # now: `declared` is what the manifest named, `undeclared` is what disappeared with nothing naming it.
-    if drops is not None:
-        block['declared'] = drops.get('declared')
-        block['undeclared'] = len(drops.get('undeclared') or [])
-    doc['write_attempt'] = block
-    return doc
-
-
-def record_refusal(path, doc, before, after, drops=None):
-    """The refusal belongs on the file, not only in a log nobody reads.
-
-    The published values are left exactly as they were - nothing is thinned - and the block says the build
-    that ran would have thinned them, with both counts and the time it happened.
-    """
-    try:
-        on_disk = json.load(open(path, encoding='utf-8'))
-    except (OSError, ValueError):
-        return
-    if not isinstance(on_disk, dict):
-        return
-    try:
-        refusals = int((on_disk.get('write_attempt') or {}).get('refusals') or 0) + 1
-    except (TypeError, ValueError):
-        refusals = 1
-    write_attempt(on_disk, after, True, before=before, refusals=refusals, drops=drops)
-    tmp = path + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(on_disk, f, ensure_ascii=False, indent=1, sort_keys=False)
-    os.replace(tmp, path)
-    # Keep the document that was refused. Without it the rows this build would have dropped cannot be named
-    # afterwards, and the next reader repeats the whole investigation from the sizes (2026-12-09, parent).
-    try:
-        os.makedirs('data', exist_ok=True)
-        kept = (path[:-5] if path.endswith('.json') else path) + '.refused.json'
-        with open(kept + '.tmp', 'w', encoding='utf-8') as f:
-            json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=False)
-        os.replace(kept + '.tmp', kept)
-        print('  the refused document is kept at %s' % kept)
-    except OSError as e:                                        # noqa: BLE001 - a kept copy is not the guard
-        print('  could not keep the refused document: %s' % e)
-    print('REFUSING to write %s: this build would thin the file' % path)
-    print('  refusal recorded on the file: %d -> %d' % (before, after))
+# The attempt record lives in one module (scripts/write_attempt.py) because sixteen guards write it now, and a shape
+# that exists in sixteen places is a shape that will disagree with itself. `nonnull` is imported with it: the count
+# the guard compares and the count it records must be the same count.
+from write_attempt import nonnull, record_refusal, write_attempt  # noqa: E402
 
 
 def name_undeclared(drops):
@@ -2943,7 +2874,7 @@ def write(path, doc, guard=True):
                 for line in lost[:20]:
                     print('  %s' % line)
                 name_undeclared(_drops)
-                record_refusal(path, doc, before, after, drops=_drops)
+                record_refusal(path, doc, before, after, drops=_drops, keep_refused=True)
                 return False
         else:
             churn_leaves_allowed, churn_lists = churn_leaves(doc, on_disk)
@@ -2952,7 +2883,7 @@ def write(path, doc, guard=True):
                 print('  a list lost more than the rows that left it carried: %d -> %d, %d accounted by churn'
                       % (before, after, churn_leaves_allowed))
                 name_undeclared(_drops)
-                record_refusal(path, doc, before, after, drops=_drops)
+                record_refusal(path, doc, before, after, drops=_drops, keep_refused=True)
                 return False
             if churn_lists:
                 named = record_list_churn(doc, on_disk)

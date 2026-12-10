@@ -2713,6 +2713,43 @@ def form_absent_reason(home_id, away_id, team_blocks):
     return 'team_page_without_form'
 
 
+def side_team_block(rec, side, team_blocks):
+    """The team block for one side, and which of the row's two identities it was found under.
+
+    The centre records two ids for a club: the FotMob id it proved, and the team id the fixture itself carries.
+    The form loop read the first and nothing else, so a side whose FotMob id the centre does not record was
+    published with no form even when its team block sat in the tree under the other id - 2026-12-10, AZ x Sturm
+    Graz: `away_fotmob_id` null, `away_team_id` 10014, `team_blocks/10014.json` present with five rows, and the
+    published row blank on that side. The second id is used when the first says nothing, and the row records which
+    one it used instead of choosing in silence.
+    """
+    for field in ('%s_fotmob_id' % side, '%s_team_id' % side):
+        tid = rec.get(field)
+        if not tid:
+            continue
+        tb = team_blocks.get(str(tid))
+        if isinstance(tb, dict) and tb:
+            return tb, field, str(tid)
+    return None, None, None
+
+
+def set_form_side(doc, rec, side, team_blocks):
+    """Publish one side's last five from its team block, and say which identity the block was found under."""
+    tb, field, tid = side_team_block(rec, side, team_blocks)
+    if not (tb and tb.get('form')):
+        return False
+    team_ar = rec.get('home_ar') if side == 'home' else rec.get('away_ar')
+    fb = form_block(tb['form'], tb.get('source_url'), tb.get('read_at_utc'), team_ar, tb.get('name_latin'))
+    if not fb:
+        return False
+    doc.setdefault('form', {})[side] = fb
+    if field != '%s_fotmob_id' % side:
+        doc.setdefault('form_identity', {})[side] = {
+            'used': field, 'team_id': tid,
+            'why': 'the centre records no fotmob id for this side, so the team id the fixture carries was used'}
+    return True
+
+
 def record_form_absence(doc, home_id, away_id, team_blocks):
     """Write the per-side form reasons into the document's own `absent` map, and say how many were written."""
     written = 0
@@ -4472,14 +4509,8 @@ def main():
                              'read_at_utc': (tb or {}).get('read_at_utc')}]})
 
         # ---- form, h2h, stats, goals
-        for side, tid in (('home', rec.get('home_fotmob_id')), ('away', rec.get('away_fotmob_id'))):
-            tb = team_blocks.get(str(tid)) if tid else None
-            if tb and tb.get('form'):
-                team_ar = rec.get('home_ar') if side == 'home' else rec.get('away_ar')
-                fb = form_block(tb['form'], tb.get('source_url'), tb.get('read_at_utc'), team_ar,
-                                tb.get('name_latin'))
-                if fb:
-                    doc.setdefault('form', {})[side] = fb
+        for side in ('home', 'away'):
+            set_form_side(doc, rec, side, team_blocks)
         # the published h2h file first (it is re-read on its own schedule); otherwise the meetings the
         # fixture's own FotMob read already carried, so a fixture outside that file is not a blank tab
         hb = h2h_block(pick(h2h, rec)) or page_h2h_block(lu)
@@ -4615,7 +4646,9 @@ def main():
         # ---- absence, with the reason the source that owns the field can give
         # One `probed` flag for the whole fixture let a row say a page had been read
         # when the page that states the field had never been fetched. Each field now answers for its own source.
-        _hid, _aid = str(rec.get('home_fotmob_id') or ''), str(rec.get('away_fotmob_id') or '')
+        # the id the form side was actually looked up under: the FotMob id the centre proves, else the team id
+        _hid = str(rec.get('home_fotmob_id') or rec.get('home_team_id') or '')
+        _aid = str(rec.get('away_fotmob_id') or rec.get('away_team_id') or '')
         _team_page = bool(team_blocks.get(_hid) or team_blocks.get(_aid))
         field_reads = {
             'venue': bool(lu or vr or fg or pr or attempt),

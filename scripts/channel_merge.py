@@ -35,7 +35,11 @@ LIVE_CENTER = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/matc
 # ysscores does not. app_feed has no priority at all: owner 2026-12-07 put it on hold - it is read for the
 # health line only until it is proven that the feed is ours, so it never decides a row.
 PRIORITY = {'ysscores': 2, 'telegram': 1, 'telegram-ocr': 1}
-SOURCES = ['ysscores', 'elgoal', 'filgoal', 'live-feed', 'goal.com', 'telegram', 'telegram-ocr',
+# 2026-12-10: `filgoal` was a name on this list with no reader, so the lane printed `not_built` on every run
+# while the page store already carried a channel for 163 fixtures. The name says which part of the source the
+# row came from, because filgoal's own match page and its weekly table are two different reads with two
+# different reach - the same naming the platform aliases use.
+SOURCES = ['ysscores', 'elgoal', 'filgoal:aux.channel', 'live-feed', 'goal.com', 'telegram', 'telegram-ocr',
            'app_feed']
 
 
@@ -527,6 +531,58 @@ def read_telegram_ocr(rows):
                  'matches': len(out), 'records': sum(len(v) for v in out.values()),
                  'readable': (doc.get('counts') or {}).get('readable'),
                  'unreadable': (doc.get('counts') or {}).get('unreadable')}
+
+
+FILGOAL_PAGES = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
+
+
+def read_filgoal(rows):
+    """The channel the fixture's own match page printed, attributed to the lane that read it.
+
+    Owner 2026-12-10 (parent 14:03): the filgoal lane sat on the `not_built` path, so the 163 fixtures whose
+    page printed a channel contributed nothing while the health line said `reader not built yet`. The pages
+    are read every half hour by fetch_filgoal_pages.py; this reads what that stored and fetches nothing.
+
+    The window is the centre's, not a date computed here: a page for a fixture the centre carries is a row,
+    and a page for a fixture it does not carry is counted `out_of_scope` with its own kickoff instead of being
+    dropped - the same inversion channel_listing_layer.py makes, so the number shows zero rather than
+    disappearing. On the store as published at 2026-12-10T11:40Z: 476 pages read, 163 with a channel, and 10
+    of those inside the window (the rest are fixtures the centre has already dropped or has not reached).
+    """
+    try:
+        with open(FILGOAL_PAGES, encoding='utf-8') as f:
+            doc = json.load(f)
+    except Exception as e:  # noqa: BLE001
+        return {}, {'ok': False, 'error': 'no page store (%s)' % type(e).__name__}
+    pages = doc.get('matches') or {}
+    in_window = {r.get('match_key') for r in rows}
+    out, outside = {}, []
+    pages_read = with_channel = 0
+    for mk, e in pages.items():
+        if not isinstance(e, dict) or e.get('error'):
+            continue
+        pages_read += 1
+        aux = e.get('aux') or {}
+        ch = (aux.get('channel') or '').strip()
+        if not ch:
+            continue
+        with_channel += 1
+        if mk not in in_window:
+            outside.append({'match_key': mk, 'channel': ch,
+                            'kickoff_cairo': (e.get('matched_on') or {}).get('kickoff_cairo') or '',
+                            'read_at_utc': e.get('read_at_utc') or ''})
+            continue
+        out.setdefault(mk, []).append({'platform': None, 'channel': ch,
+                                       'commentator': (aux.get('commentator') or '').strip() or None,
+                                       'lane': 'filgoal:aux.channel'})
+    outside.sort(key=lambda x: x.get('kickoff_cairo') or '')
+    health = {'ok': True, 'lane': 'filgoal:aux.channel', 'store_read_at': doc.get('generated_at'),
+              'pages_read': pages_read, 'pages_with_channel': with_channel,
+              'rows_contributed': sum(len(v) for v in out.values()), 'matches_contributed': len(out),
+              'out_of_scope': len(outside),
+              'out_of_scope_newest': (outside[-1]['kickoff_cairo'] if outside else None),
+              'out_of_scope_sample': outside[-5:]}
+    return out, health
 
 
 def read_not_implemented(name):
@@ -1047,6 +1103,8 @@ def main():
             sources[name], health[name] = read_telegram(rows)
         elif name == 'telegram-ocr':
             sources[name], health[name] = read_telegram_ocr(rows)
+        elif name == 'filgoal:aux.channel':
+            sources[name], health[name] = read_filgoal(rows)
         elif name == 'app_feed':
             # held by the owner (2026-12-07): the feed is measured and reported, never merged. Its rows
             # are dropped on purpose, so it cannot settle or change anything the other sources say.
@@ -1082,6 +1140,7 @@ def main():
             prev_fields[row_key(m['match_key'], b)] = carried_fields(b)
 
     changes, merged_rows, disputed = [], 0, []
+    fg_served = 0  # rows this lane put into the file that is actually served, counted after the merge
     for r in rows:
         per_source = {s: (sources.get(s) or {}).get(r['match_key'], []) for s in SOURCES}
         merged = merge_match(per_source, ids)
@@ -1096,6 +1155,11 @@ def main():
                                 'from': {'channel': old[0], 'commentator_ar': old[1]},
                                 'to': {'channel': b['channel'], 'commentator_ar': b['commentator_ar']},
                                 'attribution': b.pop('_attr', {}), 'at': now()})
+            # Owner 2026-12-10 (parent): a source that reads and produces but does not reach the served file
+            # is zero, not ok. Counted here, on the merged row that is about to be written, not on the record
+            # this lane handed in.
+            if 'filgoal:aux.channel' in ((b.get('_attr') or {}).get('sources') or []):
+                fg_served += 1
             b.pop('_attr', None)
             if b['state'] == 'disputed':
                 disputed.append((r['match_key'], b))
@@ -1114,6 +1178,14 @@ def main():
                  tg.get('picture_only'), tg.get('truncated_channels'), tg.get('truncated_posts', 0),
                  tg.get('posts_mentioning_channel'),
                  tg.get('rows_contributed', 0), tg.get('matches_contributed', 0)))
+    fg = health.get('filgoal:aux.channel') or {}
+    if fg.get('ok'):
+        fg['contributed_to_served_file'] = fg_served
+        print('filgoal: pages read %d, %d carry a channel | rows contributed %d on %d matches | reached the '
+              'served file %d | outside the window %d row(s)%s'
+              % (fg['pages_read'], fg['pages_with_channel'], fg['rows_contributed'],
+                 fg['matches_contributed'], fg_served, fg['out_of_scope'],
+                 (' (newest kickoff %s)' % fg['out_of_scope_newest']) if fg.get('out_of_scope_newest') else ''))
     if only:
         for r in rows:
             if r['match_key'] == only:

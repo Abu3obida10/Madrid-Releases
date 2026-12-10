@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-10T06:31:25Z",
+ "updated_at": "2026-12-10T06:34:53Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -151,7 +151,7 @@
    "home_ar_qualified_from": "الأهلي",
    "home_ar_qualified_reason": "generated from the country the club page states (مصر)",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 916285,
+   "kickoff_passed_s": 916493,
    "referee_ar_absent": "page_has_no_referee",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -202,7 +202,7 @@
    "channel_disputed": null,
    "channel_ar": "بي إن سبورت 3",
    "commentator_ar": "محمد نضال",
-   "referee_ar": "عمر العلي",
+   "referee_ar": null,
    "stadium_ar": "ملعب سانكيو فرونتير كاشيوا",
    "scorers": {
     "home": [
@@ -354,7 +354,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050016/Kashiwa-Reysol-vs-Cong-An-Ha-Noi-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 765085,
+   "kickoff_passed_s": 765293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -379,11 +379,6 @@
     "source_url": "https://www.fotmob.com/match/6050016",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "source_publishes_no_commentator",
    "commentator_page_evidence": {
@@ -400,7 +395,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "عمر العلي",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|10:00|ys:109373|ys:198616",
@@ -435,7 +442,7 @@
    "channel_disputed": null,
    "channel_ar": "بي إن سبورت 4",
    "commentator_ar": "أحمد سوكو",
-   "referee_ar": "زيد ثامر",
+   "referee_ar": null,
    "stadium_ar": "استاد بوهانج ستيل يارد",
    "scorers": {
     "home": [
@@ -582,7 +589,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050017/Pohang-Steelers-vs-Shanghai-Port",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 765085,
+   "kickoff_passed_s": 765293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -607,11 +614,6 @@
     "source_url": "https://www.fotmob.com/match/6050017",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_read_no_name",
    "commentator_page_evidence": {
@@ -627,7 +629,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "زيد ثامر",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|10:00|ys:4688|ys:6454",
@@ -662,7 +676,7 @@
    "channel_disputed": null,
    "channel_ar": "بي إن سبورت 2",
    "commentator_ar": "محمد المبروكي",
-   "referee_ar": "سلمان الفلاحي",
+   "referee_ar": null,
    "stadium_ar": "استاد نوفير",
    "scorers": {
     "home": [
@@ -786,7 +800,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050018/Vissel-Kobe-vs-Newcastle-United-Jets",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 765085,
+   "kickoff_passed_s": 765293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -811,11 +825,6 @@
     "source_url": "https://www.fotmob.com/match/6050018",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_read_no_name",
    "commentator_page_evidence": {
@@ -831,7 +840,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "سلمان الفلاحي",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|12:15|ys:4177|ys:421346",
@@ -866,7 +887,7 @@
    "channel_disputed": null,
    "channel_ar": "بي إن سبورت 6",
    "commentator_ar": "أحمد البلوشي",
-   "referee_ar": "محمد نظمي نصر الدين",
+   "referee_ar": null,
    "stadium_ar": "ملعب العمال",
    "scorers": {
     "home": [],
@@ -991,7 +1012,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050019/Beijing-Guoan-vs-Ratchaburi-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 756985,
+   "kickoff_passed_s": 757193,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -1016,11 +1037,6 @@
     "source_url": "https://www.fotmob.com/match/6050019",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_read_no_name",
    "commentator_page_evidence": {
@@ -1036,7 +1052,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "محمد نظمي نصر الدين",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|12:15|ys:165243|ys:8542",
@@ -1071,7 +1099,7 @@
    "channel_disputed": null,
    "channel_ar": "بي إن سبورت 7",
    "commentator_ar": "محمد بركات",
-   "referee_ar": "سادولو غولمورويدي",
+   "referee_ar": null,
    "stadium_ar": "تشانج أرينا",
    "scorers": {
     "home": [
@@ -1196,7 +1224,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050020/Buriram-United-vs-Kyoto-Sanga",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 756985,
+   "kickoff_passed_s": 757193,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -1221,11 +1249,6 @@
     "source_url": "https://www.fotmob.com/match/6050020",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_read_no_name",
    "commentator_page_evidence": {
@@ -1241,7 +1264,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "سادولو غولمورويدي",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|12:15|ys:165228|ys:133900",
@@ -1276,7 +1311,7 @@
    "channel_disputed": null,
    "channel_ar": "بي إن سبورت 5",
    "commentator_ar": "عامر الخوذيري",
-   "referee_ar": "عادل النقبي",
+   "referee_ar": null,
    "stadium_ar": "ملعب السلطان إبراهيم",
    "scorers": {
     "home": [
@@ -1370,7 +1405,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/376740/مباراة-جوهور-دار-التعظيم-دايجون-هانا-سيتزن-في-دوري-أبطال-آسيا-للنخبة",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 756985,
+   "kickoff_passed_s": 757193,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -1395,11 +1430,6 @@
     "source_url": "https://www.fotmob.com/match/6050021",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_read_no_name",
    "commentator_page_evidence": {
@@ -1414,7 +1444,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "عادل النقبي",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|12:30|ys:5972|ys:1068865",
@@ -1449,7 +1491,7 @@
    "channel_disputed": null,
    "channel_ar": "الكأس 1",
    "commentator_ar": "قاسم الشمري",
-   "referee_ar": "فرناندو مورون",
+   "referee_ar": null,
    "stadium_ar": "ملاعب أكاديمية أسباير",
    "scorers": {
     "home": [],
@@ -1592,7 +1634,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831643/Australia-U17-vs-Senegal-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 756085,
+   "kickoff_passed_s": 756293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -1617,11 +1659,6 @@
     "source_url": "https://www.fotmob.com/match/6831643",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_printed_the_name",
    "commentator_page_evidence": {
@@ -1638,7 +1675,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "فرناندو مورون",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|12:30|ys:685307|ys:2464951",
@@ -1673,7 +1722,7 @@
    "channel_disputed": null,
    "channel_ar": "الكأس 7",
    "commentator_ar": "جابر المري",
-   "referee_ar": "ويلي ديلجود",
+   "referee_ar": null,
    "stadium_ar": "ملاعب أكاديمية أسباير",
    "scorers": {
     "home": [
@@ -1836,7 +1885,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831642/Mali-U17-vs-Dominican-Republic-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 756085,
+   "kickoff_passed_s": 756293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -1861,11 +1910,6 @@
     "source_url": "https://www.fotmob.com/match/6831642",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_read_no_name",
    "commentator_page_evidence": {
@@ -1881,7 +1925,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "ويلي ديلجود",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|13:00|ys:5974|ys:78792",
@@ -1916,7 +1972,7 @@
    "channel_disputed": null,
    "channel_ar": "الكأس 3",
    "commentator_ar": "مصطفى ناظم",
-   "referee_ar": "إلجيز تانتاشيف",
+   "referee_ar": null,
    "stadium_ar": "ملاعب أكاديمية أسباير",
    "scorers": {
     "home": [],
@@ -2059,7 +2115,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831644/South-Korea-U17-vs-Japan-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 754285,
+   "kickoff_passed_s": 754493,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -2084,11 +2140,6 @@
     "source_url": "https://www.fotmob.com/match/6831644",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_read_no_name",
    "commentator_page_evidence": {
@@ -2104,7 +2155,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "إلجيز تانتاشيف",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|13:30|ys:6593|ys:5966",
@@ -2139,7 +2202,7 @@
    "channel_disputed": null,
    "channel_ar": "الكأس 8",
    "commentator_ar": "يزن اللبابنة",
-   "referee_ar": "ماثياس دي أرمس",
+   "referee_ar": null,
    "stadium_ar": "ملاعب أكاديمية أسباير",
    "scorers": {
     "home": [
@@ -2306,7 +2369,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831645/Serbia-U17-vs-China-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 752485,
+   "kickoff_passed_s": 752693,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -2331,11 +2394,6 @@
     "source_url": "https://www.fotmob.com/match/6831645",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_read_no_name",
    "commentator_page_evidence": {
@@ -2351,7 +2409,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "ماثياس دي أرمس",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|14:30|ys:201142|ys:265236",
@@ -2386,7 +2456,7 @@
    "channel_disputed": null,
    "channel_ar": "الكأس 9",
    "commentator_ar": "سعود الحريري",
-   "referee_ar": "خوسيه ديفيد أوغالدي",
+   "referee_ar": null,
    "stadium_ar": "ملاعب أكاديمية أسباير",
    "scorers": {
     "home": [
@@ -2528,7 +2598,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831646/Greece-U17-vs-Ecuador-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 748885,
+   "kickoff_passed_s": 749093,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -2553,11 +2623,6 @@
     "source_url": "https://www.fotmob.com/match/6831646",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_read_no_name",
    "commentator_page_evidence": {
@@ -2573,7 +2638,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "خوسيه ديفيد أوغالدي",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|15:00|ys:687954|ys:205189",
@@ -2608,7 +2685,7 @@
    "channel_disputed": null,
    "channel_ar": "أون سبورت ماكس",
    "commentator_ar": "محمد الغياتي",
-   "referee_ar": "مصطفى الشهدي",
+   "referee_ar": null,
    "stadium_ar": "استاد السويس الجديد",
    "scorers": {
     "home": [
@@ -2763,7 +2840,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/42967119/Bank-El-Ahly-vs-Smouha-SC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 747085,
+   "kickoff_passed_s": 747293,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#42967119",
@@ -2778,11 +2855,6 @@
     "page_listed": "كأس الرابطة المصرية",
     "page_source_url": "https://www.ysscores.com/ar/match/42967119/x",
     "page_read_at_utc": "2026-12-06T01:11:48Z"
-   },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
    },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_printed_the_name",
@@ -2800,7 +2872,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "مصطفى الشهدي",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|15:00|ys:1763776|ys:78797",
@@ -2835,7 +2919,7 @@
    "channel_disputed": null,
    "channel_ar": "الكأس 1",
    "commentator_ar": "أحمد الطيب",
-   "referee_ar": "جيانشين دو",
+   "referee_ar": null,
    "stadium_ar": "ملاعب أكاديمية أسباير",
    "scorers": {
     "home": [
@@ -2983,7 +3067,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831647/Egypt-U17-vs-Colombia-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 747085,
+   "kickoff_passed_s": 747293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -3008,11 +3092,6 @@
     "source_url": "https://www.fotmob.com/match/6831647",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_printed_the_name",
    "commentator_page_evidence": {
@@ -3029,7 +3108,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "جيانشين دو",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|15:30|ys:74659|ys:1763780",
@@ -3064,7 +3155,7 @@
    "channel_disputed": null,
    "channel_ar": "الكأس 7",
    "commentator_ar": "سمير اليعقوبي",
-   "referee_ar": "كالفين بيرغ",
+   "referee_ar": null,
    "stadium_ar": "ملاعب أكاديمية أسباير",
    "scorers": {
     "home": [
@@ -3193,7 +3284,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831648/France-U17-vs-Uganda-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 745285,
+   "kickoff_passed_s": 745493,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -3221,11 +3312,6 @@
     "source_url": "https://www.fotmob.com/match/6831648",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_read_no_name",
    "commentator_page_evidence": {
@@ -3241,7 +3327,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "كالفين بيرغ",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|15:30|ys:482939|ys:180621",
@@ -3276,7 +3374,7 @@
    "channel_disputed": null,
    "channel_ar": "الكأس 3",
    "commentator_ar": "خالد الحدي",
-   "referee_ar": "داميان سيلويسترزاك",
+   "referee_ar": null,
    "stadium_ar": "ملاعب أكاديمية أسباير",
    "scorers": {
     "home": [
@@ -3414,7 +3512,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6831649/Venezuela-U17-vs-Algeria-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 745285,
+   "kickoff_passed_s": 745493,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -3439,11 +3537,6 @@
     "source_url": "https://www.fotmob.com/match/6831649",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_printed_the_name",
    "commentator_page_evidence": {
@@ -3460,7 +3553,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "داميان سيلويسترزاك",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|17:00|ys:8150|ys:8722",
@@ -3666,7 +3771,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545822/Holstein-Kiel-vs-1.FC-Köln",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 739885,
+   "kickoff_passed_s": 740093,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -3909,7 +4014,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545817/VfB-Stuttgart-vs-SG-Dynamo-Dresden",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 739885,
+   "kickoff_passed_s": 740093,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -4108,7 +4213,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757984/Antequera-CF-vs-Levante-UD",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 736285,
+   "kickoff_passed_s": 736493,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -4184,7 +4289,7 @@
    "channel_disputed": null,
    "channel_ar": "أون سبورت",
    "commentator_ar": "طارق الأدور",
-   "referee_ar": "سيد شعبان",
+   "referee_ar": null,
    "stadium_ar": "استاد الدفاع الجوي",
    "scorers": {
     "home": [
@@ -4341,7 +4446,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/73503342/Pyramids-FC-vs-Modern-Sport-Club",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 736285,
+   "kickoff_passed_s": 736493,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#73503342",
@@ -4356,11 +4461,6 @@
     "page_listed": "كأس الرابطة المصرية",
     "page_source_url": "https://www.ysscores.com/ar/match/73503342/x",
     "page_read_at_utc": "2026-12-06T01:11:48Z"
-   },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
    },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_printed_the_name",
@@ -4378,7 +4478,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "سيد شعبان",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|18:00|ys:96927|ys:8696",
@@ -4556,7 +4668,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758002/Reus-FC-Reddis-vs-Racing-Santander",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 736285,
+   "kickoff_passed_s": 736493,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -4771,7 +4883,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 734485,
+   "kickoff_passed_s": 734693,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -4960,7 +5072,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 732685,
+   "kickoff_passed_s": 732893,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -5027,7 +5139,7 @@
    "channel_disputed": null,
    "channel_ar": "الجزائرية السادسة",
    "commentator_ar": "عبدالعزيز بن سالم",
-   "referee_ar": "محمد علي موسى",
+   "referee_ar": null,
    "stadium_ar": "استاد نيلسون مانديلا",
    "scorers": {
     "home": [
@@ -5183,7 +5295,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/89948890/CR-Belouizdad-vs-AS-Douanes-(Nouakchott)",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 732685,
+   "kickoff_passed_s": 732893,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -5195,11 +5307,6 @@
     "page_listed": "كأس الكونفيدرالية | الأدوار الإقصائية",
     "page_source_url": "https://www.ysscores.com/ar/match/89948890/x",
     "page_read_at_utc": "2026-12-06T01:11:48Z"
-   },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
    },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "page_read_no_name",
@@ -5216,7 +5323,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "محمد علي موسى",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|19:00|ys:8005|ys:494050",
@@ -5373,7 +5492,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 732685,
+   "kickoff_passed_s": 732893,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -5440,7 +5559,7 @@
    "channel_disputed": null,
    "channel_ar": "أبو ظبي الرياضية 1",
    "commentator_ar": "عيسى الحربين",
-   "referee_ar": "ساشا ستيجمان",
+   "referee_ar": null,
    "stadium_ar": "أليانز أرينا",
    "scorers": {
     "home": [
@@ -5605,7 +5724,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545819/FC-Bayern-Munich-vs-Hertha-BSC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 729985,
+   "kickoff_passed_s": 730193,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -5626,11 +5745,6 @@
     "source_url": "https://www.fotmob.com/match/6545819",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "commentator_page_state": "source_publishes_no_commentator",
    "commentator_page_evidence": {
@@ -5647,7 +5761,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "ساشا ستيجمان",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-01|19:45|ys:9788|ys:8262",
@@ -5832,7 +5958,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545820/Borussia-Mönchengladbach-vs-SV-Darmstadt-98",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 729985,
+   "kickoff_passed_s": 730193,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -6036,7 +6162,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795539/Coventry-City-vs-Ipswich-Town",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 729085,
+   "kickoff_passed_s": 729293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -6239,7 +6365,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6003675/Inter-Milan-vs-Genoa-CFC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 729085,
+   "kickoff_passed_s": 729293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -6442,7 +6568,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758006/Gimnástica-de-Torrelavega-vs-Deportivo-Alavés",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 729085,
+   "kickoff_passed_s": 729293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -6699,7 +6825,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757989/CE-Europa-vs-Rayo-Vallecano",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 729085,
+   "kickoff_passed_s": 729293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -6944,7 +7070,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757993/FC-Cartagena-vs-Elche-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 729085,
+   "kickoff_passed_s": 729293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -7148,7 +7274,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757997/CD-Numancia-vs-Athletic-Bilbao",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 729085,
+   "kickoff_passed_s": 729293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -7365,7 +7491,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757988/CD-Extremadura-1924-vs-Real-Betis-Balompié",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 729085,
+   "kickoff_passed_s": 729293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -7588,7 +7714,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054697/FC-Seoul-vs-Melbourne-Victory",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 678685,
+   "kickoff_passed_s": 678893,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -7789,7 +7915,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050022/Jeonbuk-Hyundai-Motors-vs-Gamba-Osaka",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 678685,
+   "kickoff_passed_s": 678893,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -7987,7 +8113,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6136074/The-Cong-Viettel-FC-vs-PERSIB-Bandung",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 678685,
+   "kickoff_passed_s": 678893,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -8203,7 +8329,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6050023/Port-FC-vs-Kashima-Antlers",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 670585,
+   "kickoff_passed_s": 670793,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -8413,7 +8539,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/99377212/Cleopatra-FC-vs-Ghazl-El-Mahalla",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 660685,
+   "kickoff_passed_s": 660893,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -8606,7 +8732,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/10964852/El-Gouna-FC-vs-El-Sharkia-Enppi-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 660685,
+   "kickoff_passed_s": 660893,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -8815,7 +8941,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545821/1.FC-Kaiserslautern-vs-SC-Freiburg",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 653485,
+   "kickoff_passed_s": 653693,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -9075,7 +9201,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545818/Bayer-04-Leverkusen-vs-RB-Leipzig",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 653485,
+   "kickoff_passed_s": 653693,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -9278,7 +9404,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 651685,
+   "kickoff_passed_s": 651893,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -9500,7 +9626,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868239/Real-Sociedad-vs-Real-Madrid",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 649885,
+   "kickoff_passed_s": 650093,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -9724,7 +9850,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/31162584/Suez-Petrojet-FC-vs-Abo-Qir-Fertilizers",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 649885,
+   "kickoff_passed_s": 650093,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -9936,7 +10062,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757999/Club-Portugalete-vs-Deportivo-A-Coruña",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 649885,
+   "kickoff_passed_s": 650093,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -10135,7 +10261,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758004/UE-Sant-Andreu-vs-SD-Eibar",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 649885,
+   "kickoff_passed_s": 650093,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -10208,7 +10334,7 @@
    "channel_disputed": null,
    "channel_ar": "أون سبورت",
    "commentator_ar": "هشام معمر",
-   "referee_ar": null,
+   "referee_ar": "صبحي العمراوي",
    "stadium_ar": "استاد السلام",
    "scorers": {
     "home": [
@@ -10332,8 +10458,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/74148955/Zed-FC-vs-Wadi-Degla-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 649885,
-   "referee_ar_absent": "page_has_no_referee",
+   "kickoff_passed_s": 650093,
    "stadium_ar_provenance": {
     "source": "match_details",
     "source_label": "match_details/2026_12_02_18_00_ys_585662_ys_205190.json",
@@ -10365,7 +10490,14 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_02_18_00_ys_585662_ys_205190.json",
+    "source_url": "https://www.filgoal.com/matches/376069",
+    "read_at_utc": "2026-12-08T06:59:15Z",
+    "name_source": "source"
+   }
   },
   {
    "match_key": "2026-12-02|19:00|ys:9865|ys:7878",
@@ -10515,7 +10647,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757982/UD-Almería-vs-Granada-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 646285,
+   "kickoff_passed_s": 646493,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -10718,7 +10850,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 646285,
+   "kickoff_passed_s": 646493,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -10960,7 +11092,7 @@
      "found": 4
     }
    },
-   "kickoff_passed_s": 646285,
+   "kickoff_passed_s": 646493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -11141,7 +11273,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 646285,
+   "kickoff_passed_s": 646493,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -11331,7 +11463,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 646285,
+   "kickoff_passed_s": 646493,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -11507,7 +11639,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 646285,
+   "kickoff_passed_s": 646493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -11723,7 +11855,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795538/Chelsea-FC-vs-Crystal-Palace",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 644485,
+   "kickoff_passed_s": 644693,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -11929,7 +12061,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795540/Hull-City-vs-Nottingham-Forest",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 644485,
+   "kickoff_passed_s": 644693,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -12149,7 +12281,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795541/Liverpool-FC-vs-Sunderland-AFC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 644485,
+   "kickoff_passed_s": 644693,
    "stadium_ar_previous": "استاد أنفيلد",
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
@@ -12366,7 +12498,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795542/Manchester-City-vs-Leeds-United",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 644485,
+   "kickoff_passed_s": 644693,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -12621,7 +12753,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545816/Eintracht-Frankfurt-vs-Borussia-Dortmund",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 643585,
+   "kickoff_passed_s": 643793,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -12840,7 +12972,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6545823/VfL-Bochum-vs-FC-Augsburg",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 643585,
+   "kickoff_passed_s": 643793,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -13026,7 +13158,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 642685,
+   "kickoff_passed_s": 642893,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -13093,7 +13225,7 @@
    "channel_disputed": null,
    "channel_ar": "إم بي سي أكشن",
    "commentator_ar": "محمد أبو كبده",
-   "referee_ar": "كلوديو أليغريتا",
+   "referee_ar": null,
    "stadium_ar": "ستاد جوزيبي سينيجاليا",
    "scorers": {
     "home": [],
@@ -13228,7 +13360,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6003678/Como-1907-vs-US-Cremonese",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 642685,
+   "kickoff_passed_s": 642893,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -13248,11 +13380,6 @@
     "source_label": "data/match_venue_ref.json",
     "source_url": "https://www.fotmob.com/match/6003678",
     "read_at_utc": "2026-12-06T21:36:56Z"
-   },
-   "referee_ar_provenance": {
-    "source": "match_channels",
-    "source_label": "match_channels.json",
-    "witness": "none"
    },
    "referee_ar_unwitnessed": true,
    "commentator_name_variant": {
@@ -13278,7 +13405,19 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "كلوديو أليغريتا",
+    "named_by": "match_channels",
+    "source_label": "match_channels.json",
+    "provenance": {
+     "source": "match_channels",
+     "source_label": "match_channels.json",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-02|20:00|ys:8228|ys:10205",
@@ -13451,7 +13590,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758005/Sestao-River-vs-Villarreal-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 642685,
+   "kickoff_passed_s": 642893,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -13651,7 +13790,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757985/Arosa-SC-vs-Celta-de-Vigo",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 642685,
+   "kickoff_passed_s": 642893,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -13870,7 +14009,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795536/Aston-Villa-vs-Everton-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 641785,
+   "kickoff_passed_s": 641993,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -14062,7 +14201,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795535/AFC-Bournemouth-vs-Brighton-Hove-Albion",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 641785,
+   "kickoff_passed_s": 641993,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -14274,7 +14413,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795537/Brentford-FC-vs-Arsenal-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 641785,
+   "kickoff_passed_s": 641993,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -14534,7 +14673,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795543/Newcastle-United-vs-Manchester-United",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 641785,
+   "kickoff_passed_s": 641993,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -14754,7 +14893,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868237/FC-Barcelona-vs-Atlético-de-Madrid",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 640885,
+   "kickoff_passed_s": 641093,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -14954,7 +15093,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054760/Adelaide-United-vs-BG-Pathum-United",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 592285,
+   "kickoff_passed_s": 592493,
    "round_ar_absent": "page_has_no_round",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -15154,7 +15293,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054761/Lion-City-Sailors-vs-Tai-Po",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 592285,
+   "kickoff_passed_s": 592493,
    "round_ar_absent": "page_has_no_round",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -15355,7 +15494,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054842/Machida-Zelvia-vs-Tampines-Rovers",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 592285,
+   "kickoff_passed_s": 592493,
    "round_ar_absent": "page_has_no_round",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -15541,7 +15680,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054843/Shanghai-Shenhua-vs-Svay-Rieng",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 592285,
+   "kickoff_passed_s": 592493,
    "round_ar_absent": "page_has_no_round",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -15739,7 +15878,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054854/Kitchee-vs-Kuching-City",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 584185,
+   "kickoff_passed_s": 584393,
    "round_ar_absent": "page_has_no_round",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -15932,7 +16071,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6054855/Phnom-Penh-Crown-vs-Gangwon-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 584185,
+   "kickoff_passed_s": 584393,
    "round_ar_absent": "page_has_no_round",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -16147,7 +16286,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6838454/Italy-U17-vs-Belgium-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 581485,
+   "kickoff_passed_s": 581693,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
@@ -16391,7 +16530,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6838455/Croatia-U17-vs-Argentina-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 577885,
+   "kickoff_passed_s": 578093,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
@@ -16609,7 +16748,7 @@
    "scorers_state": "parsed",
    "away_ar_qualified_from": "الاتفاق",
    "away_ar_qualified_reason": "generated from the country the club page states (السعودية)",
-   "kickoff_passed_s": 575485,
+   "kickoff_passed_s": 575693,
    "competition_ar_renamed_from": "الدوري السعودي",
    "competition_note": "was \"الدوري السعودي\" in the feed",
    "stadium_ar_previous": "صالة شغ",
@@ -16831,7 +16970,7 @@
      "note": "generated from the country the club page states (السعودية); more than one team id prints this name"
     }
    ],
-   "kickoff_passed_s": 575185,
+   "kickoff_passed_s": 575393,
    "competition_ar_renamed_from": "الدوري السعودي",
    "competition_note": "was \"الدوري السعودي\" in the feed",
    "stadium_ar_previous": "ملعب أل تااوون كلوب",
@@ -17059,7 +17198,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6838456/Brazil-U17-vs-Morocco-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 574285,
+   "kickoff_passed_s": 574493,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
@@ -17132,7 +17271,7 @@
    "channel_disputed": null,
    "channel_ar": "أون سبورت ماكس",
    "commentator_ar": "محمد الغياتي",
-   "referee_ar": null,
+   "referee_ar": "عبدالحكيم ناصر",
    "stadium_ar": "استاد برج العرب",
    "scorers": {
     "home": [],
@@ -17261,8 +17400,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/11123791/Petrol-Asyut-vs-El-Mokawloon-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 574285,
-   "referee_ar_absent": "page_has_no_referee",
+   "kickoff_passed_s": 574493,
    "stadium_ar_provenance": {
     "source": "match_details",
     "source_label": "match_details/2026_12_03_15_00_ys_139526_ys_101757.json",
@@ -17294,7 +17432,14 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_03_15_00_ys_139526_ys_101757.json",
+    "source_url": "https://www.ysscores.com/ar/match/11123791/x",
+    "read_at_utc": "2026-12-05T12:33:12Z",
+    "name_source": "source"
+   }
   },
   {
    "match_key": "2026-12-03|16:00|ys:6585|ys:120233",
@@ -17465,7 +17610,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6838457/Spain-U17-vs-Republic-of-Ireland-U17",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 570685,
+   "kickoff_passed_s": 570893,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
@@ -17689,7 +17834,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 565285,
+   "kickoff_passed_s": 565493,
    "competition_ar_renamed_from": "الدوري السعودي",
    "competition_note": "was \"الدوري السعودي\" in the feed",
    "stadium_ar_previous": "ملعب برينسي فايسال بين فاهد",
@@ -17945,7 +18090,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757986/CD-Atlético-Paso-vs-Sevilla-FC",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 563485,
+   "kickoff_passed_s": 563693,
    "round_ar_absent": "page_has_no_round",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -18135,7 +18280,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758001/Real-Ávila-CF-vs-Getafe-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 563485,
+   "kickoff_passed_s": 563693,
    "round_ar_absent": "page_has_no_round",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -18209,7 +18354,7 @@
    "channel_disputed": null,
    "channel_ar": "أون سبورت",
    "commentator_ar": "أيمن الكاشف",
-   "referee_ar": null,
+   "referee_ar": "أحمد حمدي",
    "stadium_ar": "استاد جهاز الرياضة العسكري",
    "scorers": {
     "home": [
@@ -18343,8 +18488,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/97680324/Talaea-El-Gaish-vs-Ittihad-Alexandria-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 563485,
-   "referee_ar_absent": "page_has_no_referee",
+   "kickoff_passed_s": 563693,
    "stadium_ar_provenance": {
     "source": "match_details",
     "source_label": "match_details/2026_12_03_18_00_ys_101747_ys_101766.json",
@@ -18376,7 +18520,14 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_03_18_00_ys_101747_ys_101766.json",
+    "source_url": "https://www.ysscores.com/ar/match/97680324/x",
+    "read_at_utc": "2026-12-05T12:33:12Z",
+    "name_source": "source"
+   }
   },
   {
    "match_key": "2026-12-03|20:00|ys:189807|ys:9864",
@@ -18546,7 +18697,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757987/CD-Coria-vs-Málaga-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 556285,
+   "kickoff_passed_s": 556493,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -18769,7 +18920,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6003680/Juventus-FC-vs-US-Sassuolo",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 556285,
+   "kickoff_passed_s": 556493,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -18970,7 +19121,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757995/Real-Jaén-CF-vs-Valencia-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 556285,
+   "kickoff_passed_s": 556493,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -19183,7 +19334,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6758008/Real-Zaragoza-vs-Burgos-CF",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 556285,
+   "kickoff_passed_s": 556493,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -19390,7 +19541,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6757983/SD-Amorebieta-vs-CA-Osasuna",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 556285,
+   "kickoff_passed_s": 556493,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -19618,7 +19769,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795544/Tottenham-Hotspur-vs-Fulham-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 556285,
+   "kickoff_passed_s": 556493,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -19837,7 +19988,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5970214/NEOM-SC-vs-Al-Kholood-Club",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 496285,
+   "kickoff_passed_s": 496493,
    "competition_ar_renamed_from": "الدوري السعودي",
    "competition_note": "was \"الدوري السعودي\" in the feed",
    "stadium_ar_previous": "ملعب كينغ خالد سبورت سيتي",
@@ -20084,7 +20235,7 @@
    ],
    "away_ar_qualified_from": "الاتحاد",
    "away_ar_qualified_reason": "generated from the country the club page states (السعودية)",
-   "kickoff_passed_s": 495385,
+   "kickoff_passed_s": 495593,
    "competition_ar_renamed_from": "الدوري السعودي",
    "competition_note": "was \"الدوري السعودي\" in the feed",
    "stadium_ar_previous": "ملعب برينسي محمد بين فاهد",
@@ -20309,7 +20460,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6840745/Mali-U17-vs-Venezuela-U17",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 495085,
+   "kickoff_passed_s": 495293,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
@@ -20524,7 +20675,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6840747/Serbia-U17-vs-France-U17",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 487885,
+   "kickoff_passed_s": 488093,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
@@ -20746,7 +20897,7 @@
    "away_ar_qualified_from": "الفيصلي",
    "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 486985,
+   "kickoff_passed_s": 487193,
    "competition_ar_renamed_from": "الدوري السعودي",
    "competition_note": "was \"الدوري السعودي\" in the feed",
    "stadium_ar_previous": "كينغ عبدالله سبورتس سيتي",
@@ -20943,7 +21094,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/20493179/Durban-City-Football-Club-vs-Azam-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 484285,
+   "kickoff_passed_s": 484493,
    "round_ar_absent": "page_has_no_round",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -21168,7 +21319,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6840748/Japan-U17-vs-Colombia-U17",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 484285,
+   "kickoff_passed_s": 484493,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
@@ -21383,7 +21534,7 @@
    "away_ar_qualified_from": "القادسية",
    "away_ar_qualified_reason": "the club page prints this qualified name (السعودية)",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 478885,
+   "kickoff_passed_s": 479093,
    "competition_ar_renamed_from": "الدوري السعودي",
    "competition_note": "was \"الدوري السعودي\" in the feed",
    "stadium_ar_previous": "بارك أل أووال",
@@ -21467,7 +21618,7 @@
    "channel_disputed": null,
    "channel_ar": "بي إن سبورت 2",
    "commentator_ar": "خليل البلوشي",
-   "referee_ar": null,
+   "referee_ar": "معتز إبراهيم",
    "stadium_ar": "ملعب الشهيد علي عمار",
    "scorers": {
     "home": [],
@@ -21602,7 +21753,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/20498196/MC-Algiers-vs-Zamalek-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 473485,
+   "kickoff_passed_s": 473693,
    "stadium_ar_previous": "ستادي علي لا بوينتي",
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
@@ -21624,7 +21775,6 @@
     "source_url": "https://www.fotmob.com/match/6530904",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_absent": "named_in_latin_only",
    "commentator_page_state": "page_printed_the_name",
    "commentator_page_evidence": {
     "source_url": "https://www.filgoal.com/matches/379238",
@@ -21640,7 +21790,14 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_04_19_00_ys_6353_ys_80591.json",
+    "source_url": "https://www.filgoal.com/matches/379238",
+    "read_at_utc": "2026-12-07T16:14:50Z",
+    "name_source": "source"
+   }
   },
   {
    "match_key": "2026-12-04|19:30|ys:9823|ys:8460",
@@ -21810,7 +21967,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881244/FC-Bayern-Munich-vs-SC-Paderborn-07",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 471685,
+   "kickoff_passed_s": 471893,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -22009,7 +22166,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 471685,
+   "kickoff_passed_s": 471893,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -22210,7 +22367,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5749771/Bologna-FC-1909-vs-AS-Roma",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 470785,
+   "kickoff_passed_s": 470993,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -22454,7 +22611,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803016/FC-Toulouse-vs-Paris-Saint-Germain",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 470785,
+   "kickoff_passed_s": 470993,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -22639,7 +22796,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 470785,
+   "kickoff_passed_s": 470993,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -22871,7 +23028,7 @@
      "found": 2
     }
    },
-   "kickoff_passed_s": 469885,
+   "kickoff_passed_s": 470093,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -23102,7 +23259,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5836978/Sheffield-United-vs-West-Ham-United",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 469885,
+   "kickoff_passed_s": 470093,
    "round_ar_absent": "page_has_no_round",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -23355,7 +23512,7 @@
    "kickoff_source": "https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D8%A7%D9%84%D9%82%D8%AF%D9%85/%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9/%D9%85%D8%A7%D9%86%D8%B4%D8%B3%D8%AA%D8%B1-%D9%8A%D9%88%D9%86%D8%A7%D9%8A%D8%AA%D8%AF-v-%D9%83%D9%88%D9%81%D9%8A%D9%86%D8%AA%D8%B1%D9%8A-%D8%B3%D9%8A%D8%AA%D9%8A/CZOrQqbMex8477oaMUZi6",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 14 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -23508,7 +23665,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868152/Athletic-Bilbao-vs-Real-Madrid",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 314185,
+   "kickoff_passed_s": 314393,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -23657,7 +23814,7 @@
     }
    ],
    "scorers_state": "parsed",
-   "kickoff_passed_s": 311485,
+   "kickoff_passed_s": 311693,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -23734,7 +23891,7 @@
    "channel_disputed": null,
    "channel_ar": "بي إن سبورت 4",
    "commentator_ar": "علي محمد علي",
-   "referee_ar": "دافيدي ماسا",
+   "referee_ar": null,
    "stadium_ar": "ملعب أولد ترافورد",
    "scorers": {
     "home": [
@@ -23850,7 +24007,7 @@
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T02:52:26.271Z",
    "carried_read_at_kind": "read",
-   "kickoff_passed_s": 124285,
+   "kickoff_passed_s": 124493,
    "stadium_ar_previous": "أولد ترافورد",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -23875,10 +24032,6 @@
     "source_url": "https://www.fotmob.com/match/6106292",
     "read_at_utc": "2026-12-09T07:58:52Z"
    },
-   "referee_ar_provenance": {
-    "source": "365scores",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "kickoff_policy": "unrecorded",
    "kickoff_state": "unrecorded",
@@ -23887,7 +24040,17 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "دافيدي ماسا",
+    "named_by": "365scores",
+    "provenance": {
+     "source": "365scores",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-09|20:00|ys:9825|ys:8633",
@@ -23919,7 +24082,7 @@
    "channel_disputed": null,
    "channel_ar": "بي إن سبورت 1",
    "commentator_ar": "عصام الشوالي",
-   "referee_ar": "سفين جابلونسكي",
+   "referee_ar": null,
    "stadium_ar": "استاد الإمارات",
    "scorers": {
     "home": [
@@ -24032,7 +24195,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/6106258/Arsenal-FC-vs-Real-Madrid",
    "kickoff_source_read_at": "2026-12-08T21:23:07Z",
    "commentator_read_at_utc": "2026-12-09T02:58:51Z",
-   "kickoff_passed_s": 37885,
+   "kickoff_passed_s": 38093,
    "kickoff_implied_utc": "2026-12-09T20:04:32Z",
    "kickoff_disagreement_minutes": 4.5,
    "round_ar_absent": "not_read",
@@ -24058,10 +24221,6 @@
     "source_url": "https://www.fotmob.com/match/6106258",
     "read_at_utc": "2026-12-10T00:16:55Z"
    },
-   "referee_ar_provenance": {
-    "source": "365scores",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "kickoff_policy": "unrecorded",
    "kickoff_state": "unrecorded",
@@ -24070,7 +24229,17 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "سفين جابلونسكي",
+    "named_by": "365scores",
+    "provenance": {
+     "source": "365scores",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "match_key": "2026-12-10|18:00|ys:101752|ys:101745",
@@ -24699,7 +24868,7 @@
    "channel_disputed": null,
    "channel_ar": null,
    "commentator_ar": null,
-   "referee_ar": null,
+   "referee_ar": "توم أبو نجيل",
    "stadium_ar": null,
    "scorers": {
     "home": [],
@@ -24770,7 +24939,6 @@
    ],
    "scorers_state": "parsed",
    "kickoff_passed_s": null,
-   "referee_ar_absent": "page_has_no_referee",
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#60028314",
@@ -24793,7 +24961,14 @@
     "state": "unrecorded"
    },
    "kickoff_reason_ar": "",
-   "kickoff_time_unknown": false
+   "kickoff_time_unknown": false,
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_20_16_00_ys_101745_ys_102049.json",
+    "source_url": "https://www.ysscores.com/ar/match/60028314/x",
+    "read_at_utc": "2026-12-05T12:33:12Z",
+    "name_source": "source"
+   }
   },
   {
    "match_key": "2026-12-20|16:30|ys:9825|ys:10260",
@@ -27301,7 +27476,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795548/Chelsea-FC-vs-Liverpool-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 410485,
+   "kickoff_passed_s": 410693,
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 14 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -27450,7 +27625,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795545/AFC-Bournemouth-vs-Hull-City",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 14 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -27628,7 +27803,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795546/Aston-Villa-vs-Crystal-Palace",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 14 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -27776,7 +27951,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795550/Leeds-United-vs-Ipswich-Town",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 14 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -27916,7 +28091,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795553/Nottingham-Forest-vs-Brighton-Hove-Albion",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 392485,
+   "kickoff_passed_s": 392693,
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 14 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -28078,7 +28253,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795547/Brentford-FC-vs-Manchester-City",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 383485,
+   "kickoff_passed_s": 383693,
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 14 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -28238,7 +28413,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868157/Racing-Santander-vs-Deportivo-A-Coruña",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 408685,
+   "kickoff_passed_s": 408893,
    "round_ar_previous": "الجولة 15 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 15 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -28412,7 +28587,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868158/Rayo-Vallecano-vs-Levante-UD",
    "kickoff_source_read_at": "2026-12-05T23:06:52Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 400585,
+   "kickoff_passed_s": 400793,
    "round_ar_previous": "الجولة 15 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 15 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -28584,7 +28759,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868160/Villarreal-CF-vs-Real-Sociedad",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 392485,
+   "kickoff_passed_s": 392693,
    "round_ar_previous": "الجولة 15 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 15 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -28755,7 +28930,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868154/FC-Barcelona-vs-Celta-de-Vigo",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 383485,
+   "kickoff_passed_s": 383693,
    "round_ar_previous": "الجولة 15 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 15 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -28906,7 +29081,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5749777/AC-Monza-vs-Como-1907",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 405085,
+   "kickoff_passed_s": 405293,
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 14 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -29097,7 +29272,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5749773/Frosinone-Calcio-vs-Inter-Milan",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 394285,
+   "kickoff_passed_s": 394493,
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 14 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -29251,7 +29426,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5749778/SSC-Napoli-vs-US-Lecce",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 384385,
+   "kickoff_passed_s": 384593,
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 14 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -29409,7 +29584,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881242/FC-Augsburg-vs-1.FC-Köln",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 403285,
+   "kickoff_passed_s": 403493,
    "round_ar_previous": "الجولة 12 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 12 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -29572,7 +29747,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881243/Bayer-04-Leverkusen-vs-Borussia-Mönchengladbach",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 403285,
+   "kickoff_passed_s": 403493,
    "round_ar_previous": "الجولة 12 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 12 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -29730,7 +29905,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881247/SC-Freiburg-vs-TSG-1899-Hoffenheim",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 403285,
+   "kickoff_passed_s": 403493,
    "round_ar_previous": "الجولة 12 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 12 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -29899,7 +30074,7 @@
      "found": 2
     }
    },
-   "kickoff_passed_s": 403285,
+   "kickoff_passed_s": 403493,
    "round_ar_previous": "الجولة 12 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 12 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -30064,7 +30239,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881250/1.FC-Union-Berlin-vs-Hamburger-SV",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 403285,
+   "kickoff_passed_s": 403493,
    "round_ar_previous": "الجولة 12 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 12 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -30233,7 +30408,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5881245/Eintracht-Frankfurt-vs-SV-Werder-Bremen",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 392485,
+   "kickoff_passed_s": 392693,
    "round_ar_previous": "الجولة 12 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 12 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -30390,7 +30565,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803010/LOSC-Lille-vs-AJ-Auxerre",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 396985,
+   "kickoff_passed_s": 397193,
    "round_ar_previous": "الجولة 13 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 13 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -30552,7 +30727,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803009/RC-Lens-vs-Le-Havre-AC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 384385,
+   "kickoff_passed_s": 384593,
    "round_ar_previous": "الجولة 13 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 13 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -30730,7 +30905,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803012/AS-Monaco-vs-Angers-SCO",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 384385,
+   "kickoff_passed_s": 384593,
    "round_ar_previous": "الجولة 13 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 13 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -30869,7 +31044,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803013/Paris-FC-vs-Le-Mans-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 384385,
+   "kickoff_passed_s": 384593,
    "round_ar_previous": "الجولة 13 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 13 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -31018,7 +31193,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803015/RC-Strasbourg-Alsace-vs-FC-Lorient",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 384385,
+   "kickoff_passed_s": 384593,
    "round_ar_previous": "الجولة 13 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 13 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -31244,7 +31419,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5970207/Al-Fayha-FC-vs-Al-Fateh-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 411385,
+   "kickoff_passed_s": 411593,
    "competition_ar_renamed_from": "الدوري السعودي",
    "competition_note": "was \"الدوري السعودي\" in the feed",
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
@@ -31440,7 +31615,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5970211/Al-Riyadh-SC-vs-Al-Hazem-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 402685,
+   "kickoff_passed_s": 402893,
    "competition_ar_renamed_from": "الدوري السعودي",
    "competition_note": "was \"الدوري السعودي\" in the feed",
    "round_ar_previous": "الجولة 14 - مباراة الذهاب",
@@ -31585,7 +31760,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/86234052/Orlando-Pirates-vs-Renaissance-de-Berkane",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 408685,
+   "kickoff_passed_s": 408893,
    "round_ar_previous": "الجولة 2 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 2 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -31732,7 +31907,7 @@
      "note": "the club page prints this qualified name (تونس); more than one team id prints this name"
     }
    ],
-   "kickoff_passed_s": 397885,
+   "kickoff_passed_s": 398093,
    "round_ar_previous": "الجولة 2 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 2 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -31914,7 +32089,7 @@
      "found": 1
     }
    },
-   "kickoff_passed_s": 387085,
+   "kickoff_passed_s": 387293,
    "round_ar_previous": "الجولة 2 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 2 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -32081,7 +32256,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/60792316/Red-Arrows-FC-vs-AS-Maniema-Union",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 408685,
+   "kickoff_passed_s": 408893,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#60792316",
@@ -32249,7 +32424,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/81689681/Singida-Black-Stars-Sports-Club-vs-CR-Belouizdad",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 408685,
+   "kickoff_passed_s": 408893,
    "stadium_ar_previous": "ملعب إيرتل",
    "round_ar_provenance": {
     "source": "ys_match_page",
@@ -32397,7 +32572,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/12662253/Al-Ahli-SC-Libya-vs-AS-FAR-Rabat",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 387085,
+   "kickoff_passed_s": 387293,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#12662253",
@@ -32546,7 +32721,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615116",
@@ -32689,7 +32864,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615118",
@@ -32831,7 +33006,7 @@
      "found": 1
     }
    },
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615119",
@@ -33009,7 +33184,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615121",
@@ -33137,7 +33312,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615125",
@@ -33272,7 +33447,7 @@
      "found": 1
     }
    },
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -33416,7 +33591,7 @@
      "found": 1
     }
    },
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615128",
@@ -33573,7 +33748,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615129",
@@ -33730,7 +33905,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615130",
@@ -33872,7 +34047,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615133",
@@ -34016,7 +34191,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615134",
@@ -34178,7 +34353,7 @@
      "found": 4
     }
    },
-   "kickoff_passed_s": 393385,
+   "kickoff_passed_s": 393593,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615127",
@@ -34343,7 +34518,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 383485,
+   "kickoff_passed_s": 383693,
    "round_ar_provenance": {
     "source": "ys_match_page",
     "source_label": "ys_match_page.json#6615124",
@@ -34578,7 +34753,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5836970/Bolton-Wanderers-vs-Blackburn-Rovers",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 410485,
+   "kickoff_passed_s": 410693,
    "round_ar_previous": "الجولة 19 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 19 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -34829,7 +35004,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 410485,
+   "kickoff_passed_s": 410693,
    "round_ar_previous": "الجولة 19 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 19 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -35034,7 +35209,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 410485,
+   "kickoff_passed_s": 410693,
    "round_ar_previous": "الجولة 19 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 19 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -35246,7 +35421,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 410485,
+   "kickoff_passed_s": 410693,
    "round_ar_previous": "الجولة 19 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 19 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -35420,7 +35595,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_previous": "الجولة 19 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 19 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -35588,7 +35763,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_previous": "الجولة 19 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 19 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -35731,7 +35906,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_previous": "الجولة 19 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 19 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -35883,7 +36058,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_previous": "الجولة 19 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 19 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -36036,7 +36211,7 @@
     "source": "match_channels_pairs",
     "source_label": "btolat (list)"
    },
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_previous": "الجولة 19 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 19 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -36200,7 +36375,7 @@
     "source": "commentator_lane_coverage"
    },
    "scorers_state": "parsed",
-   "kickoff_passed_s": 401485,
+   "kickoff_passed_s": 401693,
    "round_ar_previous": "الجولة 19 - مباراة الذهاب",
    "round_note": "the same round in one shape: was \"الجولة 19 - مباراة الذهاب\"",
    "round_ar_provenance": {
@@ -36365,7 +36540,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795549/Everton-FC-vs-Fulham-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 318685,
+   "kickoff_passed_s": 318893,
    "stadium_ar_previous": "ملعب هيل ديكينسون",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -36508,7 +36683,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5795552/Newcastle-United-vs-Sunderland-AFC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 318685,
+   "kickoff_passed_s": 318893,
    "stadium_ar_previous": "بارك ست جاميس",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -36660,7 +36835,7 @@
     "source": "match_channels_pairs",
     "source_label": "almashhad.news/news/511030, EPL blanket: تُبث مباريات البريميرليج عبر بي إن سبورتس وTOD TV (read 2026-12-04 01:35 Cairo), btolat (list), goal.com/ar daily table 2026-12-06 (read 2026-12-06 01:17 UTC)"
    },
-   "kickoff_passed_s": 309685,
+   "kickoff_passed_s": 309893,
    "stadium_ar_previous": "ملعب توتينهام هوتسبور",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -36795,7 +36970,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868156/CA-Osasuna-vs-Elche-CF",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 322285,
+   "kickoff_passed_s": 322493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -36951,7 +37126,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868155/Getafe-CF-vs-Valencia-CF",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 306085,
+   "kickoff_passed_s": 306293,
    "stadium_ar_previous": "إيستاديو كوليسيوم",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -37116,7 +37291,7 @@
     "source": "match_channels_pairs",
     "source_label": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv), elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
    },
-   "kickoff_passed_s": 327685,
+   "kickoff_passed_s": 327893,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -37282,7 +37457,7 @@
     "source": "match_channels_pairs",
     "source_label": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv), elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
    },
-   "kickoff_passed_s": 318685,
+   "kickoff_passed_s": 318893,
    "stadium_ar_previous": "ستاديو أوليمبيكو",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -37430,7 +37605,7 @@
     "source": "match_channels_pairs",
     "source_label": "Goal Dec 4 table row (read 2026-12-03 23:53 Cairo) (بولونيا-روما stc tv), elgoal.net معلقين مباريات اليوم, Dec 4 table (read 2026-12-04 01:36 Cairo) (StarzPlay)"
    },
-   "kickoff_passed_s": 307885,
+   "kickoff_passed_s": 308093,
    "stadium_ar_previous": "ملعب أليانز",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -37566,7 +37741,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5749770/AC-Milan-vs-Parma-Calcio-1913",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 297985,
+   "kickoff_passed_s": 298193,
    "stadium_ar_previous": "ستاديو غيوسيبي ميزا",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -37730,7 +37905,7 @@
    "scorers_state": "parsed",
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:43Z",
-   "kickoff_passed_s": 316885,
+   "kickoff_passed_s": 317093,
    "home_ar_renamed_from": "شالكه",
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
@@ -37904,7 +38079,7 @@
     "source": "match_channels_pairs",
     "source_label": "goal.com/ar daily table 2026-12-06 (read 2026-12-05 23:51 UTC)"
    },
-   "kickoff_passed_s": 309685,
+   "kickoff_passed_s": 309893,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -38046,7 +38221,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803017/ESTAC-Troyes-vs-Olympique-Lyon",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 318685,
+   "kickoff_passed_s": 318893,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -38225,7 +38400,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803014/Stade-Rennais-FC-vs-Stade-Brestois-29",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 310585,
+   "kickoff_passed_s": 310793,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -38368,7 +38543,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5803011/Olympique-Marseille-vs-OGC-Nice",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 297985,
+   "kickoff_passed_s": 298193,
    "stadium_ar_previous": "سيباك فيلودرومي",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -38497,7 +38672,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/38467722/Colombe-Sportive-du-Dja-et-Lobo-vs-Simba-SC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 311485,
+   "kickoff_passed_s": 311693,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -38646,7 +38821,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/49854829/Wiliete-Sport-Clube-de-Benguela-vs-CA-Petróleos-Luanda",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 311485,
+   "kickoff_passed_s": 311693,
    "referee_ar_absent": "page_has_no_referee",
    "stadium_ar_provenance": {
     "source": "match_details",
@@ -38784,7 +38959,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/81088244/Horoya-AC-vs-Pyramids-FC",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 311485,
+   "kickoff_passed_s": 311693,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -38944,7 +39119,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/13961820/FC-Nouadhibou-vs-Esperance-Tunis",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 300685,
+   "kickoff_passed_s": 300893,
    "stadium_ar_previous": "ستادي أوليمبيكي دي نواكتشوت",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -39103,7 +39278,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/74857422/Black-Bulls-vs-USM-Alger",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 322285,
+   "kickoff_passed_s": 322493,
    "referee_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json",
@@ -39274,7 +39449,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/31087831/AS-Real-Bamako-vs-CS-Sfaxien",
    "kickoff_source_read_at": "2026-12-07T23:13:54Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 311485,
+   "kickoff_passed_s": 311693,
    "stadium_ar_previous": "ستادي مارس",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -39418,7 +39593,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:00Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:00Z",
-   "kickoff_passed_s": 324985,
+   "kickoff_passed_s": 325193,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -39574,7 +39749,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:01Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:01Z",
-   "kickoff_passed_s": 316885,
+   "kickoff_passed_s": 317093,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -39725,7 +39900,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:03Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:03Z",
-   "kickoff_passed_s": 314185,
+   "kickoff_passed_s": 314393,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -39841,7 +40016,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:04Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:04Z",
-   "kickoff_passed_s": 306085,
+   "kickoff_passed_s": 306293,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -39983,7 +40158,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:10Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:10Z",
-   "kickoff_passed_s": 325885,
+   "kickoff_passed_s": 326093,
    "referee_ar_provenance": {
     "source": "live_lane",
     "source_label": "match_live.json",
@@ -40125,7 +40300,7 @@
    "absent": {
     "goals": "parsed: the goal list the scorer lane parsed names no goal on this side, though the score says there were some"
    },
-   "kickoff_passed_s": 397885,
+   "kickoff_passed_s": 398093,
    "competition_note": "was \"كأس الكونفدرالية الإفريقية\" in the feed",
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
@@ -40322,7 +40497,7 @@
    "kickoff_slot_state": "not_checked_played",
    "kickoff_source_kind": "unrecorded",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 297085,
+   "kickoff_passed_s": 297293,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -40461,7 +40636,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:40Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 932485,
+   "kickoff_passed_s": 932693,
    "stadium_ar_previous": "ملعب بلوينيرغي",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -40615,7 +40790,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 930685,
+   "kickoff_passed_s": 930893,
    "stadium_ar_previous": "ملعب هيل ديكينسون",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -40771,7 +40946,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375520",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 927085,
+   "kickoff_passed_s": 927293,
    "stadium_ar_previous": "إيستاديو دي ميستالا",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -40925,7 +41100,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:06Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:07Z",
-   "kickoff_passed_s": 927085,
+   "kickoff_passed_s": 927293,
    "stadium_ar_previous": "ستادي ديس مارتيرس دي لا بينتيكوتي",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -41091,7 +41266,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:51Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:04Z",
-   "kickoff_passed_s": 927085,
+   "kickoff_passed_s": 927293,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -41233,7 +41408,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 923485,
+   "kickoff_passed_s": 923693,
    "stadium_ar_previous": "ملعب مابي",
    "stadium_ar_provenance": {
     "source": "match_details",
@@ -41391,7 +41566,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:54Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:49Z",
-   "kickoff_passed_s": 923485,
+   "kickoff_passed_s": 923693,
    "stadium_ar_previous": "ستادي دي لابي ديشامبس",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -41538,7 +41713,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 923185,
+   "kickoff_passed_s": 923393,
    "stadium_ar_previous": "ملعب أميريكان إيكسبريس",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -41687,7 +41862,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375614",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 923185,
+   "kickoff_passed_s": 923393,
    "stadium_ar_previous": "ملعب أوف ليغت",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -41849,7 +42024,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 923185,
+   "kickoff_passed_s": 923393,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -42012,7 +42187,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375610",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 923185,
+   "kickoff_passed_s": 923393,
    "stadium_ar_previous": "كرافين كوتاغي",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -42192,7 +42367,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 921685,
+   "kickoff_passed_s": 921893,
    "stadium_ar_previous": "يوروبا بارك (ألمانيا)",
    "stadium_ar_provenance": {
     "source": "match_details",
@@ -42380,7 +42555,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375512",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 918985,
+   "kickoff_passed_s": 919193,
    "stadium_ar_previous": "إيستاديو أبانكا ريازور",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -42463,7 +42638,7 @@
    "away_team_id_source": "canon ys:1111245",
    "canon": "2026-11-29T16:00:00Z|ys:101668|ys:1111245",
    "stadium_ar": "استاد 11 نوفمبر",
-   "referee_ar": null,
+   "referee_ar": "جان-جاك نغامبو",
    "channel_primary": "beIN SPORTS XTRA 3",
    "channel_alt": null,
    "channel_others": [],
@@ -42505,8 +42680,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:52Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:55Z",
-   "kickoff_passed_s": 916285,
-   "referee_ar_absent": "not_read",
+   "kickoff_passed_s": 916493,
    "stadium_ar_provenance": {
     "source": "match_details",
     "source_label": "match_details/2026_11_29_16_00_ys_101668_ys_1111245.json",
@@ -42539,7 +42713,14 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_11_29_16_00_ys_101668_ys_1111245.json",
+    "source_url": "https://www.ysscores.com/ar/match/13175411/x",
+    "read_at_utc": "2026-12-07T01:02:13Z",
+    "name_source": "source"
+   }
   },
   {
    "match_key": "2026-11-29|16:00|ys:102106|ys:1379116",
@@ -42658,7 +42839,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:58Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:57Z",
-   "kickoff_passed_s": 916285,
+   "kickoff_passed_s": 916493,
    "competition_note": "was \"كأس الكونفدرالية الإفريقية\" in the feed",
    "stadium_ar_previous": "ستادي تايب مهيري",
    "round_ar_absent": "not_read",
@@ -42830,7 +43011,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:48Z",
-   "kickoff_passed_s": 915385,
+   "kickoff_passed_s": 915593,
    "stadium_ar_previous": "ملعب دي تولوسي",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -42985,7 +43166,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 914485,
+   "kickoff_passed_s": 914693,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -43159,7 +43340,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 914485,
+   "kickoff_passed_s": 914693,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -43335,7 +43516,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/374222",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 912685,
+   "kickoff_passed_s": 912893,
    "stadium_ar_previous": "الأولمبي",
    "stadium_ar_provenance": {
     "source": "match_details",
@@ -43485,7 +43666,7 @@
    "kickoff_source": "https://www.ysscores.com/ar/match/5868142/x",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 910885,
+   "kickoff_passed_s": 911093,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -43680,7 +43861,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 907285,
+   "kickoff_passed_s": 907493,
    "stadium_ar_previous": "سيغنال إيدونا بارك",
    "stadium_ar_provenance": {
     "source": "match_details",
@@ -43819,7 +44000,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:06Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:54Z",
-   "kickoff_passed_s": 905485,
+   "kickoff_passed_s": 905693,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -43965,7 +44146,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:57Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:58Z",
-   "kickoff_passed_s": 905485,
+   "kickoff_passed_s": 905693,
    "competition_note": "was \"كأس الكونفدرالية الإفريقية\" in the feed",
    "round_ar_absent": "not_read",
    "stadium_ar_provenance": {
@@ -44133,7 +44314,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/374224",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 902785,
+   "kickoff_passed_s": 902993,
    "stadium_ar_previous": "ستاديو غيوسيبي سينيغاغليا",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -44306,7 +44487,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:46Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:57Z",
-   "kickoff_passed_s": 902785,
+   "kickoff_passed_s": 902993,
    "stadium_ar_previous": "ملعب غروباما",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -44491,7 +44672,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375519",
    "kickoff_source_read_at": "2026-12-07T01:10:03Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 901885,
+   "kickoff_passed_s": 902093,
    "stadium_ar_previous": "إيستاديو مونيسيبال دي أنويتا",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -44649,7 +44830,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 842485,
+   "kickoff_passed_s": 842693,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -44823,7 +45004,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 842485,
+   "kickoff_passed_s": 842693,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -45008,7 +45189,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 840685,
+   "kickoff_passed_s": 840893,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -45162,7 +45343,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 838885,
+   "kickoff_passed_s": 839093,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -45284,7 +45465,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 835285,
+   "kickoff_passed_s": 835493,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -45473,7 +45654,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 833485,
+   "kickoff_passed_s": 833693,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -45659,7 +45840,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 831685,
+   "kickoff_passed_s": 831893,
    "stadium_ar_previous": "أسبيري زوني بيتش",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -45833,7 +46014,7 @@
    "scorers_state": "parsed",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 831685,
+   "kickoff_passed_s": 831893,
    "stadium_ar_previous": "أسبيري أكاديمي بيتش",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -45983,7 +46164,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:39Z",
-   "kickoff_passed_s": 824485,
+   "kickoff_passed_s": 824693,
    "round_ar_provenance": {
     "source": "unrecorded",
     "source_label": "match_center.json",
@@ -46063,7 +46244,7 @@
    "away_team_id_source": "canon ys:8564",
    "canon": "2026-11-30T19:45:00Z|ys:8529|ys:8564",
    "stadium_ar": "ينيبول دوموس",
-   "referee_ar": null,
+   "referee_ar": "ماركو دي بيلو",
    "legacy_keys": [
     "2026-11-30|19:45|cagliari-calcio|ac-milan"
    ],
@@ -46127,7 +46308,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:42Z",
-   "kickoff_passed_s": 816385,
+   "kickoff_passed_s": 816593,
    "stadium_ar_previous": "أونيبول دوموس",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -46153,7 +46334,6 @@
     "source_url": "https://www.fotmob.com/match/5749761",
     "read_at_utc": "2026-12-06T21:36:56Z"
    },
-   "referee_ar_absent": "named_in_latin_only",
    "commentator_dispute": {
     "status": "both kept: two sources name two people",
     "rule": "neither name is chosen and neither is dropped; a detail pane reads both with their pages",
@@ -46190,7 +46370,14 @@
    },
    "kickoff_reason_ar": "",
    "kickoff_time_unknown": false,
-   "goals_state": "recorded"
+   "goals_state": "recorded",
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_11_30_19_45_ys_8529_ys_8564.json",
+    "source_url": "https://www.filgoal.com/matches/374223",
+    "read_at_utc": "2026-12-07T00:48:58Z",
+    "name_source": "source"
+   }
   },
   {
    "match_key": "2026-11-30|20:00|ys:8558|ys:8305",
@@ -46278,7 +46465,7 @@
    "kickoff_source": "https://www.filgoal.com/matches/375514",
    "kickoff_source_read_at": "2026-12-07T01:10:04Z",
    "scorers_state": "parsed",
-   "kickoff_passed_s": 815485,
+   "kickoff_passed_s": 815693,
    "stadium_ar_previous": "ملعب ركدي",
    "round_ar_provenance": {
     "source": "unrecorded",
@@ -46422,7 +46609,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 491485,
+   "kickoff_passed_s": 491693,
    "competition_ar_renamed_from": "كأس العالم تحت 17",
    "competition_note": "was \"كأس العالم تحت 17\" in the feed",
    "round_ar_absent": "not_read",
@@ -46586,7 +46773,7 @@
     "source": "match_channels_pairs",
     "source_label": "live-feed.net/tv-guide (read 2026-12-07T03:49:50Z), saudidory.com round-15 listings, القناة الناقلة ثمانية (read 2026-12-04 05:06 Cairo), so3ody.com/news/226571: جميع مباريات الجولة 14 حصريًا عبر ثمان"
    },
-   "kickoff_passed_s": 233485,
+   "kickoff_passed_s": 233693,
    "competition_ar_renamed_from": "الدوري السعودي",
    "competition_note": "was \"الدوري السعودي\" in the feed",
    "stadium_ar_previous": "ملعب أفينو",
@@ -46756,7 +46943,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 233185,
+   "kickoff_passed_s": 233393,
    "referee_ar_absent": "page_has_no_referee",
    "stadium_ar_provenance": {
     "source": "match_details",
@@ -46922,7 +47109,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:15Z",
-   "kickoff_passed_s": 225085,
+   "kickoff_passed_s": 225293,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -47100,7 +47287,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:15Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 225085,
+   "kickoff_passed_s": 225293,
    "round_ar_absent": "not_read",
    "stadium_generated_kept": "no_latin_on_the_row",
    "competition_ar_provenance": {
@@ -47306,7 +47493,7 @@
    ],
    "kickoff_source": "https://www.ysscores.com/ar/match/6050107/x",
    "kickoff_source_read_at": "2026-12-07T06:31:00Z",
-   "kickoff_passed_s": 216985,
+   "kickoff_passed_s": 217193,
    "referee_ar_absent": "page_has_no_referee",
    "round_ar_absent": "not_read",
    "stadium_ar_absent": "page_has_no_stadium",
@@ -47448,7 +47635,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:17Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 219685,
+   "kickoff_passed_s": 219893,
    "stadium_ar_previous": "ستاديو بير لويغي بينزو",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -47633,7 +47820,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:18Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:18Z",
-   "kickoff_passed_s": 216985,
+   "kickoff_passed_s": 217193,
    "stadium_ar_previous": "بوسويلستاديون",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -47782,7 +47969,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:20Z",
-   "kickoff_passed_s": 216985,
+   "kickoff_passed_s": 217193,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -47940,7 +48127,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 211585,
+   "kickoff_passed_s": 211793,
    "stadium_ar_previous": "ستاديو أرتيميو فرانتشي",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -48126,7 +48313,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 210685,
+   "kickoff_passed_s": 210893,
    "stadium_ar_previous": "إيستاديو رامون سانتشيز بيزجوان",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -48281,7 +48468,7 @@
      }
     ]
    },
-   "kickoff_passed_s": 142285,
+   "kickoff_passed_s": 142493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -48435,7 +48622,7 @@
     ],
     "away": []
    },
-   "kickoff_passed_s": 142285,
+   "kickoff_passed_s": 142493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -48550,7 +48737,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 131485,
+   "kickoff_passed_s": 131693,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -48591,7 +48778,7 @@
    "away_team_id_source": "canon ys:517894",
    "canon": "2026-12-10T15:00:00Z|ys:103017|ys:517894",
    "stadium_ar": "استاد السويس الجديد",
-   "referee_ar": null,
+   "referee_ar": "محمود وفا",
    "channel_primary": "On Sport Max",
    "channel_alt": null,
    "channel_others": [],
@@ -48666,7 +48853,6 @@
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "kickoff_passed_s": null,
-   "referee_ar_absent": "not_read",
    "stadium_ar_provenance": {
     "source": "match_details",
     "source_label": "match_details/2026_12_10_15_00_ys_103017_ys_517894.json",
@@ -48679,6 +48865,13 @@
     "source": "match_channels",
     "source_label": "match_channels.json",
     "as_listed": "الدوري المصري"
+   },
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_10_15_00_ys_103017_ys_517894.json",
+    "source_url": "https://www.filgoal.com/matches/375953",
+    "read_at_utc": "2026-12-10T00:38:59Z",
+    "name_source": "source"
    },
    "kickoff_policy": "not_checked_decided",
    "kickoff_state": "unrecorded"
@@ -48784,7 +48977,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 45085,
+   "kickoff_passed_s": 45293,
    "kickoff_implied_utc": "2026-12-09T18:08:51Z",
    "kickoff_disagreement_minutes": 8.8,
    "score_home": 0,
@@ -48843,7 +49036,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-10T06:31:24.500Z",
+    "as_of": "2026-12-10T06:34:51.208Z",
     "source": "live-lane/365scores"
    },
    "channel_ar": "أون سبورت",
@@ -48894,11 +49087,11 @@
     "source": "live_lane",
     "source_label": "match_live.json",
     "source_url": "https://www.ysscores.com/ar/match/5996778/Zamalek-SC-vs-El-Masry-SC",
-    "read_at_utc": "2026-12-10T06:31:24.500Z",
+    "read_at_utc": "2026-12-10T06:34:51.208Z",
     "name_source": "unrecorded"
    },
    "kickoff_source_agreement": null,
-   "score_read_minutes": 751,
+   "score_read_minutes": 755,
    "score_read_before_end": false,
    "score_source_state": "sourced",
    "kickoff_slot_state": "not_checked_played",
@@ -48907,11 +49100,11 @@
     "source": "live_lane",
     "source_label": "match_live.json",
     "source_url": "https://www.ysscores.com/ar/match/5996778/Zamalek-SC-vs-El-Masry-SC",
-    "read_at_utc": "2026-12-10T06:31:24.500Z"
+    "read_at_utc": "2026-12-10T06:34:51.208Z"
    },
    "stadium_ar_previous": "ستاد برج العرب",
    "source_url": "https://www.ysscores.com/ar/match/5996778/Zamalek-SC-vs-El-Masry-SC",
-   "read_at_utc": "2026-12-10T06:31:24.500Z",
+   "read_at_utc": "2026-12-10T06:34:51.208Z",
    "kickoff_source": "https://www.ysscores.com/ar/match/5996778/Zamalek-SC-vs-El-Masry-SC",
    "kickoff_source_read_at": "2026-12-08T21:20:28Z",
    "commentators": [
@@ -48925,7 +49118,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 45085,
+   "kickoff_passed_s": 45293,
    "kickoff_implied_utc": "2026-12-09T18:06:51Z",
    "kickoff_disagreement_minutes": 6.8,
    "score_home": 1,
@@ -50510,7 +50703,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:33Z",
-   "kickoff_passed_s": 132385,
+   "kickoff_passed_s": 132593,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -50710,7 +50903,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 132385,
+   "kickoff_passed_s": 132593,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -50875,7 +51068,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 131485,
+   "kickoff_passed_s": 131693,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -51014,7 +51207,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:28Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:27Z",
-   "kickoff_passed_s": 125185,
+   "kickoff_passed_s": 125393,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -51155,7 +51348,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:31Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:33Z",
-   "kickoff_passed_s": 125185,
+   "kickoff_passed_s": 125393,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -51302,7 +51495,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:19Z",
-   "kickoff_passed_s": 125185,
+   "kickoff_passed_s": 125393,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -51453,7 +51646,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:24Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 125185,
+   "kickoff_passed_s": 125393,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -51593,7 +51786,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:30Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:25Z",
-   "kickoff_passed_s": 125185,
+   "kickoff_passed_s": 125393,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -51758,7 +51951,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:27Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:24Z",
-   "kickoff_passed_s": 124285,
+   "kickoff_passed_s": 124493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -51920,7 +52113,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:22Z",
-   "kickoff_passed_s": 124285,
+   "kickoff_passed_s": 124493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -52075,7 +52268,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 124285,
+   "kickoff_passed_s": 124493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -52136,7 +52329,7 @@
    "note": null,
    "opponent_conflict": null,
    "read_at_utc": "2026-12-09T22:58:31Z",
-   "referee_ar": "إستفان كوفاتش",
+   "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 0,
@@ -52219,16 +52412,12 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:14Z",
-   "kickoff_passed_s": 124285,
+   "kickoff_passed_s": 124493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json",
     "as_listed": "دوري أبطال أوروبا"
-   },
-   "referee_ar_provenance": {
-    "source": "365scores",
-    "witness": "none"
    },
    "referee_ar_unwitnessed": true,
    "legacy_keys": null,
@@ -52238,7 +52427,17 @@
     "state": "unrecorded"
    },
    "kickoff_reason_ar": "",
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "إستفان كوفاتش",
+    "named_by": "365scores",
+    "provenance": {
+     "source": "365scores",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "alias_patch": null,
@@ -52428,7 +52627,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 124285,
+   "kickoff_passed_s": 124493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -52625,7 +52824,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 124285,
+   "kickoff_passed_s": 124493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -52792,7 +52991,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 124285,
+   "kickoff_passed_s": 124493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -52952,7 +53151,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 124285,
+   "kickoff_passed_s": 124493,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -53021,7 +53220,7 @@
    "note": null,
    "opponent_conflict": null,
    "read_at_utc": "2026-12-09T22:58:31Z",
-   "referee_ar": "فرانسوا ليتكسير",
+   "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 0,
@@ -53093,7 +53292,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 45985,
+   "kickoff_passed_s": 46193,
    "kickoff_implied_utc": "2026-12-09T17:46:12Z",
    "kickoff_disagreement_minutes": 1.2,
    "scorers_state": "not_parsed",
@@ -53117,10 +53316,6 @@
     "source_url": "https://www.fotmob.com/match/6106301",
     "read_at_utc": "2026-12-10T00:16:47Z"
    },
-   "referee_ar_provenance": {
-    "source": "365scores",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "legacy_keys": null,
    "kickoff_policy": "unrecorded",
@@ -53129,7 +53324,17 @@
     "state": "unrecorded"
    },
    "kickoff_reason_ar": "",
-   "goals_state": "zero_zero"
+   "goals_state": "zero_zero",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "فرانسوا ليتكسير",
+    "named_by": "365scores",
+    "provenance": {
+     "source": "365scores",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "alias_patch": null,
@@ -53252,7 +53457,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:25Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:31Z",
-   "kickoff_passed_s": 38785,
+   "kickoff_passed_s": 38993,
    "kickoff_implied_utc": "2026-12-09T19:48:01Z",
    "kickoff_disagreement_minutes": 3.0,
    "absent": {
@@ -53424,7 +53629,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:22Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:21Z",
-   "kickoff_passed_s": 38785,
+   "kickoff_passed_s": 38993,
    "kickoff_implied_utc": "2026-12-09T19:46:06Z",
    "kickoff_disagreement_minutes": 1.1,
    "absent": {
@@ -53574,7 +53779,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:10Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:30Z",
-   "kickoff_passed_s": 38785,
+   "kickoff_passed_s": 38993,
    "kickoff_implied_utc": "2026-12-09T19:48:11Z",
    "kickoff_disagreement_minutes": 3.2,
    "absent": {
@@ -53756,7 +53961,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:33Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:10Z",
-   "kickoff_passed_s": 37885,
+   "kickoff_passed_s": 38093,
    "kickoff_implied_utc": "2026-12-09T20:03:42Z",
    "kickoff_disagreement_minutes": 3.7,
    "absent": {
@@ -53944,7 +54149,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:18Z",
-   "kickoff_passed_s": 37885,
+   "kickoff_passed_s": 38093,
    "kickoff_implied_utc": "2026-12-09T20:02:57Z",
    "kickoff_disagreement_minutes": 3.0,
    "absent": {
@@ -54035,7 +54240,7 @@
    "note": null,
    "opponent_conflict": null,
    "read_at_utc": "2026-12-09T22:58:31Z",
-   "referee_ar": "مايكل أوليفر",
+   "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 2,
@@ -54133,7 +54338,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 37885,
+   "kickoff_passed_s": 38093,
    "kickoff_implied_utc": "2026-12-09T20:06:07Z",
    "kickoff_disagreement_minutes": 6.1,
    "absent": {
@@ -54166,10 +54371,6 @@
     "source_url": "https://www.fotmob.com/match/6106270",
     "read_at_utc": "2026-12-10T00:16:55Z"
    },
-   "referee_ar_provenance": {
-    "source": "365scores",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "legacy_keys": null,
    "kickoff_policy": "unrecorded",
@@ -54178,7 +54379,17 @@
     "state": "unrecorded"
    },
    "kickoff_reason_ar": "",
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "مايكل أوليفر",
+    "named_by": "365scores",
+    "provenance": {
+     "source": "365scores",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "alias_patch": null,
@@ -54313,7 +54524,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:54Z",
-   "kickoff_passed_s": 37885,
+   "kickoff_passed_s": 38093,
    "kickoff_implied_utc": "2026-12-09T20:00:27Z",
    "kickoff_disagreement_minutes": 0.5,
    "absent": {
@@ -54512,7 +54723,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:34Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 37885,
+   "kickoff_passed_s": 38093,
    "kickoff_implied_utc": "2026-12-09T20:04:07Z",
    "kickoff_disagreement_minutes": 4.1,
    "absent": {
@@ -54594,7 +54805,7 @@
    "note": null,
    "opponent_conflict": null,
    "read_at_utc": "2026-12-09T22:58:31Z",
-   "referee_ar": "داني ماكيلي",
+   "referee_ar": null,
    "round_ar": null,
    "score": {
     "home": 4,
@@ -54689,7 +54900,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:55Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 37885,
+   "kickoff_passed_s": 38093,
    "kickoff_implied_utc": "2026-12-09T20:02:57Z",
    "kickoff_disagreement_minutes": 3.0,
    "absent": {
@@ -54723,10 +54934,6 @@
     "source_url": "https://www.fotmob.com/match/6106415",
     "read_at_utc": "2026-12-10T00:16:53Z"
    },
-   "referee_ar_provenance": {
-    "source": "365scores",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "legacy_keys": null,
    "kickoff_policy": "unrecorded",
@@ -54735,7 +54942,17 @@
     "state": "unrecorded"
    },
    "kickoff_reason_ar": "",
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "داني ماكيلي",
+    "named_by": "365scores",
+    "provenance": {
+     "source": "365scores",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "alias_patch": null,
@@ -54884,7 +55101,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 212485,
+   "kickoff_passed_s": 212693,
    "referee_ar_absent": "page_has_no_referee",
    "round_ar_absent": "not_read",
    "stadium_ar_absent": "page_has_no_stadium",
@@ -55043,7 +55260,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 235885,
+   "kickoff_passed_s": 236093,
    "stadium_ar_previous": "ملاعب أكاديمية أسباير",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -55190,7 +55407,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 232285,
+   "kickoff_passed_s": 232493,
    "stadium_ar_previous": "ملاعب أكاديمية أسباير",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -55359,7 +55576,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 228685,
+   "kickoff_passed_s": 228893,
    "stadium_ar_previous": "ستاديو أدرياتيكو غيوفاني كورناتشيا",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -55551,7 +55768,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 225085,
+   "kickoff_passed_s": 225293,
    "stadium_ar_previous": "ملاعب أكاديمية أسباير",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -55725,7 +55942,7 @@
    "note": null,
    "opponent_conflict": null,
    "read_at_utc": null,
-   "referee_ar": null,
+   "referee_ar": "مصطفى عثمان",
    "rekeyed_from": null,
    "round_ar": "الجولة 10",
    "score": null,
@@ -55795,7 +56012,6 @@
     "source": "match_channels",
     "source_label": "match_channels.json"
    },
-   "referee_ar_absent": "not_read",
    "stadium_ar_provenance": {
     "source": "match_details",
     "source_label": "match_details/2026_12_10_15_00_ys_139526_ys_585662.json",
@@ -55818,7 +56034,14 @@
    "kickoff_evidence": {
     "state": "unrecorded"
    },
-   "kickoff_reason_ar": ""
+   "kickoff_reason_ar": "",
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_10_15_00_ys_139526_ys_585662.json",
+    "source_url": "https://www.filgoal.com/matches/375956",
+    "read_at_utc": "2026-12-10T00:39:02Z",
+    "name_source": "source"
+   }
   },
   {
    "alias_patch": null,
@@ -56178,7 +56401,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 138685,
+   "kickoff_passed_s": 138893,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -56251,7 +56474,7 @@
    "note": null,
    "opponent_conflict": null,
    "read_at_utc": "2026-12-09T22:58:31Z",
-   "referee_ar": "عبدالرحمن الجاسم",
+   "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
@@ -56375,16 +56598,12 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 130585,
+   "kickoff_passed_s": 130793,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
     "source_label": "match_channels.json",
     "as_listed": "دوري أبطال آسيا للنخبة"
-   },
-   "referee_ar_provenance": {
-    "source": "جريدة الراية القطرية",
-    "witness": "none"
    },
    "referee_ar_unwitnessed": true,
    "legacy_keys": null,
@@ -56396,7 +56615,17 @@
     "first_read_at_utc": "2026-12-07T11:47:15Z"
    },
    "kickoff_reason_ar": "",
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "عبدالرحمن الجاسم",
+    "named_by": "جريدة الراية القطرية",
+    "provenance": {
+     "source": "جريدة الراية القطرية",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "alias_patch": null,
@@ -56566,7 +56795,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 138685,
+   "kickoff_passed_s": 138893,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -56759,7 +56988,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 138685,
+   "kickoff_passed_s": 138893,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -56932,7 +57161,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:46:19Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:28Z",
-   "kickoff_passed_s": 125185,
+   "kickoff_passed_s": 125393,
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -56997,7 +57226,7 @@
    "note": null,
    "opponent_conflict": null,
    "read_at_utc": "2026-12-09T22:58:31Z",
-   "referee_ar": "توبياس ستيلر",
+   "referee_ar": null,
    "rekeyed_from": null,
    "round_ar": null,
    "score": {
@@ -57103,7 +57332,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 45985,
+   "kickoff_passed_s": 46193,
    "kickoff_implied_utc": "2026-12-09T17:45:59Z",
    "kickoff_disagreement_minutes": 1.0,
    "absent": {
@@ -57137,10 +57366,6 @@
     "source_url": "https://www.fotmob.com/match/6106395",
     "read_at_utc": "2026-12-10T00:16:46Z"
    },
-   "referee_ar_provenance": {
-    "source": "365scores",
-    "witness": "none"
-   },
    "referee_ar_unwitnessed": true,
    "legacy_keys": null,
    "kickoff_policy": "unrecorded",
@@ -57151,7 +57376,17 @@
     "first_read_at_utc": "2026-12-07T11:47:15Z"
    },
    "kickoff_reason_ar": "",
-   "goals_state": "not_recorded"
+   "goals_state": "not_recorded",
+   "referee_dropped": {
+    "reason": "removed_unwitnessed",
+    "value": "توبياس ستيلر",
+    "named_by": "365scores",
+    "provenance": {
+     "source": "365scores",
+     "witness": "none"
+    }
+   },
+   "referee_ar_absent": "removed_unwitnessed"
   },
   {
    "alias_patch": null,
@@ -57325,7 +57560,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:46:16Z",
-   "kickoff_passed_s": 37885,
+   "kickoff_passed_s": 38093,
    "kickoff_implied_utc": "2026-12-09T20:02:02Z",
    "kickoff_disagreement_minutes": 2.0,
    "absent": {
@@ -57543,7 +57778,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 41485,
+   "kickoff_passed_s": 41693,
    "commentator_absent_reason": "not_read_in_window",
    "commentator_absent_provenance": {
     "source": "commentator_lane_coverage"
@@ -57768,7 +58003,7 @@
      "found": 1
     }
    },
-   "kickoff_passed_s": 60385,
+   "kickoff_passed_s": 60593,
    "scorers_state": "parsed",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -57944,7 +58179,7 @@
    "carried_from": "match_center.json",
    "carried_read_at": "2026-12-09T15:34:14.924Z",
    "carried_read_at_kind": "read",
-   "kickoff_passed_s": 60385,
+   "kickoff_passed_s": 60593,
    "scorers_state": "not_parsed",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
@@ -58156,7 +58391,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 52285,
+   "kickoff_passed_s": 52493,
    "kickoff_implied_utc": "2026-12-09T16:03:43Z",
    "kickoff_disagreement_minutes": 3.7,
    "absent": {
@@ -58373,7 +58608,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_passed_s": 52285,
+   "kickoff_passed_s": 52493,
    "kickoff_implied_utc": "2026-12-09T16:03:03Z",
    "kickoff_disagreement_minutes": 3.0,
    "absent": {
@@ -58550,7 +58785,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 52285,
+   "kickoff_passed_s": 52493,
    "kickoff_implied_utc": "2026-12-09T16:08:03Z",
    "kickoff_disagreement_minutes": 8.1,
    "scorers_state": "not_parsed",
@@ -58758,7 +58993,7 @@
    "home_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:47:21Z",
-   "kickoff_passed_s": 52285,
+   "kickoff_passed_s": 52493,
    "kickoff_implied_utc": "2026-12-09T16:01:03Z",
    "kickoff_disagreement_minutes": 1.1,
    "absent": {
@@ -66099,7 +66334,7 @@
     }
    ],
    "kickoff_previous_utc": "2026-12-10T13:30:00Z",
-   "kickoff_changed_at": "2026-12-10T06:31:25Z",
+   "kickoff_changed_at": "2026-12-10T06:34:52Z",
    "kickoff_source_disagreement": {
     "value_utc": "2026-12-10T13:30:00Z",
     "source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -66300,7 +66535,7 @@
     }
    ],
    "kickoff_previous_utc": "2026-12-10T16:00:00Z",
-   "kickoff_changed_at": "2026-12-10T06:31:25Z",
+   "kickoff_changed_at": "2026-12-10T06:34:52Z",
    "kickoff_source_disagreement": {
     "value_utc": "2026-12-10T16:00:00Z",
     "source": "https://www.ysscores.com/ar/match_date_to?December 10,2026",
@@ -67870,9 +68105,15 @@
    "postponed_source_label": null,
    "postponed_source_url": null,
    "read_at_utc": null,
-   "referee_ar": null,
+   "referee_ar": "كريس كافانا",
    "referee_ar_previous": null,
-   "referee_ar_provenance": null,
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_12_15_00_ys_9879_ys_9937.json",
+    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4741957",
+    "read_at_utc": "2026-12-08T14:24:17Z",
+    "name_source": "source"
+   },
    "rekeyed_from": null,
    "round_ar": null,
    "score": null,
@@ -67923,7 +68164,6 @@
    "candidate_at_utc": "2026-12-09T04:11:08Z",
    "kickoff_passed_s": null,
    "channel_read_at_utc": "2026-12-09T22:14:14Z",
-   "referee_ar_absent": "not_read",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -68214,9 +68454,15 @@
    "postponed_source_label": null,
    "postponed_source_url": null,
    "read_at_utc": null,
-   "referee_ar": null,
+   "referee_ar": "ستيوارت أتويل",
    "referee_ar_previous": null,
-   "referee_ar_provenance": null,
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_12_15_00_ys_8650_ys_8463.json",
+    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4741954",
+    "read_at_utc": "2026-12-08T14:24:17Z",
+    "name_source": "source"
+   },
    "rekeyed_from": null,
    "round_ar": null,
    "score": null,
@@ -68267,7 +68513,6 @@
    "candidate_at_utc": "2026-12-09T04:11:08Z",
    "kickoff_passed_s": null,
    "channel_read_at_utc": "2026-12-09T22:14:16Z",
-   "referee_ar_absent": "not_read",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -72831,9 +73076,15 @@
    "postponed_source_label": null,
    "postponed_source_url": null,
    "read_at_utc": null,
-   "referee_ar": null,
+   "referee_ar": "كريج باوسون",
    "referee_ar_previous": null,
-   "referee_ar_provenance": null,
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_12_15_00_ys_8344_ys_8466.json",
+    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4745978",
+    "read_at_utc": "2026-12-08T14:24:20Z",
+    "name_source": "source"
+   },
    "rekeyed_from": null,
    "round_ar": null,
    "score": null,
@@ -72883,7 +73134,6 @@
    "candidate_from": "pipeline/commentator_urls.json",
    "candidate_at_utc": "2026-12-09T04:11:08Z",
    "kickoff_passed_s": null,
-   "referee_ar_absent": "not_read",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -73832,9 +74082,15 @@
    "postponed_source_label": null,
    "postponed_source_url": null,
    "read_at_utc": null,
-   "referee_ar": null,
+   "referee_ar": "آندي مادلي",
    "referee_ar_previous": null,
-   "referee_ar_provenance": null,
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_13_14_00_ys_9825_ys_8678.json",
+    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4741961",
+    "read_at_utc": "2026-12-08T14:24:22Z",
+    "name_source": "source"
+   },
    "rekeyed_from": null,
    "round_ar": null,
    "score": null,
@@ -73885,7 +74141,6 @@
    "candidate_at_utc": "2026-12-09T06:28:09Z",
    "kickoff_passed_s": null,
    "channel_read_at_utc": "2026-12-09T22:14:35Z",
-   "referee_ar_absent": "not_read",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -74004,9 +74259,15 @@
    "postponed_source_label": null,
    "postponed_source_url": null,
    "read_at_utc": null,
-   "referee_ar": null,
+   "referee_ar": "دارين انجلاند",
    "referee_ar_previous": null,
-   "referee_ar_provenance": null,
+   "referee_ar_provenance": {
+    "source": "match_details",
+    "source_label": "match_details/2026_12_13_14_00_ys_10204_ys_8668.json",
+    "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4741960",
+    "read_at_utc": "2026-12-08T14:24:22Z",
+    "name_source": "source"
+   },
    "rekeyed_from": null,
    "round_ar": null,
    "score": null,
@@ -74057,7 +74318,6 @@
    "candidate_at_utc": "2026-12-09T06:28:09Z",
    "kickoff_passed_s": null,
    "channel_read_at_utc": "2026-12-09T22:14:36Z",
-   "referee_ar_absent": "not_read",
    "round_ar_absent": "not_read",
    "competition_ar_provenance": {
     "source": "match_channels",
@@ -119254,10 +119514,10 @@
   }
  ],
  "commentators_checked_at": "2026-12-05T16:00:00Z",
- "updated": "2026-12-10T06:31:25Z",
+ "updated": "2026-12-10T06:34:53Z",
  "follow_filter": {
   "schema": "follow-filter/1",
-  "decided_at": "2026-12-10T06:31:25Z",
+  "decided_at": "2026-12-10T06:34:52Z",
   "alias_table_schema": "competition-alias-table/5",
   "alias_table_sha256": "9be50fa3bb49f70f658276aae7a62185cbb72c8afbabc94f0daadaca34d1bb53",
   "alias_table_competitions_followed": 34,
@@ -119318,7 +119578,7 @@
    }
   ]
  },
- "built_from_sha": "e3f0131f2b0d4e8256db7d317cf8c1d17fa51c9f",
+ "built_from_sha": "96322c3c40eb0ec581913dcbd9cf4eca0f839c27",
  "carried_no_read": {
   "carried": 17,
   "no_read": 5,

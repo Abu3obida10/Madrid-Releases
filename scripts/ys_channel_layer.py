@@ -538,7 +538,7 @@ def fetch(args):
             except Exception as e:  # noqa: BLE001
                 print('  fallback GET failed %s: %s' % (alt, e))
         rec = {'match_key': row.get('match_key'), 'ys_match_id': mid, 'url': url,
-               'home': home, 'away': away, 'competition': row.get('competition'),
+               'home': home, 'away': away, 'competition': row.get('competition'), 'competition_ar': row.get('competition'),
                'kickoff_utc': row.get('kickoff_utc'), 'fetched_at': stamp(),
                'source': 'ysscores', 'match_score': round(score, 2), 'home_away_swapped': swapped}
         rec.update(info)
@@ -829,7 +829,7 @@ def apply_layer(args):
         if best_ratio < CLOSE_MIN or (best_ratio - runner) < CLOSE_MARGIN:
             ambiguous.append({'fixture': '%s - %s' % (rec.get('home'), rec.get('away')),
                               'kickoff_utc': rec.get('kickoff_utc'),
-                              'competition': rec.get('competition'),
+                              'competition': rec.get('competition'), 'competition_ar': rec.get('competition'),
                               'best': '%s - %s' % (best_row.get('home_name_ar') or best_row.get('home'),
                                                    best_row.get('away_name_ar') or best_row.get('away')),
                               'best_ratio': round(best_ratio, 3), 'runner_up_ratio': round(runner, 3),
@@ -949,7 +949,7 @@ def apply_layer(args):
                                   'fixture': '%s - %s' % (rec.get('home'), rec.get('away')),
                                   'candidate': '%s - %s' % (row.get('home_name_ar') or row.get('home'),
                                                             row.get('away_name_ar') or row.get('away')),
-                                  'competition': rec.get('competition'),
+                                  'competition': rec.get('competition'), 'competition_ar': rec.get('competition'),
                                   'kickoff_utc': rec.get('kickoff_utc'),
                                   'joined': how, 'at': stamp()})
             hist = [h for h in (rec.get('key_history') or []) if h != old]

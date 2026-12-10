@@ -131,7 +131,7 @@ def to_row(r):
     return {
         'match_key': r['match_key'], 'date': r['date'], 'kickoff_utc': ko or None,
         'kickoff_gmt': ko[11:16] if ko else None,
-        'competition': r.get('competition_ar'),
+        'competition': r.get('competition_ar'), 'competition_ar': r.get('competition_ar'),
         'home': r['home_ar'], 'away': r['away_ar'],
         'home_name_ar': r['home_ar'], 'away_name_ar': r['away_ar'],
         # match_channels' own status vocabulary for a kickoff: 'confirmed' or 'single-source'. 'two-source' was a

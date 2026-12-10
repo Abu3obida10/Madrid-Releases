@@ -955,7 +955,7 @@ def main(argv=None):
                'sources': [{'source': r['source'], 'url': r['url'], 'read_at_utc': r.get('read_at_utc'),
                             'cache_hit': r.get('cache_hit'), 'read_from': r.get('read_from'),
                             'score': list(score_pair(r)), 'status_text': r.get('status_text'),
-                            'side_order': r.get('side_order'), 'competition': r.get('competition'),
+                            'side_order': r.get('side_order'), 'competition': r.get('competition'), 'competition_ar': r.get('competition'),
                             'match_evidence': r.get('match_evidence')}
                            for r in ended]}
         if len(ended) > 1 and ended[1].get('read_at_utc'):

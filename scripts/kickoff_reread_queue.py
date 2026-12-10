@@ -64,7 +64,7 @@ def build(feed, now, days_floor=2, days_ahead=18):
         rows.append({
             'match_key': m.get('match_key'), 'date': m.get('date'), 'kickoff_utc': m.get('kickoff_utc'),
             'home_ar': m.get('home_name_ar') or m.get('home'), 'away_ar': m.get('away_name_ar') or m.get('away'),
-            'competition': m.get('competition'), 'ys_match_id': m.get('ys_match_id'),
+            'competition': m.get('competition'), 'competition_ar': m.get('competition'), 'ys_match_id': m.get('ys_match_id'),
             'kickoff_state': m.get('kickoff_state'), 'kickoff_source_count': m.get('kickoff_source_count'),
             'kickoff_source': m.get('kickoff_source'), 'why': why,
             'read_by_utc': deadline.strftime('%Y-%m-%dT%H:%M:%SZ'),

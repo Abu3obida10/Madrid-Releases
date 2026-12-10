@@ -160,7 +160,7 @@ def main():
             'date': date,
             'kickoff_gmt': (r.get('kickoff_utc') or '')[11:16],
             'kickoff_utc': r.get('kickoff_utc'),
-            'competition': r.get('competition'),
+            'competition': r.get('competition'), 'competition_ar': r.get('competition'),
             'home': r.get('home_name_ar') or r.get('home'),
             'away': r.get('away_name_ar') or r.get('away'),
             'team': team,

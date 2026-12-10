@@ -544,7 +544,7 @@ def main():
         out_matches.append({
             "match_key": m.get("match_key"),
             "date": m.get("date"),
-            "competition": m.get("competition"),
+            "competition": m.get("competition"), "competition_ar": m.get("competition"),
             "home": m.get("home"),
             "away": m.get("away"),
             "has_satellite_row": bool(sat_here),

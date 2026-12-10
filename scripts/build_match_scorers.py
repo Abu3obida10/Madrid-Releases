@@ -830,7 +830,7 @@ def drop_out_of_scope_rows(doc, shown, fav_ids, hidden=(), path=None):
             unresolved.append(comp)
             kept.append(row)
             continue
-        dropped.append({'match_key': row.get('match_key'), 'competition': comp,
+        dropped.append({'match_key': row.get('match_key'), 'competition': comp, 'competition_ar': comp,
                         'reason': 'out_of_scope_34', 'at_utc': now_utc()})
     if unresolved:
         print('scope: %d row(s) kept with scope_unresolved (%s)'
@@ -904,7 +904,7 @@ def seed_from_centre(doc, nows=None, centre=None):
         got = centre_scorer_rows(m, h, a)
         row = {'match_key': key, 'match_key_source': 'match_center',
                'date': m.get('date') or parts[0], 'kickoff_utc': m.get('kickoff_utc'),
-               'competition': m.get('competition_ar'), 'home_name_ar': m.get('home_ar'),
+               'competition': m.get('competition_ar'), 'competition_ar': m.get('competition_ar'), 'home_name_ar': m.get('home_ar'),
                'away_name_ar': m.get('away_ar'),
                'home_slug': parts[2] if len(parts) > 2 else None,
                'away_slug': parts[3] if len(parts) > 3 else None,

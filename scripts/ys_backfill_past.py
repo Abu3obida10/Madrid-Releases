@@ -227,7 +227,7 @@ def main():
         rec = {'match_key': key, 'ys_match_id': mid, 'url': url,
                'home': row.get('home_name_ar') or row.get('home'),
                'away': row.get('away_name_ar') or row.get('away'),
-               'competition': row.get('competition'), 'kickoff_utc': row.get('kickoff_utc'),
+               'competition': row.get('competition'), 'competition_ar': row.get('competition'), 'kickoff_utc': row.get('kickoff_utc'),
                'fetched_at': yl.stamp(), 'source': 'ysscores', 'match_score': 1.0,
                'home_away_swapped': False}
         rec.update(info)

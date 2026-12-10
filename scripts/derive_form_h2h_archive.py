@@ -76,7 +76,7 @@ def main():
                          'opponent_ar': r.get('away_ar') if was_home else r.get('home_ar'),
                          'was_home': was_home, 'goals_for': gf, 'goals_against': ga,
                          'result': 'W' if gf > ga else ('D' if gf == ga else 'L'),
-                         'competition': r.get('competition'), 'game_id_365': r.get('game_id_365')})
+                         'competition': r.get('competition'), 'competition_ar': r.get('competition'), 'game_id_365': r.get('game_id_365')})
         return {'team_ar': m.get('%s_ar' % side), 'team_id_365': t.get('id_365'),
                 'name_365': t.get('name_365'), 'form_state': 'ok' if form else 'no_finished_match',
                 'form': form, 'form_count': len(form),

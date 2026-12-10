@@ -59,10 +59,10 @@ class ConflictCeiling(unittest.TestCase):
         self.assertEqual(g.gate_verdict({"match_stats.json": r}, [])["ok"], True)
 
     def test_the_ceiling_is_the_number_measured_on_the_served_file(self):
-        # 58 at 2026-12-08T14:42:27Z, 59 after the first rise: one field on one card, read at 14:48:42Z.
-        # 60 at 2026-12-10T00:43:18Z: the 60 disagreeing fields the same commit moved out of `stats` and into
-        # `stats_conflicts`, so the debt stays counted while the value stops being served.
-        self.assertEqual(g.STATS_CONFLICT_CEILING, 60)
+        # 58 at 2026-12-08T14:42:27Z, 59 after the first rise, 60 at 2026-12-10T00:43:18Z - and 5 at
+        # 2026-12-10T03:57:17Z on the served file, which is what the gate counts now. The ceiling follows the
+        # file: at 60 it fired its own "lower me" line in 42 of the last 50 runs and nobody could act on it.
+        self.assertEqual(g.STATS_CONFLICT_CEILING, 5)
 
     def test_a_conflict_kept_under_stats_conflicts_is_still_counted(self):
         # the value leaves `stats`; the disagreement does not leave the file. A counter that read only `stats`

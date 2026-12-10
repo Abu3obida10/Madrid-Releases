@@ -949,7 +949,7 @@ def unclassified_of(results, regressions):
 # Both directions report now (): a disagreement between two sites on one stat field is a
 # counter, not a product defect, and the TV showing a slightly old table is worse than the disagreement itself.
 # The baseline stays here as the number a reader compares against; it no longer decides a publish.
-STATS_CONFLICT_CEILING = 60
+STATS_CONFLICT_CEILING = 5
 
 # Two finished rows published a score read while the match was still being played,
 # because the state moved to finished after the whistle and the score did not move with it. The centre now writes
@@ -1019,11 +1019,28 @@ def goals_missing_is_broken(missing_count, finished_count):
 # A ceiling is a statement about the full feed, so the "it came down" direction only applies to a file that carries
 # at least the number of finished rows it was measured on: a three-row fixture in a test cannot prove the ceiling
 # should fall, and failing it there would teach the next reader to ignore the check. A rise still fails on any size.
-FINISHED_ROWS_BASELINE = 364
 
 # The same floor the centre build writes with, restated here on purpose: the gate must be able to say what the rule
 # is without importing the builder. A test pins the two equal.
 SCORE_READ_FLOOR_MIN_GATE = 95
+
+
+def ceiling_repeats(ctx, check):
+    """(runs carrying this check, runs kept) from health/history.json, or (0, 0) when there is no history.
+
+    A ceiling line that fires every run has stopped being a finding. The count is what turns it back into one:
+    42 of 50 runs says "nobody has lowered this", not "something happened again".
+    """
+    path = (ctx or {}).get("history_path")
+    if not path or not os.path.exists(path):
+        return 0, 0
+    try:
+        doc = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0, 0
+    runs = doc.get("runs") or []
+    n = sum(1 for r in runs if any((f or {}).get("check") == check for f in (r.get("findings") or [])))
+    return n, len(runs)
 
 
 def add_error(res, check, count, detail, sample=None, blocking=None):
@@ -2003,10 +2020,15 @@ def check_match_stats(res, rows, ctx):
                   "disagreement is a decision nobody made, and the ceiling moves only in a commit that moves it"
                   % (STATS_CONFLICT_CEILING, len(conflicts)), conflicts)
     elif len(conflicts) < STATS_CONFLICT_CEILING:
+        _n, _kept = ceiling_repeats(ctx, "stats_conflict_ceiling_stale")
         add_error(res, "stats_conflict_ceiling_stale", STATS_CONFLICT_CEILING - len(conflicts),
-                  "the recorded ceiling for disagreeing stat fields is %d and the file carries %d: lower "
-                  "STATS_CONFLICT_CEILING in this commit, or the ceiling stops measuring anything"
-                  % (STATS_CONFLICT_CEILING, len(conflicts)))
+                  "the recorded ceiling for disagreeing stat fields is %d and the file carries %d: set "
+                  "STATS_CONFLICT_CEILING = %d in this commit%s. A ceiling %d above the file is a one-way check: "
+                  "growth from %d to %d passes unremarked"
+                  % (STATS_CONFLICT_CEILING, len(conflicts), len(conflicts),
+                     (" - this line has appeared in %d of the last %d runs" % (_n, _kept)) if _kept else "",
+                     STATS_CONFLICT_CEILING - len(conflicts), len(conflicts), STATS_CONFLICT_CEILING),
+                  conflicts)
     add_metric(res, "stats_conflict_fields", len(conflicts), len(entries),
                "stat fields whose two sources disagree: the FotMob value is published with disagreement true and "
                "both values kept in sources[]", conflicts)
@@ -2043,7 +2065,7 @@ def check_score_read(res, rows, ctx):
                   "now): the score is a mid-match read, re-read the page or correct it in "
                   "data/score_corrections.json" % (SCORE_READ_FLOOR_MIN_GATE, SCORE_READ_BEFORE_END_CEILING,
                                                    len(early)), early)
-    elif len(finished) >= FINISHED_ROWS_BASELINE and len(early) < SCORE_READ_BEFORE_END_CEILING:
+    elif len(early) < SCORE_READ_BEFORE_END_CEILING:
         # The same rule as the goals ceiling: the number printed next to a check must be
         # the rows at fault, and the ceiling is named as a ceiling.
         add_error(res, "score_read_before_end_ceiling_stale",
@@ -2075,7 +2097,7 @@ def check_score_read(res, rows, ctx):
                   "finished rows with a result, no goal list and no reason rose above the recorded ceiling of %d "
                   "(%d now): an absence nobody wrote reads as 'there were no goals'" % (GOALS_MISSING_CEILING,
                                                                                        len(missing)), missing)
-    elif len(finished) >= FINISHED_ROWS_BASELINE and len(missing) < GOALS_MISSING_CEILING:
+    elif len(missing) < GOALS_MISSING_CEILING:
         # "الرقم اللي بيطبع هو السقف مش عدد الصفوف... يطبع الصفوف (٠) والسقف في نفس
         # السطر، وبطريقة تفرّق بينهم." The count is the gap, and the line names the rows at fault and the ceiling
         # apart from it, so nobody reads the ceiling as a number of broken rows again.
@@ -6232,7 +6254,8 @@ def main(argv=None):
 
     wanted = [n.strip() for n in a.only.split(",") if n.strip()] or list(SPECS)
     ctx = {"now": now_utc(), "sample": 0 if a.no_http else sample, "offline": a.no_http,
-           "dir": a.dir, "dirty": git_dirty_paths(a.dir)}
+           "dir": a.dir, "dirty": git_dirty_paths(a.dir),
+           "history_path": a.history or os.path.join(os.path.dirname(a.health) or ".", "history.json")}
 
     ch_path = os.path.join(a.dir, "channels_frequencies.json")
     channels_doc = None

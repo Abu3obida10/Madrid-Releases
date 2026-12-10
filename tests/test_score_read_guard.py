@@ -26,6 +26,8 @@ import build_match_center as C  # noqa: E402
 import validate_feeds as V  # noqa: E402
 
 
+FULL_FEED = 400  # enough finished rows that the ceiling branches are reached, no longer a constant in the gate
+
 def row(home=1, away=1, kickoff='2026-12-06T13:30:00Z', read='2026-12-06T15:30:00Z',
         status='finished', scorers=None, absent=None):
     rec = {'match_key': '2026-12-06|13:30|ys:1|ys:2', 'kickoff_utc': kickoff, 'status': status,
@@ -207,7 +209,7 @@ class TheGateFailsBothWays(unittest.TestCase):
         listed = {'home': [{'player': 'a'}], 'away': [{'player': 'b'}]}
         rows = [row(read='2026-12-06T14:54:00Z', scorers=listed) for _ in range(early)]
         rows += [row(home=2, away=1, scorers={'home': [], 'away': []}) for _ in range(missing)]
-        rows += [row(scorers=listed) for _ in range(V.FINISHED_ROWS_BASELINE - early - missing)]
+        rows += [row(scorers=listed) for _ in range(FULL_FEED - early - missing)]
         C.annotate_score_read(rows)
         C.annotate_goals_state(rows)
         return rows
@@ -220,15 +222,21 @@ class TheGateFailsBothWays(unittest.TestCase):
             checks = {e['check'] for e in self._run(rows)['errors']}
         self.assertIn('score_read_before_end_ceiling_stale', checks)
 
-    def test_a_small_document_cannot_prove_the_ceiling_should_fall(self):
-        """A three-row fixture is not the feed: the stale direction must not fire there, or every test that builds a
-        small centre would fail for a reason that has nothing to do with what it is testing."""
+    def test_a_small_document_is_judged_too(self):
+        """2026-12-10: the finished-rows baseline that used to skip this on a small document is gone. It sat at 364
+        while the centre carried 293 finished rows, so it skipped the check on every run and nothing said so. The
+        stale line now fires on any document, and it names the rows at fault apart from the ceiling - a small
+        document reads "rows at fault: 0; recorded ceiling: 2", not "two broken rows"."""
         rows = [row(scorers={'home': [{'player': 'a'}], 'away': [{'player': 'b'}]})]
         C.annotate_score_read(rows)
         C.annotate_goals_state(rows)
-        checks = {e['check'] for e in self._run(rows)['errors']}
+        res = self._run(rows)
+        checks = {e['check'] for e in res['errors']}
+        self.assertIn('goals_missing_ceiling_stale', checks)
+        stale = [e for e in res['errors'] if e['check'] == 'goals_missing_ceiling_stale'][0]
+        self.assertIn('rows at fault: 0', stale['detail'])
+        # the score-read ceiling is 0, so its stale direction (len(early) < 0) is unreachable by construction
         self.assertNotIn('score_read_before_end_ceiling_stale', checks)
-        self.assertNotIn('goals_missing_ceiling_stale', checks)
 
     def test_the_stale_line_names_the_rows_and_the_ceiling_apart(self):
         # Owner 2026-12-09 (parent): the number printed used to be the ceiling, so "2" read as two broken rows when

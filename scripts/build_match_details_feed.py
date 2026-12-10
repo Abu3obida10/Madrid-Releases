@@ -2880,6 +2880,40 @@ def form_absence(doc, home_id, away_id, team_blocks):
     return FORM_SIDE_ABSENT['both' if len(missing) == 2 else missing[0]]
 
 
+def drop_past_next_match(doc, now=None):
+    """A team's `next_match` whose kickoff has passed is not published, on a carried document too.
+
+    "Next" is a claim about the clock, and the block is only rebuilt when the team page is read again. A fixture
+    outside the read window is never read again, so a guard that lives in the builder never sees its carried block:
+    measured on the served set at 2026-12-10T08:03:47Z, all 1175 `teams.*.next_match` blocks carried a read from
+    2026-12-06 or 2026-12-09, and 452 of them named a kickoff that had already passed, across 340 documents. The
+    document is the thing that ships, so the rule runs here, on whatever block it carries: the block goes and the
+    team says why with `next_match_absent`. Its provenance entry goes with it, because a source entry for a block
+    that is not published is a read time for a field the file does not carry.
+
+    A date that does not read as a time is not a past date: nothing is dropped on a parse failure.
+    """
+    stamp = now if now is not None else time.time()
+    dropped = 0
+    for side in ('home', 'away'):
+        tb = ((doc or {}).get('teams') or {}).get(side)
+        if not isinstance(tb, dict):
+            continue
+        nxt = tb.get('next_match')
+        if not isinstance(nxt, dict):
+            continue
+        when = _epoch(nxt.get('date'))
+        if when is None or when > stamp:
+            continue
+        tb.pop('next_match', None)
+        prov = tb.get('provenance')
+        if isinstance(prov, dict):
+            prov.pop('next_match', None)
+        tb['next_match_absent'] = 'kickoff_passed'
+        dropped += 1
+    return dropped
+
+
 def apply_form_absence(doc):
     """Make the row's own `absent.form` agree with the block it is about to publish.
 
@@ -5544,6 +5578,9 @@ def main():
             a_field_states_the_language_it_is_in(doc)
             doc['h2h'] = h2h_block_stated(doc.get('h2h'))
             apply_form_absence(doc)
+            # the same clock rule, on the document rather than on the build: a carried team block never passes
+            # through team_info_block again, so the block it carries is the one that would ship
+            drop_past_next_match(doc)
             doc['written_at'] = _stamp
             _name = slug(mk) + '.json'
             _wrote.add(_name)

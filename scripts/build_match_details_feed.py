@@ -2095,6 +2095,48 @@ def goals_reconcile(goals, score):
                   'published and the score stands' % (got[0], got[1], want[0], want[1]))
 
 
+def drop_goals_that_contradict_the_score(doc, rec=None, index_row=None):
+    """A goals block that disagrees with the row's own score does not ship, and the row says why.
+
+    2026-12-10: a shard built mid-match carries the goal list of that minute. When a later build's fresh block is
+    dropped (every row unwitnessed) the old block is carried, and the shard then publishes a list that contradicts
+    its own score: `2026-12-09|16:00|ys:102122|ys:102153` shipped 2-1 with one goal named and
+    `2026-12-09|20:00|ys:9825|ys:8633` shipped 2-4 with four, while `absent_reason.goals` on the same file said "the
+    block is not published". The list is what the screen draws, so the sentence lost to the data.
+
+    A block that does not add up is removed here, with the two numbers named in the reason, and
+    `goals_stale_dropped` records expected and found so the next build reads the fixture again instead of carrying
+    the same list forward. A row with no goals, or with no score to compare against, is left alone: absence is not a
+    contradiction, and a row that agrees has the marker cleared.
+    """
+    want = goals_wanted(doc.get('score') or (rec or {}).get('score'))
+    rows = doc.get('goals')
+    if want is None or not rows:
+        doc.pop('goals_stale_dropped', None)
+        return doc
+    got = goals_side_count(rows)
+    if got == want:
+        doc.pop('goals_stale_dropped', None)
+        return doc
+    doc.pop('goals', None)
+    doc.pop('goals_witness', None)
+    doc.pop('goals_merged', None)
+    said = ('the goal list on this row says %d-%d and the score says %d-%d, so the list is dropped and the score '
+            'stands; the fixture is read again next build' % (got[0], got[1], want[0], want[1]))
+    token = 'goals_fewer_than_score' if sum(got) < sum(want) else 'goals_more_than_score'
+    doc.setdefault('absent', {})['goals'] = '%s: %s' % (token, said)
+    # the index says whether a row has a goal list, and it is built before this point: a row whose list was just
+    # dropped must not leave the index claiming one, or the app draws a block it was told would be full.
+    if isinstance(index_row, dict) and isinstance(index_row.get('has'), dict):
+        index_row['has']['goals'] = False
+    doc.setdefault('absent_reason', {})['goals'] = said
+    doc['goals_stale_dropped'] = {'expected': {'home': want[0], 'away': want[1]},
+                                  'found': {'home': got[0], 'away': got[1]},
+                                  'rule': 'a goal list that disagrees with its own score is not published, and the '
+                                          'next build reads the fixture again rather than carrying the list'}
+    return doc
+
+
 GOALS_READS_FILE = 'data/goals_page_reads.json'
 _GOALS_READS = None
 
@@ -4718,6 +4760,9 @@ def main():
             if _seen and isinstance(index_rows.get(mk), dict):
                 index_rows[mk]['last_read_at'] = time.strftime('%Y-%m-%dT%H:%M:%SZ',
                                                                time.gmtime(max(_seen)))
+            # 2026-12-10: last thing before the write, so it sees the list that would actually ship - a fresh
+            # block, a carried one, or a merge of both.
+            doc = drop_goals_that_contradict_the_score(doc, rec, index_rows.get(mk))
             doc['written_at'] = _stamp
             _name = slug(mk) + '.json'
             _wrote.add(_name)

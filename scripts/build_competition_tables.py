@@ -1236,6 +1236,11 @@ def mark_missing_teams(rec):
                 r.pop('team_missing', None)
                 continue
             r['team_missing'] = True
+            # A row with no team and no words is a blank beside a player's name, and
+            # a blank is a defect even when nothing can be filled. The source says competitorId -1 with isLeftClub for
+            # a player who has left the club he scored for, so the club is genuinely unknown here; the sentence says
+            # that instead of leaving the screen to draw nothing.
+            r.setdefault('team_missing_ar', 'النادي مش معروف')
             missing += 1
     if missing:
         rec['teams_missing'] = missing

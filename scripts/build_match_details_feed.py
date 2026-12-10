@@ -4978,6 +4978,81 @@ def player_entry(p, names, tb):
     return e
 
 
+PLAYER_STAT_COUNTS = (('goals', 27), ('assists', 26), ('shots', 3), ('minutes', 30),
+                      ('interceptions', 41), ('clearances', 40))
+# The two the source prints as a fraction: "56/67 (84%)" is 56 accurate passes out of 67, and "3/4 (75%)" is 3
+# tackles won out of 4. Both numbers are kept so the percentage is never the only thing that survives.
+PLAYER_STAT_FRACTIONS = (('accurate_passes', 19, 'passes'), ('tackles', 39, 'tackles_attempted'))
+
+
+def stat_count(value):
+    """The count the source prints, as a number: "90'" -> 90, "56/67 (84%)" -> 56, "0" -> 0, absent -> None."""
+    m = re.match(r'\s*(\d+)', str(value if value is not None else ''))
+    return int(m.group(1)) if m else None
+
+
+def player_match_stats(game, game_id):
+    """What 365 states for each player in this game, under the names it numbers the stats with.
+
+    The game is the one the venue and the referee are read from, so this costs no request of its own. Reading by
+    the source's own type id rather than by the printed name: the name is Arabic prose that follows whichever
+    language the page was asked in, while 19 is accurate passes on every competition read (checked on 4804769,
+    الدوري المصري, 2026-12-10). A type the source does not state for a player has no key on his row - the row is
+    never padded with a zero - and a player it states nothing for is left out rather than listed empty. Nothing is
+    renamed: 365 publishes no blocks, so interceptions and clearances are published as themselves and no field here
+    borrows that word.
+    """
+    g = (game or {}).get('game') or {}
+    members = {m.get('id'): m for m in (g.get('members') or []) if isinstance(m, dict)}
+    out = {}
+    for side, key in (('home', 'homeCompetitor'), ('away', 'awayCompetitor')):
+        comp = g.get(key) or {}
+        rows = []
+        for m in ((comp.get('lineups') or {}).get('members') or []):
+            if not isinstance(m, dict):
+                continue
+            who = members.get(m.get('id')) or {}
+            name = who.get('name')
+            if not name:
+                continue
+            row = {'name_ar': name}
+            if who.get('jerseyNumber') is not None:
+                row['shirt_number'] = who['jerseyNumber']
+            position_ar = (m.get('position') or {}).get('name')
+            if position_ar:
+                row['position_ar'] = position_ar
+            stated = {s.get('type'): s.get('value') for s in (m.get('stats') or []) if isinstance(s, dict)}
+            for field, stat_type in PLAYER_STAT_COUNTS:
+                count = stat_count(stated.get(stat_type))
+                if count is not None:
+                    row[field] = count
+            for field, stat_type, out_of_field in PLAYER_STAT_FRACTIONS:
+                count = stat_count(stated.get(stat_type))
+                if count is None:
+                    continue
+                row[field] = count
+                parts = str(stated.get(stat_type)).split('/')
+                if len(parts) > 1:
+                    out_of = stat_count(parts[1])
+                    if out_of is not None:
+                        row[out_of_field] = out_of
+            if any(k in row for k, _t in PLAYER_STAT_COUNTS) or any(k in row for k, _t, _o in PLAYER_STAT_FRACTIONS):
+                rows.append(row)
+        if rows:
+            out[side] = {'team_ar': comp.get('name'), 'rows': rows}
+    if not out:
+        return None
+    block = {'source': S_365, 'source_url': GAME_365_URL % game_id,
+             'read_at_utc': (game or {}).get('_read_at_utc'), 'game_id': game_id,
+             'types': {'goals': 27, 'assists': 26, 'shots': 3, 'minutes': 30, 'interceptions': 41,
+                       'clearances': 40, 'accurate_passes': 19, 'tackles': 39},
+             'rule': ('every number is the one 365 states for that player in this game; a stat it does not state '
+                      'for him has no key and is never written as a zero; accurate_passes is out of passes and '
+                      'tackles out of tackles_attempted; 365 publishes no blocks and none is named here')}
+    block.update(out)
+    return block
+
+
 def players_block(side, tb, names):
     """The team page's own stars, with the numbers that page states for each of them.
 
@@ -5712,6 +5787,17 @@ def main():
                             'read_failed (365, %s): the 365 game for this fixture could not be read this '
                             'cycle, so no source states it' % _e365)
             fill_from_365(doc, _g365, fid, restate=(_fid_from == 'provenance'))
+            # The player numbers travel in the same read as the venue and the referee: the game is already here,
+            # so this is a second look at one response rather than a new request. A game with no player numbers
+            # (a fixture that has not kicked off) publishes no block, and says so in `absent` rather than shipping
+            # an empty one.
+            _ps = player_match_stats(_g365, fid)
+            if _ps:
+                doc['player_stats'] = _ps
+            else:
+                doc.setdefault('absent', {})['player_stats'] = (
+                    'no_player_stats_in_the_365_game: the game this fixture resolved to states no per-player '
+                    'numbers (a fixture that has not been played has none)')
             # The venue and the referee are the two fields the gate counts as missing, and 365 is a source for
             # both: a row whose coverage says "read this cycle" must name this read, or the row publishes a
             # value and a statement that no source states it in the same document.

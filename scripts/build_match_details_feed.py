@@ -44,6 +44,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
 from competition_display import display_ar  # noqa: E402
+import club_name_key  # noqa: E402  one key for a club name, so a table row is not matched by eye
 import carry_mark  # noqa: E402  a carried value says which file it came from and how old its read is
 import check_layer_freshness as freshness  # noqa: E402  a write reports how old the file it replaced was
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -2944,6 +2945,169 @@ def commentators_block(rec):
     return block
 
 
+def channel_block(rec, centre_updated_at=None):
+    """The broadcaster the centre states for this fixture, in the same shape as the commentator beside it.
+
+    The details document carried the commentator and not the channel, so a card built from it had the name of the
+    man talking and no name of the station carrying him - and the centre states both on the same row, from the same
+    read. A second channel the centre also states is published beside the first rather than instead of it, and a
+    fixture two lists disagree on keeps both readings with the reason it carries two, because neither is chosen.
+
+    Nothing is invented and no state is inherited: a row that states no channel, no second channel and no state
+    publishes no block, and `detail_source` names the file the value was read from, that file's own build time and
+    the read time the value carries when it carries one.
+    """
+    name = str(rec.get('channel_ar') or rec.get('channel_primary') or '').strip()
+    alt = str(rec.get('channel_alt') or '').strip()
+    others = [str(c).strip() for c in (rec.get('channel_others') or []) if str(c).strip()]
+    state = str(rec.get('channel_state') or '').strip()
+    dispute = rec.get('channel_disputed')
+    disputed = [dict(d) for d in dispute if isinstance(d, dict) and d.get('channel')] \
+        if isinstance(dispute, list) else []
+    if not (name or alt or others or state or disputed):
+        return None
+    prov = rec.get('channel_provenance') or {}
+    read = rec.get('channel_read_at_utc')
+    source = pv(str(prov.get('source_label') or prov.get('source') or S_CENTRE),
+                prov.get('source_url'), read)
+    block = {}
+    if name:
+        block['name_ar'] = name
+        block['name_ar_source'] = 'source'
+    if alt:
+        block['alt_ar'] = alt
+    if others:
+        block['others_ar'] = others
+    if state:
+        block['state'] = state
+    note = str(rec.get('channel_state_note_ar') or '').strip()
+    if note:
+        block['state_note_ar'] = note
+    if disputed:
+        block['dispute'] = {
+            'rule': 'a second list states another channel for this fixture; both readings are kept and neither is chosen',
+            'values': disputed}
+    block['sources'] = [dict(source)]
+    block['detail_source'] = {'file': 'match_center.json',
+                              'file_updated_at': centre_updated_at,
+                              'value_read_at_utc': read}
+    return block
+
+
+def standings_sides(rec, standings, ties, name_competitions=None):
+    """Where each side of this fixture sits in its competition's table, or the reason it cannot be said.
+
+    The table is published whole because the screen shades the two rows in it, and the two rows are named here
+    rather than left to the reader to find by eye. A row is tied to a side by the source's own competitor id when
+    the crosswalk carries one, and only otherwise by the club's name - a name that the shared key calls the same
+    club for exactly one row of this competition. Two rows or none is not a tie: the block is not published and
+    the document records which of the two it was, because a guessed row puts another club's position on this
+    fixture's screen and that is worse than a blank.
+
+    `cross_competition` marks a name this competition's table and another one both carry, so the pairs can be
+    reviewed by name later; it does not change the match, which is decided inside the fixture's own competition.
+    """
+    competition = str(rec.get('competition_ar') or '').strip()
+    comp = ((standings or {}).get('competitions') or {}).get(competition)
+    if not isinstance(comp, dict):
+        return None, 'no_standings_table_for_competition'
+    rows = [r for t in (comp.get('tables') or []) if isinstance(t, dict)
+            for r in (t.get('rows') or []) if isinstance(r, dict)]
+    if not rows:
+        return None, 'no_standings_table_for_competition'
+    by_competitor = {}
+    for r in rows:
+        cid = str(r.get('source_competitor_id') or '')
+        if cid and cid in (ties or {}):
+            by_competitor[str((ties or {})[cid])] = r
+    sides = {}
+    for side in ('home', 'away'):
+        name = rec.get('%s_ar' % side)
+        row = by_competitor.get(str(rec.get('%s_team_id' % side) or ''))
+        matched_by = 'id'
+        if row is None:
+            same = [r for r in rows
+                    if club_name_key.compare(name, r.get('name_ar')) == club_name_key.SAME]
+            if len(same) > 1:
+                return None, 'name_matches_more_than_one_row'
+            if not same:
+                return None, 'team_not_in_the_table'
+            row, matched_by = same[0], 'name'
+        sides[side] = {'rank': row.get('rank'),
+                       'team_ar': row.get('name_ar'),
+                       'played': row.get('played'),
+                       'points': row.get('points'),
+                       'read_at_utc': row.get('read_at'),
+                       'matched_by': matched_by,
+                       'matched_names': {'fixture': name, 'table': row.get('name_ar')},
+                       'cross_competition': bool(
+                           name_competitions
+                           and (name_competitions.get(club_name_key.key(name)) or set()) - {competition})}
+    read_times = {s['read_at_utc'] for s in sides.values()}
+    block = {
+        'competition_ar': competition,
+        'table': [{'rank': r.get('rank'), 'team_ar': r.get('name_ar'),
+                   'played': r.get('played'), 'points': r.get('points')} for r in rows],
+        'sides': sides,
+        'detail_source': {'file': 'competition_standings.json',
+                          'file_updated_at': (standings or {}).get('updated_at'),
+                          'value_read_at_utc': read_times.pop() if len(read_times) == 1 else None},
+    }
+    return block, None
+
+
+def scorers_sides(rec, scorers):
+    """The scorers table's rows for this fixture's two sides, and where each man stands in it.
+
+    The table a competition publishes is the league's twenty, so a fixture whose two clubs sit outside those
+    twenty has no scorers at all - and the screen showed the league's list above a match it does not describe,
+    which reads as "these are the men in this match". The rows are grouped per side here, with the rank and the
+    goals each man carries, and a side with no row says so instead of vanishing.
+
+    A side is tied to its rows by the club's name through the shared key, and only when the key calls the two the
+    same club. A row the key calls ambiguous is not a tie: the whole block is withheld and the document records
+    which failure it was, because a striker's goals put under the wrong badge is worse than an empty card.
+    """
+    competition = str(rec.get('competition_ar') or '').strip()
+    comp = ((scorers or {}).get('competitions') or {}).get(competition)
+    if not isinstance(comp, dict):
+        return None, 'no_scorers_table_for_competition'
+    rows = [r for r in (comp.get('scorers') or []) if isinstance(r, dict)]
+    if not rows:
+        return None, 'no_scorers_table_for_competition'
+    sides = {}
+    for side in ('home', 'away'):
+        name = rec.get('%s_ar' % side)
+        same, ambiguous = [], []
+        for r in rows:
+            verdict = club_name_key.compare(name, r.get('team_ar'))
+            if verdict == club_name_key.SAME:
+                same.append(r)
+            elif verdict == club_name_key.AMBIGUOUS:
+                ambiguous.append(r)
+        if ambiguous:
+            return None, 'team_name_is_ambiguous'
+        sides[side] = {'team_ar': name,
+                       'matched_by': 'name',
+                       'players': [{'rank': r.get('rank'),
+                                    'player_ar': r.get('player_ar'),
+                                    'goals': r.get('value'),
+                                    'read_at_utc': r.get('read_at')} for r in same]}
+    if not any(sides[s]['players'] for s in sides):
+        return None, 'neither_side_has_a_row_in_the_top_scorers'
+    read_times = {r.get('read_at') for r in rows if r.get('read_at')}
+    return {
+        'competition_ar': competition,
+        'table_size': len(rows),
+        'table': [{'rank': r.get('rank'), 'player_ar': r.get('player_ar'),
+                   'team_ar': r.get('team_ar'), 'goals': r.get('value')} for r in rows],
+        'sides': sides,
+        'detail_source': {'file': 'competition_scorers.json',
+                          'file_updated_at': (scorers or {}).get('updated_at'),
+                          'value_read_at_utc': read_times.pop() if len(read_times) == 1 else None},
+    }, None
+
+
 def form_absent_reason(home_id, away_id, team_blocks):
     """Why a fixture has no form, in whichever of the three states is true.
 
@@ -4751,6 +4915,23 @@ def main():
     page_h2h_doc = load('data/fotmob_page_h2h.json')
     page_h2h = (page_h2h_doc or {}).get('matches') or {}
     stats = {v['match_key']: v for v in (load('match_stats.json') or {}).get('matches') or []}
+    # the competition tables and the crosswalk that ties a table row to a side by the source's own competitor id;
+    # the names map is built once so a row can say when another competition's table carries the same club name
+    _standings_doc = load('competition_standings.json') or {}
+    standings = _standings_doc.get('competitions') or {}
+    standings_ties = {}
+    for _t in (load('data/club_ties_365.json') or {}).get('ties') or []:
+        _cid, _tid = str(_t.get('c365_competitor_id') or ''), _t.get('centre_team_id')
+        if _cid and _tid is not None:
+            standings_ties[_cid] = str(_tid)
+    scorers_doc = load('competition_scorers.json') or {}
+    standings_names = {}
+    for _comp_name, _comp in standings.items():
+        for _tbl in (_comp.get('tables') or []):
+            for _r in (_tbl.get('rows') or []):
+                _k = club_name_key.key(_r.get('name_ar'))
+                if _k:
+                    standings_names.setdefault(_k, set()).add(_comp_name)
     events = {v['match_key']: v for v in (load('match_events.json') or {}).get('matches') or []}
     stats_id_flags_doc = load('data/stats_id_flags.json') or {}
     stats_id_flags = stats_id_flags_doc.get('matches') or {}
@@ -5249,6 +5430,25 @@ def main():
         _commentators = commentators_block(rec)
         if _commentators:
             doc['commentators'] = _commentators
+        # the broadcaster travels with the document beside the commentator, from the same centre row: a row that
+        # states no channel publishes no block rather than an empty one
+        _channel = channel_block(rec, (center or {}).get('updated_at'))
+        if _channel:
+            doc['channel'] = _channel
+        # where the two sides sit in the competition's table, or the reason the document cannot say: a block with
+        # one row found and one guessed is not published at all
+        _standings, _standings_why = standings_sides(rec, _standings_doc, standings_ties, standings_names)
+        if _standings:
+            doc['standings'] = _standings
+        elif _standings_why:
+            doc.setdefault('absent', {})['standings'] = _standings_why
+        # the scorers table's rows for these two sides, or the reason the document cannot say: the league's list
+        # is published with the two sides named inside it, never as if its twenty men played this match
+        _scorers, _scorers_why = scorers_sides(rec, scorers_doc)
+        if _scorers:
+            doc['scorers'] = _scorers
+        elif _scorers_why:
+            doc.setdefault('absent', {})['scorers'] = _scorers_why
         # ---- absence, with the reason the source that owns the field can give
         # One `probed` flag for the whole fixture let a row say a page had been read
         # when the page that states the field had never been fetched. Each field now answers for its own source.

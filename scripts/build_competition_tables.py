@@ -462,7 +462,7 @@ def _annotate_goals(tables):
     return tables
 
 
-def tables_of(d, crests):
+def _tables_of(d, crests):
     """(tables, status, reason, excluded_rows) from one 365 standings response."""
     stages = d.get('standings') or []
     if not stages:
@@ -494,6 +494,41 @@ def tables_of(d, crests):
                               'status': 'single_source', 'rows': [row_of(r, crests) for r in out]}]),
             'league', None, 0)
 
+
+
+def season_name(d):
+    """The season a 365 standings response belongs to, read from the same answer.
+
+    Every standings block carries `seasonNum`, and the competition block carries `seasons[]` where each entry has
+    `num` and a name ("2026/2027"). The name was in the answer all along and no writer read it, so every table we
+    published could not say which season it was (measured 2026-12-10 on competition 17: standings[0].seasonNum
+    125, competitions[0].seasons[{num: 125, name: "2026/2027"}]). Matched by number only: a name for a different
+    season number is not this table's season, and None is the honest answer when the number is not in the list.
+    """
+    stages = d.get('standings') or []
+    stage = next((s for s in stages if s.get('isCurrentStage')), stages[0] if stages else {})
+    comps = d.get('competitions') or []
+    comp = comps[0] if comps and isinstance(comps[0], dict) else {}
+    num = stage.get('seasonNum')
+    if num is None:
+        num = comp.get('currentSeasonNum')
+    for s in (comp.get('seasons') or []):
+        if isinstance(s, dict) and s.get('num') == num and s.get('name'):
+            return s['name']
+    return None
+
+
+def tables_of(d, crests):
+    """(tables, status, reason, excluded_rows), every table and every row carrying its season."""
+    tables, status, reason, excluded = _tables_of(d, crests)
+    season = season_name(d)
+    for t in tables:
+        t['season'] = season
+        if season is None:
+            t['season_absent'] = 'the response carries no season name for its own seasonNum'
+        for r in (t.get('rows') or []):
+            r['season'] = season
+    return tables, status, reason, excluded
 
 YSTAT_COLS = ('played', 'won', 'drawn', 'lost', 'goals_for', 'goals_against', 'points')
 

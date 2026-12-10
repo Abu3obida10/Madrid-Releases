@@ -6,17 +6,23 @@
  "competition_full_ar": null,
  "home_ar": "أبها",
  "away_ar": "الرياض",
- "status": "not_started",
- "score": null,
+ "status": "live",
+ "score": {
+  "home": 0,
+  "away": 0,
+  "as_of": "2026-12-10T12:31:29.523Z",
+  "source": "live-lane/365scores"
+ },
  "absent": {
   "referee": "removed_unwitnessed",
-  "stats": "not_played",
-  "goals": "not_played",
+  "stats": "removed_unwitnessed",
+  "goals": "no_goals_in_a_0_0",
   "venue.city": "probed_empty",
   "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
   "first_read.why": "the sources read this cycle (filgoal page, lineup file, probe page) do not state first_read at all",
   "scorers": "neither_side_has_a_row_in_the_top_scorers",
-  "events": "no_events_row_for_this_fixture"
+  "events": "no_events_row_for_this_fixture",
+  "player_stats": "no_player_stats_in_the_365_game: the game this fixture resolved to states no per-player numbers (a fixture that has not been played has none)"
  },
  "first_read": {
   "reads": [
@@ -138,14 +144,6 @@
     "avg_age": 25.0,
     "market_value_total": 9998883
    },
-   "next_match": {
-    "date": "2026-12-10T12:30:00.000Z",
-    "competition": "Saudi Pro League",
-    "home": "Abha",
-    "away": "Al Riyadh",
-    "is_home": false,
-    "match_url": "https://www.fotmob.com/matches/abha-vs-al-riyadh/3fgrcb38#1000021486"
-   },
    "crest": "https://images.fotmob.com/image_resources/logo/teamlogo/582739.png",
    "provenance": {
     "name_latin": {
@@ -193,17 +191,13 @@
      "source_url": "https://www.fotmob.com/teams/582739/overview",
      "read_at_utc": "2026-12-06T21:36:37Z"
     },
-    "next_match": {
-     "source": "team_blocks/<team id>.json (FotMob team page)",
-     "source_url": "https://www.fotmob.com/teams/582739/overview",
-     "read_at_utc": "2026-12-06T21:36:37Z"
-    },
     "crest": {
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
     }
-   }
+   },
+   "next_match_absent": "kickoff_passed"
   }
  },
  "players": {
@@ -390,7 +384,7 @@
      "source": "FotMob match page",
      "key": "2026-12-10|12:30|ys:150414|ys:582739",
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1&gameId=4789410",
-     "read_at_utc": "2026-12-10T11:51:29.322819+00:00",
+     "read_at_utc": "2026-12-10T12:27:48.959944+00:00",
      "had": false
     },
     {
@@ -443,7 +437,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-10T12:15:36Z",
+ "written_at": "2026-12-10T12:38:24Z",
  "round": {
   "value": "الجولة 15",
   "source": "365scores game endpoint",
@@ -458,7 +452,13 @@
   "h2h": "not_read_this_cycle",
   "venue.capacity": "the sources read this cycle (filgoal page, lineup file, probe page) state venue but not this value, so the block is published without it",
   "venue.country_code": "the sources read this cycle (filgoal page, lineup file, probe page) state venue but not this value, so the block is published without it",
-  "teams.home.next_match_absent": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it"
+  "teams.home.next_match_absent": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
+  "teams.away.next_match.away": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
+  "teams.away.next_match.competition": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
+  "teams.away.next_match.date": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
+  "teams.away.next_match.home": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
+  "teams.away.next_match.is_home": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it",
+  "teams.away.next_match.match_url": "the sources read this cycle (filgoal page, lineup file, probe page) state teams but not this value, so the block is published without it"
  },
  "coaches": {
   "home": {
@@ -652,5 +652,24 @@
   "finished_matches": 3,
   "source": "match_h2h.json"
  },
- "value_changed_at": "2026-12-10T12:15:36Z"
+ "value_changed_at": "2026-12-10T12:38:24Z",
+ "stopped": {
+  "fields": [
+   "teams.away.next_match.is_home"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, lineup file, probe page) do not state it"
+  }
+ },
+ "absent_reason": {
+  "goals": "the score is 0-0, so there are no goals to list"
+ },
+ "stopped_removed": {
+  "teams.away.next_match.away": "the_document_publishes_a_value_at_this_path",
+  "teams.away.next_match.competition": "the_document_publishes_a_value_at_this_path",
+  "teams.away.next_match.date": "the_document_publishes_a_value_at_this_path",
+  "teams.away.next_match.home": "the_document_publishes_a_value_at_this_path",
+  "teams.away.next_match.match_url": "the_document_publishes_a_value_at_this_path"
+ }
 }

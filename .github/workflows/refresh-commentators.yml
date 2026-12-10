@@ -33,6 +33,13 @@ jobs:
         run: python3 scripts/prep_commentator_urls.py --center match_center.json --hours 168 --budget 900
       - name: Refresh commentators
         run: python3 scripts/commentator_job.py --max-pages "${{ github.event.inputs.max_pages || '40' }}"
+      # 2026-12-10: the merge that consumes pipeline/commentator_fill.json runs here, in the job that writes it,
+      # between the write and the commit. It used to run only in refresh-channels-live, refresh-channels-30 and
+      # match-channels-file, each on its own concurrency group, so the reader could run before the writer or
+      # beside it - and the file it read was generated_at 2026-12-07T19:18:32Z with window_hours 6, a window
+      # that closed two days earlier, while nothing in the repo wrote it at all.
+      - name: Merge the fill into the channels file
+        run: python3 scripts/merge_channel_fill.py --write
       - name: Commit and push
         run: |
           head -c 3000 /tmp/commentator_run.json || true

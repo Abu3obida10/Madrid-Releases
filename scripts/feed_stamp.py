@@ -71,6 +71,30 @@ def _load(path):
         return None
 
 
+def reapply_team_names(doc):
+    """Write the decided team names onto a channels document. Returns values changed, or None for any other file.
+
+    2026-12-10: match_channels.json has nineteen writers, and the decided-name pass lived inside one of them
+    (refresh_channels.reapply_names). Measured on the served file that day: nine values carried a spelling the table
+    in data/team_names.json had already decided against, and running team_names.apply on those same served rows
+    fixed all nine. The code was right; the writer was one of nineteen. The pass lives here so the names are written
+    by whoever saves the file, and a lane added tomorrow inherits it without knowing this exists.
+
+    Only a channels document is touched: `matches` rows that carry `home_name_ar` / `away_name_ar`. The centre's
+    rows carry `home_ar` with a `home_team_id` field and are not this shape, and a document without `matches` is not
+    this file at all.
+    """
+    if not isinstance(doc, dict):
+        return None
+    rows = doc.get('matches')
+    if not isinstance(rows, list):
+        return None
+    if not any(isinstance(r, dict) and ('home_name_ar' in r or 'away_name_ar' in r) for r in rows):
+        return None
+    import team_names  # local: it reads data/team_names.json and this module is imported by everything
+    return team_names.apply(rows, centre=False)
+
+
 def save_feed(path, doc, now=None, content=None, fields=None, read_at=None):
     """Write doc to path, moving the version marker if and only if the content changed.
 
@@ -102,6 +126,11 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None):
         doc["built_from_sha"] = sha
     else:
         doc.pop("built_from_sha", None)
+    named = reapply_team_names(doc)
+    if named is not None:
+        # printed on every channels write, zero included: the first time a lane writes over a decided name has to
+        # show up as a line in that lane's log, not as a number found two days later by a measurement.
+        print('  names from the table at save: %d value(s) changed' % named)
     before = _load(path)
     narrow = content or (lambda d: d)
     changed = before is None or (narrow(_without_read_clock(body(before)))

@@ -115,6 +115,134 @@ def pt(s):
     return dt.datetime.strptime(s, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
 
 
+FILL = os.path.join('pipeline', 'commentator_fill.json')
+FILL_SCHEMA = 'commentator-fill/2'
+NOTE_NOT_ANNOUNCED = 'لسه ما اتعلنوش'
+DISPLAY_NOT_ANNOUNCED = 'القناة والمعلق لسه ما اتعلنوش'
+
+
+def _cairo(ts):
+    """A kickoff as the reader of the file reads it: the clock in Cairo, not UTC."""
+    try:
+        from zoneinfo import ZoneInfo
+        return pt(ts).astimezone(ZoneInfo('Africa/Cairo'))
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+def fill_doc(center, live, keys, failed, stamp, ahead_hours, prev=None):
+    """The fill, in the shape merge_channel_fill.load_commentator_notes reads: note_state and display.
+
+    2026-12-10: the file on disk was generated_at 2026-12-07T19:18:32Z with window_hours 6 - every row in it
+    describes a window that closed two days earlier - and nothing in the repo writes it, while the channels writer
+    reads it every cycle as if it were today's. This lane is the one that opens the page, so this lane writes the
+    file, out of the read it just made and nothing else: a row says announced only when the row carries a name.
+
+    2026-12-10: the header carries two clocks, because one clock cannot say both things. generated_at is when the
+    pages in this file were last read - it does not move in a cycle that read nothing, and with no previous file it
+    is the newest read_at the rows carry. written_at is when the file was written, and moves every time. A field
+    named generated_at that moved on a cycle with no read would call old rows fresh.
+    """
+    by_key = {}
+    for m in center.get('matches') or []:
+        if m.get('match_key'):
+            by_key.setdefault(m['match_key'], {})['centre'] = m
+    for r in live.get('rows') or []:
+        if r.get('match_key'):
+            by_key.setdefault(r['match_key'], {})['live'] = r
+    rows = []
+    named = 0
+    for key in sorted(keys):
+        rec = by_key.get(key) or {}
+        src = rec.get('centre') or rec.get('live') or {}
+        if not src:
+            continue
+        chans = [c for c in (src.get('commentators') or []) if isinstance(c, dict)]
+        name = str(src.get('commentator_ar') or '').strip()
+        page = str(src.get('source_url') or '').strip() or str(src.get('candidate_url') or '').strip() or None
+        read_at = src.get('commentator_read_at_utc')
+        ko = _cairo(src.get('kickoff_utc'))
+        if key in failed:
+            # a page nobody could open is not a page that had nothing to say
+            state, note, display = 'lookup_failed', None, None
+        elif name:
+            state, note, display = 'announced', None, None
+            named += 1
+        else:
+            state, note, display = 'not_published_yet', NOTE_NOT_ANNOUNCED, DISPLAY_NOT_ANNOUNCED
+        sources = [{'name': 'ysscores', 'url': page, 'read_at': read_at}] if page else []
+        rows.append({
+            'match_key': key,
+            'competition': src.get('competition_ar') or src.get('competition'),
+            'home': src.get('home_ar') or src.get('home'),
+            'away': src.get('away_ar') or src.get('away'),
+            'kickoff_cairo': ko.strftime('%Y-%m-%d %H:%M') if ko else None,
+            'read_window_cairo': ('%s-%s' % ((ko - dt.timedelta(minutes=30)).strftime('%H:%M'),
+                                             (ko - dt.timedelta(minutes=10)).strftime('%H:%M'))) if ko else None,
+            'state': state,
+            'commentator_ar': name or None,
+            'primary': chans[0] if chans else None,
+            'secondary': chans[1:],
+            'page_url': page,
+            'centre_channel_state': (rec.get('centre') or {}).get('channel_state'),
+            # two page reads are still one source, so this is true only when the row's own source list names two
+            'confirmed_by_two_independent': len({s['name'] for s in sources}) > 1,
+            'sources': sources,
+            'read_at': read_at,
+            'read_evidence': {'page_url': page, 'read_at': read_at, 'channel_rows': len(chans),
+                              'commentator_named': bool(name), 'lane': 'commentator_job'},
+            'display': display,
+            'note_ar': note,
+            'note_state': state,
+        })
+    reads = [r['read_at'] for r in rows if r.get('read_at')]
+    prev_gen = (prev or {}).get('generated_at') if isinstance(prev, dict) else None
+    if any(r.get('read_at') == stamp for r in rows):
+        generated_at = stamp           # this cycle opened a page
+    elif prev_gen:
+        generated_at = prev_gen        # this cycle read nothing: the rows are as old as they were
+    elif reads:
+        generated_at = max(reads)
+    else:
+        generated_at = None
+    return {
+        'schema': FILL_SCHEMA,
+        'generated_at': generated_at,
+        'written_at': stamp,
+        'center_updated_at': center.get('updated_at'),
+        'ahead_hours': ahead_hours,
+        'note': ('One row per fixture this lane looked at in its own queue, written by the lane that opened the '
+                 'page. note_ar is «لسه ما اتعلنوش» only when a page was read and named nobody; a page that could '
+                 'not be read carries no note and state=lookup_failed, so a failure is never written as «not '
+                 'announced». generated_at is when the pages in this file were last read and does not move in a '
+                 'cycle that read nothing; written_at is when the file was written; each row carries its own '
+                 'read_at, so a row carried from an earlier cycle shows its age beside fresh rows.'),
+        'summary': {'rows': len(rows), 'named': named,
+                    'failed': sum(1 for r in rows if r['state'] == 'lookup_failed')},
+        'rows': rows,
+    }
+
+
+def read_fill(root=None):
+    """The fill as it is on disk now, so a cycle that read nothing can keep its generated_at."""
+    root = root or ROOT
+    try:
+        with open(os.path.join(root, FILL), encoding='utf8') as f:
+            doc = json.load(f)
+        return doc if isinstance(doc, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def write_fill(doc, root=None):
+    root = root or ROOT
+    path = os.path.join(root, FILL)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+    return doc['summary']
+
+
 def applied_doc(center, live, stamp):
     """What this run read, small enough to carry: one row per fixture it touched, its own fields only."""
     def rows_of(rows):
@@ -301,6 +429,7 @@ def main(argv=None, fetch=get, sleep=time.sleep):
             todo.append(item)
             _in_todo.add(item[1]['match_key'])
     log, seen, changed, pages = [], [], 0, 0
+    failed = set()
     evidence_added = 0
     stopped = None
     for _, r in todo[:a.max_pages]:
@@ -315,10 +444,12 @@ def main(argv=None, fetch=get, sleep=time.sleep):
         try:
             h = fetch(_url)
         except Stop as e:
+            failed.add(r['match_key'])
             stopped = str(e)
             break
         pages += 1
         if not h:
+            failed.add(r['match_key'])
             continue
         # Owner 2026-12-09 (parent): the run reads up to 40 pages an hour and used to record only one stamp for
         # the whole run, so no reader could tell whether any page had been read inside its own window - the
@@ -385,6 +516,13 @@ def main(argv=None, fetch=get, sleep=time.sleep):
     # Owner 2026-12-09 (parent): a run that read nothing because it had no page to read is a result, not silence.
     # The file is written when there is something to say - pages read, or fixtures the lane could not open - so an
     # hour with neither leaves the copy on disk alone instead of committing the same numbers again.
+    if todo or failed:
+        # 2026-12-10: the fill is this lane's product and nothing wrote it. It is written whenever this run had a
+        # queue at all - not only when a page was fetched - because the merge that consumes it runs in this same job
+        # a step later: a run that read nothing still has to say which fixtures it looked at and what it knows.
+        _fill = write_fill(fill_doc(center, live, {r['match_key'] for _, r in todo} | failed, failed, stamp,
+                                    a.ahead_hours, prev=read_fill()))
+        print('commentator fill: %d rows, %d named, %d lookup_failed' % (_fill['rows'], _fill['named'], _fill['failed']))
     if pages or skipped_total:
         os.makedirs(os.path.join(ROOT, os.path.dirname(EVIDENCE)), exist_ok=True)
         dump(EVIDENCE, {'schema': 'channel-evidence/1',

@@ -2716,6 +2716,107 @@ def row_census(doc):
     return lengths, cover
 
 
+def _row_label(r):
+    """The name a row is about - the same name a person would use to say which row moved."""
+    for f in ('name_ar', 'name', 'player_ar', 'player_en'):
+        v = r.get(f)
+        if v:
+            return str(v).strip()
+    return ''
+
+
+def _folded_rows(rec):
+    """Every row a record carries, as (its name, the fields it carries a value for)."""
+    out = []
+    for t in rec.get('tables') or []:
+        for r in (t.get('rows') or []) if isinstance(t, dict) else []:
+            if isinstance(r, dict):
+                out.append((_row_label(r), {k for k, v in r.items() if v is not None}))
+    for lst in ('scorers', 'assists'):
+        for r in rec.get(lst) or []:
+            if isinstance(r, dict):
+                out.append((_row_label(r), {k for k, v in r.items() if v is not None}))
+    return out
+
+
+def resolve_folds(doc, on_disk):
+    """The file being replaced, with every fold this build declares resolved into the key that carries the rows.
+
+    Pipeline parent 2026-12-11 (main): the guard was comparing against a tree the build had already structurally
+    changed. When a spelling folds into the key that carries its rows, everything under it vanishes from the count,
+    and a count cannot tell "moved" from "deleted" - so it refused every build for a night, and the only ways out
+    were to weaken the guard or to declare the rows away. The fold record the build already writes says where the
+    rows went; the guard reads it first and compares the after-tree against a before-tree with the folded rows
+    resolved, so a row that moved is not counted as a row that left.
+
+    It keeps its teeth by refusing a fold record that does not match what it folded: a key this file does not have,
+    a row count that disagrees with the rows the folded key carried, a row the key it names does not carry, or a
+    field the folded row carried and that key's row does not. Anything a fold cannot show stays in the count, so a
+    build that really loses rows still trips the guard.
+
+    Returns (rebased, problems, resolved): the before-tree to compare against, what is wrong with the fold records,
+    and how many folds were resolved.
+    """
+    rebased = json.loads(json.dumps(on_disk))
+    problems = []
+    resolved = 0
+    comps = doc.get('competitions') or {}
+    before_comps = rebased.get('competitions') or {}
+    for name, rec in comps.items():
+        if not isinstance(rec, dict):
+            continue
+        for key, merged in (rec.get('merged_entries') or {}).items():
+            fold = (merged or {}).get('folded') if isinstance(merged, dict) else None
+            if not isinstance(fold, dict):
+                continue
+            target = fold.get('identical_to')
+            # the key the fold names is either the competition's own entry or a spelling inside it, which is where
+            # a scorer list folded into another spelling lands
+            target_rec = comps.get(target) if isinstance(target, str) else None
+            if target_rec is None and isinstance(target, str):
+                target_rec = (rec.get('merged_entries') or {}).get(target)
+            if not isinstance(target, str) or not target or target == key or not isinstance(target_rec, dict):
+                problems.append('%s / %s: the fold says its rows are %r, and this file has no such key'
+                                % (name, key, target))
+                continue
+            if _folded_rows(merged):
+                # the key still carries rows in the build being written, so nothing is being folded here and the
+                # record is not a claim about this build - a spelling that came back with rows keeps its old record
+                # until it folds again, and refusing on it would stop the file for a fold nobody made
+                continue
+            old = ((before_comps.get(name) or {}).get('merged_entries') or {}).get(key)
+            rows = _folded_rows(old) if isinstance(old, dict) else []
+            if not rows:
+                # the key carried no rows in the file being replaced: this fold was applied by an earlier build and
+                # its record is history, not a claim about this one. Nothing leaves the count here, so there is
+                # nothing to resolve and nothing to check - refusing on an old record would freeze the file.
+                continue
+            claimed = fold.get('rows')
+            if isinstance(claimed, int) and claimed != len(rows):
+                problems.append('%s / %s: the fold says it carried %d row(s) and the file carries %d'
+                                % (name, key, claimed, len(rows)))
+                continue
+            carried = {}
+            for label, fields in _folded_rows(target_rec):
+                carried.setdefault(label, set()).update(fields)
+            missing = sorted(l for l, _f in rows if l not in carried)
+            if missing:
+                problems.append('%s / %s: %d row(s) folded into %s and that key does not carry them: %s'
+                                % (name, key, len(missing), target, ', '.join(missing[:5])))
+                continue
+            thin = sorted('%s / %s' % (l, f) for l, fields in rows for f in (fields - carried[l]))
+            if thin:
+                problems.append('%s / %s: the row(s) folded into %s do not carry %d field(s) the folded copy had: %s'
+                                % (name, key, target, len(thin), ', '.join(thin[:5])))
+                continue
+            # the rows are on the key the fold names, so the copy under the folded key is not a loss
+            before_comps[name]['merged_entries'][key] = {k: v for k, v in old.items()
+                                                         if k not in ('tables', 'scorers', 'assists')}
+            resolved += 1
+    rebased['competitions'] = before_comps
+    return rebased, problems, resolved
+
+
 def lost_rows(on_disk, doc):
     """Every list shorter than it was, and every list that carries fewer Arabic names than it did."""
     before_len, before_ar = row_census(on_disk)
@@ -2768,6 +2869,114 @@ def churn_leaves(doc, on_disk):
         if touched:
             changed += 1
     return allowed, changed
+
+
+def retired_churn_leaves(doc, on_disk):
+    """Leaves of a list_churn record that has finished its job, counted only where both files prove it.
+
+    Pipeline parent 2026-12-11 (main): the record names who came in and who went out of a list that kept its length.
+    It describes one build's change, and the build that made it wrote it. Once that change is in the published file
+    - the names that went out are gone from the list and the names that came in are on it - and the list has
+    stopped changing, the record is history: its leaves leaving the file are not data this build lost. This is not
+    an exemption for the churn record; it is the evidence that lets a record retire, and the guard proves both
+    halves from the two files. Anything it cannot prove stays counted, so a list that really loses a row still
+    trips the guard.
+    """
+    prev = on_disk.get('competitions') or {}
+    now = doc.get('competitions') or {}
+    saved = 0
+    lines = []
+    for name, rec in now.items():
+        old = prev.get(name)
+        if not isinstance(rec, dict) or not isinstance(old, dict):
+            continue
+        record = old.get('list_churn')
+        if not isinstance(record, dict) or rec.get('list_churn'):
+            continue
+        proven = True
+        described = False
+        for lst in ('scorers', 'assists'):
+            change = record.get(lst)
+            if not isinstance(change, dict):
+                continue
+            now_who = {_who(r) for r in (rec.get(lst) or []) if isinstance(r, dict)}
+            old_who = {_who(r) for r in (old.get(lst) or []) if isinstance(r, dict)}
+            out_names = {(e.get('name') or '').strip() for e in (change.get('out') or []) if isinstance(e, dict)}
+            in_names = {(e.get('name') or '').strip() for e in (change.get('in') or []) if isinstance(e, dict)}
+            out_names.discard('')
+            in_names.discard('')
+            if not out_names and not in_names:
+                proven = False
+                break
+            described = True
+            # the change it describes is in the published list: the names that left are gone, the names that
+            # arrived are there; and the list carries the same members as the file being replaced, so it stopped
+            if out_names & now_who or (in_names - now_who) or old_who != now_who:
+                proven = False
+                break
+        if proven and described:
+            saved += nonnull(record)
+            said = []
+            for lst in ('scorers', 'assists'):
+                change = record.get(lst)
+                if not isinstance(change, dict):
+                    continue
+                out_names = [(e.get('name') or '').strip() for e in (change.get('out') or []) if isinstance(e, dict)]
+                in_names = [(e.get('name') or '').strip() for e in (change.get('in') or []) if isinstance(e, dict)]
+                said.append('%s: %s left, %s arrived' % (lst, ', '.join(n for n in out_names if n) or 'nobody',
+                                                         ', '.join(n for n in in_names if n) or 'nobody'))
+            lines.append('%s: retired its list_churn record (%d leaf/leaves) - it said %s; the list carries the '
+                         'names that arrived and not the names that left, and its members have not changed since'
+                         % (name, nonnull(record), '; '.join(said)))
+    return saved, lines
+
+
+def retired_conflict_leaves(doc, on_disk):
+    """Leaves of a row_conflicts record the fold has refuted, counted only where the fold proves it.
+
+    Pipeline parent 2026-12-11 (main): a row_conflicts record says a spelling carries rows the published entry does
+    not - "2 rows only in this spelling, 14 shared" - and leaves a person to settle it. When that spelling folds
+    into the key that carries its rows, the fold's own evidence refutes the claim: every row the spelling carried is
+    on that key, and every field the folded row carried is on that key's row. Then the record has finished its job
+    and its leaves leaving the file are not a loss. Nothing the fold cannot show is retired, so a conflict that is
+    still real stays counted, and every retirement prints what it retired and the evidence that refuted it.
+    """
+    prev = on_disk.get('row_conflicts') or []
+    now = doc.get('row_conflicts') or []
+    if not prev:
+        return 0, []
+    kept = {json.dumps(r, sort_keys=True, ensure_ascii=False) for r in now if isinstance(r, dict)}
+    comps = doc.get('competitions') or {}
+    before_comps = on_disk.get('competitions') or {}
+    saved = 0
+    lines = []
+    for rec in prev:
+        if not isinstance(rec, dict):
+            continue
+        if json.dumps(rec, sort_keys=True, ensure_ascii=False) in kept:
+            continue
+        name, spelling = rec.get('competition'), rec.get('spelling')
+        crec = comps.get(name) or {}
+        merged = (crec.get('merged_entries') or {}).get(spelling) or {}
+        fold = merged.get('folded') if isinstance(merged, dict) else None
+        target = (fold or {}).get('identical_to') if isinstance(fold, dict) else None
+        target_rec = comps.get(target) if isinstance(target, str) else None
+        if target_rec is None and isinstance(target, str):
+            target_rec = (crec.get('merged_entries') or {}).get(target)
+        old_rec = ((before_comps.get(name) or {}).get('merged_entries') or {}).get(spelling)
+        rows = _folded_rows(old_rec) if isinstance(old_rec, dict) else []
+        if not isinstance(target_rec, dict) or not rows:
+            continue
+        carried = {}
+        for label, fields in _folded_rows(target_rec):
+            carried.setdefault(label, set()).update(fields)
+        if any(l not in carried or (fields - carried[l]) for l, fields in rows):
+            continue
+        saved += nonnull(rec)
+        lines.append('%s: retired its row_conflicts record for %s (%d leaf/leaves) - it said %s row(s) existed '
+                     'only under that spelling; the fold shows all %d row(s) on %s with every field they carried'
+                     % (name, spelling, nonnull(rec), rec.get('rows_only_in_this_spelling'), len(rows), target))
+    return saved, lines
 
 
 def record_list_churn(doc, on_disk):
@@ -2848,7 +3057,20 @@ def write(path, doc, guard=True):
             print(line)
     write_attempt(doc, after, False, drops=_drops)
     if on_disk is not None:
+        raw_before = nonnull(on_disk)
+        on_disk_raw = on_disk          # the file as it stands, before the folds are resolved into it: the conflict
+                                       # records are about what that file carried, so they are read from this copy
+        on_disk, fold_problems, folds = resolve_folds(doc, on_disk)
+        if fold_problems:
+            for line in fold_problems:
+                print('  %s' % line)
+            print('REFUSING to write %s: a fold record does not match what it folded' % path)
+            record_refusal(path, doc, raw_before, after)
+            return False
         before = nonnull(on_disk)
+        if folds:
+            print('%s: %d folded key(s) resolved into the key that carries their rows before the guard counted '
+                  '(%d -> %d leaves)' % (os.path.basename(path), folds, raw_before, before))
         # 2026-12-11 (parent): the manifest's own integrity is refused here, on its own terms - a declaration with no
         # path, a rule that is not on main, a value that does not match the file, a declared leaf that is still
         # present. The leaves it does NOT name are not refused here: the allowances below run first, because they are
@@ -2878,10 +3100,16 @@ def write(path, doc, guard=True):
                 return False
         else:
             churn_leaves_allowed, churn_lists = churn_leaves(doc, on_disk)
-            if (after < before and after + churn_leaves_allowed + identical_fold_leaves(doc, on_disk)
-                    + identical_merge_leaves(doc, on_disk) + _drops['declared_leaves'] < before):
-                print('  a list lost more than the rows that left it carried: %d -> %d, %d accounted by churn'
-                      % (before, after, churn_leaves_allowed))
+            churn_records_retired, churn_lines = retired_churn_leaves(doc, on_disk)
+            conflicts_retired, conflict_lines = retired_conflict_leaves(doc, on_disk_raw)
+            for line in churn_lines + conflict_lines:
+                print('%s: %s' % (os.path.basename(path), line))
+            if (after < before and after + churn_leaves_allowed + churn_records_retired + conflicts_retired
+                    + identical_fold_leaves(doc, on_disk) + identical_merge_leaves(doc, on_disk)
+                    + _drops['declared_leaves'] < before):
+                print('  a list lost more than the rows that left it carried: %d -> %d, %d accounted by churn, '
+                      '%d by a retired churn record, %d by a retired conflict record'
+                      % (before, after, churn_leaves_allowed, churn_records_retired, conflicts_retired))
                 name_undeclared(_drops)
                 record_refusal(path, doc, before, after, drops=_drops, keep_refused=True)
                 return False

@@ -94,6 +94,125 @@ class Write(unittest.TestCase):
         self.assertTrue(bct.write(self.path, new))
 
 
+def player(name):
+    return {'rank': 1, 'player_ar': name, 'team_ar': 'اتحاد العاصمة', 'value': 2, 'source': '365scores',
+            'status': 'single_source'}
+
+
+CHURN = {'scorers': {'rows': 2,
+                     'in': [{'name': 'أحمد خالدي', 'rank': 1, 'team': 'اتحاد العاصمة'}],
+                     'out': [{'name': 'Ahmed Khaldi', 'rank': 1, 'team': 'اتحاد العاصمة'}]},
+         'at': '2026-12-10T15:46:24Z'}
+
+
+class AChurnRecordRetiresOnEvidence(unittest.TestCase):
+    """Pipeline parent 2026-12-11 (main): a list_churn record describes one build's change, and it retires.
+
+    Once the change it describes is in the published file - the names that went out are gone from the list and the
+    names that came in are on it - and the list has stopped changing, the record is history and its leaves leaving
+    the file are not a loss. This is a retirement on evidence, not an exemption: the guard proves both halves from
+    the two files, and every test below is one of the halves failing.
+    """
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, 'competition_scorers.json')
+
+    def seed(self, scorers, churn=CHURN):
+        rec = {'status': 'ok', 'scorers': scorers, 'assists': []}
+        if churn:
+            rec['list_churn'] = churn
+        bct.write(self.path, {'competitions': {'A': rec}}, guard=False)
+
+    def test_a_record_whose_change_is_published_and_whose_list_stopped_is_retired(self):
+        self.seed([player('أحمد خالدي'), player('ايمي تندينج')])
+        # the record is gone and nothing else changed: the eight leaves it carried are not a loss
+        self.assertTrue(bct.write(self.path, {'competitions': {
+            'A': {'status': 'ok', 'scorers': [player('أحمد خالدي'), player('ايمي تندينج')], 'assists': []}}}))
+
+    def test_a_record_whose_out_name_is_still_in_the_list_is_still_counted(self):
+        self.seed([player('أحمد خالدي'), player('Ahmed Khaldi')])
+        self.assertFalse(bct.write(self.path, {'competitions': {
+            'A': {'status': 'ok', 'scorers': [player('أحمد خالدي'), player('Ahmed Khaldi')], 'assists': []}}}))
+
+    def test_a_record_whose_in_name_is_not_in_the_list_is_still_counted(self):
+        self.seed([player('ايمي تندينج'), player('لاعب آخر')])
+        self.assertFalse(bct.write(self.path, {'competitions': {
+            'A': {'status': 'ok', 'scorers': [player('ايمي تندينج'), player('لاعب آخر')], 'assists': []}}}))
+
+    def test_a_record_on_a_list_that_changed_again_is_still_counted(self):
+        self.seed([player('أحمد خالدي'), player('ايمي تندينج')])
+        self.assertFalse(bct.write(self.path, {'competitions': {
+            'A': {'status': 'ok', 'scorers': [player('أحمد خالدي'), player('لاعب جديد')], 'assists': []}}}))
+
+
+CONFLICT = {'competition': 'A', 'spelling': 'F', 'field': 'tables', 'rows_only_in_this_spelling': 2,
+            'rows_shared_with_survivor': 0,
+            'note': 'the two spellings do not carry the same rows; a row that exists only under this spelling is a '
+                    'conflict for a person to settle'}
+
+
+def folded_table(rows):
+    return [{'group_num': None, 'kind': 'league', 'name_ar': None, 'row_count': len(rows), 'rows': rows}]
+
+
+class AConflictRecordRetiresOnTheFoldsEvidence(unittest.TestCase):
+    """Pipeline parent 2026-12-11 (main): a row_conflicts record is refuted by the fold that settles it.
+
+    The record says a spelling carries rows the published entry does not. When that spelling folds into the key that
+    carries its rows, every row it carried is on that key with every field it carried - so the claim is false and
+    the record has finished its job. Nothing the fold cannot show retires, and the retirement prints what it retired
+    and the evidence that refuted it: a record removed without a trace is the defect this file keeps paying for.
+    """
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, 'competition_standings.json')
+
+    def rows(self):
+        return [{'rank': 1, 'name_ar': 'شبيبة القبائل', 'played': 12, 'points': 24, 'status': 'single_source'},
+                {'rank': 2, 'name_ar': 'وفاق سطيف', 'played': 12, 'points': 13, 'status': 'single_source'}]
+
+    def seed(self):
+        rows = self.rows()
+        bct.write(self.path, {'competitions': {'A': {'status': 'league', 'tables': folded_table(rows),
+                                                     'merged_entries': {'F': {'status': 'league',
+                                                                              'tables': folded_table(rows)}}}},
+                              'row_conflicts': [CONFLICT]}, guard=False)
+
+    def folded_doc(self, rows=None):
+        rows = rows if rows is not None else self.rows()
+        return {'competitions': {'A': {'status': 'league', 'tables': folded_table(rows),
+                                       'merged_entries': {'F': {'status': 'alias', 'tables': [],
+                                                                'folded': {'tables': 1, 'rows': 2,
+                                                                           'identical_to': 'A'}}}}},
+                'row_conflicts': []}
+
+    def test_a_conflict_record_the_fold_refutes_retires_and_says_why(self):
+        import contextlib
+        import io as _io
+        self.seed()
+        out = _io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(bct.write(self.path, self.folded_doc()))
+        printed = out.getvalue()
+        self.assertIn('retired its row_conflicts record for F', printed)
+        self.assertIn('2 row(s) existed only under that spelling', printed)
+        self.assertIn('all 2 row(s) on A', printed)
+
+    def test_a_conflict_record_dropped_without_a_fold_is_still_counted(self):
+        self.seed()
+        doc = self.folded_doc()
+        # the spelling keeps its rows and records no fold, so nothing has been settled and the record still stands
+        doc['competitions']['A']['merged_entries']['F'] = {'status': 'league', 'tables': folded_table(self.rows())}
+        self.assertFalse(bct.write(self.path, doc))
+
+    def test_a_fold_that_cannot_place_every_row_still_refuses(self):
+        self.seed()
+        # the key the fold names does not carry وفاق سطيف, so neither the fold nor the record can be resolved
+        self.assertFalse(bct.write(self.path, self.folded_doc(rows=self.rows()[:1])))
+
+
 if __name__ == '__main__':
     unittest.main()
 

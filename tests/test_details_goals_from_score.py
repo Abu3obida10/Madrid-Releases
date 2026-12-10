@@ -80,5 +80,49 @@ class TheRowIsWrittenFromThatReason(unittest.TestCase):
         self.assertEqual(feed.field_state(False, "no_goals_in_a_0_0"), "checked_absent")
 
 
+class TheCentrePublishesWhatThisBuildDoesNot(unittest.TestCase):
+    """Six served rows said `goals_missing` while match_center.json listed the same goals.
+
+    Measured 2026-12-10: 2026-12-09|20:00|ys:9825|ys:8633 published 2-4 with no details goal list and
+    `absent.goals = goals_fewer_than_score`, while the centre carried the same goals with `two_source_agree` on
+    every entry. One fact, two served answers. The reason may describe this build's block; it may not say the goals
+    do not exist.
+    """
+
+    KEY = '2026-12-09|20:00|ys:9825|ys:8633'
+
+    def setUp(self):
+        self._was = feed._CENTRE_GOAL_COUNTS
+        feed._CENTRE_GOAL_COUNTS = {}
+
+    def tearDown(self):
+        feed._CENTRE_GOAL_COUNTS = self._was
+
+    def test_a_list_the_centre_publishes_is_not_a_missing_list(self):
+        feed._CENTRE_GOAL_COUNTS = {self.KEY: 6}
+        self.assertEqual(feed.goals_absence_from_score(score(2, 4), None, self.KEY),
+                         'goals_published_in_centre')
+
+    def test_the_sentence_names_the_centre_and_claims_no_gap(self):
+        feed._CENTRE_GOAL_COUNTS = {self.KEY: 6}
+        doc = {'match_key': self.KEY, 'score': score(2, 4), 'absent': {}}
+        feed.apply_goals_absence(doc)
+        self.assertEqual(doc['absent']['goals'], 'goals_published_in_centre')
+        self.assertIn('6 goal(s)', doc['absent_reason']['goals'])
+        self.assertNotIn('gap is ours', doc['absent_reason']['goals'])
+
+    def test_no_centre_list_keeps_the_gap_this_build_knows(self):
+        self.assertEqual(feed.goals_absence_from_score(score(1, 0), None, self.KEY),
+                         'scored_match_without_goal_list')
+
+    def test_a_goalless_draw_stays_a_goalless_draw(self):
+        feed._CENTRE_GOAL_COUNTS = {self.KEY: 3}
+        self.assertEqual(feed.goals_absence_from_score(score(0, 0), None, self.KEY), 'no_goals_in_a_0_0')
+
+    def test_the_block_is_still_counted_as_missing_here(self):
+        # the details document really has no block; the reason is honest, the absence is still a gap of this file
+        self.assertEqual(feed.field_state(False, 'goals_published_in_centre'), 'missing')
+
+
 if __name__ == "__main__":
     unittest.main()

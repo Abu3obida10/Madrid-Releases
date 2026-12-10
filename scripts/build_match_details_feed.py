@@ -1254,6 +1254,8 @@ DROP_STATE_REASONS = {
     # The sentence the dropped-field pass used to write into `absent` itself, which
     # the classifier cannot read as a state - so the row stated why and was still counted as if it had not.
     'not_read_this_cycle': ('the previous build published this field and this cycle read no source that states it'),
+    'goals_published_in_centre': ('this build has no goal list for the fixture and match_center.json publishes '
+                                  'its goals, so the block is absent here and the goals are not missing'),
 }
 
 NESTED_DROP_REASON = ('the previous build published these and no source read this cycle states them; nothing '
@@ -2573,6 +2575,33 @@ def goals_page_witness(match_key):
     return None
 
 
+_CENTRE_GOAL_COUNTS = None
+
+
+def centre_goal_counts():
+    """How many goals match_center.json publishes per match_key, read once per process.
+
+    2026-12-10 (owner): this build called a goal list `goals_missing` on six rows whose centre row published the
+    same fixture's goals with `two_source_agree` on every entry, so two served files answered one fact two ways.
+    The reason below describes THIS build's block; it may not claim the goals do not exist while another served
+    file lists them. An unreadable or absent centre is an empty map, not an error: the reason then falls back to
+    what this build alone knows.
+    """
+    global _CENTRE_GOAL_COUNTS
+    if _CENTRE_GOAL_COUNTS is None:
+        counts = {}
+        try:
+            for r in (load('match_center.json') or {}).get('matches') or []:
+                sc = r.get('scorers')
+                n = sum(len(v or []) for v in sc.values()) if isinstance(sc, dict) else len(sc or [])
+                if n and r.get('match_key'):
+                    counts[r['match_key']] = n
+        except Exception:
+            counts = {}
+        _CENTRE_GOAL_COUNTS = counts
+    return _CENTRE_GOAL_COUNTS
+
+
 def goals_absence_from_score(score, goals, match_key=None):
     """Why the goal list is absent, read from the score this build publishes.
 
@@ -2594,11 +2623,17 @@ def goals_absence_from_score(score, goals, match_key=None):
         pages = ((goals_page_reads().get(match_key) or {}).get('pages') or []) if match_key else []
         if pages:
             # a page that states a goal is a gap of ours: the goals exist and this build has none of them
-            if any((p.get('goal_events') or 0) > 0 for p in pages):
-                return 'goals_missing'
-            # every page read states the score and none of them lists a goal: the source does not cover it
-            return 'source_does_not_cover'
-        return 'scored_match_without_goal_list'
+            why = 'goals_missing' if any((p.get('goal_events') or 0) > 0 for p in pages) else 'source_does_not_cover'
+        else:
+            why = 'scored_match_without_goal_list'
+        # The three reasons above all say this build has no list. None of them may say the goals do not exist
+        # while a file this build already serves lists them. Measured 2026-12-10: six rows said goals_missing with
+        # the centre carrying the same goals with two_source_agree on every entry. A list this build read and
+        # dropped (goals_fewer_than_score / goals_more_than_score) keeps its own reason: that one already names the
+        # list it read, and it is a statement about the list, not about whether the goals exist.
+        if match_key and (centre_goal_counts().get(match_key) or 0):
+            return 'goals_published_in_centre'
+        return why
     if scored and have < scored:
         return 'goals_fewer_than_score'
     if scored and have > scored:
@@ -2620,6 +2655,8 @@ GOALS_ABSENT_SENTENCES = {
                       'block is absent and the gap is ours'),
     'source_does_not_cover': ('every page read for this fixture states the score and none of them lists a goal, so '
                               'the source does not cover the goal list'),
+    'goals_published_in_centre': ('the centre publishes %d goal(s) for this fixture and this build carries no list '
+                                  'of its own, so the block is absent here and the goals are not missing'),
 }
 
 
@@ -2653,6 +2690,8 @@ def apply_goals_absence(doc):
         elif why == 'goals_missing':
             pages = ((goals_page_reads().get(doc.get('match_key')) or {}).get('pages') or [])
             sentence = sentence % max((p.get('goal_events') or 0) for p in pages)
+        elif why == 'goals_published_in_centre':
+            sentence = sentence % (centre_goal_counts().get(doc.get('match_key') or '') or 0)
         doc.setdefault('absent_reason', {})['goals'] = sentence
     return why
 

@@ -76,7 +76,13 @@ def main():
         'map_rows': len(m),
         'matched': len(match),
         'unmatched_live': len(missing),
+        # 2026-12-10: `i` is a position in out/schedule_merge_dec4_7.json, and the consumer used to join on
+        # it - which put one fixture's key on another's names when the schedule file was regenerated after
+        # this ran. The join field is the fixture the map row names; `i` stays for the printed diagnostics.
         'matches': [dict(i=i, j=j, score=s,
+                         map_row_key='|'.join(((m[i].get('date_cairo') or '').strip(), (m[i].get('home') or '').strip(),
+                                                (m[i].get('away') or '').strip())),
+                         map_kickoff_utc=m[i].get('kickoff_utc'),
                          match_key=win[j].get('match_key'), ys_match_id=win[j].get('ys_match_id'),
                          live_home_ar=win[j].get('home_ar'), live_away_ar=win[j].get('away_ar'),
                          live_comp=win[j].get('competition_ar'), live_kickoff_utc=win[j].get('kickoff_utc'),

@@ -1,8 +1,17 @@
-import json, datetime as dt, os
-import sys
+import json, datetime as dt, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 import window
+
+# 2026-12-10: the live key is attached to the map row it names, never to the row at a position in out/.
+# The position was an index into an untracked artifact, so a schedule file regenerated after the
+# reconciliation shifted every index and put one fixture's key on another's names - kickoff_map.json of
+# 2026-12-10 published Atalanta - Mjallby in the Conference League under the key of Real Avila - Real
+# Madrid, 1 row of 282. Both the field join and the club-registry guard live in team_key_check.
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_HERE)
+sys.path.insert(0, os.path.join(_ROOT, 'scripts'))
+import team_key_check as tkc  # noqa: E402
 
 d = json.load(open('out/schedule_merge_dec4_7.json'))
 rows = d['matches']
@@ -26,16 +35,22 @@ for r in rows:
 
 # --- reconcile against the published match_live rows in the window ---
 rec = json.load(open('out/live_recon.json'))
+if rec.get('matches') and not rec['matches'][0].get('map_row_key'):
+    raise SystemExit('refusing to write kickoff_map.json: out/live_recon.json carries no map_row_key, so its '
+                     'rows can only be joined by position. Run reconcile_live.py, then this script.')
+_kc = tkc.attach(out, rec['matches'], tkc.load_registry(_ROOT))
 alias = 0
-for x in rec['matches']:
-    r = out[x['i']]
-    r['match_key'] = x['match_key']
-    r['ys_match_id'] = x['ys_match_id']
+_dropped_key_rows = [r for r in out if r.get('_drop_key')]
+out = [r for r in out if not r.get('_drop_key')]
+for r in out:
+    x = r.pop('_recon', None)
+    if not x:
+        continue
     if r['home'] != x['live_home_ar'] or r['away'] != x['live_away_ar']:
         r['ysscores_home_ar'] = x['live_home_ar']
         r['ysscores_away_ar'] = x['live_away_ar']
         alias += 1
-    if not x['kickoff_agrees']:
+    if r.get('kickoff_utc') != x.get('live_kickoff_utc'):
         r['live_kickoff_utc'] = x['live_kickoff_utc']
 
 import importlib.util as _iu, re as _re
@@ -506,6 +521,14 @@ _REQUIRED = ('schema', 'generated_at', 'rule', 'confidence_rule', 'independence_
 _missing = [k for k in _REQUIRED if k not in doc]
 if _missing:
     raise SystemExit('refusing to write kickoff_map.json, missing fields: ' + ', '.join(_missing))
+# 2026-12-10: the rows the key join dropped, in the file, so the count is readable next to the rows it is
+# about. A row that was dropped is not published at all - this file is opened by its key, so a row without
+# one is not a partial row, it is a row that is missing while still taking up a place.
+doc['key_join'] = dict(
+    rule='a live key is attached to the map row it names by date + home + away, never by its position in '
+         'out/schedule_merge_dec4_7.json; a row whose names are not the key\'s clubs is not published',
+    joined=_kc['joined'], refused=_kc['refused'], unjoined=_kc['unjoined'], ambiguous=_kc['ambiguous'],
+    names_unverified=_kc['unverified'], dropped=len(_dropped_key_rows), rows=_kc['dropped'][:20])
 _tmp = 'out/kickoff_map.json.tmp'
 json.dump(doc, open(_tmp, 'w'), ensure_ascii=False, indent=1)
 os.replace(_tmp, 'out/kickoff_map.json')

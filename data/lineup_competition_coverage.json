@@ -1,12 +1,15 @@
 {
   "schema": "lineup-competition-coverage/1",
-  "note": "A competition is listed here only after its own day listing was read and its games counted. Every row carries read_at and an integer listing_matches; a row missing either is not a measurement, the writer skips it, and the competition falls back to 'not checked'. Absence from this file means nobody counted that competition, never that the source does not carry it.",
+  "note": "A competition is listed here only after its own day listing was read and its games counted. Every row carries read_at and an integer listing_matches; a row missing either is not a measurement, the writer skips it, and the competition falls back to 'not checked'. Absence from this file means nobody counted that competition, never that the source does not carry it. Owner 2026-12-10 01:52 (parent): every row now says WHAT it measured (`measured_from`) and what that measurement concludes (`verdict`), because this file measures the source's own day listing and never the competition's own pages. A verdict here speaks only for a row with no page read; the per-competition verdict built from the fixtures' own game pages is published in `expected_lineups.json` -> `counts.competitions`.",
   "measured": [
     {
       "competition_ar": "الدوري العراقي",
       "read_at": "2026-12-09T17:34:00Z",
       "read_by": "commentator task agent (read the listing directly, not carried from a report)",
-      "listing_days": ["2026-12-10", "2026-12-11"],
+      "listing_days": [
+        "2026-12-10",
+        "2026-12-11"
+      ],
       "listing_games": 277,
       "listing_matches": 0,
       "matches_with_xi": 0,
@@ -14,7 +17,11 @@
         "https://webws.365scores.com/web/games/allscores/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1&startDate=2026-12-10&endDate=2026-12-10",
         "https://webws.365scores.com/web/games/allscores/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1&startDate=2026-12-11&endDate=2026-12-11"
       ],
-      "evidence": "Both days read at 19:34 Cairo: 138 games on 2026-12-10 and 139 on 2026-12-11 across 57 competitions each. No competition name on either day contains «عراق», so this competition has 0 games in the listing and 0 of them can carry an XI. What this measures is the listing, not the competition's own pages."
+      "evidence": "Both days read at 19:34 Cairo: 138 games on 2026-12-10 and 139 on 2026-12-11 across 57 competitions each. No competition name on either day contains «عراق», so this competition has 0 games in the listing and 0 of them can carry an XI. What this measures is the listing, not the competition's own pages.",
+      "measured_from": "today_listing",
+      "measures": "whether the source's day listing carries a game of this competition, and whether any of those games carries an XI",
+      "verdict": "listing_does_not_carry_this_competition",
+      "verdict_note": "The listing holds no game of this competition on either day read. That is a fact about the listing. Five fixtures of this competition in expected_lineups.json carry a game_365_id and a live page read each, so the source does carry the matches; the listing simply does not show them. No verdict here says \"the source does not cover it\"."
     }
   ]
 }

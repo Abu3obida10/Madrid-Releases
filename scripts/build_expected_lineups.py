@@ -48,11 +48,18 @@ PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
 # two now - what our file holds, and whether the competition was checked at all. A sentence about the source needs a
 # registry row that measured the source (data/lineup_competition_coverage.json), and this writer makes none.
 NO_XI_AR = 'الملف مفيهوش تشكيلة متوقعة للمباراة دي'
-NOT_MEASURED_AR = 'البطولة دي مااتفحصتش عند المصدر لسه'
+# «البطولة دي مااتفحصتش عند المصدر لسه» is gone with the branch that wrote it.40 (parent):
+# it claimed the source had not been checked, and the row it was written on carried that page's own live read time.
+# A sentence that says nobody looked, on a row that says when we looked, is the defect this file exists to avoid.
 COVERAGE_PATH = os.path.join(ROOT, 'data', 'lineup_competition_coverage.json')
 # `none` was one field for two worlds, "the source has not published yet" and "the
 # source does not carry this competition". The text follows the `waiting` field, never the other way round.
 WAITING_AR = 'المصدر لسه ما نشرش التشكيلة'
+# A row that was checked and carries no XI has to say WHEN it was checked. `checked_at` is a field, and a screen
+# that draws `reason_ar` shows a sentence with no time in it, so a reader cannot tell a read from a memory.
+# «الصف اللي متشيك ومفيش تشكيلة يتكتب إنه اتشيك في كام».
+READ_NO_XI_AR = 'صفحة الماتش اتقرأت %s (القاهرة) ومفيهاش تشكيلة معلنة'
+CAIRO = dt.timezone(dt.timedelta(hours=2))
 
 # `side()` returned None for two different worlds - a source that has not
 # published an XI, and a page this builder read that yielded zero players. The published file called both `none`,
@@ -716,48 +723,130 @@ def measured_competitions(path=COVERAGE_PATH):
     return out
 
 
+def read_no_xi_ar(stamp):
+    """The sentence for a row whose own page was read and carried no XI, with the time of that read.
+
+    `checked_at` is the page's own read time (see `read_game_page`), so the sentence carries a measurement and not
+    the build clock. A stamp this builder cannot parse keeps the older sentence rather than printing a blank time.
+    """
+    t = b365.parse_iso(stamp)
+    if not t:
+        return WAITING_AR
+    return READ_NO_XI_AR % t.astimezone(CAIRO).strftime('%d/%m %H:%M')
+
+
 def mark_waiting(fixtures, now, measured=None):
-    """Give every `none` row a `waiting` bool and the sentence that follows it.
+    """Give every `none` row a `waiting` bool, the reason it is not a sheet, and the read time behind it.
 
-    `waiting` is true only when BOTH hold: (a) kickoff is still ahead of `now`, and (b) the competition has been read
-    before, meaning another fixture of the same competition in this same file carries an XI (state both or one_side).
-    One of the two alone is false, and `waiting_why` says which one failed, so a false is never silent. A row whose
-    kickoff or competition cannot be read is false with its own `waiting_why`, never a guess. Rows that are not `none`
-    are left untouched. Returns how many rows landed on each side.
+    `waiting` answers one question: will this builder look at this fixture again? It is true when the kickoff is
+    still ahead AND this row's own source page was read and carried no starting XI.
 
-    Owner 2026-12-09 19:35 (parent): the sentence is chosen by what was measured, not by which branch fired. A
-    competition in `measured` gets the file's own answer; every other one gets "not checked", because a competition
-    whose listing nobody counted is not a competition we can say anything about.
+    the flag used to be decided by a fact about OUR FILE - does another
+    fixture of the same competition in this same file carry an XI - and the sentence that followed it was a fact
+    about the SOURCE ("this competition has not been checked at the source yet"). Measured on the published file of
+    2026-12-09T23:08Z: all 46 `none` rows carry a `game_365_id`, a live page read of their own (`checked_at` per
+    row, `read_mode: live`) and `xi_state: not_published` on both sides. The source was read, once per fixture, and
+    the row said nobody had read the competition. The measurement is on the row, so the sentence comes from it.
+
+    Order of the branches, and why: a page this builder read speaks first, because it is evidence about this very
+    fixture. A registry verdict (`measured[...]['verdict']`) speaks only for a row with no page read, and only when
+    the verdict is written explicitly - an entry that merely counts a listing never becomes a claim about coverage.
+
+    `waiting_why` keeps its own value per branch so a false is never silent: `kickoff_passed`, `page_not_read`,
+    `kickoff_unreadable`, `competition_unknown`.
     """
     measured = measured or {}
-    covered = {f.get('competition_ar') for f in fixtures
-               if f.get('state') in ('both', 'one_side') and f.get('competition_ar')}
     out = {'waiting': 0, 'not_waiting': 0}
     for f in fixtures:
         if f.get('state') != 'none':
             continue
         t = b365.parse_iso(f.get('kickoff_utc'))
         comp = f.get('competition_ar')
+        # a page was read for THIS fixture: the read time and how it was obtained are both on the row
+        page_read = bool(f.get('checked_at')) and str(f.get('read_mode') or '') in ('live', 'cache')
         if not t:
             why = 'kickoff_unreadable'
-        elif t <= now:
-            why = 'kickoff_passed'
         elif not comp:
             why = 'competition_unknown'
-        elif comp not in covered:
-            why = 'competition_has_no_xi_in_file'
+        elif page_read:
+            why = None if t > now else 'kickoff_passed'
         else:
-            why = None
+            why = 'page_not_read'
         f['waiting'] = why is None
         f['waiting_why'] = why
-        if why is None:
-            f['reason_ar'] = WAITING_AR
-        elif comp in measured:
-            f['reason_ar'] = NO_XI_AR
+        verdict = str((measured.get(comp) or {}).get('verdict') or '')
+        if page_read:
+            f['reason_ar'] = read_no_xi_ar(f.get('checked_at'))
+        elif verdict == 'source_does_not_cover':
+            f['reason_ar'] = NOT_MAPPED_REASON_AR['source_does_not_cover']
         else:
-            f['reason_ar'] = NOT_MEASURED_AR
+            f['reason_ar'] = NO_XI_AR
         out['waiting' if why is None else 'not_waiting'] += 1
     return out
+
+
+def competition_counts(fixtures, unmapped):
+    """Per competition: how many fixtures we carry, how many reached a source page, how many carry an XI.
+
+    "the source does not cover this competition" was being concluded from our own file
+    and published as a fact about the source. The evidence belongs beside the conclusion, so the verdict is written
+    per competition with the counts that produced it:
+
+      source_covers_with_xi    at least one fixture of it carries an XI
+      source_covers_no_xi_yet  at least one fixture reached a source page, none carries an XI yet
+      not_mapped               no fixture of it reached a source page at all
+
+    `mapped` counts rows carrying a `game_365_id`: that id is the proof the source carries the match, and it is the
+    one fact the listing-based registry in data/lineup_competition_coverage.json does not measure.
+    """
+    out = {}
+    def bucket(comp):
+        return out.setdefault(str(comp or 'unknown'), {
+            'fixtures': 0, 'mapped': 0, 'with_xi': 0, 'none_read': 0, 'unmapped': 0,
+            'last_read_at': None, 'verdict': 'not_mapped'})
+    for f in fixtures:
+        b = bucket(f.get('competition_ar'))
+        b['fixtures'] += 1
+        if f.get('game_365_id'):
+            b['mapped'] += 1
+        if any((f.get(s) or {}).get('starters') for s in ('home', 'away')):
+            b['with_xi'] += 1
+        if f.get('state') == 'none' and f.get('checked_at'):
+            b['none_read'] += 1
+        stamp = f.get('checked_at')
+        if stamp and (b['last_read_at'] is None or str(stamp) > str(b['last_read_at'])):
+            b['last_read_at'] = stamp
+    for u in unmapped or []:
+        b = bucket(u.get('competition_ar'))
+        b['unmapped'] += 1
+    for b in out.values():
+        if b['with_xi']:
+            b['verdict'] = 'source_covers_with_xi'
+        elif b['mapped']:
+            b['verdict'] = 'source_covers_no_xi_yet'
+        else:
+            b['verdict'] = 'not_mapped'
+    return dict(sorted(out.items()))
+
+
+def window_action(t, now, past_hours, keep_hours, days):
+    """What the build does with one fixture: `read` it, `carry` the published row, or `skip` it.
+
+    `read`   the kickoff is inside the window the lane reads (from `past_hours` back to `days` ahead)
+    `carry`  it kicked off longer ago than `past_hours` but inside `keep_hours`: the row that was published is
+             served as it was written, because a sheet on a screen does not stop existing at kickoff
+    `skip`   anything else
+
+    before this, `skip` covered every fixture more than two hours past its
+    kickoff, and that is where 21 of the 22 fixtures that started in the previous 24 hours went: measured against
+    the published file of 2026-12-09T23:08Z, 21 of 22 had no row at all, so the screen had nothing to draw for a
+    match that had already kicked off.
+    """
+    if t is None:
+        return 'skip'
+    if t > now + dt.timedelta(days=days) or t < now - dt.timedelta(hours=keep_hours):
+        return 'skip'
+    return 'read' if t >= now - dt.timedelta(hours=past_hours) else 'carry'
 
 
 def main():
@@ -767,6 +856,13 @@ def main():
     ap.add_argument('--crosswalk', default=os.path.join(ROOT, 'ys_365_crosswalk.json'))
     ap.add_argument('--days', type=int, default=3, help='days ahead of today (Cairo) to read')
     ap.add_argument('--past-hours', type=int, default=2, help='how far back a fixture is still worth reading')
+    # a row that has been published is served while the centre still carries
+    # the match, whether or not it carries an XI. Measured on the file of 2026-12-09T23:08Z: 21 of the 22 fixtures
+    # that kicked off in the previous 24 hours had no row at all, because the loop dropped every fixture the moment
+    # it was two hours old - so a match that started while its page still showed no XI lost its row for good, and a
+    # match whose sheet was read kept it only if the next build happened to run inside those two hours.
+    ap.add_argument('--keep-hours', type=int, default=24,
+                    help='how long a published row stays after kickoff, carried as it was written (never re-read)')
     ap.add_argument('--limit', type=int, default=200, help='hard cap on game pages fetched in one run')
     ap.add_argument('--refresh', action='store_true')
     ap.add_argument('--stamp', default=None)
@@ -783,8 +879,6 @@ def main():
     aliases = unmapped_coverage.load_aliases()
 
     now = b365.parse_iso(a.stamp) if a.stamp else dt.datetime.now(dt.timezone.utc)
-    lo = now - dt.timedelta(hours=a.past_hours)
-    hi = now + dt.timedelta(days=a.days)
 
     fixtures, unmapped = [], []
     # the competition gates inside fixture_match run only when a caller
@@ -806,9 +900,18 @@ def main():
             near_days.add(cairo_day(_r.get('kickoff_utc')))
     for row in centre.get('matches') or []:
         t = b365.parse_iso(row.get('kickoff_utc'))
-        if not t or not (lo <= t <= hi):
+        action = window_action(t, now, a.past_hours, a.keep_hours, a.days)
+        if action == 'skip':
             continue
         key = row.get('match_key')
+        _prev = prev.get(key) or {}
+        # Past the read window the row is carried exactly as it was published: same state, same sides, same
+        # `checked_at`. Re-reading it would cost a page for a match whose sheet cannot change any more, and
+        # re-stamping it would make an old read look like this cycle's.
+        if action == 'carry':
+            if _prev:
+                fixtures.append(dict(_prev))
+            continue
         day = cairo_day(row.get('kickoff_utc'))
         if day not in days:
             ds = '%s/%s/%s' % (day[8:10], day[5:7], day[0:4])
@@ -826,7 +929,8 @@ def main():
         # that re-resolves every cycle loses the fixture - and its XI - the moment the listing moves on. A match the
         # published document already carries with a lineup keeps the game id that produced it and is not resolved
         # again. Only the published document is evidence: a row that is not there goes back through resolve.
-        _prev = prev.get(key) or {}
+        # the published document already carries this fixture: its game id is carried, and a sheet is not resolved
+        # a second time.
         if lineup_carry.carried(_prev):
             resolved, how = {'id': _prev['game_365_id']}, lineup_carry.REASON
         else:
@@ -958,6 +1062,9 @@ def main():
             'unmapped_by_reason': dict(sorted(_bucket(unmapped).items())),
             'unmapped_by_coverage': dict(sorted(_bucket(unmapped, 'coverage').items())),
             'resolved_by': dict(sorted(_bucket(fixtures, 'resolved_by').items())),
+            # per competition: the evidence behind every sentence this file writes about a competition, so the
+            # claim and the count that produced it travel together
+            'competitions': competition_counts(fixtures, unmapped),
             'sides_predicted': sum(1 for s in sides if s.get('status') == 'predicted'),
             'sides_confirmed': sum(1 for s in sides if s.get('status') == 'confirmed'),
         },

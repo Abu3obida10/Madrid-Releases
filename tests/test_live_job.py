@@ -137,7 +137,14 @@ class TicksHeader(unittest.TestCase):
         self.assertEqual(doc['served_at_utc'], '2026-12-08T13:25:04.000Z')
         self.assertEqual(doc['age_s'], 8260)
         self.assertEqual(doc['lane_state'], 'stale')
-        self.assertEqual(doc['matches'], self.prev['matches'])
+        # A run with no rows carries the published map: no row is added, dropped or re-valued. The one field that
+        # does move is the per-row read age, and it is None here because this row carries no read clock at all -
+        # a row written before the clock existed has no age to report, and None says that where 0 would lie.
+        carried = {k: {f: v for f, v in row.items() if f != 'score_read_age_s'}
+                   for k, row in doc['matches'].items()}
+        self.assertEqual(carried, self.prev['matches'])
+        for row in doc['matches'].values():
+            self.assertIsNone(row['score_read_age_s'])
 
     def test_a_row_this_run_changed_moves_the_stamp(self):
         L.write_ticks([{'canon': '2026-12-08|11:00|ys:1|ys:2', 'status': 'live', 'minute': '45',

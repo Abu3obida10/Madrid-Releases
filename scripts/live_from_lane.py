@@ -61,6 +61,15 @@ def parse_utc(s):
     return d
 
 
+# Pipeline parent 2026-12-10: `paused` on the lane is the worker's `!st.active` - no match in play - which is a
+# fact about the matches and already travels on the document as `paused`. Copying it into `lane_state` made a cycle
+# that had just read the lane announce itself as stopped: the published live_ticks.json carried lane_state paused
+# with generated_utc and served_at_utc the same second and age_s 0. A reader could not tell a working lane with
+# nothing in play from a lane somebody turned off. `lane_state` now describes the cycle that wrote the file: live
+# when it read and published, stale when the data it published is older than the worker's own line, unknown when
+# there is no build time to measure - never paused, and never a word borrowed from another field.
+
+
 def stamp_served(lane, now=None, state=None):
     """State the real write time and the real age of the data, on every write of live_ticks.json.
 
@@ -84,10 +93,10 @@ def stamp_served(lane, now=None, state=None):
         # only the failed-read path passes this: the file must say it is old even when the age it can measure
         # looks young, because nothing was read this run.
         lane['lane_state'] = state
-    elif age is None or age > LANE_STALE_S:
+    elif age is None:
+        lane['lane_state'] = 'unknown'
+    elif age > LANE_STALE_S:
         lane['lane_state'] = 'stale'
-    elif lane.get('paused'):
-        lane['lane_state'] = 'paused'
     else:
         lane['lane_state'] = 'live'
     if age is None or age > LANE_STALE_S:

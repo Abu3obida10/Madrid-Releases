@@ -56,18 +56,22 @@ class StaleHeader(unittest.TestCase):
         stamp_served(lane, NOW)
         self.assertIsNone(lane['age_s'])
         self.assertIsNone(lane['stale_ms'])
-        self.assertEqual(lane['lane_state'], 'stale')
+        self.assertEqual(lane['lane_state'], 'unknown')
 
     def test_an_unparseable_build_time_is_unknown_never_zero(self):
         lane = {'generated_utc': 'Z'}
         stamp_served(lane, NOW)
         self.assertIsNone(lane['age_s'])
-        self.assertEqual(lane['lane_state'], 'stale')
+        self.assertEqual(lane['lane_state'], 'unknown')
 
-    def test_a_paused_lane_is_not_reported_live(self):
+    def test_a_cycle_that_just_read_the_lane_is_live_even_with_nothing_in_play(self):
+        # Pipeline parent 2026-12-10: the lane's `paused` means "no match in play", not "the lane stopped", and it
+        # already travels on the document as `paused`. Reading it into lane_state made a fresh cycle publish itself
+        # as stopped, which is the one thing a reader must be able to tell apart.
         lane = {'generated_utc': '2026-12-08T11:59:59Z', 'paused': True}
         stamp_served(lane, NOW)
-        self.assertEqual(lane['lane_state'], 'paused')
+        self.assertEqual(lane['lane_state'], 'live')
+        self.assertIs(lane['paused'], True)
 
     def test_parse_utc_reads_both_lane_shapes(self):
         self.assertEqual(parse_utc('2026-12-01T11:00:00.000Z'),

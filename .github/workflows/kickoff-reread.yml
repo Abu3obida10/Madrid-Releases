@@ -51,7 +51,7 @@ jobs:
           git config user.email "madrid-live-bot@users.noreply.github.com"
           # stage only what this lane owns; a correction also moves match_center.json and match_stats.json, because
           # the app joins the detail screen to the centre on the same key
-          git add match_channels.json fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json scripts/row_provenance_baseline.json 2>/dev/null || git add match_channels.json fixture_layer.json data/kickoff_reread_worker.json scripts/row_provenance_baseline.json
+          git add match_channels.json fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || git add match_channels.json fixture_layer.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json
           if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing to publish"; exit 0; fi
           git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
           # actions/checkout is a depth-1 clone, so a rebase replays this commit as add/add on every file. Rebuild
@@ -66,7 +66,7 @@ jobs:
             for f in $keep; do
               if [ -f "/tmp/keep/$f" ]; then mkdir -p "$(dirname "$f")"; cp "/tmp/keep/$f" "$f"; fi
             done
-            git add match_channels.json fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json scripts/row_provenance_baseline.json 2>/dev/null || true
+            git add match_channels.json fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || true
             if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing left to publish on attempt $i"; exit 0; fi
             git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_kickoff_reread_worker' bash scripts/push.sh; then echo "KICKOFF REREAD: pushed on attempt $i"; exit 0; fi

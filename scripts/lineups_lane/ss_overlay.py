@@ -14,7 +14,7 @@ Rules (main's gate, 2026-12-07):
   - the read time is this run's, never carried forward.
 """
 import json, datetime, os, sys
-# 2026-12-10 (owner): this inserted '/tmp' into sys.path when imported - a lane's old working directory, chosen for
+# The code below once inserted '/tmp' into sys.path when imported - a lane's old working directory, chosen for
 # the whole process by a library module. `name_script` sits beside this file in the repo, so the repo copy is what
 # gets imported and no directory outside the repo enters the path.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -118,7 +118,7 @@ def main():
                 "source_url": 'https://www.sofascore.com/event/%s' % r.get('ev'),
                 "source_page_url": 'https://www.sofascore.com/event/%s' % r.get('ev'),
                 "event_id": r.get('ev'),
-                # Owner 2026-12-09 08:09 (parent): `first_seen_utc` describes the sheet that is on the screen NOW,
+                # `first_seen_utc` describes the sheet that is on the screen NOW,
                 # not the club. A side first seen at 00:07, withdrawn because the source had nothing at 04:59, and
                 # published again at 06:08 is a NEW sheet - and the two fixtures that did exactly that would have
                 # told the user a two-minute-old XI had been sitting there for six hours. So the sighting resets when
@@ -178,7 +178,7 @@ def main():
                 take[s] = pb
         if not take:
             continue
-        # Owner 2026-12-09 07:34 Cairo (parent): "a carried sheet must not stay attached as if it were read".
+        # "a carried sheet must not stay attached as if it were read".
         # This carry had no age bound: once a SofaScore side was in the file it came back on every build, for ever,
         # even when a fresh 365 read of the same game returned nothing. Two Egyptian fixtures were published as
         # `both` off a 00:07 read while the source answered empty at 04:59 and again live at 07:27. A carry now
@@ -195,7 +195,7 @@ def main():
             _age = None
         if not fresh_365 and _age is not None and _age > CARRIED_MAX_AGE_S:
             dropped.append({'k': key, 'sides': sorted(take), 'read_at': _read, 'age_s': int(_age)})
-            # Owner 2026-12-09 (parent): the retirement has to travel, not just disappear. A dropped side that leaves
+            # the retirement has to travel, not just disappear. A dropped side that leaves
             # nothing behind is the same absent row as a cycle that never looked, and that is how the served index
             # kept a carried XI after the source had none. ss_state names the verdict; ss_retired names the sheet
             # being withdrawn, with the read time and age that decided it.
@@ -281,7 +281,7 @@ def main():
     _mc = json.load(open('/tmp/lineups/match_center.json'))
     _ok, _withheld = lineup_ids.resolve_dataset(ds, lineup_ids.centre_by_key(_mc.get('matches') or []))
     print('team_id after overlay: %d centre ids, %d withheld' % (_ok, _withheld))
-    # Owner 2026-12-08 (parent): the same one-name rule the dataset build applies, re-run here because this pass
+    # the same one-name rule the dataset build applies, re-run here because this pass
     # writes sides of its own. A side's team name is the fixture-level name, never a second spelling of its own -
     # and never at the cost of a category the side's own name states (lineup_names refuses that and reports it).
     import lineup_names

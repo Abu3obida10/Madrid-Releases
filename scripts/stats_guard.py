@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gate match_stats.json before it is committed.
 
-Owner 2026-12-07 03:50Z, from the verifier's read of the 0.1.24 bytecode: the app builds the stats key itself
+From the verifier's read of the 0.1.24 bytecode: the app builds the stats key itself
 (StatsBook.key) and compares it to matches[].match_key with exact string equality - linear scan, no key_map, no
 fallback, no normalisation. The key is kickoff_utc in UTC as "yyyy-MM-dd|HH:mm", then "|ys:" plus match_center's
 home_team_id, then "|ys:" plus its away_team_id. So this guard no longer asks whether a row is keyed like some
@@ -16,6 +16,8 @@ Invariants, each of which fails the run:
   5. every key_map target is a key a row actually carries (a map pointing at a key nobody serves is the same
      dead end it was added to close)
   6. orphans[] holds only keys matches[] does not carry
+  7. a row the centre does not hold at its key, while the centre holds the same two teams under another key, is one
+     fixture under two identities: it fails here naming both keys and the field that differs
 
 A row that cannot be keyed - its centre row has no kickoff_utc or is missing a team id - is not a stats defect:
 the app cannot form the string either. It is counted and reported by missing field, so a build that silently
@@ -35,6 +37,16 @@ from collections import Counter
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from match_identity import app_stats_key  # noqa: E402
+
+
+def rekey_field(m, c):
+    """The field that separates a stats row from the centre row holding the same two teams."""
+    if str(m.get('kickoff_utc') or '').strip() != str(c.get('kickoff_utc') or '').strip():
+        return 'kickoff_utc'
+    for f in ('home_team_id', 'away_team_id'):
+        if m.get(f) not in (None, '') and str(m.get(f)) != str(c.get(f)):
+            return f
+    return 'the key alone'
 
 
 def main(argv):
@@ -68,6 +80,7 @@ def main(argv):
     reasons = Counter()
     misses = []
     no_centre = []
+    rekeyed = []
     if centre is not None:
         centre_rows = centre.get('matches') or []
         by_fixture, ambiguous = {}, set()
@@ -111,6 +124,30 @@ def main(argv):
                             '(first: %s -> %s). Every one of them is a fixture card that says "no stats for this '
                             'match yet".' % (len(misses), misses[0][0], misses[0][1]))
         keyed = len(rows) - len(no_centre) - unkeyable
+        # Identity drift: the row is not on the key the centre holds, and the centre holds the same two teams under a
+        # different key. One fixture filed under two identities - the app computes the second key, finds nothing, and
+        # the row it wanted sits under a kickoff or a pair of team ids that no longer match. A shared kickoff slot is
+        # not this: measured on the feed, all 36 pairs of rows sharing a day and a time share zero teams, so the teams
+        # are what makes a pair a pair and the slot alone never is.
+        teams = {}
+        for r in centre_rows:
+            tk = (str(r.get('home_ar') or '').strip(), str(r.get('away_ar') or '').strip())
+            if all(tk):
+                teams.setdefault(tk, []).append(r)
+        for m in rows:
+            k = m.get('match_key')
+            if k not in no_centre:
+                continue
+            tk = (str(m.get('home_name_ar') or '').strip(), str(m.get('away_name_ar') or '').strip())
+            for c in teams.get(tk, ()):
+                ck = c.get('match_key') or app_stats_key(c)
+                if ck and ck != k:
+                    rekeyed.append((k, ck, rekey_field(m, c)))
+        if rekeyed:
+            k0, ck0, f0 = rekeyed[0]
+            problems.append('%d row(s) carry a key the centre does not hold while the centre holds the same two '
+                            'teams under another key (identity drift): %s -> %s, %s differs'
+                            % (len(rekeyed), k0, ck0, f0))
 
     # A row the centre no longer carries is two different things, and the guard must not treat them the same. One is
     # a row the competition fence took out of the centre: data/scope_dropped.json names every one of them, so it is
@@ -151,7 +188,7 @@ def main(argv):
         for reason, n in sorted(reasons.items()):
             print('  WARN %d row(s) cannot be keyed: their match_center row has no %s (the app cannot form the key '
                   'either - fix the centre)' % (n, reason))
-    # Owner 2026-12-09 (parent): two standing failures - one stats row whose centre row does not exist and one
+    # Two standing failures - one stats row whose centre row does not exist and one
     # key_map target pointing at a key no row carries. They are the same two defects the unit tests in
     # tests/test_stats_join_key.py are red for, so they are recorded in scripts/stats_guard.baseline at today's size
     # and a rise fails the run. A fall means somebody fixed one: bring the line down in the same commit.

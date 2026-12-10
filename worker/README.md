@@ -11,7 +11,7 @@ The API does not return a single script. It returns multipart form-data with one
 would mean the repo file and the deployed payload could differ while both look right, which is the
 failure this file exists to prevent. So it is stored as the payload, unmodified.
 
-## Deploy rule (owner, 2026-12-08)
+## Deploy rule
 
 1. Start from this file, never from a local copy someone happens to have.
 2. Edit the module that needs the change inside it.

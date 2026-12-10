@@ -22,9 +22,14 @@ on:
     types: [completed]
 permissions:
   contents: write
+# 2026-12-10 (parent): the same bulk change that killed the lineups lane killed this one: its trigger is
+# refresh-centre completing, about every three minutes, and its build is longer than that, so every fire cancelled
+# the build in front of it - 11 cancelled against 3 success in seventy minutes. The freshness guard above exits a
+# run that finds a build from the last 40 minutes, so a queued fire here costs seconds; a cancelled build costs the
+# whole cycle. Nothing is lost by queueing, and the cycle stops being cancelled before it can publish.
 concurrency:
   group: refresh-competition-tables
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest

@@ -48,26 +48,21 @@ PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
 # of the same competition in THIS file carries an XI. A label may say what was measured and nothing more, so there are
 # two now - what our file holds, and whether the competition was checked at all. A sentence about the source needs a
 # registry row that measured the source (data/lineup_competition_coverage.json), and this writer makes none.
-# three sentences, one per state, and each one is a fact about THIS row.
-# «الملف مفيهوش تشكيلة متوقعة للمباراة دي» described our own file on a card a reader opens for a team sheet,
-# «المصدر لسه ما نشرش التشكيلة» described the source, and «البطولة دي مااتفحصتش عند المصدر لسه» described a whole
-# competition on a row that carried its own live read time. None of the three is written any more, and no sentence
-# here names the source or a competition: a match row can evidence its own page and nothing else.
-NO_XI_AR = 'التشكيلة ما اتنشرتش لسه'            # this fixture's page was never read: no time to print
-NO_PAGE_AR = 'مش قادرين نوصل لصفحة الماتش'       # no source page for this fixture at all
-SOURCE_NOT_COVERED_AR = 'المصدر مش شايل الماتش ده'   # the source carries no page for this match at all
+# ONE sentence for every row that has no lineup, and it is about the match: the lineup has not come down yet.
+# 2026-12-11: the screen is not the place for our plumbing. A reader wants to know whether the sheet is there, not
+# which source was asked, when it was asked, how many times, or what a day listing carries. Every one of those
+# facts stays in the published row as a field - `waiting`, `waiting_why`, `checks_without_xi`, `checked_at`,
+# `coverage`, `coverage_evidence`, `unmapped[].reason` - because they are how this lane tells a competition the
+# source does not cover from a read that was simply too early. Lanes read them; the screen never draws them.
+NO_LINEUP_AR = 'التشكيلة لسه ما نزلتش'
+# kept as names because the writer and its tests use them; all three are the one sentence now.
+NO_XI_AR = NO_LINEUP_AR
+NO_PAGE_AR = NO_LINEUP_AR
+SOURCE_NOT_COVERED_AR = NO_LINEUP_AR
 COVERAGE_PATH = os.path.join(ROOT, 'data', 'lineup_competition_coverage.json')
-# A row that was checked and carries no XI has to say WHEN it was checked and HOW MANY TIMES. `checked_at` is the
-# page's own read time, printed in Cairo so a reader can tell a read from a memory; `checks_without_xi` is how many
-# of this lane's own reads of that page came back with no XI, this cycle's included. Measured on the published file
-# of 2026-12-10T22:35Z: one row had been read and found empty in 54 consecutive builds and published «اتشيك 11/12
-# الساعة 00:34» - a count of one, on a fixture nobody had given up on.
-READ_NO_XI_AR = 'التشكيلة ما اتنشرتش · اتشيك %s · آخر قراية %s (القاهرة)'
-READ_NO_XI_COUNT_AR = 'التشكيلة ما اتنشرتش · اتشيك %s'
-# A `none` row whose own page was read and whose competition the source's day listing does not carry is not a wait:
-# no build can reach a page the source does not list, so "still pending" promises a read nobody will make. The row
-# says what was measured - the listing - and how many times we read the fixture's page.
-NOT_COVERED_READ_AR = 'المصدر مش شايل المسابقة في قايمة اليوم · اتشيك %s · آخر قراية %s (القاهرة)'
+# `checks_without_xi` is how many of this lane's own reads of a fixture's page came back with no XI, this cycle's
+# included, and `checked_at` is the last of them. Measured on the published file of 2026-12-10T22:35Z: one row had
+# been read and found empty in 54 consecutive builds. Both numbers are fields on the row, never a sentence.
 CAIRO = dt.timezone(dt.timedelta(hours=2))
 
 # `side()` returned None for two different worlds - a source that has not
@@ -78,6 +73,9 @@ CAIRO = dt.timezone(dt.timedelta(hours=2))
 XI_NOT_PUBLISHED = 'not_published'
 XI_READ_ZERO = 'read_zero'
 XI_PARSED = 'parsed'
+# a page that called men starting and yielded no player is a defect of ours, not an absence of theirs, and it keeps
+# its own sentence: tests/test_expected_lineups_xi_state pins that the two states never share a reason, because a
+# parse failure that reads as "no lineup yet" is the failure this state exists to prevent.
 READ_ZERO_AR = ('قُرئت صفحة المصدر وفيها لاعبون معلَنون كأساسيين ولم يُستخرج منهم ولا لاعب: '
                 'ده خلل في القراءة عندنا، مش غياب تشكيلة')
 
@@ -462,12 +460,11 @@ def not_mapped_reason_ar(reason):
     repairs the mapping; the sentence the screen draws no longer changes with it.
 
     One class is not a failure to reach a page: a competition the source does not carry has no page to reach,
-    and a row that says we could not reach it reports a failure at something that was never there. That class
-    draws its own sentence; every other class keeps the single one, so the reader is never shown the seven.
+    and a row that says we could not reach it reports a failure at something that was never there. 2026-12-11: the
+    screen draws one sentence for all of them - it is about the match, not about which of the seven worlds we are
+    in - and the class stays in the row's own `reason`, where the lane that repairs the mapping reads it.
     """
-    if str(reason or '') == 'source_does_not_cover':
-        return SOURCE_NOT_COVERED_AR
-    return NO_PAGE_AR
+    return NO_LINEUP_AR
 
 
 def _bucket(rows, field='reason'):
@@ -846,42 +843,6 @@ def measured_competitions(path=COVERAGE_PATH):
     return out
 
 
-def times_ar(n):
-    """How many times, in Arabic: 1 is «مرة واحدة», 2 is «مرتين», 3-10 take «مرات», 11 and up take «مرة»."""
-    try:
-        n = int(n)
-    except (TypeError, ValueError):
-        n = 1
-    if n <= 1:
-        return 'مرة واحدة'
-    if n == 2:
-        return 'مرتين'
-    if n <= 10:
-        return '%d مرات' % n
-    return '%d مرة' % n
-
-
-def read_no_xi_ar(stamp, checks=None):
-    """The sentence for a row whose own page was read and carried no XI: how many reads, and when the last one was.
-
-    `checked_at` is the page's own read time (see `read_game_page`), so the sentence carries a measurement and not
-    the build clock. A stamp this builder cannot parse keeps the count and drops the time rather than printing a
-    blank one: the count is the fact the reader needs, the time is the detail.
-    """
-    t = b365.parse_iso(stamp)
-    if not t:
-        return READ_NO_XI_COUNT_AR % times_ar(checks)
-    return READ_NO_XI_AR % (times_ar(checks), t.astimezone(CAIRO).strftime('%d/%m الساعة %H:%M'))
-
-
-def not_covered_read_ar(stamp, checks=None):
-    """The sentence for a row read with no XI in a competition the source's day listing does not carry."""
-    t = b365.parse_iso(stamp)
-    if not t:
-        return NOT_COVERED_READ_AR.split(' · ')[0] + ' · اتشيك ' + times_ar(checks)
-    return NOT_COVERED_READ_AR % (times_ar(checks), t.astimezone(CAIRO).strftime('%d/%m الساعة %H:%M'))
-
-
 def count_read_without_xi(base, prev_row, state):
     """How many of this lane's own reads of this fixture's page came back with no XI, this cycle's included.
 
@@ -913,10 +874,9 @@ def mark_waiting(fixtures, now, measured=None):
     row, `read_mode: live`) and `xi_state: not_published` on both sides. The source was read, once per fixture, and
     the row said nobody had read the competition. The measurement is on the row, so the sentence comes from it.
 
-    The sentence is one of two, and neither names the source: a row whose page this builder read says when it was
-    read, and a row with no page says we could not reach one. 02:32 Cairo (parent): the registry
-    verdict used to pick a third sentence about the competition's coverage, which is a claim one match row cannot
-    make and which was measured false on the Iraqi fixtures it was written for.
+    The screen is drawn one sentence - `NO_LINEUP_AR` - and nothing else. 2026-12-11: the reader is told whether the
+    sheet is there; the read time, the read count and the coverage verdict stay in the row's own fields, where the
+    lanes that decide what to read next can use them.
 
     `waiting_why` keeps its own value per branch so a false is never silent: `kickoff_passed`, `page_not_read`,
     `competition_not_in_listing`, `kickoff_unreadable`, `competition_unknown`.
@@ -937,9 +897,9 @@ def mark_waiting(fixtures, now, measured=None):
         elif page_read:
             verdict = str((measured.get(comp) or {}).get('verdict') or '')
             if verdict == 'listing_does_not_carry_this_competition':
-                # 2026-12-11: the registry's own note says its verdict measures the day listing and nothing else,
-                # so the row names the listing and carries the measurement it was drawn from. `waiting` here would
-                # promise a read no build can make: the source's listing holds no game of this competition.
+                # the registry's verdict measures the day listing and nothing else, so the row carries the
+                # measurement it was drawn from. It is a field, not a sentence: the screen is not told what a
+                # day listing carries.
                 why = 'source_does_not_cover'
                 f['coverage'] = 'source_does_not_cover'
                 f['coverage_evidence'] = {
@@ -947,10 +907,8 @@ def mark_waiting(fixtures, now, measured=None):
                     'read_at': (measured.get(comp) or {}).get('read_at'),
                     'listing_matches': (measured.get(comp) or {}).get('listing_matches'),
                 }
-                f['reason_ar'] = not_covered_read_ar(f.get('checked_at'), f.get('checks_without_xi'))
             else:
                 why = None if t > now else 'kickoff_passed'
-                f['reason_ar'] = read_no_xi_ar(f.get('checked_at'), f.get('checks_without_xi'))
         else:
             # the registry still separates the two reasons a row has no page, and it never writes a sentence:
             # a competition the day listing does not carry cannot be reached by any build, and a fixture we simply
@@ -960,8 +918,8 @@ def mark_waiting(fixtures, now, measured=None):
                    else 'page_not_read')
         f['waiting'] = why is None
         f['waiting_why'] = why
-        if not page_read:
-            f['reason_ar'] = NO_PAGE_AR
+        # one sentence, whichever branch decided the fields above
+        f['reason_ar'] = NO_LINEUP_AR
         out['waiting' if why is None else 'not_waiting'] += 1
     return out
 

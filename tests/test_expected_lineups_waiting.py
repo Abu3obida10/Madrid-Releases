@@ -7,10 +7,10 @@ was published as `waiting: false` with «البطولة دي مااتفحصتش 
 2026-12-09T23:08Z: all 46 `none` rows carry a `game_365_id`, a per-row `checked_at` and `read_mode: live`, and
 `xi_state: not_published` on both sides. The source was read, once per fixture.
 
-02:32 Cairo (parent): the sentence split into three, and only one of them carries a time:
-  a page was read and carried no XI            -> «التشكيلة ما اتنشرتش · اتشيك 10/12 الساعة 01:08 (القاهرة)»
-  a fixture with no page at all                -> «مش قادرين نوصل لصفحة الماتش»
-  a `none` row whose read time cannot be read  -> «التشكيلة ما اتنشرتش لسه», no time, because there is none
+2026-12-11: the screen draws ONE sentence for every row with no lineup - «التشكيلة لسه ما نزلتش» - because a reader
+wants to know whether the sheet is there, not which source was asked or how many times. The read time, the read
+count and the coverage verdict stay on the row as fields, which is what the tests below check: `waiting` and
+`waiting_why` still say which branch decided, `checks_without_xi` still counts the reads, and none of it is drawn.
 """
 import datetime as dt
 import os
@@ -23,7 +23,7 @@ import build_expected_lineups as b  # noqa: E402
 
 NOW = dt.datetime(2026, 12, 9, 23, 39, tzinfo=dt.timezone.utc)
 READ_AT = '2026-12-09T23:08:25.658169+00:00'          # 01:08 Cairo on 2026-12-10
-READ_SENTENCE = b.READ_NO_XI_AR % ('مرة واحدة', '10/12 الساعة 01:08')
+READ_SENTENCE = b.NO_LINEUP_AR
 
 
 def row(state, comp, ko, checked_at=READ_AT, read_mode='live', reason=None):
@@ -44,11 +44,13 @@ class Waiting(unittest.TestCase):
         self.assertEqual(rows[0]['reason_ar'], READ_SENTENCE)
         self.assertEqual(out, {'waiting': 1, 'not_waiting': 0})
 
-    def test_the_sentence_carries_the_read_time_in_cairo(self):
+    def test_the_sentence_carries_no_read_time_and_the_row_carries_it(self):
+        """The time is evidence for us, not copy for him: it stays in `checked_at` and leaves the sentence."""
         rows, _ = self.run_rows([row('none', 'ليغا', '2026-12-10T20:00:00Z')])
-        self.assertIn('10/12 الساعة 01:08', rows[0]['reason_ar'])
-        self.assertIn('القاهرة', rows[0]['reason_ar'])
-        self.assertNotIn('Z', rows[0]['reason_ar'])
+        self.assertEqual(rows[0]['reason_ar'], b.NO_LINEUP_AR)
+        self.assertNotIn('01:08', rows[0]['reason_ar'])
+        self.assertNotIn('القاهرة', rows[0]['reason_ar'])
+        self.assertEqual(rows[0]['checked_at'], READ_AT)
 
     def test_a_read_page_after_kickoff_is_not_a_wait_but_still_says_when_it_was_read(self):
         rows, _ = self.run_rows([row('none', 'ليغا', '2026-12-09T20:00:00Z')])
@@ -65,29 +67,21 @@ class Waiting(unittest.TestCase):
         self.assertEqual(rows[1]['waiting_why'], 'page_not_read')
         self.assertEqual(rows[1]['reason_ar'], b.NO_PAGE_AR)
 
-    def test_a_row_with_no_read_time_prints_no_time_but_keeps_the_count(self):
-        """2026-12-11: a stamp this builder cannot read used to drop the whole sentence back to «ما اتنشرتش لسه»,
-        which threw away the one number the row exists to publish. The count stays; only the time goes."""
+    def test_a_row_with_no_read_time_still_draws_the_one_sentence(self):
         rows, _ = self.run_rows([row('none', 'ليغا', '2026-12-10T20:00:00Z', checked_at='not-a-stamp')])
-        self.assertEqual(rows[0]['reason_ar'], b.READ_NO_XI_COUNT_AR % 'مرة واحدة')
+        self.assertEqual(rows[0]['reason_ar'], b.NO_LINEUP_AR)
         self.assertNotIn(':', rows[0]['reason_ar'])
         self.assertNotIn('القاهرة', rows[0]['reason_ar'])
 
-    def test_the_sentence_says_how_many_times_the_page_was_read(self):
+    def test_the_read_count_stays_a_field_and_never_reaches_the_sentence(self):
+        """The count is the fact the old sentence got wrong - one check printed where there had been 54. It is now
+        the row's own field, so the lane can see it and the screen cannot draw it."""
         r = row('none', 'ليغا', '2026-12-10T20:00:00Z')
         r['checks_without_xi'] = 54
         rows, _ = self.run_rows([r])
-        self.assertIn('54 مرة', rows[0]['reason_ar'])
-        self.assertIn('10/12 الساعة 01:08', rows[0]['reason_ar'])
-
-    def test_one_two_three_and_eleven_reads_are_counted_the_way_arabic_counts_them(self):
-        self.assertEqual(b.times_ar(1), 'مرة واحدة')
-        self.assertEqual(b.times_ar(2), 'مرتين')
-        self.assertEqual(b.times_ar(3), '3 مرات')
-        self.assertEqual(b.times_ar(10), '10 مرات')
-        self.assertEqual(b.times_ar(11), '11 مرة')
-        self.assertEqual(b.times_ar(54), '54 مرة')
-        self.assertEqual(b.times_ar(None), 'مرة واحدة')
+        self.assertEqual(rows[0]['checks_without_xi'], 54)
+        self.assertEqual(rows[0]['reason_ar'], b.NO_LINEUP_AR)
+        self.assertNotIn('54', rows[0]['reason_ar'])
 
     def test_a_read_row_in_a_competition_the_listing_does_not_carry_is_not_a_wait(self):
         """2026-12-11: the row's own page was read and its competition is not in the source's day listing, so no
@@ -101,7 +95,7 @@ class Waiting(unittest.TestCase):
         self.assertEqual(rows[0]['waiting_why'], 'source_does_not_cover')
         self.assertEqual(rows[0]['coverage'], 'source_does_not_cover')
         self.assertEqual(rows[0]['coverage_evidence']['read_at'], '2026-12-09T17:34:00Z')
-        self.assertEqual(rows[0]['reason_ar'], b.NOT_COVERED_READ_AR % ('مرة واحدة', '10/12 الساعة 01:08'))
+        self.assertEqual(rows[0]['reason_ar'], b.NO_LINEUP_AR)
         self.assertEqual(out, {'waiting': 0, 'not_waiting': 1})
 
     def test_the_counter_adds_this_builds_read_to_the_count_already_on_the_row(self):

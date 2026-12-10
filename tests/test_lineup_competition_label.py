@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""A match row says one of three things, and none of them is a claim about the source or a competition.
+"""A row with no lineup says one sentence to the screen, and everything else about it stays a field.
 
-Owner 2026-12-09 19:35 (parent): `competition_has_no_xi_in_file` is a fact about OUR file - no other fixture of the
-same competition in this same file carries an XI - and the row published it as a claim about the source. Owner
-2026-12-10 01:40 (parent): the replacement went too far the other way; a `none` row whose own page had been read
-carried «البطولة دي مااتفحصتش عند المصدر لسه». 02:32 (parent), after measuring the 110 fixtures
-inside the window: 67 carry an XI, 6 were read and carried none, 37 were never reached. The row now says which of
-those it is, and only the read one carries a time. A match row cannot speak for a competition, and the registry
-verdict that used to pick a third sentence was measured false on the five Iraqi fixtures it was written for.
+2026-12-11: the screen is not the place for our plumbing. «المصدر مش شايل المسابقة في قايمة اليوم» told the reader
+which source we asked, and «اتشيك 54 مرة · آخر قراءة 11/12 الساعة 00:48» told him our counter and our clock. He wants
+one thing from a match row: is the sheet there. So every row with no lineup draws «التشكيلة لسه ما نزلتش» and
+nothing else - no source, no count, no read time, no competition name - while `waiting`, `waiting_why`,
+`checks_without_xi`, `checked_at`, `coverage` and `coverage_evidence` stay on the row for the lanes that decide what
+to read next. That is how this lane tells a competition the source does not cover from a read that was too early;
+it is not how the screen talks.
 
-What stays from the older contract: the registry gate. An entry without a read time or without an integer count is
-not a measurement, and it still separates the two reasons a row has no page.
+What stays from the older contracts: the registry gate. An entry without a read time or without an integer count is
+not a measurement, and it still separates the two reasons a row has no page - as a field, not as a sentence.
 """
 import json
 import os
@@ -24,12 +24,12 @@ import build_expected_lineups as b  # noqa: E402
 
 NOW = b.dt.datetime(2026, 12, 9, 12, 0, tzinfo=b.dt.timezone.utc)
 READ_AT = '2026-12-09T09:58:00+00:00'                   # 11:58 Cairo on 2026-12-09
-READ_SENTENCE = b.READ_NO_XI_AR % ('مرة واحدة', '09/12 الساعة 11:58')
+READ_SENTENCE = b.NO_LINEUP_AR
 MEASURED = {'الدوري العراقي': {'competition_ar': 'الدوري العراقي', 'read_at': '2026-12-09T17:34:00Z',
                               'listing_matches': 0, 'matches_with_xi': 0}}
 NOT_COVERED = {'الدوري العراقي': {'competition_ar': 'الدوري العراقي', 'read_at': '2026-12-09T17:34:00Z',
                                   'listing_matches': 0, 'verdict': 'listing_does_not_carry_this_competition'}}
-SENTENCES = (b.NO_XI_AR, b.NO_PAGE_AR, READ_SENTENCE)
+SENTENCES = (b.NO_LINEUP_AR,)
 TECHNICAL = ('read_mode', 'mapping', '.json', 'xi_state', 'checked_at', 'null', 'None', 'state:')
 
 
@@ -67,8 +67,7 @@ class Labels(unittest.TestCase):
         self.assertIs(rows[0]['waiting'], False)
         self.assertEqual(rows[0]['waiting_why'], 'source_does_not_cover')
         self.assertEqual(rows[0]['coverage'], 'source_does_not_cover')
-        self.assertEqual(rows[0]['reason_ar'],
-                         b.NOT_COVERED_READ_AR % ('مرة واحدة', '09/12 الساعة 11:58'))
+        self.assertEqual(rows[0]['reason_ar'], b.NO_LINEUP_AR)
 
     def test_a_read_row_in_a_competition_nothing_measured_keeps_its_own_evidence(self):
         rows = self.run_rows([row('none', 'ليغا', '2026-12-10T18:00:00Z', b.NO_XI_AR)], NOT_COVERED)
@@ -81,7 +80,7 @@ class Labels(unittest.TestCase):
         self.assertIs(rows[1]['waiting'], True)
         self.assertEqual(rows[1]['reason_ar'], READ_SENTENCE)
 
-    def test_every_branch_draws_one_of_three_sentences(self):
+    def test_every_branch_draws_the_one_sentence(self):
         branches = [row('none', 'الدوري العراقي', '2026-12-10T18:00:00Z', b.NO_XI_AR),
                     row('none', 'بطولة متقاسة' + 'ش', '2026-12-10T18:00:00Z', b.NO_XI_AR, read=False),
                     row('none', 'ليغا', '2026-12-09T09:00:00Z', b.NO_XI_AR),
@@ -95,8 +94,7 @@ class Labels(unittest.TestCase):
             for r in rows:
                 if r['state'] != 'none':
                     continue
-                self.assertIn(r['reason_ar'],
-                              SENTENCES + (b.NOT_COVERED_READ_AR % ('مرة واحدة', '09/12 الساعة 11:58'),))
+                self.assertEqual(r['reason_ar'], b.NO_LINEUP_AR)
 
     def test_no_sentence_names_the_source_or_a_competition(self):
         for s in SENTENCES:
@@ -115,23 +113,19 @@ class Labels(unittest.TestCase):
                        'two_candidates', 'competition_differs'):
             self.assertEqual(b.not_mapped_reason_ar(reason), b.NO_PAGE_AR, reason)
 
-    def test_a_competition_the_source_does_not_carry_is_not_a_page_we_failed_to_reach(self):
-        got = b.not_mapped_reason_ar('source_does_not_cover')
-        self.assertEqual(got, b.SOURCE_NOT_COVERED_AR)
-        self.assertNotEqual(got, b.not_mapped_reason_ar('name_variant_in_listing'))
-        self.assertNotIn('نوصل', got)
+    def test_a_competition_the_source_does_not_carry_draws_the_same_sentence_as_every_other_absence(self):
+        """The class still separates the worlds in the data - `unmapped[].reason` and `coverage` carry it - and it
+        no longer picks a sentence: the screen is not told which of them this row is."""
+        self.assertEqual(b.not_mapped_reason_ar('source_does_not_cover'), b.NO_LINEUP_AR)
+        self.assertEqual(b.not_mapped_reason_ar('name_variant_in_listing'), b.NO_LINEUP_AR)
         for token in TECHNICAL:
-            self.assertNotIn(token, got)
+            self.assertNotIn(token, b.NO_LINEUP_AR)
 
-    def test_the_read_sentence_names_the_count_the_time_and_the_zone(self):
-        self.assertEqual(b.READ_NO_XI_AR.count('%s'), 2)
-        self.assertIn('القاهرة', b.READ_NO_XI_AR)
-        self.assertIn('01:08', b.READ_NO_XI_AR % ('مرة واحدة', '10/12 الساعة 01:08'))
-        self.assertIn('3 مرات', b.READ_NO_XI_AR % ('3 مرات', '10/12 الساعة 01:08'))
-
-    def test_the_no_time_sentence_has_no_time_in_it(self):
-        self.assertNotIn('%s', b.NO_XI_AR)
-        self.assertNotIn('القاهرة', b.NO_XI_AR)
+    def test_the_one_sentence_has_no_time_no_count_and_no_zone(self):
+        self.assertNotIn('%s', b.NO_LINEUP_AR)
+        self.assertNotIn('القاهرة', b.NO_LINEUP_AR)
+        self.assertNotIn('المصدر', b.NO_LINEUP_AR)
+        self.assertFalse(any(ch.isdigit() for ch in b.NO_LINEUP_AR), b.NO_LINEUP_AR)
 
     def load(self, entries):
         """The registry as the writer reads it, through the one gate that decides what counts as a measurement."""
@@ -146,7 +140,7 @@ class Labels(unittest.TestCase):
         got = self.load([{'competition_ar': 'الدوري العراقي', 'listing_matches': 0}])
         self.assertEqual(got, {})
         rows = self.run_rows([row('none', 'الدوري العراقي', '2026-12-10T18:00:00Z', b.NO_XI_AR, read=False)], got)
-        self.assertEqual(rows[0]['reason_ar'], b.NO_PAGE_AR)
+        self.assertEqual(rows[0]['reason_ar'], b.NO_LINEUP_AR)
 
     def test_an_entry_without_a_count_is_not_a_measurement(self):
         for n in (None, '0', True, 0.0):

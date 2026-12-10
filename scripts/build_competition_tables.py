@@ -2356,7 +2356,7 @@ EMPTY_STATE_TECH_AR = {
     'no_source': 'مفيش مسابقة بالاسم ده عند المصدر.',
     'no_table': 'مفيش جدول للمسابقة دي في الملف.',
     'no_competition': 'مفيش مسابقة بالاسم ده في الفيد ولا على 365.',
-    'unreachable': 'المسابقة مش متاحة عند المصدر.',
+    'unreachable': 'مفيش id متأكد للمسابقة دي عندنا، فمفيش جدول بيتقرأ.',
 }
 REASON_CODE = {
     'no_table_in_source': 'source_has_no_table',
@@ -2402,6 +2402,23 @@ def apply_empty_state_ar(doc):
                 if tech and not rec.get('reason_tech_ar'):
                     rec['reason_tech_ar'] = tech
             rec['reason_ar'] = EMPTY_STATE_AR[st]
+            changed += 1
+        if st == 'unreachable':
+            # The sentence said "the competition is not available at the source", and
+            # for twelve of these seventeen the source does carry the table - our id was the thing that was wrong, and
+            # three of the twelve were confirmed against 365 by hand the same night. A screen that blames the source
+            # for our own bad id is the one kind of empty state that makes a viewer stop trusting the rest of the page,
+            # so this state never says anything about the source: it says what we know, which is that no id here is
+            # confirmed. It overwrites a carried-over sentence rather than keeping it, because the carried sentence is
+            # the wrong one this pass exists to replace.
+            _why = str(rec.get('reason') or '')
+            if ('NAME MISMATCH' in _why or 'answered id' in _why or 'answers id' in _why
+                    or 'SPORT MISMATCH' in _why or 'not football' in _why):
+                rec['reason_tech_ar'] = 'الـid اللي عندنا بيرجّع مسابقة تانية.'
+            elif 'GET failed' in _why:
+                rec['reason_tech_ar'] = 'محاولة قراءة المصدر فشلت المرة دي.'
+            else:
+                rec['reason_tech_ar'] = EMPTY_STATE_TECH_AR['unreachable']
             changed += 1
         code = REASON_CODE.get(was) or REASON_CODE.get(st)
         if st in EMPTY_STATE_AR and code and rec.get('reason_code') != code:

@@ -8,7 +8,8 @@ depend on whose shell ran it.
 import json, os, collections
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_DIR = os.environ.get('COMBINED_OUT_DIR') or ROOT
+# 2026-12-10: the tables live in data/ (see combined_table_build.py), so this reads and writes beside them there.
+OUT_DIR = os.environ.get('COMBINED_OUT_DIR') or os.path.join(ROOT, 'data')
 TABLE = os.path.join(OUT_DIR, 'combined_match_table.json')
 OUT = os.path.join(OUT_DIR, 'combined_match_table_coverage.md')
 COMP_COVERAGE = os.path.join(ROOT, 'data', 'competition_coverage.json')

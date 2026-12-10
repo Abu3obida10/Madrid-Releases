@@ -91,6 +91,11 @@ jobs:
         # 2026-12-10: a generated file written without the record its generator writes beside it. 330850df3 rewrote
         # match_channels.json with no data/scope_dropped_channels.json, and the next run's filter deleted 382 rows.
         scripts/scope_record_guard.py --minutes 45
+        # 2026-12-10: a served file with readers and no scheduled writer is the favourites defect (a builder called
+        # only from a workflow that lost its schedule on 2026-12-06, so the file froze for 63.5 h). The table it
+        # reads is scripts/served_readers_evidence.json, and it reads the served set from manifest.json in the
+        # checkout: no network, no api.github.com. Exit 1 on a file with readers and no scheduled writer.
+        scripts/served_readers_guard.py
         # Pipeline parent 2026-12-10 (0217): every published row has to say where it came from, who wrote it, and
         # why it changed. The rows that cannot are named one by one in scripts/row_provenance_baseline.json
         # with the reason each is still wrong, and nothing else is accepted: there is no flag, and a key that

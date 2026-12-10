@@ -29,10 +29,24 @@ class TheArchivedFiles(unittest.TestCase):
             assert state in ('none', 'manual', 'not-run'), (name, state)
             assert why and len(why) > 20, (name, why)
 
+    # 2026-12-10: combined_match_table.json left the served root for data/ by the owner's decision. This test now
+    # protects that decision instead of tripping over it: the file is still in the tree, and it is ABSENT from
+    # manifest.json, because manifest.json is rebuilt from `ls -1 *.json` of the root, so its absence there is the
+    # move landing and not a file that vanished. Every other archived name is still held to the root and the
+    # manifest with no exception - generalising this check would let any file disappear from the root and pass.
+    MOVED_OUT_OF_THE_ROOT = {'combined_match_table.json': 'data'}
+
     def test_nothing_was_removed_from_the_tree_or_the_manifest(self):
         manifest = json.load(open(os.path.join(ROOT, 'manifest.json'), encoding='utf-8'))
         assert isinstance(manifest, list) and all(isinstance(n, str) for n in manifest)
         for name in A.ARCHIVED:
+            if name in self.MOVED_OUT_OF_THE_ROOT:
+                where = self.MOVED_OUT_OF_THE_ROOT[name]
+                assert os.path.exists(os.path.join(ROOT, where, name)), \
+                    '%s was removed from %s/' % (name, where)
+                assert name not in manifest, \
+                    '%s is still in manifest.json: the move to %s/ has not landed' % (name, where)
+                continue
             assert name in manifest, '%s was removed from manifest.json' % name
             assert os.path.exists(os.path.join(ROOT, name)), '%s was removed from the tree' % name
 

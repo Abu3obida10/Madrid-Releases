@@ -153,7 +153,8 @@ def minute_phase(M, lines):
                 walk(v, path + "[%d]" % i)
 
     files = 0
-    for pattern in ("match_details/*.json", "match_events.json", "match_live.json", "combined_match_table.json"):
+    # 2026-12-10: combined_match_table.json moved to data/, out of the root the worker serves.
+    for pattern in ("match_details/*.json", "match_events.json", "match_live.json", "data/combined_match_table.json"):
         for fp in sorted(glob.glob(pattern))[:600]:
             try:
                 walk(json.load(open(fp)), fp)

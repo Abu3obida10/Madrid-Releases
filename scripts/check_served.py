@@ -60,7 +60,6 @@ FEEDS = [
     # floor has to become per-path, one per shape. Do not lower this one to make a smaller body pass: that removes
     # the only thing standing between a half-written file and the app.
     ('live_ticks.json', 300000),
-    ('combined_match_table.json', 200000),
     ('competition_scorers.json', 50000),
     ('competition_standings.json', 50000),
     ('team_blocks_index.json', 5000),

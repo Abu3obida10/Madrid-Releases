@@ -1,0 +1,83 @@
+name: refresh-favorites
+
+# THE FAVOURITES FEED HAD A BUILDER AND NO LANE.
+#
+# build_favorites.py --write was called from refresh-channels.yml only, and that workflow has had no schedule
+# since 2026-12-06: it is manual-only, and its own header says the lane that actually refreshes channels is
+# refresh-channels-live.yml. So favorites_fixtures.json stopped moving at 2026-12-07T23:42:59Z while the worker
+# kept serving it and three lanes kept reading it.
+#
+# Measured 2026-12-10T15:12Z, 63.5 h after that write:
+#   - the 14-day window still ended on 2026-12-20 and two fixtures in it had already been played;
+#   - one fixture carried the wrong kickoff: Real Madrid away at ys:189689 is 2026-12-17 20:00 in match_center.json
+#     (2026-12-10T13:05Z) and 2026-12-15 17:00 in the served favourites file;
+#   - the builder could not even be run by hand: match_channels.json now carries kickoff_sources as a list of
+#     evidence records and build_favorites.py read it as a {source: value} dict, so it died with AttributeError on
+#     the first row that carried evidence. scripts/build_favorites.py in this change reads both shapes.
+#
+# Why a lane of its own, and not a step in one that already exists:
+#   - refresh-live.yml, the lane the channels work used to sit in, was deleted on 2026-12-10T11:59:00Z. There is
+#     no live lane left to add a step to.
+#   - refresh-channels-30.yml writes match_channels.json, which is this file's only input, so it is the natural
+#     home. It has published 2 runs out of 58 since 2026-12-09T20:30Z (last success 2026-12-10T11:00:55Z) and every
+#     other entry failed or was cancelled. A step there would inherit that and the file would stay frozen while
+#     looking wired.
+#   - refresh-centre.yml reads this file and rebuilds match_center.json every 10 minutes, so writing it there would
+#     put a second writer on a file in a different concurrency group, and that lane is cancelled by its own next
+#     entry (it is entered every 5 minutes), so a build there need not reach a commit.
+#
+# One group, one file, no network: the build reads match_channels.json from the checkout and writes one file, so
+# this lane cannot collide with a channel lane and does not need a queue behind it.
+#
+# Cadence: every 6 hours. Every reader in the tree takes team_ids from this file and nothing else (build_match_center,
+# channel_merge, build_match_scorers all read team_ids for scope), so freshness is a correctness question about the
+# file itself rather than a race with a screen, and a day-old window still covers today plus 13. Four runs a day keep
+# a missed fire from mattering. scripts/served_readers_guard.py fails if this lane stops being scheduled, so the file
+# cannot quietly go back to having no writer.
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+concurrency:
+  group: favorites
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  favorites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild the favourites feed
+        # Report first, write second: the report line names the window, the per-team counts and the agreement
+        # counts, so a run that produces an empty window says so in its own log instead of committing nothing.
+        run: python3 scripts/build_favorites.py --write
+      - name: State, check, commit, push
+        run: |
+          set -euo pipefail
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          # A lost race throws the build away: a generated file has no merge, and the retry rebuilds it on the new
+          # base in seconds because the input is in the checkout, not on the network.
+          for i in 1 2 3 4; do
+            if [ "$i" -gt 1 ]; then
+              sleep $((i*5))
+              git fetch -q origin main && git reset -q --hard origin/main
+              python3 scripts/build_favorites.py --write
+            fi
+            python3 scripts/make_state.py
+            python3 scripts/make_state.py --check
+            python3 scripts/stamp_only_files.py --drop
+            git add favorites_fixtures.json state.json
+            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            git commit -qm "favorites: rebuild the 14-day favourites window"
+            # The lane's own narrow suite: the two scripts it runs that have test modules. build_favorites.py has
+            # none yet, so it is named here rather than left to look covered.
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_stamp_only_files tests.test_push_verify_directory' bash scripts/push.sh; then
+              python3 scripts/push_verify.py --files favorites_fixtures.json
+              exit 0
+            fi
+          done
+          echo "::error::favorites lane could not push after 4 attempts"
+          exit 1

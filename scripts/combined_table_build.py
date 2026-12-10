@@ -18,9 +18,14 @@ The statuses that let a frequency render now live in one constant, FREQ_OK, and 
 know surfaces as `unrecognised_line_status` by name rather than moving a count. `--self-test` asserts that
 without touching a file, and tests/test_combined_table_build.py runs it on every build.
 
-Paths: the five inputs are read from the repo root and both tables are written there. Neither depends on the
+Paths: the five inputs are read from the repo root and both tables are written to data/. Neither depends on the
 shell's working directory any more, and nothing is read from or written to /downloads. COMBINED_INPUT_DIR and
 COMBINED_OUT_DIR point them elsewhere when a run needs to.
+
+2026-12-10 (parent): the two output tables moved from the repo root to data/. Nothing in the launcher reads them,
+no workflow runs this builder, and the worker serves every root *.json it finds on a pass-through that stamps the
+request clock, so a root copy of a file built by hand on 2026-12-07 was being served as if it had just been
+published. Out of the root, the worker stops serving it and the audit tools that do read it keep working.
 """
 import json, os, re, sys, unicodedata, collections, datetime
 import competition_display  # one name per competition, one owner for the rule
@@ -30,13 +35,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 
-# The repo root is where this file lives, one level up: the five inputs are read from there and the two
-# tables are written back there. Neither depends on the shell's working directory any more (it used to
-# break the moment the script ran from anywhere but the repo root), and both can be pointed elsewhere
-# with an environment variable rather than by editing an absolute path.
+# The repo root is where this file lives, one level up: the five inputs are read from there and the two tables are
+# written into data/. Neither depends on the shell's working directory any more (it used to break the moment the
+# script ran from anywhere but the repo root), and both can be pointed elsewhere with an environment variable
+# rather than by editing an absolute path.
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INPUT_DIR = os.environ.get('COMBINED_INPUT_DIR') or ROOT
-OUT_DIR = os.environ.get('COMBINED_OUT_DIR') or ROOT
+OUT_DIR = os.environ.get('COMBINED_OUT_DIR') or os.path.join(ROOT, 'data')
 
 
 def _in(name):

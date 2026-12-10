@@ -92,12 +92,25 @@ def previous_by_key():
 
 
 def agreement(src):
+    """(agreement, evidence count) over either shape of kickoff_sources.
+
+    2026-12-10: match_channels.json carries kickoff_sources as a list of evidence records
+    ({kind, feed, value_utc, read_at_utc, ...}) on the rows the day listing has read, and as absent on the rest.
+    This function read it as a {source: value} dict, so the first row that carried evidence raised AttributeError
+    and the whole build died - which is why a file with a daily builder could not be rebuilt by hand either.
+    The values compared are the same either way: one kickoff per source, and the count of sources.
+    """
     if not src:
         return 'unknown', 0
-    vals = {v for v in src.values() if v}
+    if isinstance(src, list):
+        vals = {e.get('value_utc') for e in src if isinstance(e, dict) and e.get('value_utc')}
+        n = sum(1 for e in src if isinstance(e, dict))
+    else:
+        vals = {v for v in src.values() if v}
+        n = len(src)
     if len(vals) <= 1:
-        return 'agree', len(src)
-    return 'disagree', len(src)
+        return 'agree', n
+    return 'disagree', n
 
 
 def main():

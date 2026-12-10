@@ -356,7 +356,10 @@ SPECS = {
 SPECS.update({
     "channel_alias_ar.json": {"records": "aliases", "required": []},
     "channel_sat_map.json": {"records": "channels", "required": []},
-    "combined_match_table.json": {"records": "matches", "required": []},
+    # 2026-12-10: the table moved to data/, so the entry names its path; the name stays the one the reading
+    # list has always used.
+    "combined_match_table.json": {"records": "matches", "required": [],
+                                  "path": "data/combined_match_table.json"},
     "competition_country.json": {"records": "competitions", "required": []},
     "competition_ids_canonical_map.json": {"records": "competitions", "required": []},
     "competition_standings_dedup.json": {"records": "competitions", "required": []},
@@ -6528,14 +6531,15 @@ def main(argv=None):
 
     results, regressions, reports = {}, [], []
     for name in wanted:
-        res = validate_file(name, os.path.join(a.dir, name), SPECS[name], ctx)
+        spec_path = os.path.join(a.dir, SPECS[name].get("path") or name)
+        res = validate_file(name, spec_path, SPECS[name], ctx)
         # The size of the file this run actually read, beside every file. A verdict of
         # `ok` on a 17-byte placeholder and a verdict of `ok` on a 1.6 MB centre look identical in the reasons
         # list, and that is what made a healthy gate read like a stale one. The number is on the file, not
         # inferred from its content, so it is the one fact a reader cannot argue with.
         if res.get("status") != "absent":
             try:
-                res["bytes"] = os.path.getsize(os.path.join(a.dir, name))
+                res["bytes"] = os.path.getsize(spec_path)
             except OSError:
                 res["bytes"] = None
         apply_allowances(res, (limits.get("allow") or {}).get(name) or {})

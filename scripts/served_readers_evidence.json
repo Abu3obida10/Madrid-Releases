@@ -1,0 +1,173 @@
+{
+ "schema": "served-readers/1",
+ "what": "Who reads each served file, and who writes it. A fact a person verified from the tree, not something a script regenerates: the reader list comes from reading the code, and the guard derives the only part it can (whether the writer's workflow has a schedule) from the workflow files themselves, so this table cannot drift when a cron is added or removed.",
+ "checked_at": "2026-12-10",
+ "files": {
+  "favorites_fixtures.json": {
+   "app_reads": false,
+   "readers": [
+    {
+     "path": "scripts/build_match_center.py",
+     "uses": "team_ids, as the exception to the 34-competition scope"
+    },
+    {
+     "path": "scripts/channel_merge.py",
+     "uses": "team_ids, to keep a followed club's row in scope"
+    },
+    {
+     "path": "scripts/build_match_scorers.py",
+     "uses": "team_ids, same scope exception"
+    }
+   ],
+   "writers": [
+    {
+     "script": "scripts/build_favorites.py --write",
+     "workflow": ".github/workflows/refresh-favorites.yml"
+    }
+   ],
+   "note": "No launcher code reads this file: 0 mentions of favorites_fixtures in Abu3obida10/Real-TV and in Arda-TV branch launcher-v2 (GitHub code search, 2026-12-10). The worker only lists it among servable files; it serves it from its own copy and reads nothing out of it. The favourites screen is built from match_center.json, so a stale copy of this file reaches no screen.",
+   "decision": ""
+  },
+  "combined_match_table.json": {
+   "app_reads": false,
+   "readers": [
+    {
+     "path": "scripts/combined_table_md.py",
+     "uses": "writes combined_match_table_coverage.md, a coverage report"
+    },
+    {
+     "path": "scripts/extra_checks.py",
+     "uses": "an existence check over the pattern list"
+    },
+    {
+     "path": "scripts/team_key_check.py",
+     "uses": "a manual audit of one channel row"
+    },
+    {
+     "path": "scripts/feed_gate/validate_feeds.py",
+     "uses": "a shape rule with no required fields"
+    },
+    {
+     "path": "scripts/make_state.py",
+     "uses": "row count in state.json"
+    }
+   ],
+   "writers": [
+    {
+     "script": "scripts/combined_table_build.py",
+     "workflow": null
+    }
+   ],
+   "note": "No launcher code reads this file either (0 mentions in both launcher repos). No workflow runs combined_table_build.py: 0 mentions across 45 workflows. The served copy is 2026-12-07T17:43:30+02:00 and the worker serves it repo-fresh, so it is the committed bytes.",
+   "decision": "owner decision 2026-12-10: keep the file in the tree and stop serving it. It is moved from the repo root to data/, because the worker serves every root *.json on a pass-through that stamps the request clock, so a copy built by hand on 2026-12-07 was being served as if it had just been published. Editing manifest.json does not do it: refresh-stats.yml rebuilds that file from `ls -1 *.json`. The audit tools that read it (extra_checks, team_key_check, validate_feeds, make_state) are pointed at data/ in the same change."
+  },
+  "match_center.json": {
+   "app_reads": true,
+   "readers": [
+    {
+     "path": "launcher/src/main/java/com/uobidah/madridlauncher/data/MatchRepository.kt",
+     "uses": "/v1/file/match_center.json, the fixture list and every card"
+    },
+    {
+     "path": "scripts/build_match_table.py",
+     "uses": "rows for the tables"
+    },
+    {
+     "path": "scripts/build_match_h2h.py",
+     "uses": "fixtures for the head-to-head panels"
+    }
+   ],
+   "writers": [
+    {
+     "script": "scripts/build_match_center.py",
+     "workflow": ".github/workflows/refresh-centre.yml"
+    }
+   ],
+   "note": "The one file the screen cannot work without."
+  },
+  "live_ticks.json": {
+   "app_reads": true,
+   "readers": [
+    {
+     "path": "launcher/src/main/java/com/uobidah/madridlauncher/data/MatchRepository.kt",
+     "uses": "/live_ticks.json, the live score and minute"
+    },
+    {
+     "path": "scripts/build_match_center.py",
+     "uses": "live status and score for the centre rows"
+    }
+   ],
+   "writers": [
+    {
+     "script": "scripts/live_from_lane.py",
+     "workflow": ".github/workflows/live-lane-mirror.yml"
+    }
+   ],
+   "note": "The lane that writes it is also the only watcher of its own freshness (scripts/live_lane_guard.py)."
+  },
+  "channels_frequencies.json": {
+   "app_reads": true,
+   "readers": [
+    {
+     "path": "launcher/src/main/java/com/uobidah/madridlauncher/data/ChannelsBook.kt",
+     "uses": "satellite frequency per channel"
+    }
+   ],
+   "writers": [
+    {
+     "script": "scripts/build_kingofsat_channels.py",
+     "workflow": ".github/workflows/refresh-channels-frequencies.yml"
+    }
+   ],
+   "note": ""
+  },
+  "news.json": {
+   "app_reads": true,
+   "readers": [
+    {
+     "path": "launcher/src/main/java/com/uobidah/madridlauncher/data/NewsRepository.kt",
+     "uses": "the ticker"
+    }
+   ],
+   "writers": [
+    {
+     "script": "scripts/build_news_ticker.py",
+     "workflow": ".github/workflows/refresh-news-ticker.yml"
+    }
+   ],
+   "note": ""
+  },
+  "match_stats.json": {
+   "app_reads": true,
+   "readers": [
+    {
+     "path": "launcher/src/main/java/com/uobidah/madridlauncher/data/Books.kt",
+     "uses": "/v1/file/match_stats.json, the stats key per fixture"
+    }
+   ],
+   "writers": [
+    {
+     "script": "scripts/build_match_stats.py",
+     "workflow": ".github/workflows/refresh-stats.yml"
+    }
+   ],
+   "note": ""
+  },
+  "player_names_ar.json": {
+   "app_reads": true,
+   "readers": [
+    {
+     "path": "launcher/src/main/java/com/uobidah/madridlauncher/data/PlayerNames.kt",
+     "uses": "Arabic player names in the scorers list"
+    }
+   ],
+   "writers": [
+    {
+     "script": "scripts/build_player_names_ar.py",
+     "workflow": ".github/workflows/refresh-competition-tables.yml"
+    }
+   ],
+   "note": ""
+  }
+ }
+}

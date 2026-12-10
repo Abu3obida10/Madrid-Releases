@@ -47,6 +47,13 @@ ROW_KEYS = ('matches', 'rows', 'items', 'files', 'events', 'data', 'competitions
 # checkout in front of us, so this lane never has to ask the worker for them.
 REPO_SERVED = ('repo', 'repo-fresh', 'repo-passthrough')
 
+# 2026-12-10: files deliberately taken out of serving. A file that leaves the worker's list on purpose is not a
+# disappearance, and a check that goes red for a decision somebody made is a check that gets switched off. One entry
+# today: combined_match_table.json moved from the repo root to data/ because the root pass-through stamped a
+# hand-built copy from 2026-12-07 with the request clock, and no launcher reads it. The decision and its evidence are
+# in scripts/served_readers_evidence.json.
+REMOVED_FROM_SERVING = {'combined_match_table.json'}
+
 # 2026-12-10: a file whose bytes never change is the shape this checker could not see. Every verdict above asks
 # whether a file is valid and whether it lost rows; a lane that runs green and writes nothing, or a file with no
 # writer at all, passes all of them. The proof a writer is alive is the file's own last change, so each run records
@@ -415,7 +422,7 @@ def main():
     stalled = stalled_files(now)
 
     for name in prev:
-        if name not in now:
+        if name not in now and name not in REMOVED_FROM_SERVING:
             gone.append(name)
 
     print('publish_integrity %s: served %d files, parsed %d, %d damaged, %d vanished, %d chalked-off drop(s), '

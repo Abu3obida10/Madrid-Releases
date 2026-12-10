@@ -39,7 +39,9 @@ ARCHIVED = {
     'ys_lineups_history.json': ('none', 'no write site in the repo.'),
     'ys_match_page.json': ('none', 'no write site in the repo.'),
     'ys_names.json': ('none', 'no write site in the repo: it is read remotely from raw.githubusercontent, not rebuilt here.'),
-    'combined_match_table.json': ('manual', 'only writer is the manual script combined_table_build.py, and no workflow runs it.'),
+    # 2026-12-10: the file moved to data/combined_match_table.json; the record keeps the name it was archived
+    # under, because a record is history, not a current path.
+    'combined_match_table.json': ('manual', 'only writer is the manual script combined_table_build.py, and no workflow runs it. Moved to data/combined_match_table.json on 2026-12-10.'),
     'competition_ids_canonical_map.json': ('manual', 'only writer is the manual script build_competition_ids_map.py, and no workflow runs it.'),
     'crests_by_id.json': ('manual', 'only writer is the manual script apply_alias_ids.py, and no workflow runs it.'),
     'frequencies.json': ('manual', 'only writer is the manual script fix_frequencies_from_verified.py, and no workflow runs it. publish_integrity.py documents the same gap.'),

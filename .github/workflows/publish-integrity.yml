@@ -30,6 +30,13 @@ jobs:
             tests.test_publish_integrity_key_time \
             tests.test_publish_integrity_vanished \
             tests.test_push_verify_directory
+      - name: Served files that are read and never rebuilt
+        # 2026-12-10: favorites_fixtures.json was served for 63.5 h with three lanes reading it and no workflow that
+        # runs its builder. Every check in this lane passed it: the bytes parsed and the row count held. What was
+        # missing was the relationship, and it only exists in the code, so it is written down in
+        # scripts/served_readers_evidence.json and this step reads it. It fails on a file with readers and no writer
+        # whose workflow has a schedule, and on a record for a file the worker no longer serves.
+        run: python3 scripts/served_readers_guard.py
       - name: Read every served file and compare with yesterday
         run: |
           set -euo pipefail

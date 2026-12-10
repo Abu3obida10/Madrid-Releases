@@ -52,9 +52,10 @@ jobs:
           # are not announced, so a screen reading this file rendered 17:00 as confirmed. The centre is the
           # authority and carries the whole contract; this copies it by team ids and withholds the time.
           python3 scripts/apply_kickoff_contract.py --write
-          # the favourites feed is derived from match_channels and match_center, so it belongs to the
-          # lane that refreshes channels. It had no caller at all and froze at 2026-12-06T21:54:50Z.
-          python3 scripts/build_favorites.py --write
+          # Owner 2026-12-10: the favourites feed moved to refresh-favorites.yml. This file has no schedule, so a
+          # builder called here is the writer that froze it: this step was the only caller in the repo, it last ran
+          # at 2026-12-07T23:42:59Z, and the file was served for 63.5 h afterwards. One writer, one group: this lane
+          # keeps match_channels.json, refresh-favorites.yml keeps favorites_fixtures.json.
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           # Owner 2026-12-09 (parent): the comparison that decides "did this file change?" was made per commit, so a
@@ -63,9 +64,9 @@ jobs:
           python3 scripts/stamp_only_files.py --drop
           # the fetch round writes the layer and its own log/state; without them staged the round runs and
           # leaves no trace on main, which is the silent-stop failure this lane is being fixed for
-          git add match_channels.json favorites_fixtures.json state.json channel_ys_layer.json \
+          git add match_channels.json state.json channel_ys_layer.json \
                   pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json \
-                  2>/dev/null || git add match_channels.json favorites_fixtures.json state.json channel_ys_layer.json
+                  2>/dev/null || git add match_channels.json state.json channel_ys_layer.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "channels: refreshed from goal.com/ar daily table"
           # land it on the newest main without rebuilding: retries cost seconds, not another fetch round

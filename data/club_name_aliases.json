@@ -4,13 +4,15 @@
  "target": "team_canon.json names_ar[] plus a club_aliases map for the card",
  "basis": "match_center 6e5553cee104 (405 rows) vs competition_standings (67 competitions) after merging the five duplicate competition keys",
  "counts": {
-  "clubs": 73,
-  "pairs": 74,
-  "scoped": 19,
+  "clubs": 76,
+  "pairs": 77,
+  "scoped": 21,
   "needs_review": 0,
   "age_group_pairs_excluded": 29,
   "resolved_confirmed": 4,
-  "resolved_rejected": 1
+  "resolved_rejected": 1,
+  "scoped_only_pairs": 2,
+  "do_not_alias": 3
  },
  "rules": [
   "canonical is the spelling competition_standings publishes; the feed spelling becomes the alias",
@@ -28,6 +30,14 @@
    "a": "الهلال",
    "b": "الهلال السوداني",
    "why": "team_canon.json holds three distinct cids named الهلال (ys:2529, ys:102769, ys:157194) and the feed itself binds two of them inside دوري أبطال أفريقيا: 2026-11-29 الهلال v حوريا carries 2529 (the Saudi club's id, also on الدوري السعودي and دوري أبطال آسيا للنخبة) while 2026-12-05 المغرب الفاسي v الهلال carries 102769. A name-based merge would put one club's badge on the other's card."
+  },
+  {
+   "a": "لينكولن ريد",
+   "b": "لينكولن",
+   "why": "not a pair: لينكولن ريد is team id 545012 (the fixture feed prints it), while لينكولن is team id 8430 = competitor 67, slug lincoln, country 1 (England), main competition 1, and the English League One table carries it. Two clubs in two countries.",
+   "source_url": "https://webws.365scores.com/web/competitors/?competitors=67&appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63",
+   "read_at_utc": "2026-12-10T11:48:41Z",
+   "decided_by": "owner 2026-12-10: مؤكد مش زوج"
   }
  ],
  "needs_review": [],
@@ -1159,6 +1169,67 @@
    "matched_by": [
     "substring"
    ]
+  },
+  {
+   "canonical": "بران بيرغن",
+   "aliases": [
+    "بران"
+   ],
+   "competitions": [
+    "الدوري النرويجي الممتاز"
+   ],
+   "matched_by": [
+    "source_identity"
+   ],
+   "evidence": "match_center prints بران on team id 8468 and club_ties_365 proves 8468 is competitor 1982 under the name بران بيرغن. The source page for 1982 prints بران بيرغن, slug brann, country 27 (Norway), main competition 131.",
+   "source_url": "https://webws.365scores.com/web/competitors/?competitors=1982&appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63",
+   "read_at_utc": "2026-12-10T11:47:57Z",
+   "decided_by": "owner 2026-12-10: alias عام، موافق",
+   "global_ok_why": "no other club in the repo or on the source carries the name بران: team_canon, crests_by_id and the source page for competitor 1982 all point at the one id 8468, so the prefix rule (which exists for short names that are another club elsewhere) does not apply. Owner 2026-12-10: alias عام، موافق."
+  },
+  {
+   "canonical": "الفيصلي",
+   "aliases": [
+    "الفيصلي السعودي"
+   ],
+   "competitions": [
+    "دوري روشن السعودي"
+   ],
+   "matched_by": [
+    "source_identity"
+   ],
+   "scope": [
+    "دوري روشن السعودي",
+    "كأس خادم الحرمين الشريفين",
+    "كأس السوبر السعودي"
+   ],
+   "scope_why": "the same name is the Jordanian club الفيصلي (competitor 8276, country 119, الدوري الأردني للمحترفين) in دوري أبطال آسيا 2. A global alias merges two clubs on one page.",
+   "evidence": "match_center prints الفيصلي السعودي on team id 205687; the source page for competitor 8949 prints الفيصلي (slug al-faysaly), country 122 (Saudi), main competition 649. The Jordanian is 8276 (slug al-faisaly), country 119, main competition 565.",
+   "source_url": "https://webws.365scores.com/web/competitors/?competitors=8949&appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63",
+   "read_at_utc": "2026-12-10T11:47:57Z",
+   "decided_by": "owner 2026-12-10: alias مقيّد بالبطولة بس، وممنوع global"
+  },
+  {
+   "canonical": "الخليج",
+   "aliases": [
+    "الخليج السعودي"
+   ],
+   "competitions": [
+    "دوري روشن السعودي"
+   ],
+   "matched_by": [
+    "source_identity"
+   ],
+   "scope": [
+    "دوري روشن السعودي",
+    "كأس خادم الحرمين الشريفين",
+    "كأس السوبر السعودي"
+   ],
+   "scope_why": "the other الخليج in this repo is خليج سرت (Libya): team_canon names ys 102213 \"Khaleej Sirte SC\" and the source page for competitor 8318 prints خليج سرت, slug khaleej-sirte, country 161.",
+   "evidence": "match_center prints الخليج السعودي on team id 550433; the source page for competitor 12138 prints الخليج (slug al-khaleej-club), country 122 (Saudi), main competition 649.",
+   "source_url": "https://webws.365scores.com/web/competitors/?competitors=12138&appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63",
+   "read_at_utc": "2026-12-10T11:47:57Z",
+   "decided_by": "owner 2026-12-10: alias مقيّد بالبطولة بس، وممنوع global"
   }
  ],
  "resolved_review": {
@@ -1173,5 +1244,23 @@
    "الهلال السوداني"
   ],
   "note": "the five pairs flagged on 2026-12-06 are resolved: four are the same club inside the competitions named in their scope, الهلال is not an alias at all and is now blocked in do_not_alias"
- }
+ },
+ "scoped_only_pairs": [
+  {
+   "a": "الفيصلي",
+   "b": "الفيصلي السعودي",
+   "why": "two clubs share this name: the Saudi one (8949) and the Jordanian one (8276, دوري أبطال آسيا 2). The alias is allowed only with scope; adding it globally is refused.",
+   "source_url": "https://webws.365scores.com/web/competitors/?competitors=8276&appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63",
+   "read_at_utc": "2026-12-10T11:48:41Z",
+   "decided_by": "owner 2026-12-10: ممنوع global، والحارس يمنع من الأساس"
+  },
+  {
+   "a": "الخليج",
+   "b": "الخليج السعودي",
+   "why": "two clubs share this name: the Saudi one (12138) and خليج سرت in Libya (8318, ys 102213). The alias is allowed only with scope; adding it globally is refused.",
+   "source_url": "https://webws.365scores.com/web/competitors/?competitors=8318&appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63",
+   "read_at_utc": "2026-12-10T11:48:41Z",
+   "decided_by": "owner 2026-12-10: ممنوع global، والحارس يمنع من الأساس"
+  }
+ ]
 }

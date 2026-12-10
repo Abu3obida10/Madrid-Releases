@@ -50,6 +50,11 @@ def validate(doc, feed_names=(), standings_names=()):
     if not isinstance(doc, dict):
         return ['document is not a dict']
     blocked = {(norm(a), norm(b)) for a, b in _FORBIDDEN}
+    # Owner 2026-12-10: a pair whose short name is another club somewhere else is never a global alias. The
+    # refusal has to live here, where every writer passes, not in a comment: a global alias merges two clubs on
+    # one page and nobody notices until a user does.
+    scoped_only = {(norm(p.get('a')), norm(p.get('b'))): p.get('why')
+                   for p in (doc.get('scoped_only_pairs') or []) if isinstance(p, dict) and p.get('a') and p.get('b')}
     for item in (doc.get('do_not_alias') or []):
         if isinstance(item, dict):
             blocked.add((norm(item.get('a')), norm(item.get('b'))))
@@ -70,8 +75,12 @@ def validate(doc, feed_names=(), standings_names=()):
                 problems.append('age-group mixed with a senior name: %r -> %r' % (al, can))
             if (norm(al), norm(can)) in blocked or (norm(can), norm(al)) in blocked:
                 problems.append('blocked merge: %r -> %r' % (al, can))
+            key = (norm(al), norm(can)) if (norm(al), norm(can)) in scoped_only else (norm(can), norm(al))
+            if key in scoped_only and not entry.get('scope'):
+                problems.append('scoped-only pair added as a global alias: %r -> %r (refused: %s)'
+                                % (al, can, scoped_only[key] or 'the name is another club elsewhere'))
             if norm(al) and norm(can).startswith(norm(al) + ' '):
-                if not entry.get('scope'):
+                if not entry.get('scope') and not entry.get('global_ok_why'):
                     problems.append('prefix alias without scope: %r -> %r' % (al, can))
                 elif feed_names or standings_names:
                     other = {c for c in entry['scope']}

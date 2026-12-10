@@ -968,7 +968,9 @@ def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
               # a field the build withdrew on purpose carries its state in `absent`; a stop on it would serve the
               # withdrawn value from the last published copy, which is the opposite of what the withdrawal did
               and str((absent or {}).get(f) or '') != 'not_published'
-              and str((absent or {}).get(f.split('.')[0]) or '') != 'not_published']
+              and str((absent or {}).get(f.split('.')[0]) or '') != 'not_published'
+              # a block that is gone with its reason written down is not a lost value
+              and not (f.split('.')[0] == 'h2h' and (absent or {}).get('h2h'))]
     row = dict(prev_row or {})
     # A stop that names no field is not a stop. On the served file the stamp
     # filter took the stamp out of `fields` and left the block standing with an empty list on 414 of 468 rows,
@@ -1182,6 +1184,17 @@ def is_loss(path):
     return bool(p) and p.split('.')[0] not in NOT_A_LOSS_TOP and p.split('.')[0] not in BUILD_METADATA
 
 
+def absent_says_why(doc, path):
+    """Whether the document states, at `absent.<top>`, why this path is not published this cycle.
+
+    The head-to-head block is published only when it carries a meeting (owner 2026-12-10), so a document that used
+    to publish an empty block loses `h2h.*` on purpose and writes the reason at `absent.h2h`. Freezing that row
+    would serve the empty block back out of the previous copy, which is the opposite of the rule.
+    """
+    top = str(path or '').split('.')[0]
+    return top == 'h2h' and bool((doc or {}).get('absent', {}).get('h2h'))
+
+
 def states_not_published(doc, path):
     """Whether this document states, at this path or on the block that owns it, that the value is not published.
 
@@ -1259,7 +1272,7 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
                                | {f for f in gone if is_loss(f) and f not in NOT_A_LOSS_PATHS
                                   # the path is still recorded in `dropped` and explained in `absent`; what it
                                   # does not do is hold the row on the copy that carries the withdrawn value
-                                  and not states_not_published(doc, f)})
+                                  and not states_not_published(doc, f) and not absent_says_why(doc, f)})
     if not stopped['fields']:
         doc.pop('stopped', None)
     return gone
@@ -1369,7 +1382,7 @@ def note_dropped(doc, prev_row, allow=()):
     dropped = sorted(f for f in (doc.get('absent') or {})
                      if prev_has.get(f) and f not in BUILD_METADATA)
     allowed = sorted(f for f in dropped if f in (allow or ()))
-    stopped = [f for f in dropped if f not in allowed and is_loss(f)]
+    stopped = [f for f in dropped if f not in allowed and is_loss(f) and not absent_says_why(doc, f)]
     if dropped:
         # A reason already written for these fields stands. A venue removed because it
         # was read from another match's page is not "no source read this cycle states it", and replacing the
@@ -2231,25 +2244,36 @@ def h2h_block_stated(block):
     from. A block that already carries a sentence is returned unchanged - `unreadable_reason` counts as one - and a
     block carrying two is cut back to one, because two sentences for one empty list can contradict each other.
     """
-    if not isinstance(block, dict) or (block.get('matches') or []):
+    if not isinstance(block, dict):
+        return None
+    if block.get('matches') or []:
         return block
-    unreadable = int(block.get('unreadable_rows') or 0)
-    finished = int(block.get('finished_matches') or 0)
-    if unreadable:
-        state, reason = 'rows_unreadable', ('%d مواجهة سابقة في المصدر باسم فريق واحد بس، فالصف مش بينشر'
-                                            % unreadable)
-    elif finished:
-        state, reason = 'not_read', ('المصدر بيقول فيه %d ماتش خلصت، ومقدرناش نقرا منهم ولا صف' % finished)
-    else:
-        state, reason = 'no_rows', 'مفيش مواجهات سابقة'
-    block['state'] = block.get('state') or state
-    said = [k for k in ('no_meetings_ar', 'reason_ar', 'unreadable_reason') if block.get(k)]
-    if said:
-        for k in said[1:]:
-            block.pop(k, None)
-        return block
-    block['no_meetings_ar' if state == 'no_rows' else 'reason_ar'] = reason
-    return block
+    # Owner 2026-12-10 (parent relaying the voice note): "البلوك يظهر لما فيه مواجهات بس". An empty block used to be
+    # published with a sentence saying why it was empty, and a sentence over `matches: []` is still a card holding
+    # space for a fact that is not there. So an empty block is not published at all: `h2h_absence()` writes the
+    # reason to `absent.h2h`, and the card with no meetings does not exist.
+    return None
+
+
+def h2h_absence(block):
+    """Why there is no head-to-head block this cycle, in one code, for `absent.h2h`.
+
+    Call this only when no block was published. The three facts the old empty block spelled out on the card are
+    still recorded, one level down and in one word: `no_meetings` (the two clubs have never met), `rows_unreadable` (the source states meetings that name only
+    one side), `not_read` (the source counts finished meetings this build could not read a row from). None means the
+    question does not apply: the row is not a dict at all.
+    """
+    if not isinstance(block, dict):
+        return None
+    if int(block.get('unreadable_rows') or 0):
+        return 'rows_unreadable'
+    if block.get('matches') or []:
+        # the row carried meetings and still produced no block: every one of them named a side in neither script,
+        # which is the only way a list of rows reaches here without a block being published
+        return 'rows_unreadable'
+    if int(block.get('finished_matches') or 0):
+        return 'not_read'
+    return 'no_meetings'
 
 
 def h2h_block(h):
@@ -5968,7 +5992,11 @@ def main():
         if goals_absent_reason:
             doc['absent']['goals'] = goals_absent_reason
         if not doc.get('h2h'):
-            doc['absent']['h2h'] = h2h_absent_reason(field_reads['h2h'], bool(page_h2h_doc), False, probed)
+            # the block is published only when it carries a meeting, so its absence is a code, not a sentence
+            # (owner 2026-12-10). The published file's own row knows why; a fixture it does not cover falls back to
+            # what this cycle read.
+            doc['absent']['h2h'] = (h2h_absence(pick(h2h, rec))
+                                    or h2h_absent_reason(field_reads['h2h'], bool(page_h2h_doc), False, probed))
         # ---- coverage: which sources were read for venue and referee, and what each of them did not carry
         _att_page = (attempt or {}).get('page') or {}
         _fm_v = lu.get('venue') or vr or None

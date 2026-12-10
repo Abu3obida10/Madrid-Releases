@@ -103,14 +103,11 @@ class H2hBlock(unittest.TestCase):
     def test_a_meeting_named_in_neither_script_is_not_printed(self):
         bad = self._row('الدوري المصري')
         bad['home_ar'] = bad['away_ar'] = None
-        out = b.h2h_block(_block([bad]))
-        self.assertEqual(out['matches'], [])
-        self.assertEqual(out['unreadable_rows'], 1)
-        self.assertTrue(out['unreadable_reason'])
-        # a number on the screen may not sit above a shorter list without saying so
-        self.assertEqual(out['shown'], 0)
-        self.assertEqual(out['finished_matches'], 0)
-        self.assertEqual(out['finished_matches_source'], 1)
+        blk = _block([bad])
+        # a list of meetings that prints no row is not a block: it is not published at all (owner 2026-12-10),
+        # and the absence says which empty this is
+        self.assertIsNone(b.h2h_block(blk))
+        self.assertEqual(b.h2h_absence(blk), 'rows_unreadable')
 
 
 class Carry(unittest.TestCase):

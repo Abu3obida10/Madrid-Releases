@@ -1,9 +1,17 @@
-"""An empty head-to-head block says why it is empty, in one sentence, and never in two.
+"""A head-to-head block is published only when it carries a meeting.
 
-`matches: []` beside nothing else reads as "there are meetings and the build failed to print them". Three facts are
-different: the clubs have never met; the source states meetings that name only one side; the source counts finished
-meetings this build could not read a row from. A block that already carries a sentence keeps it, and a block carrying
-two is cut back to one, because two sentences for one empty list can contradict each other.
+Owner 2026-12-10 (parent relaying the voice note): "البلوك يظهر لما فيه مواجهات بس، ويختفي غير كده". The old rule
+published an empty block with a sentence saying why it was empty; a sentence over `matches: []` still holds the space
+of a fact that is not there, and a card with nothing in it is worse than no card. So an empty block is not published
+at all, and the reason moves one level down to `absent.h2h` as a code:
+
+  no_meetings       the two clubs have never met
+  rows_unreadable   the source states meetings that name only one side, so no row can be printed
+  not_read          the source counts finished meetings this build could not read a row from
+
+The stop rule reads a vanished published path as a value lost and freezes the row, so a block that disappears on
+purpose has to say why at `absent.h2h` - otherwise the next build serves the empty block back out of the previous
+copy. `absent_says_why` is that exemption, and it is narrow on purpose: it covers `h2h.*` and nothing else.
 """
 import os
 import sys
@@ -14,50 +22,64 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'scripts'))
 import build_match_details_feed as b  # noqa: E402
 
 
-class EmptyH2HSaysWhy(unittest.TestCase):
-    def test_a_block_that_already_explains_itself_is_untouched(self):
-        h = {'matches': [], 'state': 'no_rows', 'no_meetings_ar': 'مفيش مواجهات سابقة'}
+class AnEmptyH2HBlockIsNotPublished(unittest.TestCase):
+    def test_no_meetings_publishes_no_block(self):
+        self.assertIsNone(b.h2h_block_stated({'matches': [], 'finished_matches': 0, 'source': 'match_h2h.json'}))
+
+    def test_a_stated_empty_block_is_not_published_either(self):
+        # the shape the old rule produced: a sentence beside an empty list
+        self.assertIsNone(b.h2h_block_stated({'matches': [], 'state': 'no_rows',
+                                              'no_meetings_ar': 'مفيش مواجهات سابقة'}))
+
+    def test_a_count_with_no_published_row_publishes_no_block(self):
+        self.assertIsNone(b.h2h_block_stated({'matches': [], 'finished_matches': 4, 'source': 'match_h2h.json'}))
+
+    def test_meetings_the_source_names_one_sided_publish_no_block(self):
+        self.assertIsNone(b.h2h_block_stated({'matches': [], 'unreadable_rows': 10}))
+
+    def test_a_block_with_rows_is_published_unchanged(self):
+        h = {'matches': [{'utc': '2026-01-01', 'home_ar': 'أ', 'away_ar': 'ب'}], 'shown': 1}
         self.assertEqual(b.h2h_block_stated(dict(h)), h)
 
-    def test_no_meetings_at_all(self):
-        out = b.h2h_block_stated({'matches': [], 'finished_matches': 0, 'source': 'match_h2h.json'})
-        self.assertEqual(out['state'], 'no_rows')
-        self.assertEqual(out['no_meetings_ar'], 'مفيش مواجهات سابقة')
-        self.assertNotIn('reason_ar', out)
-
-    def test_rows_the_source_states_with_one_side(self):
-        out = b.h2h_block_stated({'matches': [], 'unreadable_rows': 10})
-        self.assertEqual(out['state'], 'rows_unreadable')
-        self.assertIn('10', out['reason_ar'])
-        self.assertNotIn('no_meetings_ar', out)
-
-    def test_a_count_with_no_published_row_is_not_called_no_meetings(self):
-        out = b.h2h_block_stated({'matches': [], 'finished_matches': 4, 'source': 'match_h2h.json'})
-        self.assertEqual(out['state'], 'not_read')
-        self.assertIn('4', out['reason_ar'])
-        self.assertNotIn('مفيش مواجهات', out['reason_ar'])
-
-    def test_two_sentences_for_one_empty_list_are_cut_to_one(self):
-        h = {'matches': [], 'state': 'no_rows', 'no_meetings_ar': 'مفيش مواجهات سابقة',
-             'reason_ar': 'المصدر بيقول فيه 1 مواجهة سابقة'}
-        out = b.h2h_block_stated(dict(h))
-        self.assertIn('no_meetings_ar', out)
-        self.assertNotIn('reason_ar', out)
-
-    def test_the_sentence_this_lane_already_writes_is_not_doubled(self):
-        h = {'matches': [], 'unreadable_rows': 2,
-             'unreadable_reason': '2 meeting(s) name only one side in the source, so they are not printed'}
-        out = b.h2h_block_stated(dict(h))
-        self.assertIn('unreadable_reason', out)
-        self.assertNotIn('reason_ar', out)
-        self.assertNotIn('no_meetings_ar', out)
-
-    def test_a_block_with_rows_is_untouched(self):
-        h = {'matches': [{'utc': '2026-01-01'}]}
-        self.assertEqual(b.h2h_block_stated(dict(h)), h)
-
-    def test_no_block_at_all_is_untouched(self):
+    def test_no_block_at_all_stays_none(self):
         self.assertIsNone(b.h2h_block_stated(None))
+
+
+class TheAbsenceSaysWhichEmptyItIs(unittest.TestCase):
+    def test_never_met(self):
+        self.assertEqual(b.h2h_absence({'matches': [], 'finished_matches': 0}), 'no_meetings')
+
+    def test_a_count_the_build_could_not_read(self):
+        self.assertEqual(b.h2h_absence({'matches': [], 'finished_matches': 3}), 'not_read')
+
+    def test_meetings_named_on_one_side_only(self):
+        self.assertEqual(b.h2h_absence({'matches': [], 'unreadable_rows': 2}), 'rows_unreadable')
+
+    def test_a_row_list_that_published_nothing_is_rows_unreadable(self):
+        # called only when no block was published, so meetings that produced no row are the unreadable case
+        self.assertEqual(b.h2h_absence({'matches': [{'utc': '2026-01-01'}]}), 'rows_unreadable')
+
+    def test_the_published_row_state_no_rows_becomes_no_meetings(self):
+        row = {'state': 'no_rows', 'matches': [], 'finished_matches': 0, 'source_url': 'x', 'read_at_utc': 'y'}
+        self.assertIsNone(b.h2h_block(row), 'a row that states no meetings must not publish a block')
+        self.assertEqual(b.h2h_absence(row), 'no_meetings')
+
+
+class ABlockThatGoesIsNotALostValue(unittest.TestCase):
+    def test_the_reason_written_at_absent_h2h_exempts_the_paths(self):
+        doc = {'absent': {'h2h': 'no_meetings'}}
+        self.assertTrue(b.absent_says_why(doc, 'h2h'))
+        self.assertTrue(b.absent_says_why(doc, 'h2h.matches'))
+        self.assertTrue(b.absent_says_why(doc, 'h2h.shown'))
+
+    def test_without_the_reason_the_paths_are_a_loss(self):
+        self.assertFalse(b.absent_says_why({}, 'h2h'))
+        self.assertFalse(b.absent_says_why({'absent': {}}, 'h2h.matches'))
+
+    def test_the_exemption_covers_nothing_else(self):
+        doc = {'absent': {'h2h': 'no_meetings', 'stats': 'probed_empty'}}
+        self.assertFalse(b.absent_says_why(doc, 'stats'))
+        self.assertFalse(b.absent_says_why(doc, 'venue.name_ar'))
 
 
 if __name__ == '__main__':

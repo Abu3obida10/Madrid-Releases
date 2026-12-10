@@ -19,7 +19,7 @@ def layer_row(**kw):
     row = {'match_key': KEY, 'ys_match_id': '6112340',
            'url': 'https://www.ysscores.com/ar/match/6112340/x',
            'referee': 'محمد الحكيم', 'match_score': 2.0,
-           'fetched_at': '2026-12-09T20:40:35Z'}
+           'fetched_at': '2026-12-10T09:40:35Z'}
     row.update(kw)
     return row
 
@@ -41,8 +41,13 @@ class TheLiveRowFillsTheField(unittest.TestCase):
         ref = build(layer=layer_row())
         prov = ref['provenance']['name_ar']
         self.assertEqual(prov['source_url'], 'https://www.ysscores.com/ar/match/6112340/x')
-        self.assertEqual(prov['read_at_utc'], '2026-12-09T20:40:35Z')
+        self.assertEqual(prov['read_at_utc'], '2026-12-10T09:40:35Z')
         self.assertEqual(ref['sources'][0]['source_url'], 'https://www.ysscores.com/ar/match/6112340/x')
+
+    def test_a_read_from_the_day_before_is_not_published(self):
+        # 5e6c5870e: a referee is appointed hours before kickoff, so a name read the day before can be a name that
+        # has since changed. The rule is in the builder; this pins it so the fixture cannot drift back.
+        self.assertIsNone(build(layer=layer_row(fetched_at='2026-12-09T20:40:35Z')))
 
     def test_a_close_name_join_is_refused(self):
         self.assertIsNone(build(layer=layer_row(match_score=1.47)))

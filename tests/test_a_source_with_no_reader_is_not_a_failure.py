@@ -43,7 +43,9 @@ class TestTheThreeStates(unittest.TestCase):
     def test_the_three_sources_without_a_reader_are_the_ones_this_is_about(self):
         # if a reader is written for one of them, it stops falling through to read_not_implemented and this fails,
         # which is the reminder to delete the line rather than leave a state nothing reaches
-        for name in ('elgoal', 'filgoal', 'live-feed'):
+        # 'filgoal' left this list on 2026-12-10: it is named 'filgoal:aux.channel' now and read_filgoal reads it,
+        # so it no longer falls through. The two that still have no reader are the ones named here.
+        for name in ('elgoal', 'live-feed'):
             self.assertIn(name, M.SOURCES)
         self.assertEqual(M.SOURCES.count('elgoal'), 1)
 

@@ -1,0 +1,2197 @@
+--79eb1036ff1095ffffb95bd7f86b51e6810870ec58f7bbf1aff90d5e56f2
+Content-Disposition: form-data; name="parse.js"
+
+export function norm(s){
+  s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
+   .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ک/g,'ك').replace(/گ/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
+  s=s.replace(/([\u0621-\u064A])\1{2,}/g,'$1').replace(/([a-z])\1{2,}/gi,'$1');
+  return s;
+}
+const GOALW=/(?<![\u0621-\u064A])(ج+و+ل+|ق+و+ل+|ك+و+ل+|غ+و+ل+|هدف|اهداف|goa*l+|gol+)(?![\u0621-\u064A])/i;
+const SCORE=/[\[\(]\s*(\d{1,2})\s*[-–:]\s*(\d{1,2})\s*[\]\)]/;
+const MIN=/(?:د|min|minute)\s*\.?\s*(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]?|(\d{1,3})(?:\s*\+\s*(\d{1,2}))?\s*['’′]\s*(?=\||\s)/i;
+const ORD={'اول':1,'اولي':1,'ثاني':2,'ثانيه':2,'ثالث':3,'ثالثه':3,'رابع':4,'رابعه':4,'خامس':5,'خامسه':5,'سادس':6,'سابع':7};
+const NEG=/(اعاده|تصويت|استفتاء|اعلان|اشترك|رابط|vpn|بث مباشر|ملخص|تقرير|تشكيل|نهايه المباراه|بدايه المباراه|الغاء|الغي|يلغي|ملغي|var|لم يحتسب|ركله جزاء مهدره|اهدر|فرصه|تحليل|اجمل|افضل اهداف|اهداف المباريات|تذكير)/i;
+const LATIN=/goal\W+(.+?)\s*\[?\s*(\d{1,2})\s*\]?\s*[-–]\s*\[?\s*(\d{1,2})\s*\]?\s+(.+?)\s*$/is;
+const LEAD=/^[^\u0621-\u064Aa-zA-Z]*(?:(?:ج+و+ل+|ق+و+ل+|ك+و+ل+|goa*l+)(?![\u0621-\u064A])|ه+د+ف+\s+(?:اول|ثاني|ثالث|رابع|ثانيه)(?![\u0621-\u064A]))/i;
+function parse(text){
+  const n=norm(text); const sc=n.match(SCORE); const gw=GOALW.test(n);
+  if(!sc) return {goal:false,why:'no-bracket-score'};
+  const h=+sc[1],a=+sc[2]; if(h>15||a>15) return {goal:false,why:'implausible'};
+  if(/نهايه المباراه|انتهت|بدايه المباراه|نتيجه|ملخص/.test(n)&&!/(^|\s)د\s*\d/.test(n)) return {goal:false,why:'ft-or-summary'};
+  if(!gw&&!/هدف/.test(n)) return {goal:false,why:'no-goal-word'};
+  if(NEG.test(n)&&!/هدف\s+(اول|ثاني|ثالث|رابع|خامس|ثانيه)/.test(n)) return {goal:false,why:'negative-context'};
+  let minute=null; const m=n.match(MIN); if(m){const v=+(m[1]||m[3]); if(v<=130) minute=v;}
+  let o=null; const mo=n.match(/هدف\s+(\S+)/); if(mo) o=ORD[mo[1]]||null;
+  let team=null,opp=null;
+  const r1=n.match(/هدف\s+(?:\S+\s+)?(?:ل|لـ)\s*(.+?)\s+(?:ضد|في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
+  const r2=n.match(/هدف\s+(?:\S+\s+)?(.+?)\s+(?:في\s+مرمي|بمرمي)\s+(.+?)\s*[\.\[\(\|]/);
+  const r3=n.match(/(?:جول|قول|كول)\s+(?:\S+\s+)?(.+?)\s+ضد\s+(.+?)\s*[\.\[\(\|]/);
+  for(const x of [r1,r2,r3]) if(x){team=x[1].trim();opp=x[2].trim();break;}
+  let scorer=null; const ms=text.match(/⚽️?\s*([^\|\n🎯🅰⚽]{2,40})/u); if(ms) scorer=ms[1].trim().replace(/^\.+|\.+$/g,'');
+  return {goal:true,kind:'goal_scored',score:[h,a],minute,ordinal:o,team,opp,scorer,ordinal_ok:(o===null)||o===h||o===a};
+}
+export function parse2(text){
+  const r=parse(text); if(r.goal) return r;
+  const n=norm(text); const flat=n.replace(/\s+/g,' ').trim();
+  const m=flat.match(LATIN);
+  if(m&&!NEG.test(n)){
+    const home=/\[\s*\d+\s*\]\s*[-–]/.test(n), away=/[-–]\s*\[\s*\d+\s*\]/.test(n);
+    return {goal:true,kind:'goal_scored',score:[+m[2],+m[3]],minute:null,ordinal:null,team:home?m[1].trim():(away?m[4].trim():m[1].trim()),opp:home?m[4].trim():(away?m[1].trim():m[4].trim()),scorer:null,source_form:'latin',order:'fixture',side_known:home||away};
+  }
+  if(flat.length<=140&&LEAD.test(flat)&&!NEG.test(flat)&&!SCORE.test(flat)&&!/(اعاده|ملغي|الغاء|واحد|اهداف|مقابل|كامل|جميع|رجل المباراه|http)/.test(flat))
+    return {goal:true,kind:'goal_alert',score:null,headline:flat.slice(0,100)};
+  return {goal:false,why:r.why};
+}
+export function key(s){
+  s=norm(s).toLowerCase().replace(/[^\u0621-\u064A0-9a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  s=s.replace(/(?<![\u0621-\u064A])ال/g,'').replace(/([\u0621-\u064A])\1+/g,'$1');
+  return s.trim();
+}
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
+export function sim(a,b){
+  if(!a||!b) return 0; if(a===b) return 1;
+  const ta=new Set(a.split(' ')),tb=new Set(b.split(' '));
+  const sub=(x,y)=>[...x].every(t=>y.has(t));
+  if(sub(ta,tb)||sub(tb,ta)){const sh=[...ta].filter(t=>tb.has(t)); if(sh.length&&Math.max(...sh.map(t=>t.length))>=4) return 0.92;}
+  return 1-lev(a,b)/Math.max(a.length,b.length);
+}
+// fx: [{key, home, away}] already key()'d
+export function attribute(team,opp,fx,thr=0.85){
+  const kt=key(team),ko=key(opp); let best=null,cands=0;
+  for(const f of fx){
+    const s1=Math.min(sim(kt,f.home),sim(ko,f.away)), s2=Math.min(sim(kt,f.away),sim(ko,f.home)); const s=Math.max(s1,s2);
+    if(s>=thr){cands++; if(!best||s>best.s) best={s,f,side:s1>=s2?'home':'away'};}
+  }
+  return (best&&cands===1)?best:null;
+}
+const RE_NONSPORT=/(اذكار|دعاء|اللهم|استغفر|رحمه الله|رضي الله|رسول الله|\u{1F64A}|ﷺ|﷽|صلاه|الصلاه|قران|سوره|جمعه مباركه|صباح الخير|مساء الخير|تصبحون علي خير|ذنوب|لا اله|الجنه|ياجوج|ماجوج|عثيمين|مساجد|المساجد|صلي الله عليه)/u;
+const RE_INJURY=/(اصابه|مصاب|تمزق|رباط صليبي|كسر |جراحه|injur)/i;
+const RE_TRANSFER=/(انتقال|ينتقل|انتقل|رحيل|يرحل|رحل عن|ضم |يضم|انضمام|تعاقد|صفقه|الصفقه|صفقات|اعاره|عرض رسمي|تجديد|مفاوضات|transfer|signing|medical)/i;
+const RE_LINEUP=/(تشكيل|التشكيله|تشكيله|اساسي|احتياطي|starting xi|lineup|line-up)/i;
+const RE_ANNOUNCE=/(رسمي|بيان|يعلن|اعلان|تعيين|مدرب جديد|يقود|official|announce)/i;
+const RE_SPORT=/(مباراه|مباريات|دوري|كاس|الكاس|هدف|اهداف|نادي|النادي|فريق|لاعب|مدرب|جهاز فني|قائمه|معسكر|تدريب|ملعب|فوز|ينتصر|خساره|تعادل|رياضه|كوره|الكره|برشلونه|ريال|مدريد|اهلي|زمالك|مانشستر|ليفربول|ارسنال|توتنهام|هلال|اتحاد|النصر)/;
+export function classifyNews(text){
+  const t=norm(text||'');
+  if(RE_NONSPORT.test(t)) return 'other';
+  if(RE_INJURY.test(t)) return 'injury';
+  if(RE_TRANSFER.test(t)) return 'transfer';
+  if(RE_LINEUP.test(t)) return 'lineup';
+  if(RE_ANNOUNCE.test(t)) return 'announcement';
+  if(RE_SPORT.test(t)) return 'announcement';
+  return 'other';
+}
+--79eb1036ff1095ffffb95bd7f86b51e6810870ec58f7bbf1aff90d5e56f2
+Content-Disposition: form-data; name="rss.js"
+
+// RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
+// Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
+// and go through the same 12h-at-insert rule and per-channel cap as Telegram news.
+
+export const RSS_FEEDS = [
+  { channel:'rt_ar_sport', title:'RT عربي - رياضة', url:'https://arabic.rt.com/rss/sport/' },
+  { channel:'youm7_sport', title:'اليوم السابع - رياضة', url:'https://www.youm7.com/rss/SectionRss?SectionID=298' },
+  { channel:'mountakhab',  title:'المنتخب المغربي', url:'https://almountakhab.com/rss' },
+];
+
+const AR_MONTHS = { 'يناير':0,'فبراير':1,'مارس':2,'أبريل':3,'ابريل':3,'مايو':4,'يونيو':5,'يوليو':6,'أغسطس':7,'اغسطس':7,'سبتمبر':8,'أكتوبر':9,'اكتوبر':9,'نوفمبر':10,'ديسمبر':11 };
+
+// "السبت، 05 ديسمبر 2026 06:30 ص"  -> epoch ms (Egypt local, UTC+2)
+export function parseArabicDate(s){
+  if(!s) return NaN;
+  const t=String(s).replace(/[\u200f\u200e]/g,'').trim();
+  const m=t.match(/(\d{1,2})\s+([^\s\d]+)\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([صم]|AM|PM)?/);
+  if(!m) return NaN;
+  const mon=AR_MONTHS[m[2]];
+  if(mon===undefined) return NaN;
+  let hh=+m[4]; const ap=m[7];
+  if(ap==='ص'&&hh===12) hh=0;
+  if(ap==='م'&&hh<12) hh+=12;
+  return Date.UTC(+m[3],mon,+m[1],hh-2,+m[5],m[6]?+m[6]:0);
+}
+
+export function unesc(s){
+  return String(s||'')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+    .replace(/&#0?39;|&apos;/g,"'").replace(/&nbsp;/g,' ')
+    .replace(/&#(\d+);/g,(_,d)=>String.fromCharCode(+d))
+    .replace(/&amp;/g,'&').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+}
+
+function tag(block,name){
+  const m=block.match(new RegExp('<'+name+'[^>]*>([\\s\\S]*?)</'+name+'>','i'));
+  return m?unesc(m[1]):'';
+}
+
+export function parseRss(xml, feed){
+  const out=[];
+  const blocks=String(xml||'').match(/<item[ >][\s\S]*?<\/item>/gi)||[];
+  for(const b of blocks){
+    const title=tag(b,'title'); const link=tag(b,'link')||tag(b,'guid');
+    const raw=tag(b,'pubDate')||tag(b,'dc:date')||tag(b,'published');
+    let t=Date.parse(raw);
+    if(!isFinite(t)) t=parseArabicDate(raw);
+    if(!title||!isFinite(t)) continue;
+    out.push({ id:'rss:'+feed.channel+':'+(link||title).slice(0,120), channel:feed.channel,
+      channel_title:feed.title, post_time_utc:new Date(t).toISOString(), text:title.slice(0,400),
+      link:link||'', raw_date:raw });
+  }
+  return out;
+}
+
+export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
+  const all=[];
+  await Promise.all(RSS_FEEDS.map(async f=>{
+    try{
+      const r=await fetchImpl(f.url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; madrid-live-rss/1.0)'},signal:AbortSignal.timeout(8000)});
+      if(r.status!==200) return;
+      const xml=await r.text();
+      for(const it of parseRss(xml,f)) if(nowMs-Date.parse(it.post_time_utc)<=windowMs) all.push(it);
+    }catch(e){}
+  }));
+  return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
+}
+--79eb1036ff1095ffffb95bd7f86b51e6810870ec58f7bbf1aff90d5e56f2
+Content-Disposition: form-data; name="sources.js"
+
+export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "AlwanSports", "title": "Alwan Sports", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "sport_news_6", "title": "أخبار كرة القدم | sport news", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "RealMadridWorldHD", "title": "عالم ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Milan_Arabic", "title": "🔴 ميلان بالعربية ⚫️", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "Madrid50k", "title": "ريال مدريد بالعربية️️³⁶. ¹⁵🏆", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ReallMadridNews", "title": "ريال مدريد نيوز", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "RealMadridNewsHD", "title": "ريال مدريد نيوز HD", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Arsenal_Arabic_Channel", "title": "ارسنال بالعربي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Ahly_News72", "title": "الاهلي المصري | Al Ahly News", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "PSG_Arabic_3", "title": "باريس سان جيرمان بالعربية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "mercato077", "title": "ميركاتو - Mercato", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "koraa_plus11", "title": "كورة بلس", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "c77m2", "title": "أخبار الكورة", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "news_koora", "title": "اخبار كرة القدم العالمية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "arab_football", "title": "اخبار كرة العرب", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ahlinews7", "title": "أخبار الأهلي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "SPLHD", "title": "الدوري السعودي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}, {"handle": "infosat44", "title": "SERVERS SHARING INFO SAT", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ZTT9I", "title": "اخبار ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "OWSR_3", "title": "OWSR", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "connecttechnologyplus", "title": "Connect technology Plus", "cadence_s": 60, "role": "news, corroboration only"}]};
+
+--79eb1036ff1095ffffb95bd7f86b51e6810870ec58f7bbf1aff90d5e56f2
+Content-Disposition: form-data; name="worker.js"
+
+import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
+import { rssIngest } from './rss.js';
+import CFG from './sources.js';
+import {parseDetail,resolveGoals,compactRows,isMajor,photoUrl} from './detail.js';
+import {buildIndex,resolve as lsResolve} from './livescore.js';
+const MAP365={4772987:'2026-12-03|12:30|pharco-fc|ismaily-sc',4805307:'2026-12-03|15:00|petrol-asyut|el-mokawloon-sc',4805308:'2026-12-03|18:00|talaea-el-gaish|ittihad-alexandria-sc',4789419:'2026-12-03|17:30|al-hilal-sfc|al-diriyah-fc',4741972:'2026-12-03|20:00|tottenham-hotspur|fulham-fc',4732610:'2026-12-04|19:45|bologna-fc-1909|as-roma',4734501:'2026-12-04|19:00|sc-telstar|fc-groningen',4735183:'2026-12-04|19:45|fc-toulouse|paris-saint-germain',4745996:'2026-12-04|20:00|sheffield-united|west-ham-united',4747914:'2026-12-04|18:30|scr-altach|red-bull-salzburg',4750771:'2026-12-04|20:00|deportivo-alavés|rcd-espanyol-barcelona',4755326:'2026-12-04|19:30|fc-bayern-munich|sc-paderborn-07',4763725:'2026-12-04|17:00|galatasaray|caykur-rizespor',4772979:'2026-12-04|12:30|maleyat-kafr-elzayat|we-sports-club',4772980:'2026-12-04|12:30|tersana-fc|entag-el-harby',4772981:'2026-12-04|12:30|baladiyat-el-mahalla|dayrout-sc',4772982:'2026-12-04|12:30|el-dakhlia-sc|tanta-sc',4772983:'2026-12-04|12:30|proxy-fc|la-viena-fc',4772984:'2026-12-04|12:30|masar|mega-sport',4789411:'2026-12-04|12:40|neom-sc|al-kholood-club',4789415:'2026-12-04|17:30|al-nassr-fc|al-qadsiah-fc',4789416:'2026-12-04|12:55|al-khaleej-fc|al-ittihad-club',4789418:'2026-12-04|15:15|al-ahli-sfc|al-faisaly-fc',4886683:'2026-12-04|19:00|mc-algiers|zamalek-sc',4886725:'2026-12-04|16:00|durban-city-football-club|azam-fc',4903985:'2026-12-04|15:00|serbia-u17|france-u17',4903986:'2026-12-04|13:00|mali-u17|venezuela-u17',4904022:'2026-12-04|16:00|japan-u17|colombia-u17',4905471:'2026-12-04|19:30|wimborne-town-fc|bradford-city',4905473:'2026-12-04|19:45|wycombe-wanderers|milton-keynes-dons',4741965:'2026-12-05|15:00|manchester-united|coventry-city',4741968:'2026-12-05|12:30|chelsea-fc|liverpool-fc',4741971:'2026-12-05|15:00|afc-bournemouth|hull-city',4741970:'2026-12-05|15:00|aston-villa|crystal-palace',4741966:'2026-12-05|15:00|leeds-united|ipswich-town',4741963:'2026-12-05|17:30|nottingham-forest|brighton-hove-albion',4741969:'2026-12-05|20:00|brentford-fc|manchester-city',4750765:'2026-12-05|13:00|racing-santander|deportivo-a-coruña',4750764:'2026-12-05|15:15|rayo-vallecano|levante-ud',4750762:'2026-12-05|17:30|villarreal-cf|real-sociedad',4750768:'2026-12-05|20:00|fc-barcelona|celta-de-vigo',4732604:'2026-12-05|14:00|ac-monza|como-1907',4732608:'2026-12-05|17:00|frosinone-calcio|inter-milan',4732602:'2026-12-05|19:45|ssc-napoli|us-lecce',4755321:'2026-12-05|14:30|fc-augsburg|1.fc-köln',4755324:'2026-12-05|14:30|bayer-04-leverkusen|borussia-mönchengladbach',4755323:'2026-12-05|14:30|sc-freiburg|tsg-1899-hoffenheim',4755325:'2026-12-05|14:30|rb-leipzig|1.fsv-mainz-05',4755320:'2026-12-05|14:30|1.fc-union-berlin|hamburger-sv',4755322:'2026-12-05|17:30|eintracht-frankfurt|sv-werder-bremen',4735189:'2026-12-05|16:15|losc-lille|aj-auxerre',4735190:'2026-12-05|19:45|rc-lens|le-havre-ac',4735187:'2026-12-05|19:45|as-monaco|angers-sco',4735186:'2026-12-05|19:45|paris-fc|le-mans-fc',4735184:'2026-12-05|19:45|rc-strasbourg-alsace|fc-lorient',4789414:'2026-12-05|14:40|al-riyadh-sc|al-hazem-sc',4886681:'2026-12-05|13:00|orlando-pirates|renaissance-de-berkane',4886682:'2026-12-05|16:00|club-africain|young-africans-sc',4886678:'2026-12-05|19:00|mas-fès|al-hilal-club',4886724:'2026-12-05|13:00|red-arrows-fc|as-maniema-union',4904318:'2026-12-05|13:00|singida-black-stars-sports-club|cr-belouizdad',4886726:'2026-12-05|19:00|al-ahli-sc-libya|as-far-rabat',4905475:'2026-12-05|15:00|chesterfield-fc|cheltenham-town',4905476:'2026-12-05|15:00|wigan-athletic|barnsley-fc',4905477:'2026-12-05|15:00|exeter-city|stevenage-fc',4905478:'2026-12-05|15:00|york-city|carlisle-united',4905479:'2026-12-05|15:00|colchester-united|mansfield-town',4905480:'2026-12-05|15:00|rochdale-afc|newport-county',4905481:'2026-12-05|15:00|port-vale-fc|leyton-orient',4905482:'2026-12-05|15:00|shrewsbury-town|burton-albion',4905472:'2026-12-05|15:00|rotherham-united|bristol-rovers',4905474:'2026-12-05|15:00|reading-fc|stockport-county',4905485:'2026-12-05|17:15|dover-athletic|leicester-city',4905484:'2026-12-05|20:00|barrow-afc|kidderminster-harriers',4763728:'2026-12-05|16:00|basaksehir-fk|fenerbahce',4757219:'2026-12-05|15:30|cd-nacional|sl-benfica',4757221:'2026-12-05|18:00|cd-santa-clara|fc-porto',4746004:'2026-12-05|12:30|bolton-wanderers|blackburn-rovers',4746003:'2026-12-05|12:30|bristol-city|swansea-city',4745998:'2026-12-05|12:30|middlesbrough-fc|derby-county',4745994:'2026-12-05|12:30|watford-fc|millwall-fc',4746001:'2026-12-05|15:00|cardiff-city|lincoln-city',4746000:'2026-12-05|15:00|charlton-athletic|birmingham-city',4745999:'2026-12-05|15:00|norwich-city|wrexham-afc',4745997:'2026-12-05|15:00|portsmouth-fc|west-bromwich-albion',4745995:'2026-12-05|15:00|stoke-city|queens-park-rangers',4734500:'2026-12-05|15:30|willem-ii-tilburg|feyenoord-rotterdam',4734502:'2026-12-05|17:45|sparta-rotterdam|nec-nijmegen',4734507:'2026-12-05|19:00|az-alkmaar|psv-eindhoven',4734506:'2026-12-05|20:00|fortuna-sittard|pec-zwolle',4741593:'2026-12-05|15:00|celtic-fc|st.-johnstone-fc',4776045:'2026-12-05|18:00|olympiacos-piraeus|aek-athens',4747917:'2026-12-05|16:00|tsv-hartberg|grazer-ak-1902',4747918:'2026-12-05|18:30|rapid-vienna|lask',4789417:'2026-12-05|12:15|al-fayha-fc|al-fateh-sc',4905483:'2026-12-05|15:00|grimsby-town|oldham-athletic',4745993:'2026-12-05|15:00|wolverhampton-wanderers|southampton-fc',4638379:'2026-12-05|15:00|aalesunds-fk|fk-bodø-glimt',4905517:'2026-12-07|16:00|ys:6585|ys:78789',4818346:'2026-12-07|16:00|ys:102111|ys:8577',4818347:'2026-12-07|16:00|ys:101919|ys:101904'};
+const ULS='https://prod-public-api.livescore.com/v1/api/app/live/soccer/0?locale=en';
+// LiveScore as an independent field source (spec 2026-12-07). Its own floor is max-age=10, so the date feed is
+// polled at 10 s no matter what the 365 lane is doing.
+const LSDATE='https://prod-cdn-mev-api.livescore.com/v1/api/app/date/soccer/';
+const TC_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/team_canon.json';
+const YSN_URL='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys_names.json';
+const nk5=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[^a-z]/g,'').slice(0,5);
+const U365='https://webws.365scores.com/web/games/current/?appTypeId=5&langId=1&timezoneName=Africa/Cairo&userCountryId=21&sports=1';
+const UA='MadridTV-LiveScores/1.0 (personal non-commercial launcher)';
+const SCU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_scorers.json';
+const DET365='https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&lineups=true&gameId=';
+
+// v51: the 365 id map was a hand-written table that stopped at 2026-12-05, so later fixtures had no live score, clock, detail or lineups.
+// Now fixtures are mapped to 365 games automatically: same UTC kickoff minute AND at least one shared name token on BOTH sides, unique best candidate only.
+const STOPT=new Set(['fc','cf','sc','club','the','afc','sfc','city','town','real']);
+function tk(s){ s=String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,''); return new Set(s.split(/[^a-z0-9]+/).filter(t=>t.length>=3&&!STOPT.has(t))); }
+function inter(a,b){ let n=0; for(const x of a) if(b.has(x)) n++; return n; }
+function mapFixtures(keys,games,xw,lk){ const out={}; for(const k of keys){ const [d,t,h0,a0]=k.split('|'); let h=h0,a=a0;
+  // v8.29: a hash key (date|HH:MM|x81f78f|racing-santander) carries no team name and no team id, so neither
+  // matching path can fire. match_center keeps the previous key of the same fixture in legacy_keys
+  // (date|HH:MM|ys:96927|ys:8696); those ids go through the same crosswalk.
+  if(lk&&lk[k]&&!(/^ys:\d+$/.test(h)&&/^ys:\d+$/.test(a))){ const p=String(lk[k]).split('|'); if(p.length===4&&/^ys:\d+$/.test(p[2])&&/^ys:\d+$/.test(p[3])){ h=p[2]; a=p[3]; } }
+  const H=tk(h0),A=tk(a0); const c=[];
+  // 2026-12-06 (parent 05:37Z): after the key migration a key looks like date|HH:MM|ys:101745|ys:101667 -
+  // ids, not names - so name matching could never fire and map_log read need 42 / mapped 0 with 716 games in
+  // hand. Match an id segment against the feed's competitor id; keep name matching for the older keys, and
+  // do not require an exact minute when the key says NA (a hash key carries no kickoff time).
+  const hid=/^ys:(\d+)$/.exec(h), aid=/^ys:(\d+)$/.exec(a);
+  for(const g of games){ const u=new Date(g.startTime); if(isNaN(u)) continue; const iso=u.toISOString();
+    if(iso.slice(0,10)!==d) continue;
+    if(t&&t!=='NA'&&iso.slice(11,16)!==t) continue;
+    const gh=String((g.homeCompetitor&&g.homeCompetitor.id)||''), ga=String((g.awayCompetitor&&g.awayCompetitor.id)||'');
+    // v8.28: the key carries ys team ids, the feed carries 365 competitor ids - two id spaces
+    // (ys:101745 vs 365:8200), so comparing them raw could never match and map_log read mapped 0.
+    // Translate through ys_365_crosswalk.json; keep the raw id as the fallback when no pair exists.
+    const h365=hid?(xw&&xw[hid[1]]?String(xw[hid[1]]):hid[1]):null;
+    const a365=aid?(xw&&xw[aid[1]]?String(xw[aid[1]]):aid[1]):null;
+    const x=hid?(gh===h365?100:0):inter(H,tk(g.homeCompetitor&&g.homeCompetitor.name));
+    const y=aid?(ga===a365?100:0):inter(A,tk(g.awayCompetitor&&g.awayCompetitor.name));
+    if(x&&y) c.push([x+y,g.id]); }
+  c.sort((p,q)=>q[0]-p[0]); if(c.length===1||(c.length>1&&c[0][0]>c[1][0])) out[k]=c[0][1]; }
+  const cnt={}; for(const id of Object.values(out)) cnt[id]=(cnt[id]||0)+1; for(const k of Object.keys(out)) if(cnt[out[k]]>1) delete out[k];
+  return out; }
+// v8.31 (parent 07:25Z): Arabic fallback. Runs only on keys the id path and the English token path both
+// missed. Exact normalized Arabic names on BOTH sides at the same UTC minute, one game only; a match that
+// fits two games stays unmapped and is logged as ambiguous. Every hit is logged with the names that matched,
+// so a wrong score on a match resolved this way can be traced back to the pair that produced it.
+function arkey(x){ return norm(String(x||'')).replace(/[^\u0621-\u064Aa-zA-Z0-9]+/g,'').toLowerCase(); }
+function mapFixturesAr(keys,games,names){
+  const hits={},ev={},ambiguous=[];
+  for(const k of keys){
+    const nm=names[k]; if(!nm||!nm.h||!nm.a) continue;
+    const h=arkey(nm.h), a=arkey(nm.a); if(!h||!a) continue;
+    const c=[];
+    for(const g of games){
+      const gh=arkey((g.homeCompetitor||{}).name), ga=arkey((g.awayCompetitor||{}).name);
+      if(gh===h&&ga===a) c.push(g);
+    }
+    if(c.length===1){ hits[k]=c[0].id; ev[k]={h:(c[0].homeCompetitor||{}).name||null,a:(c[0].awayCompetitor||{}).name||null}; }
+    else if(c.length>1) ambiguous.push({key:k,cands:c.length});
+  }
+  return {hits,ev,ambiguous};
+}
+let REV=null; function revMap(){ if(!REV){ REV={}; for(const [id,k] of Object.entries(MAP365)) REV[k]=+id; } return REV; }
+// 2026-12-07 (parent 18:43Z): pinTick compared the centre's Arabic name to the feed's by exact string equality, so
+// a club the two lanes spell with one different letter (فيبورج/فيبورغ, فينيسيا/فينيزيا) or with a qualifier the
+// feed drops (استقلال طهران/استقلال) never pinned, and six fixtures in play had no 365 game and no score at all.
+// The comparison folds the letters Arabic transliteration swaps for the same foreign sound and scores tokens by
+// bigram overlap. It is only a score: pinTick still demands a clear winner, because a wrong score on a card is
+// worse than a missing one.
+const ARFOLD=(s)=>{ const t=String(s||'')
+  .replace(/[\u064B-\u0652\u0640\u0670]/g,'')
+  .replace(/[\u0623\u0625\u0622\u0671]/g,'\u0627')
+  .replace(/\u0649/g,'\u064A').replace(/\u0629/g,'\u0647')
+  .replace(/[^\u0621-\u064Aa-zA-Z0-9\s]+/g,' ').replace(/\d+/g,' ')
+  .toLowerCase().replace(/\s+/g,' ').trim();
+  return t.split(' ').filter(Boolean)
+    .map(x=>x.replace(/[\u062C\u063A\u0642\u0643]/g,'\u06AF').replace(/[\u0633\u0632\u0635\u062B\u0634]/g,'\u0633')
+              .replace(/[\u062A\u0637]/g,'\u062A').replace(/[\u0647\u062D\u062E]/g,'\u0647')
+              .replace(/[\u062F\u0636\u0630\u0638]/g,'\u062F').replace(/[\u0627\u0648\u064A]/g,''))
+    .filter(x=>x.length>=2); };
+const ARBI=(s)=>{ const o=new Set(); for(let i=0;i<s.length-1;i++) o.add(s.slice(i,i+2)); if(s.length===1) o.add(s); return o; };
+const ARDICE=(a,b)=>{ if(!a.size||!b.size) return 0; let n=0; for(const x of a) if(b.has(x)) n++; return 2*n/(a.size+b.size); };
+function arNameSim(a,b){ const A=ARFOLD(a),B=ARFOLD(b); if(!A.length||!B.length) return 0;
+  const S=A.length<=B.length?A:B, L=A.length<=B.length?B:A; const used=new Set(); let tot=0;
+  for(const t of S){ let best=0,bi=-1; const tb=ARBI(t);
+    for(let i=0;i<L.length;i++){ if(used.has(i)) continue; const d=ARDICE(tb,ARBI(L[i])); if(d>best){best=d;bi=i;} }
+    if(bi>=0) used.add(bi); tot+=best; }
+  let sc=tot/S.length; const ex=L.length-S.length; if(ex>0) sc*=Math.max(0.6,1-0.15*ex); return sc; }
+// Two passes, two thresholds, on purpose - the candidate window sets the bar, so do not merge these back into one
+// number. Measured on 2026-12-07 data: the highest WRONG pair scored 0.85 and the weakest CORRECT pair 1.49.
+// refreshMap looks 4 h back and 40 h forward, so it sees many candidates and keeps the high bar: 1.20 refuses
+// everything under the 0.85 wrong pair by a wide margin and costs no correct pair (17 of 25 hard cases either way).
+const MAP_NAME_MIN=1.20, MAP_NAME_MARGIN=0.35;
+// pinTick looks only ±20 min around a kickoff, so few candidates survive and the bar can sit lower. 0.95 still
+// refuses the 0.85 wrong pair and keeps the weakest correct pair seen live (فيسلا بلوك/فيسوا بووتسك, 0.99).
+const PIN_NAME_MIN=0.95, PIN_NAME_MARGIN=0.35;
+// ---- v8.28: ys team id -> 365 competitor id, and request-time match_live ----
+// (parent 2026-12-06 05:39Z crosswalk go-ahead; 05:44Z approval of the overlay)
+const XWU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys_365_crosswalk.json';
+const MLU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_live.json';
+const CHU='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json';
+let XW=null,XWAt=0,XWErr=null,MLB=null,MLBAt=0,MLBErr=null,CHB=null,CHBAt=0,CHBErr=null;
+async function __jget(url,now,ttl){ const r=await fetch(url+'?cb='+now,{headers:{'User-Agent':UA},cf:{cacheTtl:0,cacheEverything:false},signal:AbortSignal.timeout(4000)}); if(r.status!==200) throw new Error('http '+r.status); return await r.json(); }
+async function xwalk(now){
+  if(XW&&now-XWAt<6*3600e3) return XW;
+  try{ const j=await __jget(XWU,now,0); const m={}; for(const pr of (j.pairs||[])){ if(pr&&pr.ys_id&&pr.c365) m[String(pr.ys_id).replace(/^ys:/,'')]=String(pr.c365); } XW=m; XWAt=now; XWErr=null; }
+  catch(e){ XWErr=String(e).slice(0,60); }
+  return XW;
+}
+// 2026-12-07 (parent 19:55Z): source_url is published only for a row whose page has been fetched and checked.
+// A row's own ys_match_id is a claim, not a fact: the mirror lane writes a 365scores id into a field named
+// ys_match_id on state=appended_by_mirror rows (scripts/live_from_lane.py 301-314), and two of those ids open a
+// different match entirely. So the id is never trusted on its own - ysVerify reads the page and requires both ys
+// team links - and a row with no verified entry keeps source_url null. A missing link beats a wrong one.
+function __ysApply(rows, ysu, now){
+  if(!Array.isArray(rows)||!ysu) return 0;
+  let n=0;
+  for(const r of rows){
+    if(!r||r.source_url) continue;
+    if(r.state==='appended_by_mirror') continue;
+    const id=(r.ys_match_id==null?null:String(r.ys_match_id)); if(!id) continue;
+    const v=ysu[id];
+    if(!v||!v.ok||!v.url) continue;
+    r.source_url=v.url;
+    r.source_url_verified_at=new Date(v.at||now).toISOString();
+    r.source_url_check='ysscores_team_links';
+    n++;
+  }
+  return n;
+}
+// 2026-12-07 (parent 19:33Z): the base file is rewritten by the publisher every ~10 min, but a 5-minute
+// memo stacked a second lag on top of that: a non-live field could be 15 min old. 60 s caps the worker's
+// own share at one minute and leaves the publish cadence as the only real bound.
+async function mlBase(now){
+  if(MLB&&now-MLBAt<60e3) return MLB;
+  try{ const j=await __jget(MLU,now,0); MLB={doc:j,fetched_at:new Date(now).toISOString()}; MLBAt=now; MLBErr=null; }
+  catch(e){ MLBErr=String(e).slice(0,60); }
+  return MLB;
+}
+async function mlChannels(now){
+  if(CHB&&now-CHBAt<60e3) return CHB;
+  try{ const j=await __jget(CHU,now,0); CHB={rows:(j&&j.matches)||[],fetched_at:new Date(now).toISOString()}; CHBAt=now; CHBErr=null; }
+  catch(e){ CHBErr=String(e).slice(0,60); }
+  return CHB;
+}
+// A tick is live only when 365 is not in a final state. Everything else - not started, finished,
+// abandoned - is left exactly as the published base has it, because the overlay must not rewrite rows
+// it has no live information for.
+const ML_FINAL=new Set(['FT','AET','AP','PEN','POSTP','PST','CANC','CANCELED','ABD','AWD','WO','ENDED','NS','NOT_STARTED','']);
+function mlLiveTick(t){ if(!t) return false; const st=String(t.status||'').toUpperCase(); if(ML_FINAL.has(st)) return false; return true; }
+// 2026-12-06 17:51Z (parent): a delayed fixture is not live. The tick says status 'delayed', status_text
+// 'Delayed', status_source 'schedule' and minutes_past_kickoff of hours, with no score of any kind. The
+// overlay used to fall through to 'live' because 'delayed' was not in ML_FINAL, so a match that never
+// started showed as a goalless live card. Delayed is its own shape: scheduled, noted, and no scoreline.
+function mlDelayedTick(t){ if(!t) return false; return String(t.status||'').toLowerCase()==='delayed' || t.delayed===true; }
+async function __lvDerivedML(req,env,u){
+  const hn=u.searchParams.get('h')||'hub13'; const id=env.HUB.idFromName(hn);
+  const inner=new URL(u.toString()); inner.pathname='/derived_ml'; inner.search='';
+  try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
+  return null;
+}
+const BUILD='2026-12-08T00:05Z#v113';
+const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
+const RAMP=['Koortk_Goals','MEDIAYSMSPORTS1','magicoo3','OffsideOffside1'];
+const HOLD_MS=4000, CANCEL_KEEP_MS=12*3600e3;
+function lastLive(m){ for(let i=m.events.length-1;i>=0;i--) if(m.events[i].state!=='cancelled') return m.events[i]; return undefined; }
+// 2026-12-07 (parent 19:05Z): 'none' said no source had reported a score. A match whose number comes from the 365 score
+// field with no logged goal event has exactly one source that did report it, and scripts/live_from_lane.py writes a
+// score only when the confidence is 'confirmed' or 'single', so 'none' silently dropped every such score from the
+// published match_live.json - live and finished alike. Confidence follows the source that supplied the number:
+// disputed wins, two corroborating sources read confirmed, one source reads single, and only a row with no source and
+// no score at all stays none.
+function mlConf(m, srcs){
+  if(!m) return 'none';
+  if(m.disputed) return 'disputed';
+  const n=(srcs||[]).length;
+  if(n>1) return 'confirmed';
+  if(n===1) return 'single';
+  const hasNum=(m.h!=null||m.a!=null);
+  const fromSource=!!(m.status365&&m.status365!=='NS')||!!(m.seen&&m.seen.length);
+  return (hasNum&&fromSource)?'single':'none';
+}
+// 2026-12-09 (parent 14:00Z, corrected 14:11Z): `stale` means "this row is exposed to being wrong", not "the source
+// is quiet". An FT row that agrees is settled even when it has been silent for hours: its age belongs in
+// score_read_age_s, not in stale, because stale is consumed - live_from_lane.py:482 skips stale ticks and :727
+// publishes score_is_current = not stale, so a stale finished row stops feeding the centre.
+// A LIVE or HT row whose source has not been read for three minutes is exposed: the clock moves on and the score
+// may not. A finished row is exposed when its two sides never agreed (confidence 'disputed') or when the source's
+// own word says the match stopped short - the number it carries is a snapshot of a match that is not over. Not
+// started and delayed are not stale: nothing has been played yet to be wrong about.
+// score_read_age_s is the age of the last minute change (minute_at), not of the last source read; source_quiet_s is
+// the age of the last detail read (lastSeenAt), and the live branch is keyed on that one.
+const STALE_STOP_WORDS=new Set(['suspended','postponed','abandoned','cancelled','canceled','interrupted','متوقف','توقف','مؤجل','ملغي']);
+function staleFlag(row,m,now){
+  const st=String((row&&row.status)||'');
+  const tx=String((row&&row.status_text)||'').trim().toLowerCase();
+  const conf=(row&&row.confidence&&row.confidence.score)||'none';
+  const quiet_s=(m&&m.lastSeenAt)?Math.max(0,Math.round((now-m.lastSeenAt)/1000)):null;
+  // COVERED, NOT PROVEN: on 2026-12-09 the served live_ticks.json held zero LIVE or HT rows (211 finished or
+  // delayed), so the branch below is exercised by fixtures only and has never fired on published data. The first
+  // real quiet LIVE row is what proves it. Whoever reads this next should not treat the branch as field-tested.
+  if(st==='LIVE'||st==='HT'||st==='1H'||st==='2H'){ const q=(quiet_s!=null&&quiet_s>180); return {stale:q,reason:q?'live_source_quiet':'live_fresh',quiet_s}; }
+  if(st==='FT'){
+    if(conf==='disputed') return {stale:true,reason:'ft_sources_disagree',quiet_s};
+    if(STALE_STOP_WORDS.has(tx)) return {stale:true,reason:'ft_stopped_short',quiet_s};
+    return {stale:false,reason:'ft_agreed',quiet_s};
+  }
+  // A row built as coverage:'score_only' carries a claim and no evidence: no minute, no score, no event, and no
+  // read behind it. It is exposed by construction, whatever its status word says, and it used to be written
+  // stale:false in the literal that created it - a row born saying it was trustworthy.
+  if(String((row&&row.coverage)||'')==='score_only') return {stale:true,reason:'score_only_no_read',quiet_s};
+  return {stale:false,reason:'not_played',quiet_s};
+}
+// Statuses that mean the match is over. ML_FINAL also carries NS and the empty string, which are not an ending, so the
+// fill below keeps its own set rather than inheriting that ambiguity.
+const ML_DONE=new Set(['FT','AET','AP','PEN','ENDED','WO','AWD']);
+// 2026-12-07 (parent 19:05Z): a match that has left the live branch kept whatever the published base row carried, so a
+// row pushed before the last goal showed finished with no score on the card. This fills a score the row does not have
+// and never overwrites a published number. A finished row whose sources reported no score at all is marked instead of
+// left silent, because a card that says nothing about the score is worse than one that says the number is unknown.
+function mlFillFinal(r,t,at){
+  if(!r||!t) return null;
+  const fin=ML_DONE.has(String(t.status||'').toUpperCase());
+  const h=t.home_goals, a=t.away_goals;
+  if(r.score_home!=null&&r.score_away!=null) return null;
+  if(fin&&h!=null&&a!=null){
+    const ts=at||new Date().toISOString();
+    const sc=(r.score&&typeof r.score==='object')?Object.assign({},r.score,{home:h,away:a,as_of:ts}):{home:h,away:a,as_of:ts};
+    return Object.assign({},r,{status:'finished',minute:null,score_home:h,score_away:a,read_at_utc:ts,score_as_of_utc:ts,
+      score_is_current:true,score_unknown:null,overlay_source:'worker-ticks',ticks_status:t.status||null,
+      ticks_status_text:t.status_text||null,score_source:t.score_source||null,score_state:(t.score_state||null),score:sc});
+  }
+  if(fin&&h==null&&a==null){
+    return Object.assign({},r,{status:'finished',minute:null,score_unknown:true,
+      score_unknown_reason:'the match finished and no source reported a score for it',
+      ticks_status:t.status||null,ticks_status_text:t.status_text||null,overlay_source:'worker-ticks'});
+  }
+  return null;
+}
+const ST_AR={confirmed:'مؤكد',unconfirmed:'غير مؤكد',cancelled:'ملغى'};
+const TG_PROVEN=new Set(['MEDIAYSMSPORTS1','Koortk_Goals','magicoo3','OffsideOffside1','Offsideahdaff']);
+const FAV=['ريال مدريد','الأهلي','الاهلي','الأهلي المصري','الاهلي المصري','مانشستر يونايتد'];
+function isFavK(st,k){ const f=st.fx.find(x=>x.key===k); return f?(isFav(f)?1:0):0; }
+let FAVK=null; function isFav(f){ FAVK=FAVK||new Set(FAV.map(key)); const x=f.f||f; return FAVK.has(x.home)||FAVK.has(x.away); }
+const TICK=1000, PRE=15*60e3, POST=3*3600e3, MAXAGE=20*60e3;
+const dec=s=>s.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(+n)).replace(/&nbsp;/g,' ');
+function posts(html){
+  const out=[]; const parts=html.split('tgme_widget_message_wrap');
+  for(let i=1;i<parts.length;i++){
+    const p=parts[i]; const id=p.match(/data-post="([^"]+)"/); const tm=p.match(/datetime="([^"]+)"/); const tx=p.match(/tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/);
+    if(!id||!tm) continue;
+    const media=/tgme_widget_message_video|message_video_player/.test(p)?'video':(/tgme_widget_message_photo/.test(p)?'photo':null);
+    out.push({id:id[1],n:+id[1].split('/')[1],t:Date.parse(tm[1]),text:tx?dec(tx[1].replace(/<br\s*\/?>/g,'\n').replace(/<[^>]+>/g,' ')):'',media});
+  }
+  return out;
+}
+const day=()=>new Date().toISOString().slice(0,10);
+export class Hub{
+  constructor(state,env){this.s=state;this.env=env;this.st=null;}
+  async load(){ if(!this.st){ this.st=(await this.s.storage.get('st'))||{last:{},lp:{},fx:[],fxAt:0,m:{},news:[],newsAt:0,parked:[],ver:0,req:{},err:[],ok:{},active:false,lastTickAt:0,orderStats:{A:0,B:0}}; let bk=false; for(const it of this.st.news||[]) if(it.kind==null){ it.kind=classifyNews(it.text); bk=true; } if(bk){ this.st.ver++; await this.save(); } } }
+  async save(){ await this.s.storage.put('st',this.st); if(this.dtDirty){ this.dtDirty=false; await this.s.storage.put('det',this.dt); } }
+  async loadDet(){ if(!this.dt){ this.dt=(await this.s.storage.get('det'))||{}; for(const k of ['det','sc','ph','phv','tries']) this.dt[k]=this.dt[k]||{}; this.dt.phq=this.dt.phq||[]; } }
+  pgap(now){ const a=(this.st.pg=this.st.pg||[]); a.push(now); while(a.length>90||(a.length>2&&now-a[0]>300000)) a.shift(); }
+  pollOk(){ const a=this.st.pg||[]; if(a.length<6) return true; return (a[a.length-1]-a[0])/(a.length-1)<=5200; }
+  bump(k,n=1){const d=day(); const r=this.st.req[d]||(this.st.req[d]={alarms:0,polls:0,http:0,fx:0}); r[k]=(r[k]||0)+n; const ks=Object.keys(this.st.req).sort(); while(ks.length>3) delete this.st.req[ks.shift()];}
+  async fetch(req){
+    await this.load(); await this.loadDet(); this.applyDyn(); const u=new URL(req.url);
+    if(u.pathname==='/start'){ this.st.running=true; await this.s.storage.setAlarm(Date.now()+500); await this.save(); return new Response('started'); }
+    if(u.pathname==='/stop'){ this.st.running=false; await this.s.storage.deleteAlarm(); await this.save(); return new Response('stopped'); }
+    if(u.pathname==='/ramp'){ const on=u.searchParams.get('on')==='1'; this.st.ramp={on,chs:RAMP,since:Date.now(),tmo:0,n429:0,polls:0}; await this.save(); return new Response(JSON.stringify(this.st.ramp)); }
+    this.bump('http');
+    const H={'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'};
+    if(u.pathname==='/live_ticks.json'||u.pathname==='/live_news.json'){
+      const oq=u.searchParams.get('off_list')==='1'; const etag='"'+this.st.ver+(u.pathname[6]==='t'?'t':'n')+(oq?'o':'')+(u.searchParams.get('detail')==='1'?'d':'')+'"';
+      if(req.headers.get('if-none-match')===etag) return new Response(null,{status:304,headers:{...H,etag}});
+      return new Response(JSON.stringify(u.pathname==='/live_ticks.json'?this.ticks(oq,u.searchParams.get('detail')==='1'):this.newsOut()),{headers:{...H,etag}});
+    }
+    if(u.pathname==='/derived_ml'){ try{ const r=await this.derivedMatchLive(); if(r) return r; }catch(e){ this.st.err.push({t:Date.now(),ch:'mlderive',e:String(e).slice(0,60)}); } return new Response(JSON.stringify({ok:false,error:'derive_failed'}),{status:503,headers:H}); }
+    if(u.pathname==='/debug'){ const __ra=await __repoAudit(); return new Response(JSON.stringify({build:BUILD,pub:this.st.pubHash||null,alerts_n:(this.st.alerts&&this.st.alerts.seen)?Object.keys(this.st.alerts.seen).length:0,map_dyn:Object.keys(this.st.dyn||{}).length,map_log:this.st.mapLog||null,late:this.st.late||[],late_n:(this.st.late||[]).length,late_streak:this.st.lateStreak||0,detail_stat:this.st.dstat||null,detail_n:Object.keys((this.dt&&this.dt.det)||{}).length,scorers_at:this.st.scAt||null,running:this.st.running,lone_log:this.st.lone||{},lone_count:Object.values(this.st.lone||{}).filter(x=>x.lone).length,lone_cancelled:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.cancelled_at).length,lone_confirmed:Object.values(this.st.lone||{}).filter(x=>x.lone&&x.confirmed_at).length,ramp:this.st.ramp||null,active:this.st.active,pinLog:this.st.pinLog||null,pinDbg:this.st.pinDbg||null,health:(()=>{try{
+        const cf=new Set(CFG.channels.map(c=>c.handle));const ch={};
+        for(const k of cf)ch[k]={configured:true,last_success_at:(this.st.ok&&this.st.ok[k])?new Date(this.st.ok[k].at).toISOString():null,last_attempt_at:(this.st.att&&this.st.att[k])?new Date(this.st.att[k]).toISOString():null};
+        const sr={};
+        for(const k of Object.keys(this.st.ok||{}))if(!cf.has(k))sr[k]={last_success_at:new Date(this.st.ok[k].at).toISOString()};
+        for(const k of Object.keys(this.st.att||{}))if(!cf.has(k))sr[k]=Object.assign(sr[k]||{last_success_at:null},{last_attempt_at:new Date(this.st.att[k]).toISOString()});
+        return {channels:ch,sources:sr};}catch(e){return {error:String(e).slice(0,60)}}})(),lastTickAt:this.st.lastTickAt,req:this.st.req,orderStats:this.st.orderStats,ok:this.st.ok,err:this.st.err.slice(-15),parked:this.st.parked.slice(-20),glog:(this.st.glog||[]).slice(-150),s365log:(this.st.s365log||[]).slice(-100),s365live:Object.keys(this.st.s365||{}).length,fixturesTracked:this.st.fx.length,ys_urls:{n:this.st.ysuN||0,ok:this.st.ysuOk||0,cached:this.st.ysu||{},pace_ms:(this.st.ysPace||0),pause_ms:(this.st.ysPause||0)},lp:this.st.lp,tracking_state:this.st.m,repo:__LAST_REPO,repo_audit:__ra,centre_gap:await __centreAudit(),stats_age:await __statsAge(),stats_audit:await __statsAudit(),stats_lane:await __statsLane()},null,1),{headers:H});}
+    return new Response('madrid-live',{headers:H});
+  }
+  ticks(inclOff,wantDetail){
+    const now=Date.now(); const ms={}, off={};
+    for(const [k,m] of Object.entries(this.st.m)){ if(m.off){ const chs=new Set(m.seen.map(x=>x.source)); if(inclOff&&chs.size>=2&&m.events.length){ const o=this.st.off[k]||{}; off[k]={scope:'off_list',home_name:o.home_ar||null,away_name:o.away_ar||null,home_goals:m.h,away_goals:m.a,events:m.events,confidence:{score:m.disputed?'disputed':'confirmed',baseline:m.baseline},seen_by:m.seen,expires_utc:new Date((o.firstT||now)+3*3600e3).toISOString()}; } continue; } if(m.status365==='FT'&&!m.penFix){ m.penFix=1; const late=m.events.filter(e=>e.type==='goal'&&e.minute!=null&&e.minute>120&&e.minute<=126); if(late.length>=2&&(m.h+m.a)>m.events.filter(e=>e.type==='goal'&&!(e.minute>120&&e.minute<=126)).length){ for(const e of late) e.type='pen_shootout'; } } const held=m.events.filter(e=>e.type==='goal'&&e.state!=='cancelled'&&e.sources.length<2&&now-Date.parse(e.first_seen_utc)<HOLD_MS); const vis0=m.events.filter(e=>!held.includes(e)&&!(e.state==='cancelled'&&now-Date.parse(e.cancelled_at)>CANCEL_KEEP_MS)); const vis=vis0.map(e=>{ const stt=e.state==='cancelled'?'cancelled':(e.type==='goal'&&e.sources.length<2?'unconfirmed':'confirmed'); return {...e,state:stt,state_ar:ST_AR[stt]}; }); const __lf0=(this.st.lsFields||{})[k]; const ph0=m.events.filter(e=>e.type==='pen_shootout'&&e.team==='home').length, pa0=m.events.filter(e=>e.type==='pen_shootout'&&e.team==='away').length; const ph=(m.h>=ph0)?ph0:0, pa=(m.a>=pa0)?pa0:0;
+      // 2026-12-07 (parent 19:18Z, rules): the match score never comes from the folded 365 score minus kicks. While a
+      // shootout is being played the folded field is the only 365 field carrying kicks, so subtracting our own count
+      // mixes two sources and two errors: Italy U17 v Brazil U17 was published 1-0 from 3-2 folded minus 2-2 counted,
+      // on a match that was 0-0. The score is LiveScore's Tr (it excludes kicks) when that row joins, otherwise a count
+      // of goal events that are not kicks, otherwise null. Never a subtraction, in either direction.
+      const __cleanG=m.events.filter(e=>e.type==='goal'&&!(e.minute!=null&&e.minute>120)&&e.state!=='cancelled');
+      const evH=__cleanG.filter(e=>e.team==='home').length, evA=__cleanG.filter(e=>e.team==='away').length;
+      const __kicks=(ph||pa||(__lf0&&(__lf0.status==='penalties'||Array.isArray(__lf0.pen)||/AP|Pen/i.test(String(__lf0.status_word||'')))));
+      let hg, ag, scoreSource, scoreState=null;
+      // 2026-12-07 (parent 20:05Z): in a shootout the only number that may be published as the score is LiveScore's Tr,
+      // which excludes kicks. A goal-event count is not safe there either: Spain U17 v Argentina U17 published 2-3 because
+      // one Argentina kick was logged as a goal at minute 120. No Tr means no score - null, and score_state says why.
+      if(__kicks){ if(__lf0&&Array.isArray(__lf0.score)){ hg=__lf0.score[0]; ag=__lf0.score[1]; scoreSource='livescore_tr'; } else { hg=null; ag=null; scoreSource=null; scoreState='penalties_unknown'; } }
+      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:m.status365||m.status,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id])?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,score_is_current:(!!scoreSource&&scoreSource!=='365_goal_events'),last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:false}; const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+        // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
+        // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
+        // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the
+        // phase began rides along so the app can count the shootout instead of the clock. The minute is nulled only
+        // where the row still reads LIVE: at HT the app already draws a break and the status word carries it.
+        if(/penal|shootout|ترجيح/i.test(ptx)||lsSt==='penalties'||(__lf&&__lf.status_word==='AP')) phs='pens';
+        else if(/suspend|interrupt|aband|توقف|مؤجل/i.test(ptx)) phs='suspended';
+        else if(/extra.?time\s*break|et break|استراحة/i.test(ptx)) phs='et_break';
+        else if(/half.?time|^ht$|بين الشوطين/i.test(ptx)||row.status==='HT') phs='ht';
+        row.minute_frozen=!!(phs&&phs!=='ht'); if(row.minute_frozen){ row.minute=null; row.minute_text=null; }
+        row.phase=phs; row.phase_text=(ptx||null);
+        if(phs){ if(m.phase_prev!==phs){ m.phase_prev=phs; m.phase_at=now; } row.phase_since_utc=new Date(m.phase_at||now).toISOString(); }
+        else { m.phase_prev=null; m.phase_at=null; }
+        // The shootout is a published number or nothing. LiveScore carries it in Trp1/Trp2 - Barrow 5-3, Italy U17 3-2,
+        // Mali U17 5-4, each checked against the kick events - and its Tr carries the match score without kicks.
+        // Counting our own pen_shootout events is not a shootout: Mali read 3-2 while the kicks stood at 5-4. That
+        // count is kept only as a cross-check, and a disagreement is recorded instead of one side being picked.
+        { const lsPen=(__lf&&Array.isArray(__lf.pen))?{home:__lf.pen[0],away:__lf.pen[1]}:null;
+          const evPen=(ph||pa)?{home:ph,away:pa}:null;
+          row.shootout=lsPen; row.shootout_source=(lsPen?'livescore_trp':null);
+          row.shootout_events_count=evPen;
+          row.shootout_conflict=(lsPen&&evPen&&(lsPen.home!==evPen.home||lsPen.away!==evPen.away))?{livescore:lsPen,s365_events:evPen}:null;
+          // Finished is the source's word, not arithmetic on kicks: LiveScore AP / FT Pen is a finished shootout, and
+          // Trp counts goals scored, not kicks taken (Italy U17 won 3-2), so a kick count cannot decide a match.
+          if(phs==='pens'&&__lf&&__lf.status==='FT'&&row.status!=='FT'){ row.status='FT'; row.status_source='livescore'; } } } } }
+      // 2026-12-09: stale is decided on the row as it is published - after the livescore overlay and after the phase
+      // block above may have rewritten status - not on the status the row carried when the literal was built. The old
+      // expression ran inside the literal, so a row the overlay then finished was published stale:true while its
+      // score agreed (2026-12-08|20:00|ys:10260|ys:178475).
+      { const __sr=ms[k]; if(__sr){ __sr.score_read_age_s=(__sr.minute_at?Math.max(0,Math.round((now-Date.parse(__sr.minute_at))/1000)):null); const __sf=staleFlag(__sr,m,now); __sr.stale=!!__sf.stale; __sr.stale_reason=__sf.reason; __sr.source_quiet_s=__sf.quiet_s; } }
+    // v7: a fixture whose kickoff passed more than 5 minutes ago and that never produced a live
+    // row did not start on time. Publish it as delayed with the ORIGINAL kickoff_utc and no minute,
+    // so the app stops counting down to a time that has already passed instead of showing a wrong
+    // kickoff. The feed polls 365 every ~5 s, so a match that did start always has a row by now.
+    for(const f of this.st.fx){ if(ms[f.key]) continue; if(f.ko>now-300e3||f.ko<now-6*3600e3) continue;
+      const late=now-f.ko; const isDelayed=!!f.dl||late>=300e3;
+      if(!isDelayed) continue;
+      // A row built from the schedule is an inference with a shelf life. "Kickoff passed and no live row" is
+      // evidence at +6 minutes and stops being evidence long before it stops being printed: on 2026-12-09 five
+      // Iraqi league rows still said delayed 172 minutes after kickoff, with the result published at the source.
+      // After 120 minutes with nothing from any source - no live row, and no delayed flag on the fixture itself -
+      // the row is not published at all. No row makes no claim, while `delayed` on a finished match keeps a person
+      // waiting for a game that is over. A fixture the source itself flagged (f.dl) keeps its row to the 6h bound.
+      if(!f.dl&&late>=120*60e3){
+        if(!this.st.glog) this.st.glog=[];
+        this.st.glog.push({t:now,ch:'live',e:'schedule row dropped after 120 min with no source: '+f.key});
+        continue; }
+      ms[f.key]={held_events:0,minute:null,minute_text:null,minute_at:null,status_text:'Delayed',status:'delayed',status_source:'schedule',
+        delayed:true,kickoff_utc:new Date(f.ko).toISOString(),delayed_since_utc:new Date(f.ko+300e3).toISOString(),minutes_past_kickoff:Math.floor(late/60000),
+        score_365_folded:null,shootout:null,score_source:null,score_is_current:false,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
+        home_goals:0,away_goals:0,last_event_seq:0,events:[],confidence:{score:'none',baseline:'schedule'},seen_by:[],coverage:'score_only'}; }
+    // Every row this file publishes gets its freshness asked again on this run - including the rows this tick never
+    // touched. stale used to be computed only inside the loop over the live map, so 216 published rows carried a
+    // value from whichever read last wrote them (some from 2026-12-06), and the rows built as coverage:'score_only'
+    // were written stale:false by construction. On 2026-12-09 the served file had 0 of 216 rows carrying a
+    // stale_reason: the question was not being asked, and a question that is not asked is not a "no".
+    for(const k of Object.keys(ms)){
+      const __r=ms[k]; if(!__r||typeof __r!=='object') continue;
+      __r.score_read_age_s=(__r.minute_at?Math.max(0,Math.round((now-Date.parse(__r.minute_at))/1000)):null);
+      const __sf=staleFlag(__r,this.st.m&&this.st.m[k],now);
+      __r.stale=!!__sf.stale; __r.stale_reason=__sf.reason; __r.source_quiet_s=__sf.quiet_s;
+    }
+    this.decorate(ms,now,wantDetail);
+    const lastOk=Math.max(0,...Object.values(this.st.ok).map(x=>x.at||0));
+    // stale_ms is the age of the reads that produce this file's content, not of every read the worker made. It was
+    // computed from st.ok, which holds channel reads and source reads alike, so one successful channel fetch set the
+    // whole file's age back to zero while every row inside it was hours old. stale_from names what the number
+    // measured, because a number whose subject is unstated is read as the thing the reader was hoping for.
+    const lastRowRead=Math.max(0,...Object.values(ms).map(r=>{
+      if(!r||typeof r!=='object') return 0;
+      const a=(r.lastSeenAt||0);
+      const b=r.minute_at?Date.parse(r.minute_at):0;
+      const c=r.read_at_utc?Date.parse(r.read_at_utc):0;
+      return Math.max(a,b||0,c||0);}));
+    const out={schema:1,build:'v109',generated_utc:new Date(now).toISOString(),stale_ms:lastRowRead?now-lastRowRead:null,stale_from:'row reads: the newest minute_at or read_at_utc across the published rows',// 2026-12-07 (parent 18:47Z): a score with no age on it reads as a frozen screen. Say where it came from and how old it is.
+served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round((now-lastOk)/1000):null,last_poll_utc:lastOk?new Date(lastOk).toISOString():null,paused:!this.st.active,source_degraded:Object.entries(this.st.deg||{}).filter(([,d])=>d&&d.degraded).map(([source,d])=>({source,since:d.degraded.at,why:d.degraded.why,fails:d.fails})),matches:ms}; if(inclOff) out.off_list=off; if(wantDetail&&this.dtUp) out.upcoming=this.dtUp; return out;
+  }
+  // v8.28 (parent 05:44Z, approved): match_live.json, derived at request time.
+  // The lane is fresh (/live_ticks.json stale_ms ~37 s) while the published match_live.json sat at 00:57Z,
+  // so the derived file was the outage, not the source. GitHub refresh-live is an external dependency that
+  // drops runs (last run 02:15:40Z against an hourly cron), and the live fields cannot wait for it.
+  // Scope, stated so nobody assumes more: this does NOT rebuild the base. refresh-live still owns the base
+  // merge (filgoal / ys cards / commentators / stadium). This overlays live ticks on that base and adds a
+  // channel row only when the row is complete enough to be worth showing.
+  // 2026-12-07 (parent 19:57Z): a page per alarm, no closer than 10 s. ysscores rate limits bursts hard - the same
+  // 29 pages that drew 17 x HTTP 429 inside 20 s all answered 200 when spaced 6 s apart - so the pace is the point.
+  // A 429 or a timeout is NOT a rejection: nothing is cached, so the id is tried again later. Only a 404, or a page
+  // that answers 200 without both team links, is cached as a rejection.
+  async ysVerify(now){
+    const st=this.st; st.ysu=st.ysu||{};
+    // 2026-12-07 (parent 20:01Z): a pass is worth 6 h, a rejection only 30 min. A page that is missing today is
+    // there tomorrow, and one rejection cached for 6 h would hide a link that had come back.
+    for(const id of Object.keys(st.ysu)){ const v=st.ysu[id]; if(!v||now-(v.at||0)>(v.ok?6*3600e3:1800e3)) delete st.ysu[id]; }
+    st.ysuN=Object.keys(st.ysu).length; st.ysuOk=Object.values(st.ysu).filter(v=>v&&v.ok).length;
+    if(now<(st.ysPace||0)) return;
+    if(now<(st.ysPause||0)) return;
+    const base=await mlBase(now); const src=(base&&base.doc)||null;
+    if(!src||!Array.isArray(src.rows)) return;
+    let target=null;
+    for(const r of src.rows){
+      if(!r||!r.ys_match_id) continue;
+      if(r.state==='appended_by_mirror') continue;
+      const m=/ys:(\d+)\|ys:(\d+)/.exec(String(r.match_key||'')); if(!m) continue;
+      const id=String(r.ys_match_id); if(st.ysu[id]) continue;
+      target={id,home:m[1],away:m[2],key:r.match_key}; break;
+    }
+    if(!target) return;
+    const url='https://www.ysscores.com/ar/match/'+target.id+'/';
+    st.ysPace=now+10000;
+    try{
+      const res=await fetch(url,{headers:{'User-Agent':UA},redirect:'follow',signal:AbortSignal.timeout(8000)});
+      if(res.status===429){ st.ysPause=now+600000; st.err.push({t:now,ch:'ys_url',e:'429 on '+target.id+', paused 10 min'}); return; }
+      // 2026-12-07 (parent 20:12Z): ysscores answers 403 to a request from the worker's own egress, so the page can
+      // never be checked from here. That is not a verdict on the id: pause the job for 6 h instead of burning a
+      // request per id every 30 min, and cache nothing.
+      if(res.status===403||res.status===401){ st.ysPause=now+6*3600e3; st.err.push({t:now,ch:'ys_url',e:'http '+res.status+' from the worker egress, ys verification paused 6 h'}); return; }
+      const html=(res.status===200)?await res.text():'';
+      const ok=res.status===200&&new RegExp('/team/'+target.home+'(?![0-9])').test(html)&&new RegExp('/team/'+target.away+'(?![0-9])').test(html);
+      st.ysu[target.id]={ok,url:res.url||url,at:now,status:res.status,why:ok?'team_links':(res.status!==200?'http '+res.status:'team_links_missing'),match_key:target.key};
+      if(!ok) st.err.push({t:now,ch:'ys_url',e:target.id+' rejected: '+(res.status!==200?'http '+res.status:'team links missing')});
+    }catch(e){ st.ysPace=now+120000; st.err.push({t:now,ch:'ys_url',e:target.id+' '+String(e).slice(0,40)}); }
+    st.ysuN=Object.keys(st.ysu).length; st.ysuOk=Object.values(st.ysu).filter(v=>v&&v.ok).length;
+  }
+  async derivedMatchLive(){
+    const now=Date.now(); const t0=(typeof performance!=='undefined'?performance.now():Date.now());
+    const base=await mlBase(now); const base_ms=Math.round(((typeof performance!=='undefined'?performance.now():Date.now())-t0)*10)/10;
+    if(!base||!base.doc||!Array.isArray(base.doc.rows)) return null;
+    const src=base.doc; const ticks=this.ticks(false,false).matches||{};
+    const rows=[]; let touched=0, added=0; const sample=[];
+    for(const r of src.rows){
+      const t=r&&ticks[r.match_key];
+      if(!t||!mlLiveTick(t)){
+        // 2026-12-07 (parent 20:13Z): a shootout row is driven by the tick even after the final whistle. The base row for
+        // Spain U17 v Argentina U17 read live 120' with 2-2 and no shootout while the tick already had FT, phase pens, 2-2
+        // and a 4-3 shootout: skipping final ticks left a finished match reading as live and hid the shootout. Only pens
+        // rows take this path, so an ordinary finished row keeps the published base untouched.
+        if(t&&t.phase==='pens'){
+          const at=new Date(now).toISOString(); const __pu2=(t.score_state==='penalties_unknown');
+          const h2=(__pu2?null:(t.home_goals==null?r.score_home:t.home_goals)), a2=(__pu2?null:(t.away_goals==null?r.score_away:t.away_goals));
+          rows.push(Object.assign({},r,{status:(String(t.status||'').toUpperCase()==='FT'?'finished':r.status),
+            minute:(t.minute_frozen?null:(t.minute_text||t.minute||null)),score_home:h2,score_away:a2,
+            read_at_utc:at,score_as_of_utc:at,score_is_current:(t.score_is_current!==false),overlay_source:'worker-ticks',
+            ticks_status:t.status||null,ticks_status_text:t.status_text||null,
+            ticks_phase:t.phase||null,ticks_phase_since_utc:t.phase_since_utc||null,
+            ticks_shootout:t.shootout||null,ticks_shootout_source:t.shootout_source||null,
+            score_source:t.score_source||null,score_state:(t.score_state||null),
+            score:(__pu2?null:Object.assign({},(r.score||{}),{home:h2,away:a2,as_of:at}))}));
+          touched++; if(sample.length<40) sample.push(r.match_key); continue;
+        }
+        const __fin=mlFillFinal(r,t,new Date(now).toISOString());
+        if(__fin){ rows.push(__fin); touched++; if(sample.length<40) sample.push(r.match_key); }
+        else rows.push(r);
+        continue; }
+      if(mlDelayedTick(t)){
+        const atD=new Date(now).toISOString();
+        rows.push(Object.assign({},r,{status:'scheduled',status_note:'delayed',minute:null,
+          score_home:null,score_away:null,score:null,score_as_of_utc:null,score_is_current:false,
+          overlay_source:'worker-ticks',ticks_status:t.status||null,ticks_status_text:t.status_text||null,
+          minutes_past_kickoff:(t.minutes_past_kickoff==null?null:t.minutes_past_kickoff)}));
+        touched++; if(sample.length<40) sample.push(r.match_key);
+        continue;
+      }
+      // a null tick score is not a missing number to be filled from the base: in a shootout the base row carries the folded
+      // figure this change exists to stop publishing, so penalties_unknown stays null all the way to the response.
+      const __pu=(t.score_state==='penalties_unknown');
+      const h=(__pu?null:(t.home_goals==null?r.score_home:t.home_goals)), a=(__pu?null:(t.away_goals==null?r.score_away:t.away_goals));
+      const at=new Date(now).toISOString();
+      rows.push(Object.assign({},r,{status:'live',minute:(t.minute_frozen?null:(t.minute_text||t.minute||r.minute||null)),score_home:h,score_away:a,
+        read_at_utc:at,score_as_of_utc:at,score_is_current:(t.score_is_current!==false),overlay_source:'worker-ticks',
+        ticks_status:t.status||null,ticks_status_text:t.status_text||null,
+        ticks_phase:t.phase||null,ticks_phase_since_utc:t.phase_since_utc||null,
+        ticks_shootout:t.shootout||null,ticks_shootout_source:t.shootout_source||null,
+        score_source:t.score_source||null,score_state:(t.score_state||null),
+        score:(__pu?null:Object.assign({},(r.score||{}),{home:h,away:a,as_of:at}))}));
+      touched++; if(sample.length<40) sample.push(r.match_key);
+    }
+    const ch=await mlChannels(now);
+    if(ch&&Array.isArray(ch.rows)){
+      const have=new Set(rows.map(r=>r&&r.match_key));
+      for(const c of ch.rows){
+        if(!c||!c.match_key||have.has(c.match_key)) continue;
+        const k=String(c.match_key); if(!/^\d{4}-\d\d-\d\d\|/.test(k)) continue;
+        const nm=c.home_name_ar||c.home, aw=c.away_name_ar||c.away, ko=c.kickoff_utc;
+        if(!nm||!aw||!ko) continue;
+        const t=ticks[k]; if(!t) continue;
+        // 2026-12-07 (parent 17:12Z): never drop a row because of a status word this code has no mapping for.
+        // Italy v Brazil was in play, its tick said "delayed", and the old line skipped it - so a match in play
+        // vanished from match_live.json and read as a match that does not exist. Every tick now derives a row, and
+        // the source's own word rides along in status_source_word / ticks_status / ticks_status_text.
+        // 2026-12-07 (parent 17:20Z): the status comes from the data, not from a word dictionary. A tick that
+        // carries a minute and a scoreline is a match in play whatever word came with it; "delayed" is kept for the
+        // case where the clock has passed kickoff and there is no minute and no score. The source's own word is
+        // preserved in status_source_word either way.
+        const stw=String(t.status||'').toUpperCase();
+        const hasData=(t.minute!=null||t.minute_text!=null)&&t.home_goals!=null&&t.away_goals!=null;
+        const dly=mlDelayedTick(t)&&!hasData;
+        const fin=ML_FINAL.has(stw)&&t.home_goals!=null&&t.away_goals!=null&&!hasData;
+        const live=hasData||(!dly&&mlLiveTick(t));
+        const at=new Date(now).toISOString();
+        rows.push({match_key:k,ys_match_id:null,date:k.slice(0,10),kickoff_utc:ko,home_ar:nm,away_ar:aw,
+          competition_ar:c.competition||c.competition_ar||null,status:live?'live':(fin?'finished':'scheduled'),
+          status_note:dly?'delayed':((live||fin)?null:('source status: '+(t.status||'unknown'))),
+          status_source_word:(t.status==null?null:String(t.status)),
+          ticks_status:t.status||null,ticks_status_text:t.status_text||null,
+          minute:live?(t.minute_text||t.minute||null):null,
+          ticks_phase:t.phase||null,ticks_phase_since_utc:t.phase_since_utc||null,ticks_shootout:t.shootout||null,ticks_shootout_source:t.shootout_source||null,
+          score_home:(live||fin)?t.home_goals:null,score_away:(live||fin)?t.away_goals:null,
+          stadium_ar:null,referee_ar:null,channel_ar:null,commentator_ar:null,channel_disputed:null,
+          state:'worker_derived',source_url:null,read_at_utc:at,opponent_conflict:null,
+          note:'added by the worker overlay: this match had no row in the published base',
+          ys_home_team_id:null,ys_away_team_id:null,score_as_of_utc:at,score_is_current:((live||fin)&&t.score_is_current!==false),score_source:t.score_source||null,score_state:(t.score_state||null),overlay_source:'worker-ticks'});
+        added++;
+      }
+    }
+    const lastOk=Math.max(0,...Object.values(this.st.ok||{}).map(x=>(x&&x.at)||0));
+    // the same rule as live_ticks: this file's content is these rows, so its age is the age of their reads
+    const lastRowRead=Math.max(0,...rows.map(r=>{
+      if(!r||typeof r!=='object') return 0;
+      const a=(r.lastSeenAt||0);
+      const b=r.minute_at?Date.parse(r.minute_at):0;
+      const c=r.read_at_utc?Date.parse(r.read_at_utc):0;
+      return Math.max(a,b||0,c||0);}));
+    const stale_ms=lastRowRead?now-lastRowRead:null;
+    const stale_from='row reads: the newest minute_at or read_at_utc across the published rows';
+    const ys_urls_n=__ysApply(rows,this.st.ysu,now);
+    const baseAge=src.updated_at?Math.max(0,now-Date.parse(src.updated_at)):null;
+    const doc=Object.assign({},src,{updated_at:(src.updated_at||new Date(now).toISOString()),served_utc:new Date(now).toISOString(),derived_at:new Date(now).toISOString(),rows,derive_ms:-1,
+      status_enum:['not_started','live','finished','scheduled','postponed'],
+      note:((src.note||'')+' Status also takes "scheduled" and "postponed" - the values the base publishes; status_enum lists the full set.'),
+      derived:'worker-request-time',base_updated_at:src.updated_at||null,
+      base_age_s:baseAge==null?null:Math.round(baseAge/1000),
+      // 2026-12-06 (parent 05:56Z): "stale" was computed from the response age, so it read false while the
+      // content was 2 h 57 m old - false reassurance, worse than a wrong number. Content staleness now comes
+      // from base_age_s and says so in its own name; response_age_s is the lane age and nothing more.
+      stale_ms,stale_from,content_stale:(baseAge==null?true:baseAge>3600e3),content_stale_after_s:3600,
+      // response_age_s is the lane's own age and was derived from stale_ms; the two answer different questions, so
+      // each is now computed from its own source instead of one being read off the other.
+      response_age_s:(lastOk?Math.round((now-lastOk)/1000):null),
+      overlay:{rows_touched:touched,rows_added:added,ticks_n:Object.keys(ticks).length,touched_sample:sample,ys_urls_verified:ys_urls_n,ys_urls_cached:(this.st.ysuOk||0),
+        base_rows:(src.rows||[]).length,base_fetched_at:base.fetched_at||null,base_err:MLBErr||null,ch_err:CHBErr||null,base_ms}});
+    let body=JSON.stringify(doc);
+    // performance.now() so the number is real sub-millisecond work, not Date.now() rounding to zero
+    const total=Math.round(((typeof performance!=='undefined'?performance.now():Date.now())-t0)*10)/10;
+    body=body.replace('"derive_ms":-1','"derive_ms":'+total);
+    return new Response(body,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*','x-derived':'worker-request-time','x-derive-ms':String(total),'x-overlay-touched':String(touched),'x-overlay-added':String(added)}});
+  }
+  newsOut(){ const st=this.st, WANT=60, MAXAGE=12*3600e3, now=Date.now(); const pool=(st.news||[]).filter(x=>{ const t=Date.parse(x.post_time_utc||''); return isFinite(t)&&now-t<=MAXAGE; }).sort((a,b)=>(Date.parse(b.post_time_utc||0)||0)-(Date.parse(a.post_time_utc||0)||0)); const out=[], cnt={}, ids=new Set(); const fill=(cap)=>{ for(const it of pool){ if(out.length>=WANT) break; if(ids.has(it.id)) continue; const c=it.channel||''; if((cnt[c]||0)>=cap) continue; cnt[c]=(cnt[c]||0)+1; ids.add(it.id); out.push(it); } }; fill(5); if(out.length<30) fill(8); if(out.length<20) fill(1e9); let ba=st.newsAt||0; if(!ba){ for(const x of (st.news||[])){ const t=Date.parse(x.first_seen_utc||''); if(isFinite(t)&&t>ba) ba=t; } } const built=ba?new Date(ba).toISOString():null; return {schema:1,generated_utc:built||new Date().toISOString(),built_at:built,read_at:new Date().toISOString(),items:out}; }
+  applyDyn(){ const st=this.st; if(st.dyn&&!this.dynApplied){ Object.assign(MAP365,Object.fromEntries(Object.entries(st.dyn).map(([k,id])=>[id,k]))); REV=null; this.dynApplied=true; } }
+  // 2026-12-07 (parent 17:14Z): pin a fixture to a 365 game from the feed itself, instead of waiting for the
+  // 30-minute name matcher. A fixture with no mapping used to fall to the delayed fallback even while 365 had it
+  // live, which is a wrong row rather than a missing one. Rule: kickoff within 20 minutes, and exactly one
+  // candidate once the age-group qualifier is stripped from both sides. Writes st.dyn, which applyDyn folds into
+  // MAP365, and only ever writes when the candidate is unique.
+  park365(now,code){ const st=this.st; const p=st.park365||{n:0}; p.n=(p.n||0)+1; p.last=code; p.at=new Date(now).toISOString();
+    const step=[60e3,300e3,900e3][Math.min(p.n-1,2)]; p.until=now+step; st.park365=p;
+    this.deg('365scores',false,'http '+code+' parked '+Math.round(step/1000)+'s');
+    st.err.push({t:now,ch:'365scores',e:'http '+code+' park '+Math.round(step/1000)+'s (#'+p.n+')'}); }
+  async tickPins(now){ return this.pinTick(now); }
+  async pinTick(now){
+    const st=this.st; if(now-(st.pinAt||0)<300e3) return; st.pinAt=now;
+    try{
+      const r=await fetch('https://webws.365scores.com/web/games/current/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1',{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)});
+      if(r.status!==200) return;
+      const j=await r.json(); const games=j.games||[];
+      const idsFor=new Map(); for(const [id,k] of Object.entries(MAP365)){ if(!idsFor.has(k)) idsFor.set(k,[]); idsFor.get(k).push(+id); }
+      const liveIds=new Set((games||[]).filter(g=>g.statusGroup===3).map(g=>g.id));
+      const need=(st.fx||[]).filter(f=>{
+        if(!(f.ko>now-4*3600e3&&f.ko<now+6*3600e3)) return false;
+        const ids=idsFor.get(f.key);
+        if(!ids||!ids.length) return true;
+        return !ids.some(id=>liveIds.has(id));
+      });
+      st.pinDbg=(st.fx||[]).filter(f=>f.ko>now-4*3600e3&&f.ko<now+6*3600e3).slice(0,40).map(f=>({k:f.key,ids:(idsFor.get(f.key)||[]),live:(idsFor.get(f.key)||[]).some(id=>liveIds.has(id))}));
+      if(!need.length){ st.pinLog={t:new Date(now).toISOString(),need:0,games:0,pinned:0}; return; }
+      // A pin needs a clear winner: the best pair at least PIN_MIN, and at least PIN_MARGIN clear of the runner-up
+      // at the same kickoff. A near miss stays unpinned and is logged as rejected, so a missing score can be read
+      // off pinLog instead of guessed at.
+      let pinned=0; const ev=[];
+      for(const f of need){
+        const c=[];
+        for(const g of games){ if(MAP365[g.id]) continue; const ko=Date.parse(g.startTime||''); if(!isFinite(ko)) continue;
+          if(!(g.statusGroup===3||ko>now-10*60e3)) continue; if(Math.abs(f.ko-ko)>20*60e3) continue;
+          const h=arNameSim(f.har,g.homeCompetitor&&g.homeCompetitor.name), a=arNameSim(f.aar,g.awayCompetitor&&g.awayCompetitor.name);
+          const sum=h+a; if(sum>0) c.push({id:g.id,sum,h,a,g}); }
+        c.sort((p,q)=>q.sum-p.sum); if(!c.length) continue;
+        const best=c[0], second=c[1]?c[1].sum:0;
+        if(best.sum<PIN_NAME_MIN||best.sum-second<PIN_NAME_MARGIN){ if(ev.length<20) ev.push({key:f.key,rejected:best.id,sum:Math.round(best.sum*100)/100,second:Math.round(second*100)/100}); continue; }
+        const k0=f.key, g=best.g;
+        for(const [id,kk] of Object.entries(MAP365)){ if(kk===k0&&+id!==g.id){ delete MAP365[id]; if(st.dyn) delete st.dyn[k0]; } }
+        st.dyn=st.dyn||{}; st.dyn[k0]=g.id; MAP365[g.id]=k0; REV=null; pinned++;
+        if(st.mapLog) st.mapLog.pin=(st.mapLog.pin||0)+1;
+        if(ev.length<20) ev.push({key:k0,game:g.id,sum:Math.round(best.sum*100)/100,second:Math.round(second*100)/100,
+          home:[f.har,(g.homeCompetitor||{}).name,Math.round(best.h*100)/100],away:[f.aar,(g.awayCompetitor||{}).name,Math.round(best.a*100)/100]});
+      }
+      st.pinLog={t:new Date(now).toISOString(),need:need.length,games:games.length,pinned,min:PIN_NAME_MIN,margin:PIN_NAME_MARGIN,ev};
+      if(pinned) st.ver++;
+    }catch(e){ st.err.push({t:now,ch:'pin',e:String(e).slice(0,60)}); }
+  }
+  async refreshMap(now){
+    const st=this.st; if(now-(st.mapAt||0)<1800e3||this.mapBusy) return; this.mapBusy=true; st.mapAt=now;
+    try{
+      // v8.33 (parent 08:03Z): a static MAP365 entry can point at a key that no longer exists - the channels
+      // merge removed 2026-12-05|15:00|ys:10260|ys:8669. The mapper skips an id whose key it already knows, so a
+      // stale key would silently drop that match's live score. Any entry whose key is not a current fixture is
+      // rewritten to the fixture that claims it as a legacy key; an entry nothing claims is left alone.
+      st.dyn=st.dyn||{};
+      const fxKeys=new Set((st.fx||[]).map(f=>f.key));
+      const lkOwner={}; for(const f of (st.fx||[])) for(const l of (f.lk||[])) lkOwner[l]=f.key;
+      let fixed=0;
+      for(const id of Object.keys(MAP365)){ const k=MAP365[id]; if(!k||fxKeys.has(k)) continue; const own=lkOwner[k]; if(!own) continue; delete st.dyn[k]; MAP365[id]=own; st.dyn[own]=+id; fixed++; }
+      REV=null;
+      const have=new Set(Object.values(MAP365));
+      const need=(st.fx||[]).filter(f=>!have.has(f.key)&&f.ko>now-4*3600e3&&f.ko<now+40*3600e3).map(f=>f.key);
+      st.mapLog={t:new Date(now).toISOString(),need:need.length,mapped:0,map_fixed:fixed};
+      if(!need.length) return;
+      const dates=new Set(); for(const k of need){ const d=k.slice(0,10); dates.add(d); dates.add(new Date(Date.parse(d+'T00:00:00Z')+86400e3).toISOString().slice(0,10)); }
+      const games=[];
+      for(const d of dates){ const [y,m,dd]=d.split('-'); const ds=dd+'/'+m+'/'+y;
+        try{ const r=await fetch('https://webws.365scores.com/web/games/allscores/?appTypeId=5&langId=1&timezoneName=Africa/Cairo&userCountryId=21&sports=1&startDate='+ds+'&endDate='+ds,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(8000)});
+          if(r.status===200){ const j=await r.json(); for(const g of j.games||[]) games.push(g); } else st.err.push({t:now,ch:'map365',e:'http '+r.status}); }
+        catch(e){ st.err.push({t:now,ch:'map365',e:String(e).slice(0,60)}); } }
+      const xw=await xwalk(now); st.mapLog.xw=xw?Object.keys(xw).length:0; st.mapLog.xw_err=XWErr||null;
+      const lk={}; for(const f of (st.fx||[])) if(f&&f.lk&&f.lk.length) lk[f.key]=f.lk[f.lk.length-1];
+      const res=mapFixtures(need,games,xw,lk); st.dyn=st.dyn||{}; let n=0;
+      // v8.31 (parent 07:25Z): Arabic fallback, only for what the id and English paths both missed.
+      // 2026-12-07 (Main 21:30Z, after v112 broke the cycle): g27 is hoisted to this scope. It was declared inside
+      // the exact-name block below, so the folded-skeleton pass in the next block referenced an out-of-scope name,
+      // threw ReferenceError, and the outer catch swallowed it - the mapping cycle died and nothing said so.
+      const missing=need.filter(k=>!res[k]); const arKeys=new Set(), fzKeys=new Set(); const g27=[];
+      st.mapLog.ar=0; st.mapLog.ar_log=[]; st.mapLog.ar_amb=0;
+      if(missing.length){
+        const ad=new Set();
+        for(const k of missing){ const dd=k.slice(0,10); ad.add(dd); ad.add(new Date(Date.parse(dd+'T00:00:00Z')+86400e3).toISOString().slice(0,10)); }
+        for(const d of ad){ const [y,m,dd]=d.split('-'); const ds=dd+'/'+m+'/'+y;
+          try{ const r=await fetch('https://webws.365scores.com/web/games/allscores/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1&startDate='+ds+'&endDate='+ds,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(8000)});
+            if(r.status===200){ const j=await r.json(); for(const g of j.games||[]) g27.push(g); } else st.err.push({t:now,ch:'map365ar',e:'http '+r.status}); }
+          catch(e){ st.err.push({t:now,ch:'map365ar',e:String(e).slice(0,60)}); } }
+        const names={}; for(const f of (st.fx||[])) if(f&&f.har&&f.aar) names[f.key]={h:f.har,a:f.aar};
+        const ar=mapFixturesAr(missing,g27,names);
+        for(const [k,id] of Object.entries(ar.hits)){ res[k]=id; arKeys.add(k);
+          if(st.mapLog.ar_log.length<25) st.mapLog.ar_log.push({key:k,game:id,matched:[ar.ev[k].h,ar.ev[k].a],ours:[names[k].h,names[k].a]}); }
+        st.mapLog.ar_amb=ar.ambiguous.length; st.mapLog.ar_amb_sample=ar.ambiguous.slice(0,10); st.mapLog.ar_games=g27.length;
+      }
+      // 2026-12-07 (parent 18:55Z): a third pass, same guard as pinTick. The exact Arabic comparison above fires only
+      // when the two lanes spell a club identically, and the id path only when the ys team id is in the crosswalk, so
+      // a club written with one different letter (فيبورج/فيبورغ) or carrying a qualifier the feed drops
+      // (استقلال طهران/استقلال) fell through both. Names are scored on the folded skeleton here, and a key is mapped
+      // only on a clear winner at the same kickoff. Every hit and every refusal is logged with both names and both
+      // side scores, so a wrong mapping can be traced to the pair that made it.
+      if(missing.length){
+        const pool=[...g27,...games]; st.mapLog.fz=0; st.mapLog.fz_ev=[]; st.mapLog.fz_games=pool.length;
+        for(const k of missing){ if(res[k]) continue;
+          const f=(st.fx||[]).find(x=>x.key===k); if(!f||!f.har||!f.aar) continue;
+          const d=k.slice(0,10), t=k.slice(11,16); const c=[];
+          for(const g of pool){ const u=new Date(g.startTime); if(isNaN(u)) continue; const iso=u.toISOString();
+            if(iso.slice(0,10)!==d||iso.slice(11,16)!==t) continue;
+            const h=arNameSim(f.har,(g.homeCompetitor||{}).name), a=arNameSim(f.aar,(g.awayCompetitor||{}).name);
+            const sum=h+a; if(sum>0) c.push({id:String(g.id),sum,h,a,g}); }
+          c.sort((p,q)=>q.sum-p.sum);
+          if(!c.length){ if(st.mapLog.fz_ev.length<25) st.mapLog.fz_ev.push({key:k,none:true}); continue; }
+          const best=c[0], second=c[1]?c[1].sum:0;
+          if(best.sum<MAP_NAME_MIN||best.sum-second<MAP_NAME_MARGIN){ if(st.mapLog.fz_ev.length<25) st.mapLog.fz_ev.push({key:k,rejected:best.id,sum:Math.round(best.sum*100)/100,second:Math.round(second*100)/100}); continue; }
+          res[k]=best.id; fzKeys.add(k);
+          if(st.mapLog.fz_ev.length<25) st.mapLog.fz_ev.push({key:k,game:best.id,sum:Math.round(best.sum*100)/100,second:Math.round(second*100)/100,
+            home:[f.har,(best.g.homeCompetitor||{}).name,Math.round(best.h*100)/100],away:[f.aar,(best.g.awayCompetitor||{}).name,Math.round(best.a*100)/100]});
+        }
+      }
+      { const cnt={}; for(const id of Object.values(res)) cnt[id]=(cnt[id]||0)+1; for(const k of Object.keys(res)) if(cnt[res[k]]>1){ delete res[k]; arKeys.delete(k); fzKeys.delete(k); } }
+      st.mapLog.ar=arKeys.size; st.mapLog.fz=fzKeys.size;
+      for(const [k,id] of Object.entries(res)){ if(MAP365[id]) continue; st.dyn[k]=id; MAP365[id]=k; n++; }
+      for(const k of Object.keys(st.dyn)) if(Date.parse(k.slice(0,10)+'T00:00:00Z')<now-3*86400e3){ delete MAP365[st.dyn[k]]; delete st.dyn[k]; }
+      REV=null; st.mapLog.mapped=n; st.mapLog.mapped_total=Object.keys(st.dyn||{}).length; st.mapLog.games=games.length; if(n) st.ver++;
+    }catch(e){ st.err.push({t:now,ch:'map365',e:'x '+String(e).slice(0,60)}); }
+    finally{ this.mapBusy=false; }
+  }
+  async refreshFx(now){
+    if(now-this.st.fxAt<300e3) return; this.st.fxAt=now; this.bump('fx');
+    try{ const r=await fetch(MC+'?t='+now,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)}); const d=await r.json();
+      // Tolerant by design: a missing field must never throw and must never cost a whole cycle.
+      // A row with no match_key is unusable and is skipped; any other missing field becomes empty.
+      const rows=(d&&d.matches)||[]; const out=[]; let bad=0; const dropped=[];
+      for(const m of rows){ if(!m||!m.match_key){ bad++; if(dropped.length<3) dropped.push([m&&m.home_ar,m&&m.away_ar,m&&m.kickoff_utc].map(x=>x==null?'?':String(x)).join(' | ')); continue; }
+        if(m.home_ar==null||m.away_ar==null||!isFinite(Date.parse(m.kickoff_utc))) bad++;
+        out.push({key:m.match_key,ko:Date.parse(m.kickoff_utc),home:key(m.home_ar||''),away:key(m.away_ar||''),h0:m.score_home,a0:m.score_away,st0:m.status,dl:(m.status==='delayed'||m.delayed===true)?1:0,har:m.home_ar||null,aar:m.away_ar||null,comp:m.competition_ar||null,lk:(Array.isArray(m.legacy_keys)?m.legacy_keys:[]).filter(x=>typeof x==='string'&&/\|ys:\d+\|ys:\d+$/.test(x)),ysid:(()=>{try{const u=(m.score&&m.score.verified_url)||'';const x=/match\/(\d+)/.exec(u);return x?x[1]:null;}catch(_){return null;}})()}); }
+      this.st.fx=out;
+      if(bad) this.st.err.push({t:now,ch:'fx',e:'tolerant: '+bad+' of '+rows.length+' row(s) missing a field'+(dropped.length?' ['+dropped.join(' ; ')+']':'')}); }
+    catch(e){ this.st.err.push({t:now,e:'fx '+String(e).slice(0,60)}); }
+  }
+  async alarm(){
+    await this.load(); await this.loadDet(); const st=this.st; if(!st.running) return; const now=Date.now(); this.bump('alarms'); st.lastTickAt=now;
+    if(!(st.fx&&st.fx.length)) await this.refreshFx(now);
+    for(const k of Object.keys(st.m)) if(st.m[k].off&&now-(st.m[k].firstT||now)>3*3600e3){ delete st.m[k]; if(st.off) delete st.off[k]; st.ver++; }
+    const act=st.fx.filter(f=>now>=f.ko-PRE&&now<=f.ko+POST); const wasActive=!!st.active; st.active=act.length>0; if(st.active&&!wasActive){ st.pg=[]; st.lateStreak=0; st.prevGap=0; }
+    this.applyDyn();
+    if(now-(st.saAt||0)>600000){ st.saAt=now; const sa=await __statsAge(); if(sa&&sa.stats_age_s!=null&&sa.stats_age_s>5400){ const last=st.saLogAt||0; if(now-last>1800000){ st.glog=st.glog||[]; st.glog.push({t:now,ch:'stats',e:'match_stats published '+Math.round(sa.stats_age_s/60)+' min ago - the refresh-stats lane is not landing'}); st.saLogAt=now; st.ver++; } } }
+    try{ await this.refreshLS(now); }catch(e){ this.st.err.push({t:now,ch:'livescore',e:'wrap '+String(e).slice(0,40)}); }
+    try{ await this.ysVerify(now); }catch(e){ this.st.err.push({t:now,ch:'ys_url',e:'wrap '+String(e).slice(0,40)}); }
+    await this.poll365(now);
+    await this.pinTick(now);
+    this.refreshMap(Date.now()).catch(()=>{});
+    await this.refreshFx(Date.now());
+    await this.detailTick(now);
+    // 2026-12-06 (parent 04:01Z): scorersTick lived at the end of detailTick, behind `if(!c) return` when no
+    // fixture is a detail candidate - so scorers_at froze at 22:49Z and looked like a dead lane. It is its
+    // own lane: call it from the alarm, where it runs whether or not a match is being detailed.
+    await this.scorersTick(now);
+    const due=CFG.channels.filter(c=>{ const role=c.role; const isGoal=role==='goals'; const rp=st.ramp&&st.ramp.on&&RAMP.includes(c.handle); const cad=(isGoal&&!st.active)?null:(rp?3000:c.cadence_s*1000); if(cad===null) return false; return now-(st.lp[c.handle]||0)>=cad-300; });
+    for(const c of due) st.lp[c.handle]=now;
+    this.bump('polls',due.length);
+    const res=await Promise.allSettled(due.map(async c=>{ const t0=Date.now(); st.att=st.att||{}; st.att[c.handle]=t0; const r=await fetch('https://t.me/s/'+c.handle,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)}); if(r.status!==200) throw new Error('http '+r.status); const html=await r.text(); return {c,t0,t1:Date.now(),ps:posts(html)}; }));
+    for(let i=0;i<res.length;i++){
+      const c=due[i], r=res[i];
+      if(r.status==='rejected'){ const em=String(r.reason).slice(0,60); this.deg(c.handle,false,em); st.err.push({t:now,ch:c.handle,e:em}); const rp=st.ramp; if(rp&&rp.on&&RAMP.includes(c.handle)){ if(/429/.test(em)){rp.n429++;} else if(/Timeout|aborted/i.test(em)){rp.tmo++;} if(rp.n429>=1||rp.tmo>=4){ rp.on=false; rp.rolledBack={t:new Date(now).toISOString(),why:rp.n429?'429':'timeouts>=4',ch:c.handle}; } } continue; }
+      if(st.ramp&&st.ramp.on&&RAMP.includes(c.handle)) st.ramp.polls++;
+      const {t1,ps}=r.value; st.ok[c.handle]={at:t1,ms:t1-r.value.t0}; this.deg(c.handle,true);
+      const first=st.last[c.handle]===undefined; let mx=st.last[c.handle]||0;
+      for(const p of ps){ if(p.n>mx) mx=p.n; if(!first&&p.n<=(st.last[c.handle]||0)) continue; if(t1-p.t>MAXAGE) continue; try{ this.process(c,p,t1,act); }catch(e){ st.err.push({t:now,ch:c.handle,e:'proc '+String(e).slice(0,80)}); } }
+      st.last[c.handle]=mx;
+    }
+    // RSS news ingest (added 2026-12-05): same store, same 12h-at-insert rule, same per-channel cap.
+    if(now-(st.rssAt||0)>=120000){
+      st.rssAt=now;
+      (async()=>{ try{
+        const ri=await rssIngest(now);
+        for(const it of ri){
+          const k=key(it.text).slice(0,70); if(k.length<12) continue;
+          if(st.news.find(x=>x.k===k)) continue;
+          const pt=Date.parse(it.post_time_utc); if(!isFinite(pt)||now-pt>12*3600e3) continue;
+          st.news.push({k,id:it.id,channel:it.channel,channel_title:it.channel_title,post_time_utc:new Date(pt).toISOString(),first_seen_utc:new Date(now).toISOString(),text:it.text,kind:classifyNews(it.text),teams:[],link:it.link,corroborated_by:[],status:'single'});
+          st.newsAt=now; st.ver++;
+        }
+      }catch(e){ st.err.push({t:now,ch:'rss',e:'rss '+String(e).slice(0,80)}); } })();
+    }
+    this.trackLone(now);
+    await this.photoTick();
+    await this.publishDerived(now);
+    st.err=st.err.slice(-40); st.parked=st.parked.slice(-60); st.news=st.news.slice(-200);
+    await this.save();
+    await this.s.storage.setAlarm(st.active?Math.max(Date.now()+150,Math.min(now+TICK,(st.l365||0)+(st.gap||10000))):Date.now()+600000);
+  }
+
+  // ---- v6: derived files the app already parses (ys_lineups.json, match_alerts.json) ----
+  // Built from state the Hub holds and written into the LIVE KV namespace in the same record shape
+  // /v1/publish uses, so /v1/file/<name> serves them with no publish key and no new route.
+  // The publish route, PUBLISH_KEY, Telegram sources and state.json are untouched.
+  async repoYl(now){
+    const C=this.ylCache; if(C&&now-C.at<900e3) return C.rows;
+    try{
+      const r=await fetch('https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/ys_lineups.json?cb='+now,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(5000)});
+      if(r.status!==200) throw new Error('http '+r.status);
+      const j=await r.json(); const rows=(Array.isArray(j&&j.rows)?j.rows:[]).filter(x=>x&&x.kickoff_utc&&isFinite(Date.parse(x.kickoff_utc)));
+      this.ylCache={at:now,rows}; return rows;
+    }catch(e){ this.st.err.push({t:now,ch:'yslineups',e:String(e&&e.message||e).slice(0,60)});
+      const prev=this.ylCache?this.ylCache.rows:[]; this.ylCache={at:now-750e3,rows:prev}; return prev; }
+  }
+  ysLineupRows(now){
+    const st=this.st, dt=this.dt||{det:{}}, fx={}; for(const f of st.fx) fx[f.key]=f;
+    const from=now-12*3600e3, to=now+30*3600e3; const rows=[];
+    for(const k of Object.keys((dt.det)||{})){ const f=fx[k]; if(!f||f.ko<from||f.ko>to) continue; const d=dt.det[k]; if(!d||!d.lineup) continue;
+      const L={}; for(const sd of ['home','away']){ const x=d.lineup[sd]; if(!x) continue;
+        L[sd]={formation:x.formation||null,is_probable:!!x.is_probable,status:x.status||null,
+          starters:(x.starters||[]).map(p=>this.pp(p,dt)),bench:(x.bench||[]).map(p=>this.pp(p,dt))}; }
+      if(!L.home&&!L.away) continue;
+      const probable=(L.home&&L.home.is_probable)||(L.away&&L.away.is_probable);
+      rows.push({id:f.ysid||('365:'+revMap()[k]),match_key:k,ys_match_id:f.ysid||null,game_365_id:revMap()[k]||null,
+        lineup_status:probable?'probable':'confirmed',lineup_status_ar:probable?'تشكيل متوقع':'التشكيل مؤكد',
+        source:'365scores',kickoff_utc:new Date(f.ko).toISOString(),
+        home_name:f.har||f.home||null,away_name:f.aar||f.away||null,
+        competition_ar:f.comp||null,lineup_type:probable?'probable':'confirmed',fotmob_lineup_type:null,
+        fetched_at:new Date(now).toISOString(),updated_utc:new Date(d.at||now).toISOString(),home:L.home||null,away:L.away||null}); }
+    return rows;
+  }
+  async ysLineupsOut(now){
+    const from=now-12*3600e3, to=now+30*3600e3;
+    const mine=this.ysLineupRows(now);
+    const repo=(await this.repoYl(now)).filter(x=>{const t=Date.parse(x.kickoff_utc);return t>=from&&t<=to;});
+    const kk=x=>String(x.kickoff_utc)+'|'+String(x.home_name||'');
+    const have=new Set(repo.map(kk)); const rows=repo.slice();
+    for(const r of mine) if(!have.has(kk(r))) rows.push(r);
+    rows.sort((a,b)=>(a.kickoff_utc<b.kickoff_utc?-1:1));
+    return {schema:1,generated_utc:new Date(now).toISOString(),source:'365scores+YSscores+FotMob',
+      window_from_utc:new Date(from).toISOString(),window_to_utc:new Date(to).toISOString(),
+      count:rows.length,from_365:mine.length,from_repo:repo.length,
+      note:'rows[] in the shape the app already parses. 365 rows carry match_key and 11 starters + bench per side; lineup_status is confirmed unless the source marks it probable. id is the YSscores match id when known, else "365:<game id>" - join on match_key.',
+      rows};
+  }
+  alertsOut(ms,now){
+    const st=this.st; const fx={}; for(const f of st.fx) fx[f.key]=f;
+    const A=(st.alerts=st.alerts||{}); const seen=(A.seen=A.seen||{}); A.seq=A.seq||0; const seqOf=(A.seqOf=A.seqOf||{});
+    const W=24*3600e3, from=now-W; const list=[];
+    const add=(id,kind,k,ts,extra)=>{ const f=fx[k]; if(!f) return; if(!(ts>=from)) return;
+      if(seen[id]==null) seen[id]=now;
+      // v8.14 (parent 01:19Z): seq is a stable monotonic counter per alert, and created_utc is when the event
+      // happened (kickoff + minute), not when this file was built. first_seen_utc stays for the push path.
+      const __tsIso=new Date(Math.min(ts,now)).toISOString();
+      list.push(Object.assign({id,kind,match_key:k,created_utc:__tsIso,ts_utc:__tsIso,
+        first_seen_utc:new Date(seen[id]).toISOString(),kickoff_utc:new Date(f.ko).toISOString(),
+        competition_ar:f.comp||null,home_name_ar:f.har||null,away_name_ar:f.aar||null,
+        home_slug:f.home||null,away_slug:f.away||null,minute:null,team:null,player:null,source:'365scores'},extra||{})); };
+    for(const f of st.fx){
+      const k=f.key; if(f.ko<from||f.ko>now+2*3600e3) continue;
+      const row=ms.matches[k]; const d=((this.dt||{}).det||{})[k];
+      if(d&&d.lineup){ const L={}; for(const sd of ['home','away']) if(d.lineup[sd]) L[sd]=d.lineup[sd].formation||null;
+        add(k+'|lineup','lineup',k,d.at||now,{formation:L}); }
+      if(f.ko-15*60e3<=now) add(k+'|pre15','pre_15',k,f.ko-15*60e3);
+      if(!row) continue;
+      const started=row.status==='LIVE'||row.status==='HT'||row.status==='FT'||(row.minute!=null&&row.minute>=1);
+      if(!started) continue;
+      add(k+'|kickoff','kickoff',k,f.ko);
+      const gs=(row.events||[]).filter(e=>e.type==='goal'&&e.state!=='cancelled').slice().sort((a,b)=>(a.seq||0)-(b.seq||0));
+      let h=0,a=0;
+      for(const e of gs){ if(e.team==='home') h++; else if(e.team==='away') a++;
+        add(k+'|goal|'+e.seq,'goal',k,f.ko+((e.minute||0)+(e.added||0))*60e3,{minute:e.minute??null,added:e.added||null,team:e.team||null,player:e.player_name||null,assist:e.assist_name||null,state:e.state||null,score:{home:h,away:a}}); }
+      for(const c of (row.cards||[])) add(k+'|card|'+c.seq+'|'+c.type,(c.type==='red'?'red_card':'yellow_card'),k,f.ko+((c.minute||0)+(c.added||0))*60e3,{minute:c.minute??null,team:c.team||null,player:c.player_name||null});
+      for(const s of (row.subs||[])) add(k+'|sub|'+s.seq,'substitution',k,f.ko+((s.minute||0)+(s.added||0))*60e3,{minute:s.minute??null,team:s.team||null,player:(s.in&&s.in.name)||null,player_out:(s.out&&s.out.name)||null});
+      if(row.status==='HT'||row.minute>=46||row.status==='FT') add(k+'|ht','half_time',k,f.ko+45*60e3);
+      if(row.minute>=46||row.status==='FT') add(k+'|2h','second_half',k,f.ko+46*60e3);
+      if(row.status==='FT') add(k+'|ft','full_time',k,f.ko+Math.min(120,(row.minute||95))*60e3,{score:{home:row.home_goals,away:row.away_goals}});
+    }
+    for(const id of Object.keys(seen)) if(seen[id]<now-26*3600e3) delete seen[id];
+    for(const id of Object.keys(seqOf)) if(seen[id]==null) delete seqOf[id];
+    // v8.16: the first pass (v8.14) handed out seq in fixture-loop order, so a client holding last_seq=982 would
+    // have treated newer-but-lower-seq alerts as already seen. Renumber once, in event-time order, keeping the top
+    // of the range where it is so the counter still only moves forward.
+    if(!A.v2){
+      const all=list.slice().sort((x,y)=>(x.created_utc<y.created_utc?-1:(x.created_utc>y.created_utc?1:0)));
+      const nm={}; let n=0; for(const a of all) nm[a.id]=++n;
+      A.seqOf=nm; A.seq=Math.max(n,A.seq); A.v2=1;
+    }
+    // v8.15: seq is handed out in event-time order, so seq order == created_utc order. The file keeps the newest
+    // 50 by time, which are therefore the highest 50 seqs: a client that stores last_seq cannot miss an alert.
+    list.sort((x,y)=>(x.created_utc<y.created_utc?-1:(x.created_utc>y.created_utc?1:0)));
+    for(const a of list){ if(seqOf[a.id]==null) seqOf[a.id]=++A.seq; a.seq=seqOf[a.id]; }
+    list.sort((x,y)=>(x.ts_utc<y.ts_utc?1:-1));
+    // v6.1: a plain "newest 50" was all lineups (a lineup's ts is when it was read, so it always
+    // outranks a goal at 8'). Round-robin by kind with weights so every kind the user asked for
+    // survives the cap.
+    const max=50;
+    const WGT={goal:4,yellow_card:3,substitution:2,lineup:2,red_card:2,kickoff:1,pre_15:1,half_time:1,second_half:1,full_time:1};
+    const rot=[]; for(const kk of Object.keys(WGT)) for(let i=0;i<WGT[kk];i++) rot.push(kk);
+    const q={}; for(const a of list){ (q[a.kind]=q[a.kind]||[]).push(a); }
+    const out=[]; let guard=0;
+    while(out.length<max&&guard++<400){ let took=false;
+      for(const kk of rot){ const arr=q[kk]; if(!arr||!arr.length) continue; out.push(arr.shift()); took=true; if(out.length>=max) break; }
+      if(!took) break; }
+    out.sort((x,y)=>(x.ts_utc<y.ts_utc?1:-1));
+    return {schema:2,generated_utc:new Date(now).toISOString(),updated_at:new Date(now).toISOString(),
+      window_hours:24,max_alerts:max,count:out.length,total_in_window:list.length,last_seq:A.seq,
+      kinds:['lineup','pre_15','kickoff','goal','yellow_card','red_card','substitution','half_time','second_half','full_time'],
+      note:'created_utc (== ts_utc) is when the event happened (kickoff + minute where the source gives a minute). first_seen_utc is when this feed first recorded the alert. seq rises by 1 for every new alert and never repeats, so a client stores last_seq and reads only seq > that. Push on first_seen_utc, not created_utc, so a restart cannot replay history.',
+      alerts:out};
+  }
+  async publishDerived(now){
+    const env=this.env; const st=this.st;
+    if(!env||!env.LIVE){ if(!st.pubErr){ st.pubErr=1; st.err.push({t:now,ch:'publish',e:'no LIVE binding in the Durable Object'}); } return; }
+    if(now-((st.pubAt)||0)<60000) return; st.pubAt=now;
+    try{
+      const ms=this.ticks(false,true);
+      st.pubHash=st.pubHash||{};
+      const put=async(file,obj)=>{ const text=JSON.stringify(obj); const hash=await __lvSha(text);
+        if(st.pubHash[file]===hash) return;
+        await env.LIVE.put('f:'+file,JSON.stringify({file,sha256:hash,bytes:text.length,updated_at:new Date().toISOString(),source:'madrid-live-hub',cycle_at:new Date(now).toISOString(),content:text}));
+        st.pubHash[file]=hash; };
+      await put('ys_lineups.json',await this.ysLineupsOut(now));
+      await put('match_alerts.json',this.alertsOut(ms,now));
+      st.pubAt=Date.now();
+    }catch(e){ st.err.push({t:now,ch:'publish',e:String(e&&e.message||e).slice(0,80)}); }
+  }
+
+  trackLone(now){
+    const st=this.st; const L=(st.lone=st.lone||{}); const iso=new Date(now).toISOString();
+    for(const [k,m] of Object.entries(st.m)) for(const e of m.events){ if(e.type!=='goal') continue; const id=k+'#'+e.seq; let r=L[id];
+      if(!r){ r=L[id]={match:k,seq:e.seq,minute:e.minute,first_seen_utc:e.first_seen_utc,first_sources:e.sources.slice(),lone:e.sources.length<2,confirmed_at:null,cancelled_at:null}; }
+      if(r.lone&&!r.confirmed_at&&e.sources.length>1) r.confirmed_at=iso;
+      if(e.state==='cancelled'&&!r.cancelled_at) r.cancelled_at=e.cancelled_at; }
+  }
+
+  eligible(k){ const st=this.st; const f=st.fx.find(x=>x.key===k); if(!f) return false; if(isFav(f)) return true; const id=revMap()[k]; const c=(st.s365c||{})[id]; return !!(c&&isMajor(c.c,c.n)); }
+  detailCands(t){
+    const st=this.st, dt=this.dt, out=[]; const R=revMap();
+    const live=[]; 
+    // v46: every live row gets detail, not only favourites and "major" competitions. eligible()
+    // (favourites + PL/LaLiga/SerieA/Bundesliga/Ligue1/Saudi/Egypt/CL) was gating seven of nine
+    // live rows out of the queue entirely, so their clock never moved at all. The 15s detail
+    // throttle caps the request rate either way; this only widens who the rotation reaches.
+    for(const [k,m] of Object.entries(st.m)){ if(m.off) continue; const id=R[k]; if(!id) continue; const sx=m.status365;
+      const d=dt.det[k]; const last=(d&&d.at)||0;
+      if(sx==='LIVE'||sx==='HT') live.push({k,id,grp:0,fav:isFavK(st,k),last});
+      // v48/v49: a finished row gets up to THREE reconciliation reads, one a minute, for an hour.
+      // One read was not enough (al-fayha went FT at 14:07 holding 0-1 while the page said 3-1) and
+      // an unbounded one starved behind the live rows. grp 0 with fav 0 puts them ahead of every
+      // non-favourite live row and behind a favourite's 30s clock, which is the order that matters.
+      else if(sx==='FT'&&m.status365_at&&t-Date.parse(m.status365_at)<60*60e3&&((dt.fin||{})[k]||0)<3) out.push({k,id,grp:0,fav:0,due:last+60000});
+      // v50: one backfill read for a finished match that never got goal data (rows read before the names patch), so its goals get names.
+      else if(sx==='FT'&&(!d||!d.goals)&&((dt.back||{})[k]||0)<1&&t-Date.parse(m.status365_at||0)<24*3600e3) out.push({k,id,grp:1,fav:0,due:last+15000}); }
+    const per=Math.max(60000,15000*live.length);
+    // v45: the three clubs he watches (Al Ahly, Real Madrid, Man Utd) get detail every 30s;
+    // everyone else keeps the 15s*N rotation. One live favourite = 2 detail reads/min, two = 4/min,
+    // which is the 15s throttle ceiling; three would settle near 45s each rather than 30s.
+    for(const c of live){ c.due=c.last+(c.fav?30000:per); out.push(c); }
+    for(const f of st.fx){ if(t<f.ko-2*3600e3||t>=f.ko+10*60e3) continue; const m=st.m[f.key]; if(m&&!m.off) continue; const id=R[f.key]; if(!id||!this.eligible(f.key)) continue; const d=dt.det[f.key]; const last=(d&&d.at)||0;
+      out.push({k:f.key,id,grp:2,fav:isFav(f),due:last+600000}); }
+    // v6: lineups for upcoming fixtures outside the eligible set. 365 posts a lineup about an hour
+    // before kickoff. Only queued while nothing is being played (grp 3), so it can never take a
+    // detail read away from a live row.
+    if(!st.active) for(const f of st.fx){ if(t<f.ko-75*60e3||t>=f.ko) continue; const m=st.m[f.key]; if(m&&!m.off) continue; const id=R[f.key]; if(!id||this.eligible(f.key)) continue; const d=dt.det[f.key]; if(d&&d.lineup) continue;
+      out.push({k:f.key,id,grp:3,fav:0,due:((d&&d.at)||0)+900000}); }
+    return out.filter(c=>c.due<=t&&((dt.tries[c.k]||0)<6)).sort((a,b)=>a.grp-b.grp||(b.fav-a.fav)||a.due-b.due);
+  }
+  async detailTick(now){
+    const st=this.st, dt=this.dt; if(!dt) return; const d=day(); if(st.park365&&Date.now()<st.park365.until) return;
+    const t=Date.now(); const sl=t-(st.l365||0);
+    if(t-(st.ld||0)<15000) return;
+    if(st.active&&(st.lateStreak||0)>=2){ st.dstat=Object.assign(st.dstat||{},{breaker_at:new Date(t).toISOString(),breaker_gaps:st.lateGaps||null}); return; }
+    if(st.active&&(sl<1800||sl>3300)) return;
+    const q=st.enq; if(q&&q.length&&t-((q[0]&&q[0].q)||t)>15000){ await this.enrich365(); return; }
+    const c=this.detailCands(t)[0]; if(!c) return;
+    st.ld=t; this.bump('det'); const ds=(st.dstat=st.dstat||{n:0});
+    try{ const r=await fetch(DET365+c.id,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(1500)});
+      if(r.status===403||r.status===429){ this.park365(t,r.status); return; }
+      if(r.status!==200) throw new Error('http '+r.status);
+      const rj=await r.json(); const p=parseDetail(rj); if(!p) throw new Error('no game');
+      // v45: the 365 /games/current window drops a match ~40 min after kickoff, which froze
+      // minute/status (Chelsea-Liverpool stuck at 41' while 365 said 65'). The per-game detail
+      // response still carries gameTime/statusGroup/statusText, so keep the row's clock honest
+      // from the detail read. Score/events stay on the existing paths (no second scorer).
+      { const gg=rj&&rj.game; const mm=st.m[c.k];
+        if(gg&&mm){ const sg=gg.statusGroup; let sx=sg===3?(/half\s*time|^ht$|break/i.test(gg.statusText||'')?'HT':'LIVE'):(sg===4?'FT':(sg===2?'NS':null));
+          if(sx==='LIVE'&&mm.status365==='FT') sx=null; // never un-finish a match on a lagging detail read
+          if(sx&&(mm.status365!==sx||mm.status365_text!==(gg.statusText||null))){ mm.status365=sx; mm.status365_text=gg.statusText||null; mm.status365_at=new Date(t).toISOString(); st.ver++; }
+          if(sx==='LIVE'||sx==='HT'){ const mn=(typeof gg.gameTime==='number')?Math.floor(gg.gameTime):null; const mt=gg.gameTimeDisplay||null;
+            mm.lastSeenAt=t; // v48: freshness tracks the detail read, not the last goal
+            if(mn!==null&&(mm.minute!==mn||mm.minute_text!==mt)){ mm.minute=mn; mm.minute_text=mt; mm.minute_at=new Date(t).toISOString(); st.ver++; } }
+          // v47: score from the detail read, monotonic only. The goal count never goes down:
+          // a detail read reporting fewer goals than the row holds is ignored, so a late or
+          // out-of-order read can never retract a real goal. Over-counting is the accepted
+          // failure mode; a goal that vanishes is not.
+          { const hc=gg.homeCompetitor||{}, ac=gg.awayCompetitor||{};
+            const dh=(typeof hc.score==='number')?hc.score:null, da=(typeof ac.score==='number')?ac.score:null;
+            if(dh!==null&&da!==null&&(dh>mm.h||da>mm.a)){
+              const hid=hc.id;
+              const gl=(gg.events||[]).filter(e=>/goal/i.test(String((e.eventType||{}).name||''))).map(e=>({min:(typeof e.gameTime==='number')?Math.floor(e.gameTime):null, side:(e.competitorId===hid?'home':'away')}));
+              const add=(side,n)=>{ if(n<=0) return; const list=gl.filter(x=>x.side===side);
+                for(let i=0;i<n;i++){ const x=list[list.length-n+i]; mm.seq=(mm.seq||0)+1;
+                  mm.events.push({seq:mm.seq,type:'goal',minute:x?x.min:null,team:side,player:null,id:'365d/'+c.id,sources:['365'],first_seen_utc:new Date(t).toISOString(),post_time_utc:null,note:'score_from_detail',minute_source:'365_detail'}); } };
+              add('home',Math.max(0,dh-mm.h)); add('away',Math.max(0,da-mm.a));
+              mm.h=Math.max(mm.h,dh); mm.a=Math.max(mm.a,da); st.ver++; } } }
+}
+      const prev=dt.det[c.k]; p.at=t; dt.det[c.k]=p; dt.tries[c.k]=0; (dt.back=dt.back||{})[c.k]=1; ds.n++; ds.last=new Date(t).toISOString(); ds.last_key=c.k;
+      if(st.m[c.k]&&st.m[c.k].status365==='FT'){ (dt.fin=dt.fin||{})[c.k]=((dt.fin[c.k]||0)+1); }
+      for(const id of Object.keys(p.pl)){ const x=p.pl[id]; if(x.aid&&x.iv!=null&&dt.ph[x.aid]===undefined&&!dt.phq.includes(x.aid)&&dt.phq.length<120){ dt.phq.push(x.aid); dt.phv[x.aid]=x.iv; } }
+      this.dtDirty=true; if(!prev||JSON.stringify([prev.lineup,prev.cards,prev.subs])!==JSON.stringify([p.lineup,p.cards,p.subs])) st.ver++;
+      for(const k of Object.keys(dt.det)){ const dd=k.slice(0,10); if(dd<new Date(t-3*86400e3).toISOString().slice(0,10)){ delete dt.det[k]; delete dt.sc[k]; delete dt.tries[k]; } }
+    }catch(e){ st.err.push({t,ch:'365detail',e:String(e).slice(0,60)}); dt.tries[c.k]=(dt.tries[c.k]||0)+1; ds.errs=(ds.errs||0)+1; }
+  }
+  async scorersTick(now){
+    const st=this.st, dt=this.dt; if(!dt||now-(st.scAt||0)<60000) return; if(!Object.keys(st.m).length) return;
+    // 2026-12-06 (parent 03:58Z): this guard returns whenever the 365 lane is mid-window, which is
+    // most ticks - scorers_at sat at 22:23Z for three hours and nobody saw it because it never threw.
+    // Defer to the 365 lane, but never starve: after 5 minutes without a pass, take the slot anyway.
+    if(5100-(Date.now()-(st.l365||0))<2500 && now-(st.scAt||0)<300000) return;
+    st.scAt=now;
+    try{ const r=await fetch(SCU+'?t='+now,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(1500)}); if(r.status!==200) throw new Error('http '+r.status);
+      const j=await r.json(); let ch=false; const nsc={};
+      for(const row of j.rows||[]) if(st.m[row.match_key]){ nsc[row.match_key]=compactRows(row.scorers); }
+      if(JSON.stringify(nsc)!==JSON.stringify(dt.sc)){ dt.sc=nsc; this.dtDirty=true; st.ver++; }
+    }catch(e){ st.err.push({t:now,ch:'scorers',e:String(e).slice(0,60)}); }
+  }
+  async photoTick(){
+    const st=this.st, dt=this.dt; if(!dt||!dt.phq.length) return;
+    if(st.active&&5100-(Date.now()-(st.l365||0))<1500) return;
+    const aid=dt.phq.shift(); const url=photoUrl(aid,dt.phv[aid]); if(!url){ dt.ph[aid]=0; return; }
+    try{ const r=await fetch(url,{method:'HEAD',headers:{'User-Agent':UA},signal:AbortSignal.timeout(1200)});
+      if(r.status===200){ dt.ph[aid]=url; } else if(r.status===404||r.status===403){ dt.ph[aid]=0; } else { throw new Error('http '+r.status); }
+      this.dtDirty=true; st.ver++;
+    }catch(e){ dt.tries['p'+aid]=(dt.tries['p'+aid]||0)+1; if(dt.tries['p'+aid]<3) dt.phq.push(aid); else { dt.ph[aid]=0; this.dtDirty=true; } }
+  }
+  goalFrom365(d,e,gcnt,dt){
+    // v46: scorer/assist from the 365 game payload (event.playerId -> members) when the scorer-row join has no name.
+    const gs=d&&d.goals; if(!gs||e.minute==null) return null;
+    const key=e.team+'|'+e.minute; const idx=gcnt[key]||0; gcnt[key]=idx+1;
+    const c=gs.filter(x=>x.team===e.team&&x.minute===e.minute); const x=c.length===1?c[0]:c[idx]; if(!x||x.player_id==null) return null;
+    const p=d.pl&&d.pl[x.player_id]; if(!p||!p.name) return null; const a=x.assist_id!=null&&d.pl[x.assist_id];
+    return {player_name:p.name,player_photo:(p.aid&&dt.ph[p.aid])||null,name_state:'matched',name_source:'365_members',assist_name:a&&a.name?a.name:null};
+  }
+  pp(p,dt){ if(!p) return null; const ph=p.aid?dt.ph[p.aid]:null; return {id:p.id,name:p.name||null,short_name:p.short_name||null,number:p.number??null,position:p.position||null,photo:ph||null}; }
+  decorate(ms,now,wantDetail){
+    const st=this.st, dt=this.dt||{det:{},sc:{},ph:{}}; const upc={};
+    for(const [k,row] of Object.entries(ms)){
+      // 2026-12-07 (parent 18:00Z): the label follows the last detail arrival, not eligibility. 144 rows were
+      // labelled score_only while carrying 465 goals, 6 substitutions and 5 cards - a lying label is worse than none.
+      row.coverage=dt.det[k]?'full':'score_only';
+      const rows=dt.sc[k]||[]; const evs=row.events.filter(e=>e.type==='goal'&&e.state!=='cancelled'); const rg=resolveGoals(evs,rows);
+      const gcnt={}; row.events=row.events.map(e=>{ if(e.type!=='goal') return e; const r=rg.get(e.seq); if(e.state==='cancelled') return {...e,player_name:null,player_photo:null,name_state:'pending',assist_name:null}; if(r) return {...e,player_name:r.name,player_photo:r.photo,name_state:'matched',assist_name:r.assist}; const g=this.goalFrom365(dt.det[k],e,gcnt,dt); if(g) return {...e,...g}; return {...e,player_name:null,player_photo:null,name_state:'pending',assist_name:null}; });
+      const d=dt.det[k]; if(d) row.updated_detail_utc=new Date(d.at).toISOString();
+      if(!d) continue;
+      const pl=id=>{ const p=d.pl&&d.pl[id]; return p?{id:+id,name:p.name,photo:(p.aid&&dt.ph[p.aid])||null}:{id:id??null,name:null,photo:null}; };
+      if(wantDetail&&d.lineup){ const L={}; for(const sd of ['home','away']) if(d.lineup[sd]){ const x=d.lineup[sd]; L[sd]={formation:x.formation,is_probable:x.is_probable,status:x.status,updated_utc:new Date(d.at).toISOString(),starters:x.starters.map(p=>({...this.pp(p,dt),x:p.x,y:p.y})),bench:x.bench.map(p=>this.pp(p,dt))}; } row.lineup=L; }
+      row.cards=(d.cards||[]).map(c=>{ const p=pl(c.player_id); return {seq:c.seq,minute:c.minute,...(c.added?{added:c.added}:{}),team:c.team,type:c.type,player_id:c.player_id,player_name:p.name,player_photo:p.photo,name_state:p.name?'matched':'pending'}; });
+      row.subs=(d.subs||[]).map(c=>{ const i=pl(c.in_id), o=pl(c.out_id); return {seq:c.seq,minute:c.minute,...(c.added?{added:c.added}:{}),team:c.team,in:i,out:o,player_name:i.name,player_photo:i.photo,name_state:i.name?'matched':'pending'}; });
+      row.vars=(d.vars||[]).map(v=>({seq:v.seq,minute:v.minute,...(v.added?{added:v.added}:{}),team:v.team,label:v.label??null,reason_ar:v.reason_ar??null,sub_type_id:v.sub_type_id??null,player_id:v.player_id??null}));
+      // Cards and substitutions join the tick event list in the shape the goal events already carry: seq, minute,
+      // minute_source, name_source, first_seen_utc, and a pending name when the detail payload has no member name.
+      // seq sits in its own band (cards 1e6+, subs 2e6+) because m.seq is the goal counter and a card must never take
+      // a number a goal will also take; last_event_seq in ticks() is computed from the goals before this runs, so a
+      // card cannot hide a new goal from a client that polls on it. The array stays chronological: each card or sub
+      // is placed before the first goal that came later.
+      {
+        const mk=(c,isSub)=>({seq:(isSub?2e6:1e6)+(c.seq??0),
+          type:isSub?'substitution':(c.type==='red'?'red_card':(c.type==='second_yellow'?'second_yellow':'yellow_card')),
+          minute:c.minute??null,...(c.added?{added:c.added}:{}),team:c.team??null,
+          player:(isSub?((c.in&&c.in.name)||null):c.player_name)??null,
+          player_photo:(isSub?((c.in&&c.in.photo)||null):(c.player_photo||null)),
+          ...(isSub?{player_out:(c.out&&c.out.name)||null,player_out_photo:(c.out&&c.out.photo)||null}:{}),
+          sources:['365'],first_seen_utc:new Date(d.at).toISOString(),post_time_utc:null,note:'365_detail',
+          minute_source:'365_detail',name_source:c.name_state==='matched'?'365_members':'pending',name_state:c.name_state,
+          state:'confirmed',state_ar:ST_AR.confirmed});
+        // A disallowed goal (365 eventType.id 11) is not a goal: it never enters the goal counter or last_event_seq,
+        // and it carries no playerId, so player stays null and the 365 label rides along as reason_ar. Own seq band (3e6).
+        const mkVar=v=>({seq:3e6+(v.seq??0),type:'goal_disallowed',minute:v.minute??null,...(v.added?{added:v.added}:{}),team:v.team??null,
+          player:null,player_photo:null,reason_ar:v.reason_ar??null,reason_label:v.label??null,sub_type_id:v.sub_type_id??null,
+          sources:['365'],first_seen_utc:new Date(d.at).toISOString(),post_time_utc:null,note:'365_detail',minute_source:'365_detail',
+          name_source:null,name_state:'pending',state:'confirmed',state_ar:ST_AR.confirmed});
+        const extra=[...(row.cards||[]).map(c=>mk(c,false)),...(row.subs||[]).map(c=>mk(c,true)),...(row.vars||[]).map(mkVar)]
+          .sort((a,b)=>(a.minute??999)-(b.minute??999)||a.seq-b.seq);
+        const out=[]; let i=0;
+        for(const e of row.events){ while(i<extra.length&&(extra[i].minute??999)<=(e.minute??999)) out.push(extra[i++]); out.push(e); }
+        while(i<extra.length) out.push(extra[i++]);
+        row.events=out;
+      }
+    }
+    if(wantDetail){ for(const [k,d] of Object.entries(dt.det||{})){ if(ms[k]||!d.lineup||!this.eligible(k)) continue; const f=st.fx.find(x=>x.key===k); if(!f||now>f.ko+3*3600e3) continue; const L={}; for(const sd of ['home','away']) if(d.lineup[sd]){ const x=d.lineup[sd]; L[sd]={formation:x.formation,is_probable:x.is_probable,status:x.status,updated_utc:new Date(d.at).toISOString(),starters:x.starters.map(p=>({...this.pp(p,dt),x:p.x,y:p.y})),bench:x.bench.map(p=>this.pp(p,dt))}; }
+        upc[k]={coverage:'full',lineup:L,updated_detail_utc:new Date(d.at).toISOString()}; } this.dtUp=upc; }
+  }
+  async enrich365(){
+    const st=this.st; const q=st.enq; if(!q||!q.length) return; const d=day(); if(st.park365&&Date.now()<st.park365.until) return;
+    const t=Date.now(); st.ld=t; this.bump('det');
+    const it=q[0];
+    try{ const r=await fetch('https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63&gameId='+it.gid,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)});
+      if(r.status===403||r.status===429){ this.park365(t,r.status); return; }
+      if(r.status!==200) throw new Error('http '+r.status);
+      const j=await r.json(); const goals=((j.game&&j.game.events)||[]).filter(e=>e.eventType&&e.eventType.id===1).sort((x,y)=>(x.order??0)-(y.order??0));
+      const m=st.m[it.mk]; const ev=m&&m.events.find(e=>e.seq===it.seq); const gl=goals[it.n-1];
+      if(ev&&gl&&typeof gl.gameTime==='number'&&goals.length>=it.n){ ev.minute=Math.floor(gl.gameTime); if(gl.addedTime>0) ev.added=gl.addedTime; else delete ev.added; ev.minute_source='365_game_detail'; st.ver++; q.shift(); }
+      else { it.tries++; if(it.tries>=4||!ev) q.shift(); }
+    }catch(e){ st.err.push({t,ch:'365detail',e:String(e).slice(0,60)}); it.tries++; if(it.tries>=4) q.shift(); }
+  }
+  // 2026-12-07: per-source health, so the response can say a source is degraded instead of the feed quietly
+  // thinning out. Three consecutive failures mark it; one success clears it. Kept in the Durable Object's own
+  // storage with the rest of the scheduler state, not in module memory, so it survives an eviction.
+  deg(src, ok, why){
+    const st=this.st; st.deg=st.deg||{}; const d=st.deg[src]||{fails:0};
+    if(ok){ d.fails=0; d.last_ok=new Date().toISOString(); d.degraded=null; }
+    else { d.fails=(d.fails||0)+1; d.last_err={t:new Date().toISOString(),why:String(why||'').slice(0,80)}; if(d.fails>=3&&!d.degraded) d.degraded={at:new Date().toISOString(),why:String(why||'').slice(0,80)}; }
+    st.deg[src]=d;
+  }
+  async refreshLS(now){
+    const st=this.st;
+    if(!this._lsIdx||now-(this._lsIdxAt||0)>1800e3){
+      try{ const [a,b]=await Promise.all([fetch(TC_URL,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(6000)}),fetch(YSN_URL,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(6000)})]);
+        if(a.status===200&&b.status===200){ this._lsIdx=buildIndex(await a.json(),await b.json()); this._lsIdxAt=now; }
+        else st.err.push({t:now,ch:'ls_idx',e:'http '+a.status+'/'+b.status});
+      }catch(e){ st.err.push({t:now,ch:'ls_idx',e:String(e).slice(0,50)}); }
+    }
+    if(now-(st.lsAt||0)<10000) return; st.lsAt=now;
+    const d=new Date(now+2*3600e3).toISOString().slice(0,10).replace(/-/g,'');
+    try{ const r=await fetch(LSDATE+d+'/0?locale=en',{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)});
+      if(r.status!==200){ this.deg('livescore',false,'http '+r.status); st.err.push({t:now,ch:'livescore',e:'http '+r.status}); return; }
+      const j=await r.json(); const ev=[]; for(const sg of j.Stages||[]) for(const e of sg.Events||[]) ev.push(e);
+      st.lsEvN=ev.length; this.deg('livescore',true);
+      if(this._lsIdx){ const rows=(st.fx||[]).map(f=>({key:f.key,ko:f.ko,har:f.har,aar:f.aar}));
+        const m=lsResolve(rows,ev,this._lsIdx,now); st.lsFields={}; let n=0; for(const [k,v] of m){ st.lsFields[k]=v; n++; } st.lsN=n;
+        // 2026-12-07 (parent 19:20Z): a shootout that happened before this integration existed still needs publishing
+        // (Port Vale v Leyton Orient, 5 Dec, Trp 3-5). A finished shootout row with no LiveScore number asks LiveScore
+        // for its own date once, and the answer is cached per date and merged every cycle. One date feed per date, at
+        // most every 6 h, and only for dates that actually hold such a row.
+        st.lsHist=st.lsHist||{};
+        for(const d of Object.keys(st.lsHist)){ const h=st.lsHist[d]; if(!h) continue;
+          if(now-(h.at||0)>12*3600e3){ delete st.lsHist[d]; continue; }
+          for(const [k,v] of Object.entries(h.fields||{})){ const cur=st.lsFields[k]; if(!cur||!Array.isArray((cur||{}).pen)) st.lsFields[k]=v; } }
+        const todayKey=new Date(now+2*3600e3).toISOString().slice(0,10).replace(/-/g,'');
+        const wantDates=new Set();
+        for(const [k,mm] of Object.entries(st.m||{})){ const d=String(k).slice(0,10).replace(/-/g,'');
+          if(d===todayKey||wantDates.has(d)) continue;
+          if(!/penal|ترجيح/i.test(String((mm&&mm.status365_text)||''))) continue;
+          const cur=st.lsFields[k]; if(cur&&Array.isArray(cur.pen)) continue;
+          const h=st.lsHist[d]; if(h&&now-(h.at||0)<6*3600e3) continue;
+          wantDates.add(d); }
+        for(const d of wantDates){ st.lsHist[d]=st.lsHist[d]||{at:now,fields:{}}; st.lsHist[d].at=now;
+          try{ const rr=await fetch(LSDATE+d+'/0?locale=en',{headers:{'User-Agent':UA},signal:AbortSignal.timeout(4000)});
+            if(rr.status!==200) continue;
+            const jj=await rr.json(); const ev2=[]; for(const sg of jj.Stages||[]) for(const e of sg.Events||[]) ev2.push(e);
+            const rows2=(st.fx||[]).filter(f=>String(f.key).slice(0,10).replace(/-/g,'')===d).map(f=>({key:f.key,ko:f.ko,har:f.har,aar:f.aar}));
+            const m2=lsResolve(rows2,ev2,this._lsIdx,now); const got={}; let g=0;
+            for(const [k,v] of m2){ got[k]=v; g++; const cur=st.lsFields[k]; if(!cur||!Array.isArray((cur||{}).pen)) st.lsFields[k]=v; }
+            st.lsHist[d].fields=got; st.lsHistN=g;
+          }catch(e){ st.err.push({t:now,ch:'ls_hist',e:String(e).slice(0,40)}); } } }
+    }catch(e){ this.deg('livescore',false,String(e).slice(0,40)); st.err.push({t:now,ch:'livescore',e:String(e).slice(0,50)}); }
+  }
+  async poll365(now){
+    const st=this.st; const d=day();
+    if(st.park365&&Date.now()<st.park365.until) return;
+    now=Date.now();
+    // v49: 5.1s only when something is being played (a fixture within T-3h..T+1h, or the Hub is
+    // active). Outside that the list page changes nothing anyone can see, so it is polled every
+    // 5 minutes instead of 12 times a minute. An empty fixture list counts as "in window" so a
+    // cold start can never sit in the slow cadence by accident.
+    const inWin = !(st.fx&&st.fx.length) || !!st.active || st.fx.some(f=>now>=f.ko-3*3600e3 && now<=f.ko+1*3600e3);
+    // 2026-12-07 (parent 17:00Z, the user's own design): a favourite club's match gets the fast lane (2.5s) and
+    // everything else stays on 5.1s. Only while that fixture is actually in play, so the faster clock can never be
+    // paid for on a quiet afternoon. LiveScore rides in the same cycle as a second source, so both stay staggered.
+    const favLive = (st.fx||[]).some(f=>isFav(f) && now>=f.ko-PRE && now<=f.ko+POST);
+    // 2026-12-07 (parent 18:00Z): 3 s favourite in play, 10 s any other live match, 10-minute backup tick when
+    // nothing is live - polling stops, the alarm does not.
+    const gap = favLive ? 3000 : (inWin ? 10000 : 600000); st.gap=gap;
+    { const wait=gap-(now-(st.l365||0)); if(wait>0&&wait<=1200){ await new Promise(r=>setTimeout(r,wait)); now=Date.now(); } }
+    if(now-(st.l365||0)<gap) return;
+    // Cycle gap: measured between poll STARTS (pg holds start times). Every late cycle is logged
+    // with its gap whether or not the breaker closes; the breaker needs two in a row.
+    const prevStart=(st.pg&&st.pg.length)?st.pg[st.pg.length-1]:0; const cycGap=prevStart?now-prevStart:0;
+    st.l365=now; this.bump('s365'); this.pgap(now);
+    if(st.active){
+      if(cycGap>5200){ st.lateStreak=(st.lateStreak||0)+1; st.lateGaps=[st.prevGap||null,cycGap]; (st.late=st.late||[]).push({t:new Date(now).toISOString(),gap_ms:cycGap}); if(st.late.length>60) st.late=st.late.slice(-60); }
+      else st.lateStreak=0;
+      st.prevGap=cycGap;
+    }
+    const lsP=fetch(ULS,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)}).then(r=>r.status===200?r.json():null).catch(()=>null);
+    let j;
+    try{ const r=await fetch(U365,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(2000)});
+      if(r.status===403||r.status===429){ this.park365(now,r.status); return; }
+      if(r.status!==200) throw new Error('http '+r.status); j=await r.json(); }
+    catch(e){ this.deg('365scores',false,e); st.err.push({t:now,ch:'365scores',e:String(e).slice(0,60)}); return; }
+    this.deg('365scores',true); if(st.park365&&st.park365.n) st.park365={n:0};
+    const lsj=await lsP; this.deg('livescore',!!lsj,lsj?null:'no payload'); const lsm=new Map(); try{ for(const sg of (lsj&&lsj.Stages)||[]) for(const ev of sg.Events||[]){ try{ lsm.set(nk5(ev.T1[0].Nm)+'|'+nk5(ev.T2[0].Nm),[Number(ev.Tr1||0),Number(ev.Tr2||0)]); }catch(_){} } }catch(_){}
+    const t1=Date.now(); st.ok['365scores']={at:t1,ms:t1-now}; const s=(st.s365=st.s365||{}); st.s365log=st.s365log||[];
+    for(const g of j.games){
+      const live=g.statusGroup===3; let h=g.homeCompetitor.score, a=g.awayCompetitor.score; if(h==null||a==null) continue; let lsHit=false;
+      // LiveScore forward move: only +1 goal for one side, only for a live mapped match, same home/away order. A later 365 retraction cancels it like any 365-only goal.
+      if(live&&MAP365[g.id]&&typeof h==='number'&&typeof a==='number'){ const o=lsm.get(nk5(g.homeCompetitor.name)+'|'+nk5(g.awayCompetitor.name)); if(o&&((o[0]===h+1&&o[1]===a)||(o[1]===a+1&&o[0]===h))){ h=o[0]; a=o[1]; lsHit=true; } }
+      const id=g.id, mk=MAP365[id]; const prev=s[id]; if(mk){ const cm=(st.s365c=st.s365c||{}); const o=cm[id]; if(!o||o.c!==g.competitionId){ cm[id]={c:g.competitionId,n:g.competitionDisplayName||null}; } }
+      if(mk){ const f=st.fx.find(x=>x.key===mk); const sx=g.statusGroup===3?(/half\s*time|^ht$|break/i.test(g.statusText)?'HT':'LIVE'):(g.statusGroup===4?'FT':(g.statusGroup===2?'NS':null));
+        if(f&&(live||g.statusGroup===4)&&!st.m[mk]){ st.m[mk]={status:'LIVE',h,a,baseline:'365scores',seq:0,events:[],seen:[{source:'365:'+id,first_seen_utc:new Date(t1).toISOString(),post_time_utc:null,post:'365/'+id}],pending:[],home:f.home,away:f.away,lastSeenAt:t1}; st.ver++; }
+        const mm=st.m[mk]; if(mm&&sx&&mm.status365!==sx){ mm.status365=sx; mm.status365_text=g.statusText; mm.status365_at=new Date(t1).toISOString(); st.ver++; }
+        if(mm){ const lv=(sx==='LIVE'||sx==='HT'); const mn=(lv&&typeof g.gameTime==='number')?Math.floor(g.gameTime):null; const mt=lv?(g.gameTimeDisplay||null):null;
+          if(mm.minute!==mn||mm.minute_text!==mt){ mm.minute=mn; mm.minute_text=mt; mm.minute_at=new Date(t1).toISOString(); st.ver++; } } }
+      if(!prev){ if(live||mk) s[id]={h,a,live,n:g.homeCompetitor.name+' v '+g.awayCompetitor.name}; if(!live&&!mk) delete s[id]; continue; }
+      if(prev.h!==h||prev.a!==a){
+        const ch={t:new Date(t1).toISOString(),game:id,name:prev.n,from:[prev.h,prev.a],to:[h,a],minute:g.gameTime,status:g.statusText,mapped:mk||null,...(lsHit?{via:'livescore'}:{})};
+        st.s365log.push(ch); if(st.s365log.length>200) st.s365log=st.s365log.slice(-200);
+        if(mk) this.apply365(mk,h,a,g,t1);
+        prev.h=h; prev.a=a;
+      }
+      prev.live=live;
+    }
+    for(const k of Object.keys(s)) if(!j.games.find(g=>g.id==k)) delete s[k];
+  }
+  apply365(mk,h,a,g,t1){
+    const st=this.st; const f=st.fx.find(x=>x.key===mk); if(!f) return;
+    let m=st.m[mk]; const seen={source:'365:'+g.id,first_seen_utc:new Date(t1).toISOString(),post_time_utc:null,post:'365/'+g.id};
+    if(!m){ m=st.m[mk]={status:'LIVE',h,a,baseline:'365scores',seq:0,events:[],seen:[seen],pending:[],home:f.home,away:f.away,lastSeenAt:t1}; st.ver++; return; }
+    m.lastSeenAt=t1; if(!m.seen.some(x=>x.source===seen.source&&x.first_seen_utc===seen.first_seen_utc)) m.seen.push(seen);
+    const cur={h:m.h,a:m.a};
+    if(h===cur.h&&a===cur.a){ const e=lastLive(m); if(e&&!e.sources.includes('365')){ e.sources.push('365'); st.ver++; } return; }
+    if(h+a<cur.h+cur.a){ const e=lastLive(m);
+      if(e&&e.type==='goal'&&e.sources.length===1&&e.sources[0]==='365'&&((e.team==='home'&&h===cur.h-1&&a===cur.a)||(e.team==='away'&&a===cur.a-1&&h===cur.h))){
+        e.state='cancelled'; e.cancelled_at=new Date(t1).toISOString(); m.h=h; m.a=a; (m.retractions=m.retractions||[]).push({t:new Date(t1).toISOString(),event_seq:e.seq,minute:e.minute,first_seen_utc:e.first_seen_utc,why:'only source 365scores withdrew its own goal'}); st.ver++; }
+      else { m.disputed=true; st.ver++; }
+      return; }
+    if(h+a===cur.h+cur.a){m.disputed=true;st.ver++;return;}
+    const side=(h===cur.h+1&&a===cur.a)?'home':((a===cur.a+1&&h===cur.h)?'away':null);
+    if(h+a===cur.h+cur.a+1&&side){ m.h=h;m.a=a; m.seq++; { const penK=/penalt|ترجيح|shootout/i.test(String(g.statusText||'')); const ev={seq:m.seq,type:penK?'pen_shootout':'goal',minute:g.gameTime?Math.floor(g.gameTime):null,team:side,player:null,id:'365/'+g.id,sources:['365'],first_seen_utc:new Date(t1).toISOString(),post_time_utc:null,note:null};
+      const mm=/^(\d{1,3})\s*\+\s*(\d{1,2})/.exec(String(g.gameTimeDisplay||'')); if(mm){ ev.minute=+mm[1]; ev.added=+mm[2]; }
+      ev.minute_source='365_clock_at_detection'; m.events.push(ev); (st.enq=st.enq||[]).push({mk,seq:ev.seq,gid:g.id,n:h+a,tries:0,q:Date.now()}); st.ver++; return; } }
+    const pend=m.pending.find(q=>q.h===h&&q.a===a);
+    if(pend){ if(pend.ch!=='365'){ m.h=h;m.a=a; m.seq++; m.events.push({seq:m.seq,type:'goal',minute:null,team:null,player:null,id:'365/'+g.id,sources:['365',pend.ch],first_seen_utc:new Date(t1).toISOString(),post_time_utc:null,note:'gap-confirmed-by-2'}); m.pending=[]; st.ver++; } }
+    else m.pending.push({h,a,ch:'365',t:t1});
+  }
+  process(c,p,t1,act){
+    const st=this.st, role=c.role||'';
+    if(role.startsWith('news')){
+      const k=key(p.text).slice(0,70); if(k.length<12) return;
+      const ex=st.news.find(x=>x.k===k);
+      if(ex){ if(!ex.corroborated_by.includes(c.handle)&&ex.channel!==c.handle){ ex.corroborated_by.push(c.handle); ex.status='corroborated'; st.ver++; } return; }
+      const pt=Date.parse(new Date(p.t).toISOString()); if(!isFinite(pt)||t1-pt>12*3600e3) return; /* stale backlog refused */ st.news.push({k,id:p.id,channel:c.handle,channel_title:c.title,post_time_utc:new Date(p.t).toISOString(),first_seen_utc:new Date(t1).toISOString(),text:p.text,kind:classifyNews(p.text),teams:[],link:'https://t.me/'+p.id,corroborated_by:[],status:'single'}); st.newsAt=t1; st.ver++; return;
+    }
+    if(role!=='goals') return;
+    const r=parse2(p.text); if(!r.goal) return;
+    (st.glog||(st.glog=[])).push({ch:c.handle,id:p.id,kind:r.kind,post_time_utc:new Date(p.t).toISOString(),first_seen_utc:new Date(t1).toISOString(),lag_s:+((t1-p.t)/1000).toFixed(1),score:r.score||null,teams:r.team?[r.team,r.opp]:null,media:p.media}); if(st.glog.length>400) st.glog=st.glog.slice(-400);
+    if(r.kind!=='goal_scored') return;
+    if(!TG_PROVEN.has(c.handle)) return; // only channels with proven goal posts feed goals; others are news
+    if(!r.team||!r.opp) return this.park(c,p,'no-team-names');
+    const fx=act.length?act.map(f=>({key:f.key,home:f.home,away:f.away,f})):[]; 
+    const a=attribute(r.team,r.opp,fx);
+    if(a&&!isFav(a.f)) return; // Telegram goal path only for fixtures with Real Madrid, Al Ahly or Man United (main 17:51)
+    if(!a) return; // off-list and ambiguous Telegram goals are not used
+    if(!a){
+      const kt=key(r.team),ko=key(r.opp);
+      const loose=st.fx.some(f=>(sim(kt,f.home)>=.85&&sim(ko,f.away)>=.85)||(sim(kt,f.away)>=.85&&sim(ko,f.home)>=.85));
+      if(loose) return this.park(c,p,'on-list-fixture-ambiguous-or-outside-window');
+      return this.offList(c,p,t1,r,kt,ko);
+    }
+    this.apply(c,p,t1,r,a);
+  }
+  offList(c,p,t1,r,kt,ko){
+    const st=this.st; st.off=st.off||{};
+    const fxo=Object.entries(st.off).map(([k,o])=>({key:k,home:o.home,away:o.away,f:{key:k,h0:null,a0:null,st0:'live'}}));
+    let a=attribute(r.team,r.opp,fxo);
+    if(!a){ const k='off|'+kt+'|'+ko; st.off[k]={home:kt,away:ko,firstT:t1,home_ar:r.team,away_ar:r.opp}; a={side:'home',f:{key:k,home:kt,away:ko,f:{key:k,h0:null,a0:null,st0:'live'}}}; }
+    this.apply(c,p,t1,r,a);
+    const m=st.m[a.f.key||a.f.f.key]; if(m){ m.off=true; m.firstT=m.firstT||st.off[a.f.key||a.f.f.key].firstT; }
+  }
+  park(c,p,why){ this.st.parked.push({t:new Date().toISOString(),ch:c.handle,id:p.id,why,text:p.text.slice(0,300)}); }
+  apply(c,p,t1,r,a){
+    const st=this.st, f=a.f.f; let m=st.m[f.key];
+    if(!m){ const known=f.h0!=null&&f.a0!=null&&f.st0==='live'; m=st.m[f.key]={status:'LIVE',h:known?f.h0:0,a:known?f.a0:0,baseline:known?'match_center':'unknown',seq:0,events:[],seen:[],pending:[],home:f.home,away:f.away}; }
+    m.lastSeenAt=t1; const scSide=a.side; // 'home'|'away' scoring side per template team
+    const [x,y]=r.score; const cur=m.baseline==='unknown'&&m.events.length===0?null:{h:m.h,a:m.a};
+    let cand=null;
+    const mk=(sg,og)=>scSide==='home'?{h:sg,a:og}:{h:og,a:sg};
+    const A=mk(x,y), B=r.order==='fixture'?{h:x,a:y}:{h:x,a:y};
+    if(r.order==='fixture') cand=B; else {
+      if(cur){ const okA=(scSide==='home'?A.h===cur.h+1&&A.a===cur.a:A.a===cur.a+1&&A.h===cur.h)||(A.h===cur.h&&A.a===cur.a);
+               const okB=(scSide==='home'?B.h===cur.h+1&&B.a===cur.a:B.a===cur.a+1&&B.h===cur.h)||(B.h===cur.h&&B.a===cur.a);
+               if(okA&&!okB){cand=A;st.orderStats.A++;} else if(okB&&!okA){cand=B;st.orderStats.B++;} else if(okA&&okB){cand=A;} else cand=A; }
+      else { cand=(r.ordinal===x||r.ordinal===null)?A:B; }
+    }
+    const seen={source:'tg:'+c.handle,first_seen_utc:new Date(t1).toISOString(),post_time_utc:new Date(p.t).toISOString(),post:p.id};
+    if(!m.seen.find(s=>s.post===p.id)) m.seen.push(seen);
+    if(!cur){ m.h=cand.h;m.a=cand.a;m.baseline='post:'+c.handle; this.ev(m,c,p,t1,r,scSide); st.ver++; return; }
+    const tot=cand.h+cand.a, ctot=cur.h+cur.a;
+    if(cand.h===cur.h&&cand.a===cur.a){ const e=lastLive(m); if(e&&!e.sources.includes(c.handle)){ e.sources.push(c.handle); if(e.minute==null&&r.minute!=null) e.minute=r.minute; if(!e.player&&r.scorer) e.player=r.scorer; st.ver++; } return; }
+    if(tot<=ctot){ if(tot===ctot) {m.disputed=true; st.ver++;} return; }
+    const inc=scSide==='home'?(cand.h===cur.h+1&&cand.a===cur.a):(cand.a===cur.a+1&&cand.h===cur.h);
+    if(tot===ctot+1&&inc){ m.disputed=false; m.h=cand.h;m.a=cand.a; this.ev(m,c,p,t1,r,scSide); st.ver++; return; }
+    const pend=m.pending.find(q=>q.h===cand.h&&q.a===cand.a);
+    if(pend){ if(pend.ch!==c.handle){ m.h=cand.h;m.a=cand.a; this.ev(m,c,p,t1,r,scSide,'gap-confirmed-by-2'); m.pending=[]; st.ver++; } }
+    else { m.pending.push({h:cand.h,a:cand.a,ch:c.handle,t:t1}); this.park(c,p,'score-jump-awaiting-second-source'); }
+  }
+  ev(m,c,p,t1,r,side,note){ m.seq++; m.events.push({seq:m.seq,type:'goal',minute:r.minute,team:side,player:r.scorer,id:p.id,sources:[c.handle],first_seen_utc:new Date(t1).toISOString(),post_time_utc:new Date(p.t).toISOString(),note:note||null}); }
+}
+export default { async fetch(req,env,ctx){ const url=new URL(req.url); const _lr=await liveRoutes(req,env,url); if(_lr) return __lvStamp(url,_lr); const hn=url.searchParams.get('h')||'hub13'; const id=env.HUB.idFromName(hn);
+  const cacheable=req.method==='GET'&&(url.pathname==='/live_ticks.json'||url.pathname==='/live_news.json');
+  if(!cacheable) return env.HUB.get(id).fetch(req);
+  const cache=caches.default; const ck=new Request(url.toString(),{method:'GET'});
+  let r=await cache.match(ck);
+  if(!r){ const o=await env.HUB.get(id).fetch(req); if(o.status!==200) return o; const body=await o.text(); const h=new Headers(o.headers); h.set('cache-control','public, max-age=1'); h.set('x-live-data','live, max 1s old at edge');
+    r=new Response(body,{status:200,headers:h}); ctx.waitUntil(cache.put(ck,r.clone())); }
+  const et=r.headers.get('etag'); if(et&&req.headers.get('if-none-match')===et) return new Response(null,{status:304,headers:r.headers});
+  return r; } };
+
+// ---- live data routes (added 2026-12-04): authenticated publish + stale-proof read ----
+// Appended to madrid-live. Existing routes (/live_ticks.json, /live_news.json, /start, /stop,
+// /ramp, /debug) and the Hub durable object are untouched: liveRoutes returns null for any
+// path it does not own, and the default fetch continues exactly as before.
+const __LV_FILES = new Set(["player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_alerts.json","match_live.json","live_ticks.json","match_scorers.json","match_center.json","match_channels.json","cycle_stamp.json","live_news.json","league_scorers.json","team_crests.json","ys_lineups.json","match_events.json","match_stats.json","favorites_fixtures.json","state.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","cycle_decisions.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","crests_by_id.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json"]);
+const __LV_REPO_FILES = new Set(["player_names_ar.json","competition_standings.json","competition_scorers.json","ys_365_crosswalk.json","match_center.json","match_live.json","match_scorers.json","league_scorers.json","match_channels.json","team_crests.json","favorites_fixtures.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","cycle_decisions.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","channel_alias_ar.json","channel_sat_map.json","crests_extra.json","match_satellite_verified.json","mobile_channels.json","sat_frequencies.json","satellites.json"]);
+const __LV_MAX = 5 * 1024 * 1024;
+const __lvExpose = { "access-control-expose-headers": "x-file, x-published-at, x-content-sha256, x-cycle-at, etag, cache-control" };
+const __lvJ = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, ...h } });
+const __lvHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function __lvSha(text) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)); return __lvHex(d); }
+function __lvSame(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || !b) return false;
+  if (a.length !== b.length) return false;
+  let out = 0;
+  for (let i = 0; i < a.length; i++) out |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return out === 0;
+}
+function __lvKey(req, u) { const h = req.headers.get("x-publish-key"); if (h) return h.trim(); const q = u.searchParams.get("key"); return q ? q.trim() : ""; }
+async function __lvLoad(env, file) { const v = await env.LIVE.get(`f:${file}`); if (!v) return null; try { return JSON.parse(v); } catch { return null; } }
+async function __lvCycle(env) {
+  // 2026-12-06 (parent 04:07Z): the KV copy of cycle_stamp.json froze at 2026-12-04T19:44 and its writer
+  // (hub) stopped then; serving that as x-cycle-at told every client it was 30 hours behind. Read the store
+  // first, fall back to the repo copy, and never return a stamp older than the repo's.
+  const r = await __lvLoad(env, "cycle_stamp.json");
+  let kvAt = r && r.cycle_at ? String(r.cycle_at) : null;
+  try {
+    const rp = await fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/cycle_stamp.json", { headers: { "user-agent": "MadridTV-personal-app" }, cf: { cacheTtl: 0, cacheEverything: false } });
+    if (rp.ok) { const o = await rp.json(); const repoAt = o && o.cycle_at ? String(o.cycle_at) : null; if (repoAt && (!kvAt || Date.parse(repoAt) > Date.parse(kvAt))) return repoAt; }
+  } catch {}
+  return kvAt;
+}
+const __METRICS = { stats_n: 0, stats_bytes: 0, since: new Date().toISOString() };
+// v8.8 (parent 01:11Z): raw.githubusercontent.com is CDN-cached and kept handing the worker an older copy of
+// match_channels.json (725,634 B, no crests) while main had 775,827 B with crests. The contents API pinned to a
+// commit sha is not CDN-cached, so a published file cannot come back stale. Raw stays as the fallback.
+const __LAST_REPO = {};
+let __GH_SHA = null, __GH_T = 0;
+async function __ghSha() {
+  const now = Date.now();
+  // 2026-12-07 (parent 18:20Z): the head sha is the freshness clock for every __REPO_FRESH file, so a 2-minute
+  // memo put a 2-minute ceiling on how new a served copy could be. 30 s bounds it without hammering the API.
+  if (__GH_SHA && now - __GH_T < 30000) return __GH_SHA;
+  try {
+    const r = await fetch("https://api.github.com/repos/Abu3obida10/Madrid-Releases/commits/main", { headers: { "user-agent": "madrid-live", accept: "application/vnd.github+json" }, cf: { cacheTtl: 0, cacheEverything: false } });
+    if (r.ok) { const j = await r.json(); if (j && j.sha) { __GH_SHA = j.sha; __GH_T = now; return __GH_SHA; } }
+  } catch (e) {}
+  return __GH_SHA || "main";
+}
+async function __ghRaw(file) {
+  const sha = await __ghSha();
+  try {
+    const r = await fetch(`https://api.github.com/repos/Abu3obida10/Madrid-Releases/contents/${file}?ref=${sha}`, { headers: { "user-agent": "madrid-live", accept: "application/vnd.github.raw" }, cf: { cacheTtl: 0, cacheEverything: false } });
+    if (r.ok) { const t = await r.text(); if (t && t.trim().length) return t; }
+  } catch (e) {}
+  try {
+    const r2 = await fetch(`https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/${file}?cb=${Date.now()}-${Math.random().toString(36).slice(2)}`, { headers: { "cache-control": "no-cache" }, cf: { cacheTtl: 0, cacheEverything: false } });
+    if (r2.ok) { const t2 = await r2.text(); if (t2 && t2.trim().length) return t2; }
+  } catch (e) {}
+  return null;
+}
+// 2026-12-06 (parent 22:15 EET): the allowlist must stop being a list a human extends by hand. A
+// published file is a .json at the root of the repo, so the repo's own listing is the register: __LV_FILES
+// stays as the base (KV-only names and the two live routes), and any other root .json the repo carries is
+// servable without a code change. state.json's own file list is not enough - 9 files we serve
+// (ds_*.json, pair_overlay*.json, ys_lineups_history.json, state.json itself) are in the repo and not in it.
+// Cached 120s like the other GitHub reads. If the listing cannot be fetched the answer is the static set,
+// i.e. exactly the old behaviour: a failed fetch never widens or narrows what is already served.
+let __RL_SET = null, __RL_T = 0;
+const __RL_NAME = /^[A-Za-z0-9_.-]+\.json$/;
+async function __lvDynFiles() {
+  const now = Date.now();
+  if (__RL_SET && now - __RL_T < 120000) return __RL_SET;
+  try {
+    const sha = await __ghSha();
+    const r = await fetch(`https://api.github.com/repos/Abu3obida10/Madrid-Releases/contents/?ref=${sha}`, { headers: { "user-agent": "madrid-live", accept: "application/vnd.github+json" }, cf: { cacheTtl: 0, cacheEverything: false } });
+    if (r.ok) {
+      const arr = await r.json();
+      if (Array.isArray(arr)) {
+        __RL_SET = new Set(arr.filter((x) => x && x.type === "file" && __RL_NAME.test(x.name)).map((x) => x.name));
+        __RL_T = now;
+      }
+    }
+  } catch (e) {}
+  return __RL_SET || new Set();
+}
+// 2026-12-07 (parent 17:06Z): the allowlist only knew flat root names, so match_details/index.json and every file
+// under lineups/ answered unknown_file while the data sat committed and reachable on raw.githubusercontent. That is
+// why the match-details screen was empty. Directories are additive: the flat set above still decides root names, and
+// these two are the only trees with published files. No traversal: one slash, a known top directory, a plain name.
+const __LV_DIR_PATH = /^(match_details|lineups|player_stats)\/[A-Za-z0-9_.-]+\.json$/;
+
+// 2026-12-08 (parent 17:05 EET, docs/worker-nested-manifest-request.md): /v1/files said nothing about the nested
+// paths, so the served-vs-committed guard asked for each of the 1,804 one at a time - 43,400 requests a day against
+// a plan of 100,000, which is what took this worker to 1027. One row per nested path, and the hash is the hash of
+// what a GET of that path returns, never the store record's (the v8.6 comment above says why).
+const __LV_NESTED_TREES = ["match_details", "lineups", "player_stats"];
+const __LV_NESTED_HASH_LIMIT = 500;
+let __LV_NT_SET = null, __LV_NT_T = 0;
+async function __lvNestedPaths() {
+  // the repo is the list, not the store: a path served from the repo has no record to list, and leaving it out
+  // would read as "not served" - a different claim from "served from the repo".
+  const now = Date.now();
+  if (__LV_NT_SET && now - __LV_NT_T < 120000) return __LV_NT_SET;
+  try {
+    const sha = await __ghSha();
+    const r = await fetch(`https://api.github.com/repos/Abu3obida10/Madrid-Releases/git/trees/${sha}?recursive=1`, { headers: { "user-agent": "madrid-live", accept: "application/vnd.github+json" }, cf: { cacheTtl: 0, cacheEverything: false } });
+    if (r.ok) {
+      const j = await r.json();
+      const arr = Array.isArray(j && j.tree) ? j.tree : [];
+      __LV_NT_SET = arr.filter((x) => x && x.type === "blob" && __lvDirFile(x.path)).map((x) => x.path);
+      __LV_NT_T = now;
+    }
+  } catch (e) {}
+  return __LV_NT_SET || [];
+}
+async function __lvNestedFiles(env) {
+  const paths = new Set(await __lvNestedPaths());
+  const stored = new Set();
+  for (const tree of __LV_NESTED_TREES) {
+    let cursor;
+    try {
+      do {
+        const page = await env.LIVE.list({ prefix: `f:${tree}/`, cursor });
+        for (const k of page.keys) { const p = k.name.slice(2); if (__lvDirFile(p)) stored.add(p); }
+        cursor = page.list_complete ? null : page.cursor;
+      } while (cursor);
+    } catch (e) {}
+  }
+  for (const p of stored) paths.add(p);
+  const rows = [];
+  let hashed = 0;
+  for (const p of [...paths].sort()) {
+    if (stored.has(p) && hashed < __LV_NESTED_HASH_LIMIT) {
+      const r = await __lvLoad(env, p);
+      hashed++;
+      rows.push({ path: p, served: r ? "kv" : "repo", sha256: r ? r.sha256 : null, size: r ? r.bytes : null, modified: r ? r.updated_at : null });
+    } else {
+      rows.push({ path: p, served: stored.has(p) ? "kv" : "repo", sha256: null, size: null, modified: null });
+    }
+  }
+  return { rows, hashed, stored: stored.size, limit_hit: stored.size > __LV_NESTED_HASH_LIMIT };
+}
+function __lvDirFile(file) {
+  return typeof file === "string" && __LV_DIR_PATH.test(file) && !file.includes("..");
+}
+async function __lvAllowed(file) {
+  if (__LV_FILES.has(file)) return true;
+  if (__lvDirFile(file)) return true;
+  if (typeof file !== "string" || !__RL_NAME.test(file)) return false;
+  return (await __lvDynFiles()).has(file);
+}
+// v8.13 (parent 01:18Z): the repo-vs-registry audit lives at module scope so the Durable Object can show it in
+// /debug too. Cached 120s: /debug is read far more often than the repo list changes, and the DO should not fetch
+// GitHub on every wake.
+let __RA_CACHE = null, __RA_T = 0;
+async function __repoAudit() {
+  const now = Date.now();
+  if (__RA_CACHE && now - __RA_T < 120000) return Object.assign({}, __RA_CACHE, { cached: true, age_s: Math.round((now - __RA_T) / 1000) });
+  try {
+    const sha = await __ghSha();
+    const r = await fetch(`https://api.github.com/repos/Abu3obida10/Madrid-Releases/contents/?ref=${sha}`, { headers: { "user-agent": "madrid-live", accept: "application/vnd.github+json" }, cf: { cacheTtl: 0, cacheEverything: false } });
+    if (!r.ok) { __RA_CACHE = { at: new Date().toISOString(), error: "repo_list_http_" + r.status }; __RA_T = now; return __RA_CACHE; }
+    const arr = await r.json();
+    const files = Array.isArray(arr) ? arr.filter((x) => x.type === "file" && /\.json$/.test(x.name)).map((x) => x.name) : [];
+    __RA_CACHE = { at: new Date().toISOString(), sha, repo_file_count: files.length, repo_missing: files.filter((f) => !__LV_FILES.has(f)), registered_but_not_in_repo: [...__LV_FILES].filter((f) => !files.includes(f)) };
+  } catch (e) { __RA_CACHE = { at: new Date().toISOString(), error: String((e && e.message) || e).slice(0, 80) }; }
+  __RA_T = now; return __RA_CACHE;
+}
+// ---------------------------------------------------------------------------
+// centre_gap audit (read-only): is every match_channels fixture in match_center?
+// Parent 2026-12-06 03:38Z: the centre was 120 fixtures behind the channel list and nothing said so.
+// Identity is (date, normalised home, normalised away) - never match_key: 13 fixtures live in both
+// files under two different keys. A channel key counts as represented when the centre row carries it
+// as match_key or inside legacy_keys. Cached 120s, like __repoAudit. Never writes anything.
+let __CA_CACHE = null, __CA_T = 0;
+function __cnorm(s) {
+  return String(s || "").normalize("NFKC").trim().toLowerCase()
+    .replace(/[\u064b-\u0652\u0640]/g, "")
+    .replace(/[أإآىةؤئ]/g, (c) => ({ "أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه", "ؤ": "و", "ئ": "ي" }[c] || c))
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+function __cident(date, home, away) {
+  const d = String(date || "").slice(0, 10);
+  const h = __cnorm(home), a = __cnorm(away);
+  return d && h && a ? d + "|" + h + "|" + a : null;
+}
+// 2026-12-06 (parent 03:43Z): every system that serves data must say how old it is, in the face of
+// whoever reads it. The refresh-stats lane failed for 1h45m and nothing showed it: the feed kept
+// serving the last good file and /debug had no notion of age. This reads the last commit that touched
+// match_stats.json (one cheap call, cached 120s) and reports stats_age_s; the alarm logs a glog line
+// once every 30 minutes while the file is older than 90 minutes.
+let __SA_CACHE = null, __SA_T = 0;
+async function __statsAge() {
+  const now = Date.now();
+  if (__SA_CACHE && now - __SA_T < 120000) return Object.assign({}, __SA_CACHE, { cached: true });
+  try {
+    const r = await fetch("https://api.github.com/repos/Abu3obida10/Madrid-Releases/commits?path=match_stats.json&per_page=1", { headers: { "user-agent": "madrid-live", accept: "application/vnd.github+json" }, cf: { cacheTtl: 0, cacheEverything: false } });
+    if (!r.ok) { __SA_CACHE = { at: new Date().toISOString(), error: "http_" + r.status }; __SA_T = now; return __SA_CACHE; }
+    const arr = await r.json();
+    const c = Array.isArray(arr) && arr[0] ? arr[0] : null;
+    const t = c && c.commit && (c.commit.committer || c.commit.author);
+    const when = t && t.date ? Date.parse(t.date) : null;
+    __SA_CACHE = { at: new Date().toISOString(), published_at: when ? new Date(when).toISOString() : null, stats_age_s: when ? Math.round((now - when) / 1000) : null };
+  } catch (e) { __SA_CACHE = { at: new Date().toISOString(), error: String((e && e.message) || e).slice(0, 80) }; }
+  __SA_T = now; return __SA_CACHE;
+}
+// 2026-12-06 (parent 04:01Z): stats_age_s says the file is old, not that the lane is dead. This asks
+// GitHub for the last refresh-stats run so /debug can say which one it is: a green run with an old file
+// is a different fault from no run at all.
+let __SL_CACHE = null, __SL_T = 0;
+async function __statsLane() {
+  const now = Date.now();
+  if (__SL_CACHE && now - __SL_T < 120000) return Object.assign({}, __SL_CACHE, { cached: true, age_s: Math.round((now - __SL_T) / 1000) });
+  try {
+    const r = await fetch("https://api.github.com/repos/Abu3obida10/Madrid-Releases/actions/workflows/refresh-stats.yml/runs?per_page=1", { headers: { "user-agent": "madrid-live", accept: "application/vnd.github+json" }, cf: { cacheTtl: 0, cacheEverything: false } });
+    if (!r.ok) { __SL_CACHE = { at: new Date().toISOString(), error: "http_" + r.status }; __SL_T = now; return __SL_CACHE; }
+    const j = await r.json();
+    const run = (j.workflow_runs || [])[0] || null;
+    const started = run && run.created_at ? Date.parse(run.created_at) : null;
+    __SL_CACHE = {
+      at: new Date().toISOString(),
+      stats_lane_last_ok: run ? (run.conclusion || run.status) : null,
+      last_run_at: run ? run.created_at : null,
+      last_run_age_s: started ? Math.round((now - started) / 1000) : null,
+      run_number: run ? run.run_number : null,
+      event: run ? run.event : null,
+      head_sha: run ? String(run.head_sha || "").slice(0, 10) : null,
+      total_runs: j.total_count == null ? null : j.total_count
+    };
+  } catch (e) { __SL_CACHE = { at: new Date().toISOString(), error: String((e && e.message) || e).slice(0, 80) }; }
+  __SL_T = now; return __SL_CACHE;
+}
+// 2026-12-06 (parent 03:55Z): the guard already fails the workflow when a stats row is keyed outside
+// match_channels, but that number only existed in a log nobody reads. The same count now lives on
+// /debug, computed from the live pair rather than from whatever the last run happened to say.
+let __STA_CACHE = null, __STA_T = 0;
+async function __statsAudit() {
+  const now = Date.now();
+  if (__STA_CACHE && now - __STA_T < 120000) return Object.assign({}, __STA_CACHE, { cached: true, age_s: Math.round((now - __STA_T) / 1000) });
+  try {
+    const [rs, rc] = await Promise.all([
+      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_stats.json", { headers: { "user-agent": "MadridTV-personal-app" } }),
+      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json", { headers: { "user-agent": "MadridTV-personal-app" } })
+    ]);
+    if (!rs.ok || !rc.ok) { __STA_CACHE = { at: new Date().toISOString(), error: "http_" + rs.status + "_" + rc.status }; __STA_T = now; return __STA_CACHE; }
+    const st = await rs.json(), ch = await rc.json();
+    const rows = st.matches || [], channels = ch.matches || [];
+    const chKeys = new Set(), legacyTo = new Map();
+    for (const c of channels) {
+      if (!c.match_key) continue;
+      chKeys.add(c.match_key);
+      for (const lk of (c.legacy_keys || [])) if (lk && lk !== c.match_key) legacyTo.set(lk, c.match_key);
+    }
+    const km = (st.key_map && typeof st.key_map === "object") ? st.key_map : {};
+    let unmatched = 0, viaLegacy = 0, viaMap = 0;
+    const sample = [];
+    const seenFm = new Map();
+    let dupFm = 0, withStats = 0, statRows = 0;
+    for (const r of rows) {
+      const k = r.match_key;
+      if (r.stats && r.stats.length) { withStats++; statRows += r.stats.length; }
+      const fm = r.fotmob_match_id == null ? "" : String(r.fotmob_match_id);
+      if (fm) { if (seenFm.has(fm)) dupFm++; else seenFm.set(fm, k); }
+      if (!k || chKeys.has(k)) continue;
+      if (legacyTo.has(k)) { viaLegacy++; continue; }
+      if (km[k] && chKeys.has(km[k])) { viaMap++; continue; }
+      unmatched++;
+      if (sample.length < 10) sample.push(k);
+    }
+    __STA_CACHE = {
+      at: new Date().toISOString(),
+      stats_rows: rows.length, channels_n: channels.length,
+      stats_unmatched: unmatched, stats_unmatched_sample: sample,
+      stats_via_legacy: viaLegacy, stats_via_key_map: viaMap,
+      stats_dup_fotmob: dupFm, stats_with_stats: withStats, stats_stat_rows: statRows,
+      key_map_n: Object.keys(km).length,
+      stats_updated: st.updated_at || null, channels_updated: ch.updated || null
+    };
+  } catch (e) { __STA_CACHE = { at: new Date().toISOString(), error: String((e && e.message) || e).slice(0, 80) }; }
+  __STA_T = now; return __STA_CACHE;
+}
+async function __centreAudit() {
+  const now = Date.now();
+  if (__CA_CACHE && now - __CA_T < 120000) return Object.assign({}, __CA_CACHE, { cached: true, age_s: Math.round((now - __CA_T) / 1000) });
+  try {
+    const [rc, rk] = await Promise.all([
+      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json", { headers: { "user-agent": "MadridTV-personal-app" } }),
+      fetch("https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json", { headers: { "user-agent": "MadridTV-personal-app" } })
+    ]);
+    if (!rc.ok || !rk.ok) { __CA_CACHE = { at: new Date().toISOString(), error: "http_" + rc.status + "_" + rk.status }; __CA_T = now; return __CA_CACHE; }
+    const ch = await rc.json(), ct = await rk.json();
+    const channels = ch.matches || [], centre = ct.matches || [];
+    const have = new Set(), keys = new Set();
+    for (const r of centre) {
+      if (r.match_key) keys.add(r.match_key);
+      for (const k of (r.legacy_keys || [])) keys.add(k);
+      const id = __cident(r.date || String(r.kickoff_utc || "").slice(0, 10), r.home_ar, r.away_ar);
+      if (id) have.add(id);
+    }
+    const missing = [], missing_keys = [];
+    for (const m of channels) {
+      const id = __cident(m.date || String(m.kickoff_utc || "").slice(0, 10), m.home_name_ar || m.home, m.away_name_ar || m.away);
+      if (!id) continue;
+      if (!have.has(id) && !keys.has(m.match_key)) {
+        missing.push(m.match_key);
+        if (missing.length <= 20) missing_keys.push({ key: m.match_key, home: m.home_name_ar || m.home, away: m.away_name_ar || m.away });
+      }
+    }
+    __CA_CACHE = {
+      at: new Date().toISOString(),
+      channels_n: channels.length, centre_n: centre.length,
+      centre_gap: missing.length, centre_gap_sample: missing_keys,
+      channels_updated: ch.updated || null, centre_updated: ct.updated_at || null
+    };
+  } catch (e) { __CA_CACHE = { at: new Date().toISOString(), error: String((e && e.message) || e).slice(0, 80) }; }
+  __CA_T = now; return __CA_CACHE;
+}
+
+async function __lvRepoPassthrough(env, file) {
+  // 60s edge cache (parent 00:55Z): a stable URL in one-minute buckets, so the CDN can actually answer.
+  const bucket = Math.floor(Date.now() / 60000);
+  const url = `https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/${file}?b=${bucket}`;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 9000);
+  let text = null;
+  try {
+    const res = await fetch(url, { signal: ctl.signal, headers: { "cache-control": "max-age=60" }, cf: { cacheTtl: 60, cacheEverything: true } });
+    if (!res.ok) return null;
+    text = await res.text();
+  } catch (e) { return null; } finally { clearTimeout(timer); }
+  if (!text || !text.trim().length) return null;
+  __METRICS.stats_n++; __METRICS.stats_bytes += text.length;
+  let stamp = null;
+  const head = text.slice(0, 4096);
+  const m = head.match(/"updated_at"\s*:\s*"([^"]+)"/) || head.match(/"updated"\s*:\s*"([^"]+)"/) || head.match(/"generated_utc"\s*:\s*"([^"]+)"/);
+  if (m) stamp = m[1];
+  const cyc = await __lvCycle(env);
+  return new Response(text, { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=60", "x-file": file, "x-source": "repo-fresh", "x-published-at": stamp || new Date().toISOString(), "x-cycle-at": cyc || "", "access-control-allow-origin": "*", ...__lvExpose } });
+}
+async function __lvRepoFresh(env, file, stored) {
+  let text = null;
+  try { text = await __ghRaw(file); } catch (e) { text = null; }
+  if (!text || !text.trim().length) return null;
+  let stamp = null;
+  try { const j = JSON.parse(text); stamp = j.updated_at || j.updated || j.generated_at || j.generated_utc || j.cycle_at || null; } catch (e) { return null; }
+  // v8.7 (parent 01:09Z): content decides, not the stamp. The publisher rewrote match_channels.json
+  // (crests added, 725,634 -> 775,827 bytes) without moving updated_at, so a stamp-only comparison kept
+  // serving the older KV copy with zero crests. Identical bytes are the only reason to fall back.
+  const hash = await __lvSha(text);
+  if (stored && stored.sha256 && stored.sha256 === hash) return null;
+  const cyc = await __lvCycle(env);
+  const etag = `"${hash}"`;
+  const headers = { "x-file": file, "x-published-at": stamp || "", "x-content-sha256": hash, "x-cycle-at": cyc || "", "x-source": "repo-fresh", etag, "cache-control": "no-store" };
+  return new Response(text, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose } });
+}
+const __REPO_FRESH = new Set(["cycle_stamp.json","lineups_index.json","match_details/index.json","player_names_ar.json","competition_standings.json","competition_scorers.json","crests_by_id.json","match_center.json","match_live.json","match_scorers.json","league_scorers.json","match_channels.json","team_crests.json","favorites_fixtures.json","match_table.json","match_h2h.json","team_stats.json","league_scorers_ar.json","channel_ys_layer.json","cycle_decisions.json","ds_cards.json","ds_history.json","ds_tables.json","frequencies.json","kickoff_map.json","league_scorers_eg.json","league_table_map.json","leagues.json","match_satellite.json","pair_overlay.json","pair_overlay_v10_sources.json","pair_overlay_v4_delta.json","pair_overlay_v6_state.json","sat_feeds.json","schedule_merge_dec4_7.json","team_canon.json","team_name_map.json","ys_cards.json","ys_lineups_history.json","ys_match_page.json","ys_names.json","live_ticks.json","news.json"]);
+
+/* 2026-12-08 (parent 01:37Z): a served file must not present a generation-time clock as the current one. live_ticks.json sat at 23:13:54Z while its own body still said age_s: 1 and paused: false, values frozen when it was written. So every serve stamps itself: served_utc is when these bytes left the worker, and age/staleness/paused are computed from the file own data stamp at read time. */ const __LV_SERVE_STAMP=new Set(["live_ticks.json"]); const __LV_LIVE_STALE_S=300; async function __lvStamp(u,resp){ try{ if(!resp||!resp.body) return resp; const nm=u.pathname.indexOf("/v1/file/")===0?decodeURIComponent(u.pathname.slice(9)):""; if(!__LV_SERVE_STAMP.has(nm)) return resp; const text=await resp.clone().text(); const j=JSON.parse(text); if(!j||typeof j!=="object"||Array.isArray(j)) return resp; const now=Date.now(); const fileAt=Date.parse(j.generated_utc||j.updated_at||""); const dataAt=Date.parse(j.last_poll_utc||j.generated_utc||j.updated_at||""); const fileAge=isFinite(fileAt)?Math.max(0,Math.round((now-fileAt)/1000)):null; const dataAge=isFinite(dataAt)?Math.max(0,Math.round((now-dataAt)/1000)):null; const stale=fileAge===null||fileAge>__LV_LIVE_STALE_S||(dataAge!==null&&dataAge>__LV_LIVE_STALE_S); const wasPaused=j.paused===true; const out=Object.assign({},j,{served_utc:new Date(now).toISOString(),file_age_s:fileAge,age_s:dataAge,stale_ms:dataAge===null?null:dataAge*1000,paused:wasPaused||stale,paused_at_generation:wasPaused,lane_state:stale?"stale":(wasPaused?"paused":"live"),stale_after_s:__LV_LIVE_STALE_S}); const h=new Headers(resp.headers); h.set("x-served-at",out.served_utc); h.set("x-served-stamp","serve-time"); h.delete("etag"); h.delete("x-content-sha256"); h.set("cache-control","no-store"); return new Response(JSON.stringify(out),{status:200,headers:h}); }catch(e){ return resp; } } async function liveRoutes(req, env, u) {
+  let p = u.pathname.replace(/\/+$/, "") || "/";
+  // 2026-12-06 (parent 04:03Z): one rule for paths. A published file lives at /v1/file/<name>, and the bare
+  // /<name>.json is the same file, not a second route. Before this, every bare path except the two live ones
+  // fell through to the catch-all and returned the 11-byte body "madrid-live": the app parsed nothing and
+  // said nothing, which is how the lineups fallback died without a single error anywhere.
+  if (/^\/[A-Za-z0-9_.-]+\.json$/.test(p) && p !== "/live_ticks.json" && p !== "/live_news.json") p = "/v1/file" + p;
+  // v8.28: match_live.json is derived at request time. The stored bytes and their hash are untouched -
+  // this route returns a response built from the published base plus the worker's own live lane.
+  if (p === "/v1/file/match_live.json" && req.method !== "POST") { const dv = await __lvDerivedML(req, env, u); if (dv) return dv; }
+  // State-changing Hub routes: gated here, before the request can reach the Durable Object.
+  // Authorised requests fall through untouched, so /start, /stop and /ramp behave exactly as before.
+  // /ramp only for now: nothing calls it. /start and /stop stay open until the live lane can
+  // fill the key at use time, because its nightly deploy calls stop, deploy, start by hand.
+  if (p === "/ramp") {
+    if (!__lvSame(__lvKey(req, u), env.PUBLISH_KEY)) return __lvJ({ ok: false, error: "unauthorized" }, 401, { "cache-control": "no-store" });
+    return null;
+  }
+  const __lvMine = p === "/v1/publish" || p === "/v1/files" || p === "/v1/bundle" || p === "/v1/metrics" || p.startsWith("/v1/file/") || p.startsWith("/v1/gh/") || p.startsWith("/v1/verify/");
+  if (!__lvMine && !p.startsWith("/v1/")) return null;
+  if (!__lvMine) return __lvJ({ ok: false, error: "not_found", service: "madrid-live" }, 404, { "cache-control": "no-store" });
+  if (req.method === "OPTIONS") return __lvJ({}, 204, { "access-control-allow-methods": "GET, HEAD, POST, OPTIONS", "access-control-allow-headers": "content-type, x-publish-key", "access-control-max-age": "86400" });
+
+  if (p === "/v1/publish") {
+    if (req.method !== "POST") return __lvJ({ ok: false, error: "method_not_allowed" }, 405, { allow: "POST, OPTIONS" });
+    // Auth before the body is read: an unauthenticated request can never store.
+    if (!__lvSame(__lvKey(req, u), env.PUBLISH_KEY)) return __lvJ({ ok: false, error: "unauthorized" }, 401, { "cache-control": "no-store" });
+    const raw = await req.text();
+    if (raw.length > __LV_MAX) return __lvJ({ ok: false, error: "body_too_large", max_bytes: __LV_MAX }, 413);
+    let body; try { body = JSON.parse(raw); } catch { return __lvJ({ ok: false, error: "bad_json" }, 400); }
+    const file = typeof body?.file === "string" ? body.file.trim() : "";
+    if (!(await __lvAllowed(file))) return __lvJ({ ok: false, error: "unknown_file", allowed: [...__LV_FILES] }, 400);
+    if (body.content === undefined || body.content === null) return __lvJ({ ok: false, error: "missing_content" }, 400);
+    const text = typeof body.content === "string" ? body.content : JSON.stringify(body.content);
+    const hash = await __lvSha(text);
+    let cyc = typeof body.cycle_at === "string" ? body.cycle_at : null;
+    if (!cyc && file === "cycle_stamp.json") { try { const o = typeof body.content === "string" ? JSON.parse(body.content) : body.content; cyc = o?.cycle_at || null; } catch {} }
+    const prev = await __lvLoad(env, file);
+    if (prev && prev.sha256 === hash) return __lvJ({ ok: true, file, sha256: hash, bytes: text.length, updated_at: prev.updated_at, unchanged: true, cycle_at: cyc || prev.cycle_at || null });
+    const record = { file, sha256: hash, bytes: text.length, updated_at: new Date().toISOString(), source: typeof body.source === "string" ? body.source.slice(0, 40) : null, cycle_at: cyc, content: text };
+    await env.LIVE.put(`f:${file}`, JSON.stringify(record));
+    return __lvJ({ ok: true, file, sha256: hash, bytes: text.length, updated_at: record.updated_at, unchanged: false, cycle_at: cyc });
+  }
+
+  if (p === "/v1/metrics") {
+    return __lvJ({ ok: true, since: __METRICS.since, match_stats_requests: __METRICS.stats_n, match_stats_bytes: __METRICS.stats_bytes, avg_bytes: __METRICS.stats_n ? Math.round(__METRICS.stats_bytes / __METRICS.stats_n) : 0 }, 200, { "cache-control": "no-store" });
+  }
+
+  if (p === "/v1/files") {
+    if (req.method !== "GET" && req.method !== "HEAD") return __lvJ({ ok: false, error: "method_not_allowed" }, 405, { allow: "GET, HEAD, OPTIONS" });
+    // v8.7 (parent 01:09Z): this listed only the files the Hub had stored (4 of 42), so the app could not
+    // see the rest. Every file the worker can serve is listed; source says where the bytes come from.
+    const __dyn = await __lvDynFiles();
+    const __dynOnly = [...__dyn].filter((f) => !__LV_FILES.has(f));
+    const __allFiles = __dynOnly.length ? [...__LV_FILES, ...__dynOnly] : [...__LV_FILES];
+    const out = [];
+    for (const f of __allFiles) {
+      const r = await __lvLoad(env, f);
+      // 2026-12-06 (parent 04:03Z): report what a request for this file actually returns, not what the store
+      // happens to hold. match_live.json sat in the store at a two-day-old 150,350 bytes while /v1/file served
+      // the repo copy; anyone measuring this list got the wrong answer about the wrong file.
+      const served = f === "match_stats.json" ? "repo-passthrough"
+        : (f === "live_ticks.json" || f === "live_news.json") ? "live-route"
+        : __REPO_FRESH.has(f) ? "repo-fresh"
+        : r ? "kv" : "repo";
+      out.push({ file: f, served,
+        sha256: r ? r.sha256 : null, bytes: r ? r.bytes : null, updated_at: r ? r.updated_at : null,
+        source: r ? (r.source || "hub") : "repo", cycle_at: r ? (r.cycle_at || null) : null,
+        kv_bytes: r ? r.bytes : null, kv_updated_at: r ? r.updated_at : null, kv_source: r ? (r.source || "hub") : null });
+    }
+    out.sort((a, b) => ((b.updated_at || "") < (a.updated_at || "") ? -1 : (b.updated_at || "") > (a.updated_at || "") ? 1 : a.file < b.file ? -1 : 1));
+    const kvN = out.filter((x) => x.served === "kv").length;
+    const __nested = await __lvNestedFiles(env);
+    // v8.12 (parent 01:17Z): the list must audit itself against the repo. A file published to main but never
+    // registered here 404s the moment the app switches to this base, and nobody notices until a screen breaks.
+    let repoFiles = null, repoMissing = null, repoExtra = null, repoErr = null;
+    try {
+      const sha = await __ghSha();
+      const rr = await fetch(`https://api.github.com/repos/Abu3obida10/Madrid-Releases/contents/?ref=${sha}`, { headers: { "user-agent": "madrid-live", accept: "application/vnd.github+json" }, cf: { cacheTtl: 0, cacheEverything: false } });
+      if (rr.ok) {
+        const arr = await rr.json();
+        if (Array.isArray(arr)) {
+          repoFiles = arr.filter((x) => x.type === "file" && /\.json$/.test(x.name)).map((x) => x.name);
+          repoMissing = repoFiles.filter((f) => !__LV_FILES.has(f));
+          repoExtra = [...__LV_FILES].filter((f) => !repoFiles.includes(f));
+        }
+      } else repoErr = "repo_list_http_" + rr.status;
+    } catch (e) { repoErr = String(e && e.message || e).slice(0, 80); }
+    return __lvJ({ ok: true, service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, registered_but_not_in_repo: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, files: out, nested_files: __nested.rows, nested_count: __nested.rows.length, nested_hashed: __nested.hashed, nested_kv_stored: __nested.stored, nested_hash_limit_hit: __nested.limit_hit }, 200, { "cache-control": "no-store" });
+  }
+
+  if (p === "/v1/bundle") {
+    if (req.method !== "GET" && req.method !== "HEAD") return __lvJ({ ok: false, error: "method_not_allowed" }, 405, { allow: "GET, HEAD, OPTIONS" });
+    const want = (u.searchParams.get("files") || "").split(",").map((s) => s.trim()).filter(Boolean);
+    const list = want.length ? want.filter((f) => __LV_FILES.has(f)) : [...__LV_FILES];
+    let cyc = await __lvCycle(env);
+    const files = {};
+    for (const f of list) {
+      const r = await __lvLoad(env, f); if (!r) continue;
+      let parsed = null; try { parsed = JSON.parse(r.content); } catch { parsed = r.content; }
+      files[f] = { sha256: r.sha256, published_at: r.updated_at, cycle_at: r.cycle_at || null, content: parsed };
+      if (!cyc && r.cycle_at) cyc = r.cycle_at;
+    }
+    return __lvJ({ ok: true, service: "madrid-live", ts: new Date().toISOString(), cycle_at: cyc, count: Object.keys(files).length, files }, 200, { "cache-control": "no-store" });
+  }
+
+  // /v1/gh/<name>: read-through to the repo for a known data file, with the CDN defeated.
+  // The app's main data path. Never touches the Hub, never wakes the Durable Object.
+  if (p.startsWith("/v1/verify/")) {
+    if (req.method !== "GET" && req.method !== "HEAD") return __lvJ({ ok: false, error: "method_not_allowed" }, 405, { allow: "GET, HEAD, OPTIONS" });
+    const file = decodeURIComponent(p.slice("/v1/verify/".length));
+    if (!(await __lvAllowed(file))) return __lvJ({ ok: false, error: "unknown_file" }, 404, { "cache-control": "no-store" });
+    const t = await __ghRaw(file);
+    if (!t) return __lvJ({ ok: false, error: "fetch_failed", file }, 502, { "cache-control": "no-store" });
+    const h = await __lvSha(t);
+    const __bytes = new TextEncoder().encode(t).length; // v8.10: t.length is UTF-16 code units; Arabic JSON is 2 bytes/char
+    let rows = null, both = null;
+    try {
+      const j = JSON.parse(t);
+      const arr = j.matches || j.rows || j.fixtures || j.tables || j.competitions || j.pages || null;
+      if (Array.isArray(arr)) { rows = arr.length; both = arr.filter((r) => r && r.home_crest && r.away_crest).length; }
+      else if (arr && typeof arr === "object") { rows = Object.keys(arr).length; both = null; }
+    } catch (e) {}
+    // 2026-12-06 (parent 05:56Z): bytes/rows here measure the BASE blob on GitHub, while /v1/file/<name>
+    // returns a derived response (match_live.json) - two different numbers under one field name kept a quality
+    // gate permanently red. The names now say what they measure, and the response size is reported beside it.
+    let respBytes = null;
+    if (file === "match_live.json") { try { const dv = await __lvDerivedML(req, env, u); if (dv) { const bt = await dv.text(); respBytes = new TextEncoder().encode(bt).length; } } catch (e) {} }
+    __LAST_REPO[file] = { source_bytes: __bytes, sha256: h, rows, rows_with_both_crests: both, at: new Date().toISOString() };
+    return __lvJ({ ok: true, file, measures: "base_blob", source_bytes: __bytes, bytes: __bytes, response_bytes: respBytes, response_derived: file === "match_live.json" ? "worker-request-time" : null, sha256: h, rows, rows_with_both_crests: both, served_via: "github-api-pinned-sha" }, 200, { "cache-control": "no-store" });
+  }
+
+  if (p.startsWith("/v1/gh/")) {
+    if (req.method !== "GET" && req.method !== "HEAD") return __lvJ({ ok: false, error: "method_not_allowed" }, 405, { allow: "GET, HEAD, OPTIONS" });
+    const file = decodeURIComponent(p.slice("/v1/gh/".length));
+    if (!(await __lvAllowed(file))) return __lvJ({ ok: false, error: "unknown_file", allowed: [...__LV_FILES] }, 404, { "cache-control": "no-store" });
+    const url = `https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/${file}?cb=${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 4000);
+    let res;
+    try {
+      res = await fetch(url, {
+        signal: ctl.signal,
+        headers: { "cache-control": "no-cache", "pragma": "no-cache" },
+        cf: { cacheTtl: 0, cacheEverything: false },
+      });
+    } catch (e) {
+      return __lvJ({ ok: false, error: "upstream_failed", detail: String(e && e.message || e).slice(0, 80) }, 502, { "cache-control": "no-store" });
+    } finally { clearTimeout(timer); }
+    if (!res.ok) return __lvJ({ ok: false, error: "upstream_status", status: res.status }, 502, { "cache-control": "no-store" });
+    const text = await res.text();
+    // An empty 200 must be impossible: the app has to be able to tell "fetch failed" from "file is empty".
+    if (!text || !text.trim().length) return __lvJ({ ok: false, error: "upstream_empty" }, 502, { "cache-control": "no-store" });
+    const hash = await __lvSha(text);
+    const cyc = await __lvCycle(env);
+    return new Response(text, {
+      status: 200,
+      headers: {
+        "content-type": "application/json",
+        "cache-control": "no-store",
+        etag: `"${hash}"`,
+        "x-file": file,
+        "x-source": "repo-read-through",
+        "x-fetched-at": new Date().toISOString(),
+        "x-content-sha256": hash,
+        "x-cycle-at": cyc || "",
+        "access-control-allow-origin": "*",
+        ...__lvExpose,
+      },
+    });
+  }
+
+  // /v1/file/<name>
+  if (req.method !== "GET" && req.method !== "HEAD") return __lvJ({ ok: false, error: "method_not_allowed" }, 405, { allow: "GET, HEAD, OPTIONS" });
+  const file = decodeURIComponent(p.slice("/v1/file/".length));
+  if (!(await __lvAllowed(file))) return __lvJ({ ok: false, error: "unknown_file" }, 404, { "cache-control": "no-store" });
+  const r = await __lvLoad(env, file);
+  // 2026-12-06 00:20Z: the store can lag the repo (match_live was 2 days old on /v1/file while the repo
+  // had the same file current). For the files the app reads as state, serve the newer of the two.
+  // 2026-12-06 00:53Z: match_stats.json is 2.86MB. Hashing/parsing it per request is CPU the worker does not
+  // need to spend, and the app opens a match page with it every time. Serve it straight through from the repo.
+  if (file === "match_stats.json") {
+    const big = await __lvRepoPassthrough(env, file);
+    if (big) return big;
+  }
+  if (__REPO_FRESH.has(file)) {
+    const fresh = await __lvRepoFresh(env, file, r);
+    if (fresh) return fresh;
+  }
+  // 2026-12-06 (parent 04:03Z): a file main carries is servable even when the store never received it.
+  // state.json and match_events.json answered not_published here while sitting in the repo the whole time.
+  if (!r) { const viaRepo = await __lvRepoPassthrough(env, file); if (viaRepo) return viaRepo; }
+  if (!r) return __lvJ({ ok: false, error: "not_published" }, 404, { "cache-control": "no-store" });
+  const cyc = await __lvCycle(env);
+  const etag = `"${r.sha256}"`;
+  const headers = { "x-file": r.file, "x-published-at": r.updated_at, "x-content-sha256": r.sha256, "x-cycle-at": cyc || r.cycle_at || "", etag, "cache-control": "no-store" };
+  if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
+  return new Response(r.content, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose } });
+}
+--79eb1036ff1095ffffb95bd7f86b51e6810870ec58f7bbf1aff90d5e56f2
+Content-Disposition: form-data; name="detail.js"
+
+// detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
+// No network, no state. worker.js owns scheduling and storage.
+
+export const MAJOR_IDS = new Set([7, 11, 17, 25, 35, 649, 552]); // PL, LaLiga, Serie A, Bundesliga, Ligue 1, Saudi League, Egyptian Premier League
+// 552 = Egyptian Premier League. 365 names it just "Premier League" in competitionDisplayName (same string as England 7), so the name regex below can never match it; the id is the only reliable key.
+export function isMajor(id, name) {
+  if (MAJOR_IDS.has(+id)) return true;
+  const n = String(name || '');
+  if (/^Egypt.*Premier League/i.test(n)) return true; // kept as a fallback only: real display name is "Premier League", never matches
+  if (/^(UEFA )?Champions League/i.test(n)) return true;
+  return false;
+}
+
+export function photoUrl(athleteId, imageVersion) {
+  if (!athleteId || imageVersion == null) return null;
+  return 'https://imagecache.365scores.com/image/upload/v' + imageVersion + '/Athletes/' + athleteId;
+}
+
+// Parse one 365 game-detail response (lineups=true).
+// Returns {lineup:{home,away}|null, cards:[], subs:[], pl:{id:{name,aid,iv}}} or null.
+export function parseDetail(j) {
+  const g = j && j.game; if (!g) return null;
+  const mem = {};
+  for (const m of g.members || []) mem[m.id] = { id: m.id, name: m.name || null, short_name: m.shortName || null, number: m.jerseyNumber ?? null, aid: m.athleteId || null, iv: m.imageVersion ?? null };
+  const pl = {}; const use = id => { const p = mem[id]; if (p) pl[id] = { name: p.name, aid: p.aid, iv: p.iv }; return p; };
+  const lineup = {}; let any = false;
+  for (const side of ['home', 'away']) {
+    const c = g[side + 'Competitor']; const lu = c && c.lineups; if (!lu || !Array.isArray(lu.members)) continue;
+    const starters = [], bench = [];
+    for (const x of lu.members) {
+      const p = use(x.id); if (!p) continue;
+      const base = { id: p.id, name: p.name, short_name: p.short_name, number: p.number, position: (x.position && x.position.name) || null, aid: p.aid, iv: p.iv };
+      if (x.statusText === 'Starting') { const y = x.yardFormation || {}; starters.push({ ...base, x: y.fieldSide ?? null, y: y.fieldLine ?? null }); }
+      else if (x.statusText === 'Substitute') bench.push(base);
+    }
+    if (starters.length) { any = true; lineup[side] = { formation: lu.formation || null, is_probable: !!lu.isProbable, status: lu.status || null, starters, bench }; }
+  }
+  const hid = g.homeCompetitor && g.homeCompetitor.id, aid = g.awayCompetitor && g.awayCompetitor.id;
+  const cards = [], subs = [], goals = [], vars = [];
+  for (const e of g.events || []) {
+    const et = e.eventType || {}; const nm = String(et.name || '');
+    const team = e.competitorId === hid ? 'home' : (e.competitorId === aid ? 'away' : null);
+    if (!team) continue;
+    const base = { seq: e.order ?? e.num ?? null, minute: typeof e.gameTime === 'number' ? Math.floor(e.gameTime) : null, team };
+    if (e.addedTime > 0) base.added = e.addedTime;
+    if (et.id === 1) { const as = e.extraPlayers && e.extraPlayers[0]; use(e.playerId); if (as) use(as); goals.push({ ...base, player_id: e.playerId ?? null, assist_id: as ?? null }); continue; }
+    // 365 marks a disallowed goal as eventType.id 11 ("Goal Disallowed") with subTypeId 25 / subTypeName "Var"
+    // (checked against gameId 4741965, Man Utd x Coventry 2026-12-05, the 43' goal). The event carries NO playerId
+    // at all, so nothing here can name a player. Only subTypeId 25 is evidenced, so the label 365 sends is passed
+    // through as reason_ar rather than mapped to a guess; an unknown subtype still surfaces with its own label.
+    if (et.id === 11 || /disallow/i.test(nm)) { vars.push({ ...base, label: et.name ?? null, reason_ar: et.subTypeName ?? null, sub_type_id: et.subTypeId ?? null, player_id: e.playerId ?? null }); continue; }
+    if (/card/i.test(nm)) {
+      const type = /second/i.test(nm) ? 'second_yellow' : (/red/i.test(nm) ? 'red' : (/yellow/i.test(nm) ? 'yellow' : null)); if (!type) continue;
+      use(e.playerId); cards.push({ ...base, type, player_id: e.playerId ?? null });
+    } else if (et.id === 1000 || /^substitution$/i.test(nm)) {
+      // playerId is the player coming on, extraPlayers[0] the player going off (checked against the lineup of a real match)
+      const out = e.extraPlayers && e.extraPlayers[0];
+      use(e.playerId); use(out); subs.push({ ...base, in_id: e.playerId ?? null, out_id: out ?? null });
+    }
+  }
+  return { lineup: any ? lineup : null, cards, subs, goals, vars, pl };
+}
+
+// Join live goal events to the static scorer rows.
+// evs: goal events (any order, cancelled ones excluded by the caller). rows: scorers for the match.
+// Returns Map(seq -> {name, photo, assist}) only for events matched with confidence.
+export function resolveGoals(evs, rows) {
+  const out = new Map();
+  for (const team of ['home', 'away']) {
+    const a = evs.filter(e => e.team === team).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.seq - y.seq);
+    const b = rows.filter(r => r.side === team && r.type !== 'disallowed' && r.type != null && r.name)
+      .map((r, i) => ({ ...r, i })).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.i - y.i);
+    const ok = r => !r.unverified;
+    if (a.length && a.length === b.length) {
+      a.forEach((e, n) => { const r = b[n]; if (ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3) out.set(e.seq, { name: r.name, photo: r.photo || null, assist: r.assist || null }); });
+    } else if (a.length) {
+      const used = new Set();
+      for (const e of a) {
+        const c = b.filter(r => !used.has(r.i) && ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3);
+        if (c.length === 1) { used.add(c[0].i); out.set(e.seq, { name: c[0].name, photo: c[0].photo || null, assist: c[0].assist || null }); }
+      }
+    }
+  }
+  return out;
+}
+
+// compact rows kept in state
+export function compactRows(scorers) {
+  return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
+}
+--79eb1036ff1095ffffb95bd7f86b51e6810870ec58f7bbf1aff90d5e56f2
+Content-Disposition: form-data; name="livescore.js"
+
+// livescore.js - LiveScore as an independent source for status, minute and score.
+// Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
+// team_canon (cid ys:<id>) and ys_names (latin -> arabic, reversed); a LiveScore row joins
+// only when BOTH names match after normalisation AND the kickoff is within +/-10 minutes.
+// No inferred identity: an unmatched row stays unmatched.
+
+const STOP = new Set(['sc','fc','club','cf','cd','afc','ssc','ac','ca','de','the','fk','sk','if','bk','ff','u17','u19','u20','u23']);
+
+export function normName(s){
+  let x = String(s || '');
+  try { x = x.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
+  x = x.replace(/\u0131/g,'i').replace(/\u00f8/g,'o').replace(/\u00df/g,'ss').replace(/\u0111/g,'d');
+  x = x.toLowerCase().replace(/[^a-z0-9\s]/g,' ');
+  return x.split(/\s+/).filter(t => t && !STOP.has(t)).join(' ');
+}
+
+function ratio(a,b){
+  if (a === b) return 1;
+  const m = a.length, n = b.length;
+  if (!m || !n) return 0;
+  const d = new Array(n+1); for (let j=0;j<=n;j++) d[j]=j;
+  for (let i=1;i<=m;i++){ let prev=d[0]; d[0]=i;
+    for (let j=1;j<=n;j++){ const tmp=d[j]; d[j]=Math.min(d[j]+1, d[j-1]+1, prev + (a[i-1]===b[j-1]?0:1)); prev=tmp; } }
+  return 1 - d[n]/Math.max(m,n);
+}
+function nameEq(a,b){
+  if (!a || !b) return false;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  return ratio(a,b) > 0.85;
+}
+
+// arabic -> set(latin), built from team_canon teams[] and ys_names teams{lat:ar}
+export function buildIndex(teamCanon, ysNames){
+  const ar2lat = new Map();
+  const add = (ar, lat) => { const a = String(ar||'').trim(), l = normName(lat); if (!a || !l) return;
+    if (!ar2lat.has(a)) ar2lat.set(a, new Set()); ar2lat.get(a).add(l); };
+  for (const t of (teamCanon && teamCanon.teams) || []){
+    for (const a of t.names_ar || []) for (const l of t.names_latin || []) add(a, l);
+  }
+  for (const [lat, ar] of Object.entries((ysNames && ysNames.teams) || {})) if (typeof ar === 'string') add(ar, lat);
+  const byCid = new Map();
+  for (const t of (teamCanon && teamCanon.teams) || []) byCid.set(t.cid, t);
+  return { ar2lat, byCid };
+}
+
+function latinFor(idx, cid, arName){
+  const out = new Set();
+  const t = idx.byCid.get(cid);
+  for (const l of (t && t.names_latin) || []){ const n = normName(l); if (n) out.add(n); }
+  if (arName && idx.ar2lat.has(String(arName).trim())) for (const n of idx.ar2lat.get(String(arName).trim())) out.add(n);
+  return out;
+}
+
+const EPS_NS = new Set(['NS','Postp.','Canc.','Abn.','Awrd.']);
+export function parseEps(eps){
+  const s = String(eps == null ? '' : eps).trim();
+  if (!s) return { status: null, minute: null };
+  if (/^FT$/i.test(s) || /^AET$/i.test(s) || /^FT.?Pen/i.test(s) || /^AP$/i.test(s)) return { status: 'FT', minute: null };
+  if (/^HT$/i.test(s)) return { status: 'HT', minute: null };
+  if (/^Pen/i.test(s)) return { status: 'penalties', minute: null };
+  if (/^2nd Half$/i.test(s)) return { status: 'LIVE', minute: null };
+  if (EPS_NS.has(s)) return { status: 'not_started', minute: null };
+  const m = /^(\d{1,3})(?:\+(\d{1,2}))?'?$/.exec(s);
+  if (m) return { status: 'LIVE', minute: Number(m[1]) + (m[2] ? Number(m[2]) : 0) };
+  return { status: null, minute: null };
+}
+
+// minute is only carried when it is consistent with the kickoff (spec 4)
+export function minuteConsistent(minute, koMs, nowMs, status){
+  if (minute == null) return null;
+  const elapsedMin = Math.floor((nowMs - koMs) / 60000);
+  if (elapsedMin < 0) return null;
+  let allowance = 15;                                  // half time
+  if (elapsedMin > 45 + 15) allowance = 15 + 15;       // second half plus the break
+  if (minute > elapsedMin + 2) return null;            // a clock ahead of the wall clock
+  if (minute < elapsedMin - 45 - allowance) return null;
+  if (status === 'penalties' || status === 'FT') return null;
+  return minute;
+}
+
+// rows: [{key, ko, home, away, har, aar}]  events: LiveScore Events[]
+export function resolve(rows, events, idx, nowMs){
+  const byKey = new Map();
+  const cand = [];
+  for (const e of events || []){
+    let koMs = null; const esd = String(e.Esd || '');
+    if (esd.length >= 14){
+      koMs = Date.UTC(+esd.slice(0,4), +esd.slice(4,6)-1, +esd.slice(6,8), +esd.slice(8,10), +esd.slice(10,12), +esd.slice(12,14));
+    }
+    if (!koMs) continue;
+    const hn = normName((e.T1 && e.T1[0] && e.T1[0].Nm) || '');
+    const an = normName((e.T2 && e.T2[0] && e.T2[0].Nm) || '');
+    if (!hn || !an) continue;
+    cand.push({ e, koMs, hn, an });
+  }
+  for (const r of rows){
+    const parts = String(r.key || '').split('|');
+    const cidH = 'ys:' + String(parts[2] || '').replace(/^ys:/,'');
+    const cidA = 'ys:' + String(parts[3] || '').replace(/^ys:/,'');
+    const hSet = latinFor(idx, cidH, r.har), aSet = latinFor(idx, cidA, r.aar);
+    if (!hSet.size || !aSet.size) continue;
+    const hits = cand.filter(c => Math.abs(c.koMs - r.ko) <= 10*60000
+      && [...hSet].some(x => nameEq(x, c.hn)) && [...aSet].some(x => nameEq(x, c.an)));
+    if (hits.length !== 1) continue;                    // ambiguous or absent: no row
+    const e = hits[0].e, p = parseEps(e.Eps);
+    const minute = minuteConsistent(p.minute, r.ko, nowMs, p.status);
+    byKey.set(r.key, {
+      status: p.status, minute, minute_state: minute == null ? 'not_reported' : 'reported',
+      status_word: String(e.Eps == null ? '' : e.Eps),
+      // Tr excludes the shootout (Mali U17: Tr 2-2 with Trp 5-4), Trp is the shootout itself. Both are published
+      // numbers, so neither is derived from the other and neither is inferred from the other.
+      score: [Number(e.Tr1), Number(e.Tr2)],
+      pen: (e.Trp1 != null && e.Trp2 != null && e.Trp1 !== '' && e.Trp2 !== '') ? [Number(e.Trp1), Number(e.Trp2)] : null,
+      kickoff_utc: new Date(hits[0].koMs).toISOString(),
+      home_latin: (e.T1 && e.T1[0] && e.T1[0].Nm) || null, away_latin: (e.T2 && e.T2[0] && e.T2[0].Nm) || null
+    });
+  }
+  return byKey;
+}
+
+--79eb1036ff1095ffffb95bd7f86b51e6810870ec58f7bbf1aff90d5e56f2--

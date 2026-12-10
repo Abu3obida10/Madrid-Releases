@@ -83,15 +83,19 @@ class TheCommittedPayload(unittest.TestCase):
         self.assertIn('payload drift', C.FAILING)
 
     def test_the_committed_payload_reads_and_sets_its_own_literals(self):
+        # The edge ceiling and the edge wording below are the ones the payload carries since it was taken from the
+        # worker on 2026-12-10: max-age=8 and "live, max 8s old at edge". The fork that used to be committed here
+        # said max-age=1 and "max 1s", and this test passed on it - a test calibrated to a payload that was not the
+        # worker agrees with the drift instead of catching it.
         payload = C.payload_text()
         self.assertIn("build:'v109'", payload)
-        self.assertIn('max-age=1', payload)
-        self.assertIsNone(C.payload_drift(body(), {'cache-control': 'public, max-age=1',
-                                                   'x-live-data': 'live, max 1s old at edge'}, payload))
+        self.assertIn('max-age=8', payload)
+        self.assertIsNone(C.payload_drift(body(), {'cache-control': 'public, max-age=8',
+                                                   'x-live-data': 'live, max 8s old at edge'}, payload))
 
     def test_the_version_marker_alone_would_miss_it(self):
         # the same build on both sides and the drift is still there: this is why the literals are compared
-        self.assertIsNotNone(C.payload_drift(body(), {'cache-control': 'public, max-age=8'}, C.payload_text()))
+        self.assertIsNotNone(C.payload_drift(body(), {'cache-control': 'public, max-age=9'}, C.payload_text()))
 
 
 if __name__ == '__main__':

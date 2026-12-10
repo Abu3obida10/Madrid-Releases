@@ -2,19 +2,55 @@
  "script": "madrid-live",
  "account": "152e50622e6cb8efa873c4d36203078d",
  "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
- "taken_at_utc": "2026-12-09T05:22:00Z",
- "note": "The deployed payload exactly as the Cloudflare API returns it: multipart form-data, one part per module. Byte-exact, never re-formatted; sha256 below is of this file. 2026-12-08 03:52Z: the only change from the previous payload is __LV_DIR_PATH gaining player_stats in its directory alternation, so /v1/file/player_stats/index.json answers 200 instead of unknown_file. Same regex shape, same traversal guard. | 2026-12-09 05:22Z (parent): the meta had lagged two deploys - it described a 182,750-byte payload with sha256 9fbb7c44 while the committed file was 185,525 bytes with sha256 079f3d78, so the one record that says which worker runs described a payload that was not in the repo. The hash and the byte count here are now computed from the committed file itself; taken_at_utc is when that check was made, not the deploy time, which the two later commits (b6045117c, 1c68f5640) did not record. The payload bytes are untouched.",
- "sha256": "079f3d783df895e6fbb8516fdcb407b3fab3a1ee78f92956b7ecf24971fc62d1",
- "bytes": 185525,
+ "taken_at_utc": "2026-12-10T13:55:02Z",
+ "note": "The deployed payload exactly as the Cloudflare API returns it: multipart form-data, one part per module. Byte-exact, never re-formatted; sha256 below is of this file. 2026-12-10 13:55Z (publisher): pulled again from the API and compared with the file that was committed here. They were not the same worker. The committed file was 192,508 bytes with sha256 4025d42e; the live payload is 215,891 bytes with sha256 1505a8c1. Four modules were identical (detail.js, parse.js, rss.js, sources.js); livescore.js and worker.js differed. At the top level the live worker carries 11 names the committed file did not have (liveRoutes, __translateTicks, __tkey, __keyBridges, __ghRaw0, __UAC, __RL, __RAW_INF, __LV_HIDDEN, __kvHdr, DIGEST_STALE_MS) and the committed file carried 6 the live worker does not have (staleFlag, STALE_STOP_WORDS, __lvNestedFiles, __lvNestedPaths, __LV_NESTED_TREES, __LV_NESTED_HASH_LIMIT). So the committed file had become a fork: lanes edited it on top of a snapshot that was never re-taken, and a deploy from it would have replaced the live route with a different one. The previous 079f3d78 / 185,525-byte record was already stale the same way - it described a payload that was not in the repo. This file now holds the live bytes, and the fork is kept byte-exact at worker/attic/madrid-live.fork-2026-12-09.bin so the work in it is not lost. Pending changes live in worker/pending/ as patches against THIS file, additions only.",
+ "sha256": "1505a8c1ba32071859c163ad2f158b66f4bb4de08b5dbcd76f060c7da23e4571",
+ "bytes": 215891,
  "modules": [
-  "rss.js",
-  "sources.js",
-  "worker.js",
-  "detail.js",
-  "livescore.js",
-  "parse.js"
+  {
+   "name": "detail.js",
+   "sha256": "c808cff65bcb337e2c8286ffa4862c7d913605aa73f407d84c9cdaae34b02b1a",
+   "bytes": 6180
+  },
+  {
+   "name": "livescore.js",
+   "sha256": "0ecc3bb9333334e9636faa7dde1157e30b7903f6804be30624462d34f5a7fc42",
+   "bytes": 5984
+  },
+  {
+   "name": "parse.js",
+   "sha256": "ba39f41c9f66db2b5be27854a43225d4ba5161ae69656be473cbbb307336a0f0",
+   "bytes": 6851
+  },
+  {
+   "name": "rss.js",
+   "sha256": "bae3d59b3078f23f8dcac38096af617e7762697843b01a74a1537c81de083f2f",
+   "bytes": 3146
+  },
+  {
+   "name": "sources.js",
+   "sha256": "c290146eb9c32fcaed6104e6e0b3f7187afc76a398213919b7902a431908645e",
+   "bytes": 4248
+  },
+  {
+   "name": "worker.js",
+   "sha256": "147e6be9151da119bf4bebb9d171ee9da435ce5c9135a56f7d1f5b0bcc94addd",
+   "bytes": 188774
+  }
  ],
- "deployed_at_utc": "2026-12-08T03:52:57Z",
- "deployment_source": "api",
- "etag": "64704d328f744f0890c4a2c0b2dda7e1"
+ "superseded": [
+  {
+   "sha256": "079f3d783df895e6fbb8516fdcb407b3fab3a1ee78f92956b7ecf24971fc62d1",
+   "bytes": 185525,
+   "recorded_at_utc": "2026-12-09T05:22:00Z",
+   "note": "the meta record before this one; described a payload that was not the committed file"
+  },
+  {
+   "sha256": "4025d42e4ac9587b1daaef6da62a2422f535edb03101077ef7786fca5ba1c0ab",
+   "bytes": 192508,
+   "recorded_at_utc": "2026-12-09T05:22:00Z",
+   "note": "the fork that was committed as the deployed payload; kept in worker/attic/"
+  }
+ ],
+ "deployment_source": "api"
 }

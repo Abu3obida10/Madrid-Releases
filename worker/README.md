@@ -14,16 +14,38 @@ failure this file exists to prevent. So it is stored as the payload, unmodified.
 ## Deploy rule
 
 1. Start from this file, never from a local copy someone happens to have.
-2. Edit the module that needs the change inside it.
-3. Deploy the result with the Cloudflare API token in the vault, then take a fresh copy from the API and
-   commit it here with an updated `madrid-live.meta.json`.
+2. A change that has not been deployed is a patch in `worker/pending/`, against this payload, **additions
+   only**: it may add names and change lines, and it may not remove a name the live worker has. The test
+   `tests/test_live_worker_payload_is_the_live_one.py` fails if a pending patch removes one, and fails if
+   the committed payload is a payload the meta already recorded as superseded.
+3. Deploy the payload with every pending patch applied, using the Cloudflare API token in the vault, then
+   take a fresh copy from the API, commit it here, move the now-deployed patch out of `pending/`, and
+   update `madrid-live.meta.json` (`sha256`, `bytes`, `modules`, `taken_at_utc`, and the superseded entry).
 
 Only the publisher deploys this worker. Any other lane that needs a change sends a patch; it does not
 deploy. A fix that disappears in the next deploy from an older local copy is worse than no fix, because
 nobody goes looking for it again.
+
+## Why rule 2 exists
+
+Measured 2026-12-10 13:55Z, pulling the payload from the Cloudflare API and comparing it with the file
+committed here: they were two different workers. The file was 192,508 bytes with sha256 `4025d42e`; the
+live payload was 215,891 bytes with sha256 `1505a8c1`. Four modules were identical (`detail.js`,
+`parse.js`, `rss.js`, `sources.js`); `livescore.js` and `worker.js` differed. At the top level the live
+worker carried 11 names the file did not have - `liveRoutes` among them - and the file carried 6 the live
+worker did not have, `staleFlag` among them. So the file had become a fork: lanes edited it on top of a
+snapshot nobody re-took, and tests pinned the fork's unpublished code as if it were running.
+
+Nothing in this repo deploys this worker: no workflow and no script calls `wrangler`, `workers/scripts` or
+`api.cloudflare.com`. The only way it changes is a person holding the token and calling the API, which is
+exactly why the file must be the live payload and not a draft of it.
+
+The fork is kept byte-exact at `worker/attic/madrid-live.fork-2026-12-09.bin` so the work inside it is not
+lost. It is not a deploy base and must never be one.
 
 ## Deploys
 
 | when (UTC) | by | change | payload sha256 |
 |---|---|---|---|
 | 2026-12-07T23:49:57Z | publisher | cycle_stamp + match_live stamps (`cycle_stamp.json` joins `__REPO_FRESH`; `match_live` keeps its own `updated_at` and adds `served_utc`/`derived_at`; repo-fresh `x-published-at` no longer falls back to the request clock) | see meta |
+| 2026-12-10T13:55:02Z | publisher | no deploy - the committed payload was replaced with the live one pulled from the API, and the file it replaced was found to be a fork (see "Why rule 2 exists") | `1505a8c1` |

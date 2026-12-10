@@ -9,14 +9,15 @@ import os
 import re
 import unittest
 
+from tests import pending_worker
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORKER = os.path.join(ROOT, 'worker', 'madrid-live.deployed')
 
 
 class TheScheduleBuiltRowHasAShelfLife(unittest.TestCase):
     def setUp(self):
-        with open(WORKER, encoding='utf-8') as fh:
-            self.src = fh.read()
+        # the cap is a pending change, not a deployed one: read the payload with worker/pending/ applied
+        self.src = pending_worker.source()
 
     def test_the_cap_is_two_hours_and_skips_the_row(self):
         self.assertIn('if(!f.dl&&late>=120*60e3){', self.src)

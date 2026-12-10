@@ -1,0 +1,28 @@
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -720,6 +720,16 @@
+     for(const f of this.st.fx){ if(ms[f.key]) continue; if(f.ko>now-300e3||f.ko<now-6*3600e3) continue;
+       const late=now-f.ko; const isDelayed=!!f.dl||late>=300e3;
+       if(!isDelayed) continue;
++      // A row built from the schedule is an inference with a shelf life. "Kickoff passed and no live row" is
++      // evidence at +6 minutes and stops being evidence long before it stops being printed: on 2026-12-09 five
++      // Iraqi league rows still said delayed 172 minutes after kickoff, with the result published at the source.
++      // After 120 minutes with nothing from any source - no live row, and no delayed flag on the fixture itself -
++      // the row is not published at all. No row makes no claim, while `delayed` on a finished match keeps a person
++      // waiting for a game that is over. A fixture the source itself flagged (f.dl) keeps its row to the 6h bound.
++      if(!f.dl&&late>=120*60e3){
++        if(!this.st.glog) this.st.glog=[];
++        this.st.glog.push({t:now,ch:'live',e:'schedule row dropped after 120 min with no source: '+f.key});
++        continue; }
+       ms[f.key]={held_events:0,minute:null,minute_text:null,minute_at:null,status_text:'Delayed',status:'delayed',status_source:'schedule',
+         delayed:true,kickoff_utc:new Date(f.ko).toISOString(),delayed_since_utc:new Date(f.ko+300e3).toISOString(),minutes_past_kickoff:Math.floor(late/60000),
+         score_365_folded:null,shootout:null,score_source:null,score_is_current:false,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
+@@ -841,7 +851,7 @@
+       if(mlDelayedTick(t)){
+         const atD=new Date(now).toISOString();
+         rows.push(Object.assign({},r,{status:'scheduled',status_note:'delayed',minute:null,
+-          score_home:null,score_away:null,score:null,read_at_utc:atD,score_as_of_utc:null,score_is_current:false,
++          score_home:null,score_away:null,score:null,score_as_of_utc:null,score_is_current:false,
+           overlay_source:'worker-ticks',ticks_status:t.status||null,ticks_status_text:t.status_text||null,
+           minutes_past_kickoff:(t.minutes_past_kickoff==null?null:t.minutes_past_kickoff)}));
+         touched++; if(sample.length<40) sample.push(r.match_key);

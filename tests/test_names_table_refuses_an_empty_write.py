@@ -79,10 +79,28 @@ class TheWriteRefusesWhatItCannotStand(unittest.TestCase):
         self.assertIn('kept: the published file as it is, 2 name(s)', out)
 
     def test_a_build_that_grows_writes_and_says_so(self):
-        self._put(_doc({'A': {'ar': 'أ'}}))
-        doc = _doc({'A': {'ar': 'أ'}, 'B': {'ar': 'ب'}})
+        published = {str(i): {'ar': 'أ'} for i in range(150)}
+        self._put(_doc(published))
+        published['150'] = {'ar': 'ب'}
+        doc = _doc(published)
         self.assertEqual(B.write_guarded(doc, doc['names'], self.path), 0)
-        self.assertEqual(sorted(self._read()['names']), ['A', 'B'])
+        self.assertEqual(len(self._read()['names']), 151)
+
+    def test_a_reference_with_no_names_is_not_a_reference(self):
+        """A guard that compares against an empty document reports no drop while it is blind."""
+        self._put(_doc({}))
+        before = self._read()
+        doc = _doc({'A': {'ar': 'أ'}})
+        self.assertEqual(B.write_guarded(doc, doc['names'], self.path), 1)
+        self.assertEqual(self._read(), before)
+
+    def test_a_reference_under_the_floor_is_not_a_reference(self):
+        """The 4-name skeleton that passed the total guard at 13:36Z would have stopped here."""
+        self._put(_doc({str(i): {'ar': 'أ'} for i in range(4)}))
+        before = self._read()
+        doc = _doc({str(i): {'ar': 'أ'} for i in range(5)})
+        self.assertEqual(B.write_guarded(doc, doc['names'], self.path), 1)
+        self.assertEqual(self._read(), before)
 
     def test_the_first_write_to_a_missing_file_is_not_a_refusal(self):
         doc = _doc({'A': {'ar': 'أ'}})

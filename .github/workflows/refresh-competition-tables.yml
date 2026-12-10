@@ -98,7 +98,13 @@ jobs:
       # cycle is resolved by the next cycle's run, not this one.
       - name: Build the player name map
         if: steps.fresh.outputs.skip != '1'
-        run: python3 scripts/build_player_names_ar.py --write
+        # 2026-12-10 (parent): the marker is the only proof this run produced the map. The push step copies the
+        # files it finds in the working tree, and on 13:44Z it copied a map a different, failed run had written
+        # and pushed it green over a restored table. A file this run did not build is not this run's to publish.
+        run: |
+          set -euo pipefail
+          python3 scripts/build_player_names_ar.py --write
+          touch /tmp/names_built
       # 2026-12-10: league_scorers.json is one of the three inputs the scorers build merges, and no workflow ran
       # its writer - the script read and wrote under /downloads/, a sandbox path that exists on one machine. So the
       # lane rebuilt competition_scorers.json every hour from a file last written on 2026-12-07, and three
@@ -201,7 +207,12 @@ jobs:
           else
             echo "::warning::competition_standings_dedup.json was not produced this run; the deduped standings on the feed stay at their previous build"
           fi
-          BUILT="competition_standings.json competition_scorers.json player_names_ar.json $DEDUP_FILE $CUP_FILE"
+          BUILT="competition_standings.json competition_scorers.json $DEDUP_FILE $CUP_FILE"
+          if [ -f /tmp/names_built ]; then
+            BUILT="player_names_ar.json $BUILT"
+          else
+            echo "::warning::player_names_ar.json was not built this run; it is left exactly as main has it"
+          fi
           rm -rf /tmp/built && mkdir -p /tmp/built
           cp $BUILT /tmp/built/
           for i in 1 2 3 4 5; do
@@ -213,6 +224,11 @@ jobs:
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
+            # The copy above comes from the working tree, which can hold a map this run never wrote. Without the
+            # marker the map is reset to the base, so what gets pushed is main's own file and not a leftover.
+            if [ ! -f /tmp/names_built ]; then
+              git checkout -q -- player_names_ar.json 2>/dev/null || true
+            fi
             git add -A
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "tables: competition standings (groups kept) and scorers/assists per competition"

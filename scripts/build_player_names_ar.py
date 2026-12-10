@@ -27,6 +27,7 @@ Env: FEED_URL overrides the feed the names are read from.
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -218,11 +219,41 @@ def fresh_drop_warning(fresh, prev_fresh, carried):
 # the shape is checked first. The drop allowance is stated here rather than implied: 0 means any drop refuses.
 NAME_DROP_TOLERANCE = 0
 
+# 2026-12-10 (parent): a reference that is empty is not a reference. At 13:36Z this builder read a published file
+# with 0 names, the comparison passed, and it wrote 4 names over a table that held 3921 - the guard reported
+# "no drop" while it was blind. A count is a floor only when the document holding it is a real table, so a
+# reference with no names, or with fewer than this table has ever legitimately held, stops the write instead of
+# being compared against. 100 is far under the 3921 this file has carried and far over any skeleton.
+NAME_REFERENCE_FLOOR = 100
 
-def refusal(names, published):
+
+def reference_from_main(path):
+    """The published table as origin/main has it: (doc, None), or (None, why it could not be read).
+
+    The file in the working tree is not the published file. On 2026-12-10 this builder compared against a
+    checkout that had been wiped 53 seconds before its own run, so the floor it read was zero. main is the only
+    copy that says what was published.
+    """
+    rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
+    try:
+        out = subprocess.run(['git', '-C', ROOT, 'show', 'origin/main:%s' % rel],
+                             capture_output=True, text=True, timeout=60)
+    except Exception as exc:
+        return None, 'git could not be run (%s)' % exc
+    if out.returncode != 0:
+        return None, 'origin/main carries no readable %s (%s)' % (rel, (out.stderr or '').strip()[:120])
+    try:
+        return json.loads(out.stdout), None
+    except Exception as exc:
+        return None, 'the copy on origin/main is not JSON (%s)' % exc
+
+
+def refusal(names, published, base=None):
     """Why this build must not write over `published`, or None when it may.
 
-    Three refusals, and each one prints the numbers it refused on:
+    Four refusals, and each one prints the numbers it refused on:
+      * the reference carries no names, or fewer than NAME_REFERENCE_FLOOR, so it is not a published table and
+        there is nothing to compare against - the write stops and says the reference itself is not normal;
       * the published file is not this builder's document - no `block`, or no `names` map - so its count is not a
         floor and writing over it would replace whatever it actually is with this build's result;
       * this build resolves nothing while the published file carries names;
@@ -237,6 +268,14 @@ def refusal(names, published):
         return ('the published file is not this builder\'s document: block=%r, keys=%s. Its names cannot be '
                 'counted, so a comparison against it proves nothing' % (block, keys))
     before = len(published['names'])
+    where = base or 'the published file'
+    if before == 0:
+        return ('the reference itself is not normal: %s carries a document with 0 names. There is nothing to '
+                'compare against, so this build does not write' % where)
+    if before < NAME_REFERENCE_FLOOR:
+        return ('the reference itself is not normal: %s carries %d names, under the %d this table has held. '
+                'A comparison against it proves nothing, so this build does not write'
+                % (where, before, NAME_REFERENCE_FLOOR))
     if not names and before:
         return 'this build resolves 0 names and the published file carries %d' % before
     if len(names) < before - NAME_DROP_TOLERANCE:
@@ -286,7 +325,15 @@ def write_guarded(doc, names, path, fresh=0, carried=0, unresolved=0, feed_updat
                   % (len(names), fresh, carried, unresolved))
             print('  kept: the published file as it is')
             return 1
-        why = refusal(names, published)
+        main_doc, main_why = reference_from_main(path)
+        base = 'origin/main'
+        if main_doc is not None:
+            published = main_doc
+        else:
+            base = 'the published file in this checkout (%s)' % main_why
+        print('reference: %s, %d name(s)' % (base, len(published.get('names') or {})
+                                             if isinstance(published, dict) else 0))
+        why = refusal(names, published, base)
         if why:
             print('REFUSING to write: %s' % why)
             print('  would have written: %d names (%d fresh, %d carried), %d unresolved, feed %s'

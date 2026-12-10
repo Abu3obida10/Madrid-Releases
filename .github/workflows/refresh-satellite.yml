@@ -62,7 +62,7 @@ jobs:
             git add -A
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "satellite: sat_feeds.json + match_satellite.json live-feed refresh"
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_sat_data tests.test_sat_feeds_source_states tests.test_satellite_source_freshness tests.test_save_feed_scope_declaration' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files sat_feeds.json match_satellite.json state.json
               exit 0
             fi

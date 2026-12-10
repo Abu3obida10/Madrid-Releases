@@ -15,6 +15,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import build_match_table  # noqa: E402
 import club_name_key as cnk  # noqa: E402
 import team_id_fill  # noqa: E402
 
@@ -80,3 +81,33 @@ class MatchTableIdsAreFilledWhenKnown(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AWriteIsNotABuild(unittest.TestCase):
+    """Parent 2026-12-10: a field named for freshness that measures the write always looks healthy.
+
+    The fill step rewrites the file without building it from a source. If that write moves the build time, a lane
+    that has stopped building looks fresh - which is what happened today: a fill at 11:49Z set updated_at and the
+    freshness gate read it as a build, hiding a lane whose last real build was 09:30Z.
+    """
+
+    def test_a_write_dates_the_write_and_leaves_the_build_alone(self):
+        doc = {'built_at': '2026-12-10T09:30:45Z', 'updated_at': '2026-12-10T09:30:45Z'}
+        build_match_table.mark_written(doc)
+        self.assertEqual(doc['built_at'], '2026-12-10T09:30:45Z', 'a fill is not a build')
+        self.assertNotEqual(doc['written_at'], '2026-12-10T09:30:45Z', 'the write is dated')
+
+    def test_a_build_dates_both(self):
+        doc = {}
+        build_match_table.mark_written(doc, built=True)
+        self.assertEqual(doc['built_at'], doc['written_at'])
+        self.assertTrue(doc['built_at'].endswith('Z'))
+
+    def test_the_gate_reads_the_build_not_the_write(self):
+        wf = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               '.github', 'workflows', 'refresh-match-table.yml'), encoding='utf-8').read()
+        gate = [ln for ln in wf.splitlines() if 'match_table.json' in ln and 'built=' in ln]
+        self.assertTrue(gate, 'the gate reads the file it gates')
+        self.assertIn('built_at', gate[0], 'and it reads the build time, not the write time')
+        self.assertLess(gate[0].index('built_at'), gate[0].index('updated_at'),
+                        'built_at is preferred; the older names are only fallbacks for files written before it')

@@ -31,9 +31,12 @@ concurrency:
 jobs:
   gate:
     # a push or a finished publisher run needs the gate; a scheduled or manual run always proceeds.
-    # The gate reads match_table.json's own updated_at, not the run list: a run whose build was skipped
+    # The gate reads match_table.json's own built_at, not the run list: a run whose build was skipped
     # still shows up as a success, so a run-list window slides forward on every push and the lane would
-    # never build again. The build rewrites updated_at on every run, so the file's own stamp is the truth.
+    # never build again. The build rewrites built_at on every run, so the file's own stamp is the truth.
+    # 2026-12-10 (parent): built_at, not updated_at. updated_at is written by any write of the file, including a
+    # step that only fills an id into the file it already had, so a write could make a stopped lane look fresh.
+    # The 2026-12-10 11:49Z write did exactly that and hid a lane that had not built since 09:30Z.
     if: github.event_name == 'push' || github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -44,9 +47,9 @@ jobs:
       - id: check
         run: |
           set -euo pipefail
-          built=$(python3 -c "import json;print(json.load(open('match_table.json')).get('updated_at',''))")
+          built=$(python3 -c "import json;d=json.load(open('match_table.json'));print(d.get('built_at') or d.get('written_at') or d.get('updated_at') or '')")
           if [ -z "$built" ]; then
-            echo "match_table.json carries no updated_at - running"; echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
+            echo "match_table.json carries no built_at - running"; echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
           age=$(( $(date -u +%s) - $(date -u -d "$built" +%s) ))
           echo "match_table.json built at $built, ${age}s ago"

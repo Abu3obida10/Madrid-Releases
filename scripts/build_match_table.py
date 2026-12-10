@@ -104,6 +104,24 @@ def stamp():
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
 
+def mark_written(doc, built=False):
+    """Date the write, and date the build only when this was a build.
+
+    Parent 2026-12-10: a field named for freshness that measures the write always looks healthy. A step that fills an
+    id into the file it already had (--fill-ids) writes the file without building it from a source, and stamping that
+    as the build time hides a lane that has stopped building - which is exactly what happened today: a fill set
+    updated_at and the freshness gate read it as a fresh build. So written_at is every write, built_at is a build
+    from the source, and the gate reads built_at. updated_at is kept for one cycle because twelve readers still read
+    it; it mirrors written_at and nothing gates on it.
+    """
+    now = stamp()
+    doc['written_at'] = now
+    doc['updated_at'] = now
+    if built:
+        doc['built_at'] = now
+    return now
+
+
 def competition_index():
     """normalised 365scores competition name -> competition id, for the competitions it lists."""
     d = get(INDEX)
@@ -394,7 +412,7 @@ def main():
         # without one network read, so a table nobody re-fetches today still stops losing its id.
         filled = fill_ids(doc)
         if '--write' in sys.argv and filled:
-            doc['updated_at'] = stamp()
+            mark_written(doc)                      # a write, not a build: built_at keeps the last real build
             tmp = TABLE + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
                 json.dump(doc, f, ensure_ascii=False, indent=1)
@@ -599,7 +617,7 @@ def main():
         print('REFUSING to write: this build would thin the file')
         return 1
     if should_write(write, stats, _named):
-        doc['updated_at'] = stamp()
+        mark_written(doc, built=True)
         doc['note'] = ('League standings from 365scores (Arabic names, one GET per competition), linked through '
                        'league_table_map.json; a competition whose link is not resolved gets no table. Totals are '
                        'refreshed; home/away splits, crests and ys_team_id are carried from the previous build '

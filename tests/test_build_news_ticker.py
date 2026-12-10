@@ -2845,6 +2845,68 @@ class BodyKindTest(unittest.TestCase):
         self.assertIsNone(items[0]['publisher_list'])
         self.assertEqual(c['publisher_list'], {})
 
+class BodyBudgetFollowsTheClock(unittest.TestCase):
+    """Owner 2026-12-10: «الأحدث الأول». The cap was spent inside the per-feed loop, so which stories got a body
+    depended on the order the feeds were read, not on publication time."""
+
+    def _cands(self):
+        return [
+            ({'published_at': '2026-12-10T08:00:00Z', 'title_ar': 'قديم', 'url': 'https://www.kooora.com/a'},
+             'https://www.kooora.com/a'),
+            ({'published_at': '2026-12-10T11:50:00Z', 'title_ar': 'جديد', 'url': 'https://www.kooora.com/b'},
+             'https://www.kooora.com/b'),
+            ({'published_at': '2026-12-10T10:00:00Z', 'title_ar': 'وسط', 'url': 'https://www.kooora.com/c'},
+             'https://www.kooora.com/c'),
+        ]
+
+    def test_the_newest_story_is_filled_first(self):
+        seen = []
+
+        def fetch(url, title, counter):
+            seen.append(title)
+            return 'متن'
+
+        c = {}
+        B.fill_bodies_newest_first(self._cands(), c, fetch=fetch, limit=1)
+        self.assertEqual(seen, ['جديد'])
+        self.assertEqual(c['attempted'], 1)
+        self.assertEqual(c['with_body'], 1)
+
+    def test_the_budget_is_spent_in_publication_order(self):
+        seen = []
+        B.fill_bodies_newest_first(self._cands(), {}, fetch=lambda u, t, c: seen.append(t) or 'متن', limit=3)
+        self.assertEqual(seen, ['جديد', 'وسط', 'قديم'])
+
+    def test_a_row_that_already_has_its_page_is_not_asked_again(self):
+        cands = [({'published_at': '2026-12-10T12:00:00Z', 'title_ar': 'x', 'url': 'https://www.kooora.com/x',
+                   'body_from': 'page', 'body_ar': 'متن'}, 'https://www.kooora.com/x')]
+        seen = []
+        B.fill_bodies_newest_first(cands, {}, fetch=lambda u, t, c: seen.append(t) or 'متن')
+        self.assertEqual(seen, [])
+
+    def test_a_desk_with_no_container_marker_costs_nothing(self):
+        cands = [({'published_at': '2026-12-10T12:00:00Z', 'title_ar': 'x',
+                   'url': 'https://t.me/chan/1'}, 'https://t.me/chan/1')]
+        c = {}
+        B.fill_bodies_newest_first(cands, c, fetch=lambda u, t, cc: 'متن')
+        self.assertEqual(c.get('attempted', 0), 0)
+        self.assertEqual(c.get('with_body', 0), 0)
+
+    def test_build_collects_candidates_and_fetches_nothing(self):
+        # build() must stay pure: the request belongs to the pass that can see the whole build's candidates
+        rows = [('2026-12-10T11:00:00Z', 'خبر كوورة جديد عن الأهلي والزمالك', 'https://www.kooora.com/1')]
+        cands = []
+        old = B.article_body
+        B.article_body = lambda *a, **k: self.fail('build() fetched a page')
+        try:
+            items, _ = B.build({}, B.dt.datetime(2026, 12, 10, 12, 0, tzinfo=B.dt.timezone.utc),
+                               feeds=[{'name': 'kooora', 'publish': True, 'rows': rows}],
+                               articles={}, body_candidates=cands)
+        finally:
+            B.article_body = old
+        self.assertEqual(len(cands), 1)
+        self.assertNotIn('body_from', items[0])
+
 class SitemapBodyTest(unittest.TestCase):
     """«لو طابقت عنوان غلط، البودي اللي هيطلع خبر تاني. والبودي الغلط أسوأ من الفاضي
     بكتير». So one exact match after normalisation fills a row; two candidates is a skip, never a pick."""

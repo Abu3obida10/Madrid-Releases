@@ -1406,6 +1406,34 @@ def sitemap_body(items, articles, fetch_list=None, fetch_body=None, limit=None):
     return c
 
 
+def fill_bodies_newest_first(candidates, articles, fetch=None, limit=None):
+    """Spend the article budget on the newest stories in the whole build.
+
+    The cap is one number for the build, but it used to be spent inside the loop that turns each feed's rows into
+    items, so the ten requests went to the first desk read and a headline two hours older could take a body the
+    newest one never got. Candidates are collected in every feed, then ordered by their own published_at and
+    spent from the top, so the budget follows the clock. A candidate whose desk has no container marker is left
+    alone: the count of those is `no_container_desk`, taken in build().
+    """
+    c = articles if articles is not None else {}
+    budget = ARTICLE_MAX_PER_BUILD if limit is None else limit
+    fetch = fetch or article_body
+    ordered = sorted((pair for pair in candidates or [] if (pair[0].get('body_from') or '') != 'page'),
+                     key=lambda pair: pair[0].get('published_at') or '', reverse=True)
+    for item, url in ordered:
+        if c.get('attempted', 0) >= budget:
+            break
+        if not article_container(url):
+            continue
+        c['attempted'] = c.get('attempted', 0) + 1
+        body = fetch(url, item.get('title_ar') or '', c)
+        if body:
+            item['body_ar'] = body
+            item['body_from'] = 'page'
+            c['with_body'] = c.get('with_body', 0) + 1
+    return c
+
+
 def backfill_bodies(items, articles, fetch=None, limit=None):
     """Give a story that is already on the file the body it never got, newest first, inside the build's budget.
 
@@ -3615,7 +3643,8 @@ def apply_source_share(ordered, limit, share=SOURCE_SHARE, stats=None):
     return items
 
 def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(), clips=None,
-          videos=None, stats=None, graphic=None, names_ar=None, articles=None, prev_window_minutes=None):
+          videos=None, stats=None, graphic=None, names_ar=None, articles=None, prev_window_minutes=None,
+          body_candidates=None):
     """Pure: (items, log_items). posts_by_channel: {channel: [(published_at, text)]}.
 
     feeds: [{'name', 'publish', 'rows': [(published_at, text, url)]}] - the second layer, already fetched.
@@ -3824,13 +3853,12 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 # 2026-12-10: counted, never attempted - an attempt spent on a desk with no marker is a line that
                 # a readable desk loses, and the number that cannot be fetched stays a number.
                 articles['no_container_desk'] = articles.get('no_container_desk', 0) + 1
-            elif articles is not None and url and articles.get('attempted', 0) < ARTICLE_MAX_PER_BUILD:
-                articles['attempted'] = articles.get('attempted', 0) + 1
-                body = article_body(url, title, articles)
-                if body:
-                    item['body_ar'] = body
-                    item['body_from'] = 'page'
-                    articles['with_body'] = articles.get('with_body', 0) + 1
+            elif articles is not None and url and body_candidates is not None:
+                # The request is not spent here. One budget covers the whole build, and spending it inside this
+                # per-feed loop handed the body to whichever desk was parsed first rather than to the newest
+                # story - the newest headline could stay empty while an older one from an earlier feed was
+                # filled. The candidates are collected now and spent newest-first once every feed is read.
+                body_candidates.append((item, url))
             items.append(item)
             log_items.append({'id': iid, 'channel': name, 'published_at': at})
     order = {it['id']: i for i, it in enumerate(items)}
@@ -5003,9 +5031,12 @@ def main(argv):
         videos[name] = videos.get(name, 0) + n
     count_carried_video_drops(stats, carried_videos)
     save_video_cache(video_cache)
+    body_candidates = []
     items, log_items = build(posts, now, feeds=feeds, prev_items=prev_items, failed_sources=failed_sources,
                              clips=clips, videos=videos, stats=stats, graphic=graphic, names_ar=names_ar,
-                             articles=articles, prev_window_minutes=prev_window)
+                             articles=articles, prev_window_minutes=prev_window,
+                             body_candidates=body_candidates)
+    fill_bodies_newest_first(body_candidates, articles)
     # The list that ships is the one worth spending the body budget on. build() stays
     # pure - it fetches nothing - so the backfill sits here, after the window and the cap have decided what the
     # reader will actually be able to open.

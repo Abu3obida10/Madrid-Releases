@@ -158,9 +158,13 @@ class ArticleInTheBuildTest(unittest.TestCase):
                  'rows': [(at, TITLE, url, False)]}]
 
     def test_a_publisher_link_gets_a_body(self):
+        # 2026-12-10: build() collects the candidates and the pass spends the budget, so the two calls below are
+        # the pair the caller makes. The rule this test pins is unchanged: one publisher link, one body, counted.
         articles = {}
+        cands = []
         items, _ = B.build({}, self.NOW, feeds=self._feeds('https://www.youm7.com/story/2026/12/8/x/7647507'),
-                           articles=articles)
+                           articles=articles, body_candidates=cands)
+        B.fill_bodies_newest_first(cands, articles)
         self.assertEqual(len(items), 1)
         self.assertIn(P1, items[0]['body_ar'])
         self.assertEqual(articles.get('attempted'), 1)
@@ -187,8 +191,11 @@ class ArticleInTheBuildTest(unittest.TestCase):
         rows = [(at, '%s %d' % (TITLE, i), 'https://www.youm7.com/story/2026/12/8/x/%d' % i, False)
                 for i in range(B.ARTICLE_MAX_PER_BUILD + 3)]
         articles = {}
+        cands = []
         items, _ = B.build({}, self.NOW, feeds=[{'name': 'youm7_sport', 'publish': True,
-                                                'filter_sport': False, 'rows': rows}], articles=articles)
+                                                'filter_sport': False, 'rows': rows}], articles=articles,
+                           body_candidates=cands)
+        B.fill_bodies_newest_first(cands, articles)
         self.assertEqual(articles.get('attempted'), B.ARTICLE_MAX_PER_BUILD)
         self.assertEqual(sum(1 for it in items if it.get('body_ar')), B.ARTICLE_MAX_PER_BUILD)
 

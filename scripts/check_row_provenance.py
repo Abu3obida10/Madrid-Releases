@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Every published row has to say where it came from, who wrote it, and why it changed.
+
+Pipeline parent 2026-12-10 (0217): a row that cannot answer those three questions is a row nobody can check. The
+defects this guard is built from are all the same shape - a record that was written and then left untrue:
+
+  * 47 rows in match_channels.json name their OWN match_key as a retired key (26 in rejected_legacy_keys, 21 in
+    legacy_keys, 3 in rekeyed_from): a row saying its live key is dead while it sits on it.
+  * 73 rows publish a time that no source on the row agrees with, and carry no record of the change, so a reader
+    cannot tell which of the two values is current. 11 of them say `restored_from_source`, which is a claim that a
+    source held this time and the row cannot show which.
+  * 8 rows carry `kickoff_corrected_from: null` - a record field present with no value in it, which reads as a
+    recorded correction and is not one.
+  * 62 rows list a `kickoff_sources` entry that is a bare string instead of the {url, read_at_utc, value_utc}
+    record every reader of that field expects.
+
+None of these is a number nobody can act on: each one is a row, and the guard names the row.
+
+The number is a file, and it is the same shape as scripts/match_satellite_baseline.json: the rows that are already
+wrong are named in scripts/row_provenance_baseline.json with the reason they are still wrong, and nothing else is
+accepted. Three things make that file the only way past this guard:
+
+  * a failure that is not named in the baseline fails the build, and so does a row that stops failing while the
+    baseline still names it - a fix may not land in one commit and lower the number in a later one;
+  * there is no flag, environment variable or argument that turns any rule off;
+  * the writer count is a floor: `rows - writer_uncovered_ceiling` rows must carry a writer record, and the guard
+    prints both numbers. A build that lost writer records cannot pass by staying under a total.
+
+Usage: check_row_provenance.py [--root DIR]
+Exit: 0 every row accounts for itself, 1 something does not (or the baseline is stale), 2 the files cannot be read.
+"""
+import argparse
+import hashlib
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)
+BASELINE = os.path.join(HERE, 'row_provenance_baseline.json')
+
+CHANNELS = 'match_channels.json'
+CENTER = 'match_center.json'
+
+
+def text(v):
+    return str(v or '').strip()
+
+
+def iso(v):
+    """A recorded moment: 2026-12-10T17:45:00Z, never a dict, never a list, never an empty string."""
+    return isinstance(v, str) and len(v) == 20 and v.endswith('Z')
+
+
+def key_of(entry):
+    return entry.get('key') if isinstance(entry, dict) else entry
+
+
+def names_its_own_key(row):
+    """Every field that records a key the row has left, checked against the key it carries now."""
+    mk = text(row.get('match_key'))
+    if not mk:
+        return 'no match_key'
+    for field in ('rejected_legacy_keys', 'legacy_keys'):
+        if any(key_of(j) == mk for j in (row.get(field) or [])):
+            return '%s names the row\'s own live key %s' % (field, mk)
+    for field in ('rekeyed_from', 'previous_match_key'):
+        if text(row.get(field)) == mk:
+            return '%s names the row\'s own live key %s' % (field, mk)
+    return None
+
+
+def record_has_a_value(row):
+    """A record field that is present carries a value. `null` is not a record of anything."""
+    if 'kickoff_corrected_from' in row and not iso(row.get('kickoff_corrected_from')):
+        return 'kickoff_corrected_from is present and holds %r' % (row.get('kickoff_corrected_from'),)
+    return None
+
+
+def source_entry_is_a_record(row):
+    """kickoff_sources is the row's own list of the reads behind its time: each entry is one of those reads."""
+    for s in row.get('kickoff_sources') or []:
+        if not isinstance(s, dict):
+            return 'kickoff_sources carries a bare %s instead of a read' % type(s).__name__
+        missing = [f for f in ('url', 'read_at_utc', 'value_utc') if not text(s.get(f))]
+        if missing:
+            return 'a kickoff_sources entry names no %s' % '/'.join(missing)
+        if not iso(s.get('value_utc')) or not iso(s.get('read_at_utc')):
+            return 'a kickoff_sources entry has a value or read time that is not a moment'
+    return None
+
+
+def change_is_recorded(row):
+    """A time no source on the row agrees with is a time that moved, and a move has to say so.
+
+    `kickoff_corrected_from` is the value the row carried before (a bare ISO moment, the shape the contract lane
+    writes), and `kickoff_conflict` is the reading that was refused (the shape kickoff_policy writes). Either one is
+    a record; neither is a decision about which value is right, and this guard does not make that decision.
+    """
+    if not text(row.get('kickoff_utc')) or not (row.get('kickoff_sources') or []):
+        return None
+    for s in row.get('kickoff_sources') or []:
+        if isinstance(s, dict) and s.get('value_utc') == row.get('kickoff_utc'):
+            return None
+    if iso(row.get('kickoff_corrected_from')):
+        return None
+    conflict = row.get('kickoff_conflict')
+    if isinstance(conflict, dict) and text(conflict.get('why')):
+        return None
+    return 'the row publishes %s and no source on it agrees, with no record of the change' % row.get('kickoff_utc')
+
+
+def restoration_names_its_source(row):
+    """`restored_from_source` says a source held this time. The row has to show which one, or say it cannot."""
+    if text(row.get('kickoff_policy')) != 'restored_from_source':
+        return None
+    if iso(row.get('kickoff_corrected_from')):
+        return None
+    conflict = row.get('kickoff_conflict')
+    if isinstance(conflict, dict) and text(conflict.get('why')):
+        return None
+    return 'kickoff_policy says restored_from_source and nothing on the row says what was restored or refused'
+
+
+def identity_channels(row):
+    return None if text(row.get('canon')) else 'no canon: nothing on the row says which fixture it is'
+
+
+def identity_center(row):
+    missing = [f for f in ('canon', 'home_team_id', 'away_team_id') if row.get(f) in (None, '')]
+    return 'no %s' % '/'.join(missing) if missing else None
+
+
+def kickoff_block(row):
+    """The centre's time block, which every reader of the centre takes as present."""
+    missing = [f for f in ('kickoff_policy', 'kickoff_state', 'kickoff_source_kind', 'kickoff_slot_state')
+               if not text(row.get(f))]
+    if missing:
+        return 'no %s' % '/'.join(missing)
+    ev = row.get('kickoff_evidence')
+    if not isinstance(ev, dict) or not text(ev.get('state')):
+        return 'kickoff_evidence carries no state'
+    return None
+
+
+CHANNEL_RULES = (('identity', identity_channels),
+                 ('self_key', names_its_own_key),
+                 ('record_value', record_has_a_value),
+                 ('source_entry', source_entry_is_a_record),
+                 ('change_recorded', change_is_recorded),
+                 ('restoration', restoration_names_its_source))
+CENTER_RULES = (('identity', identity_center),
+                ('self_key', names_its_own_key),
+                ('record_value', record_has_a_value),
+                ('source_entry', source_entry_is_a_record),
+                ('change_recorded', change_is_recorded),
+                ('restoration', restoration_names_its_source),
+                ('kickoff_block', kickoff_block))
+
+
+def judge(rows, rules):
+    """rule name -> [(match_key, why)]. Every rule runs on every row; the guard reports all of them at once."""
+    out = {}
+    for name, rule in rules:
+        for row in rows:
+            why = rule(row)
+            if why:
+                out.setdefault(name, []).append((text(row.get('match_key')) or '<no key>', why))
+    return out
+
+
+def writer_gap(rows, baseline):
+    """Rows with no writer record, against the ceiling the baseline carries. Returns (covered, total, ceiling)."""
+    covered = sum(1 for r in rows if text(r.get('added_by')))
+    return covered, len(rows), int((baseline or {}).get('writer_uncovered_ceiling') or 0)
+
+
+def read_file(path):
+    raw = open(path, 'rb').read()
+    doc = json.loads(raw.decode('utf-8'))
+    rows = doc.get('matches')
+    if not isinstance(rows, list):
+        raise ValueError('%s carries no matches list' % os.path.basename(path))
+    return rows, hashlib.sha256(raw).hexdigest()[:16], text(doc.get('updated_at')) or '?'
+
+
+def check_file(path, rules, base, fails):
+    name = os.path.basename(path)
+    rows, sha, stamp = read_file(path)
+    print('== %s: %d rows, updated_at %s, sha256 %s' % (name, len(rows), stamp, sha))
+    found = judge(rows, rules)
+    accepted = (base.get('accepted') or {})
+    for rule, _fn in rules:
+        bad = found.get(rule) or []
+        named = accepted.get(rule) or {}
+        named_keys = list(named.get('keys') or [])
+        bad_keys = {k for k, _why in bad}
+        unaccepted = [(k, why) for k, why in bad if k not in named_keys]
+        stale = [k for k in named_keys if k not in bad_keys]
+        print('   %-18s failed=%-4d accepted=%-4d %s' % (rule, len(bad), len(named_keys),
+                                                         (named.get('reason') or '')[:60] if named else ''))
+        for k, why in unaccepted[:40]:
+            print('      NOT ACCEPTED %s: %s' % (k, why))
+        if len(unaccepted) > 40:
+            print('      ... %d more not accepted' % (len(unaccepted) - 40))
+        if unaccepted:
+            fails.append('%s: %d row(s) fail %s with no line in the baseline' % (name, len(unaccepted), rule))
+        if stale:
+            print('      STALE BASELINE %d key(s) no longer fail this rule: %s'
+                  % (len(stale), ', '.join(stale[:8])))
+            fails.append('%s: the baseline still accepts %d row(s) that %s no longer fails - lower the number in '
+                         'the same commit as the fix, not after it' % (name, len(stale), rule))
+    unknown = sorted(set(accepted) - {n for n, _ in rules})
+    if unknown:
+        fails.append('%s: the baseline names rules this guard does not run: %s' % (name, ', '.join(unknown)))
+    if 'writer_uncovered_ceiling' in (base or {}):
+        covered, total, ceiling = writer_gap(rows, base)
+        floor = total - ceiling
+        print('   %-18s covered=%d/%d floor=%d (uncovered ceiling %d)' % ('writer', covered, total, floor, ceiling))
+        if covered < floor:
+            fails.append('%s: %d row(s) carry a writer record against the %d this file already carried - a fall of %d'
+                         % (name, covered, floor, floor - covered))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--root', default=ROOT, help='the directory the published files are read from')
+    a = ap.parse_args()
+    try:
+        base = json.load(open(BASELINE, encoding='utf-8'))
+    except (IOError, OSError, ValueError) as exc:
+        print('ROW PROVENANCE: cannot read %s: %r' % (BASELINE, exc))
+        return 2
+    files = base.get('files') or {}
+    fails = []
+    try:
+        check_file(os.path.join(a.root, CHANNELS), CHANNEL_RULES, files.get(CHANNELS) or {}, fails)
+        check_file(os.path.join(a.root, CENTER), CENTER_RULES, files.get(CENTER) or {}, fails)
+    except (IOError, OSError, ValueError) as exc:
+        print('ROW PROVENANCE: cannot read a published file: %r' % (exc,))
+        return 2
+    if fails:
+        print()
+        print('ROW PROVENANCE: blocked - %d finding(s)' % len(fails))
+        for f in fails:
+            print('  - ' + f)
+        print('::error::row provenance: ' + '; '.join(fails[:3]))
+        return 1
+    print()
+    print('ROW PROVENANCE: ok - every failing row is named in the baseline, and the baseline names no row that has '
+          'been fixed')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

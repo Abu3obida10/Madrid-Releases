@@ -91,6 +91,12 @@ jobs:
         # 2026-12-10: a generated file written without the record its generator writes beside it. 330850df3 rewrote
         # match_channels.json with no data/scope_dropped_channels.json, and the next run's filter deleted 382 rows.
         scripts/scope_record_guard.py --minutes 45
+        # Pipeline parent 2026-12-10 (0217): every published row has to say where it came from, who wrote it, and
+        # why it changed. The rows that cannot are named one by one in scripts/row_provenance_baseline.json
+        # with the reason each is still wrong, and nothing else is accepted: there is no flag, and a key that
+        # stops failing while the baseline still names it fails this lane too - so a fix and the number that
+        # describes it land in the same commit, never one before the other.
+        scripts/check_row_provenance.py
         scripts/check_update_manifest.py
         # Owner 2026-12-09 (parent): a guard that is written as a script and never called from guards.yml is a line
         # in a test, not a gate. This one decides whether the newest published APK can be traced to a commit at all.

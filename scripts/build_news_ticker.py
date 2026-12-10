@@ -266,6 +266,13 @@ FEEDS = [
     {'name': 'youm7_sport', 'name_ar': 'اليوم السابع - الرياضة',
      'url': 'https://www.youm7.com/rss/SectionRss?SectionID=298', 'lang': 'ar', 'publish': True,
      'cache_bust': True, 'strip_prefix': r'^\s*المصدر\s*:\s*اليوم السابع\s*'},
+    # 2026-12-10 12:30Z: measured on the live site, not assumed - the section page answers 200 (228668 bytes),
+    # the feed carries 10 items when it is fetched through this builder's own quote_url (8837 bytes, so the
+    # percent-encoded slug survives), and an article page taken from that feed answers 200 (266891 bytes) with
+    # `class="article-body-wrap"` holding 16 paragraphs and 4872 characters of Arabic. An Egyptian desk with a
+    # working feed and a readable article page is what the 403 desks could not give.
+    {'name': 'masrawy', 'name_ar': 'مصراوي - الرياضة',
+     'url': 'https://www.masrawy.com/rss/feed/27/%D8%B1%D9%8A%D8%A7%D8%B6%D8%A9', 'lang': 'ar', 'publish': True},
     # Three Egyptian desks from the owner's own list that had no feed here. Each is
     # the site's Google
     # News mirror, filtered to the host that answered (measured live: 100 rows each, every row from the site
@@ -1082,6 +1089,9 @@ ARTICLE_CONTAINERS = (
     # byline first and the story second, so the outer `class="article"` div is the marker: it holds both, and the
     # byline and the date line are short enough that ARTICLE_PARA_MIN drops them.
     ('filgoal.com', 'class="article"'),
+    # 2026-12-10: the wrapper, not `article-body` on its own - that substring is `article-body-wrap` on this page,
+    # and the text sits inside `article-text-resize` under it. Measured: 16 paragraphs, 4872 characters.
+    ('masrawy.com', 'class="article-body-wrap"'),
     # aljazeera.net is absent on purpose Its robots.txt, read by the owner that day
     # (http 200, 1842 bytes), states the strongest form of the same rule: the content is available for personal
     # non-commercial use only, and every other use is forbidden, naming software development, machine learning, AI

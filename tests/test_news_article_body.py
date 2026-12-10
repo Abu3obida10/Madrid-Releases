@@ -124,7 +124,7 @@ class ArticleBodyTest(unittest.TestCase):
         self.assertTrue(seen[0].isascii(), seen[0])
         self.assertIn('%D9%85', seen[0])
 
-    def test_the_six_desks_we_read_are_the_ones_with_a_publisher_link(self):
+    def test_the_seven_desks_we_read_are_the_ones_with_a_publisher_link(self):
         hosts = [h for h, _ in B.ARTICLE_CONTAINERS]
         # 2026-12-09: c53 (sitemap body) added the three desks whose publisher list the build reads. The set is the
         # three original containers plus those three, and nothing else.
@@ -133,8 +133,10 @@ class ArticleBodyTest(unittest.TestCase):
         # it stays out.
         # 2026-12-10: filgoal joined on measurement - 11 of its 11 bodyless rows on the served file gave a story
         # (493 to 2259 characters) behind `class="article"`, and its robots.txt allows /articles/. Six hosts now.
+        # 2026-12-10: masrawy joined on the same measurement - feed 10 items through quote_url, article page 200
+        # with `class="article-body-wrap"` holding 16 paragraphs. Seven hosts now.
         self.assertEqual(sorted(hosts), ['aawsat.com', 'almountakhab.com', 'elwatannews.com', 'filgoal.com',
-                                         'kooora.com', 'youm7.com'])
+                                         'kooora.com', 'masrawy.com', 'youm7.com'])
         self.assertNotIn('aljazeera.net', hosts)
 
 

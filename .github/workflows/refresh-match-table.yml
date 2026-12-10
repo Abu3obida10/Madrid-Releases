@@ -72,17 +72,44 @@ jobs:
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
           # 2026-12-07: this loop used to merge on a lost race, and the builder ran once before it, so a mangled
-          # merge was amended into the commit and pushed. A generated file has no merge: a lost race now throws the
+          # merge was amended into the commit and pushed. A generated file has no merge: a lost race throws the
           # build away and re-runs the builder on the new base, which is the only way to get a whole table back.
           # Owner 2026-12-07 17:30Z: three attempts with no backoff, and two of the three losses in run 47878526621
           # were a hand push landing one second earlier. Six attempts with the same 5/10/20/30/60 backoff
           # refresh-centre uses, and the last line names what the remote actually said instead of a bare exit 1.
+          #
+          # 2026-12-10: rebuilding inside every attempt put about 30 s between the fetch and the push, and main
+          # takes a commit every ~25 s - 47 of them in the twenty minutes around run 208 - so the window was
+          # always longer than main's own cadence and run 208 lost all six races and published nothing. The build
+          # now happens once, in the step above, and a retry re-applies its output unless the new tip touched
+          # something the builder reads. `match_table.json` is on that list twice over: it is an input, and
+          # re-applying a build onto a different match_table is a file that looks consistent and is not.
+          INPUTS="match_table.json league_table_map.json team_name_map.json data/team_names.json"
+          BUILT=/tmp/tables-built
+          rm -rf "$BUILT"
+          mkdir -p "$BUILT"
+          for f in match_table.json league_table_map.json team_name_map.json; do
+            if [ -f "$f" ]; then cp -a "$f" "$BUILT"/; fi
+          done
+          BASE=$(git rev-parse HEAD)
           for i in 1 2 3 4 5 6; do
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 10;; 4) sleep 20;; 5) sleep 30;; 6) sleep 60;; esac; fi
             if [ "$i" -gt 1 ]; then
               git fetch -q origin main && git reset -q --hard origin/main
               python3 scripts/stage_guard.py --snapshot
-              python3 scripts/build_match_table.py --write
+              if [ -n "$(git diff --name-only "$BASE" HEAD -- $INPUTS)" ]; then
+                echo "the new tip changed a table input; rebuilding on it"
+                python3 scripts/build_match_table.py --write
+                for f in match_table.json league_table_map.json team_name_map.json; do
+                  if [ -f "$f" ]; then cp -a "$f" "$BUILT"/; fi
+                done
+              else
+                echo "the new tip left the table inputs alone; re-applying this run's build"
+                for f in match_table.json league_table_map.json team_name_map.json; do
+                  if [ -f "$BUILT/$f" ]; then cp -a "$BUILT/$f" .; fi
+                done
+              fi
+              BASE=$(git rev-parse HEAD)
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
@@ -90,13 +117,13 @@ jobs:
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             python3 scripts/stage_guard.py --check
             git commit -qm "tables: standings from 365scores through the table maps"
-            # a refusal here is a lost race, not a broken build: fall through to the reset-and-rebuild branch
+            # a refusal here is a lost race, not a broken build: fall through to the reset-and-reapply branch
             if python3 scripts/stage_guard.py --check-commit HEAD && git push origin HEAD:main > /tmp/push.out 2>&1; then
               cat /tmp/push.out
               python3 scripts/push_verify.py --files match_table.json league_table_map.json team_name_map.json state.json
               exit 0
             fi
-            echo "push raced; discarding this build and rebuilding on the new base"
+            echo "push raced; discarding this build and re-applying it on the new base"
             echo "   the last push said: $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"
           done
           echo "::error::match table could not push after 6 attempts: $(tail -3 /tmp/push.out 2>/dev/null | tr '\n' ' ')"

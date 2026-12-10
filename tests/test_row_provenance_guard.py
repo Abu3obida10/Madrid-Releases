@@ -148,6 +148,22 @@ class RowProvenanceGuard(unittest.TestCase):
         self.assertEqual(1, r.returncode, r.stdout)
         self.assertIn("bare str", r.stdout)
 
+    def test_a_read_that_states_a_time_must_name_the_zone_it_converted_in(self):
+        """Pipeline parent 2026-12-10 (0226): the same defect as the twelve entries two hours off their rows, one
+        layer up. A read that produced an instant carries the zone and the clock the page printed, or the instant
+        cannot be traced back to it."""
+        read = {"kind": "listing_read", "url": "https://example.test/day", "read_at_utc": "2026-12-09T05:06:09Z",
+                "value_utc": "2026-12-10T17:45:00Z"}
+        script = write_tree(self.tmp, [dict(CHANNEL_ROW, kickoff_sources=[read])], [dict(CENTER_ROW)],
+                            empty_baseline())
+        r = run(self.tmp, script)
+        self.assertEqual(1, r.returncode, r.stdout)
+        self.assertIn("names no clock_zone/raw_clock", r.stdout)
+        zoned = dict(read, clock_zone="America/Los_Angeles", raw_clock="09:45 \u0645")
+        write_tree(self.tmp, [dict(CHANNEL_ROW, kickoff_sources=[zoned])], [dict(CENTER_ROW)], empty_baseline())
+        r = run(self.tmp, script)
+        self.assertEqual(0, r.returncode, r.stdout)
+
     def test_restored_from_source_has_to_show_what_it_restored(self):
         row = dict(CHANNEL_ROW, kickoff_policy="restored_from_source")
         script = write_tree(self.tmp, [row], [dict(CENTER_ROW)], empty_baseline())

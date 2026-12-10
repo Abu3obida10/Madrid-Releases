@@ -18,6 +18,18 @@ each one is cleared by the lane that should have written it right, not by editin
   null_record Rows carrying `kickoff_corrected_from: null`, written by the contract lane when the row had no time to
               correct from. A null in a record field is a record of nothing, so it is dropped (9 rows).
 
+  source_names kickoff_sources carried three shapes: a list of reads (24 rows), a MAP of source name -> the time
+              that source stated (59 rows, written by scripts/fill_channels_from_centre.py), and a list of names
+              (3 rows, the old pipeline lane). The map moves to kickoff_source_times and the names to
+              kickoff_source_names, so the field holds the reads and one meaning.
+
+  conflict_shape A `kickoff_conflict` that is a bare moment is a value, not a record: it says a disagreement happened
+              and nothing about it. It becomes the dict the policy lane writes (rejected_reading, why, kept_time_utc).
+
+  zone_missing A row whose only read states a time and names no zone is a row whose time has no origin. Nothing here
+              can recover the zone, so the row records the doubt instead: kickoff_conflict names the zone-less read
+              and keeps the published time. The next read that carries a zone clears it.
+
 The lane never invents a value. Every field it writes is read off the row it writes to: the retired key, the source
 list, the conflict. It writes through feed_stamp.save_feed, so the file's marker moves only when the content does, and
 it is idempotent: a second run finds nothing and writes nothing.
@@ -25,6 +37,7 @@ it is idempotent: a second run finds nothing and writes nothing.
 usage: repair_row_provenance.py [--root DIR] [--dry-run]
 """
 import argparse
+import datetime as dt
 import json
 import os
 import sys
@@ -36,6 +49,7 @@ from feed_stamp import save_feed            # noqa: E402  the one place a feed's
 from match_identity import drop_self_keys   # noqa: E402  the one owner of "a key is not its own retired key"
 
 CHANNELS = 'match_channels.json'
+BASELINE = os.path.join('scripts', 'row_provenance_baseline.json')
 
 
 def text(v):
@@ -112,9 +126,112 @@ def record_restoration(row):
     return 'corrected_from %s' % s['value_utc']
 
 
+def split_source_names(row):
+    """kickoff_sources holds the reads behind the time, and nothing else.
+
+    Measured on 2026-12-10: of 86 rows carrying the field, 24 hold a list of reads, 59 hold a MAP of source name ->
+    the time that source stated, and 3 hold a list of names. Every reader in scripts/ walks the field expecting a
+    list and skips anything that is not a dict, so the 59 maps were invisible to all of them: a row could carry two
+    stated times and no script could see either. The map keeps its own name (kickoff_source_times) because it is a
+    different record - who said what - and the names list goes to kickoff_source_names.
+    """
+    srcs = row.get('kickoff_sources')
+    if isinstance(srcs, dict):
+        kept = dict(row.get('kickoff_source_times') or {})
+        kept.update({k: v for k, v in srcs.items()})
+        row['kickoff_source_times'] = kept
+        row.pop('kickoff_sources', None)
+        return len(srcs)
+    if not isinstance(srcs, list):
+        return None
+    names = [x for x in srcs if isinstance(x, str)]
+    reads = [x for x in srcs if isinstance(x, dict)]
+    if not names:
+        return None
+    kept = list(row.get('kickoff_source_names') or [])
+    for n in names:
+        if n not in kept:
+            kept.append(n)
+    row['kickoff_source_names'] = kept
+    if reads:
+        row['kickoff_sources'] = reads
+    else:
+        row.pop('kickoff_sources', None)
+    return len(names)
+
+
+def conflict_is_a_record(row):
+    """A conflict that is a bare moment says a disagreement happened and nothing about it."""
+    c = row.get('kickoff_conflict')
+    if c is None or isinstance(c, dict):
+        return None
+    rejected = {'value_utc': c} if isinstance(c, str) else {'reading': c}
+    row['kickoff_conflict'] = {'rejected_reading': rejected,
+                               'why': 'recorded_as_a_bare_value',
+                               'kept_time_utc': text(row.get('kickoff_utc')) or None}
+    return 'conflict_shape'
+
+
+def record_zoneless_read(row):
+    """A read that states a time and names no zone cannot back the time it is the only evidence for.
+
+    Nothing here can recover the zone: the read was written before the zone was part of the record (0226). What the
+    row can do is stop presenting the value as if its origin were known. The published time does not move.
+    """
+    srcs = [s for s in (row.get('kickoff_sources') or []) if isinstance(s, dict)]
+    if not srcs or isinstance(row.get('kickoff_conflict'), dict):
+        return None
+    ko = text(row.get('kickoff_utc'))
+    if not ko:
+        return None
+    if any(s.get('value_utc') == ko for s in srcs):
+        return None                      # a read that states the published time: the doubt does not touch the value
+    zoneless = [s for s in srcs if not text(s.get('clock_zone')) or not text(s.get('raw_clock'))]
+    if not zoneless:
+        return None
+    row['kickoff_conflict'] = {'rejected_reading': dict(zoneless[0]),
+                               'why': 'the_read_states_a_time_and_names_no_zone',
+                               'kept_time_utc': ko}
+    return 'zone_missing'
+
+
+
+# Why each rule can still fail after this lane has run. The lane writes these beside the keys, so the baseline a
+# landing run regenerates says why the row is still wrong instead of only that it is.
+REASONS = {
+    ('match_channels.json', 'read_zone'):
+        "the row's only reads state a time and name no zone, so the value cannot be traced back to the clock it was "
+        "converted from. The zone is not recoverable; this lane records the doubt on the row (kickoff_conflict, why "
+        "the_read_states_a_time_and_names_no_zone) and the next read that carries a zone clears it. The guard refuses "
+        "a NEW read with no zone, so this list can only shrink.",
+    ('match_center.json', 'read_zone'):
+        "the same zone-less reads as the channels rows, in the centre. The centre was not in this lane's scope, so "
+        "the doubt is not recorded on these rows yet; the count is here, named.",
+    ('match_center.json', 'self_key'):
+        "the same defect as the channels self-keys, in the centre: a row names its own live key as retired. One "
+        "match_identity.drop_self_keys call clears them; left here because this lane was scoped to the channels rows.",
+    ('match_center.json', 'change_recorded'):
+        "the row publishes a time no source on it agrees with and records no change.",
+    ('match_center.json', 'restoration'):
+        "the centre copied kickoff_policy restored_from_source off the channels row and, with it, the same missing "
+        "record of what was restored. Not in this lane's scope.",
+    ('match_center.json', 'kickoff_block'):
+        "kickoff_evidence is a dict with no state in it: the field is the centre's record of where the time came "
+        "from, and these rows say nothing. Written by scripts/kickoff_policy.py finalise_row.",
+    ('match_center.json', 'identity'):
+        "a centre row with no canon or no team id: the row does not say which fixture it is.",
+    ('match_center.json', 'record_value'):
+        "a centre row's record field holds a value the rule cannot read.",
+    ('match_center.json', 'record_together'):
+        "a centre row records one half of a correction and not the other.",
+    ('match_center.json', 'source_entry'):
+        "a centre row's kickoff_sources entry is not a read.",
+}
+
 def repair(doc):
     """Clear every record the rules above name. Returns the counts and the keys it touched."""
-    out = {'self_key': [], 'restored': [], 'null_record': []}
+    out = {'self_key': [], 'restored': [], 'null_record': [], 'source_names': [], 'conflict_shape': [],
+           'zone_missing': []}
     for row in doc.get('matches') or []:
         key = text(row.get('match_key')) or '<no key>'
         before = json.dumps(row, sort_keys=True, ensure_ascii=False)
@@ -124,16 +241,71 @@ def repair(doc):
             before = json.dumps(row, sort_keys=True, ensure_ascii=False)
         if clear_null_record(row):
             out['null_record'].append(key)
+        moved = split_source_names(row)
+        if moved:
+            out['source_names'].append((key, moved))
+        if conflict_is_a_record(row):
+            out['conflict_shape'].append(key)
         what = record_restoration(row)
         if what:
             out['restored'].append((key, what))
+        if record_zoneless_read(row):
+            out['zone_missing'].append(key)
     return out
 
+
+
+def write_baseline(root):
+    """Measure the tree this lane just repaired and write the baseline that describes it.
+
+    The published file is rebuilt every cycle, so a baseline carried in a patch describes the file it was measured
+    on and nothing else. The landing run measures its own tree instead: the keys are the rows that still fail after
+    this lane has done everything it can, each with the reason it is still wrong.
+    """
+    import check_row_provenance as guard
+    path = os.path.join(root, BASELINE)
+    old = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
+    out = {'schema': 1, 'reason': old.get('reason') or
+           'The rows below are the ones that fail scripts/check_row_provenance.py today, named one by one with the '
+           'reason each is still wrong. This file is the only way past that guard: there is no flag, and a key that '
+           'stops failing while it is still listed here fails the build, so a fix and the number that describes it '
+           'land in the same commit.',
+           'measured': dict(old.get('measured') or {})}
+    out['measured'].update({'by': 'check_row_provenance.py, written by repair_row_provenance.py --write-baseline',
+                            'at': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')})
+    out['files'] = {}
+    for name, rules in (('match_channels.json', guard.CHANNEL_RULES), ('match_center.json', guard.CENTER_RULES)):
+        p = os.path.join(root, name)
+        if not os.path.exists(p):
+            continue
+        rows = json.load(open(p, encoding='utf-8')).get('matches') or []
+        found = guard.judge(rows, rules)
+        prev = (old.get('files') or {}).get(name) or {}
+        blk = {'rows_measured': len(rows), 'accepted': {}}
+        for rule, items in sorted(found.items()):
+            why = REASONS.get((name, rule)) or (prev.get('accepted') or {}).get(rule, {}).get('reason')
+            if not why:
+                raise SystemExit('no reason on record for %s %s: add one to REASONS' % (name, rule))
+            blk['accepted'][rule] = {'reason': why, 'count': len(items), 'keys': [k for k, _ in items]}
+        if name == 'match_channels.json':
+            # the ceiling may only fall: a tree that lost writer records does not get a bigger allowance
+            covered, total, ceiling = guard.writer_gap(rows, prev)
+            blk['writer_uncovered_ceiling'] = min(ceiling, max(0, total - covered)) if ceiling else max(0, total - covered)
+            blk['writer_reason'] = prev.get('writer_reason') or (
+                'rows that carry no added_by: they were built before the channels builder stamped a writer. The '
+                'ceiling may only fall; the floor it implies is printed by the guard on every run.')
+        out['files'][name] = blk
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(json.dumps(out, ensure_ascii=False, indent=1) + '\n')
+    return out
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', default=ROOT)
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--write-baseline', action='store_true',
+                    help='measure the repaired tree and write scripts/row_provenance_baseline.json from it')
     a = ap.parse_args()
     path = os.path.join(a.root, CHANNELS)
     doc = json.load(open(path, encoding='utf-8'))
@@ -145,14 +317,23 @@ def main():
     for key, what in res['restored']:
         print('   %-34s %s' % (key, what))
     print('null_record dropped %d row(s)' % len(res['null_record']))
+    print('source_names moved %d name(s) off %d row(s)' % (sum(n for _k, n in res['source_names']),
+                                                          len(res['source_names'])))
+    print('conflict_shape rewrote %d row(s)' % len(res['conflict_shape']))
+    print('zone_missing recorded on %d row(s)' % len(res['zone_missing']))
     if a.dry_run:
         print('dry run: nothing written')
         return 0
-    if not (res['self_key'] or res['restored'] or res['null_record']):
+    if any(res.values()):
+        save_feed(path, doc)
+        print('wrote %s' % path)
+    else:
         print('nothing to repair: the file already says where every row came from')
-        return 0
-    save_feed(path, doc)
-    print('wrote %s' % path)
+    if a.write_baseline:
+        base = write_baseline(a.root)
+        print('baseline %s: %s' % (BASELINE, ', '.join(
+            '%s %s' % (name, '/'.join('%s %d' % (r, v['count']) for r, v in blk['accepted'].items()) or 'none')
+            for name, blk in base['files'].items())))
     return 0
 
 

@@ -6,13 +6,15 @@ defects this guard is built from are all the same shape - a record that was writ
 
   * 47 rows in match_channels.json name their OWN match_key as a retired key (26 in rejected_legacy_keys, 21 in
     legacy_keys, 3 in rekeyed_from): a row saying its live key is dead while it sits on it.
-  * 73 rows publish a time that no source on the row agrees with, and carry no record of the change, so a reader
+  * 13 rows publish a time that no source on the row agrees with, and carry no record of the change, so a reader
     cannot tell which of the two values is current. 11 of them say `restored_from_source`, which is a claim that a
     source held this time and the row cannot show which.
-  * 8 rows carry `kickoff_corrected_from: null` - a record field present with no value in it, which reads as a
+  * 9 rows carry `kickoff_corrected_from: null` - a record field present with no value in it, which reads as a
     recorded correction and is not one.
-  * 62 rows list a `kickoff_sources` entry that is a bare string instead of the {url, read_at_utc, value_utc}
-    record every reader of that field expects.
+  * 86 rows carried `kickoff_sources` in a shape its readers skip: 59 as a map of source name -> the time that
+    source stated, 3 as a list of names, 24 as the {url, read_at_utc, value_utc} reads every reader expects.
+  * 24 rows hold a read that states a time and names no zone, so the instant cannot be traced back to the clock it
+    was converted from. The zone is not recoverable; the row records the doubt instead of publishing a belief.
 
 None of these is a number nobody can act on: each one is a row, and the guard names the row.
 
@@ -91,15 +93,46 @@ def record_travels_together(row):
 
 
 def source_entry_is_a_record(row):
-    """kickoff_sources is the row's own list of the reads behind its time: each entry is one of those reads."""
-    for s in row.get('kickoff_sources') or []:
+    """kickoff_sources is the row's own list of the reads behind its time: each entry is one of those reads.
+
+    2026-12-10: of 86 rows carrying this field, 24 held a list of reads, 59 held a MAP of source name -> the time
+    that source stated, and 3 held a list of names. Every reader in scripts/ walks the field expecting a list and
+    skips anything that is not a dict, so the 59 maps were invisible to all of them: a row could carry two stated
+    times and no script could see either. The map moves to kickoff_source_times and the names to
+    kickoff_source_names, so this field holds the reads and one meaning.
+    """
+    srcs = row.get('kickoff_sources')
+    if isinstance(srcs, dict):
+        return ('kickoff_sources is a map of %s -> time: the field holds the reads, and a map of who said what '
+                'belongs in kickoff_source_times' % '/'.join(sorted(srcs)[:3]))
+    for s in srcs or []:
         if not isinstance(s, dict):
-            return 'kickoff_sources carries a bare %s instead of a read' % type(s).__name__
+            return ('kickoff_sources carries a bare str (%r), a source name: names belong in '
+                    'kickoff_source_names, and this field holds the reads' % (s,))
         missing = [f for f in ('url', 'read_at_utc', 'value_utc') if not text(s.get(f))]
         if missing:
             return 'a kickoff_sources entry names no %s' % '/'.join(missing)
         if not iso(s.get('value_utc')) or not iso(s.get('read_at_utc')):
             return 'a kickoff_sources entry has a value or read time that is not a moment'
+    return None
+
+
+def read_names_its_zone(row):
+    """A read that produced an instant says which zone it converted in and what clock the page printed.
+
+    Pipeline parent 2026-12-10 (0226): twelve entries came from one read at 2026-12-09T05:06:09Z, every one exactly
+    two hours from the row it sat on, and no reader could say which side was wrong, because the record kept the
+    converted value and threw away the zone and the printed clock. A value without its zone is a number with no
+    origin: it cannot be reviewed, only believed. ys_day_fixtures.fixture_source has carried both since 2026-12-08;
+    this rule is the same demand on every writer.
+    """
+    for s in row.get('kickoff_sources') or []:
+        if not isinstance(s, dict) or str(s.get('kind') or '') != 'listing_read':
+            continue
+        missing = [f for f in ('clock_zone', 'raw_clock') if not text(s.get(f))]
+        if missing:
+            return ('a listing read states %s and names no %s: the value cannot be traced back to the clock it was '
+                    'converted from' % (s.get('value_utc'), '/'.join(missing)))
     return None
 
 
@@ -161,6 +194,7 @@ CHANNEL_RULES = (('identity', identity_channels),
                  ('record_value', record_has_a_value),
                  ('record_together', record_travels_together),
                  ('source_entry', source_entry_is_a_record),
+                 ('read_zone', read_names_its_zone),
                  ('change_recorded', change_is_recorded),
                  ('restoration', restoration_names_its_source))
 CENTER_RULES = (('identity', identity_center),
@@ -168,6 +202,7 @@ CENTER_RULES = (('identity', identity_center),
                 ('record_value', record_has_a_value),
                 ('record_together', record_travels_together),
                 ('source_entry', source_entry_is_a_record),
+                ('read_zone', read_names_its_zone),
                 ('change_recorded', change_is_recorded),
                 ('restoration', restoration_names_its_source),
                 ('kickoff_block', kickoff_block))

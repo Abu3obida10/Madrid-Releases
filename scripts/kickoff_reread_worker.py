@@ -30,6 +30,7 @@ import os
 import re
 import sys
 import time
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)
@@ -132,9 +133,25 @@ def find_listed(day_rows, match_key):
     return None
 
 
-def read_entry(url, read_at, value_utc):
-    """The record a listing read leaves behind: the page, the moment, the value, and how strong the read is."""
-    return {'kind': 'listing_read', 'feed': 'ys_day', 'url': url, 'read_at_utc': read_at, 'value_utc': value_utc}
+def read_entry(url, read_at, value_utc, zone=None, clock=None, day=None):
+    """The record a listing read leaves behind: the page, the moment, the value, and the two things that make the
+    value checkable - the zone it was converted in and the clock the page printed.
+
+    Pipeline parent 2026-12-10 (0226): this wrote five fields and dropped the zone, so `value_utc` was the reader's
+    arithmetic and nothing else. Twelve entries on match_channels came from one read at 2026-12-09T05:06:09Z, every
+    one of them exactly two hours from the row it sat on, and nobody could say which side was wrong because the record
+    did not say which zone the conversion used. A number stored without the zone it was converted in is a number with
+    no origin: it cannot be reviewed, only believed. The shape is ys_day_fixtures.fixture_source's, which has carried
+    clock_zone and raw_clock since 2026-12-08 for exactly this reason.
+    """
+    out = {'kind': 'listing_read', 'feed': 'ys_day', 'url': url, 'read_at_utc': read_at, 'value_utc': value_utc}
+    if zone:
+        out['clock_zone'] = zone
+    if clock:
+        out['raw_clock'] = '%s:%s %s' % tuple(clock) if isinstance(clock, (tuple, list)) else str(clock)
+    if day:
+        out['listing_day'] = day if isinstance(day, str) else day.isoformat()
+    return out
 
 
 def plan(rows, listings):
@@ -182,7 +199,7 @@ def plan(rows, listings):
                                           'display-zone trap, not a moved kickoff; the row is kept'
                                           % (ko, r.get('kickoff_utc'), _gap)})
             continue
-        entry = read_entry(got['url'], got['read_at_utc'], ko)
+        entry = read_entry(got['url'], got['read_at_utc'], ko, zone=zone, clock=hit.get('clock'), day=day)
         if ko == r.get('kickoff_utc'):
             out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry})
             continue
@@ -373,18 +390,32 @@ def main(argv=None):
 
     listings = {}
     read_at = now_z(now)
+    # Pipeline parent 2026-12-10 (0226): this lane asked the POST fragment which zone its clocks are in, and the
+    # fragment carries no settings block, so the answer was None on every page and every correction was refused - 33
+    # of them in data/kickoff_reread_worker.json, all for that one reason. The refusal was right and the reader was
+    # blind: a guard that refuses everything is not protecting anything, it is recording that it cannot see. The zone
+    # is the SESSION's, printed by the page that hands out the cookie, and this is the layer's own two steps.
+    import http.cookiejar
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    opener.addheaders = [('User-Agent', ydf.UA)]
+    try:
+        session_page = ydf.fetch(ydf.FIXTURES_URL, None, opener=opener)
+    except Exception as e:                        # noqa: BLE001 - no session page, no zone, and the plan says so
+        session_page = ''
+        print('the fixtures page did not answer (%s): the listing zone cannot be read, so nothing is converted'
+              % e, file=sys.stderr)
     for n, day in enumerate(sorted({d for d in (listing_day(r) for r in rows) if d})):
         if n and a.gap:
             time.sleep(a.gap)                     # the site rate-limits hard; one read per day, spaced
         d = dt.date.fromisoformat(day)
         url = ydf.DATE_URL + '?' + ydf.locale_date(d)
         try:
-            html = ydf.fetch(ydf.DATE_URL, {'get_date': ydf.locale_date(d)})
+            html = ydf.fetch(ydf.DATE_URL, {'get_date': ydf.locale_date(d)}, opener=opener)
         except Exception as e:                    # noqa: BLE001 - a page that would not load is not a read
             print('day listing %s failed: %s' % (day, e), file=sys.stderr)
             continue
         listings[day] = {'rows': ydf.parse_day(html), 'url': url, 'read_at_utc': read_at,
-                         'zone': ydf.listing_zone(html)}
+                         'zone': ydf.session_zone(html, session_page)}
 
     plan_out = plan(rows, listings)
     if a.dry_run:

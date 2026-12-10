@@ -42,8 +42,8 @@ for i in range(len(ms)):
         sc=lambda r:(bool(r.get('filgoal_url')),r.get('channel')!='غير معروف',bool(r.get('two_sources')))
         keep,lose=(i,j) if sc(a)>=sc(b) else (j,i)
         K,L=ms[keep],ms[lose]
-        for s in L.get('kickoff_sources') or []:
-            if s not in K['kickoff_sources']: K['kickoff_sources'].append(s)
+        for s in L.get('kickoff_source_names') or []:
+            if s not in K['kickoff_source_names']: K['kickoff_source_names'].append(s)
         if K.get('channel')=='غير معروف' and L.get('channel')!='غير معروف':
             for f in ('channel','channels','channel_source'): K[f]=L[f]
         log.append(dict(date=K['date_cairo'],kickoff_utc=K['kickoff_utc'],kept=K['home']+' - '+K['away'],

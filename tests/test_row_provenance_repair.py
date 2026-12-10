@@ -167,5 +167,119 @@ class TheRepairLane(unittest.TestCase):
         self.assertIn("nothing to repair", r.stdout)
 
 
+class TheShapesOfOneField(unittest.TestCase):
+    """Pipeline parent 2026-12-10 (0226): kickoff_sources held three shapes and every reader in scripts/ walks it
+    expecting one. The map keeps its own name, the names go to kickoff_source_names, and a read with no zone records
+    the doubt instead of publishing a belief."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        rows = [
+            # the shape scripts/fill_channels_from_centre.py wrote: source name -> the time that source stated
+            {"match_key": "2026-12-10|17:45|ys:1|ys:2", "date": "2026-12-10",
+             "kickoff_utc": "2026-12-10T17:45:00Z", "canon": "|ys:1|ys:2", "added_by": "tests",
+             "kickoff_sources": {"filgoal": "2026-12-10T17:45:00Z", "ysscores": "2026-12-10T18:00:00Z"}},
+            # the shape the old pipeline lane wrote: a list of names
+            {"match_key": "2026-12-10|19:45|ys:3|ys:4", "date": "2026-12-10",
+             "kickoff_utc": "2026-12-10T19:45:00Z", "canon": "|ys:3|ys:4", "added_by": "tests",
+             "kickoff_sources": ["filgoal", "arbkoora"]},
+            # a conflict recorded as a bare moment: a value, not a record
+            {"match_key": "2026-12-10|20:00|ys:5|ys:6", "date": "2026-12-10",
+             "kickoff_utc": "2026-12-10T20:00:00Z", "canon": "|ys:5|ys:6", "added_by": "tests",
+             "kickoff_conflict": "2026-12-10T22:00:00Z"},
+            # the only read states another time and names no zone
+            {"match_key": "2026-12-10|21:00|ys:7|ys:8", "date": "2026-12-10",
+             "kickoff_utc": "2026-12-10T21:00:00Z", "canon": "|ys:7|ys:8", "added_by": "tests",
+             "kickoff_sources": [{"kind": "listing_read", "url": "https://example.test/day",
+                                  "read_at_utc": "2026-12-09T05:06:09Z",
+                                  "value_utc": "2026-12-10T23:00:00Z"}]},
+        ]
+        with open(os.path.join(self.tmp, "match_channels.json"), "w") as f:
+            json.dump({"matches": rows}, f)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_lane(self):
+        return subprocess.run([sys.executable, REPAIR, "--root", self.tmp], capture_output=True, text=True)
+
+    def rows(self):
+        return {x["match_key"]: x for x in json.load(open(os.path.join(self.tmp, "match_channels.json")))["matches"]}
+
+    def test_a_map_of_who_said_what_is_not_a_list_of_reads(self):
+        r = self.run_lane()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        row = self.rows()["2026-12-10|17:45|ys:1|ys:2"]
+        self.assertNotIn("kickoff_sources", row)
+        self.assertEqual({"filgoal": "2026-12-10T17:45:00Z", "ysscores": "2026-12-10T18:00:00Z"},
+                         row["kickoff_source_times"])
+
+    def test_a_list_of_names_goes_to_the_names_field(self):
+        self.run_lane()
+        row = self.rows()["2026-12-10|19:45|ys:3|ys:4"]
+        self.assertNotIn("kickoff_sources", row)
+        self.assertEqual(["filgoal", "arbkoora"], row["kickoff_source_names"])
+
+    def test_a_bare_moment_becomes_the_record_it_should_have_been(self):
+        self.run_lane()
+        row = self.rows()["2026-12-10|20:00|ys:5|ys:6"]
+        self.assertEqual("recorded_as_a_bare_value", row["kickoff_conflict"]["why"])
+        self.assertEqual({"value_utc": "2026-12-10T22:00:00Z"}, row["kickoff_conflict"]["rejected_reading"])
+        self.assertEqual("2026-12-10T20:00:00Z", row["kickoff_conflict"]["kept_time_utc"])
+
+    def test_a_read_with_no_zone_records_the_doubt_and_moves_nothing(self):
+        self.run_lane()
+        row = self.rows()["2026-12-10|21:00|ys:7|ys:8"]
+        self.assertEqual("2026-12-10T21:00:00Z", row["kickoff_utc"], "the published time does not move")
+        self.assertNotIn("kickoff_corrected_from", row, "nothing here claims the row was corrected")
+        self.assertEqual("the_read_states_a_time_and_names_no_zone", row["kickoff_conflict"]["why"])
+        self.assertEqual("2026-12-10T21:00:00Z", row["kickoff_conflict"]["kept_time_utc"])
+
+    def test_the_second_run_finds_nothing_left(self):
+        self.run_lane()
+        r = self.run_lane()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("nothing to repair", r.stdout)
+
+
+class TheBaselineIsMeasuredWhereItLands(unittest.TestCase):
+    """Pipeline parent 2026-12-10 (0226): the published file is rebuilt every cycle, so a baseline carried in a patch
+    describes the file it was measured on and nothing else. The landing run measures its own tree instead."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.tmp, "scripts"))
+        shutil.copy(os.path.join(ROOT, "scripts", "check_row_provenance.py"),
+                    os.path.join(self.tmp, "scripts", "check_row_provenance.py"))
+        row = {"match_key": "2026-12-10|21:00|ys:7|ys:8", "date": "2026-12-10",
+               "kickoff_utc": "2026-12-10T21:00:00Z", "canon": "|ys:7|ys:8", "added_by": "tests",
+               "kickoff_sources": [{"kind": "listing_read", "url": "https://example.test/day",
+                                    "read_at_utc": "2026-12-09T05:06:09Z",
+                                    "value_utc": "2026-12-10T23:00:00Z"}]}
+        with open(os.path.join(self.tmp, "match_channels.json"), "w") as f:
+            json.dump({"matches": [row]}, f)
+        with open(os.path.join(self.tmp, "match_center.json"), "w") as f:
+            json.dump({"matches": [{"match_key": "2026-12-10|21:00|ys:7|ys:8", "canon": "|ys:7|ys:8",
+                                    "home_team_id": 7, "away_team_id": 8, "kickoff_policy": "kept",
+                                    "kickoff_state": "single_source", "kickoff_source_kind": "own_read",
+                                    "kickoff_slot_state": "kept", "kickoff_evidence": {"state": "recorded"}}]}, f)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_the_landing_run_writes_the_baseline_for_the_tree_it_repaired(self):
+        r = subprocess.run([sys.executable, REPAIR, "--root", self.tmp, "--write-baseline"],
+                           capture_output=True, text=True)
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        base = json.load(open(os.path.join(self.tmp, "scripts", "row_provenance_baseline.json")))
+        named = base["files"]["match_channels.json"]["accepted"]["read_zone"]
+        self.assertEqual(["2026-12-10|21:00|ys:7|ys:8"], named["keys"])
+        self.assertIn("cannot be traced back to the clock", named["reason"])
+        guard = subprocess.run([sys.executable, os.path.join(self.tmp, "scripts", "check_row_provenance.py"),
+                                "--root", self.tmp], capture_output=True, text=True)
+        self.assertEqual(0, guard.returncode, guard.stdout)
+        self.assertIn("ROW PROVENANCE: ok", guard.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

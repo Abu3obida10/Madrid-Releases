@@ -81,7 +81,10 @@ def from_centre(r):
         'channel_state': 'announced' if broadcasts else 'not_yet',
         'channel_note': 'from match_center' if broadcasts else 'match_center sees no channel yet',
         'kickoff_source': 'match_center',
-        'kickoff_sources': {'match_center': kick} if kick else {},
+        # Pipeline parent 2026-12-10 (0226): this wrote a map of source name -> the time it stated into
+        # kickoff_sources, which every reader takes for a list of reads and every `isinstance(x, dict)` filter
+        # therefore skipped. The map keeps its own name; the field holds the reads.
+        'kickoff_source_times': {'match_center': kick} if kick else {},
         'status': 'single-source',
         'status_ar': None,
         # owner 2026-12-07: a row that exists because a centre row did carries its provenance from the start,

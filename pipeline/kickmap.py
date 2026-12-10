@@ -15,7 +15,7 @@ out = []
 for r in rows:
     out.append(dict(date_cairo=r['date_cairo'], kickoff_utc=r['kickoff_utc'], kickoff_cairo=r.get('kickoff_cairo'),
                     comp=r['comp'], home=r['home'], away=r['away'],
-                    kickoff_sources=r.get('kickoff_sources') or [], two_sources=bool(r.get('two_sources')),
+                    kickoff_source_names=r.get('kickoff_source_names') or [], two_sources=bool(r.get('two_sources')),
                     conflict=conf_state(r.get('conflict')), has_conflict=bool(r.get('conflict')),
                     kickoff_confidence=r.get('kickoff_confidence'), kickoff_pick_rule=r.get('kickoff_pick_rule'),
                     kickoff_value_from=r.get('kickoff_value_from'),
@@ -58,12 +58,12 @@ for c in rec['missing']:
         continue
     row = dict(date_cairo=c['date'], kickoff_utc=c['kickoff_utc'], kickoff_cairo=None,
                comp=c['comp'], home=c['home_ar'], away=c['away_ar'],
-               kickoff_sources=['ysscores (match_live row, live window)'], two_sources=False,
+               kickoff_source_names=['ysscores (match_live row, live window)'], two_sources=False,
                conflict='live row with no map entry: kickoff is ysscores single-source until a second source is read',
                match_key=c['match_key'], ys_match_id=c['ys_match_id'], kickoff_value_from='ysscores')
     hit=_arb_confirm(c['home_ar'],c['away_ar'],c['kickoff_utc'])
     if hit:
-        row['kickoff_sources']=['ysscores (match_live row, live window)','arbkoora day list (GMT clock verified): '+hit[3]]
+        row['kickoff_source_names']=['ysscores (match_live row, live window)','arbkoora day list (GMT clock verified): '+hit[3]]
         row['two_sources']=True
         row['conflict']=None
     out.append(row)
@@ -130,13 +130,13 @@ for _g in _groups.values():
             continue
         _keep.setdefault('duplicate_readings', []).append(dict(
             kickoff_utc=_o.get('kickoff_utc'), comp=_o.get('comp'), home=_o.get('home'), away=_o.get('away'),
-            sources=_o.get('kickoff_sources') or ([] if _o.get('match_key') else ['filgoal']),
+            sources=_o.get('kickoff_source_names') or ([] if _o.get('match_key') else ['filgoal']),
             reason='the same fixture printed a second time under another spelling and competition label, with no match_live join of its own; folded into the joined row rather than left as a second row'))
         _drop.add(id(_o))
         _dup_collapse.append(dict(date=_keep['date_cairo'], home=_keep['home'], away=_keep['away'],
-                                  kept_kickoff_utc=_keep.get('kickoff_utc'), kept_sources=_keep.get('kickoff_sources'),
+                                  kept_kickoff_utc=_keep.get('kickoff_utc'), kept_sources=_keep.get('kickoff_source_names'),
                                   folded_kickoff_utc=_o.get('kickoff_utc'), folded_home=_o.get('home'),
-                                  folded_away=_o.get('away'), folded_sources=_o.get('kickoff_sources') or ([] if _o.get('match_key') else ['filgoal']),
+                                  folded_away=_o.get('away'), folded_sources=_o.get('kickoff_source_names') or ([] if _o.get('match_key') else ['filgoal']),
                                   folded_comp=_o.get('comp')))
 if _drop:
     out = [x for x in out if id(x) not in _drop]
@@ -161,7 +161,7 @@ for r in out:
     # kickoff_value_from whenever the pick rule or an override replaced it; without this, a row whose value
     # came from arbkoora was still labelled "filgoal agrees" and reached corroborated on one real source.
     agree = ['filgoal'] if 'filgoal' in (r.get('kickoff_value_from') or 'filgoal').lower() else []
-    for _f in _families(r.get('kickoff_sources')):
+    for _f in _families(r.get('kickoff_source_names')):
         if _f not in agree:
             agree.append(_f)
     if r.get('match_key') in _live_agree and not any(a.startswith('ysscores') for a in agree):
@@ -377,11 +377,11 @@ doc = dict(
                   live_kickoff_disagreements=sum(1 for x in rec['matches'] if not x['kickoff_agrees']),
                   name_alias_rows=alias),
     corrected_from_filgoal=[dict(date=r['date_cairo'], kickoff_utc=r['kickoff_utc'], comp=r['comp'], home=r['home'], away=r['away'],
-                                 sources=r['kickoff_sources'], note=r['conflict']) for r in corrected],
+                                 sources=r['kickoff_source_names'], note=r['conflict']) for r in corrected],
     single_source_rows=[dict(date=r['date_cairo'], kickoff_utc=r['kickoff_utc'], comp=r['comp'], home=r['home'], away=r['away'],
-                             sources=r['kickoff_sources']) for r in single],
+                             sources=r['kickoff_source_names']) for r in single],
     other_flagged=[dict(date=r['date_cairo'], kickoff_utc=r['kickoff_utc'], comp=r['comp'], home=r['home'], away=r['away'],
-                        sources=r['kickoff_sources'], note=r['conflict']) for r in flagged],
+                        sources=r['kickoff_source_names'], note=r['conflict']) for r in flagged],
     live_only_rows=[dict(date=r['date_cairo'], kickoff_utc=r['kickoff_utc'], comp=r['comp'], home=r['home'], away=r['away'],
                          match_key=r['match_key']) for r in live_only],
     unconfirmed=[dict(date=r['date_cairo'], kickoff_utc=r['kickoff_utc'], home=r['home'], away=r['away'], marker=r['kickoff_confidence'], other_value=(r['conflict_detail'] or {}).get('other'), filgoal=(r['conflict_detail'] or {}).get('filgoal'), pick_rule=r['kickoff_pick_rule']) for r in out if r.get('kickoff_confidence')],

@@ -105,6 +105,31 @@ class Decide(unittest.TestCase):
         self.assertEqual(len(out['refused']), 1)
         self.assertIn('not on the day listing', out['refused'][0]['why'])
 
+    def test_the_read_says_which_zone_it_converted_in_and_what_clock_the_page_printed(self):
+        """Pipeline parent 2026-12-10 (0226): twelve entries came from one read and every one was two hours from its
+        row, and the record could not say which side was wrong because it did not say which zone the conversion used.
+        A value with no origin can only be believed, never reviewed."""
+        rows = [qrow('2026-12-11|01:45|ys:3|ys:4', '2026-12-11T01:45:00Z', -1)]
+        out = w.plan(rows, self.listings())
+        entry = out['recorded'][0]['entry']
+        self.assertEqual('America/Los_Angeles', entry['clock_zone'], 'the zone the page itself printed')
+        self.assertEqual('17:45 \u0645', entry['raw_clock'], 'the clock on the page, before any conversion')
+        self.assertEqual('2026-12-10', entry['listing_day'])
+        self.assertEqual('2026-12-11T01:45:00Z', entry['value_utc'])
+
+    def test_a_listing_that_names_no_zone_moves_nothing(self):
+        """The POST that prints the clocks is a fragment and names no zone; the zone comes from the session page.
+        When it names none, the clock on it is a number, not a time, and nothing is converted from it."""
+        html = day_html([dict(mid='1', hh='20', mm='00', mer='\u0645', ids=['1', '2'])], zone=None)
+        listings = {'2026-12-10': {'rows': w.ydf.parse_day(html), 'url': DAY_URL,
+                                   'read_at_utc': '2026-12-09T00:00:00Z', 'zone': None}}
+        rows = [qrow('2026-12-10|18:00|ys:1|ys:2', '2026-12-10T18:00:00Z', -1)]
+        out = w.plan(rows, listings)
+        self.assertEqual(out['recorded'], [])
+        self.assertEqual(out['corrections'], [])
+        self.assertEqual(len(out['refused']), 1)
+        self.assertIn('does not print the zone', out['refused'][0]['why'])
+
     def test_a_day_that_was_not_read_is_not_a_refusal(self):
         rows = [qrow('2026-12-11|01:45|ys:3|ys:4', '2026-12-11T01:45:00Z', -1)]
         out = w.plan(rows, {})

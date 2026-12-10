@@ -144,7 +144,7 @@ for r in rows:
                home=r['home'], away=r['away'], status=r['status'],
                channel=' / '.join(names) if names else 'غير معروف', channels=names, channel_source=src,
                commentator=next((c['commentator'] for c in chs if c.get('commentator')), None),
-               kickoff_sources=[h['source'] for h in hits], two_sources=bool(hits), filgoal_url=r['url'], conflict=None,
+               kickoff_source_names=[h['source'] for h in hits], two_sources=bool(hits), filgoal_url=r['url'], conflict=None,
                fill_verification=None, fill_sources=None)
     if not names:
         d = r['date']
@@ -177,7 +177,7 @@ for r in rows:
 for a in [x for x in json.load(open('out/added_rows.json')) if WIN[0] <= x['date_cairo'] <= WIN[1]]:
     out.append(dict(date_cairo=a['date_cairo'], kickoff_cairo=a['kickoff_cairo'], kickoff_utc=a['kickoff_utc'], comp=a['comp'],
                     home=a['home'], away=a['away'], status=a['status'], channel=a['channel'], channels=[a['channel']],
-                    channel_source=a['channel_source'], commentator=None, kickoff_sources=a['kickoff_sources'],
+                    channel_source=a['channel_source'], commentator=None, kickoff_source_names=a['kickoff_source_names'],
                     two_sources=a['two_sources'], filgoal_url=None, conflict=a['conflict'],
                     fill_verification=None, fill_sources=None))
 
@@ -223,7 +223,7 @@ for m in mc['matches']:
                     channel=' / '.join(c['channel'] for c in chs), channels=[c['channel'] for c in chs],
                     channel_source='published match_channels.json',
                     commentator=next((c['commentator'] for c in chs if c.get('commentator')), None),
-                    kickoff_sources=['published match_channels.json'] + [h['source'] for h in _hits],
+                    kickoff_source_names=['published match_channels.json'] + [h['source'] for h in _hits],
                     two_sources=bool(_hits), filgoal_url=None, kickoff_value_from='published match_channels.json',
                     conflict='published fixture not in FilGoal', fill_verification=None, fill_sources=None))
 
@@ -238,7 +238,7 @@ for r in out:
             r['kickoff_utc'] = o['new_utc']
             r['kickoff_cairo'] = o['new_cairo']
             r['two_sources'] = True
-            r['kickoff_sources'] = [x['name'] for x in o['sources']]
+            r['kickoff_source_names'] = [x['name'] for x in o['sources']]
             # which source the value in this row actually comes from; kickmap uses it so FilGoal is not
             # counted as agreeing with a time it did not print
             r['kickoff_value_from'] = ' + '.join(x['name'] for x in o['sources'])
@@ -269,7 +269,7 @@ for r in out:
                     if od < fu:
                         r['kickoff_utc'] = od.strftime('%Y-%m-%dT%H:%M:00Z')
                         r['kickoff_cairo'] = (od + _dt.timedelta(hours=2)).strftime('%d-%m-%Y - %H:%M')
-                        r['kickoff_sources'] = [c['other_source']]
+                        r['kickoff_source_names'] = [c['other_source']]
                         r['kickoff_value_from'] = c['other_source']
                     else:
                         r['kickoff_value_from'] = 'filgoal'
@@ -288,7 +288,7 @@ for r in out:
                                  other_url=o['sources'][0]['url'], other_read_utc=o['sources'][0]['read_utc'], state=o['state'])
             r['away'] = o['away']
             r['two_sources'] = True
-            r['kickoff_sources'] = [x['name'] for x in o['sources']]
+            r['kickoff_source_names'] = [x['name'] for x in o['sources']]
 
 # merge published-only rows that share utc+comp with exactly one existing row
 byu = defaultdict(list)
@@ -328,7 +328,7 @@ for r in sorted(out, key=lambda x: (x['kickoff_utc'] or '', 0 if x.get('filgoal_
                 f['commentator'] = r['commentator']
             if not f['two_sources'] and r['two_sources']:
                 f['two_sources'] = True
-                f['kickoff_sources'] = r['kickoff_sources']
+                f['kickoff_source_names'] = r['kickoff_source_names']
             if not f.get('conflict') and r.get('conflict'):
                 f['conflict'] = r['conflict']
             merged = True

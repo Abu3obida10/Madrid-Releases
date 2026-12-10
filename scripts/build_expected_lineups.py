@@ -1088,8 +1088,13 @@ def main():
         if game.get('_kickoff_differs'):
             # the fixture is identified by its two teams and its day; the minute is a disagreement to record, and
             # the row keeps both readings instead of dropping the match.
-            base['kickoff_conflict'] = True
+            # Pipeline parent 2026-12-10 (0226): `True` is a flag that says a disagreement happened and nothing
+            # about it - the same shape defect as the three this file's siblings carried. The record is the two
+            # readings below, so the conflict names the one it refused and the time it kept.
             base['kickoff_sources'] = kickoff_conflict_sources(row, game['_kickoff_differs'], day, now)
+            base['kickoff_conflict'] = {'rejected_reading': base['kickoff_sources'][-1],
+                                        'why': 'the_day_listing_states_another_minute',
+                                        'kept_time_utc': game['_kickoff_differs'][0]}
             base['kickoff_mismatch_minutes'] = kickoff_mismatch_minutes(game['_kickoff_differs'])
         if game.get('_weak_name'):
             # recorded, never acted on. The verdict is unchanged and no screen

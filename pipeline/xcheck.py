@@ -20,7 +20,7 @@ for r in M:
     pool=[p for p in A if abs((dt.datetime.strptime(p[0][:10],'%Y-%m-%d')-d0).days)<=1]
     s,p=best(r['home'],r['away'],pool)
     if s>=0.8 and p[0]!=r['kickoff_utc']:
-        out.append(dict(home=r['home'],away=r['away'],map=r['kickoff_utc'],arb=p[0],arb_names=p[1]+' - '+p[2],score=round(s,2),url=p[3],two=r['two_sources'],src=r['kickoff_sources']))
+        out.append(dict(home=r['home'],away=r['away'],map=r['kickoff_utc'],arb=p[0],arb_names=p[1]+' - '+p[2],score=round(s,2),url=p[3],two=r['two_sources'],src=r['kickoff_source_names']))
 json.dump(out,open('out/xcheck_arbkoora.json','w'),ensure_ascii=False,indent=1)
 print('rows',len(M),'arbkoora name-matched time differences',len(out))
 for o in out: print(o['map'],'vs arb',o['arb'],o['home'],'-',o['away'],'|',o['arb_names'],o['score'],'two' if o['two'] else 'single')

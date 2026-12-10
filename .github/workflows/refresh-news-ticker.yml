@@ -52,7 +52,7 @@ jobs:
           sudo apt-get install -y tesseract-ocr tesseract-ocr-ara
           pip install pillow
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en
+        run: python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes
       - name: Publisher reachability
         # Owner 2026-12-09 (parent): «انت اختبرت من الصندوق اللي انت فيه». btolat, almasryalyoum and alarabiya
         # answer 403 from the lane's own sandbox and 200 with real content from another network the same minute,
@@ -107,14 +107,49 @@ jobs:
           # outputs are saved, the tree is reset to origin/main (no merge), the outputs are put back byte for byte,
           # and only the cheap derived files (state.json, match_satellite_verified.json) are regenerated on the new
           # base. The window between the reset and the push is seconds, not 30+, and there are 5 attempts.
-          OWN="news.json pipeline/news_ticker_log.json pipeline/news_video_cache.json health/news_status.json pipeline/news_queue_en.json"
-          mkdir -p /tmp/news_own
+          OWN="news.json pipeline/news_ticker_log.json pipeline/news_video_cache.json health/news_status.json pipeline/news_queue_en.json pipeline/graphic_reads.json"
+          SNAP=/tmp/news_own
+          # 2026-12-10: the save list was OWN, kept by hand, so a file this lane wrote and nobody had added to the
+          # list was deleted by the reset below on a lost push race, and the run still went green. Measured:
+          # pipeline/graphic_reads.json is written by every build and its newest row on main was 2026-12-09T23:22:58Z
+          # while the 05:17:58Z build recorded three graphic reads. The paths are read off the lane's own commit and
+          # the tree now, so a destination added later is saved without anyone remembering to add it here.
+          save_lane_writes() {
+            rm -rf "$SNAP"; mkdir -p "$SNAP"
+            {
+              git diff --name-only HEAD~1 HEAD
+              git status --porcelain --untracked-files=all | cut -c4-
+            } | sort -u | while IFS= read -r p; do
+              if [ -n "$p" ] && [ -f "$p" ]; then mkdir -p "$SNAP/$(dirname "$p")"; cp -p "$p" "$SNAP/$p"; fi
+            done
+            echo "news push: saved $(find "$SNAP" -type f | wc -l) files this lane wrote"
+          }
+          restore_lane_writes() {
+            [ -d "$SNAP" ] || return 0
+            for f in $(find "$SNAP" -type f); do
+              rel="${f#$SNAP/}"; mkdir -p "$(dirname "$rel")"; cp -p "$f" "$rel"
+            done
+          }
+          # state.json and match_satellite_verified.json are rebuilt on the new base after the reset, so they are the
+          # two files allowed to differ from what the build wrote. Everything else must come back byte for byte, and
+          # this names any file that did not - after the news is out, so a lost diagnostic never costs the screen.
+          check_lane_writes() {
+            [ -d "$SNAP" ] || return 0
+            lost=""
+            for f in $(find "$SNAP" -type f); do
+              rel="${f#$SNAP/}"
+              case "$rel" in state.json|match_satellite_verified.json) continue;; esac
+              cmp -s "$f" "$rel" || lost="$lost $rel"
+            done
+            if [ -n "$lost" ]; then echo "::error::the reset lost writes this lane made:$lost"; return 1; fi
+            echo "news push: every write this lane made survived the reset"
+          }
           for i in 1 2 3 4 5; do
             if [ "$i" -gt 1 ]; then
               sleep $((i + RANDOM % 4))
-              rm -rf /tmp/news_own/* ; for f in $OWN; do if [ -e "$f" ]; then mkdir -p "/tmp/news_own/$(dirname "$f")"; cp -p "$f" "/tmp/news_own/$f"; fi; done
+              save_lane_writes
               git fetch -q origin main && git reset -q --hard origin/main
-              for f in $OWN; do if [ -e "/tmp/news_own/$f" ]; then mkdir -p "$(dirname "$f")"; cp -p "/tmp/news_own/$f" "$f"; fi; done
+              restore_lane_writes
               echo "news push attempt $i: lane outputs re-applied on $(git rev-parse --short HEAD), no rebuild"
             fi
             python3 scripts/make_state.py
@@ -138,6 +173,7 @@ jobs:
             git commit -qm "news: home-screen ticker refresh [skip ci]"
             if git push origin HEAD:main; then
               python3 scripts/push_verify.py --files news.json state.json health/news_status.json
+              if [ "$i" -gt 1 ] && ! check_lane_writes; then exit 1; fi
               exit 0
             fi
           done

@@ -45,6 +45,26 @@ class ASourceIsReadWhereItLives(unittest.TestCase):
         self.assertEqual(sources, [])
         self.assertEqual(not_carried['x']['count'], 1)
 
+    def test_the_summary_is_a_count_of_what_works(self):
+        per = {'AlNassr': {'ok': True, 'kind': 'telegram', 'posts': 3},
+               'x:Fotball_Today': {'ok': False, 'kind': 'x', 'state': 'blocked', 'attempts': 2},
+               'x:7ASRI_SPORTS': {'ok': False, 'kind': 'x', 'state': 'blocked', 'attempts': 2}}
+        sources, not_carried = T.publish_sources(per)
+        summary = T.sources_summary(sources, not_carried)
+        self.assertEqual(summary['read'], 1)
+        # Arabic numerals, the same shape the rest of the file states a number in
+        self.assertEqual(summary['line_ar'], '١ مصدر شغال')
+        # one collapsed line for the family, not one row per address
+        self.assertEqual(summary['not_carried_line_ar'], 'و٢ حساب X مش متقرا')
+        self.assertEqual(summary['not_carried'][0]['count'], 2)
+        self.assertEqual(sorted(summary['not_carried'][0]['names']), ['7ASRI_SPORTS', 'Fotball_Today'])
+
+    def test_nothing_is_collapsed_when_every_source_is_read(self):
+        sources, not_carried = T.publish_sources({'AlNassr': {'ok': True, 'kind': 'telegram', 'posts': 1}})
+        summary = T.sources_summary(sources, not_carried)
+        self.assertIsNone(summary['not_carried_line_ar'])
+        self.assertEqual(summary['not_carried'], [])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -3773,6 +3773,31 @@ def get_x(url):
     return urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
 
 
+def sources_summary(sources, not_carried):
+    """The one or two lines the sources page shows: how many sources are read, and one collapsed line for the rest.
+
+    A count of what works, stated in Arabic numerals the way the rest of the file states a number, and the family we
+    do not carry as a single line - never one row per unreachable address.
+    """
+    digits = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
+    read = len(sources)
+    line = '%s مصدر شغال' % str(read).translate(digits)
+    missing = []
+    for kind, nc in sorted(not_carried.items()):
+        n = int(nc.get('count') or 0)
+        if not n:
+            continue
+        missing.append({'kind': kind, 'count': n, 'why': nc.get('why'),
+                        'names': sorted(str(nm)[2:] if str(nm).startswith('x:') else str(nm)
+                                        for nm in (nc.get('names') or []))})
+    collapsed = None
+    if missing:
+        collapsed = 'و%s حساب %s مش متقرا' % (str(sum(m['count'] for m in missing)).translate(digits),
+                                             ' على '.join(sorted(m['kind'].upper() for m in missing)))
+    return {'read': read, 'line_ar': line, 'not_carried_line_ar': collapsed,
+            'not_carried': missing}
+
+
 def publish_sources(per):
     """(the rows the sources page publishes, the families it does not carry) from the per-source health map.
 
@@ -3802,12 +3827,13 @@ def publish_sources(per):
     for r in rows:
         if r['kind'] != 'x':
             continue
-        nc = not_carried.setdefault('x', {'count': 0,
+        nc = not_carried.setdefault('x', {'count': 0, 'names': [],
                                           'why': 'x.com refuses this runner; the public syndication endpoint '
                                                  'answers 429 with no post, so no route without a login',
                                           'state': r.get('state'), 'attempts': r.get('attempts'),
                                           'first_seen': r.get('first_seen'), 'last_seen': r.get('last_seen')})
         nc['count'] += 1
+        nc['names'].append(r['name'])
     return sources, not_carried
 
 
@@ -5835,6 +5861,10 @@ def main(argv):
            # reader can tell a short list from a filtered one.
            'sources_read': len(sources),
            'sources_not_carried': not_carried,
+           # the screen draws a count of what works, not a list of what failed: one line that states the sources
+           # this build reads, and one collapsed line for the family it does not carry, with the names kept in the
+           # block for anyone who opens it (2026-12-10, owner: fifteen rows of apology is not a status page)
+           'sources_summary': sources_summary(sources, not_carried),
            'feed_sources': feed_sources,
            'items': items}
     log = {'run_at': doc['updated_at'], 'window_hours': WINDOW_H,

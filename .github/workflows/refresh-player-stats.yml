@@ -38,6 +38,11 @@ jobs:
           path: .stats_cache/player_*.json
           key: player-stats-${{ steps.cache_period.outputs.hour }}
           restore-keys: player-stats-
+      - name: Unit tests
+        # 2026-12-10 (parent): the lane had no tests. These pin what the page states and what it does not - a
+        # season of zeros is not a season, an unknown field keeps its own title - and that a cached miss is
+        # trusted for hours while a cached hit is trusted for days.
+        run: python3 scripts/run_tests.py tests.test_build_player_stats
       - name: build
         env:
           N_PLAYERS: '400'
@@ -55,6 +60,6 @@ jobs:
           # rebase before every push: a rebuild pushed from a stale base is how the lineups index
           # kept losing its aggregate fields (refresh-lineups retry loop, 2026-12-07)
           for i in 1 2 3; do
-            git pull --rebase --autostash origin main && PUSH_CMD='git push' bash scripts/push.sh && break
+            git pull --rebase --autostash origin main && PUSH_CMD='git push' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_player_stats' bash scripts/push.sh && break
             sleep 5
           done

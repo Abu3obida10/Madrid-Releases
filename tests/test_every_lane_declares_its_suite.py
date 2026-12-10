@@ -26,8 +26,7 @@ WORKFLOWS = os.path.join(ROOT, '.github', 'workflows')
 
 # Lanes that still publish through push.sh without declaring a suite. Remove a name when the lane declares one;
 # the test fails if a name here has started declaring.
-NOT_YET_DECLARED = { 'refresh-player-stats.yml',
-}
+NOT_YET_DECLARED = set()   # empty since 2026-12-10: every lane that publishes through push.sh declares its suite
 
 # (workflow file, the step name it is in) -> why this push carries no suite.
 NO_SUITE_OK_IF = 'failure()'   # a diagnostics push: the suite is what failed, and this carries the status saying so

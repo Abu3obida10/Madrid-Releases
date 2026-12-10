@@ -64,7 +64,10 @@ SKIP = {
     "pair_overlay_v4_delta.json", "pair_overlay_v6_state.json", "pair_overlay_v10_sources.json",
     "ys_lineups_history.json",
 }
-STAMPS = ("updated", "updated_at", "generated_at", "generated", "read_at_utc", "heartbeat_at")
+# Every instant a file may report for itself, in read order: a stamp first, then a field that describes the write,
+# then a source read time. The list is not kept here - a file that reports one of these under a name this module
+# did not know was read as having no stamp at all.
+from stamp_fields import REPORTED_TIME_FIELDS as STAMPS
 
 def branch():
     """The branch the check runs on. A branch is someone's work in progress; main is the published line."""

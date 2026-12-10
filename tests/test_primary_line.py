@@ -199,7 +199,7 @@ class OneVersionMarker(unittest.TestCase):
         import tempfile
         tmp = tempfile.mkdtemp()
         os.makedirs(os.path.join(tmp, 'scripts'))
-        for name in ('set_primary_lines.py', 'freq_sources.py', 'feed_stamp.py'):
+        for name in ('set_primary_lines.py', 'freq_sources.py', 'feed_stamp.py', 'stamp_fields.py'):
             shutil.copy(os.path.join(ROOT, 'scripts', name), os.path.join(tmp, 'scripts'))
         shutil.copy(FREQ, tmp)
         return tmp

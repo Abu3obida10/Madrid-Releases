@@ -7,15 +7,20 @@ a live file look dead for six hours. The rule is one line: the stamp is this run
 does not exist. Nothing else in the file is touched.
 """
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
 
-STAMP_FIELDS = ("updated", "updated_at", "generated_at")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scripts'))
+from stamp_fields import BODY_IGNORED_FIELDS, MIRROR_FIELDS, WRITE_STAMPS  # noqa: E402
+
+# The fields this writer moves: the marker pair and the mirror a file may carry for the same instant.
+STAMP_FIELDS = WRITE_STAMPS + MIRROR_FIELDS
 
 def _content(data):
-    """The file without its stamp fields: what the stamp is supposed to be evidence of."""
-    return {k: v for k, v in data.items() if k not in STAMP_FIELDS}
+    """The file without anything that describes its write: what the stamp is supposed to be evidence of."""
+    return {k: v for k, v in data.items() if k not in BODY_IGNORED_FIELDS}
 
 
 def _committed_content(path: str, rev: str = "HEAD"):

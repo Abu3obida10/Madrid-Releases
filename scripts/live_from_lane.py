@@ -98,8 +98,10 @@ def stamp_served(lane, now=None, state=None):
 
 # The lane's own build stamp is a marker, not content: a poll that produced the same rows is not a change to the
 # file, and treating it as one is what made an idle lane commit every five minutes. The rows are the body.
-LANE_MARKER_FIELDS = ('updated', 'updated_at', 'generated_at', 'generated_utc', 'served_at_utc', 'age_s',
-                      'stale_ms', 'lane_state', 'guard')
+# The served header, the stamps and the guard list: everything on a lane file that describes the write rather than
+# the rows. Taken from the one definition, so a field another reader counts as a write stamp cannot be counted as
+# content here.
+from stamp_fields import BODY_IGNORED_FIELDS as LANE_MARKER_FIELDS
 
 
 # Owner 2026-12-09 (parent 00:16Z): the served row carried `stale: false` while the worker's own rule says true for

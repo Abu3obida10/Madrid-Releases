@@ -29,7 +29,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-STAMP_FIELDS = ("updated_at", "generated_at", "updated", "cycle_at")
+from stamp_fields import STAMP_FIELDS
 COLLECTIONS = ("matches", "items", "rows", "competitions", "alerts", "files", "teams", "events")
 EXEMPT = {"state.json"}
 # Owner 2026-12-08 (parent): health/ is the gate's own record, not a published feed. health.json says what

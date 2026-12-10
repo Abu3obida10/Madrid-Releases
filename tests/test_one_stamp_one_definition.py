@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""One definition of a write stamp, and every reader imports it.
+
+A stamp is a field that moves on every write. A module that keeps its own copy of the list decides for itself which
+fields count, and two copies that disagree are enough for "did this file change" to have two answers.
+
+2026-12-10: seven copies existed and they disagreed about `generated_at` - a mirror in one, a stamp in four. The
+audit asked the one that called it a mirror, saw a stamp standing still, and passed a file whose body had moved.
+There is one list now, in scripts/stamp_fields.py, and the readers bind it from there with an import.
+
+The scan is by shape, not by name: any module-level tuple of string field names that names a write instant is a
+stamp definition, whatever the variable is called. The baseline records how many each file holds today and can
+only shrink; a file outside it that holds one fails the run.
+"""
+import ast
+import json
+import os
+import re
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+BASELINE = os.path.join(ROOT, 'scripts', 'stamp_definition_baseline.json')
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+import stamp_fields  # noqa: E402
+
+DIRS = ('scripts', 'tests', '.github')
+CANON = 'stamp_fields'
+
+# The vocabulary comes from the one definition, so a field added there is covered without touching this file; the
+# suffix rule catches a list of instants written under names the definition does not know yet.
+VOCAB = frozenset(stamp_fields.REPORTED_TIME_FIELDS)
+INSTANT = re.compile(r'_(at|utc|sha|ms)$')
+FIELD = re.compile(r'^[a-z][a-z0-9_]*$')
+
+# Each reader, and the name it binds from the one module. A reader that assigns its own tuple to one of these names
+# is the defect, and it is caught here rather than by reading the diff.
+READERS = (
+    ('scripts/feed_stamp.py', 'WRITE_STAMPS', 'WRITE_STAMPS'),
+    ('scripts/guard_regressions.py', 'STAMP_FIELDS', 'STAMP_FIELDS'),
+    ('scripts/check_served_matches_committed.py', 'STAMP_FIELDS', 'STAMP_FIELDS'),
+    ('scripts/make_state.py', 'STAMPS', 'REPORTED_TIME_FIELDS'),
+    ('scripts/live_from_lane.py', 'LANE_MARKER_FIELDS', 'BODY_IGNORED_FIELDS'),
+    ('scripts/lane_guard.py', 'READ_STAMPS', 'SOURCE_READ_FIELDS'),
+    ('stamp_published.py', 'WRITE_STAMPS', 'WRITE_STAMPS'),
+)
+
+
+def is_stamp_list(values):
+    """A tuple of field names that names at least one instant, or nothing but instants."""
+    if len(values) < 2 or not all(FIELD.match(v) for v in values):
+        return False
+    if any(v in VOCAB for v in values):
+        return True
+    return all(INSTANT.search(v) for v in values)
+
+
+def assignments(source):
+    """(name, line) for every module-level assignment of a stamp list in this source."""
+    out = []
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign):
+            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names = [node.target.id]
+        else:
+            continue
+        value = node.value
+        if not isinstance(value, (ast.Tuple, ast.List)) or not value.elts:
+            continue
+        if not all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in value.elts):
+            continue
+        if is_stamp_list([e.value for e in value.elts]):
+            out.extend((n, node.lineno) for n in names)
+    return out
+
+
+def imports_of(source, module):
+    """Names this source binds from `module`."""
+    out = {}
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ImportFrom) and node.module == module:
+            for a in node.names:
+                out[a.asname or a.name] = a.name
+    return out
+
+
+def scan(root=ROOT):
+    """{relative path: how many stamp lists the file holds}."""
+    files = []
+    for d in DIRS:
+        for dirpath, _dirnames, names in os.walk(os.path.join(root, d)):
+            files.extend(os.path.join(dirpath, n) for n in names if n.endswith('.py'))
+    files.extend(os.path.join(root, n) for n in os.listdir(root) if n.endswith('.py'))
+    out = {}
+    for path in files:
+        try:
+            with open(path, encoding='utf-8') as fh:
+                found = assignments(fh.read())
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        if found:
+            out[os.path.relpath(path, root)] = len(found)
+    return out
+
+
+class OneDefinition(unittest.TestCase):
+    def setUp(self):
+        with open(BASELINE, encoding='utf-8') as fh:
+            self.baseline = json.load(fh)
+
+    def test_no_file_holds_more_stamp_lists_than_the_baseline_records(self):
+        now = scan()
+        grown = {p: (self.baseline.get(p, 0), n) for p, n in now.items() if n > self.baseline.get(p, 0)}
+        self.assertEqual(grown, {}, 'a module kept its own list of stamp fields; import it from %s instead:\n%s'
+                         % (CANON, '\n'.join('%s: %d -> %d' % (p, a, b) for p, (a, b) in sorted(grown.items()))))
+
+    def test_a_file_that_holds_none_leaves_the_baseline(self):
+        now = scan()
+        stale = sorted(p for p in self.baseline if p not in now)
+        self.assertEqual(stale, [], 'these files hold no stamp list now; take them out of the baseline: %s'
+                         % ', '.join(stale))
+
+    def test_every_reader_binds_its_list_from_the_one_module(self):
+        for path, local, canon in READERS:
+            with open(os.path.join(ROOT, path), encoding='utf-8') as fh:
+                source = fh.read()
+            bound = imports_of(source, CANON)
+            self.assertEqual(bound.get(local), canon, '%s binds %s from %s, not %s'
+                             % (path, local, bound.get(local), canon))
+            own = [line for n, line in assignments(source) if n == local]
+            self.assertEqual(own, [], '%s assigns its own %s at line %s' % (path, local, own))
+
+    def test_the_scan_catches_a_list_and_not_an_import(self):
+        self.assertTrue(assignments('STAMP_FIELDS = ("updated", "updated_at")\n'))
+        self.assertTrue(assignments('X = ["read_at_utc", "changed_at_utc"]\n'))
+        self.assertTrue(assignments('TS = ("written_at", "stamped_at")\n'))
+        self.assertFalse(assignments('from stamp_fields import STAMP_FIELDS\n'))
+        self.assertFalse(assignments('STAMP_FIELDS = WRITE_STAMPS\n'))
+        self.assertFalse(assignments('COLLECTIONS = ("matches", "items", "rows")\n'))
+
+
+if __name__ == '__main__':
+    unittest.main()

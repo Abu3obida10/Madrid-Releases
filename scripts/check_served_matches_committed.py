@@ -72,7 +72,7 @@ from net_url import quote_url  # a url that carries text is quoted before it rea
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKER = os.environ.get('MADRID_WORKER', 'https://madrid-live.mostafahassan1582000.workers.dev').rstrip('/')
 UA = {'User-Agent': 'madrid-served-check'}
-STAMPS = ('updated_at', 'generated_at', 'generated_utc', 'refreshed_at', 'updated')
+from stamp_fields import STAMP_FIELDS
 FAILING = ('content lost', 'unparseable', 'not served', 'snapshot stale', 'payload drift')
 
 # Owner 2026-12-09 (parent): a live file changes every few minutes by definition, so comparing its content says
@@ -248,7 +248,7 @@ def served_paths():
 def stamp(doc):
     if not isinstance(doc, dict):
         return None
-    for k in STAMPS:
+    for k in STAMP_FIELDS:
         if isinstance(doc.get(k), str):
             return doc[k]
     return None
@@ -256,7 +256,7 @@ def stamp(doc):
 
 def canon(doc, drop_stamps=False):
     if drop_stamps and isinstance(doc, dict):
-        doc = {k: v for k, v in doc.items() if k not in STAMPS}
+        doc = {k: v for k, v in doc.items() if k not in STAMP_FIELDS}
     return json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
 
 

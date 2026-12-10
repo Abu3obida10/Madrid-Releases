@@ -17,19 +17,12 @@ import json
 import os
 import subprocess
 
-STAMP_FIELDS = ("updated", "updated_at")
-# a mirror of the marker in a file that carries a second name for the same fact (lineups carry both); it is not a
-# marker of its own, so it is stripped from the body too and never audited as one
-MIRROR_FIELDS = ("generated_at",)
-# Owner 2026-12-08 (parent): the live lane's served header carries the instant the write happened and the age it
-# measured (served_at_utc, age_s, stale_ms, lane_state). They describe the write, not the rows, so they are
-# stripped from the body like a marker: a re-stamp is not a content change, and without this every mirror run
-# would commit a file whose rows are identical.
-SERVE_FIELDS = ("served_at_utc", "age_s", "stale_ms", "lane_state", "last_read_utc")
-# Owner 2026-12-09 (parent): the commit whose code wrote the file. It describes the write, not the rows, so it is
-# stripped from the body like a marker: a code-only change must not move updated_at, and a reader must be able to
-# tell which revision produced the bytes in front of it.
-WRITER_FIELDS = ("built_from_sha",)
+# The marker pair this writer moves, and the groups a body comparison strips. All four come from the one
+# definition of a write stamp: the served header and the writing revision describe the write, not the rows, so a
+# re-stamp of them is not a content change and must not move updated_at.
+from stamp_fields import WRITE_STAMPS, MIRROR_FIELDS, SERVE_FIELDS, WRITER_FIELDS
+
+STAMP_FIELDS = WRITE_STAMPS
 
 
 def now_z():

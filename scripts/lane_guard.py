@@ -150,7 +150,10 @@ def guard_map(prev, new, drop=PROVENANCE):
 # every row the lane carries on every cycle, so these move whether or not the value did; a file whose newest read
 # never advances is a file build_match_center refuses to build from ("the newest read in this build is older than
 # the published file"), which is what held the centre from 02:52Z.
-READ_STAMPS = ('read_at_utc', 'changed_at_utc', 'score_as_of_utc')
+# Source read times, not write stamps: they move when the source answers, so a row that carries a new one has been
+# read again, not rewritten. Stripped per row before a row is compared, and named in the one definition so the two
+# kinds of instant cannot be mixed.
+from stamp_fields import SOURCE_READ_FIELDS as READ_STAMPS
 
 
 def strip_reads(doc, keys=('rows', 'matches')):

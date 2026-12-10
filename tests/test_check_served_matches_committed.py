@@ -299,6 +299,26 @@ class ALiveFileIsMeasuredByItsAge(unittest.TestCase):
         self.assertIn('snapshot stale', C.FAILING)
 
 
+class ACycleStampIsMeasuredByItsOwnField(unittest.TestCase):
+    """cycle_stamp.json carries one instant and it is `cycle_at`. A list of stamps that does not name it makes the
+    file carry no readable stamp at all, and a live file with no readable stamp is reported stale on every run -
+    a guard that fires forever over a file that is fine."""
+    NOW = datetime.datetime(2026, 12, 10, 3, 0, 0, tzinfo=datetime.timezone.utc)
+
+    def _doc(self, minutes_ago):
+        when = self.NOW - datetime.timedelta(minutes=minutes_ago)
+        return {'lanes': {'news': 'ok'}, 'cycle_at': when.strftime('%Y-%m-%dT%H:%M:%SZ')}
+
+    def test_a_fresh_cycle_stamp_is_a_live_snapshot(self):
+        verdict = C.live_verdict('cycle_stamp.json', self._doc(2), self._doc(2), 'sizes', self.NOW)
+        self.assertEqual(verdict[1], 'live snapshot')
+
+    def test_a_cycle_stamp_past_its_hour_is_a_failure(self):
+        verdict = C.live_verdict('cycle_stamp.json', self._doc(90), self._doc(2), 'sizes', self.NOW)
+        self.assertEqual(verdict[1], 'snapshot stale')
+        self.assertIn('served', verdict[2])
+
+
 class ADerivedFileIsNotACopy(unittest.TestCase):
     """Owner 2026-12-09 (parent): match_alerts.json and ys_lineups.json are built by the route from live state and
     written into KV - they are not copies of the repo's file, so comparing their content compares two different

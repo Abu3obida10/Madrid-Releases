@@ -86,9 +86,13 @@ class TheHoldLetsThePostponedKeyThrough(unittest.TestCase):
         _doc, row = feed.postponed_row(centre_row(), 'دوري جنوب إفريقيا الممتاز')
         self.assertFalse(feed.holds_out(POSTPONED_KEY, row))
 
-    def test_a_key_whose_time_is_na_is_still_held(self):
-        self.assertTrue(feed.holds_out('2027-01-08|NA|ys:102049|ys:101745',
-                                       {'status': 'not_started', 'kickoff_time_unknown': True}))
+    def test_a_key_whose_time_is_na_is_published_with_the_time_unknown(self):
+        # The centre publishes this shape itself: `NA` in the time field, `kickoff_utc: null`, and the app draws
+        # the fixture. Holding it out here left five fixtures the centre carries with a file on disk and no row to
+        # reach it, which is the same silence the postponed key was let through to end.
+        row = {'status': 'not_started', 'kickoff_time_unknown': True}
+        self.assertFalse(feed.holds_out('2027-01-08|NA|ys:102049|ys:101745', row))
+        self.assertTrue(row['kickoff_time_unknown'])
 
     def test_a_dated_key_is_never_held(self):
         self.assertFalse(feed.holds_out('2026-12-09|20:00|ys:9825|ys:8633', {}))

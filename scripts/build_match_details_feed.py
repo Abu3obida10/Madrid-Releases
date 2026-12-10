@@ -4212,14 +4212,37 @@ def postponed_row(rec, comp):
     return doc, row
 
 
+def a_dateless_key_the_centre_publishes(match_key, row):
+    """Whether this row's key states no kickoff time because the centre has not announced one.
+
+    The centre keys a fixture it has no time for with `NA` in the time field and publishes `kickoff_utc: null` on
+    the row, and the app draws that fixture from the centre - so a key with `NA` in it is a shape the screen
+    already reads. Holding the details row out on that shape kept five fixtures the centre publishes off the
+    details screen with no way to tell "no time announced" from "the build dropped it". The row says which it is:
+    `kickoff_time_unknown` is set here, so a reader knows the time is absent from the source rather than missing
+    from this build.
+
+    A finished fixture is not this case. A match that was played has a kickoff somewhere, so a `NA` there is a
+    defect in the row and the row stays held rather than publishing a played match with no time.
+    """
+    parts = str(match_key).split('|')
+    if len(parts) < 2 or parts[1].strip().upper() != 'NA':
+        return False
+    if row.get('kickoff_utc') or str(row.get('status') or '') == 'finished':
+        return False
+    row['kickoff_time_unknown'] = True
+    return True
+
+
 def holds_out(match_key, row):
     """Whether the index holds this row out because its key carries no kickoff time.
 
     A key whose second field is not a time is unusable to a reader that splits it, so such a row is held out whole
-    with its reason. A postponed fixture is the one exception and it is the centre's own shape: it states both
-    facts that make a dateless key honest (`status: postponed` and `kickoff_time_unknown: true`) and its key is the
-    documented `postponed|ys:HOME|ys:AWAY`, which carries no time because there is none to carry. Holding it out
-    was the last thing keeping a fixture the centre publishes off the screen.
+    with its reason. Two shapes are the exception, and both are the centre's own: a postponed fixture states both
+    facts that make a dateless key honest (`status: postponed` and `kickoff_time_unknown: true`) under the
+    documented `postponed|ys:HOME|ys:AWAY` key, and a fixture the centre has no time for carries `NA` in the time
+    field with `kickoff_utc: null` on its row. Holding either one out keeps a fixture the centre publishes off the
+    screen, which is worse than a key a reader has to read the second field of before splitting it.
     """
     parts = str(match_key).split('|')
     if len(parts) >= 2 and re.match(r'^\d{1,2}:\d{2}$', parts[1].strip()):
@@ -4227,6 +4250,8 @@ def holds_out(match_key, row):
     if (parts[0].strip() == 'postponed'
             and str(row.get('status') or '') == 'postponed'
             and row.get('kickoff_time_unknown') is True):
+        return False
+    if a_dateless_key_the_centre_publishes(match_key, row):
         return False
     return True
 

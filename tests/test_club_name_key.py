@@ -194,12 +194,17 @@ class ItIsOneFunctionWaitingForOneCaller(unittest.TestCase):
         imports = re.findall(r'^\s*(?:import|from)\s+([\w.]+)', src, re.M)
         self.assertEqual(sorted(imports), ['re', 'unicodedata'])
 
-    def test_one_builder_imports_it_and_nothing_else_joins_it(self):
-        """The centre landed: team_id_fill.py is the one caller, and a second one is still two copies of the rule.
+    def test_the_key_has_two_named_importers_and_no_third(self):
+        """The centre landed: team_id_fill.py and build_match_details_feed.py, and a third is still two copies.
 
         2026-12-10 (parent): this guard used to prove that no builder imported the key yet. team_id_fill.py now
         does, which is the state the guard was waiting for, so it names that one importer instead of forbidding
         all of them. The rule has not moved: exactly one builder holds it.
+
+        2026-12-11 (parent): build_match_details_feed.py imports the same module for the same decision - a details
+        row matched to a club by the one key - so the count of importers was never the thing to pin: two callers of
+        one rule is the rule working. What the guard pins is that the list is closed and named: a third importer is
+        a decision to make, not a change to slip in. The re-write check below is the part that catches a second copy.
         """
         users = []
         for name in sorted(os.listdir(SCRIPTS)):
@@ -208,7 +213,15 @@ class ItIsOneFunctionWaitingForOneCaller(unittest.TestCase):
             with open(os.path.join(SCRIPTS, name), encoding='utf-8') as f:
                 if 'club_name_key' in f.read():
                     users.append(name)
-        self.assertEqual(users, ['team_id_fill.py'], 'the key has one caller, and it is the fill')
+        self.assertEqual(users, ['build_match_details_feed.py', 'team_id_fill.py'],
+                         'two named callers of one key; a third is a decision, not an edit')
+
+    def test_every_importer_calls_the_key_instead_of_carrying_its_own_copy(self):
+        """An import that is not called proves nothing, and a caller with its own fold is a second rule."""
+        for name, call in (('team_id_fill.py', 'cnk.compare('),
+                           ('build_match_details_feed.py', 'club_name_key.compare(')):
+            src = open(os.path.join(SCRIPTS, name), encoding='utf-8').read()
+            self.assertIn(call, src, '%s decides "same club" with the key, not with a second copy' % name)
 
     def test_the_one_caller_uses_it_in_the_fill_path(self):
         """An import that nothing calls is not a caller: the fill has to reach the key's compare on its own path."""

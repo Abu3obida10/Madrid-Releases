@@ -40,14 +40,14 @@ class TestTheThreeStates(unittest.TestCase):
     def test_a_working_source_says_ok(self):
         self.assertEqual(line({'ysscores': {'ok': True, 'matches': 3}}), 'ysscores=ok')
 
-    def test_the_three_sources_without_a_reader_are_the_ones_this_is_about(self):
+    def test_the_sources_without_a_reader_are_the_ones_this_is_about(self):
         # if a reader is written for one of them, it stops falling through to read_not_implemented and this fails,
-        # which is the reminder to delete the line rather than leave a state nothing reaches
-        # 'filgoal' left this list on 2026-12-10: it is named 'filgoal:aux.channel' now and read_filgoal reads it,
-        # so it no longer falls through. The two that still have no reader are the ones named here.
-        for name in ('elgoal', 'live-feed'):
-            self.assertIn(name, M.SOURCES)
-        self.assertEqual(M.SOURCES.count('elgoal'), 1)
+        # which is the reminder to delete the line rather than leave a state nothing reaches.
+        # 'filgoal' left this list on 2026-12-10: it is named 'filgoal:aux.channel' now and read_filgoal reads it.
+        # 'elgoal' left it on 2026-12-11: it is named 'elgoal:weekly' now and read_elgoal reads it. What is left is
+        # measured from the module rather than typed, so a source that gains a reader leaves this list by itself.
+        without = [n for n in M.SOURCES if not hasattr(M, 'read_' + n.split(':')[0].replace('-', '_').replace('.', '_'))]
+        self.assertEqual(without, ['live-feed'])
 
 
 if __name__ == '__main__':

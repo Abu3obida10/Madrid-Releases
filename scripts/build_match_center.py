@@ -889,13 +889,13 @@ def _riyadh_eight_hours(x, kickoff_utc):
     is not this rule's business. Anything outside the family is left alone, including the two rows that are nine and
     one hours out and the one whose clock is half an hour off - those are individual and stay individual.
     """
-    if str(x.get('clock_zone') or '') != RIYADH_8H_ZONE:
+    if str(x.get('source_display_zone') or '') != RIYADH_8H_ZONE:
         return False
     value = str(x.get('value_utc') or '')
     kickoff = str(kickoff_utc or '')
     if not value or not kickoff:
         return False
-    if clock_in_zone_to_utc(x.get('raw_clock'), x.get('clock_zone'), value) != value:
+    if clock_in_zone_to_utc(x.get('raw_clock'), x.get('source_display_zone'), value) != value:
         return False
     try:
         gap = (dt.datetime.fromisoformat(kickoff.replace('Z', '+00:00'))
@@ -918,7 +918,7 @@ def settle_carried_sources(rec):
     for x in (rec.get('kickoff_sources') or []):
         if isinstance(x, dict) and x.get('value_utc') and rec.get('kickoff_utc') \
                 and str(x['value_utc']) != str(rec['kickoff_utc']):
-            conv = clock_in_zone_to_utc(x.get('raw_clock'), x.get('clock_zone'), rec.get('kickoff_utc'))
+            conv = clock_in_zone_to_utc(x.get('raw_clock'), x.get('source_display_zone'), rec.get('kickoff_utc'))
             if conv and conv == str(rec['kickoff_utc']):
                 x = dict(x, value_utc=conv, value_utc_was=x['value_utc'], value_rule='clock')
                 moved = True
@@ -980,7 +980,7 @@ def carry_fixture_source(rec, src):
                 continue
             v = x.get('value_utc')
             if v and rec.get('kickoff_utc') and str(v) != str(rec['kickoff_utc']):
-                conv = clock_in_zone_to_utc(x.get('raw_clock'), x.get('clock_zone'), rec.get('kickoff_utc'))
+                conv = clock_in_zone_to_utc(x.get('raw_clock'), x.get('source_display_zone'), rec.get('kickoff_utc'))
                 if conv and conv == str(rec['kickoff_utc']):
                     # The page's own clock, read in the zone it was read in, is the kickoff the row publishes: the
                     # value beside it is the field that is wrong, and the correction is arithmetic on the row's own
@@ -1061,7 +1061,7 @@ def apply_kickoff_record_repairs(rows, repairs):
                 for x in rec['kickoff_sources']:
                     if not isinstance(x, dict) or not x.get('repaired_from_prose'):
                         continue
-                    for _k in ('clock_zone', 'raw_clock', 'page_said'):
+                    for _k in ('source_display_zone', 'raw_clock', 'page_said'):
                         if rep.get(_k) and not x.get(_k):
                             x[_k] = rep[_k]
                 counts['carried_repaired'] += 1
@@ -1081,7 +1081,7 @@ def apply_kickoff_record_repairs(rows, repairs):
         # is asked which zone, and it has no answer. Measured on the tree at 237c11d33: 6 rows named their sources
         # and carried no zone, 3 of them repairs written by this file. Carried through only when the entry states
         # them - a repair that says nothing about its zone stays a row the check can name.
-        for _k in ('clock_zone', 'raw_clock', 'page_said'):
+        for _k in ('source_display_zone', 'raw_clock', 'page_said'):
             if rep.get(_k):
                 entry[_k] = rep[_k]
         rec['kickoff_sources'] = [entry]
@@ -1915,6 +1915,40 @@ def load_one_name_per_competition(path=None):
         name = (rec.get('his_list_name') or '').strip()
         if name and name != label:
             out[label] = name
+    return out
+
+
+def one_name_for_the_screen(standings_path=None, table_path=None):
+    """`load_one_name_per_competition`, plus the labels the record never classified, answered by the alias table.
+
+    Pipeline parent 2026-12-11: the record speaks for every label it carries and says nothing about the labels it
+    never classified. «الدوري السعودي» is mapped to «دوري روشن السعودي» in data/competition_alias_table.json by an
+    exact entry, and competition_standings.json carries no row for that label at all - so nine rows published one
+    league under a second name and could not inherit the channel the league is read under. Measured on the served
+    centre: «دوري روشن السعودي» 39 rows, 24 with a channel; «الدوري السعودي» 9 rows, none.
+
+    Three limits keep the record in charge:
+      * a label the record classified is never re-decided here;
+      * a hidden string is never folded onto a shown name (that would walk a hidden competition onto the screen);
+      * a chain is not walked - a label whose target the record has already re-labelled is left as it is, so the two
+        spellings cannot trade places.
+    """
+    out = load_one_name_per_competition(standings_path)
+    if standings_path and not out:
+        return out
+    try:
+        with open(table_path or SCOPE_TABLE, encoding='utf-8') as f:
+            table = json.load(f) or {}
+    except (OSError, ValueError):
+        return out
+    for e in table.get('entries') or []:
+        label = (e.get('centre_string') or '').strip()
+        mapped = (e.get('maps_to') or '').strip()
+        if not label or not mapped or mapped == label or e.get('render') != 'show':
+            continue
+        if label in out or mapped in out:
+            continue
+        out[label] = mapped
     return out
 
 
@@ -6658,7 +6692,7 @@ def main(argv=None):
     # one display rule for the competition label, applied to every row however the value arrived: a row
     # inherited from the previous file carries it just as a fresh channel record does. The pipe the feed
     # glued on is not a separator the app splits on, it is two names joined, so it never reaches the screen.
-    named, to_his_list = apply_one_competition_name(doc['matches'], load_one_name_per_competition())
+    named, to_his_list = apply_one_competition_name(doc['matches'], one_name_for_the_screen())
     if named:
         print('competition name: %d row(s) published under one readable name instead of a joined label' % named)
     if to_his_list:

@@ -34,12 +34,12 @@ def trap_row(date='2026-12-11', was='19:30', moved='10:30', home='ys:9790', away
         'kickoff_source': 'https://www.ysscores.com/ar/match_date_to?December 11,2026',
         'fixture_layer_source': {'kind': 'listing_read', 'feed': 'ys_day', 'read_at_utc': '2026-12-08T12:32:24Z',
                                  'url': 'https://www.ysscores.com/ar/match_date_to?December 11,2026',
-                                 'value_utc': '%sT%s:00Z' % (date, was), 'clock_zone': 'America/Los_Angeles',
+                                 'value_utc': '%sT%s:00Z' % (date, was), 'source_display_zone': 'America/Los_Angeles',
                                  'raw_clock': '11:30 ص'},
         'kickoff_sources': [{'kind': 'listing_read', 'feed': 'ys_day',
                              'url': 'https://www.ysscores.com/ar/match_date_to?December 11,2026',
                              'read_at_utc': '2026-12-10T10:50:27Z',
-                             'value_utc': '%sT%s:00Z' % (date, moved), 'clock_zone': 'Asia/Riyadh',
+                             'value_utc': '%sT%s:00Z' % (date, moved), 'source_display_zone': 'Asia/Riyadh',
                              'raw_clock': '01:30 م'}],
         'broadcasts': [{'channel': 'beIN 1', 'platform': 'beIN'}],
     }
@@ -67,7 +67,7 @@ class TheTwelveAreRestored(unittest.TestCase):
             self.assertTrue(any(k.startswith('2026-12-11|10:') for k in row['legacy_keys']), row['legacy_keys'])
             self.assertEqual(W.ZONE_TRAP_WHY, row['kickoff_refused_reads']['recent'][-1]['why'])
             self.assertEqual('Asia/Riyadh',
-                             row['kickoff_refused_reads']['recent'][-1]['rejected_reading']['clock_zone'])
+                             row['kickoff_refused_reads']['recent'][-1]['rejected_reading']['source_display_zone'])
             self.assertEqual('restored_from_source', row['kickoff_policy'])
             self.assertEqual([{'channel': 'beIN 1', 'platform': 'beIN'}], row['broadcasts'])
 
@@ -80,7 +80,7 @@ class TheTwelveAreRestored(unittest.TestCase):
         # two and a half hours is not a zone, and three hours between two readings in the same zone is a real move
         a = trap_row(was='19:15', moved='16:45')
         b = trap_row(was='19:30', moved='16:30')
-        b['fixture_layer_source']['clock_zone'] = 'Asia/Riyadh'
+        b['fixture_layer_source']['source_display_zone'] = 'Asia/Riyadh'
         doc = {'matches': [a, b]}
         self.assertEqual([], W.repair_zone_shifted(doc))
         self.assertEqual('2026-12-11T16:45:00Z', a['kickoff_utc'])
@@ -108,7 +108,7 @@ class TheTrapIsAZoneThatLiesAboutItself(unittest.TestCase):
     def test_a_fake_zone_that_converts_is_not_caught_by_conversion(self):
         """The twelve: 01:30 م read in Asia/Riyadh is 10:30Z, and the row publishes 10:30Z. Nothing here looks wrong."""
         rows = [('2026-12-11|10:30|ys:9790|ys:10189',
-                 {'kickoff_sources': [{'clock_zone': 'Asia/Riyadh', 'raw_clock': '01:30 م',
+                 {'kickoff_sources': [{'source_display_zone': 'Asia/Riyadh', 'raw_clock': '01:30 م',
                                        'value_utc': '2026-12-11T10:30:00Z'}]})]
         res = self._run(rows)
         self.assertEqual([], res['errors'])
@@ -118,8 +118,8 @@ class TheTrapIsAZoneThatLiesAboutItself(unittest.TestCase):
     def test_two_reads_that_reach_different_times_are_the_trap(self):
         rows = [('2026-12-11|10:30|ys:9790|ys:10189',
                  {'kickoff_sources': [
-                     {'clock_zone': 'America/Los_Angeles', 'raw_clock': '11:30 ص', 'value_utc': '2026-12-11T19:30:00Z'},
-                     {'clock_zone': 'Asia/Riyadh', 'raw_clock': '01:30 م', 'value_utc': '2026-12-11T10:30:00Z'}]})]
+                     {'source_display_zone': 'America/Los_Angeles', 'raw_clock': '11:30 ص', 'value_utc': '2026-12-11T19:30:00Z'},
+                     {'source_display_zone': 'Asia/Riyadh', 'raw_clock': '01:30 م', 'value_utc': '2026-12-11T10:30:00Z'}]})]
         res = self._run(rows)
         self.assertEqual([('clock_zone_reads_disagree', 1)], [(e['check'], e['count']) for e in res['errors']])
 

@@ -26,7 +26,7 @@ YS = 'https://www.ysscores.com/ar/match_date_to?December 10,2026'
 
 
 def read(zone, raw, value, feed='ys_day', url=YS):
-    return {'kind': 'listing_read', 'feed': feed, 'value_utc': value, 'clock_zone': zone,
+    return {'kind': 'listing_read', 'feed': feed, 'value_utc': value, 'source_display_zone': zone,
             'raw_clock': raw, 'read_at_utc': '2026-12-10T10:50:27Z', 'url': url}
 
 

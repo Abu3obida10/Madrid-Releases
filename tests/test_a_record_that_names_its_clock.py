@@ -26,7 +26,7 @@ def entry(value, raw=None, zone=None):
     if raw:
         e['raw_clock'] = raw
     if zone:
-        e['clock_zone'] = zone
+        e['source_display_zone'] = zone
     return e
 
 
@@ -64,7 +64,7 @@ class ARecordThatNamesItsClock(unittest.TestCase):
         rec = {'match_key': 'k', 'kickoff_utc': '2026-12-12T13:00:00Z'}
         e = {'kind': 'listing_read', 'url': 'https://example.invalid/listing',
              'read_at_utc': '2026-12-10T16:18:34Z', 'value_utc': '2026-12-12T09:00:00Z',
-             'raw_clock': '01:00 ص', 'clock_zone': 'America/Los_Angeles'}
+             'raw_clock': '01:00 ص', 'source_display_zone': 'America/Los_Angeles'}
         self.assertEqual(B.carry_fixture_source(rec, {'kickoff_sources': [e]}), 'carried')
         got = rec['kickoff_sources'][0]
         self.assertEqual(got['value_utc'], '2026-12-12T09:00:00Z')
@@ -90,7 +90,7 @@ class ARecordThatNamesItsClock(unittest.TestCase):
                     continue
                 if not (r.get('kickoff_utc') and str(s['value_utc']) != str(r['kickoff_utc'])):
                     continue
-                conv = B.clock_in_zone_to_utc(s.get('raw_clock'), s.get('clock_zone'), r.get('kickoff_utc'))
+                conv = B.clock_in_zone_to_utc(s.get('raw_clock'), s.get('source_display_zone'), r.get('kickoff_utc'))
                 if conv and conv == str(r['kickoff_utc']):
                     bad.append((r['match_key'], s['value_utc'], r['kickoff_utc']))
         self.assertEqual(bad, [], 'a record the row clock proves is still uncorrected')

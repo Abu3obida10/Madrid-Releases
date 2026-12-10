@@ -730,6 +730,10 @@ FAILING_CHECKS = frozenset({
     # fixture that disagree, are not rows with an odd field: the first is a clock the feed invented and the second is
     # a clock it cannot choose between. Both read 0 today and any number above 0 is a session or a source that moved.
     "clock_zone_conversion_off", "clock_zone_reads_disagree",
+    # 2026-12-11: the field was renamed because it held the zone the page printed its clocks in, not the zone
+    # the match is played in. A source still writing the old name is a source whose zone no reader can judge,
+    # so it stops the run rather than passing as a row with an odd field.
+    "clock_zone_name_still_written",
 })
 
 # Every check this file can emit that reports instead of blocking. It exists so a check nobody classified can be
@@ -3387,7 +3391,7 @@ def _read_converts(src):
     if not isinstance(src, dict):
         return None
     got = _clock_from_raw(src.get('raw_clock'))
-    zone = str(src.get('clock_zone') or '').strip()
+    zone = str(src.get('source_display_zone') or '').strip()
     value = str(src.get('value_utc') or '').strip()
     if not got or not zone or not value:
         return None
@@ -3423,18 +3427,22 @@ def check_clock_zone(res, rows, ctx):
     states = {name: [] for name in CLOCK_ZONE_STATES}
     off = []
     unchecked = []
+    stale_name = []
     for key, m in rows:
         srcs = [src for src in (m.get('kickoff_sources') or []) if isinstance(src, dict)]
         if not srcs:
             continue
-        zoned = [src for src in srcs if str(src.get('clock_zone') or '').strip()]
+        if any('clock_zone' in src for src in srcs):
+            stale_name.append(key)
+            continue
+        zoned = [src for src in srcs if str(src.get('source_display_zone') or '').strip()]
         if not zoned:
             states['no_zone'].append(key)
             continue
         for src in zoned:
             verdict = _read_converts(src)
             if verdict is False:
-                off.append((key, src.get('clock_zone'), src.get('raw_clock'), src.get('value_utc')))
+                off.append((key, src.get('source_display_zone'), src.get('raw_clock'), src.get('value_utc')))
             elif verdict is None:
                 unchecked.append(key)
         values = {str(src.get('value_utc') or '').strip() for src in zoned}
@@ -3445,6 +3453,12 @@ def check_clock_zone(res, rows, ctx):
             states['single_source'].append(key)
         else:
             states['ok'].append(key)
+    if stale_name:
+        add_error(res, 'clock_zone_name_still_written', len(stale_name),
+                  "a source still carries `clock_zone`: that name claimed the venue zone and held the zone the page "
+                  "printed its clocks in, so the field is `source_display_zone` with "
+                  "`source_display_zone_kind`, and a row still writing the old name is a row no reader can judge",
+                  stale_name[:5])
     if off:
         add_error(res, 'clock_zone_conversion_off', len(off),
                   "a kickoff does not convert from the clock it was read at and the zone it was read in: the page "
@@ -3493,7 +3507,7 @@ def check_clock_zone_coverage(res, rows, ctx):
         return
     with_sources = [(k, m) for k, m in rows if m.get("kickoff_sources")]
     missing = [k for k, m in with_sources
-               if not any((src or {}).get("clock_zone") for src in (m.get("kickoff_sources") or []))]
+               if not any((src or {}).get("source_display_zone") for src in (m.get("kickoff_sources") or []))]
     if missing:
         add_error(res, "clock_zone_missing_on_a_row_with_sources", len(missing),
                   "%d rows name their sources and do not say which zone they were read in: %s"

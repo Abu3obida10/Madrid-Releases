@@ -96,6 +96,16 @@ def apply(rows, reads, resolve=None, now_utc=None):
         state = (row.get('channel_state') or '').strip()
         if state == NOT_LISTED:
             counts['not_listed'] += 1
+            read_at = _read_time(row)
+            if read_at and not (rec.get('channel_ar') or '').strip():
+                # Pipeline parent 2026-12-11: a page read as «غير مدرج» is a read, not silence. This lane still writes
+                # no channel value - nothing was named - but the read and its verdict land on the row. Left as it was,
+                # the row kept an older `not_published_yet` word and no read time, and the centre published it as
+                # `not_checked`, which tells every reader behind this build that nobody looked at the fixture.
+                # `not_listed` (read, the source named nothing) and `not_checked` (no read at all) are two different
+                # facts and the row has to keep them apart.
+                rec.setdefault('channel_read_at_utc', read_at)
+                rec['channel_state'] = NOT_LISTED
             continue
         if state == READ_FAILED:
             counts['read_failed'] += 1

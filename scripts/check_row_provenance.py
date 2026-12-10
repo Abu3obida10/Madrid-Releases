@@ -129,7 +129,11 @@ def read_names_its_zone(row):
     for s in row.get('kickoff_sources') or []:
         if not isinstance(s, dict) or str(s.get('kind') or '') != 'listing_read':
             continue
-        missing = [f for f in ('clock_zone', 'raw_clock') if not text(s.get(f))]
+        if 'clock_zone' in s:
+            return ('a source still carries `clock_zone`: that name claimed the venue zone and held the zone the page '
+                    'printed its clocks in, so it is gone. The field is source_display_zone with '
+                    'source_display_zone_kind, and a reader still reading clock_zone takes a reader locale for the venue')
+        missing = [f for f in ('source_display_zone', 'raw_clock') if not text(s.get(f))]
         if missing:
             return ('a listing read states %s and names no %s: the value cannot be traced back to the clock it was '
                     'converted from' % (s.get('value_utc'), '/'.join(missing)))

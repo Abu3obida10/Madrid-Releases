@@ -154,11 +154,18 @@ def read_entry(url, read_at, value_utc, zone=None, clock=None, day=None):
     one of them exactly two hours from the row it sat on, and nobody could say which side was wrong because the record
     did not say which zone the conversion used. A number stored without the zone it was converted in is a number with
     no origin: it cannot be reviewed, only believed. The shape is ys_day_fixtures.fixture_source's, which has carried
-    clock_zone and raw_clock since 2026-12-08 for exactly this reason.
+    source_display_zone and raw_clock since 2026-12-08 for exactly this reason.
+
+    2026-12-11: the field is named for what it is. The zone here is the zone the listing printed its clocks in - the
+    zone that session was served in, not the zone the match is played in - so it is written as
+    `source_display_zone` with `source_display_zone_kind: reader_locale`. Called `clock_zone`, 460 of the 799 rows on
+    the centre carried an American zone for matches played in Doha, Riyadh and Cairo, and every one of them looked
+    like the venue's zone to a reader who did not already know better.
     """
     out = {'kind': 'listing_read', 'feed': 'ys_day', 'url': url, 'read_at_utc': read_at, 'value_utc': value_utc}
     if zone:
-        out['clock_zone'] = zone
+        out['source_display_zone'] = zone
+        out['source_display_zone_kind'] = 'reader_locale'
     if clock:
         out['raw_clock'] = '%s:%s %s' % tuple(clock) if isinstance(clock, (tuple, list)) else str(clock)
     if day:
@@ -295,7 +302,7 @@ def plan(rows, listings, competition_hours=None, pins=None):
                                            'stands and nothing is written'
                                            % (abs(_read_gap), _prev.get('raw_clock') or _prev.get('value_utc'),
                                               _prev.get('value_utc'), _prev.get('read_at_utc'),
-                                              _prev.get('clock_zone') or 'no recorded zone',
+                                              _prev.get('source_display_zone') or 'no recorded zone',
                                               '%s:%s %s' % tuple(hit['clock']) if isinstance(hit.get('clock'), (tuple, list))
                                               else hit.get('clock'), zone, got['read_at_utc'])),
                                    'zone_offset_hours': round(_read_gap)})
@@ -421,7 +428,7 @@ def clear_read_conflict(row, entry):
     c = row.get('kickoff_conflict')
     if not isinstance(c, dict) or c.get('why') not in READ_DOUBT_WHY:
         return False
-    if not entry.get('clock_zone'):
+    if not entry.get('source_display_zone'):
         return False
     if str(entry.get('value_utc')) != str(row.get('kickoff_utc')):
         return False
@@ -668,9 +675,9 @@ def repair_zone_shifted(channels, now=None, pins=None):
         if not isinstance(served, dict) or served.get('value_utc') != was or not served.get('url'):
             continue
         newest = previous_read(row, url=served['url'])
-        if not newest or newest.get('value_utc') != ko or not newest.get('clock_zone'):
+        if not newest or newest.get('value_utc') != ko or not newest.get('source_display_zone'):
             continue
-        if not served.get('clock_zone') or served.get('clock_zone') == newest.get('clock_zone'):
+        if not served.get('source_display_zone') or served.get('source_display_zone') == newest.get('source_display_zone'):
             continue
         home, away = pair_of(row.get('match_key'))
         if not home or not away:

@@ -14,6 +14,11 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 import check_read_windows as G  # noqa: E402
 
+# The cases below are about the gate's rule, never about today's date. The bootstrap flag expires on the wall clock,
+# so a case that read the real clock would start exiting 2 the moment that window closed and would stop testing the
+# rule at all. Every run is pinned inside the window, which is where these cases live.
+PINNED_NOW = '2026-12-09T00:00:00Z'
+
 
 def centre(ko='2026-12-08T19:45:00Z'):
     return {'matches': [{'match_key': 'K', 'kickoff_utc': ko}]}
@@ -140,7 +145,8 @@ class Regression(unittest.TestCase):
     def run_gate(self):
         # --allow-zero-reads: these cases are about the ratchet, not about verifiability, which ZeroReads covers.
         return G.main(['--absent', self.absent, '--centre', self.centre,
-                       '--reads-record', self.rec, '--health', self.health, '--allow-zero-reads'])
+                       '--reads-record', self.rec, '--health', self.health, '--allow-zero-reads',
+                       '--now', PINNED_NOW])
 
     def test_first_run_sets_the_reference_and_passes(self):
         self.rows(7)
@@ -198,8 +204,10 @@ class ZeroReads(unittest.TestCase):
             json.dump({'rows': rows}, f)
 
     def run_gate(self, *extra):
+        # --now first, so a case that is about the expiry can pass its own and override the pin
         return G.main(['--absent', self.absent, '--centre', self.centre,
-                       '--reads-record', self.rec, '--health', self.health] + list(extra))
+                       '--reads-record', self.rec, '--health', self.health,
+                       '--now', PINNED_NOW] + list(extra))
 
     def test_reasons_with_no_read_anywhere_fails(self):
         self.write([{'match_key': 'K0', 'reason': 'not_read_in_window'},

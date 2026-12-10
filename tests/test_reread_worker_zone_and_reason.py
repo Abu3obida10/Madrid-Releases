@@ -87,7 +87,7 @@ class EveryCorrectionCarriesAReason(unittest.TestCase):
         ZONE_TRAP_HOURS, which is why the old rule let it through."""
         row = {'match_key': '2026-12-11|10:30|ys:9790|ys:10189', 'kickoff_utc': '2026-12-11T19:30:00Z',
                'fixture_layer_source': {'kind': 'listing_read', 'url': 'u1', 'read_at_utc': '2026-12-08T12:32:24Z',
-                                        'value_utc': '2026-12-11T19:30:00Z', 'clock_zone': 'America/Los_Angeles',
+                                        'value_utc': '2026-12-11T19:30:00Z', 'source_display_zone': 'America/Los_Angeles',
                                         'raw_clock': '11:30 ص'}}
         got = {'2026-12-11': {'rows': [{'ids': ['9790', '10189'], 'clock': ('01', '30', 'م')}], 'url': 'u1',
                               'read_at_utc': '2026-12-10T10:50:27Z', 'zone': 'Asia/Riyadh'}}

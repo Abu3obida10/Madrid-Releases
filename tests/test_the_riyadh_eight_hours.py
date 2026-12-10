@@ -22,7 +22,7 @@ RIYADH = 'Asia/Riyadh'
 
 def read(value, raw, zone=RIYADH):
     return {'kind': 'listing_read', 'url': 'https://example.invalid/listing',
-            'read_at_utc': '2026-12-10T16:18:34Z', 'value_utc': value, 'raw_clock': raw, 'clock_zone': zone}
+            'read_at_utc': '2026-12-10T16:18:34Z', 'value_utc': value, 'raw_clock': raw, 'source_display_zone': zone}
 
 
 def row(kickoff, sources, key='k'):

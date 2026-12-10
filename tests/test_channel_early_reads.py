@@ -68,12 +68,17 @@ class ItNeverOverwritesTheWindowRead(unittest.TestCase):
 
 
 class ItWritesNoValueWhereThePageStatedNone(unittest.TestCase):
-    def test_a_page_that_said_not_listed_writes_nothing_at_all(self):
+    def test_a_page_that_said_not_listed_writes_no_channel_and_records_the_read(self):
+        # Pipeline parent 2026-12-11: this test used to pin `writes nothing at all`. That left the row saying
+        # `not_published_yet` with no read time, and the centre published it as `not_checked` - an unread fixture - on
+        # a fixture that had been read. The value is still never written; the read and its verdict now are.
         rec = fixture()
         n = cer.apply([rec], {KEY: read_row(channel_state='not_listed', channel_ar=None)})
         self.assertEqual(n['not_listed'], 1)
+        self.assertEqual(n['applied'], 0)
         self.assertIsNone(rec['channel_ar'])
-        self.assertNotIn('channel_read_at_utc', rec)
+        self.assertEqual(rec['channel_read_at_utc'], read_row()['read_at_utc'])
+        self.assertEqual(rec['channel_state'], 'not_listed')
 
     def test_a_failed_read_cannot_carry_a_value(self):
         rec = fixture()

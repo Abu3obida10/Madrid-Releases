@@ -762,8 +762,12 @@ def fixture_source(url, ko, r, day=None, read_at=None, zone=None):
     wall-clock was turned into UTC - which is not a source and could not be named as one, so every row built here
     reached the centre with no source at all and published `unrecorded`. What the centre needs is what kind of read
     this was and where it was read: a day listing is a read, and a weaker one than the match page, so the kind says
-    `listing_read` and these are the rows a re-read starts with. `clock_zone` stays as the working note it always
-    was: it is the zone the page named for that read, and `kickoff_utc()` converted in it.
+    `listing_read` and these are the rows a re-read starts with. The zone stays as the working note it always
+    was: it is the zone the listing printed its clocks in, which is the zone that session was served in and not the
+    zone the match is played in, so the field is named `source_display_zone` and carries
+    `source_display_zone_kind: reader_locale`. A field called `clock_zone` was read as the venue's zone by anyone who
+    did not already know it was not, and 460 of the 799 rows on the centre carried an American zone for matches
+    played in Doha, Riyadh and Cairo.
 
     2026-12-08: the record also carries what the page said, before the conversion, and the
     day the conversion was done against. `value_utc` alone is this reader's arithmetic, so a row whose time is
@@ -777,7 +781,8 @@ def fixture_source(url, ko, r, day=None, read_at=None, zone=None):
            'read_at_utc': read_at or now_utc(),
            'value_utc': ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'match_id': r['match_id'], 'champ_id': r['champ_id'],
-           'clock_zone': zone, 'listing_label': r['comp']}
+           'source_display_zone': zone, 'source_display_zone_kind': 'reader_locale',
+           'listing_label': r['comp']}
     clock = r.get('clock')
     if isinstance(clock, (tuple, list)) and len(clock) == 3:
         out['raw_clock'] = '%s:%s %s' % (clock[0], clock[1], clock[2])

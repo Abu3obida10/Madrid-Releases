@@ -126,7 +126,7 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # Pipeline parent 2026-12-10 (0232): the channels file's scope joins the set - its rows inside the centre,
         # its keys against the centre's keys, and the coverage on the rows that stayed. A rebuild that drops a
         # fifth of them, or keeps the rows and drops what is on them, stops the run.
-        self.assertEqual(set(V.FAILING_CHECKS), {'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
+        self.assertEqual(set(V.FAILING_CHECKS), {'score_read_before_end_up', 'score_read_before_end_ceiling_stale', 'clock_zone_name_still_written',
                                                 'goals_state_absent', 'ok_but_empty', 'goals_missing_broken',
                                                 'clock_zone_conversion_off', 'clock_zone_reads_disagree',
                                                 'channels_key_outside_the_centre', 'channels_scope_row_drop',

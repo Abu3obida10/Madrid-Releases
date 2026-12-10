@@ -30,7 +30,14 @@ def shipped():
 class TheShippedFile(unittest.TestCase):
     def test_every_entry_names_a_page_a_read_time_and_a_value(self):
         reps = shipped()
-        self.assertEqual(len(reps), 3, sorted(reps))
+        # Pipeline parent 2026-12-11: the count here was typed as 3, and the file grew to 6 when the kickoff work
+        # transcribed three more prose sentences today. A typed count turns every legitimate addition into a red and
+        # says nothing about the entry that was added. What is pinned is the file's own list: every entry survived the
+        # load (none dropped as half-transcribed) and every entry carries its page, its read time and its value.
+        with open(os.path.join(ROOT, "data", "kickoff_record_repairs.json"), encoding="utf-8") as f:
+            listed = [r for r in (json.load(f).get("repairs") or []) if isinstance(r, dict)]
+        self.assertTrue(listed, "the shipped file names no repair at all")
+        self.assertEqual(len(reps), len(listed), sorted(reps))
         for key, e in reps.items():
             self.assertTrue(e["url"].lower().startswith("https://www.ysscores.com/ar/match/"), key)
             self.assertTrue(e["read_at_utc"].endswith("Z"), key)
@@ -116,7 +123,9 @@ class TheRepairLandsOnItsRow(unittest.TestCase):
     def test_an_entry_with_no_row_in_the_file_is_counted(self):
         counts = centre.apply_kickoff_record_repairs([{"match_key": "elsewhere", "kickoff_utc": VALUE}], shipped())
         self.assertEqual(counts["applied"], 0, counts)
-        self.assertEqual(counts["skipped_no_row"], 3, counts)
+        # one row in the file and every shipped entry under another key: each entry is counted as having no row, so
+        # the number is the file's length, not a number typed here. A typed 3 stopped being true when the file grew.
+        self.assertEqual(counts["skipped_no_row"], len(shipped()), counts)
 
 
 if __name__ == "__main__":

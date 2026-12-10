@@ -52,7 +52,7 @@ class TheCentreCanWriteItsAttempt(unittest.TestCase):
             repairs = json.load(f)['repairs']
         self.assertTrue(repairs)
         for e in repairs:
-            self.assertTrue(e.get('clock_zone'), '%s names a page and no zone' % e['match_key'])
+            self.assertTrue(e.get('source_display_zone'), '%s names a page and no zone' % e['match_key'])
             self.assertTrue(e.get('raw_clock'), '%s has no clock as the page printed it' % e['match_key'])
 
     def test_the_zone_reaches_the_row(self):
@@ -61,10 +61,10 @@ class TheCentreCanWriteItsAttempt(unittest.TestCase):
         rows = [{'match_key': 'x|y', 'kickoff_utc': '2026-12-13T20:00:00Z', 'kickoff_sources': None}]
         counts = B.apply_kickoff_record_repairs(rows, {'x|y': {
             'kind': 'own_read', 'url': 'https://example.invalid/p', 'read_at_utc': '2026-12-10T00:00:00Z',
-            'value_utc': '2026-12-13T20:00:00Z', 'clock_zone': 'UTC', 'raw_clock': '20:00'}})
+            'value_utc': '2026-12-13T20:00:00Z', 'source_display_zone': 'UTC', 'raw_clock': '20:00'}})
         self.assertEqual(counts['applied'], 1)
         src = rows[0]['kickoff_sources'][0]
-        self.assertEqual(src['clock_zone'], 'UTC')
+        self.assertEqual(src['source_display_zone'], 'UTC')
         self.assertEqual(src['raw_clock'], '20:00')
 
 

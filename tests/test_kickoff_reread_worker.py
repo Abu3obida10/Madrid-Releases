@@ -112,7 +112,7 @@ class Decide(unittest.TestCase):
         rows = [qrow('2026-12-11|01:45|ys:3|ys:4', '2026-12-11T01:45:00Z', -1)]
         out = w.plan(rows, self.listings())
         entry = out['recorded'][0]['entry']
-        self.assertEqual('America/Los_Angeles', entry['clock_zone'], 'the zone the page itself printed')
+        self.assertEqual('America/Los_Angeles', entry['source_display_zone'], 'the zone the page itself printed')
         self.assertEqual('17:45 \u0645', entry['raw_clock'], 'the clock on the page, before any conversion')
         self.assertEqual('2026-12-10', entry['listing_day'])
         self.assertEqual('2026-12-11T01:45:00Z', entry['value_utc'])
@@ -213,7 +213,7 @@ class TheWindowIsReadNotApplied(unittest.TestCase):
         source a disagreement is a conflict (nobody is above the other), without one it is a seed nobody read and
         the read corrects it."""
         sources = [{'kind': 'listing_read', 'url': 'https://old', 'read_at_utc': '2026-12-08T00:00:00Z',
-                    'value_utc': prev or ko, 'clock_zone': 'America/Los_Angeles',
+                    'value_utc': prev or ko, 'source_display_zone': 'America/Los_Angeles',
                     'raw_clock': '07:45 \u0645'}] if source else None
         row = dict(qrow('2026-12-11|03:45|ys:3|ys:4', ko, -1), window='published')
         if sources:
@@ -234,7 +234,7 @@ class TheWindowIsReadNotApplied(unittest.TestCase):
         self.assertEqual('2026-12-11T03:45:00Z', c['kept_time_utc'])
         self.assertEqual(-120, c['gap_minutes'], 'the read is two hours earlier; the gap is recorded, not judged')
         self.assertEqual('the_listing_states_another_minute_inside_the_publish_window', c['why'])
-        self.assertEqual('America/Los_Angeles', c['entry']['clock_zone'], 'the read still carries its zone')
+        self.assertEqual('America/Los_Angeles', c['entry']['source_display_zone'], 'the read still carries its zone')
 
     def test_an_agreeing_read_inside_the_window_is_recorded_as_before(self):
         row = dict(qrow('2026-12-11|01:45|ys:3|ys:4', '2026-12-11T01:45:00Z', -1), window='published')
@@ -282,7 +282,7 @@ class TheWindowIsReadNotApplied(unittest.TestCase):
         self.assertEqual(-120, row['kickoff_conflict']['gap_minutes'])
         self.assertEqual('2026-12-11T01:45:00Z', row['kickoff_sources'][0]['value_utc'],
                          'the read that disagreed is on the row, not thrown away')
-        self.assertEqual('America/Los_Angeles', layer['rows'][0]['source']['clock_zone'])
+        self.assertEqual('America/Los_Angeles', layer['rows'][0]['source']['source_display_zone'])
 
     def test_a_fresh_zoned_read_that_agrees_settles_the_conflict(self):
         row = self.published_row()
@@ -290,7 +290,7 @@ class TheWindowIsReadNotApplied(unittest.TestCase):
                                    'why': 'the_listing_states_another_minute_inside_the_publish_window',
                                    'kept_time_utc': '2026-12-11T03:45:00Z', 'gap_minutes': -120}
         entry = {'kind': 'listing_read', 'url': 'https://l', 'read_at_utc': '2026-12-10T01:00:00Z',
-                 'value_utc': '2026-12-11T03:45:00Z', 'clock_zone': 'America/Los_Angeles', 'raw_clock': '07:45 \u0645'}
+                 'value_utc': '2026-12-11T03:45:00Z', 'source_display_zone': 'America/Los_Angeles', 'raw_clock': '07:45 \u0645'}
         counts, _r, _l = w.apply_plan({'recorded': [{'match_key': row['match_key'], 'entry': entry}],
                                        'conflicts': [], 'corrections': [], 'refused': [], 'unread': []},
                                       {'matches': [row]}, {'rows': []})
@@ -332,7 +332,7 @@ class ACorrectionIntoThePastIsMarked(unittest.TestCase):
         return {'retired_key': '2026-12-10|08:00|ys:1|ys:2', 'new_key': '2026-12-10|06:00|ys:1|ys:2',
                 'kickoff_utc': ko, 'date': '2026-12-10', 'gap_minutes': -120, 'window': 'published',
                 'entry': {'kind': 'listing_read', 'url': 'https://l', 'read_at_utc': '2026-12-10T10:00:00Z',
-                          'value_utc': ko, 'clock_zone': 'America/Los_Angeles', 'raw_clock': '10:00 \u0645'},
+                          'value_utc': ko, 'source_display_zone': 'America/Los_Angeles', 'raw_clock': '10:00 \u0645'},
                 'row_sources': [], 'reason': 'replaced_by_newer_read'}
 
     def run_plan(self, ko, state, now):

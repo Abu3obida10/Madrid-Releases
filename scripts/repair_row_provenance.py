@@ -186,7 +186,7 @@ def record_zoneless_read(row):
         return None
     if any(s.get('value_utc') == ko for s in srcs):
         return None                      # a read that states the published time: the doubt does not touch the value
-    zoneless = [s for s in srcs if not text(s.get('clock_zone')) or not text(s.get('raw_clock'))]
+    zoneless = [s for s in srcs if not text(s.get('source_display_zone')) or not text(s.get('raw_clock'))]
     if not zoneless:
         return None
     row['kickoff_conflict'] = {'rejected_reading': dict(zoneless[0]),

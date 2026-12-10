@@ -30,7 +30,7 @@ NOT_YET_DECLARED = {
     'backfill-channel-layer.yml', 'feed-gate.yml', 'kickoff-map.yml', 'kickoff-reread.yml',
     'live-lane-mirror.yml', 'match-channels-file.yml', 'mirror-alerts.yml', 'publish-integrity.yml',
     'read-ys-match-pages.yml', 'refresh-centre.yml', 'refresh-channels-30.yml', 'refresh-channels-frequencies.yml',
-    'refresh-channels-live.yml', 'refresh-channels.yml', 'refresh-club-profile.yml',
+    'refresh-channels-live.yml', 'refresh-channels.yml',
     'refresh-competition-tables.yml', 'refresh-league-scorers-ar.yml',
     'refresh-lineups.yml', 'refresh-live-news.yml', 'refresh-match-details.yml',
     'refresh-match-table.yml', 'refresh-player-stats.yml', 'refresh-satellite.yml', 'refresh-stats.yml',

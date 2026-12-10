@@ -48,7 +48,7 @@ jobs:
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "club profile: rebuilt from the FotMob team pages $(date -u +%H:%MZ)"
           for i in 1 2 3; do
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_club_profile' bash scripts/push.sh; then exit 0; fi
             sleep $((i*4))
             git fetch -q origin main
             git reset -q --soft FETCH_HEAD

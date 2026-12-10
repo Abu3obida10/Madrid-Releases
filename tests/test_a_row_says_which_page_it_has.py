@@ -95,12 +95,20 @@ class TheEightStates(unittest.TestCase):
         B.settle_commentator_page_state(rec, {}, {})
         self.assertEqual(rec['commentator_page_state'], 'fixture_page_carries_no_name')
 
-    def test_a_row_that_has_the_page_for_its_name_carries_no_state(self):
+    def test_a_row_that_has_the_page_for_its_name_says_so(self):
+        # 2026-12-10: popping the state left 108 published rows with none, so a reader could not tell a row whose
+        # page was read from a row nobody had looked at. The page is the statement - so the row states it.
         rec = row(commentator_provenance={'source_url': PAGE, 'read_at_utc': WHEN},
                   commentator_page_state='fixture_page_carries_no_name', commentator_page_evidence={'x': 1})
         B.settle_commentator_page_state(rec, {}, {})
-        self.assertNotIn('commentator_page_state', rec)
+        self.assertEqual(rec['commentator_page_state'], 'page_printed_the_name')
         self.assertNotIn('commentator_page_evidence', rec)
+
+    def test_the_state_does_not_move_once_the_page_is_the_statement(self):
+        rec = row(commentator_provenance={'source_url': PAGE, 'read_at_utc': WHEN})
+        B.settle_commentator_page_state(rec, {}, {})
+        self.assertEqual(rec['commentator_page_state'], 'page_printed_the_name')
+        self.assertEqual(B.settle_commentator_page_state(rec, {}, {}), 0)
 
     def test_a_row_with_no_name_carries_no_state(self):
         rec = row(commentator_ar=None)

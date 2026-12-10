@@ -3119,7 +3119,9 @@ def commentator_provenance_line(rows):
     # of the eight things is true about each one. A count nobody can act on is not a report; the states are.
     states = {}
     for st in COMMENTATOR_PAGE_STATES:
-        n = sum(1 for r in no_page if r.get('commentator_page_state') == st)
+        # counted over every named row, not only the ones with no page: a row whose page printed the name carries
+        # `page_printed_the_name` too, and a line that skipped it would report 38 where the file holds 146.
+        n = sum(1 for r in named if r.get('commentator_page_state') == st)
         if n:
             states[st] = n
     breakdown = ' | '.join('%s %d' % (k, v) for k, v in states.items()) or 'no state written'
@@ -3339,7 +3341,8 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
     neither. The row carries the state and the page behind it, so the next question - "why has this match no
     commentator?" - has an answer on the row instead of in someone's memory of a measurement.
 
-    Not written when the row already carries the page for its name: there the page is the statement.
+    A row that already carries the page for its name is `page_printed_the_name`: the page is the statement, and a
+    statement is a fact to write into the field, not a reason to remove the field.
     """
     name = (rec.get('commentator_ar') or '').strip()
     if not name:
@@ -3348,7 +3351,11 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
     prov = prov if isinstance(prov, dict) else {}
     changed = 0
     if prov.get('source_url') and prov.get('read_at_utc'):
-        if rec.pop('commentator_page_state', None) is not None:
+        # 2026-12-10: this used to pop the state, and 108 named rows were published with no state at all - a reader
+        # could not tell a row whose page had been read from a row nobody had looked at. The rule was right (the
+        # page is the statement); removing the field was the wrong way to say it.
+        if rec.get('commentator_page_state') != 'page_printed_the_name':
+            rec['commentator_page_state'] = 'page_printed_the_name'
             changed += 1
         if rec.pop('commentator_page_evidence', None) is not None:
             changed += 1

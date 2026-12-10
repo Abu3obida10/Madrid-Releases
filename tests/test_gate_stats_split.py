@@ -22,7 +22,10 @@ def res():
 
 
 def row(state, stats=None):
-    return {"state": state, "stats": stats if stats is not None else []}
+    # 2026-12-10 (owner): an empty row is one with no block at all, which is what 50 of the 54 served empty rows
+    # carry. `stats: []` - a block present and empty - is a defect of its own now, counted by
+    # `empty_stats_block_present` and out of this counter, so the two facts are not added together any more.
+    return {"state": state, "stats": stats}
 
 
 class TheEmptyStatsCounterIsSplit(unittest.TestCase):
@@ -57,6 +60,16 @@ class TheEmptyStatsCounterIsSplit(unittest.TestCase):
         self.assertEqual(c["empty_stats_section"], 1)
         self.assertEqual(c["empty_stats_not_read"], 0)
         self.assertEqual(c["empty_stats_unplayed"], 0)
+
+    def test_a_block_present_and_empty_is_not_the_empty_section(self):
+        # 2026-12-10 (owner): `stats: []` draws an empty card, an absent block draws nothing. Four rows on the served
+        # file carry the first, and they were counted with the fifty that carry the second.
+        r = res()
+        V.check_match_stats(r, [("a", row("no_fotmob_id", stats=[])), ("b", row("no_fotmob_id"))], {})
+        self.assertEqual(r["metrics"]["empty_stats_section"]["count"], 1)
+        blank = [e for e in r["errors"] if e["check"] == "empty_stats_block_present"]
+        self.assertEqual(len(blank), 1)
+        self.assertEqual(blank[0]["count"], 1)
 
 
 if __name__ == '__main__':

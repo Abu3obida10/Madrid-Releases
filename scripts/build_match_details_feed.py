@@ -2349,6 +2349,11 @@ def drop_goals_that_contradict_the_score(doc, rec=None, index_row=None):
     # dropped must not leave the index claiming one, or the app draws a block it was told would be full.
     if isinstance(index_row, dict) and isinstance(index_row.get('has'), dict):
         index_row['has']['goals'] = False
+    # 2026-12-10 (owner): the index said `has.goals: false` and `absent.goals: null` on the same row while the
+    # document said `goals_fewer_than_score` - the token was written on the document only. A row that does not
+    # serve a block states why it does not, in the same map as every other field, and that map is the index's.
+    if isinstance(index_row, dict):
+        index_row.setdefault('absent', {})['goals'] = token
     doc.setdefault('absent_reason', {})['goals'] = said
     doc['goals_stale_dropped'] = {'expected': {'home': want[0], 'away': want[1]},
                                   'found': {'home': got[0], 'away': got[1]},
@@ -2712,6 +2717,25 @@ CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'n
 
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
               'teams', 'players')
+
+
+def has_counts(index_rows):
+    """How many rows serve each block, counted off the rows as they are served.
+
+    One function, called twice: the index's count is read here and read again after the write loop, because a guard
+    in that loop can still flip a row's `has` - `drop_goals_that_contradict_the_score` clears `has.goals` on a row
+    whose list contradicts its score. 2026-12-10: the count was taken before the loop and the served index said
+    `counts.goals` 383 while 371 rows claimed a goal list, so the file contradicted itself by twelve rows.
+
+    A stopped row does not carry the key, and reading it with [] crashed the whole
+    build on one row - the guard above never ran because the build died two lines earlier. A stopped row is not
+    probed, and "not probed" is not "probed and false": `.get(..., False)` says the first, `r['probed']` assumed
+    the second.
+    """
+    counts = {f: sum(1 for r in index_rows.values() if (r.get('has') or {}).get(f)) for f in HAS_FIELDS}
+    counts['city'] = sum(1 for r in index_rows.values() if r.get('has_city'))
+    counts['probed'] = sum(1 for r in index_rows.values() if r.get('probed', False))
+    return counts
 
 
 def block_witness(value):
@@ -4798,13 +4822,7 @@ def main():
         _r['stats_withheld'] = {'cited_ids': _w.get('cited_ids'), 'proven_id': _w.get('proven_id'),
                                 'cited_pages': _w.get('cited_pages'),
                                 'rows_withheld': _w.get('rows_withheld')}
-    counts = {f: sum(1 for r in index_rows.values() if (r.get('has') or {}).get(f)) for f in HAS_FIELDS}
-    counts['city'] = sum(1 for r in index_rows.values() if r['has_city'])
-    # Owner 2026-12-08 (parent 08:33): a stopped row does not carry the key, and reading it with [] crashed the
-    # whole build on one row - the guard above never ran because the build died two lines earlier. A stopped row
-    # is not probed, and "not probed" is not "probed and false": `.get(..., False)` says the first, `r['probed']`
-    # assumed the second.
-    counts['probed'] = sum(1 for r in index_rows.values() if r.get('probed', False))
+    counts = has_counts(index_rows)
     # the unread rows, by the reason the reader recorded, so the number is read off the file; the rows with no
     # measurement are published beside the reasons instead of inside them
     _ur, _unmeasured = unread_reason_counts(index_rows)
@@ -5166,6 +5184,10 @@ def main():
         for _mk, _row in (index.get('matches') or {}).items():
             if isinstance(_row, dict):
                 drop_build_mark_reasons(_row)
+        # 2026-12-10 (owner): the write loop is the last writer of a row's `has`, so the counts are read off the
+        # rows again here, after it. The first pass is what built the index; this one is what the file says.
+        # It runs after the reason cleanup above so nothing edits a row between these counts and the write.
+        index['counts'].update(has_counts(index_rows))
         index['carried_no_read'] = carry_mark.no_read_block(index.get('matches') or {})
         index['carried_stale'] = carry_mark.stale_block(index.get('matches') or {})
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:

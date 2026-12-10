@@ -60,4 +60,24 @@ class ConflictCeiling(unittest.TestCase):
 
     def test_the_ceiling_is_the_number_measured_on_the_served_file(self):
         # 58 at 2026-12-08T14:42:27Z, 59 after the first rise: one field on one card, read at 14:48:42Z.
-        self.assertEqual(g.STATS_CONFLICT_CEILING, 59)
+        # 60 at 2026-12-10T00:43:18Z: the 60 disagreeing fields the same commit moved out of `stats` and into
+        # `stats_conflicts`, so the debt stays counted while the value stops being served.
+        self.assertEqual(g.STATS_CONFLICT_CEILING, 60)
+
+    def test_a_conflict_kept_under_stats_conflicts_is_still_counted(self):
+        # the value leaves `stats`; the disagreement does not leave the file. A counter that read only `stats`
+        # would report 60 -> 0 here and call it resolved.
+        rows = []
+        for i in range(g.STATS_CONFLICT_CEILING):
+            rows.append(("c%d" % i, {"state": "finished",
+                                     "stats": [{"key": "possession", "status": "verified", "home": 1, "away": 2}],
+                                     "stats_conflicts": [{"key": "shots", "home": 26, "away": 6,
+                                                           "disagreement": True,
+                                                           "sources": [{"source": "FotMob", "home": 26, "away": 6},
+                                                                       {"source": "YSscores", "home": 6,
+                                                                        "away": 26}]}]}))
+        r = res()
+        g.check_match_stats(r, rows, {})
+        self.assertEqual(r["metrics"]["stats_conflict_fields"]["count"], g.STATS_CONFLICT_CEILING)
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(len(r["sets"]["metric:stats_field_conflict_rows"]), g.STATS_CONFLICT_CEILING)

@@ -112,6 +112,9 @@ SPECS = {
         "free_text": ["note", "reason"],
         # stats_source is a one-word vocabulary: two_sources = the row serves only the stat fields both sources carry
         # the same number for (2026-12-10). Its companion stats_fields_present is the list of keys actually served.
+        # stats_conflicts is where a field whose two sources disagree is kept (2026-12-10): both readings and the
+        # pages they came from, on a row that serves no value for that field. The screen does not read it; the gate
+        # counts it, so the disagreement is a debt of known size instead of a number nobody decided on.
         "enum": {"state", "status", "coverage_window", "fotmob_id_source", "core", "id_check", "stats_source"},
         "enum_paths": ["sources", "counts"],
         "kickoff_fields": ["kickoff_utc"],
@@ -755,6 +758,12 @@ REPORTING_CHECKS = frozenset({
     "scorer_rank_sequence", "scorer_side", "scorer_type", "scorer_value",
     "scorers_awaiting_parse", "scorers_empty", "scorers_not_list", "scorers_state",
     "stats_conflict_fields", "score_read_before_end", "goals_state",
+    # The two counters that separate a row holding numbers it cannot serve from a
+    # row that has none, and the one case where the screen opens a card with nothing in it. Both report beside
+    # `empty_stats_section`, which is already here: a row the publisher cannot fill yet is a number to watch, not a
+    # reason to stop the feed people are using. Named here because a check in neither set is the gate's own defect,
+    # and this lane put these two in without a classification - caught by EveryCheckIsClassified, not by a run.
+    "stats_withheld_unproved_id", "empty_stats_block_present",
     "shard_behind_index", "shard_counts", "shard_date", "shard_dead_key", "shard_state",
     "shard_window_missing", "stale", "stamp_ahead", "stamp_frozen", "stamp_no_digest",
     # Owner 2026-12-09 (parent): a frozen stamp on a file this repo has no writer for is a hand/patch edit, not a
@@ -881,10 +890,15 @@ def unclassified_of(results, regressions):
 # 4-0 against YSscores 4-1, both read at 14:48:42Z. Nothing left the count (58 -> 59, zero gone), so it is a new
 # read and not a regression.
 #
+# 59 -> 60 at 2026-12-10T00:43:18Z, in this commit alone: 60 fields on 40 rows, measured on the served file. The
+# same commit moved those 60 out of `stats` (they are no longer served as values) and the counter reads them under
+# `stats_conflicts`, so the number did not fall with the values: it is the same disagreement, kept where an audit
+# can see it and away from the screen.
+#
 # Both directions report now (owner 2026-12-08 16:54): a disagreement between two sites on one stat field is a
 # counter, not a product defect, and the TV showing a slightly old table is worse than the disagreement itself.
 # The baseline stays here as the number a reader compares against; it no longer decides a publish.
-STATS_CONFLICT_CEILING = 59
+STATS_CONFLICT_CEILING = 60
 
 # Owner 2026-12-08 (parent 08:43): two finished rows published a score read while the match was still being played,
 # because the state moved to finished after the whistle and the score did not move with it. The centre now writes
@@ -1736,9 +1750,30 @@ MATCH_STATS_ROW_STATES = frozenset({
 
 
 def check_match_stats(res, rows, ctx):
-    empty = [(k, r.get("state")) for k, r in rows if not r.get("stats")]
+    # 2026-12-10 (owner): two different facts shared one number. A row with no numbers at all and a row that holds
+    # numbers it cannot serve both read as `empty_stats_section`, and only the first is empty. A row carrying
+    # `stats_unverified` (or the record the builder now writes, `stats_withheld_unproved_id`) has numbers: the fixture
+    # id is not proved by a page and no field there has a second source printing the same number, so nothing is
+    # served. Counted apart, and out of the empty count.
+    withheld = [(k, r) for k, r in rows
+                if not r.get("stats") and (r.get("stats_unverified") or r.get("stats_withheld_unproved_id"))]
+    # a row whose block is present and empty has its own counter below: it is a defect, not a state, and leaving it
+    # in the empty count would keep the two facts added together
+    blank = [(k, "stats: []") for k, r in rows if isinstance(r.get("stats"), list) and not r.get("stats")]
+    empty = [(k, r.get("state")) for k, r in rows
+             if not r.get("stats") and not (r.get("stats_unverified") or r.get("stats_withheld_unproved_id"))
+             and not (isinstance(r.get("stats"), list) and not r.get("stats"))]
     add_metric(res, "empty_stats_section", len(empty), len(rows),
-               "row carries an empty stats[] section, so the details tab draws nothing", empty)
+               "row carries no stats block and holds no numbers either, so the details tab draws nothing", empty)
+    add_metric(res, "stats_withheld_unproved_id", len(withheld), len(rows),
+               "row holds stat numbers it does not serve: the fixture id is not proved by a page and no field here "
+               "has a second source printing the same number",
+               [(k, (r.get("stats_withheld_unproved_id") or {}).get("fields")) for k, r in withheld])
+    # the block is present and empty - the one case where the screen opens a card with nothing in it rather than
+    # drawing nothing at all, so it is a defect and not a state
+    add_error(res, "empty_stats_block_present", len(blank),
+              "row carries `stats: []`: the block is present and empty, so the screen opens a card with nothing in "
+              "it. An absent block draws nothing and is a different fact", blank)
     # Measured on the served match_stats.json at 2026-12-09 15:10Z: 112 empty, of which 23 have not been played and
     # 89 the builder says it did not read, 43 of those waiting on FotMob. The three numbers are separate so the 89
     # cannot hide behind the 23.
@@ -1772,6 +1807,13 @@ def check_match_stats(res, rows, ctx):
         for s in r.get("stats") or []:
             if isinstance(s, dict):
                 entries.append((_k, s.get("key"), s.get("status")))
+        # 2026-12-10 (owner): a field the two sources disagree on no longer ships in `stats` - it is kept under
+        # `stats_conflicts` with both readings, and the row serves no value for it. The debt did not go away with
+        # the value, so this counter reads both places: a counter that read only the served list would have gone
+        # 60 -> 0 on the commit that withheld them and called a documented disagreement resolved.
+        for s in r.get("stats_conflicts") or []:
+            if isinstance(s, dict):
+                entries.append((_k, s.get("key"), "conflict"))
     conflicts = [(k, key) for k, key, st_ in entries if st_ == "conflict"]
     # Owner 2026-12-09 (parent, 17:33): "stats_conflict_up = ١ وده كدب. اسمه بيقول تعارض واللي بيقيسه تعارض حقل ضد
     # حقل جوه الصف، والـ٦٠ صف اللي عليهم state: conflict محدش بيعدّهم." Two counters, each named for what it counts:

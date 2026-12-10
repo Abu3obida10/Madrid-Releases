@@ -894,6 +894,17 @@ TWO_SOURCE_SENTENCE = (
     ' keys in stats_fields_present; the fields only one source carries, or the two sources disagree on, stay under'
     ' stats_unverified and are absent from stats - never null and never zero - until a read proves or refutes the'
     ' id.')
+# 2026-12-10 (owner): the clause above named the wrong home for a field whose two sources disagree, and it said a
+# single-source field is withheld when it is served and marked. `conflict` is the one status that means the value is
+# not established, so it leaves `stats` and moves to `stats_conflicts`; `single-source` is served as it is.
+CONFLICT_NOTE_OLD = ('the fields only one source carries, or the two sources disagree on, stay under stats_unverified '
+                     'and are absent from stats')
+CONFLICT_NOTE_NEW = ('every field carries the status of its evidence - `verified` when two independent sources print '
+                     'the same number, `single-source` when one does - and a field the two sources disagree on is '
+                     'absent from stats, with both readings and the pages they came from kept under stats_conflicts')
+CONFLICT_SENTENCE = (
+    'the two sources carry different numbers for this field, so the row serves no value for it; both readings and '
+    'the pages they came from are kept under stats_conflicts for an audit and are not read by the screen')
 # the sentence the served note carried before this rule, so the file stops making a claim it no longer keeps
 STALE_NO_STATS_CLAUSE = 'and serves no stats until a read proves or refutes the id.'
 
@@ -996,6 +1007,89 @@ def serve_agreed_stats(rows, quiet=False):
             m.pop('stats_fields_present', None)
     if not quiet:
         print('STATS_TWO_SOURCE rows %(rows)d | fields %(fields)d | still withheld %(withheld)d' % out)
+    return out
+
+
+def withhold_disagreements(rows, quiet=False):
+    """A field the two sources disagree on is not served as a value; both readings are kept beside it.
+
+    2026-12-10 (owner): a `conflict` row was published with one source's number in `home`/`away` and
+    `disagreement: true` on it, and nothing downstream reads that flag - so the screen drew a number the file itself
+    says is disputed. `conflict` is the one status that means the value is not established: two sources carried
+    different numbers for it. The field leaves `stats`, and it leaves `stats_fields_present` too, because that list
+    is what the screen opens: a key left in it is a field drawn empty. Both readings move to `stats_conflicts` with
+    the pages they came from, where an audit sees the disagreement and the app does not read it.
+
+    `single-source` stays served and marked: one source stating a number is not a contradiction, and a zero it
+    states is a value rather than a hole. A field with a missing side is already withheld by `agreed_field` and is
+    not touched here.
+    """
+    out = {'rows': 0, 'fields': 0, 'rows_emptied': 0}
+    for m in rows:
+        served, held = [], []
+        for f in (m.get('stats') or []):
+            if isinstance(f, dict) and (f.get('status') == 'conflict' or f.get('disagreement')):
+                held.append(f)
+            else:
+                served.append(f)
+        if not held:
+            continue
+        m['stats_conflicts'] = [dict(f, rule=CONFLICT_SENTENCE) for f in held]
+        out['rows'] += 1
+        out['fields'] += len(held)
+        if served:
+            m['stats'] = served
+        else:
+            # a row whose every field is disputed serves no value at all, and it says that with the record of what
+            # it withheld rather than an empty block the screen would draw as a card with nothing in it
+            m.pop('stats', None)
+            out['rows_emptied'] += 1
+    # the list is rebuilt from the fields that survived, in the same pass that writes it: a key left in it is a
+    # field the screen opens and finds empty
+    for m in rows:
+        keys = [f.get('key') for f in (m.get('stats') or []) if isinstance(f, dict) and f.get('key')]
+        if keys:
+            m['stats_fields_present'] = keys
+        else:
+            m.pop('stats_fields_present', None)
+    if not quiet:
+        print('STATS_CONFLICT rows %(rows)d | fields %(fields)d | rows left with nothing %(rows_emptied)d' % out)
+    return out
+
+
+def mark_withheld_unproved_id(rows, quiet=False):
+    """A row that holds numbers it cannot serve says so, and says why, in its own field.
+
+    2026-12-10 (owner): 14 rows on the served file carried 112 fields under `stats_unverified`, served none of them,
+    and read to a reader as `empty_stats_section` - the same number as a row nothing was ever read for. They are not
+    empty: every one of those 112 fields is `single-source`, no field has a second source printing the same number,
+    and the row's id is not proved by a page. The row now carries `stats_withheld_unproved_id` with the count and the
+    rule, so the gap has a name a counter can read instead of a silence shared with 54 rows that have nothing.
+
+    This is the rule the two states share, written down because it was working and nobody had written it: on a row
+    whose id a page proved, a single-source field is served and marked; on a row whose id is not proved, only fields
+    two independent sources agree on are served. The id decides whether a number belongs to this fixture, and an
+    unproved id is doubt about which match the number belongs to - a second source cannot settle that, only a page
+    can. The doubt is kept, and it is named.
+    """
+    out = {'rows': 0, 'fields': 0}
+    for m in rows:
+        if m.get('stats') or not m.get('stats_unverified'):
+            continue
+        fields = [f for f in (m.get('stats_unverified') or []) if isinstance(f, dict)]
+        sources = sorted({(s.get('source') or '').strip() for f in fields
+                          for s in (f.get('sources') or []) if (s.get('source') or '').strip()})
+        m['stats_withheld_unproved_id'] = {
+            'fields': len(fields),
+            'sources': sources,
+            'rule': ('the numbers on this row were read, and none of them is served: the fixture id is not proved by a '
+                     'page and no field here has a second source printing the same number. The id decides which match '
+                     'a number belongs to, and only a page can prove it.'),
+        }
+        out['rows'] += 1
+        out['fields'] += len(fields)
+    if not quiet:
+        print('STATS_WITHHELD_UNPROVED_ID rows %(rows)d | fields %(fields)d' % out)
     return out
 
 
@@ -1872,6 +1966,10 @@ def main():
         'key_map': key_map,
         'unkeyed_fixtures': unkeyed,
     }
+    # 2026-12-10 (owner): the published note described the rule as it was before a disagreeing field left `stats`,
+    # so it named the wrong home for it and called a single-source field withheld. Corrected where it is read.
+    if CONFLICT_NOTE_OLD in doc['note']:
+        doc['note'] = doc['note'].replace(CONFLICT_NOTE_OLD, CONFLICT_NOTE_NEW)
     # this file has several writers and a run can outlive another lane's push - the same
     # shape that put a post-whistle entry back on lineups_index.json at 03:18Z. The rows this run changed are merged
     # field by field onto the document that is on disk now: a row it did not touch keeps what the file says, a row it
@@ -1901,6 +1999,16 @@ def main():
     doc['counts'].update({'stats_two_source_rows': _agreed['rows'],
                           'stats_two_source_fields': _agreed['fields'],
                           'stats_fields_withheld': _agreed['withheld']})
+    # 2026-12-10 (owner): after the last pass that can put a field on a row, the fields the two sources disagree on
+    # leave the served list. It runs on the rows that ship, so a row this build did not touch is covered too.
+    _conf = withhold_disagreements(doc['matches'])
+    doc['counts'].update({'stats_conflict_rows': _conf['rows'],
+                          'stats_conflict_fields': _conf['fields'],
+                          'stats_conflict_rows_emptied': _conf['rows_emptied']})
+    # 2026-12-10 (owner): a row that holds numbers it cannot serve is not an empty row, and it says so on itself.
+    _wh = mark_withheld_unproved_id(doc['matches'])
+    doc['counts'].update({'stats_withheld_unproved_id_rows': _wh['rows'],
+                          'stats_withheld_unproved_id_fields': _wh['fields']})
     # the marker describes the content. This writer used to stamp its own clock, so five body
     # changes today went out under an unchanged stamp (d3386c4, 42bea8e, 712a037, d980172, d5313d4).
     try:

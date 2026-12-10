@@ -15,6 +15,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
+import build_match_table  # noqa: E402  the builder whose write decision this pass feeds
 import feed_stamp  # noqa: E402
 import team_names  # noqa: E402
 
@@ -34,10 +35,9 @@ def _doc(fetched_at, printed):
 class TheStandingsRowCarriesTheDecisionAndItsTablesAge(unittest.TestCase):
     def test_a_table_with_no_build_time_still_gets_the_decided_name(self):
         doc = _doc(None, 'شالكه')
-        changed, stamped = feed_stamp.reapply_team_names_on_tables(doc)
+        changed, stamped, touched = feed_stamp.reapply_team_names_on_tables(doc)
         row = doc['tables'][0]['rows'][0]
-        self.assertEqual(changed, 1)
-        self.assertEqual(stamped, 1)
+        self.assertEqual((changed, stamped, touched), (1, 1, 1))
         self.assertEqual(row['name_ar'], _decided())
         self.assertEqual(row['name_ar_from_source'], 'شالكه')
 
@@ -54,28 +54,56 @@ class TheStandingsRowCarriesTheDecisionAndItsTablesAge(unittest.TestCase):
 
     def test_a_row_already_right_is_left_alone(self):
         doc = _doc('2026-12-10T09:30:44Z', _decided())
-        changed, _ = feed_stamp.reapply_team_names_on_tables(doc)
+        changed, _, touched = feed_stamp.reapply_team_names_on_tables(doc)
         row = doc['tables'][0]['rows'][0]
         self.assertEqual(changed, 0)
+        self.assertEqual(touched, 1)   # the stamp is new on this row, so the document did change
         self.assertNotIn('name_ar_from_source', row)
         self.assertEqual(row['name_ar'], _decided())
 
     def test_a_second_pass_changes_nothing(self):
         doc = _doc(None, 'شالكه')
         feed_stamp.reapply_team_names_on_tables(doc)
-        changed, stamped = feed_stamp.reapply_team_names_on_tables(doc)
-        self.assertEqual((changed, stamped), (0, 1))
+        changed, stamped, touched = feed_stamp.reapply_team_names_on_tables(doc)
+        self.assertEqual((changed, stamped, touched), (0, 1, 0))
 
     def test_a_row_with_no_team_id_keeps_its_name(self):
         doc = {'tables': [{'fetched_at': None, 'rows': [{'rank': 1, 'ys_team_id': None, 'name_ar': 'شالكه'}]}]}
-        changed, _ = feed_stamp.reapply_team_names_on_tables(doc)
+        changed, _, touched = feed_stamp.reapply_team_names_on_tables(doc)
         self.assertEqual(changed, 0)
+        self.assertEqual(touched, 1)   # the stamp lands on it even though its name is not ours to decide
         self.assertEqual(doc['tables'][0]['rows'][0]['name_ar'], 'شالكه')
 
     def test_another_document_is_not_touched(self):
         self.assertIsNone(feed_stamp.reapply_team_names_on_tables({'matches': []}))
         self.assertIsNone(feed_stamp.reapply_team_names_on_tables(None))
         self.assertIsNone(feed_stamp.reapply_team_names_on_tables({'tables': [{'rows': [{'rank': 1}]}]}))
+
+
+class TheRunWritesWhenThePassChangedSomething(unittest.TestCase):
+    """A run that rebuilt no table still has to write if the pass changed the document - and only then.
+
+    `stats` counts rebuilt tables. The pass's own change is not in it, so `if write and (updated or added)` computed
+    the corrections and threw them away. Counting every run instead would commit an identical file every half hour.
+    """
+
+    def test_no_rebuilt_table_and_no_change_does_not_write(self):
+        self.assertFalse(build_match_table.should_write(True, {}, (0, 554, 0)))
+
+    def test_the_first_run_that_adds_the_stamp_writes(self):
+        self.assertTrue(build_match_table.should_write(True, {}, (0, 554, 554)))
+
+    def test_a_corrected_name_writes(self):
+        self.assertTrue(build_match_table.should_write(True, {}, (19, 554, 573)))
+
+    def test_a_rebuilt_table_writes_as_before(self):
+        self.assertTrue(build_match_table.should_write(True, {'updated': 1, 'added': 0}, (0, 554, 0)))
+
+    def test_a_dry_run_never_writes(self):
+        self.assertFalse(build_match_table.should_write(False, {'updated': 3, 'added': 1}, (19, 554, 573)))
+
+    def test_the_pass_not_running_at_all_does_not_write(self):
+        self.assertFalse(build_match_table.should_write(True, {}, None))
 
 
 if __name__ == '__main__':

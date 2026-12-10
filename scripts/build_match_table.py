@@ -233,6 +233,22 @@ def audit(doc):
     return 0
 
 
+def should_write(write, stats, named):
+    """Whether this run writes the file: a table changed, or the save-time pass changed the document.
+
+    `stats` counts the tables this run rebuilt. The pass that writes the decided name and the table's build time
+    changes the document without touching `stats`, so a run that rebuilt nothing used to compute those corrections
+    and throw them away - the guard worked and the file never moved. Counting the pass's own change here is what
+    makes it land, and counting only rows it actually touched is what stops every quiet run writing an identical
+    file: the first run adds the stamp and writes, the next one finds it and does not.
+    """
+    if not write:
+        return False
+    if stats.get('updated') or stats.get('added'):
+        return True
+    return bool(named and named[2])
+
+
 def main():
     write = '--write' in sys.argv
     only = []
@@ -389,14 +405,15 @@ def main():
     if _named is not None:
         # the rows of a table this run did not rebuild are carried forward, so their names are decided here too,
         # and each row is stamped with the build time of the table it came from (None when the table has none).
-        print('  standings names at save: %d value(s) changed, %d row(s) stamped with their table build time' % _named)
+        print('  standings names at save: %d value(s) changed, %d row(s) stamped with their table build time, '
+              '%d row(s) touched' % _named)
     before = nonnull(json.load(open(TABLE, encoding='utf-8')))
     after = nonnull(doc)
     print('non-null values: %d -> %d (%+d)' % (before, after, after - before))
     if after < before:
         print('REFUSING to write: this build would thin the file')
         return 1
-    if write and (stats['updated'] or stats['added']):
+    if should_write(write, stats, _named):
         doc['updated_at'] = stamp()
         doc['note'] = ('League standings from 365scores (Arabic names, one GET per competition), linked through '
                        'league_table_map.json; a competition whose link is not resolved gets no table. Totals are '

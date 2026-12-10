@@ -98,7 +98,9 @@ def reapply_team_names(doc):
 def reapply_team_names_on_tables(doc):
     """Write the decided team name onto every standings row, and stamp the row with the age of its table.
 
-    Returns (names changed, rows stamped), or None when this document is not the standings file.
+    Returns (names changed, rows stamped, rows touched), or None when this document is not the standings file.
+    `touched` is what decides whether the caller writes: it counts the rows whose name or build time this pass
+    actually changed, so a run that changes nothing writes nothing, and the run that first adds the stamp does.
 
     2026-12-10: match_table.json printed 19 rows with a name `data/team_names.json` had already decided against.
     The builder does apply the decision - its own inline copy of it, on the rows it rebuilds - so the rows that
@@ -125,6 +127,7 @@ def reapply_team_names_on_tables(doc):
     import team_names  # local: it reads data/team_names.json and this module is imported by everything
     decided = team_names.load()
     changed = stamped = 0
+    touched = set()   # rows, not changes: one row that gets both a name and a stamp is one row touched
     for t in tables:
         if not isinstance(t, dict):
             continue
@@ -132,6 +135,8 @@ def reapply_team_names_on_tables(doc):
         for r in t.get('rows') or []:
             if not isinstance(r, dict):
                 continue
+            if 'table_built_at' not in r or r.get('table_built_at') != built:
+                touched.add(id(r))
             r['table_built_at'] = built
             stamped += 1
             tid = str(r.get('ys_team_id') or '')
@@ -142,7 +147,8 @@ def reapply_team_names_on_tables(doc):
             r['name_ar_from_source'] = cur
             r['name_ar'] = row['name']
             changed += 1
-    return changed, stamped
+            touched.add(id(r))
+    return changed, stamped, len(touched)
 
 
 def save_feed(path, doc, now=None, content=None, fields=None, read_at=None):

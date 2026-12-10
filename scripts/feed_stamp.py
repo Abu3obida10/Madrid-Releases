@@ -68,7 +68,7 @@ def _load(path):
         return None
 
 
-def save_feed(path, doc, now=None, content=None):
+def save_feed(path, doc, now=None, content=None, fields=None):
     """Write doc to path, moving the version marker if and only if the content changed.
 
     `content` narrows what counts as content: a callable applied to the body of both documents before they are
@@ -76,8 +76,14 @@ def save_feed(path, doc, now=None, content=None):
     it re-read carry a new read time without a new value - that is not the content changing, and the marker must
     not move for it.
 
+    `fields` names the stamp fields this write moves; it defaults to STAMP_FIELDS. a
+    file that carries a mirror of the marker (`generated_at`) used to be stamped in two calls, one for the marker
+    and one for the mirror, so the file ended up naming two different instants for one write and a reader could
+    not tell which one described the bytes. One call, one clock read, every name the file has for the instant.
+
     Returns (changed, stamp)."""
     now = now or dt.datetime.utcnow()
+    stamp_fields = tuple(fields or STAMP_FIELDS)
     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     sha = code_sha(os.path.dirname(os.path.abspath(path)))
     if sha:
@@ -91,16 +97,16 @@ def save_feed(path, doc, now=None, content=None):
         # owner 2026-12-07: the marker is one-second resolution, so a body written twice inside the same second
         # would carry the same stamp as the body it replaced. In that collision only, the marker names the body
         # it describes. Ordinary markers stay plain ISO instants.
-        if isinstance(before, dict) and any(before.get(f) == stamp for f in STAMP_FIELDS):
+        if isinstance(before, dict) and any(before.get(f) == stamp for f in stamp_fields):
             stamp = '%s#%s' % (stamp, hashlib.sha256(
                 json.dumps(body(doc), sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:8])
-        for f in STAMP_FIELDS:
+        for f in stamp_fields:
             doc[f] = stamp
     elif isinstance(before, dict):
         # nothing changed, so the marker stays exactly where the last real change put it (or stays absent),
         # and the caller is told the marker that is now in the file rather than the clock it asked for
         kept = None
-        for f in STAMP_FIELDS:
+        for f in stamp_fields:
             if f in before:
                 doc[f] = before[f]
                 kept = kept or before[f]
@@ -109,7 +115,7 @@ def save_feed(path, doc, now=None, content=None):
         if kept:
             stamp = kept
     else:
-        for f in STAMP_FIELDS:
+        for f in stamp_fields:
             doc.pop(f, None)
     tmp = path + ".tmp"
     with io.open(tmp, "w", encoding="utf-8") as f:

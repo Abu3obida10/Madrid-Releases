@@ -199,17 +199,15 @@ def main(argv=None):
             d = dict(d)
             d.pop('patch_applied', None)
             return feed_stamp.body(d)
-        changed, stamp = feed_stamp.save_feed(a.file, doc, content=_content)
-        if changed:
-            # `generated_at` is this file's second name for the same fact, and save_feed moves only the marker it
-            # owns (`updated_at`); it strips `generated_at` from the body as a mirror, never writes it. So the mirror
-            # is written here from the stamp save_feed just returned - one clock, one value - and the write goes back
-            # through save_feed, which sees an unchanged body and leaves `updated_at` exactly where it put it.
-            with open(a.file, encoding='utf-8') as fh:
-                written = json.load(fh)
-            written['generated_at'] = stamp
-            feed_stamp.save_feed(a.file, written)
-        else:
+        # the marker and its mirror move in one call, from one clock read. They used to
+        # take two calls - the marker here, the mirror written back from the stamp the first call returned - and the
+        # file then named two instants for one write: `generated_at` came from the first call and `updated_at` from
+        # the second, which rewrote the body and moved the marker again. That is why the test comparing them passed
+        # when the two calls landed inside the same second and failed when the clock ticked between them.
+        changed, stamp = feed_stamp.save_feed(
+            a.file, doc, content=_content,
+            fields=feed_stamp.STAMP_FIELDS + feed_stamp.MIRROR_FIELDS)
+        if not changed:
             # nothing moved, so the record of when the content last moved stays where it was
             with open(a.file, encoding='utf-8') as fh:
                 prev = json.load(fh)

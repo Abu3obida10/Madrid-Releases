@@ -127,6 +127,11 @@ def main():
     ap.add_argument("--matches", required=True)
     ap.add_argument("--frequencies", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--previous", default=None,
+                    help="the published file this run replaces, and the one the delete guard measures. Without it "
+                         "the guard measures --out, which is not the published file whenever --out is a temporary "
+                         "path: on 2026-12-10 the lane wrote /tmp/msv.json, so prev_count was None and the guard "
+                         "never ran once in refresh-stats while a 33-match fall would have been mv'd into place")
     ap.add_argument("--stamp", default=None)
     ap.add_argument("--channel-map", default=None,
                     help="JSON file mapping a match channel name to a channel_id, used only when the "
@@ -655,18 +660,28 @@ def main():
                          "cannot be checked is not a rebuild to publish.\n" % args.out)
         return 3
 
+    # the guard measures the file this run REPLACES, never the path it happens to write to. The lane writes a
+    # temporary path and moves it over the published file afterwards, so measuring --out there measured a file that
+    # did not exist: prev_count was None and the guard could not refuse anything.
+    prev_path = args.previous or args.out
     prev_count = None
     try:
-        with open(args.out, encoding="utf-8") as f:
+        with open(prev_path, encoding="utf-8") as f:
             prev_count = len((json.load(f) or {}).get("matches") or [])
     except (OSError, ValueError):
         prev_count = None
+    if prev_count is None:
+        # nothing to measure is not a pass: it is said out loud, with the path, so a guard measuring the wrong file
+        # shows up in the log instead of reading as a clean rebuild
+        sys.stderr.write("note: the delete guard measured nothing - %s could not be read, so this rebuild was not "
+                         "checked against a published file (pass --previous <published file> to measure one)\n"
+                         % prev_path)
     new_count = len(doc.get("matches") or [])
     if prev_count is not None and new_count < prev_count - guard_slack:
-        sys.stderr.write("refusing to write %s: %d matches against the %d already on disk, a fall of %d (the guard "
+        sys.stderr.write("refusing to write %s: %d matches against the %d in %s, a fall of %d (the guard "
                          "allows %d). A rebuild that loses this many matches is a bug in the inputs or a second "
                          "writer on this path, not a result to publish.\n"
-                         % (args.out, new_count, prev_count, prev_count - new_count, guard_slack))
+                         % (args.out, new_count, prev_count, prev_path, prev_count - new_count, guard_slack))
         return 3
 
     if not unchanged:

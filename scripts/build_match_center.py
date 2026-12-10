@@ -3966,6 +3966,32 @@ def settle_round_line(rec):
     return ROUND_ABSENT_REMOVED
 
 
+# The two labels that say which page read stands behind a cell, and the row they sit on. A label is this run's
+# judgement, never a property of the row.
+PAGE_READ_LABELS = ('round_source', 'stadium_source')
+
+
+def clear_page_labels(rec):
+    """Start the pass with no page label on the row, so a label can only describe a judgement this run made.
+
+    Pipeline parent 2026-12-10 (15:21): a row the build does not judge again keeps the label of an older build, and
+    the label then names a read that never happened for that row - the same defect as a state word standing in for
+    evidence, one field over. Measured on the build at 2737b7f9 (797 rows): 10 `stadium_source` rows and 1
+    `round_source` row named `frozen_2026-12-06` while every one of the 222 pages in the file was read on
+    2026-12-10. `stadium_source` holds 13 values on that file and 10 of them were wrong, so the wrong ones were the
+    whole bad part of the field, not a sample.
+
+    Cleared here; the lanes that judge the cell this run (settle_round, apply_ys_page_round, apply_filgoal_round,
+    and the stadium judgement below) write it back with the page they used. Returns the labels it removed.
+    """
+    gone = []
+    for field in PAGE_READ_LABELS:
+        if field in rec:
+            rec.pop(field)
+            gone.append(field)
+    return gone
+
+
 # The two coach cells on the centre row. Until 2026-12-10 the row had no coach field at all: the names were built by
 # the details lane into match_details/*.json under coaches.home / coaches.away, and a screen drawing the centre could
 # never find one. Measured on the served centre at tip 28c16cfa (699 rows, 1398 sides): 422 sides carried a coach with
@@ -5449,6 +5475,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
 
     for rec in out:
         _page = ys_page_of(rec)
+        clear_page_labels(rec)
         apply_details_venue(rec, dv_of(rec))
         settle_round(rec, _page)
         # The round the lanes already hold and the row does not draw: the ysscores page first, because it is the page

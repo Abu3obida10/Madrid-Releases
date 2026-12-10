@@ -3746,6 +3746,63 @@ def state_coach_photo_only(doc):
     return 1
 
 
+def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
+    """The rows that carried a block last build and this one dropped without saying why.
+
+    Row by row, because the counts cannot answer it: `checked_absent` falls at the same time as `present` when a
+    row moves to `missing`, so a count-only rule read the correction as a loss. Measured 2026-12-10T11:22Z, the
+    refusal that stopped the whole deep dataset for the day:
+
+        {"goals": {"present": [383, 381], "checked_absent": [425, 418]}}
+
+    Eight rows had moved - six out of checked_absent into missing, two out of present - and every one of them
+    carried `absent.goals` (goals_published_in_centre six times, goals_fewer_than_score twice). Nothing was
+    silent. The file that stayed published was the one reporting FEWER defects than the build had found, which is
+    the opposite of what this guard is for: `missing` is the defect counter, and a row that says why belongs in
+    it. So the question here is only whether the row said anything at all.
+
+    A row is accounted for when it says why (`absent[field]`), when the classifier puts it in checked_absent, or
+    when this build removed it by a written rule (`ghosts_dropped`). Anything else is a silent loss and refuses
+    the write. When the previous index carries no per-row `has` maps, the count comparison is the only thing left
+    and it is used as it was before.
+    """
+    lost = {}
+    prev_rows = (prev_idx.get('matches') or {}) if isinstance(prev_idx, dict) else {}
+    new_rows = (new_idx.get('matches') or {}) if isinstance(new_idx, dict) else {}
+    ghosts = set(ghosts_dropped or {})
+    for field, pv in (prev_idx.get('coverage_counts') or {}).items():
+        nv = (new_idx.get('coverage_counts') or {}).get(field) or {}
+        p, n = int(pv.get('present') or 0), int(nv.get('present') or 0)
+        removed = sum(1 for mk in ghosts if (((prev_rows.get(mk) or {}).get('has') or {}).get(field)))
+        p = max(0, p - removed)
+        if n >= p:
+            continue
+        if prev_rows and new_rows:
+            unexplained = []
+            for mk, row in prev_rows.items():
+                if mk in ghosts or not ((row.get('has') or {}).get(field)):
+                    continue
+                nr = new_rows.get(mk)
+                if nr is not None:
+                    if (nr.get('has') or {}).get(field):
+                        continue
+                    if (nr.get('absent') or {}).get(field):
+                        continue
+                    if ((nr.get('coverage') or {}).get(field) or '') == 'checked_absent':
+                        continue
+                unexplained.append(mk)
+            if unexplained:
+                lost[field] = {'present': [p, n], 'rows': sorted(unexplained)[:12],
+                               'rows_lost': len(unexplained)}
+            continue
+        accounted = int(nv.get('checked_absent') or 0) - int(pv.get('checked_absent') or 0)
+        if accounted < (p - n):
+            lost[field] = {'present': [p, n],
+                           'checked_absent': [int(pv.get('checked_absent') or 0),
+                                              int(nv.get('checked_absent') or 0)]}
+    return lost
+
+
 def field_state(has_value, absent_state):
     """One of present, checked_absent, not_probed or missing for one block on one row.
 
@@ -5874,26 +5931,7 @@ def main():
     # its reason, so it passes; an unaccounted drop does not.
     if write:
         _prev_idx = load(INDEX) or {}
-        _pc = _prev_idx.get('coverage_counts') or {}
-        _nc = index.get('coverage_counts') or {}
-        _lost = {}
-        for _f, _pv in _pc.items():
-            _nv = _nc.get(_f) or {}
-            _p, _n = int(_pv.get('present') or 0), int(_nv.get('present') or 0)
-            # A row removed on purpose is not coverage lost. A ghost whose pair
-            # the centre keys on another date leaves the index by a written rule and its fields leave with it;
-            # that is a smaller population, not a fact gone missing. The guard subtracts exactly the rows this
-            # build removed, and nothing else.
-            _prev_rows = (_prev_idx.get('matches') or {}) if isinstance(_prev_idx, dict) else {}
-            _removed = sum(1 for _mk in (ghosts_dropped or {})
-                           if (((_prev_rows.get(_mk) or {}).get('has') or {}).get(_f)))
-            _p = max(0, _p - _removed)
-            if _n < _p:
-                _acc = int(_nv.get('checked_absent') or 0) - int(_pv.get('checked_absent') or 0)
-                if _acc < (_p - _n):
-                    _lost[_f] = {'present': [_p, _n],
-                                 'checked_absent': [int(_pv.get('checked_absent') or 0),
-                                                    int(_nv.get('checked_absent') or 0)]}
+        _lost = coverage_lost(_prev_idx, index, ghosts_dropped)
         # its own flag, not the --only-match one: saying "I mean to rewrite the whole index" is not the same
         # as saying "I mean to lose coverage", and the first must not silence the second.
         if _lost and '--i-know-coverage-drops' not in sys.argv:

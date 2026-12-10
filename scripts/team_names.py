@@ -287,6 +287,65 @@ def apply(rows, table=None, centre=True, missing=None):
     return fixed
 
 
+CROSSWALK = os.path.join(ROOT, 'ys_365_crosswalk.json')
+
+
+def by_competitor(table=None, path=None):
+    """{365 competitor id: the name this table decided}, through the crosswalk that joins the two id spaces.
+
+    The league table and the cup bracket are keyed by the source's own competitor id, and this table is keyed by our
+    team id, so the decision cannot reach them without a bridge. `ys_365_crosswalk.json` is that bridge: every pair
+    carries the match it was read from. A competitor id with no pair is absent from the map, and a row that is not in
+    the map is left alone - a name is never matched to a club because it looks like one.
+    """
+    table = load() if table is None else table
+    path = path or CROSSWALK
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for p in doc.get('pairs') or []:
+        cid = str(p.get('c365') or '')
+        tid = str(p.get('ys_id') or '').replace('ys:', '')
+        row = table.get(tid)
+        if cid and row and row.get('name'):
+            out.setdefault(cid, row['name'])
+    return out
+
+
+def apply_competitor_rows(rows, idkey, namekey, table=None, decided=None):
+    """Write the decided spelling into rows keyed by the source's competitor id.
+
+    Only a row whose current name is the SAME WORD as the decided one is rewritten, and the fold decides that, not
+    the eye: «البنك الاهلي» becomes «البنك الأهلي» because the two fold to one key, while «نيوكاسل يونايتد» is left
+    exactly as it is because it is a different name - a decision this table took for the card, not a spelling of
+    the table's word. Rewriting those would change what the table says instead of how it spells it, and the reader
+    of the file would have no way to tell an intended change from a new defect.
+
+    Returns (rewritten, holds another name, no decided row for this competitor id), so a caller prints what it did
+    not touch instead of leaving it invisible.
+    """
+    decided = by_competitor(table) if decided is None else decided
+    rewritten = other = unknown = 0
+    for r in rows or []:
+        cid = str(r.get(idkey) or '')
+        cur = r.get(namekey)
+        want = decided.get(cid)
+        if not cid or want is None or not isinstance(cur, str) or not cur.strip():
+            unknown += 1
+            continue
+        if cur == want:
+            continue
+        if ar.key(cur) == ar.key(want):
+            r[namekey] = want
+            rewritten += 1
+        else:
+            other += 1
+    return rewritten, other, unknown
+
+
 def seed(centre_rows, channel_rows, path=None):
     """Fill the table for every id that still prints more than one name, and say what it decided.
 

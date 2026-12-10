@@ -42,6 +42,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_match_table import norm, season_name  # one season reader for both table writers
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+import team_names  # one name per team id, decided once - the table rows are keyed by the source's competitor id
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
@@ -3118,6 +3119,14 @@ def main():
               % (_label, _seen[True], _seen[False], _seen[None]))
     assert_empty_competitions_say_why(st, 'competition_standings.json')
     assert_empty_competitions_say_why(sc, 'competition_scorers.json')
+    # The league table is keyed by the source's own competitor id, so the decided spelling in data/team_names.json
+    # reaches it only through the crosswalk. A row the crosswalk has no pair for is left exactly as the source
+    # printed it and counted here: this pass fixes a spelling, it never decides which club a name is.
+    _rows = [r for _c in (st.get('competitions') or {}).values()
+             for _t in (_c.get('tables') or []) for r in (_t.get('rows') or [])]
+    _fixed, _other, _unknown = team_names.apply_competitor_rows(_rows, 'source_competitor_id', 'name_ar')
+    print('standings names: %d rewritten to the decided spelling, %d hold another name, %d with no crosswalk pair'
+          % (_fixed, _other, _unknown))
     ok = True
     if write_mode:
         ok = write(OUT_STANDINGS, st) and ok

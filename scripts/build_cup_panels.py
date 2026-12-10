@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_competition_tables import (ASSISTS_TABLE, ATHLETE_365, GOALS_TABLE,  # noqa: E402
                                       STATS as STATS_URL, stats_365)
 from net_url import quote_url  # noqa: E402
+import team_names  # noqa: E402  one name per team id, decided once - a bracket participant carries the source's id
 
 # The same query string as the stats read, only the path differs: one source, one set of parameters.
 COMPETITIONS = STATS_URL.replace('/web/stats/?', '/web/competitions/?')
@@ -321,8 +322,23 @@ def build(src=None):
                     'this build or from the config because the source did not answer.', 'panels': out}
 
 
+def _participants(doc):
+    """Every bracket participant in the document, so one pass reaches all of them."""
+    for pan in doc.get('panels') or []:
+        for rd in (pan.get('bracket') or {}).get('rounds') or []:
+            for tie in rd.get('ties') or []:
+                for p in tie.get('participants') or []:
+                    yield p
+
+
 def main():
     doc = build()
+    # The bracket carries the source's competitor id, so the decided spelling in data/team_names.json reaches it
+    # through the crosswalk; a participant with no pair is left as the source printed it and counted.
+    _fixed, _other, _unknown = team_names.apply_competitor_rows(
+        list(_participants(doc)), 'competitor_id', 'name')
+    print('bracket names: %d rewritten to the decided spelling, %d hold another name, %d with no crosswalk pair'
+          % (_fixed, _other, _unknown))
     if '--write' in sys.argv:
         json.dump(doc, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         print('written', OUT)

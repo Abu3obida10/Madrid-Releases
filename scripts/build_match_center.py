@@ -3357,11 +3357,12 @@ def label_channel_gaps(rows, lanes_failed, now=None):
       * 6 play in competitions that do publish a channel box and have not published this fixture's yet. They will
         name one later today, and a dash there reads as a claim we cannot back.
       * 1 has no broadcaster named by any source.
-    So the state has four values, and the failed lookup stays separate from all of them:
+    So the state has five values, and the failed lookup stays separate from all of them:
       not_published_yet     this competition publishes a channel box and this fixture's is not out yet
       no_broadcaster_named  nothing in this competition carries a channel, so no source has named one
       box_overdue           a box was expected and kickoff has passed with still none: the expectation was wrong
       lookup_failed         a channel lane could not be read this cycle, so the absence proves nothing
+      named_not_in_registry the source named a broadcaster and the name has no Arabic row in the book yet
       postponed             left alone: the status covers it
     "Publishes a box" is read twice: from the file itself when another row in the same competition carries a
     channel, and otherwise from data/channel_boxes_by_competition.json, because one fixture today shows no such
@@ -3388,6 +3389,21 @@ def label_channel_gaps(rows, lanes_failed, now=None):
         if (rec.get('status') or '') == 'postponed':
             continue
         if rec.get('channel_state') == 'family_only':
+            continue
+        # A row whose source named a broadcaster is not a gap, and the name is already
+        # on the row in channel_name_unresolved. A Latin label cannot fill the Arabic field (centre_row_checks
+        # LATIN_CHANNEL), so quarantine_centre_rows._fill_the_field empties channel_ar and keeps the name it has;
+        # this function then read the empty field and called the row no_broadcaster_named. Ten rows on 2026-12-10
+        # carried both, one of them stating «لم يذكر أي مصدر ناقلاً لهذه المباراة» beside «beIN Xtra 5»: a row that
+        # contradicts itself. The name stays where it is, nothing is invented into channel_ar, and the state says
+        # the fact the row already holds. It outranks the competition box and a failed lane for the same reason -
+        # a name we hold is not an absence, and a lane we could not read this cycle did not take it away.
+        named = str(rec.get('channel_name_unresolved') or '').strip()
+        if named:
+            rec['channel_state'] = 'named_not_in_registry'
+            rec['channel_state_note_ar'] = ('المصدر سمّى ناقلاً لهذه المباراة، وليس له اسم عربي في دفتر القنوات بعد')
+            counts['named_not_in_registry'] = counts.get('named_not_in_registry', 0) + 1
+            n += 1
             continue
         comp = one_competition(rec.get('competition_ar'))
         if lanes_failed:

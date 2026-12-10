@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -613,6 +614,40 @@ class ChannelGaps(unittest.TestCase):
         B.label_channel_gaps(rows, True)
         self.assertEqual(rows[0]["channel_state"], "lookup_failed")
         self.assertEqual(rows[2]["channel_state"], "lookup_failed")
+
+    def test_a_row_whose_source_named_a_channel_is_not_a_gap(self):
+        # 2026-12-10: ten served rows carried channel_name_unresolved beside an empty channel_ar, because a Latin
+        # label cannot fill the Arabic field. One of them stated «لم يذكر أي مصدر ناقلاً لهذه المباراة» beside
+        # «beIN Xtra 5». The name stays on the row, nothing is invented into channel_ar, and the state says so.
+        rows = [{"match_key": "n1", "competition_ar": "الدوري السوداني الممتاز", "channel_ar": None,
+                 "channel_name_unresolved": "beIN Xtra 5", "channel_primary": "beIN Xtra 5"}]
+        B.label_channel_gaps(rows, False)
+        self.assertEqual(rows[0]["channel_state"], "named_not_in_registry")
+        self.assertEqual(rows[0]["channel_name_unresolved"], "beIN Xtra 5")
+        self.assertIsNone(rows[0]["channel_ar"])
+
+    def test_the_named_state_outranks_the_box_and_a_failed_lane(self):
+        rows = [{"match_key": "n2", "competition_ar": "الدوري اليوناني", "channel_ar": None,
+                 "channel_name_unresolved": "beIN Xtra 7", "kickoff_utc": "2026-12-07T18:00:00Z"}]
+        B.label_channel_gaps(rows, False, now="2026-12-07T20:00:00Z")
+        self.assertEqual(rows[0]["channel_state"], "named_not_in_registry")
+        B.label_channel_gaps(rows, True)
+        self.assertEqual(rows[0]["channel_state"], "named_not_in_registry")
+
+    def test_the_named_note_carries_no_latin_and_no_placeholder(self):
+        rows = [{"match_key": "n3", "competition_ar": "الدوري المغربي", "channel_ar": None,
+                 "channel_name_unresolved": "Bein Sport 2 EN"}]
+        B.label_channel_gaps(rows, False)
+        note = rows[0]["channel_state_note_ar"]
+        self.assertFalse(re.search(r"[A-Za-z]", note))
+        self.assertNotIn("غير معروف", note)
+        self.assertIn("دفتر القنوات", note)
+
+    def test_an_empty_unresolved_name_is_not_a_named_channel(self):
+        rows = [{"match_key": "n4", "competition_ar": "الدوري السوداني الممتاز", "channel_ar": None,
+                 "channel_name_unresolved": "  "}]
+        B.label_channel_gaps(rows, False)
+        self.assertEqual(rows[0]["channel_state"], "no_broadcaster_named")
     def test_a_listed_competition_with_one_fixture_today_is_not_published_yet(self):
         # The file cannot tell here: the Greek league has one fixture today and no other row carrying a channel.
         # This is the case the first attempt got wrong, so it is the one that has to stay proved.

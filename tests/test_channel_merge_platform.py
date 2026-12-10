@@ -32,8 +32,9 @@ class PlatformInvariantTest(unittest.TestCase):
         self.assertIsNone(cm.platform_refusal(entries, value, null))
 
     def test_a_lost_value_trips_it_even_when_the_arithmetic_closes(self):
+        # the floor is the value count of the file this run replaces, so it is passed in, never read from the code
         entries, value, null = cm.platform_counts(rows(*['beIN'] * 215 + [None]))
-        msg = cm.platform_refusal(entries, value, null)
+        msg = cm.platform_refusal(entries, value, null, 216)
         self.assertIsNotNone(msg)
         self.assertIn('215', msg)
         self.assertIn('216', msg)
@@ -47,7 +48,11 @@ class PlatformInvariantTest(unittest.TestCase):
         self.assertIsNone(cm.platform_refusal(400, 300, 100))
 
     def test_the_floor_is_the_value_the_published_file_carries(self):
-        self.assertEqual(cm.PLATFORM_VALUE_FLOOR, 216)
+        # 2026-12-10: this used to assert a constant (216) that sat above what the published file carries (201),
+        # so the lane refused every cycle. The floor is measured on the file being replaced.
+        prev = rows(*['beIN'] * 216 + [None])
+        self.assertEqual(cm.platform_floor(prev), 216)
+        self.assertEqual(cm.platform_floor(rows(*['beIN'] * 201 + [None])), 201)
 
 
 if __name__ == '__main__':

@@ -640,7 +640,15 @@ def merge_match(recs_by_source, ids):
 # and from then on every run was refused while the served file stopped updating. The property that matters is
 # not how many rows are incomplete, it is that no platform value the file already carries is lost. So the check
 # is on the value count, with the arithmetic asserted rather than compared against history.
-PLATFORM_VALUE_FLOOR = 216
+# 2026-12-10: it was still compared against history. PLATFORM_VALUE_FLOOR = 216 was a number frozen in code while
+# the published file carried 201 under platform_counts(), so no run could satisfy it: channel_merge refused every
+# cycle, the step failed before its commit, and the served file kept moving only because two other readers rewrite
+# it. The floor is now measured on the file this run replaces, the way build_match_table compares non-null values
+# before and after. platform_losses() stays the check that decides; the count only catches a drop the per-row view
+# cannot name.
+def platform_floor(prev_rows):
+    """The floor is the file this run replaces, measured - never a number in code."""
+    return platform_counts(prev_rows)[1]
 
 
 def platform_losses(prev_platform, rows):
@@ -717,17 +725,19 @@ def platform_counts(rows):
     return entries, value, null
 
 
-def platform_refusal(entries, value, null, floor=PLATFORM_VALUE_FLOOR):
+def platform_refusal(entries, value, null, floor=None):
     """Return the refusal line, or None when the file may be published.
 
-    A row may be added without a platform. A value the file already carried may not disappear.
+    A row may be added without a platform. A value the file already carried may not disappear. `floor` is the
+    value count of the file this run replaces (platform_floor); with no floor the count alone never refuses.
     """
     if entries != null + value:
         return ('REFUSED: the platform arithmetic does not close: %d entries, %d value, %d null. Every entry '
                 'is either valued or null, so these counts disagree with the file.' % (entries, value, null))
-    if value < floor:
-        return ('REFUSED: platform value would fall to %d (floor %d): %d entries, %d null. A row may be added '
-                'without a platform; a value may not be lost.' % (value, floor, entries, null))
+    if floor is not None and value < floor:
+        return ('REFUSED: platform value would fall to %d from the %d this file already carries: %d entries, '
+                '%d null. A row may be added without a platform; a value may not be lost.'
+                % (value, floor, entries, null))
     return None
 
 
@@ -823,6 +833,9 @@ def main():
     rows = doc['matches']
     # the ceiling, applied to the rows this lane holds before anything is merged or written
     rows, _scope_dropped = scope_filter(rows)
+    # 2026-12-10: the floor is measured here, on the file this run replaces, after the scope filter, before the
+    # merge rewrites one of them - the rows this lane is responsible for.
+    prev_value = platform_floor(rows)
     if _scope_dropped:
         print('out of scope: %d row(s) deleted from match_channels.json (outside his 34, not one of his three clubs)'
               % len(_scope_dropped))
@@ -947,9 +960,9 @@ def main():
     # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
     # platform). An added row may carry no platform; a platform the file already carried may not be lost.
     entries, value, null = platform_counts(rows)
-    print('platform: entries %d value %d null %d (value floor %d)'
-          % (entries, value, null, PLATFORM_VALUE_FLOOR))
-    refusal = platform_refusal(entries, value, null)
+    print('platform: entries %d value %d null %d (value floor %d, measured on the file this run replaces)'
+          % (entries, value, null, prev_value))
+    refusal = platform_refusal(entries, value, null, prev_value)
     if refusal:
         print(refusal)
         return 1

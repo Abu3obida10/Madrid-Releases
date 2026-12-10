@@ -36,6 +36,7 @@ jobs:
     # never build again. The build rewrites updated_at on every run, so the file's own stamp is the truth.
     if: github.event_name == 'push' || github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       skip: ${{ steps.check.outputs.skip }}
     steps:

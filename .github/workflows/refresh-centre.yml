@@ -52,6 +52,7 @@ jobs:
     # only a push or a finished live run needs the 8-minute gate; a scheduled or manual run always proceeds
     if: github.event_name == 'push' || github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     outputs:
       skip: ${{ steps.check.outputs.skip }}
     steps:

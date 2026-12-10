@@ -36,6 +36,7 @@ jobs:
     # only a push needs the 15-minute gate; a scheduled or manual run always proceeds
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
       skip: ${{ steps.check.outputs.skip }}
     steps:

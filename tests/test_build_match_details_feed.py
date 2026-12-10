@@ -1379,15 +1379,19 @@ class TheRefereeNameGoesIntoTheFieldItsScriptBelongs(unittest.TestCase):
                          'awayCompetitor': {'name': 'وادي دجلة'},
                          'officials': [{'name': name}]}}
 
-    def test_an_arabic_name_is_name_ar_and_carried_to_name_latin_marked(self):
+    def test_an_arabic_name_is_name_ar_and_name_latin_stays_empty(self):
+        # A copy of the Arabic text under `name_latin` is a value claiming a script it is not written in, which
+        # the screen then draws in a Latin slot. The Arabic field states the name and the Latin field says why it
+        # is empty; no Latin spelling is invented.
         doc = self._doc()
         b.fill_from_365(doc, self._game('محمود ناجي'), 4804767)
         r = doc['referee']
         self.assertEqual(r['name_ar'], 'محمود ناجي')
         self.assertEqual(r['name_ar_source'], 'source')
-        self.assertEqual(r['name_latin'], 'محمود ناجي')
-        self.assertEqual(r['name_latin_script'], 'ar')
+        self.assertIsNone(r['name_latin'])
+        self.assertNotIn('name_latin_script', r)
         self.assertNotIn('referee.name_ar', doc['absent'])
+        self.assertIn('referee.name_latin', doc['absent'])
 
     def test_a_latin_name_is_name_latin_and_the_sentence_says_so(self):
         doc = self._doc()

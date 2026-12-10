@@ -111,6 +111,8 @@ GAME_365_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=27'
                 '&timezoneName=Africa/Cairo&userCountryId=63&gameId=%s')
 # A name is written into `name_ar` or `name_latin` by the script it is actually in, not by which field had room.
 ARABIC_TEXT = re.compile('[\u0600-\u06FF]')
+# The Latin side of the same question: a value written only in Latin letters belongs in `name_latin`.
+LATIN_TEXT = re.compile('[A-Za-z]')
 
 
 def name_close(a, b):
@@ -389,14 +391,14 @@ def fill_from_365(doc, game, game_id, restate=False):
                 blk['name_ar_source'] = 'source'
                 prov['name_ar'] = pv(S_365, url, read)
                 absent.pop('referee.name_ar', None)
+            # The source states the referee in Arabic and no Latin spelling, so `name_latin` stays empty and says
+            # why. The screen reads the Arabic field when it is the only one stated; a copy of the Arabic text
+            # under a Latin field name is a value claiming a script it is not written in.
             if not blk.get('name_latin'):
-                # The screen reads `name_latin`. The source states no Latin spelling, so the Arabic name is carried
-                # there unchanged and marked with the script it is in, rather than leaving the referee off the
-                # screen for the sake of a field name. Nothing is invented: it is the text the page printed.
-                blk['name_latin'] = name
-                blk['name_latin_script'] = 'ar'
-                prov['name_latin'] = pv(S_365, url, read)
-                absent.pop('referee.name_latin', None)
+                blk['name_latin'] = None
+                blk.pop('name_latin_script', None)
+                absent['referee.name_latin'] = ('the source states the referee in Arabic only; '
+                                                'no Latin spelling is invented')
         else:
             if not blk.get('name_latin'):
                 blk['name_latin'] = name
@@ -1176,6 +1178,11 @@ BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built
                   # are; no page states it. It sat in VALUE_STAMP_IGNORED only, which decides what counts as a
                   # value change, so the next build named it as a lost field and stopped every row it rewrote.
                   'value_changed_at',
+                  # The two keys `a_field_states_the_language_it_is_in` writes about its own work. Without them
+                  # here, a document whose conflicts are resolved this cycle loses `name_language_conflicts`, the
+                  # stop rule reads that as a field the page stopped stating, and the row freezes on the cycle
+                  # that should unfreeze it.
+                  'name_language_fixes', 'name_language_conflicts',
                   'index_only')
 
 
@@ -2949,6 +2956,108 @@ def stale_absent_dropped(doc, absent):
     return gone
 
 
+def _fold_name(text):
+    """The same name written twice, folded to the characters that carry meaning: spacing, tatweel and case
+    are how a page typed it, not part of the name. Two values that fold equal are one name stated twice."""
+    return re.sub(r'\s+', ' ', str(text or '').replace('\u0640', '')).strip().casefold()
+
+
+def script_of(text):
+    """Which script a value is written in, read off its characters: 'ar', 'la', or None when it is neither or both."""
+    s = str(text or '')
+    has_ar = bool(ARABIC_TEXT.search(s))
+    has_la = bool(LATIN_TEXT.search(s))
+    if has_ar and not has_la:
+        return 'ar'
+    if has_la and not has_ar:
+        return 'la'
+    return None
+
+
+def a_field_states_the_language_it_is_in(doc):
+    """A value is published under the field for the script it is written in, and the other field is left empty.
+
+    A name reaches these fields from pages that answer in whatever language they are asked in, and from a centre
+    that carries a name in one script only. The field was chosen by which one had room, so a Latin ground name
+    could sit under `name_ar` and an Arabic referee under `name_latin`: a value claiming a language it is not in,
+    which the screen then draws in a font that cannot render it. The script decides the field here, and the field
+    that loses the value says why rather than holding a copy: a move when the other field is empty, a removal when
+    the other field already states the same name, and nothing at all when the other field states a different one -
+    two different names for one thing is a question for a person, not something to overwrite.
+    """
+    absent = doc.setdefault('absent', {})
+    blocks = []
+    for path in ('venue', 'referee'):
+        blk = doc.get(path)
+        if isinstance(blk, dict):
+            blocks.append((path, blk))
+    for side in ('home', 'away'):
+        for parent, path in (((doc.get('coaches') or {}), 'coaches.%s' % side),
+                             ((doc.get('teams') or {}), 'teams.%s' % side)):
+            blk = parent.get(side) if isinstance(parent, dict) else None
+            if isinstance(blk, dict):
+                blocks.append((path, blk))
+    players = doc.get('players') or {}
+    for side in ('home', 'away'):
+        for i, p in enumerate((players.get(side) or [])):
+            if isinstance(p, dict):
+                blocks.append(('players.%s[%d]' % (side, i), p))
+    moved, removed, conflicts = [], [], []
+    for path, blk in blocks:
+        ar = blk.get('name_ar')
+        la = blk.get('name_latin')
+        ar_script = script_of(ar)
+        la_script = script_of(la)
+        if ar_script == 'la':
+            if la_script is None:
+                blk['name_latin'] = ar
+                prov = blk.get('provenance') or {}
+                if isinstance(prov, dict) and 'name_ar' in prov:
+                    prov['name_latin'] = prov.pop('name_ar')
+                blk['provenance'] = prov
+                blk.pop('name_ar', None)
+                blk['name_ar_source'] = None
+                blk['name_ar_absent'] = 'wrong_language'
+                absent['%s.name_ar' % path] = ('the source states this field in Latin script, so the value is '
+                                               'published under name_latin and no Arabic spelling is invented')
+                moved.append('%s.name_ar' % path)
+            elif _fold_name(la) == _fold_name(ar):
+                blk.pop('name_ar', None)
+                blk['name_ar_source'] = None
+                blk['name_ar_absent'] = 'wrong_language'
+                absent['%s.name_ar' % path] = ('the same name is already published under name_latin in the script '
+                                               'it is written in')
+                removed.append('%s.name_ar' % path)
+            else:
+                conflicts.append('%s.name_ar' % path)
+        elif la_script == 'ar':
+            if ar_script == 'ar' and _fold_name(ar) == _fold_name(la):
+                blk['name_latin'] = None
+                blk.pop('name_latin_script', None)
+                prov = blk.get('provenance') or {}
+                if isinstance(prov, dict):
+                    prov.pop('name_latin', None)
+                blk['provenance'] = prov
+                absent['%s.name_latin' % path] = ('the source states this name in Arabic only, so it is published '
+                                                  'under name_ar and no Latin spelling is invented')
+                removed.append('%s.name_latin' % path)
+            elif ar_script is None:
+                blk['name_ar'] = la
+                blk['name_ar_source'] = blk.get('name_ar_source') or 'source'
+                blk['name_latin'] = None
+                blk.pop('name_latin_script', None)
+                absent['%s.name_latin' % path] = ('the source states this name in Arabic only, so the value is '
+                                                  'published under name_ar and no Latin spelling is invented')
+                moved.append('%s.name_latin' % path)
+            else:
+                conflicts.append('%s.name_latin' % path)
+    if moved or removed:
+        doc['name_language_fixes'] = {'moved': moved, 'removed': removed}
+    if conflicts:
+        doc['name_language_conflicts'] = conflicts
+    return {'moved': moved, 'removed': removed, 'conflicts': conflicts}
+
+
 def drop_build_mark_reasons(doc):
     """A reason written for a field this build writes about its own work is not a reason about the fixture.
 
@@ -4576,6 +4685,7 @@ def main():
                 probed_unread_examples.append('%s %s' % (mk, ','.join(_fpr)))
         not_probed_on_probed += reconcile_probed_reasons(doc, probed)
         refuse_unwitnessed_return(doc, prev_row, published_doc(mk))
+        a_field_states_the_language_it_is_in(doc)
         stale_absent_dropped(doc, doc.get('absent'))
         drop_build_mark_reasons(doc)
         doc['coverage'] = field_coverage(doc, _cov_sources, _cov_not_read)
@@ -5064,6 +5174,10 @@ def main():
             # 2026-12-10: last thing before the write, so it sees the list that would actually ship - a fresh
             # block, a carried one, or a merge of both.
             doc = drop_goals_that_contradict_the_score(doc, rec, index_rows.get(mk))
+            # A row carried from an earlier build was written by a build that chose the field by which one had
+            # room, so the script rule has to reach it here as well as on a rebuilt row: the value moves to the
+            # field for the script it is written in, or the field it should not be in is emptied with a reason.
+            a_field_states_the_language_it_is_in(doc)
             doc['written_at'] = _stamp
             _name = slug(mk) + '.json'
             _wrote.add(_name)
@@ -5153,6 +5267,8 @@ def main():
                 _d['shadowed_reason'] = _why
                 _changed = True
                 _shadowed += 1
+            if a_field_states_the_language_it_is_in(_d)['moved'] or _d.get('name_language_fixes'):
+                _changed = True
             if _changed:
                 with open(_p, 'w', encoding='utf-8') as f:
                     json.dump(_d, f, ensure_ascii=False, indent=1)

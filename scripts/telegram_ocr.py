@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-"""Read the Telegram schedule pictures. A separate job, its own cadence.
+"""Read the Telegram schedule channels: the pictures AND the post text. A separate job, its own cadence.
 
 Owner 2026-12-06: the schedule channels post pictures, not text, so a text reader reports nothing on the
 days the schedule is a picture. This job reads the picture and writes what it could read; the channel merge
 picks up whatever it last produced.
+
+Owner 2026-12-10 (parent): that sentence was half true and it cost seven channels. Measured on t.me/s at 13:58Z,
+all seven answer 200 with 15-20 posts and post today - and «OWSR_3» posts its daily channel table as TEXT
+(«جدول القنوات العربية و العالمية الناقلة لمباريات ... الخميس | 10-12-2026»), as does «connecttechnologyplus»
+(«ريال مدريد vs ارسنال https://...bein1.m3u8»). This job only looked at `tgme_widget_message_photo_wrap`, so a
+channel that publishes the table as text reported `photos=0` - "no picture in the preview" - and read as an empty
+channel when it was a blind reader. The post text is read here now, under the same rule, and the two ways of
+reading are counted apart (`text_read`, `image_read`) so the report can say where each row came from.
 
 Rules (the owner's, unchanged for OCR):
   1. an OCR read enters the merge as one more source;
@@ -50,6 +58,12 @@ CHANNELS_REMOVED = {
         'checked_by': 'news lane, 2026-12-09',
     },
 }
+# Owner 2026-12-10 (parent): the channel words the sources print themselves. The alias table is keyed by
+# channel_id and does not carry «الوان» at all, so a line saying «الهلال × حوريا 10:00pm الوان4» could never
+# count - the rule needs a label and there was none. «الوان» is stored as the channel name it is on the card and
+# stays `unmapped` for a platform: an invented platform is worse than an empty one. The other three are the
+# spellings the owner unified on the same date, so a text that says «شاشا» or «stc tv» names the platform.
+TEXT_LABELS = {'الوان': 'الوان', 'شاهد': 'شاهد', 'stc tv': 'STC', 'شاشا': 'Shasha'}
 TRAINED = {'ara': 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ara.traineddata',
            'eng': 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata'}
 
@@ -73,6 +87,52 @@ def ensure_tessdata():
                 f.write(get(url, binary=True))
 
 
+def label_list(alias_doc):
+    """Every channel word a line may name: the alias table's app names, then the sources' own spellings."""
+    labels = [a.get('app_name') for a in (alias_doc or {}).get('aliases') or [] if a.get('app_name')]
+    out = sorted({norm(l): l for l in labels if norm(l)}.items(), key=lambda kv: -len(kv[0]))
+    extra = [(norm(k), v) for k, v in TEXT_LABELS.items() if norm(k)]
+    return [v for _, v in out] + [v for _, v in extra]
+
+
+def lines_to_hits(lines, rows, labels):
+    """[(match_key, channel)] for every line that names both teams of exactly one fixture and a known channel.
+
+    The rule is the owner's and is unchanged by where the text came from: two names, one fixture, one label that
+    is already written down. A guess never becomes a row.
+    """
+    hits = []
+    normed = [(norm(l), l) for l in labels if norm(l)]
+    for line in lines:
+        tn = norm(line)
+        if len(tn) < 8:
+            continue
+        hit = next((l for n, l in normed if n in tn), None)
+        if not hit:
+            continue
+        cand = []
+        for r in rows:
+            a_, b_ = norm(r.get('home_name_ar')), norm(r.get('away_name_ar'))
+            if a_ and b_ and a_ in tn and b_ in tn:
+                cand.append(r)
+        if len(cand) != 1:
+            continue
+        hits.append((cand[0]['match_key'], hit))
+    return hits
+
+
+def post_texts(html):
+    """The text of every post in the preview, as the page wrote it, one entry per post."""
+    import html as _html  # noqa: PLC0415
+    out = []
+    for block in re.findall(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', html or '', re.S):
+        text = _html.unescape(re.sub(r'<br\s*/?>', '\n', block))
+        text = re.sub(r'<[^>]+>', '', text)
+        if text.strip():
+            out.append(text)
+    return out
+
+
 def ocr(path):
     env = dict(os.environ, TESSDATA_PREFIX=TESSDATA)
     try:
@@ -93,15 +153,12 @@ def main():
     except Exception as e:  # noqa: BLE001
         print('OCR unavailable: %s' % e)
     rows = json.load(open(MC, encoding='utf-8'))['matches']
-    labels = []
-    for a in json.load(open(ALIAS, encoding='utf-8'))['aliases']:
-        if a.get('app_name'):
-            labels.append(a['app_name'])
-    labels = sorted({l for l in labels if norm(l)}, key=len, reverse=True)
+    labels = label_list(json.load(open(ALIAS, encoding='utf-8')))
 
     health, matches = {}, {}
     for name in CHANNELS:
-        h = {'ok': False, 'photos': 0, 'readable': 0, 'unreadable': 0, 'contributed': 0}
+        h = {'ok': False, 'photos': 0, 'readable': 0, 'unreadable': 0, 'contributed': 0,
+             'text_read': 0, 'image_read': 0, 'contributed_text': 0, 'contributed_image': 0}
         try:
             html = get('https://t.me/s/%s?_=%d' % (name, int(time.time())))
         except Exception as e:  # noqa: BLE001
@@ -112,8 +169,19 @@ def main():
         photos = photos[-per:]
         h['photos'] = len(photos)
         h['ok'] = True
+        # the post text first: a channel that publishes the table as text is a source this lane used to be blind to
+        texts = post_texts(html)
+        h['text_read'] = len(texts)
+        for text in texts:
+            for key, channel in lines_to_hits(text.split('\n'), rows, labels):
+                matches.setdefault(key, []).append({'channel': channel, 'source': 'telegram-text:%s' % name})
+                h['contributed'] += 1
+                h['contributed_text'] += 1
         if not photos:
-            h['reason'] = 'no picture in the preview'
+            h['reason'] = ('no picture in the preview; %d text post(s) read' % len(texts)) if texts else \
+                'no picture and no text post in the preview'
+            if h['contributed_text']:
+                h['reason'] = 'text read: %d line(s) named a fixture and a channel' % h['contributed_text']
             health[name] = h
             continue
         for i, url in enumerate(photos):
@@ -131,23 +199,11 @@ def main():
                 h['last_error'] = err or 'read %d characters: too little to be a schedule' % len(norm(text))
                 continue
             h['readable'] += 1
-            for line in text.split('\n'):
-                tn = norm(line)
-                if len(tn) < 8:
-                    continue
-                hit = next((l for l in labels if norm(l) in tn), None)
-                if not hit:
-                    continue
-                cand = []
-                for r in rows:
-                    a_, b_ = norm(r.get('home_name_ar')), norm(r.get('away_name_ar'))
-                    if a_ and b_ and a_ in tn and b_ in tn:
-                        cand.append(r)
-                if len(cand) != 1:
-                    continue
-                matches.setdefault(cand[0]['match_key'], []).append(
-                    {'channel': hit, 'source': 'telegram-ocr:%s' % name})
+            h['image_read'] += 1
+            for key, hit in lines_to_hits(text.split('\n'), rows, labels):
+                matches.setdefault(key, []).append({'channel': hit, 'source': 'telegram-ocr:%s' % name})
                 h['contributed'] += 1
+                h['contributed_image'] += 1
         if h['readable'] and not h['contributed']:
             h['reason'] = 'read, but no line named both a fixture and a known channel'
         health[name] = h

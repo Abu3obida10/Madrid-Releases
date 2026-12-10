@@ -4315,7 +4315,8 @@ def main():
 
         # ---- referee
         ref = build_referee(rec, lu, vr, fg, yp, ymid, ys_read_here)
-        if not ref and rec.get('referee_ar_absent') == 'not_published' and (prev_row or {}).get('referee'):
+        if not ref and rec.get('referee_ar_absent') in ('not_published', 'removed_generated') \
+                and (prev_row or {}).get('referee'):
             # same as the venue: the name was withdrawn and nothing states a referee this cycle
             doc.setdefault('absent', {})['referee'] = 'not_published'
         if ref:

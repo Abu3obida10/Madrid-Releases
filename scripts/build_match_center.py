@@ -3840,6 +3840,63 @@ def apply_details_venue(rec, dv):
                                    'name_source': 'source'})
 
 
+def load_match_details_referees():
+    """match_key -> the referee the details lane read for it, only when a page stated the Arabic and the page is kept.
+
+    2026-12-10: measured on the served centre at tip 527f5b4b, 508 rows carried no referee and 16 of them had a
+    page-stated Arabic referee in match_details the centre never reached (5 of the 16 Egyptian: two in the Egyptian
+    league, three in the Egyptian League Cup). The details row says where the name came from per field
+    (`provenance.name_ar.source_url` + `read_at_utc`), and that is the only shape carried here: a name whose details
+    row records no page is not filled at all, because the centre would only take it off the card again.
+    """
+    out = {}
+    try:
+        names = sorted(os.listdir(MATCH_DETAILS_DIR))
+    except OSError:
+        return out
+    for fn in names:
+        if not fn.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(MATCH_DETAILS_DIR, fn), encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        k = d.get('match_key')
+        r = d.get('referee') or {}
+        if not k or not isinstance(r, dict):
+            continue
+        if r.get('name_ar_source') != 'source':
+            continue
+        ar = (r.get('name_ar') or '').strip()
+        if not ar:
+            continue
+        pv = (r.get('provenance') or {}).get('name_ar') or {}
+        if not (pv.get('source_url') and pv.get('read_at_utc')):
+            continue
+        out[k] = {'referee_ar': ar, 'source_url': pv.get('source_url'), 'read_at_utc': pv.get('read_at_utc'),
+                  'source_label': 'match_details/%s' % fn}
+    return out
+
+
+def apply_details_referee(rec, dr):
+    """The referee the details lane read off a page, where the centre has none of its own.
+
+    Fills an empty field and never replaces a name the centre already publishes; the page and the read time travel
+    with the name, so the row can be re-checked and `settle_referee` keeps it.
+    """
+    if not dr:
+        return 0
+    if (rec.get('referee_ar') or '').strip():
+        # a name the centre already publishes is the centre's own: this carry fills an empty field and nothing else,
+        # whatever rank the lane that gave it has. Measured while wiring this: without the guard, two rows carrying a
+        # name from a lane the rank table does not list were overwritten by the details lane.
+        return 0
+    return set_venue_name(rec, 'referee_ar', dr.get('referee_ar'), 'match_details', dr.get('source_label'),
+                          witness={'source_url': dr.get('source_url'), 'read_at_utc': dr.get('read_at_utc'),
+                                   'name_source': 'source'})
+
+
 def annotate_competition_provenance(rec, ch=None, page=None):
     """Where the competition name on the row came from, so the label is not a value with no owner.
 
@@ -3909,6 +3966,58 @@ def drop_generated_referee(rec):
     rec['referee_ar_absent'] = 'not_published'
     rec.pop('referee_generated_kept', None)
     return 1
+
+
+# The referee cell the screen draws, and the reasons a row draws none. The field is the one the app already reads,
+# `referee_ar`; a row that has no name to show says why in `referee_ar_absent` (the same `<field>_absent` shape the
+# stadium and the round use), so the cell comes off the card instead of reading as "this match has no referee".
+REFEREE_NAMED = 'named'
+REFEREE_ABSENT_REMOVED = 'removed_unwitnessed'
+REFEREE_ABSENT_GENERATED = 'removed_generated'
+
+
+def settle_referee_line(rec):
+    """What the referee cell shows: a name a page stated, or a state that takes the cell off the card.
+
+    2026-12-10: measured on the served centre at tip 527f5b4b (699 rows), `referee_ar` carried a name on 191 rows -
+    164 with the page and the read time behind it, 27 with nothing a reader could re-check - and 0 built by rule.
+    The rule the owner set for the screen: a name that is not certain comes off the screen, and so does a name built
+    by rule (a transliteration is not the man's name), because a blank cell reads "this match has no referee" when
+    the truth is that nobody knows.
+
+    So the cell holds a name only when a page stated it (`referee_witnessed`). Everything else is taken off the field
+    and kept on the row, not deleted: `referee_dropped` holds the name with the lane that gave it and its provenance,
+    the shape `guard_fields` reads as a justified drop and the shape a generated stadium name already leaves behind.
+    Returns 'named', 'removed_unwitnessed', 'removed_generated', or the state the row already carried.
+    """
+    name = (rec.get('referee_ar') or '').strip()
+    prov = rec.get('referee_ar_provenance') or {}
+    generated = prov.get('name_source') == 'generated' or bool(rec.get('referee_generated_kept'))
+    if not name:
+        dropped = rec.get('referee_dropped')
+        if isinstance(dropped, dict) and dropped.get('reason') == 'generated_name_not_published':
+            rec['referee_ar_absent'] = REFEREE_ABSENT_GENERATED
+        elif not rec.get('referee_ar_absent'):
+            rec['referee_ar_absent'] = REFEREE_NOT_READ
+        return rec['referee_ar_absent']
+    if not generated and referee_witnessed(rec):
+        rec.pop('referee_ar_absent', None)
+        return REFEREE_NAMED
+    reason = REFEREE_ABSENT_GENERATED if generated else REFEREE_ABSENT_REMOVED
+    held = rec.get('referee_dropped') if isinstance(rec.get('referee_dropped'), dict) else {}
+    if (held.get('value') or '').strip() != name:
+        kept = {'reason': 'generated_name_not_published' if generated else REFEREE_ABSENT_REMOVED,
+                'value': name,
+                'named_by': prov.get('source') or held.get('named_by') or 'unrecorded'}
+        if prov.get('source_label'):
+            kept['source_label'] = prov['source_label']
+        if prov:
+            kept['provenance'] = dict(prov)
+        rec['referee_dropped'] = kept
+    rec['referee_ar'] = None
+    rec.pop('referee_ar_provenance', None)
+    rec['referee_ar_absent'] = reason
+    return reason
 
 
 def apply_name_corrections(rows):
@@ -4699,6 +4808,18 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         return None
 
     _ref = {}
+    # the referee the details lane read off the fixture's own page fills a row the centre has no name for: the same
+    # carry the stadium already takes from that lane, with the page and the read time behind the name. Runs before the
+    # settle, so a filled name is held to the same rule as every other referee the wiring above wrote.
+    _dr_by_key = load_match_details_referees()
+    _ref_filled = 0
+    for rec in out:
+        _dr = _dr_by_key.get(rec.get('match_key'))
+        if _dr:
+            _ref_filled += apply_details_referee(rec, _dr)
+    if _ref_filled:
+        print('referee: %d name(s) filled from match_details, each with the page and the read time behind it'
+              % _ref_filled)
     for rec in out:
         _pages = [p for p in (vr_of(rec), ys_of(rec), lv_of(rec)) if isinstance(p, dict)]
         _state = settle_referee(rec, _pages)
@@ -4853,6 +4974,19 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                            'rows': scope_dropped}, f, ensure_ascii=False, indent=1)
         except OSError as e:
             print('scope: could not record the dropped rows (%s)' % e)
+
+    # the cell the screen draws: a name a page stated, and a state on every row that has none. Runs after the scope
+    # drop and after every guard that can take a name off a row, on the final row set, so the counts are the served
+    # file's own and a name a guard removed cannot reappear here.
+    _pub = {}
+    for rec in out:
+        _st = settle_referee_line(rec)
+        _pub[_st] = _pub.get(_st, 0) + 1
+    print('referee cell: named %d | removed_unwitnessed %d | removed_generated %d | not_read %d | '
+          'page_has_no_referee %d | named_in_latin_only %d | not_published %d' % (
+              _pub.get(REFEREE_NAMED, 0), _pub.get(REFEREE_ABSENT_REMOVED, 0), _pub.get(REFEREE_ABSENT_GENERATED, 0),
+              _pub.get(REFEREE_NOT_READ, 0), _pub.get(REFEREE_PAGE_HAS_NONE, 0), _pub.get(REFEREE_LATIN_ONLY, 0),
+              _pub.get('not_published', 0)))
 
     if channels_array:
         sat_by_ident = load_sat_layer()

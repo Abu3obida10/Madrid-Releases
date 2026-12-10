@@ -10,8 +10,10 @@ publishing a name whose proof is nowhere.
 The rule the owner set: a referee that is not certain is marked `removed_unwitnessed` and taken off the screen, not
 left blank, because a blank reads "this match has no referee" when the truth is "nobody knows".
 """
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
@@ -171,3 +173,161 @@ class TheAbsentMapIsForGoalsOnly(unittest.TestCase):
                'referee_ar_provenance': dict(PAGE)}
         self.assertEqual(B.settle_referee(rec), 'witnessed')
         self.assertNotIn('referee_ar_absent', rec)
+
+
+class TheRefereeCellShowsOnlyANameAPageStated(unittest.TestCase):
+    """The cell the app draws is `referee_ar`. Measured at tip 527f5b4b: a name on 191 of 699 rows, 164 of them with
+    the page and the read time behind the name, 27 with nothing a reader could re-check, and 0 built by rule. The
+    owner's rule for the screen: a name that is not certain comes off, and so does a name built by rule, because a
+    blank cell reads "this match has no referee" when the truth is that nobody knows."""
+
+    def test_a_name_a_page_stated_is_shown(self):
+        rec = {'match_key': 'k', 'referee_ar': 'لويس سميث', 'referee_ar_provenance': dict(PAGE, source='live_lane')}
+        B.settle_referee(rec)
+        self.assertEqual(B.settle_referee_line(rec), B.REFEREE_NAMED)
+        self.assertEqual(rec['referee_ar'], 'لويس سميث')
+        self.assertNotIn('referee_ar_absent', rec)
+
+    def test_a_name_with_no_page_behind_it_comes_off_the_cell_and_stays_on_the_row(self):
+        rec = {'match_key': 'k', 'referee_ar': 'عمر العلي',
+               'referee_ar_provenance': {'source': 'match_channels', 'source_label': 'match_channels.json'}}
+        B.settle_referee(rec)
+        self.assertEqual(B.settle_referee_line(rec), B.REFEREE_ABSENT_REMOVED)
+        self.assertIsNone(rec['referee_ar'])
+        self.assertEqual(rec['referee_ar_absent'], 'removed_unwitnessed')
+        self.assertEqual(rec['referee_dropped']['value'], 'عمر العلي')
+        self.assertEqual(rec['referee_dropped']['reason'], 'removed_unwitnessed')
+        self.assertEqual(rec['referee_dropped']['named_by'], 'match_channels')
+        self.assertEqual(rec['referee_dropped']['provenance']['source_label'], 'match_channels.json')
+
+    def test_a_name_built_by_rule_is_never_shown_even_with_a_page(self):
+        rec = {'match_key': 'k', 'referee_ar': 'فيكتور مانويل ريفاس',
+               'referee_ar_provenance': dict(PAGE, source='venue_ref', name_source='generated'),
+               'referee_latin': 'Victor Manuel Rivas'}
+        B.settle_referee(rec)
+        self.assertEqual(B.settle_referee_line(rec), B.REFEREE_ABSENT_GENERATED)
+        self.assertIsNone(rec['referee_ar'])
+        self.assertEqual(rec['referee_ar_absent'], 'removed_generated')
+        self.assertEqual(rec['referee_dropped']['value'], 'فيكتور مانويل ريفاس')
+        self.assertEqual(rec['referee_dropped']['reason'], 'generated_name_not_published')
+
+    def test_a_generated_name_kept_for_want_of_a_latin_alternative_is_still_not_shown(self):
+        rec = {'match_key': 'k', 'referee_ar': 'فيكتور مانويل ريفاس',
+               'referee_ar_provenance': dict(PAGE, source='venue_ref', name_source='generated'),
+               'referee_generated_kept': 'no_latin_on_the_row'}
+        self.assertEqual(B.settle_referee_line(rec), B.REFEREE_ABSENT_GENERATED)
+        self.assertIsNone(rec['referee_ar'])
+
+    def test_a_row_a_guard_already_emptied_says_generated_not_blank(self):
+        rec = {'match_key': 'k', 'referee_ar': 'فيكتور مانويل ريفاس',
+               'referee_ar_provenance': dict(PAGE, name_source='generated'), 'referee_latin': 'Victor Manuel Rivas'}
+        B.settle_referee(rec)
+        B.drop_generated_referee(rec)
+        self.assertEqual(B.settle_referee_line(rec), B.REFEREE_ABSENT_GENERATED)
+        self.assertEqual(rec['referee_ar_absent'], 'removed_generated')
+
+    def test_a_row_with_no_name_keeps_the_state_the_settle_wrote(self):
+        rec = {'match_key': 'k'}
+        B.settle_referee(rec)
+        self.assertEqual(B.settle_referee_line(rec), B.REFEREE_NOT_READ)
+        self.assertEqual(rec['referee_ar_absent'], B.REFEREE_NOT_READ)
+        self.assertNotIn('referee_dropped', rec)
+
+    def test_the_absent_map_is_not_used_for_the_referee_cell(self):
+        rec = {'match_key': 'k', 'absent': {'home': 'not_probed'}}
+        B.settle_referee(rec)
+        B.settle_referee_line(rec)
+        self.assertEqual(rec['absent'], {'home': 'not_probed'})
+
+
+class TheDetailsLaneFillsARefereeOnlyWithThePageBehindIt(unittest.TestCase):
+    """16 rows at tip 527f5b4b carried no referee in the centre while match_details held a page-stated Arabic name for
+    them. The carry fills an empty field and never replaces a name the centre publishes, and a name the details row
+    does not tie to a page is not carried at all - the centre would only take it off the card again."""
+
+    def _details(self, tmpdir, key, name_ar, name_ar_source='source', prov=None):
+        doc = {'match_key': key, 'referee': {'name_ar': name_ar, 'name_ar_source': name_ar_source}}
+        if prov is not None:
+            doc['referee']['provenance'] = {'name_ar': prov}
+        path = os.path.join(tmpdir, key.replace('|', '_').replace(':', '') + '.json')
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False)
+        return path
+
+    def test_a_page_stated_name_with_its_page_is_carried(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._details(td, 'k1', 'صبحي العمراوي',
+                          prov={'source': 'filgoal match page', 'source_url': 'https://www.filgoal.com/matches/376069',
+                                'read_at_utc': '2026-12-08T06:59:15Z'})
+            old = B.MATCH_DETAILS_DIR
+            B.MATCH_DETAILS_DIR = td
+            try:
+                got = B.load_match_details_referees()
+            finally:
+                B.MATCH_DETAILS_DIR = old
+        self.assertEqual(sorted(got), ['k1'])
+        self.assertEqual(got['k1']['referee_ar'], 'صبحي العمراوي')
+        self.assertEqual(got['k1']['source_url'], 'https://www.filgoal.com/matches/376069')
+        self.assertEqual(got['k1']['read_at_utc'], '2026-12-08T06:59:15Z')
+
+    def test_a_stated_name_with_no_page_is_not_carried(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._details(td, 'k2', 'عبدالحكيم ناصر')  # stated, no provenance at all
+            old = B.MATCH_DETAILS_DIR
+            B.MATCH_DETAILS_DIR = td
+            try:
+                got = B.load_match_details_referees()
+            finally:
+                B.MATCH_DETAILS_DIR = old
+        self.assertEqual(got, {})
+
+    def test_a_generated_name_is_not_carried(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._details(td, 'k3', 'فيكتور مانويل ريفاس', name_ar_source='generated',
+                          prov={'source_url': 'https://www.fotmob.com/match/1',
+                                'read_at_utc': '2026-12-06T21:24:26Z'})
+            old = B.MATCH_DETAILS_DIR
+            B.MATCH_DETAILS_DIR = td
+            try:
+                got = B.load_match_details_referees()
+            finally:
+                B.MATCH_DETAILS_DIR = old
+        self.assertEqual(got, {})
+
+    def test_the_carry_fills_an_empty_field_with_the_page_and_the_read_time(self):
+        rec = {'match_key': 'k'}
+        n = B.apply_details_referee(rec, {'referee_ar': 'صبحي العمراوي', 'source_url': 'https://www.filgoal.com/matches/376069',
+                                          'read_at_utc': '2026-12-08T06:59:15Z', 'source_label': 'match_details/x.json'})
+        self.assertEqual(n, 1)
+        self.assertEqual(rec['referee_ar'], 'صبحي العمراوي')
+        prov = rec['referee_ar_provenance']
+        self.assertEqual(prov['source'], 'match_details')
+        self.assertEqual(prov['source_url'], 'https://www.filgoal.com/matches/376069')
+        self.assertEqual(prov['read_at_utc'], '2026-12-08T06:59:15Z')
+        self.assertTrue(B.referee_witnessed(rec))
+
+    def test_the_carry_never_replaces_a_name_the_centre_publishes(self):
+        rec = {'match_key': 'k', 'referee_ar': 'أمين عمر',
+               'referee_ar_provenance': dict(PAGE, source='live_lane')}
+        n = B.apply_details_referee(rec, {'referee_ar': 'صبحي العمراوي', 'source_url': 'u', 'read_at_utc': 't',
+                                          'source_label': 'match_details/x.json'})
+        self.assertEqual(n, 0)
+        self.assertEqual(rec['referee_ar'], 'أمين عمر')
+        self.assertEqual(rec['referee_ar_provenance']['source'], 'live_lane')
+
+    def test_the_carry_refuses_a_latin_string(self):
+        rec = {'match_key': 'k'}
+        n = B.apply_details_referee(rec, {'referee_ar': 'Sabhi El Omrawy', 'source_url': 'u', 'read_at_utc': 't',
+                                          'source_label': 'match_details/x.json'})
+        self.assertEqual(n, 0)
+        self.assertNotIn('referee_ar', rec)
+
+    def test_the_carry_does_not_overwrite_a_name_from_a_lane_the_rank_table_does_not_list(self):
+        rec = {'match_key': 'k', 'referee_ar': 'ديفيد ماسا',
+               'referee_ar_provenance': {'source': '365scores', 'source_label': '365scores'}}
+        n = B.apply_details_referee(rec, {'referee_ar': 'اسم تاني', 'source_url': 'u', 'read_at_utc': 't',
+                                          'source_label': 'match_details/x.json'})
+        self.assertEqual(n, 0)
+        self.assertEqual(rec['referee_ar'], 'ديفيد ماسا')
+        self.assertEqual(rec['referee_ar_provenance']['source'], '365scores')
+

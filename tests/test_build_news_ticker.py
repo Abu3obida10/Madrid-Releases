@@ -1199,12 +1199,15 @@ class FilterSpelling(unittest.TestCase):
     def test_a_club_alone_is_sport(self):
         self.assertTrue(B.is_sport('الزمالك يكشف سبب تأجيل ملف المدير الرياضي', strict=True))
 
-    def test_the_almasryalyoum_query_names_the_sport(self):
-        # the config change, which is not a filter change: the plain site: query read the whole newspaper and
-        # every row was correctly dropped, so the desk published nothing at all
+    def test_the_almasryalyoum_desk_is_read_from_its_own_sport_section(self):
+        # the desk used to be a Google query whose words had to name the sport, because the plain site: query read
+        # the whole newspaper and every row was correctly dropped. It is a section page now: the section is the
+        # filter and there is no query left to spell. filter_sport stays on, so a row that does not name the sport
+        # is still dropped - measured 06:19Z, 12 rows from the page and the strict filter keeps them.
         src = [s for s in B.FEEDS if s['name'] == 'almasryalyoum'][0]
-        self.assertIn('site%3Aalmasryalyoum.com', src['url'])
-        self.assertIn('%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83', src['url'])  # الزمالك
+        self.assertEqual(src['url'], 'https://www.almasryalyoum.com/section/index/8')
+        self.assertEqual(src.get('page_kind'), 'almasryalyoum')
+        self.assertTrue(src.get('filter_sport'))
 
 
 class TitleCap(unittest.TestCase):

@@ -95,7 +95,70 @@ def filgoal(src, now, diag=None, window_hours=WINDOW_HOURS, fetch=None):
     return rows
 
 
-READERS = {'filgoal': filgoal}
+def _cairo_to_utc(y, mo, d, h, mi):
+    """A publisher that prints its own wall clock prints Cairo's. Egypt is +02:00 in the window this reads, and
+    the fallback says so instead of trusting a tz database to be installed."""
+    try:
+        from zoneinfo import ZoneInfo
+        local = dt.datetime(y, mo, d, h, mi, tzinfo=ZoneInfo('Africa/Cairo'))
+    except Exception:  # noqa: BLE001 - no tzdata: the offset below is Egypt's for every month this file covers
+        local = dt.datetime(y, mo, d, h, mi, tzinfo=dt.timezone(dt.timedelta(hours=2)))
+    return local.astimezone(dt.timezone.utc)
+
+
+def almasryalyoum(src, now, diag=None, window_hours=WINDOW_HOURS, fetch=None):
+    """almasryalyoum's sport section lists its newest articles as a time beside a link.
+
+    Measured 2026-12-10 06:18Z, from the page a plain GET returns (368331 bytes, 200): 82 article links, and the
+    rows that carry a publish time sit in `div.time-title` blocks - `div.timeRed` holding `dd-mm-yyyy hh:mm` in
+    Cairo wall clock, and the link and its headline beside it. Twelve of them, newest first, 07:51 down to 01:26.
+    The other seventy links are the page's picture blocks and carry no time at all, so they are not rows.
+
+    The time is the page's own, and a block without one is counted and left out: this desk is read for what it
+    published, not for when it was asked.
+    """
+    fetch = fetch or _get
+    page = fetch(src['url'])
+    if diag is not None:
+        diag['code'] = 200
+        diag['checked_at'] = _stamp(now)
+    rows, seen = [], set()
+    for part in page.split('time-title')[1:]:
+        found = re.search(r'(\d{2})-(\d{2})-(\d{4})\s+(\d{2}):(\d{2})', part)
+        link = re.search(r'/news/details/(\d+)', part)
+        if not link:
+            continue
+        if diag is not None:
+            diag['items'] = diag.get('items', 0) + 1
+        if not found:
+            if diag is not None:
+                diag['undated'] = diag.get('undated', 0) + 1
+            continue
+        title = re.search(r'title="([^"]+)"', part)
+        title = _html.unescape(title.group(1)).strip() if title else ''
+        if not title:
+            if diag is not None:
+                diag['untitled'] = diag.get('untitled', 0) + 1
+            continue
+        d, mo, y, h, mi = (int(x) for x in found.groups())
+        try:
+            when = _cairo_to_utc(y, mo, d, h, mi)
+        except ValueError:
+            if diag is not None:
+                diag['undated'] = diag.get('undated', 0) + 1
+            continue
+        if (now - when).total_seconds() > window_hours * 3600:
+            continue
+        if link.group(1) in seen:
+            continue
+        seen.add(link.group(1))
+        rows.append((_stamp(when), title, 'https://www.almasryalyoum.com/news/details/%s' % link.group(1),
+                     False, ''))
+    rows.sort(key=lambda r: r[0], reverse=True)
+    return rows
+
+
+READERS = {'filgoal': filgoal, 'almasryalyoum': almasryalyoum}
 
 
 def read_desk(src, now, diag=None):

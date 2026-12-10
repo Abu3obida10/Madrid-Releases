@@ -269,19 +269,15 @@ FEEDS = [
     # News mirror, filtered to the host that answered (measured live: 100 rows each, every row from the site
     # itself), and filter_sport is on because these desks publish politics and gold prices beside the football:
     # only a row that names the sport enters the ticker.
-    {'name': 'almasryalyoum', 'name_ar': 'المصري اليوم - رياضة',
-     # The plain site: query read the whole newspaper - gold prices, an arrest,
-     # three obituaries, rain photos - and every one of its thirty rows was correctly dropped by the strict
-     # sport filter, so the desk published nothing and read as a quiet desk. Measured live at 03:54Z against
-     # the same thirty rows with the sport terms added: seven survive the strict filter and four of those sit
-     # inside the six-hour display window, against zero before. Same shape as elwatannews below, and the query
-     # is percent-encoded because its words are Arabic:
-     #   site:almasryalyoum.com (الدوري OR مباراة OR كرة القدم OR الأهلي OR الزمالك)
-     'url': ('https://news.google.com/rss/search?q=site%3Aalmasryalyoum.com%20'
-             '%28%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20OR%20%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9%20OR%20'
-             '%D9%83%D8%B1%D8%A9%20%D8%A7%D9%84%D9%82%D8%AF%D9%85%20OR%20%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A'
-             '%20OR%20%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83%29&hl=ar&gl=EG&ceid=EG:ar'),
-     'lang': 'ar', 'publish': True, 'host': 'almasryalyoum.com', 'strip_suffix': True,
+    # 2026-12-10: the section page is the road. Its own probe answered 200 from the lane's network at 06:16:25Z
+    # (the sitemap's 200 said nothing about it), and the page a plain GET returns carries 12 rows that each pair a
+    # publish time with a link, newest first. The Google mirror answered 30 rows and all 30 were
+    # news.google.com/rss/articles, so the desk kept none and published nothing while it read as a quiet desk.
+    # Measured 06:18Z: 82 article links on the page and only the `div.time-title` blocks carry a time - the
+    # picture blocks are not rows, and a block with no time is dropped rather than given the build's clock.
+    {'name': 'almasryalyoum', 'name_ar': 'المصري اليوم - رياضة', 'page_kind': 'almasryalyoum',
+     'url': 'https://www.almasryalyoum.com/section/index/8',
+     'lang': 'ar', 'publish': True, 'host': 'almasryalyoum.com',
      'filter_sport': True},
     # 2026-12-10: the site serves its own sport feed and it is read instead of the mirror. Measured at 05:24Z:
     # https://www.shorouknews.com/sports/rss answers 200 application/rss+xml with 9 rows, every one carrying a
@@ -4761,9 +4757,13 @@ def main(argv):
                 # the same two facts a list carries, for the same reason: a page that answered with nothing and
                 # a page that never answered must not read the same from outside. `links` is what the page listed
                 # and `opened` how many articles the reader opened, so a cap or a date-less page is visible.
-                page_fetch = {'code': diag.get('code'), 'checked_at': diag.get('checked_at'),
-                              'links': diag.get('items'), 'opened': diag.get('opened'),
-                              'undated': diag.get('undated', 0), 'error': diag.get('error')}
+                # only what this reader measured: `opened` belongs to a reader that opens articles, and a field
+                # sitting there as null reads as a measurement that came back empty
+                page_fetch = {k: v for k, v in
+                              (('code', diag.get('code')), ('checked_at', diag.get('checked_at')),
+                               ('links', diag.get('items')), ('opened', diag.get('opened')),
+                               ('undated', diag.get('undated')), ('error', diag.get('error')))
+                              if v is not None}
             else:
                 text, retried = fetch_feed(src, now)
                 rows = parse_feed(text, src, diag)

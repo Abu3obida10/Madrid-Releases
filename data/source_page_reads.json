@@ -65,12 +65,12 @@
  "sources_note": "The news lane's half of this file: every desk whose only road was its Google News mirror, and the address measured on the publisher's own site with the answer it gave. A desk in here is closed to us for a measured reason, not forgotten - the ticker keeps logging it as mirror_only and this says why that will not change on its own. `state` names the kind of road left: blocked_by_bot_wall, blocked_by_robots_policy, no_article_list, list_frozen, or rss_from_site when the site publishes a feed of its own. Method: GET the address with a browser User-Agent and read the body, because a 403 whose body is a challenge page is a bot wall and not an empty sitemap, and a 200 is not a pass until the rows are articles carrying publish times. Measured 2026-12-10T06:03:00Z.",
  "sources": {
   "almasryalyoum": {
-   "url": "https://www.almasryalyoum.com/sitemap.xml",
-   "declared_in_robots": true,
-   "code": 403,
-   "answer": "a Cloudflare challenge page titled 'Just a moment...', not a sitemap",
-   "state": "blocked_by_bot_wall",
-   "note": "robots.txt declares this sitemap and the site answers 403 to a plain GET. Same wall on /news-sitemap.xml."
+   "url": "https://www.almasryalyoum.com/section/index/8",
+   "code": 200,
+   "content_type": "text/html",
+   "answer": "368331 bytes with 82 article links; 16 time-title blocks pair a time with a link, 12 of them carrying a readable Cairo time and 4 carrying none",
+   "state": "page_list",
+   "note": "Read instead of the Google mirror, which answered 30 rows and all 30 were news.google.com/rss/articles, so the desk kept none. The sitemap is not the page a reader reads and answers a Cloudflare challenge (403, \"Just a moment...\") to a plain GET; the lane's own probe answered 200 for this section page at 06:16:25Z, and a plain GET from a second network answered 200 the same hour. Measured 2026-12-10 06:19Z: 12 rows, newest 07:51 Cairo = 05:51Z."
   },
   "alarabiya_sport": {
    "url": "https://www.alarabiya.net/ar-news-sitemap.xml",

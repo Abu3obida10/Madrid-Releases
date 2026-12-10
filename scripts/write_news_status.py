@@ -61,6 +61,15 @@ def main(argv):
         'feeds_read': report.get('feeds_read'),
         'feeds_failed': report.get('feeds_failed'),
         'items': report.get('items'),
+        # the freshness tier the build served and the widest age it declared. The ladder widens the window on a thin
+        # night, and a status file that cannot say which tier ran leaves the morning read guessing whether the strip
+        # was thin or the window was wide. A build that reports neither keeps the last pair it had.
+        'window_used_minutes': (report.get('window_used_minutes')
+                                if report.get('window_used_minutes') is not None
+                                else previous.get('window_used_minutes')),
+        'max_age_minutes': (report.get('max_age_minutes')
+                            if report.get('max_age_minutes') is not None
+                            else previous.get('max_age_minutes')),
         # the picture pass travels with the status, because a per-build counter nobody writes down is a number
         # that cannot be added up: attempted pictures, lineups produced, Latin names mapped, Arabic reads the map
         # recognised.

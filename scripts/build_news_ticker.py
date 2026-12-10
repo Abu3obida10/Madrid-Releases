@@ -4858,6 +4858,11 @@ def main(argv):
               'channels_read': log['counts']['channels_read'], 'channels_failed': log['counts']['channels_failed'],
               'feeds_read': log['counts']['feeds_read'], 'feeds_failed': log['counts']['feeds_failed'],
               'throttled': throttled_feeds, 'blocked': blocked_feeds, 'items': len(items),
+              # which freshness tier this build served, and the widest age it declared: the status file is what the
+              # diagnostics screen and the morning read see, and a number that lives only in news.json is a number
+              # nobody can check at 06:00 without opening the strip itself
+              'window_used_minutes': doc.get('window_used_minutes'),
+              'max_age_minutes': doc.get('max_age_minutes'),
               'clips_dropped': sum(clips.values()),
               # the picture pass, one number per question the owner asked: how many pictures were opened, how
               # many produced a lineup, how many names the Latin reader mapped, and how many of the Arabic reads

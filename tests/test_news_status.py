@@ -38,6 +38,19 @@ def run(report_doc, existing=None):
 
 
 class NewsStatus(unittest.TestCase):
+    def test_the_window_the_build_used_travels_with_the_status(self):
+        # 2026-12-10 (parent): the morning read needs the tier, not an impression. The build reports which rung of
+        # the freshness ladder it served and the widest age it declared, and both land here.
+        r, doc = run({'attempt_utc': '2026-12-10T03:00:00Z', 'ok': True, 'items': 12,
+                      'window_used_minutes': 360, 'max_age_minutes': 360})
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertEqual(doc['window_used_minutes'], 360)
+        self.assertEqual(doc['max_age_minutes'], 360)
+        # a build that dies before reporting keeps the last pair instead of blanking it
+        r2, doc2 = run(None, existing=doc)
+        self.assertEqual(doc2['window_used_minutes'], 360)
+        self.assertEqual(doc2['max_age_minutes'], 360)
+
     def test_a_good_run_moves_last_success(self):
         r, doc = run({"attempt_utc": "2026-12-07T09:15:00Z", "ok": True, "channels_read": 26,
                       "channels_failed": 0, "items": 40, "reason": ""})

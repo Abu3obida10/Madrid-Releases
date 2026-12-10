@@ -134,7 +134,7 @@ jobs:
             if git diff --cached --quiet; then echo "no change"; exit "${LANE_RC:-0}"; fi
             cp match_live.json live_ticks.json "$KEEP"/
             git commit -qm "live-lane: match_live status/score and live_ticks from the worker lane"
-            if PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD='python3 scripts/run_tests.py tests.test_live_from_lane' bash scripts/push.sh; then
               cat /tmp/push.out
               python3 scripts/push_verify.py --files match_live.json live_ticks.json state.json
               exit "${LANE_RC:-0}"

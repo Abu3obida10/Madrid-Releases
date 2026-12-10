@@ -173,7 +173,7 @@ _REGISTRY_DISPLAY = None
 def registry_display_names():
     """normalised registry name -> the registry's own channel_ar, built once from the registry and nothing else.
 
-    Owner 2026-12-07 (parent): where channel_ar is written for a resolved channel, write the registry's name, not
+    2026-12-07: where channel_ar is written for a resolved channel, write the registry's name, not
     the listing's string. One id was published three ways (BEIN SPORTS XTRA 1 / beIN SPORTS XTRA 1 / beIN Xtra 1)
     and 23 of the 70 registry names were Latin, so a display string was doing an identity's work.
     """
@@ -225,7 +225,7 @@ DESCRIPTOR_RE = re.compile(r'^(?P<brand>.*?)\s*[\(（](?P<desc>[^\)）]*)[\)）]
 def channel_brand(name):
     """The name a channel prints under, and the descriptor the feed hung on it.
 
-    Owner 2026-12-07: some feed names arrive as "TIME Sport (free terrestrial, Egypt)". The parenthetical
+    2026-12-07: some feed names arrive as "TIME Sport (free terrestrial, Egypt)". The parenthetical
     describes the platform - terrestrial, a country - and is not part of the name, so the published channel
     field carries the brand only and the descriptor keeps its own field beside it. Nothing is dropped and no
     brand is translated. A name with no trailing parenthetical is returned unchanged.
@@ -245,7 +245,7 @@ def channel_brand(name):
 def strip_channel_descriptors(rec):
     """A published channel field carries the brand; the descriptor the feed hung on it sits beside it.
 
-    Owner 2026-12-07: apply_channels only fills empty fields, so a name that reached the published file once
+    2026-12-07: apply_channels only fills empty fields, so a name that reached the published file once
     stays there however the source is corrected. This runs last, over every row, so both a name carried forward
     from the published file and one read from match_channels end up as the brand, and the descriptor is kept in
     channel_descriptors keyed by the brand instead of being dropped. A row with no descriptor loses the field.
@@ -286,7 +286,7 @@ def strip_channel_descriptors(rec):
 def channel_ranks(ch, fallback=None):
     """The first two channels in the source's own order, and the rest kept aside.
 
-    Owner 2026-12-07: the order is the ysscores match page order, which is the order the pairs carry and the
+    2026-12-07: the order is the ysscores match page order, which is the order the pairs carry and the
     order the merged broadcasts keep. First channel is channel_primary, second is channel_alt, and anything
     from the third on is stored in channel_others and never printed on the card. A row with one channel gets
     an explicit null alt; a row with no channel at all gets a null primary.
@@ -329,7 +329,7 @@ def channel_is_disputed(ch):
 def channel_dispute(ch):
     """The channel dispute as the sources stand in THIS build: a lineage, or None when they agree.
 
-    Owner 2026-12-07 (parent): the flag was written only when empty, so a dispute raised once never
+    2026-12-07: the flag was written only when empty, so a dispute raised once never
     cleared - four rows still carried it after every source had agreed, one of them a bare `true`
     with no lineage at all, which nobody could trace back to a source. A dispute is now recomputed
     on every build: it names the entries that disagree while they disagree, and it goes away the
@@ -427,7 +427,7 @@ def drop_inherited_bad_ids(rec):
 def team_id_refusal(rec):
     """Where the row's key and its canon name different clubs, and no id may be written.
 
-    Owner 2026-12-07: a CAF fixture carried home_team_id 2529, the Saudi Al Hilal, because its canon said 2529 while
+    2026-12-07: a CAF fixture carried home_team_id 2529, the Saudi Al Hilal, because its canon said 2529 while
     its own key said ys:102769 (الهلال السوداني, Omdurman). The key had been corrected and the canon never was, and
     the id was filled from the stale side, so the card drew a Saudi badge on an African fixture. When the two
     disagree the id is left empty with the reason on the row: nothing drawn beats the wrong badge, and the
@@ -523,10 +523,21 @@ def apply_channels(rec, ch):
     # the card said «لم يعلن المعلق بعد» on every fixture while the pair record and
     # broadcasts[] carried the name. A blank that means "we have it and do not serve it" is the same defect as a
     # wrong value, so the row takes the commentator from the broadcast the card prints, then from the pair.
-    ch_comm = (
-        ch.get('commentator_ar')
-        or next((b.get('commentator_ar') for b in ch.get('broadcasts') or [] if b.get('commentator_ar')), None)
-        or next((p.get('commentator') for p in ch.get('pairs') or [] if p.get('commentator')), None))
+    # the object the name came from travels with it, because that object is where the page and the read time
+    # live - and until 2026-12-10 the name was taken out of it and the page left behind.
+    ch_comm, ch_comm_from = None, None
+    if ch.get('commentator_ar'):
+        ch_comm, ch_comm_from = ch['commentator_ar'], ch
+    else:
+        for b in ch.get('broadcasts') or []:
+            if b.get('commentator_ar'):
+                ch_comm, ch_comm_from = b['commentator_ar'], b
+                break
+        if ch_comm is None:
+            for p in ch.get('pairs') or []:
+                if p.get('commentator'):
+                    ch_comm, ch_comm_from = p['commentator'], p
+                    break
     # commentator_ar carried the channel on one row - the card read «StarzPlay» as the
     # commentator beside the channel «ستارزبلاي» - and the value survived every rebuild because a row only ever took
     # a commentator into an empty field, so a wrong one was never looked at again. A channel name, a platform or a
@@ -543,7 +554,8 @@ def apply_channels(rec, ch):
         ch_comm = None
     # the channel lane is asked again on every build. Its commentator reaches a row that
     # already carries one, and the name it replaces stays visible as commentator_ar_previous.
-    set_commentator(rec, ch_comm, 'match_channels', 'match_channels.json')
+    set_commentator(rec, ch_comm, 'match_channels', 'match_channels.json',
+                    witness=channel_commentator_witness(ch_comm_from))
     # 2026-12-10 (parent): «غير مدرج» is a sentence about absence, and it was served inside `commentators` as if
     # it were a name - 12 of 699 rows on the centre. The entry keeps the channel it belongs to, because "this
     # channel listed nobody" is the finding, and its name becomes None. The word never leaves this function.
@@ -569,6 +581,14 @@ def apply_channels(rec, ch):
     # row: a state that is only written where there is none is a state nobody re-reads. `announced` is not
     # inheritable - a row without a name takes the state its read supports, and `not_listed` when a list was read
     # and named nobody.
+    # 2026-12-10: a name read from goal.com is a real name off a real site, so it stays on the
+    # card - and it says on the row that the site it came from is not one this repo reads any more, so nobody
+    # counts it as confirmed by a source we can re-check. Dropping the name would be a lie the other way.
+    if rec.get('commentator_ar') and goal_com_sourced(ch, rec['commentator_ar'],
+                                                      rec.get('commentator_provenance')):
+        rec['commentator_source_state'] = 'source_not_currently_readable'
+    elif rec.get('commentator_source_state') == 'source_not_currently_readable':
+        rec.pop('commentator_source_state', None)
     named_commentator = not_a_placeholder(rec.get('commentator_ar'))
     if named_commentator:
         rec['commentator_state'] = 'announced'
@@ -660,7 +680,7 @@ _FOTMOB_MAP_PATH = None
 def fotmob_team_map():
     """ys team id -> FotMob team id, from the club map the resolver writes.
 
-    Owner 2026-12-09 (parent 01:47): the centre copied `fotmob_home_id` off the channel row and read nothing else, so
+    2026-12-09: the centre copied `fotmob_home_id` off the channel row and read nothing else, so
     503 of the 740 followed fixtures carried no FotMob team id on one side or both and form and h2h could not be
     read for them - the channel file has that field on 37 of 1,065 rows. The map binds a club's ys id to its FotMob
     id from a match page the repo has already proved is the fixture. A map that is not there is not a failed build:
@@ -709,7 +729,7 @@ def fill_fotmob_team_id(rec, side, mapping):
 def no_negative(v):
     """A goal count, or None. A source prints -1 for 'no score', and a served card must never show minus one.
 
-    Owner 2026-12-07 (gate): a postponed fixture reached the centre with -1 folded into its score. Refused here
+    2026-12-07 (gate): a postponed fixture reached the centre with -1 folded into its score. Refused here
     as well as at the mirror writer, because this file is also built from a published copy.
     """
     if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
@@ -734,7 +754,7 @@ def _whole(v):
 def tick_void_state(tick):
     """postponed / cancelled when the tick's own status text says so, else None.
 
-    Owner 2026-12-07 (gate): the lane's `status` read FT while its status text read Postponed, so the card said
+    2026-12-07 (gate): the lane's `status` read FT while its status text read Postponed, so the card said
     finished for a match that never kicked off. The text is the source's own word and it wins over the folded
     status, because a folded status has no value for 'did not happen'.
     """
@@ -778,7 +798,7 @@ def merge_score(rec, lv):
 def carry_fixture_source(rec, src):
     """Move the record of the read behind this kickoff from the lane's row onto the centre row.
 
-    Owner 2026-12-08 (parent 12:10): the record travels with the row. When a lane publishes the read behind the
+    2026-12-08: the record travels with the row. When a lane publishes the read behind the
     time - `fixture_layer_source` for the one listing it came from, or a `kickoff_sources` list when more than one
     source spoke - the centre carries it unchanged and `kickoff_policy.record_source` names the kind from it. When
     the lane publishes nothing, nothing is invented here and the row stays `unrecorded` exactly as published.
@@ -821,7 +841,7 @@ REPAIRS_PATH = os.path.join(ROOT, 'data', 'kickoff_record_repairs.json')
 def load_kickoff_record_repairs(path=None):
     """The transcribed records, by match_key, from data/kickoff_record_repairs.json.
 
-    Owner 2026-12-09 (parent 13:08): a lane wrote the page and the read time into the channels row's
+    2026-12-09: a lane wrote the page and the read time into the channels row's
     `kickoff_source` prose ("ysscores match page 6050107 JSON-LD startDate ... (read 2026-12-07 06:31Z)"), and
     `record_source` moves that sentence to `kickoff_source_note` because the field may not carry prose - so a row
     with a real read behind it published `unrecorded`. The sentence is a record; this file is that record
@@ -999,6 +1019,12 @@ def apply_live(rec, lv, tick):
     if not rec.get('channel_ar') and lv.get('channel_ar'):
         rec['channel_ar'] = lv['channel_ar']
         rec['channel_provenance'] = {'source': 'live_lane', 'source_label': 'match_live.json'}
+    # 2026-12-10 04:03: NO witness here. The live
+    # lane never parses a commentator off the page - `live_job.row_from_feed` copies it from
+    # `match_channels.pairs[0].commentator`, and the `source_url`/`read_at_utc` on the live row are the page it
+    # fetched for the score and the status. Passing those as the name's page would put 146 pages on the card that
+    # never printed the name, which is the same lie this whole night has been about, only newer. The witness for a
+    # name belongs to the pair that carried it, and that is the channels call site below.
     set_commentator(rec, lv.get('commentator_ar'), 'live_lane_commentator', 'match_live.json')
     # the minute belongs on a match that is being played: a finished row keeps its own display text
     playing = (not void) and isinstance(tick, dict) and tick.get('status') in ('LIVE', 'HT')
@@ -1034,7 +1060,7 @@ def apply_live(rec, lv, tick):
 def tick_scorers(tick):
     """Every goal the tick reports, named where the tick knows the name.
 
-    Owner 2026-12-07: a partially named tick is better than nothing on the card. This used to return nothing unless
+    2026-12-07: a partially named tick is better than nothing on the card. This used to return nothing unless
     every event carried a player name AND the event count matched the score, so one unnamed goal threw away the
     named ones beside it. A goal the tick cannot name keeps player None - never a placeholder - and the row still
     shows its minute.
@@ -1090,12 +1116,12 @@ def finalise_scorers(sc, label=''):
     """What the card is allowed to print: no goal row without a name, no goal listed twice, and never more rows
     for a side than its goals.
 
-    Owner 2026-12-07 (audit): Juventus 2-1 with three home goal rows, El Dakhlia 2-2 with four, and goal rows whose
+    2026-12-07 (audit): Juventus 2-1 with three home goal rows, El Dakhlia 2-2 with four, and goal rows whose
     player is null printing a minute with nothing after it. A row no source could name is dropped rather than shown
     blank, and when a side still carries more rows than its score the extras are dropped, earliest goals surviving.
     A side with fewer rows than goals is left alone: that is a missing goal, not a contradiction.
 
-    Owner 2026-12-07 (parent): the same goal twice is one goal. A 6-2 fixture arrived with eight rows and six names
+    2026-12-07: the same goal twice is one goal. A 6-2 fixture arrived with eight rows and six names
     because the source printed two goals twice, copies identical down to the player, the minute and the photo. The
     real fix is at the source, where an event with no event_id needs a stand-in key; this is the last line of
     defence, because the builder that writes that file is not this one and can regress. A brace is two different
@@ -1123,7 +1149,7 @@ def finalise_scorers(sc, label=''):
 def cap_scorers_to_score(sc, score, label=''):
     """Never more goal rows for a side than that side's goals - measured on the final score.
 
-    Owner 2026-12-08 (parent): this cap used to run inside finalise_scorers(), which runs before
+    2026-12-08: this cap used to run inside finalise_scorers(), which runs before
     apply_score_corrections() - about a hundred lines earlier - so it cut real goals down to a live read taken at
     minute 84 and the corrected score arrived afterwards. Two finished matches lost five goals that way: 3-2 printed
     1-1 and 2-1 printed 0-1, both rows carrying a superseded live read in data/score_corrections.json. The cap
@@ -1166,7 +1192,7 @@ def scorer_row_names(sc_row):
     """How many goals a match_scorers row can name.
 
     One fixture can appear twice in match_scorers.json - the tick lane's row and the merged ysscores/FilGoal
-    row both claim it - and the two do not carry the same list. Owner 2026-12-08: the builder used to keep
+    row both claim it - and the two do not carry the same list. 2026-12-08: the builder used to keep
     whichever row came first in the file, which published 4 named goals on Shrewsbury 3-2 Burton while the
     other row for the same fixture named 5. Counting the names is how the two rows are told apart.
     """
@@ -1200,7 +1226,7 @@ def row_score(rec, side):
 def mark_absent_goals(rec, sc_row):
     """A side the score says scored, with no name under it, must not read as 'there were none'.
 
-    Owner 2026-12-08 (parent): docs/publishing-rules.md:257 already says an empty scorers object is not a claim
+    2026-12-08: docs/publishing-rules.md:257 already says an empty scorers object is not a claim
     of no goals, but the rule only ran where a score was backfilled, so a row the scorer lane held published
     {home: [], away: []} and the card showed a 2-2 with nobody under it. The shape is the details lane's own:
     the lane's state word, then its reason, in an absent map keyed by the field. Names that exist are never
@@ -1266,7 +1292,7 @@ def apply_scorers(rec, sc_row, tick):
     """The named goals never go backwards.
 
     Whichever source names more goals wins; on a tie the file wins, because it keeps own goals and penalties apart
-    and a tick goal event does not. Owner 2026-12-07: a tick may now be partial, so counting its entries instead of
+    and a tick goal event does not. 2026-12-07: a tick may now be partial, so counting its entries instead of
     its names would let a longer but nameless tick replace named scorers.
     """
     from_file = scorer_file_scorers(sc_row)
@@ -1304,7 +1330,7 @@ def apply_scorers(rec, sc_row, tick):
 def key_has_time(match_key):
     """True when the key's second field is a real HH:MM.
 
-    Owner 2026-12-07 (gate): one fixture was keyed `2026-12-05|NA|...` in the centre and `2026-12-08|NA|...` in
+    2026-12-07 (gate): one fixture was keyed `2026-12-05|NA|...` in the centre and `2026-12-08|NA|...` in
     match_stats, and the app splits match_key on the pipe, so the row was unusable in both files.
     """
     parts = str(match_key or '').split('|')
@@ -1332,7 +1358,7 @@ KICKOFF_LABELS = {'single-source': 'single_source', 'two-source': 'corroborated'
 def agreement_from_label(label, rec):
     """`corroborated` has to be earned by two named sources that agree; a label alone is a claim with no witness.
 
-    Owner 2026-12-08 (parent 12:09): "any row marked `corroborated` has to name its two sources and the read time of
+    2026-12-08: "any row marked `corroborated` has to name its two sources and the read time of
     each; a row that cannot name them falls to `single_source`". 22 rows published `corroborated` while naming no
     source at all - all of them also `unrecorded`, with no kickoff_source and no read_at - so the word was describing
     a label upstream handed down, not a reading anyone could check. A row that names two sources with one value keeps
@@ -1372,7 +1398,7 @@ def score_pair(rec):
 def resolve_status(rec, now):
     """Return (status, kickoff_state, unresolved_reason) for one row, in the app's vocabulary.
 
-    Owner 2026-12-07 (parent): the app knows exactly live, finished, not_started and postponed. The channels layer
+    2026-12-07: the app knows exactly live, finished, not_started and postponed. The channels layer
     had been writing its kickoff-corroboration label into status ('single-source', 'two-source'), and a consumer that
     switches on status then sees a value it was never taught - which is how today's fixtures dropped out of an
     upcoming list. status is the match's state. The label moves to kickoff_state.
@@ -1420,7 +1446,7 @@ def refuse_team_ids(rows):
       * the key and the canon name different clubs - the id is cleared and the disagreement is the reason;
       * neither names the side - the id stays empty and the row says the club is unidentified, instead of drawing
         nothing and leaving the reader to guess whether the badge failed or the club is unknown.
-    Owner 2026-12-07 (parent): two finished rows (تشيلي v المغرب, عجمان v يونايتد إف سي) carried a blank side and
+    2026-12-07: two finished rows (تشيلي v المغرب, عجمان v يونايتد إف سي) carried a blank side and
     nothing marked it.
     """
     n = 0
@@ -1444,7 +1470,7 @@ def refuse_team_ids(rows):
 def relabel_seeded_states(rows):
     """A row that began as a channel row stops calling itself a stub once it carries a real score.
 
-    Owner 2026-12-07 (parent): 25 served rows still said stub_channel_only (21) or stub_saudi_fd (4) while 23 of
+    2026-12-07: 25 served rows still said stub_channel_only (21) or stub_saudi_fd (4) while 23 of
     them were finished with a score object, both team ids and, on 14, a channel. The label was describing how the
     row was created yesterday and a reader had no way to tell a finished 2-2 from a placeholder. So the state says
     what the row is now: `seeded_from_channel_scored` when it carries a score with a source, `seeded_from_channel`
@@ -1545,7 +1571,7 @@ def key_kickoff(key):
 def rekey_to_id_pair(rows):
     """A row that carries both team ids is keyed by them. Returns the number of keys that moved.
 
-    Owner 2026-12-07 (parent): the app builds its stats key from the kickoff and the two ys ids and compares it to
+    2026-12-07: the app builds its stats key from the kickoff and the two ys ids and compares it to
     matches[].match_key as a plain string. A fixture the centre keys by slug therefore opens a detail screen with
     no numbers - nine of them did. The slug key moves to legacy_keys, so a reader still holding it finds the row,
     and the row now carries the key the app computes.
@@ -1575,7 +1601,7 @@ def rekey_to_id_pair(rows):
 def split_legacy_keys(rows):
     """A legacy key must name the same kickoff as the row that carries it. Returns (kept, rejected).
 
-    Owner 2026-12-07: dedupe_matches unions the loser's keys onto the survivor, and the loser can be another
+    2026-12-07: dedupe_matches unions the loser's keys onto the survivor, and the loser can be another
     fixture - a merged duplicate whose kickoff moved. A key like 2027-01-08|17:00|raja-club-athletic|al-ahly-egypt
     sitting on a 2026-12-20 row passes every shape check and silently joins a reader to a different match; that is
     how a referee disappeared from the 12-20 row. So a key that disagrees on date or time leaves legacy_keys and is
@@ -1642,7 +1668,7 @@ def split_legacy_keys(rows):
 def no_team_id_rows(rows):
     """The rows that cannot carry a ys key, each with the side that has no id.
 
-    Owner 2026-12-07 (parent): the app's stats key is date|HH:MM|ys:HOME|ys:AWAY, so a row missing a team id has
+    2026-12-07: the app's stats key is date|HH:MM|ys:HOME|ys:AWAY, so a row missing a team id has
     no key at all - and it was serving the hash fallback while saying nothing about why. A match that quietly has
     no key is the silent empty row; one that says which side has no id is a gap somebody can close. So the row
     stays in matches[] so the card can show it by name, it carries key_state 'no_team_id', and it is listed here.
@@ -1779,11 +1805,11 @@ def drop_out_of_scope(rows, in_scope, fav_ids, hidden=()):
 def guard_rows(out, prev_rows, merged=(), held=(), out_of_scope=()):
     """The file never publishes fewer rows than the one already published - two exceptions, proved row by row.
 
-    Owner 2026-12-07: the canon layer registers one team under both the ys: and the fm: id, so the same match was
+    2026-12-07: the canon layer registers one team under both the ys: and the fm: id, so the same match was
     published twice. Merging those is not a shrink, and it is allowed only when every dropped key is now on the
     surviving row's legacy_keys, so nothing disappears without a key that still finds it.
 
-    Owner 2026-12-07 (gate): a row whose match_key carries no kickoff time is unusable - the app splits the key on
+    2026-12-07 (gate): a row whose match_key carries no kickoff time is unusable - the app splits the key on
     the pipe and reads the second field as a time. Such a row is held out of matches[] and kept whole in held[],
     and that is allowed only for keys that still carry no time at all, never as a way to drop a real row.
     """
@@ -1809,12 +1835,12 @@ def guard_rows(out, prev_rows, merged=(), held=(), out_of_scope=()):
 def guard_fields(out, prev_rows, merged_rows=(), family_keys=(), held_rows=()):
     """A field never goes backwards: if the published file carried a stadium on 171 rows, the new one must too.
 
-    A row merged into another takes its values with it, so that much is allowed and nothing more. Owner 2026-12-07
+    A row merged into another takes its values with it, so that much is allowed and nothing more. 2026-12-07
     (parent): a channel also goes backwards on purpose when the source named a broadcaster family and no channel -
     that row is on the matcher's own decision list and carries the family as a lead - so exactly those rows may
     lose it, proved row by row, and nothing else may.
 
-    Owner 2026-12-08 (parent, after the centre stopped publishing at 05:09:20Z on this guard): a justified drop
+    2026-12-08: a justified drop
     passes and a silent one stops. Two shapes are justified, and both are named rather than assumed. A row held out
     of matches[] is still published whole in held[] with its reason written on it, so its field has not
     disappeared from the file - the guard read only matches[] and called that a shrink. And a row that stays in
@@ -1848,7 +1874,7 @@ def guard_fields(out, prev_rows, merged_rows=(), family_keys=(), held_rows=()):
 def canon_key(rec):
     """The canon with the source prefix taken off each id, so ys:1799393 and fm:1799393 are one team.
 
-    Owner 2026-12-07: the canon layer registers one team under both prefixes; the prefix says where the id was
+    2026-12-07: the canon layer registers one team under both prefixes; the prefix says where the id was
     read, it is not part of the identity.
     """
     c = rec.get('canon') or ''
@@ -1929,7 +1955,7 @@ def apply_corrections(rec, corr_by_key):
 def load_sat_layer():
     """The verified satellite layer, keyed by the canon identity - never by match_key.
 
-    Owner 2026-12-07: match_center and match_channels share 77 match_keys out of 405 rows, so the identity that
+    2026-12-07: match_center and match_channels share 77 match_keys out of 405 rows, so the identity that
     joins them is (date, normalised home, normalised away), which is what the centre already uses everywhere.
     """
     try:
@@ -1974,7 +2000,7 @@ def load_freq_index():
 def channels_for(rec, sat_by_ident, freq_idx):
     """The broadcasters this match carries, each with the transponders of its channel.
 
-    Owner 2026-12-07, reading B: the tab asks which channel carries the match, then the others on other
+    2026-12-07, reading B: the tab asks which channel carries the match, then the others on other
     satellites. A row whose own channel fields name a broadcaster keeps that broadcaster as an entry even when no
     source proves which transponder it sits on - the card shows the channel and no satellite line, which is what
     the row already says. Nothing is invented either way: a satellite enters satellites[] only when a source gave
@@ -2104,7 +2130,7 @@ def load_venue_ref():
 def load_ys_ref():
     """The referee the ysscores match page carries, from the channel lane's own layer.
 
-    Owner 2026-12-07: the referee comes from the page we already read for the channels, and it fills a row only
+    2026-12-07: the referee comes from the page we already read for the channels, and it fills a row only
     where nothing else gave one. Keyed by the current match_key and every older key the layer keeps for it.
 
     the whole row, not just the name. The row carries the page (`url`) and the moment it
@@ -2249,7 +2275,7 @@ def annotate_score_read(rows):
 def annotate_score_verification(rows):
     """score_verification on the rows a later read proved: the page, when it was read, and whether it agreed.
 
-    Owner 2026-12-08 (parent 08:51): 22 finished rows carried a score whose source was 'none' or 'unstated'. Sixteen had
+    2026-12-08: 22 finished rows carried a score whose source was 'none' or 'unstated'. Sixteen had
     a match page in the details file and were checked against it; the other six had none and were checked against
     365scores. All 22 agreed. The record is not a correction - no value moved - it is the page that lets the row say
     where the value can be checked, and a record that disagrees is written with agrees false and printed, never dropped.
@@ -2461,7 +2487,85 @@ TEXT_FIELDS = ('commentator_ar', 'channel_ar', 'referee_ar', 'stadium_ar', 'comp
                'round_ar', 'status_note')
 
 
-def set_commentator(rec, value, source, source_label):
+def _commentator_prov(source, source_label, witness):
+    """The provenance a name goes out with: the lane, and the page it was read from when the lane holds one.
+
+    2026-12-10: 225 of 270 names on the card named a file and no page, and the page was in the
+    caller's hand at both call sites - `match_channels.pairs[]` and `match_live.rows[]` both carry `source_url` and
+    a read time. The function had no parameter for it, so every name was written with the page thrown away. A
+    witness is only recorded when the caller has one: an invented page is worse than a named gap.
+    """
+    prov = {'source': source, 'source_label': source_label}
+    if isinstance(witness, dict):
+        for k in ('source_url', 'read_at_utc'):
+            if witness.get(k):
+                prov[k] = witness[k]
+        for k in ('source_host', 'read_at_label', 'why'):
+            if witness.get(k):
+                prov[k] = witness[k]
+    return prov
+
+
+_HOST_RE = re.compile(r'\b((?:[a-z0-9][a-z0-9-]*\.)+(?:com|net|org|app|info|ssouq|co))\b', re.I)
+_READ_LABEL_RE = re.compile(r'\bread\s+(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2})')
+
+
+def goal_com_sourced(ch, name, prov=None):
+    """True when the row's own name came from a goal.com label and no page was recorded for it.
+
+    goal.com is closed for new reads (2026-12-10), so a name from it can be kept and cannot be re-checked
+    there. The label is the only place that says so: `sources` on the pair, prose and all. The provenance has to
+    name the channel lane: a row whose name the live lane read off a ysscores page is not a goal.com name just
+    because a pair on the same row names the same man from there.
+    """
+    want = norm_channel(name or '')
+    if not want:
+        return False
+    if isinstance(prov, dict) and prov.get('source') and prov.get('source') != 'match_channels':
+        return False
+    for p in (ch.get('pairs') or []):
+        if norm_channel(p.get('commentator') or '') != want:
+            continue
+        if p.get('source_url') or p.get('checked_at') or p.get('read_time'):
+            return False
+        if any(re.search(r'goal\.com', str(x), re.I) for x in (p.get('sources') or [])):
+            return True
+    return False
+
+
+def channel_commentator_witness(src):
+    """The page a channel-lane commentator came from, as fields where the writer kept them as fields.
+
+    2026-12-10: 15 of the names that had no page carried the site and even the moment inside the
+    label's own words - «elgoal.net — جدول معلقي مباريات الأسبوع…», «goal.com/ar Dec 5 daily table (read
+    2026-12-04 23:…)". Reading them out is not a guess: the writer stated them, only in prose. What is read out
+    stays labelled as prose - a host is not a page URL, and a label's clock is not a `read_at_utc` until the
+    writer records one - so nothing here invents a page that was never read.
+    """
+    if not isinstance(src, dict):
+        return None
+    out = {}
+    if src.get('source_url'):
+        out['source_url'] = src['source_url']
+    read_at = src.get('checked_at') or src.get('read_time') or src.get('read_at_utc')
+    if read_at:
+        out['read_at_utc'] = read_at
+    if not out:
+        label = ' '.join(str(x) for x in (src.get('sources') or []) if x)
+        m = _HOST_RE.search(label)
+        if m:
+            out['source_host'] = m.group(1).lower()
+        t = _READ_LABEL_RE.search(label)
+        if t:
+            out['read_at_label'] = t.group(1)
+        if out:
+            out['why'] = 'label_names_a_host'
+            if re.search(r'goal\.com', label, re.I):
+                out['why'] = 'label_names_goal_com'
+    return out or None
+
+
+def set_commentator(rec, value, source, source_label, witness=None):
     """Write a commentator from the lane that read it, and keep the name it replaced.
 
     Returns 1 when the value moved, 0 when it did not.
@@ -2473,7 +2577,7 @@ def set_commentator(rec, value, source, source_label):
     cur = (rec.get('commentator_ar') or '').strip()
     if cur == value:
         if not rec.get('commentator_provenance'):
-            rec['commentator_provenance'] = {'source': source, 'source_label': source_label}
+            rec['commentator_provenance'] = _commentator_prov(source, source_label, witness)
         return 0
     prov = rec.get('commentator_provenance') or {}
     same_lane = prov.get('source') == source
@@ -2482,7 +2586,7 @@ def set_commentator(rec, value, source, source_label):
     if cur:
         rec['commentator_ar_previous'] = cur
     rec['commentator_ar'] = value
-    rec['commentator_provenance'] = {'source': source, 'source_label': source_label}
+    rec['commentator_provenance'] = _commentator_prov(source, source_label, witness)
     return 1
 
 
@@ -2549,7 +2653,7 @@ def set_latin_name(rec, field, value, source, source_label, witness=None):
 def set_venue_name(rec, field, value, source, source_label, witness=None):
     """Write a stadium or referee name from the lane that owns it, and keep the value it replaced.
 
-    Owner 2026-12-07 (parent): five referees on the served centre named a man the channel lane's page had already
+    2026-12-07: five referees on the served centre named a man the channel lane's page had already
     replaced, because the field only ever took a value when it was empty. Three rules: a name a page printed
     outranks a transliteration generated by rule; the lane that gave a value may replace its own older value; and
     a Latin string is never written into an Arabic field.
@@ -2593,7 +2697,7 @@ def load_referee_fill():
 def apply_referee_fill(rec, rf):
     """A referee read off the fixture's own page, written with the page it came from and the page's referee id.
 
-    Owner 2026-12-08 (parent): a referee named wrong is worse than a referee absent, because nobody can tell it is
+    2026-12-08: a referee named wrong is worse than a referee absent, because nobody can tell it is
     wrong. So three limits, and no fourth: it fills an empty referee_ar and never replaces a name that is already
     there, it never writes a Latin string into an Arabic field, and it writes the provenance only on a row it
     actually filled, so a row nobody could source keeps a null referee and no provenance claiming one.
@@ -2627,7 +2731,7 @@ def load_commentator_absent():
 def apply_commentator_absent(rec, ca):
     """Why there is no commentator, written on the row as a decision instead of left as a blank.
 
-    Owner 2026-12-08 (parent): an empty commentator is a decision that has to be readable, not a hole. The reason is
+    2026-12-08: an empty commentator is a decision that has to be readable, not a hole. The reason is
     written only where commentator_ar is empty - a reason beside a name is a contradiction, and the contradiction
     would be believed. 'no source read' and 'confirmed there is none' stay different words.
     """
@@ -2831,12 +2935,12 @@ def _fill_provenance(rec, field, vf):
 def apply_venue_fill(rec, vf):
     """Stadium and referee from the lane's page read: fills an empty field and never overwrites one.
 
-    Owner 2026-12-07 (parent): pipeline/venue_fill.json carries the stadium and referee the details lane read off
+    2026-12-07: pipeline/venue_fill.json carries the stadium and referee the details lane read off
     each fixture's own page. The rule is one line - fill what is empty, touch nothing that is already there - so a
     value another lane published wins even where this one disagrees, because a wrong stadium on the card is worse
     than a missing one. A Latin string is never written into an Arabic field.
 
-    Owner 2026-12-08 (parent): the value goes out with its source named - source, source_label, source_url,
+    2026-12-08: the value goes out with its source named - source, source_label, source_url,
     read_at_utc. So a row that already holds this file's own value coming back around has its provenance lifted from
     the file pointer to the page read that produced it; a row holding anybody else's value is left alone entirely.
     """
@@ -3294,11 +3398,11 @@ def drop_generated_referee(rec):
 def apply_name_corrections(rows):
     """Write the Arabic form of a team, competition or stadium name, and say how it was obtained.
 
-    Owner 2026-12-07 (parent): a Latin name on an Arabic card is the same defect as a Latin channel name one field
+    2026-12-07: a Latin name on an Arabic card is the same defect as a Latin channel name one field
     over. data/name_corrections.json holds each replacement with its method - a numeral, an attested Arabic name, or
     a transliteration - so a judgement is written down as a judgement. The value it replaced stays on the row.
 
-    Owner 2026-12-08 (parent): the table is applied by every lane that prints a name, so the rule lives in
+    2026-12-08: the table is applied by every lane that prints a name, so the rule lives in
     scripts/name_corrections.py and this is the centre lane's call into it. It used to be the only caller, which is
     how the same fixture came to print a corrected name here and the old spelling on the channels row.
     """
@@ -3308,7 +3412,7 @@ def apply_name_corrections(rows):
 def apply_team_ids(rows):
     """Write a team id the source's own competitor record established, and keep the evidence on the row.
 
-    Owner 2026-12-07 (parent): a blank side on a past fixture keeps its score and says the team could not be
+    2026-12-07: a blank side on a past fixture keeps its score and says the team could not be
     identified; it is never filled from a name that looks close. Each id here comes from a record read at a stated
     URL, bound by the exact club name and by the club's main competition matching the fixture's competition.
     """
@@ -3368,7 +3472,7 @@ def family_keys():
 def apply_family_only(rows):
     """A row whose source named a broadcaster family and no channel renders no channel.
 
-    Owner 2026-12-07 (parent): data/family_only_rows.json is the matcher's own decision list, regenerated with the
+    2026-12-07: data/family_only_rows.json is the matcher's own decision list, regenerated with the
     table it describes so the two cannot drift. The family stays on the row as a lead with the source that named it,
     so a later source naming a real channel promotes the row without anyone re-reading the fixture. A family name is
     never a channel: «بي إن سبورت» beside «بي إن سبورت 3» is the same family, not a second channel.
@@ -3400,7 +3504,7 @@ def apply_family_only(rows):
 def apply_postponements(rows):
     """A postponed fixture keeps its row, its key, its date and its identity; only the kickoff goes.
 
-    Owner 2026-12-07 (parent): the rule is written down here so no later build re-derives it. A postponed fixture
+    2026-12-07: the rule is written down here so no later build re-derives it. A postponed fixture
     is excluded from day lists by its STATUS, never by losing its date. The date stays the originally scheduled
     day, kickoff_utc becomes null, status is postponed, and the reason and the source that said so stay on the
     row. A null date would have done the same job and is refused: the guard, the gate and the app all expect a
@@ -3442,7 +3546,7 @@ def apply_postponements(rows):
 def enforce_postponed_support(rows):
     """postponed requires a reason from a named source, or the row is not postponed.
 
-    Owner 2026-12-07: the rule is the status's own condition, not a note style. A row can reach this file with
+    2026-12-07: the rule is the status's own condition, not a note style. A row can reach this file with
     status postponed from a tick status word or from a channel row's match_state, with nothing behind it that says
     who postponed the fixture or why - and a card that says مؤجلة about a match tomorrow, on no source at all, is
     the file asserting something nobody published. Those rows keep their key, their identity and their place; only
@@ -3476,7 +3580,7 @@ def enforce_postponed_support(rows):
 def channel_box_competitions():
     """The competitions that publish a broadcaster box, from data/channel_boxes_by_competition.json.
 
-    Owner 2026-12-07 (parent): this list is hand-maintained and is therefore the weakest evidence in the pipeline.
+    2026-12-07: this list is hand-maintained and is therefore the weakest evidence in the pipeline.
     It is read as entries, not bare names, so the file has to say when each entry was added, what it rests on, and
     whether anyone has since checked that competition's own page (page_checked_at null means not yet). It exists
     because the file itself cannot tell: a competition with one fixture today shows no other row carrying a
@@ -3531,7 +3635,7 @@ def _kickoff_passed_s(kickoff_utc, now):
 def label_channel_gaps(rows, lanes_failed, now=None):
     """A row with no channel says which kind of gap it is, and a channel is never invented to fill it.
 
-    Owner 2026-12-07 (parent): 14 fixtures on 7 December carry no channel, and they are not one thing:
+    2026-12-07: 14 fixtures on 7 December carry no channel, and they are not one thing:
       * 7 are postponed. Status already says so and they never render as upcoming, so they need no channel state.
       * 6 play in competitions that do publish a channel box and have not published this fixture's yet. They will
         name one later today, and a dash there reads as a claim we cannot back.
@@ -3608,7 +3712,7 @@ def label_channel_gaps(rows, lanes_failed, now=None):
 def label_provenance(rec, lv, ch):
     """Which lane supplied the channel and the commentator, readable on the row.
 
-    Owner 2026-12-07 (parent): the live lane is a second source for both fields, so a row has to say which lane the
+    2026-12-07: the live lane is a second source for both fields, so a row has to say which lane the
     value came from - a value whose origin is unknown is the defect we keep hitting. The labels are the live lane's
     own (live_lane, live_lane_commentator, source_label match_live.json) so the two lanes read the same. A value
     that neither lane states today came from an earlier build and is labelled carried_forward rather than guessed.
@@ -3645,7 +3749,7 @@ def label_provenance(rec, lv, ch):
 def back_commentator_state(rec, ch):
     """Give a state its provenance back, or take the state away when there is no read behind it.
 
-    Owner 2026-12-09 08:03 (parent): 108 rows carried a `commentator_state` and no `commentator_provenance`. The
+    2026-12-09 08:03: 108 rows carried a `commentator_state` and no `commentator_provenance`. The
     sources a row names are its own evidence: `pairs[].sources` lists the pages and tables the row was reconciled
     from. With sources, the state stands and the provenance is written from them. With none, the state was a
     default, and a default is not something a page said - the field is cleared, so the row reads "no state" rather
@@ -3679,7 +3783,7 @@ def _read_stamp(raw):
 def channel_read_evidence(ch):
     """What a channels row says it read, when it read it, and from which page.
 
-    Owner 2026-12-08 (parent 12:47): four rows read on 8 December were served as carried_forward with no read time,
+    2026-12-08: four rows read on 8 December were served as carried_forward with no read time,
     because a value was only labelled when it matched a lane read inside the same build. The channels row carries
     checked_at and source_url per pair, so the label follows the latest read of the page, not the last successful
     read of one lane. No checked_at anywhere means no read time: the row says match_channels and stays silent about
@@ -3714,7 +3818,7 @@ def channel_read_evidence(ch):
 def apply_channel_read(rec, ch):
     """Label the channel and the commentator with the channels row that states them, and stamp its read time.
 
-    Owner 2026-12-08 (parent 12:47): the served centre called a value carried_forward while the channels file stated
+    2026-12-08: the served centre called a value carried_forward while the channels file stated
     it six minutes earlier, and carried no read time at all. A wrong label is worse than a missing one here: it tells
     the next reader to re-read a page that was already read, and it invites doubt about a value that is right. So a
     value the channels row states is labelled match_channels with that row's page and read time; a value it does not
@@ -3749,7 +3853,7 @@ def apply_channel_read(rec, ch):
 def _take_kickoff_source(rec, ch):
     """Carry a channels row's own kickoff-source record onto the centre row, keeping URLs and prose apart.
 
-    Owner 2026-12-08 (parent 08:13): match_channels records where it got a kickoff on some rows, and 12 of the 148
+    2026-12-08: match_channels records where it got a kickoff on some rows, and 12 of the 148
     rows the centre cannot source carry that text. A field named kickoff_source holds a URL only - prose in it lies to
     whoever reads it - so the prose lands in kickoff_source_note and the two never mix.
     """
@@ -3766,7 +3870,7 @@ def _take_kickoff_source(rec, ch):
 def attach_candidate_urls(rows, path=None):
     """Give a followed row the page prep resolved for it, in a field of its own.
 
-    Owner 2026-12-09 (parent): a fixture whose page nobody resolved and a fixture whose page was read and named
+    2026-12-09: a fixture whose page nobody resolved and a fixture whose page was read and named
     nobody both reached the card as "no commentator", so a coverage figure could not tell "we never read" from
     "there is nothing to read". `source_url` keeps its one meaning - this row was read from that page - and the
     page that is known but unread goes to `candidate_url` with where it came from and when it was resolved.
@@ -4368,7 +4472,7 @@ READ_CARRY_FIELDS = ('score', 'score_home', 'score_away', 'score_as_of_utc', 're
 def carry_published_read(rows, prev_rows):
     """Keep a read the published file already carries when this build has nothing newer for that row.
 
-    Owner 2026-12-09 (parent 05:27): the live lane published a 2026-12-09T02:52:26.271Z read for one row
+    2026-12-09: the live lane published a 2026-12-09T02:52:26.271Z read for one row
     (2026-12-08|20:00|ys:10260|ys:178475) and a later rebuild of match_live.json from a frozen input dropped it, so
     the centre's own input could no longer reach that read. refuses_older_read then compared the whole rebuild
     against that one row and refused 1064 rows for thirty minutes, eleven runs in a row.
@@ -4422,7 +4526,7 @@ def rows_older_than_published(new_rows, published_rows):
 
 
 def refuses_older_read(new_rows, published_rows):
-    """Owner 2026-12-09 (parent): a rebuild may not publish reads older than the file it replaces.
+    """2026-12-09: a rebuild may not publish reads older than the file it replaces.
 
     updated_at moves on every build even when the data went backwards, which is how the centre lost twelve
     finished rows at 22:22Z on 2026-12-08 - a lane rebuilt from a read it had taken minutes earlier and wrote it

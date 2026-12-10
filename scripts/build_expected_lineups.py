@@ -47,18 +47,17 @@ PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
 # of the same competition in THIS file carries an XI. A label may say what was measured and nothing more, so there are
 # two now - what our file holds, and whether the competition was checked at all. A sentence about the source needs a
 # registry row that measured the source (data/lineup_competition_coverage.json), and this writer makes none.
-NO_XI_AR = 'الملف مفيهوش تشكيلة متوقعة للمباراة دي'
-# «البطولة دي مااتفحصتش عند المصدر لسه» is gone with the branch that wrote it.40 (parent):
-# it claimed the source had not been checked, and the row it was written on carried that page's own live read time.
-# A sentence that says nobody looked, on a row that says when we looked, is the defect this file exists to avoid.
+# three sentences, one per state, and each one is a fact about THIS row.
+# «الملف مفيهوش تشكيلة متوقعة للمباراة دي» described our own file on a card a reader opens for a team sheet,
+# «المصدر لسه ما نشرش التشكيلة» described the source, and «البطولة دي مااتفحصتش عند المصدر لسه» described a whole
+# competition on a row that carried its own live read time. None of the three is written any more, and no sentence
+# here names the source or a competition: a match row can evidence its own page and nothing else.
+NO_XI_AR = 'التشكيلة ما اتنشرتش لسه'            # this fixture's page was never read: no time to print
+NO_PAGE_AR = 'مش قادرين نوصل لصفحة الماتش'       # no source page for this fixture at all
 COVERAGE_PATH = os.path.join(ROOT, 'data', 'lineup_competition_coverage.json')
-# `none` was one field for two worlds, "the source has not published yet" and "the
-# source does not carry this competition". The text follows the `waiting` field, never the other way round.
-WAITING_AR = 'المصدر لسه ما نشرش التشكيلة'
-# A row that was checked and carries no XI has to say WHEN it was checked. `checked_at` is a field, and a screen
-# that draws `reason_ar` shows a sentence with no time in it, so a reader cannot tell a read from a memory.
-# «الصف اللي متشيك ومفيش تشكيلة يتكتب إنه اتشيك في كام».
-READ_NO_XI_AR = 'صفحة الماتش اتقرأت %s (القاهرة) ومفيهاش تشكيلة معلنة'
+# A row that was checked and carries no XI has to say WHEN it was checked. `checked_at` is the page's own read time,
+# printed in Cairo so a reader can tell a read from a memory.
+READ_NO_XI_AR = 'التشكيلة ما اتنشرتش · اتشيك %s (القاهرة)'
 CAIRO = dt.timezone(dt.timedelta(hours=2))
 
 # `side()` returned None for two different worlds - a source that has not
@@ -364,29 +363,16 @@ def unmapped_reason(detail, coverage):
 # "no source page has been assigned yet" - a promise that somebody is about to do it. The class was already computed
 # beside the row, in `unmapped[].reason`; the sentence follows it now, and only a class with nothing better to say
 # keeps the old words.
-NOT_MAPPED_REASON_AR = {
-    'source_does_not_cover': 'قائمة المصدر النهاردة مفيهاش البطولة دي',
-    'name_variant_in_listing': 'الماتش موجود في قائمة المصدر باسم مختلف، فمفيش صفحة اتطابقت',
-    'names_disagree_at_kickoff': 'مفيش ماتش في قائمة المصدر بنفس الاسمين والساعة',
-    'kickoff_disagrees_with_listing': 'الماتش موجود في القائمة بس بساعة مختلفة',
-    'no_game_near_kickoff': 'مفيش ماتش قريب من الساعة دي في قائمة المصدر',
-    'two_candidates': 'أكتر من ماتش في القائمة يطابق الاسمين',
-    'competition_differs': 'الماتش في القائمة تحت بطولة تانية',
-}
-# This sentence was «لم تُحدَّد صفحة المصدر لهذه المباراة بعد», and a reader takes «صفحة المصدر» as the source
-# falling short. It is our mapping that is not done, so the sentence says that.
-NOT_MAPPED_REASON_AR_FALLBACK = 'المباراة دي لسه مش متعيّنة على صفحة قراية'
-
-
 def not_mapped_reason_ar(reason):
-    """The sentence the screen draws for a fixture with no source page, chosen by the class the matcher computed.
+    """The sentence the screen draws for a fixture with no source page: one sentence, not seven.
 
-    A class this map does not name keeps the fallback sentence, which is true of a fixture nothing has classified
-    yet: our own mapping is not done. It names our work and never the source, because a reader takes "the source
-    page" as the source falling short. The seven served rows measured 2026-12-09 were five `source_does_not_cover`,
-    one `name_variant_in_listing` and one `names_disagree_at_kickoff`, and all seven drew the fallback.
+    Owner 2026-12-10 02:32 Cairo (parent): the seven class sentences described our own matcher - names that
+    disagree, a kickoff that moved, a competition that differs - and one of them named the competition's absence
+    from the day listing. A match row cannot speak for a competition, and the reader wants one thing from it:
+    whether there is a sheet. The class is still computed and still published in `unmapped[].reason`, for whoever
+    repairs the mapping; the sentence the screen draws no longer changes with it.
     """
-    return NOT_MAPPED_REASON_AR.get(str(reason or ''), NOT_MAPPED_REASON_AR_FALLBACK)
+    return NO_PAGE_AR
 
 
 def _bucket(rows, field='reason'):
@@ -693,8 +679,8 @@ def xi_row_state(h, aw, how_h, how_aw):
         return 'one_side', None
     if XI_READ_ZERO in (how_h, how_aw):
         return XI_READ_ZERO, READ_ZERO_AR
-    # the label is the file's own content: this row carries no XI here. `mark_waiting` narrows it further for a
-    # competition nobody measured, and neither string claims anything about the source.
+    # this row carries no XI here, and nothing more: `mark_waiting` replaces the sentence for a row whose page was
+    # read (with the read time) or that has no page at all. Neither string claims anything about the source.
     return 'none', NO_XI_AR
 
 
@@ -731,8 +717,9 @@ def read_no_xi_ar(stamp):
     """
     t = b365.parse_iso(stamp)
     if not t:
-        return WAITING_AR
-    return READ_NO_XI_AR % t.astimezone(CAIRO).strftime('%d/%m %H:%M')
+        # a read with no readable stamp: the sentence drops the time rather than printing a blank one
+        return NO_XI_AR
+    return READ_NO_XI_AR % t.astimezone(CAIRO).strftime('%d/%m الساعة %H:%M')
 
 
 def mark_waiting(fixtures, now, measured=None):
@@ -748,12 +735,13 @@ def mark_waiting(fixtures, now, measured=None):
     row, `read_mode: live`) and `xi_state: not_published` on both sides. The source was read, once per fixture, and
     the row said nobody had read the competition. The measurement is on the row, so the sentence comes from it.
 
-    Order of the branches, and why: a page this builder read speaks first, because it is evidence about this very
-    fixture. A registry verdict (`measured[...]['verdict']`) speaks only for a row with no page read, and only when
-    the verdict is written explicitly - an entry that merely counts a listing never becomes a claim about coverage.
+    The sentence is one of two, and neither names the source: a row whose page this builder read says when it was
+    read, and a row with no page says we could not reach one. Owner 2026-12-10 02:32 Cairo (parent): the registry
+    verdict used to pick a third sentence about the competition's coverage, which is a claim one match row cannot
+    make and which was measured false on the Iraqi fixtures it was written for.
 
     `waiting_why` keeps its own value per branch so a false is never silent: `kickoff_passed`, `page_not_read`,
-    `kickoff_unreadable`, `competition_unknown`.
+    `competition_not_in_listing`, `kickoff_unreadable`, `competition_unknown`.
     """
     measured = measured or {}
     out = {'waiting': 0, 'not_waiting': 0}
@@ -771,16 +759,18 @@ def mark_waiting(fixtures, now, measured=None):
         elif page_read:
             why = None if t > now else 'kickoff_passed'
         else:
-            why = 'page_not_read'
+            # the registry still separates the two reasons a row has no page, and it never writes a sentence:
+            # a competition the day listing does not carry cannot be reached by any build, and a fixture we simply
+            # did not get to can. The reader is told the same thing either way.
+            why = ('competition_not_in_listing'
+                   if str((measured.get(comp) or {}).get('verdict') or '') == 'listing_does_not_carry_this_competition'
+                   else 'page_not_read')
         f['waiting'] = why is None
         f['waiting_why'] = why
-        verdict = str((measured.get(comp) or {}).get('verdict') or '')
         if page_read:
             f['reason_ar'] = read_no_xi_ar(f.get('checked_at'))
-        elif verdict == 'source_does_not_cover':
-            f['reason_ar'] = NOT_MAPPED_REASON_AR['source_does_not_cover']
         else:
-            f['reason_ar'] = NO_XI_AR
+            f['reason_ar'] = NO_PAGE_AR
         out['waiting' if why is None else 'not_waiting'] += 1
     return out
 

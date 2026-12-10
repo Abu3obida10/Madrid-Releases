@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""A sentence about the source needs a measurement behind it, and the row says which one.
+"""A match row says one of three things, and none of them is a claim about the source or a competition.
 
 Owner 2026-12-09 19:35 (parent): `competition_has_no_xi_in_file` is a fact about OUR file - no other fixture of the
 same competition in this same file carries an XI - and the row published it as a claim about the source. Owner
-2026-12-10 01:40 (parent): the replacement went too far the other way. A `none` row whose own page had been read
-carried «البطولة دي مااتفحصتش عند المصدر لسه», so a fixture that WAS read said nobody had read its competition, and
-the reader was told to wait for somebody who was never coming.
+2026-12-10 01:40 (parent): the replacement went too far the other way; a `none` row whose own page had been read
+carried «البطولة دي مااتفحصتش عند المصدر لسه». Owner 2026-12-10 02:32 (parent), after measuring the 110 fixtures
+inside the window: 67 carry an XI, 6 were read and carried none, 37 were never reached. The row now says which of
+those it is, and only the read one carries a time. A match row cannot speak for a competition, and the registry
+verdict that used to pick a third sentence was measured false on the five Iraqi fixtures it was written for.
 
-The rule now: the row's own page read is the first evidence, and it names its time; a registry verdict speaks only
-for a row with no page read, and only when the verdict is written explicitly. An entry that merely counts a listing
-is a measurement of the listing, never a claim about coverage.
+What stays from the older contract: the registry gate. An entry without a read time or without an integer count is
+not a measurement, and it still separates the two reasons a row has no page.
 """
 import json
 import os
@@ -23,11 +24,13 @@ import build_expected_lineups as b  # noqa: E402
 
 NOW = b.dt.datetime(2026, 12, 9, 12, 0, tzinfo=b.dt.timezone.utc)
 READ_AT = '2026-12-09T09:58:00+00:00'                   # 11:58 Cairo on 2026-12-09
-READ_SENTENCE = b.READ_NO_XI_AR % '09/12 11:58'
+READ_SENTENCE = b.READ_NO_XI_AR % '09/12 الساعة 11:58'
 MEASURED = {'الدوري العراقي': {'competition_ar': 'الدوري العراقي', 'read_at': '2026-12-09T17:34:00Z',
                               'listing_matches': 0, 'matches_with_xi': 0}}
 NOT_COVERED = {'الدوري العراقي': {'competition_ar': 'الدوري العراقي', 'read_at': '2026-12-09T17:34:00Z',
-                                  'listing_matches': 0, 'verdict': 'source_does_not_cover'}}
+                                  'listing_matches': 0, 'verdict': 'listing_does_not_carry_this_competition'}}
+SENTENCES = (b.NO_XI_AR, b.NO_PAGE_AR, READ_SENTENCE)
+TECHNICAL = ('read_mode', 'mapping', '.json', 'xi_state', 'checked_at', 'null', 'None', 'state:')
 
 
 def row(state, comp, ko, reason=None, read=True):
@@ -42,26 +45,23 @@ class Labels(unittest.TestCase):
         b.mark_waiting(rows, NOW, measured)
         return rows
 
-    def test_a_listing_count_never_becomes_a_claim_about_coverage(self):
+    def test_a_row_that_was_never_read_says_we_could_not_reach_a_page(self):
         rows = self.run_rows([row('none', 'الدوري العراقي', '2026-12-10T18:00:00Z', b.NO_XI_AR, read=False)],
                              MEASURED)
-        self.assertEqual(rows[0]['reason_ar'], b.NO_XI_AR)
+        self.assertEqual(rows[0]['reason_ar'], b.NO_PAGE_AR)
+        self.assertEqual(rows[0]['waiting_why'], 'page_not_read')
 
-    def test_an_explicit_verdict_speaks_for_a_row_that_was_never_read(self):
+    def test_a_registry_verdict_never_becomes_the_sentence(self):
+        """The five Iraqi rows were labelled "the competition has not been checked at the source" while carrying
+        their own live read time. A verdict about a competition cannot be drawn on a match row."""
         rows = self.run_rows([row('none', 'الدوري العراقي', '2026-12-10T18:00:00Z', b.NO_XI_AR, read=False)],
                              NOT_COVERED)
-        self.assertEqual(rows[0]['reason_ar'], b.NOT_MAPPED_REASON_AR['source_does_not_cover'])
-        self.assertEqual(rows[0]['waiting_why'], 'page_not_read')
+        self.assertEqual(rows[0]['reason_ar'], b.NO_PAGE_AR)
+        self.assertEqual(rows[0]['waiting_why'], 'competition_not_in_listing')
 
     def test_a_read_row_keeps_its_own_evidence_whatever_the_registry_says(self):
         rows = self.run_rows([row('none', 'الدوري العراقي', '2026-12-10T18:00:00Z', b.NO_XI_AR)], NOT_COVERED)
         self.assertEqual(rows[0]['reason_ar'], READ_SENTENCE)
-
-    def test_an_unread_row_says_what_our_file_holds_and_not_what_the_source_lacks(self):
-        rows = self.run_rows([row('none', 'دوري الدرجة الثانية المصري', '2026-12-10T18:00:00Z', b.NO_XI_AR,
-                                  read=False)], MEASURED)
-        self.assertEqual(rows[0]['reason_ar'], b.NO_XI_AR)
-        self.assertEqual(rows[0]['waiting_why'], 'page_not_read')
 
     def test_a_wait_keeps_the_sentence_its_own_read_produced(self):
         rows = self.run_rows([row('both', 'ليغا', '2026-12-09T10:00:00Z'),
@@ -69,8 +69,7 @@ class Labels(unittest.TestCase):
         self.assertIs(rows[1]['waiting'], True)
         self.assertEqual(rows[1]['reason_ar'], READ_SENTENCE)
 
-    def test_no_label_on_a_none_row_names_the_source_as_the_reason(self):
-        """Every branch, both registries: the sentence describes our own check, and nothing else."""
+    def test_every_branch_draws_one_of_three_sentences(self):
         branches = [row('none', 'الدوري العراقي', '2026-12-10T18:00:00Z', b.NO_XI_AR),
                     row('none', 'بطولة متقاسة' + 'ش', '2026-12-10T18:00:00Z', b.NO_XI_AR, read=False),
                     row('none', 'ليغا', '2026-12-09T09:00:00Z', b.NO_XI_AR),
@@ -78,15 +77,39 @@ class Labels(unittest.TestCase):
                     row('none', None, '2026-12-10T18:00:00Z', b.NO_XI_AR),
                     row('both', 'ليغا', '2026-12-09T10:00:00Z'),
                     row('none', 'ليغا', '2026-12-10T21:00:00Z', b.NO_XI_AR)]
-        allowed = (b.NO_XI_AR, b.WAITING_AR, READ_SENTENCE, b.NOT_MAPPED_REASON_AR['source_does_not_cover'])
         for measured in ({}, MEASURED, NOT_COVERED):
             rows = [dict(r) for r in branches]
             b.mark_waiting(rows, NOW, measured)
             for r in rows:
                 if r['state'] != 'none':
                     continue
-                self.assertNotIn('لا يحمل', r['reason_ar'])
-                self.assertIn(r['reason_ar'], allowed)
+                self.assertIn(r['reason_ar'], SENTENCES)
+
+    def test_no_sentence_names_the_source_or_a_competition(self):
+        for s in SENTENCES:
+            self.assertNotIn('المصدر', s)
+            self.assertNotIn('البطولة', s)
+            self.assertNotIn('لسه', s.replace(b.NO_XI_AR, ''))
+
+    def test_no_sentence_carries_a_technical_token(self):
+        for s in SENTENCES + (b.READ_ZERO_AR,):
+            for token in TECHNICAL:
+                self.assertNotIn(token, s, (token, s))
+
+    def test_a_fixture_with_no_page_gets_one_sentence_whatever_the_class(self):
+        for reason in (None, 'unclassified', 'source_does_not_cover', 'name_variant_in_listing',
+                       'names_disagree_at_kickoff', 'kickoff_disagrees_with_listing', 'no_game_near_kickoff',
+                       'two_candidates', 'competition_differs'):
+            self.assertEqual(b.not_mapped_reason_ar(reason), b.NO_PAGE_AR, reason)
+
+    def test_the_read_sentence_names_the_time_and_the_zone(self):
+        self.assertIn('%s', b.READ_NO_XI_AR)
+        self.assertIn('القاهرة', b.READ_NO_XI_AR)
+        self.assertIn('01:08', b.READ_NO_XI_AR % '10/12 الساعة 01:08')
+
+    def test_the_no_time_sentence_has_no_time_in_it(self):
+        self.assertNotIn('%s', b.NO_XI_AR)
+        self.assertNotIn('القاهرة', b.NO_XI_AR)
 
     def load(self, entries):
         """The registry as the writer reads it, through the one gate that decides what counts as a measurement."""
@@ -101,7 +124,7 @@ class Labels(unittest.TestCase):
         got = self.load([{'competition_ar': 'الدوري العراقي', 'listing_matches': 0}])
         self.assertEqual(got, {})
         rows = self.run_rows([row('none', 'الدوري العراقي', '2026-12-10T18:00:00Z', b.NO_XI_AR, read=False)], got)
-        self.assertEqual(rows[0]['reason_ar'], b.NO_XI_AR)
+        self.assertEqual(rows[0]['reason_ar'], b.NO_PAGE_AR)
 
     def test_an_entry_without_a_count_is_not_a_measurement(self):
         for n in (None, '0', True, 0.0):
@@ -114,40 +137,6 @@ class Labels(unittest.TestCase):
         got = self.load([{'competition_ar': 'الدوري العراقي', 'read_at': '2026-12-09T17:34:00Z',
                           'listing_matches': 0, 'evidence': 'both days read, 0 games of this competition'}])
         self.assertIn('الدوري العراقي', got)
-
-    def test_the_fallback_sentence_names_our_work_and_not_the_source(self):
-        """A reader takes «صفحة المصدر» as the source falling short, and it is our mapping that is not done."""
-        self.assertNotIn('المصدر', b.NOT_MAPPED_REASON_AR_FALLBACK)
-        self.assertEqual(b.not_mapped_reason_ar(None), b.NOT_MAPPED_REASON_AR_FALLBACK)
-        self.assertEqual(b.not_mapped_reason_ar('unclassified'), b.NOT_MAPPED_REASON_AR_FALLBACK)
-
-    def test_the_file_label_names_the_file_and_nothing_else(self):
-        self.assertNotIn('المصدر', b.NO_XI_AR)
-        self.assertIn('الملف', b.NO_XI_AR)
-
-    def test_the_read_sentence_names_the_page_and_the_time(self):
-        self.assertIn('اتقرأت', b.READ_NO_XI_AR)
-        self.assertIn('%s', b.READ_NO_XI_AR)
-        self.assertNotIn('لسه', b.READ_NO_XI_AR)
-
-    def test_every_sentence_that_names_the_source_is_one_this_file_can_evidence(self):
-        """The inventory, pinned by name: a new sentence about the source means touching this list on purpose.
-
-        `READ_ZERO_AR` names the page and blames our parse; `WAITING_AR` is the fallback when a read time cannot be
-        parsed; `source_does_not_cover` is chosen by `unmapped_coverage.classify`, which records the listing it
-        measured. `READ_NO_XI_AR` and `NO_XI_AR` do not name the source at all - they name the page we read and the
-        file we wrote - which is why they are absent from this set and present in the test below.
-        """
-        named = {b.READ_ZERO_AR, b.WAITING_AR, b.NOT_MAPPED_REASON_AR['source_does_not_cover'],
-                 b.NOT_MAPPED_REASON_AR['name_variant_in_listing'],
-                 b.NOT_MAPPED_REASON_AR['names_disagree_at_kickoff'],
-                 b.NOT_MAPPED_REASON_AR['no_game_near_kickoff']}
-        everything = set(b.NOT_MAPPED_REASON_AR.values())
-        everything |= {getattr(b, n) for n in dir(b) if n.endswith('_AR') and isinstance(getattr(b, n), str)}
-        everything.add(b.NOT_MAPPED_REASON_AR_FALLBACK)
-        self.assertEqual({x for x in everything if 'المصدر' in x}, named)
-        self.assertNotIn('المصدر', b.READ_NO_XI_AR)
-        self.assertNotIn('المصدر', b.NO_XI_AR)
 
     def test_the_registry_on_disk_records_a_read_time_and_a_count_on_every_row(self):
         with open(b.COVERAGE_PATH, encoding='utf-8') as fh:

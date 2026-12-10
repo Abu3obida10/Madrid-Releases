@@ -117,7 +117,10 @@ jobs:
           # Owner 2026-12-08 (parent): 331 fixtures sat in pipeline/ys_day_layer.json and 0 of them were in
           # match_channels.json, through six green runs. The line names that number and --require-day-layer-merge
           # fails the step when the layer holds rows and none of them landed.
-          python3 scripts/lane_counters.py --max-hours 12 --require-day-layer-merge
+          # 2026-12-10 (parent, 0236): the counter is the last thing in a `set -e` block, so an unwrapped
+          # non-zero from it would abort the step before the commit - the same shape 0236 removed from every
+          # other command here. Its verdict is recorded and read after the push.
+          python3 scripts/lane_run_step.py --step lane_counters -- python3 scripts/lane_counters.py --max-hours 12 --require-day-layer-merge
           # Pipeline parent 2026-12-10 (0236): no `exit $rc` here. The commands above record themselves in
           # data/lane_steps/ and the post-push step reads them, so a failure is red AFTER the file is published
           # instead of skipping the commit that publishes it. The 12:00:55Z run failed exactly that way.

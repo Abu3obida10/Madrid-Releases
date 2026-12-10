@@ -78,7 +78,7 @@ jobs:
               printf '\nstate.json rebuilt from the tree at %s (derived, single writer: this workflow)\n' "$head_sha" >> /tmp/msg.txt
             fi
             git commit -F /tmp/msg.txt
-            if PUSH_CMD='git push' bash scripts/push.sh; then git rev-parse HEAD > /tmp/pushed_sha.txt; exit 0; fi
+            if PUSH_CMD='git push' SUITE_CMD='python3 scripts/run_tests.py tests.test_stamp_cycle_missing_lane_file tests.test_stamp_cycle_rc tests.test_workflow_build_once' bash scripts/push.sh; then git rev-parse HEAD > /tmp/pushed_sha.txt; exit 0; fi
             echo "push rejected on attempt $i, retrying on a fresh tree"
             sleep $((i * 2))
           done

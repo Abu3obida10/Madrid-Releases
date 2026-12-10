@@ -215,6 +215,38 @@ def retirements():
     return [r for r in (doc.get('retired') or []) if isinstance(r, dict)]
 
 
+def fold_alias_twins(comps, alias):
+    """Fold an entry the registry already holds under a declared alias into the entry that answers for it.
+
+    Declaring الدوري البحريني الممتاز an alias of الدوري البحريني still published two
+    entries - the one carrying 365 id 5479 and a name-only twin - so the same string resolved to two ids. This registry
+    exists so a scope filter can name a competition once, and two ids behind one name is the failure it is meant to
+    prevent, silently. The fold is the fix, and its limits are the point:
+
+      * the id moves only when the surviving entry has none, so a fold can never write over a checked id;
+      * when both entries carry an id and the ids differ, the fold refuses. Two different verified ids for one
+        competition is a fact someone has to look at, and a cleanup tool is the last place that should pick one.
+    """
+    folded = []
+    for k, canon in list(alias.items()):
+        dup = comps.get(k)
+        target = comps.get(canon)
+        if not dup or not target or k == canon:
+            continue
+        if dup.get('c365_id') and target.get('c365_id') and str(dup['c365_id']) != str(target['c365_id']):
+            raise ValueError(
+                'alias fold %r -> %r would merge two different verified ids (%s and %s); refusing to pick one'
+                % (k, canon, dup['c365_id'], target['c365_id']))
+        for a in [k] + list(dup.get('aliases') or []):
+            if a != canon and a not in target['aliases']:
+                target['aliases'].append(a)
+        if not target.get('c365_id') and dup.get('c365_id'):
+            target['c365_id'], target['id'] = dup['c365_id'], dup['id']
+        comps.pop(k, None)
+        folded.append(k)
+    return folded
+
+
 def build():
     strings = sorted({m.get('competition_ar') for m in (load(CENTER, {}) or {}).get('matches') or []
                       if m.get('competition_ar')})
@@ -263,6 +295,8 @@ def build():
         if owner and owner != canon and k in (comps.get(owner) or {}).get('aliases', []):
             comps[owner]['aliases'].remove(k)
         spelling[k] = canon
+
+    fold_alias_twins(comps, alias)
 
     for s in strings:
         canon = s if s in comps else spelling.get(s, s)

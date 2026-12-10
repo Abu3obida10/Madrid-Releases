@@ -1137,6 +1137,7 @@ NOT_A_LOSS_TOP = ('goals_witness', 'first_read', 'status_365')
 # and the gate counts it as `venue_subfield_missing` - but it no longer holds the whole row back. The fields the
 # screen does draw (the venue itself, the referee, the round) stop the row exactly as before.
 NOT_A_LOSS_PATHS = ('venue.capacity', 'venue.country_code', 'venue.name_latin', 'venue.source_kind',
+                    'venue.city_ar',
                     # the Arabic venue name is published only when a source states it. A rule-built spelling is
                     # withdrawn, the Latin name is what the screen draws, and the withdrawal is recorded in
                     # `absent` at its own path. Freezing the row instead would keep the bad name on the screen,
@@ -1895,10 +1896,12 @@ def build_venue(rec, lu, vr, fg, pr=None):
         if fm.get('name') or fm.get('stadium'):
             v['name_latin'] = fm.get('name') or fm.get('stadium')
             prov['name_latin'] = pv(S_FOTMOB_MATCH, url, read)
-        if fm.get('name_ar') or fm.get('stadium_ar'):
+        if fm.get('name_ar') or fm.get('stadium_ar') or fm.get('name_ar_source') == 'missing':
             _ar = fm.get('name_ar') or fm.get('stadium_ar')
             _src = fm.get('name_ar_source') or fm.get('stadium_ar_source')
-            if _src == 'generated':
+            if _src == 'generated' or not _ar:
+                # no source stated an Arabic name for this ground, and this build does not write one: the block
+                # says so rather than carrying a transliteration of the Latin.
                 # a name built by rule is not a name: the Latin one is published and the Arabic says it is not
                 # published. The rule-built spelling is not written at all - a field that exists gets drawn, and
                 # "ملعب إيل ماهالا" is a transliteration of "El Mahalla", not the stadium's Arabic name.
@@ -1910,6 +1913,9 @@ def build_venue(rec, lu, vr, fg, pr=None):
         if fm.get('city'):
             v['city'] = fm['city']
             prov['city'] = pv(S_FOTMOB_MATCH, url, read)
+        if fm.get('city_ar'):
+            v['city_ar'] = fm['city_ar']
+            v['city_ar_source'] = fm.get('city_ar_source') or 'generated'
         if fm.get('country'):
             v['country'] = fm['country']
             prov['country'] = pv(S_FOTMOB_MATCH, url, read)
@@ -1937,10 +1943,25 @@ def build_venue(rec, lu, vr, fg, pr=None):
         prov['name_ar'] = pv(S_YS, pr.get('source_url'), pr.get('read_at_utc'))
         sources.append({'source': S_YS, 'source_url': pr.get('source_url'),
                         'read_at_utc': pr.get('read_at_utc')})
+    cp = rec.get('stadium_ar_provenance') or {}
+    if (rec.get('stadium_ar') and cp.get('name_source') != 'generated'
+            and (not v.get('name_ar') or v.get('name_ar_source') == 'generated')):
+        # a name a page stated beats a name this build wrote. Measured on the served feed (1,425 rows, 2026-12-10):
+        # 363 rows published a rule-built Arabic stadium name, and 92 of them had a stated one sitting in the
+        # centre, unread, because the branch below only ran when the whole venue block was empty - so the rule won
+        # over the source by accident of ordering.
+        v['name_ar'] = rec['stadium_ar']
+        v['name_ar_source'] = 'source'
+        v.pop('name_ar_absent', None)
+        prov['name_ar'] = pv(S_CENTRE, cp.get('source_url'), cp.get('read_at_utc'),
+                             note=('the centre publishes this name with the page it was read off'
+                                   if cp.get('source_url') else
+                                   'the page this name came from is not recorded in the centre'))
+        sources.append({'source': S_CENTRE, 'source_url': cp.get('source_url'),
+                        'read_at_utc': cp.get('read_at_utc')})
     if not v and rec.get('stadium_ar'):
         # the centre records the page behind a stadium it publishes. This lane used to take the name and say nothing
         # was recorded, which was true before the centre carried the page and is not true now.
-        cp = rec.get('stadium_ar_provenance') or {}
         if cp.get('name_source') == 'generated':
             # the centre built this spelling by rule: it is not a name a page stated, so it is not published.
             # The Latin name and the state are what the row carries, same as a generated name from a page read.
@@ -1956,7 +1977,18 @@ def build_venue(rec, lu, vr, fg, pr=None):
                         'read_at_utc': cp.get('read_at_utc')})
     if not v:
         return None
-    for k in ('name_latin', 'name_ar', 'name_ar_source', 'name_ar_absent', 'city', 'country', 'capacity'):
+    # the city, on the same contract as the ground's own name: the Arabic when a source states it, the reason it
+    # is not there when none does, and never a spelling this build wrote. It had neither field before, so a block
+    # could carry a city in Latin and no word about why it had no Arabic.
+    if v.get('city_ar'):
+        if v.get('city_ar_source') == 'generated':
+            v.pop('city_ar')
+            v.pop('city_ar_source', None)
+            v['city_ar_absent'] = 'not_published'
+    elif v.get('city') and not v.get('city_ar_absent'):
+        v['city_ar_absent'] = 'no_source_states_it'
+    for k in ('name_latin', 'name_ar', 'name_ar_source', 'name_ar_absent', 'city', 'city_ar',
+              'city_ar_source', 'city_ar_absent', 'country', 'capacity'):
         v.setdefault(k, None)
     v['provenance'] = prov
     v['sources'] = sources

@@ -51,6 +51,7 @@ def main(argv):
         centre = None
 
     problems = []
+    recorded = []
     keys = [m.get('match_key') for m in rows]
     if not keys:
         problems.append('no rows at all')
@@ -103,13 +104,33 @@ def main(argv):
             elif k != want:
                 misses.append((k, want))
         if no_centre:
-            problems.append('%d row(s) with no match_center row: %s'
+            recorded.append('%d row(s) with no match_center row: %s'
                             % (len(no_centre), ', '.join(sorted(no_centre)[:5])))
         if misses:
             problems.append('%d row(s) the app cannot find: match_stats carries one key, the app computes another '
                             '(first: %s -> %s). Every one of them is a fixture card that says "no stats for this '
                             'match yet".' % (len(misses), misses[0][0], misses[0][1]))
         keyed = len(rows) - len(no_centre) - unkeyable
+
+    # A row the centre no longer carries is two different things, and the guard must not treat them the same. One is
+    # a row the competition fence took out of the centre: data/scope_dropped.json names every one of them, so it is
+    # read here rather than assumed. The other is a row the centre should carry and does not, which is a defect no
+    # recorded number may absorb. Only the fenced rows are counted against the baseline; an unexplained row fails
+    # the run on its own, at any size.
+    fenced, unexplained = [], []
+    if no_centre:
+        try:
+            dropped = json.load(open(os.path.join(root, 'data', 'scope_dropped.json'), encoding='utf-8'))
+            fenced_keys = {r.get('match_key') for r in (dropped.get('rows') or []) if r.get('match_key')}
+        except Exception:
+            fenced_keys = set()
+        for k in no_centre:
+            (fenced if k in fenced_keys else unexplained).append(k)
+        print('  no_centre: %d row(s) - %d outside the competition fence (named in data/scope_dropped.json), '
+              '%d unexplained' % (len(no_centre), len(fenced), len(unexplained)))
+        if unexplained:
+            problems.append('%d row(s) have no match_center row and no scope_dropped record either - the centre '
+                            'should carry them: %s' % (len(unexplained), ', '.join(sorted(unexplained)[:5])))
 
     dead_targets = {k: v for k, v in km.items() if v not in set(keys)}
     if dead_targets:
@@ -139,14 +160,15 @@ def main(argv):
     compared = '--root' not in argv
     ok = True
     if compared:
-        ok = guard_baseline.compare('stats_guard', {'no_centre': len(no_centre), 'dangling_key': len(dead_targets)},
+        ok = guard_baseline.compare('stats_guard', {'no_centre': len(fenced), 'dangling_key': len(dead_targets)},
                                     guard_baseline.path_for(__file__))
-    if problems:
-        for p in problems:
-            print('  FAIL ' + p)
-    if not ok:
+    for p in problems + recorded:
+        print('  FAIL ' + p)
+    # The recorded numbers absorb only the defects they name. Everything else in `problems` is a new failure and
+    # ends the run here, at whatever size the recorded numbers are.
+    if problems or not ok:
         return 1
-    if problems:
+    if recorded:
         if not compared:
             return 1
         print('  within the recorded baseline in %s: the same defects at the same size'

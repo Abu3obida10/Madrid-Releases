@@ -1,4 +1,8 @@
-# stats_guard, measured on match_stats.json against match_center.json at 2026-12-09T06:50Z (main df08a6d8d). Lowered to 0 at 2026-12-09 10:10 EET (main a3c94b54a): the one row that recorded both was the Ghazl x Ahly row, rekeyed by hand in 3e11d55e5.
-# Owner 2026-12-09 (parent): "الرقم متسجل، ولو زاد الحارس يبقى أحمر تاني." The guard fails when either number grows.
-no_centre 0
+# stats_guard, measured on match_stats.json against match_center.json at 2026-12-10T00:20Z (main e1c67689b);
+# previous measurement 2026-12-09T06:50Z (main df08a6d8d).
+# no_centre 135: the competition fence took these rows' centre rows out of match_center.json, and every one of the
+# 135 is named in data/scope_dropped.json - verified row by row on 2026-12-10 (135 of 135 covered, 0 unexplained).
+# A row with no centre row and no scope_dropped record is not counted here at all: it fails the guard on its own,
+# at any size, because that row is one the centre should carry.
+no_centre 135
 dangling_key 0

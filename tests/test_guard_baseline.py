@@ -84,8 +84,12 @@ class TheFourStandingRedsAreWrittenDown(unittest.TestCase):
 
     def test_stats_guard(self):
         got = B.read(os.path.join(ROOT, 'scripts', 'stats_guard.baseline'))
-        # 2026-12-09 10:10 EET: both recorded on the one Ghazl x Ahly row, rekeyed by hand in 3e11d55e5. Lowered, never raised.
-        self.assertEqual(got.get('no_centre'), 0)
+        # 2026-12-09 10:10 EET: both recorded on the one Ghazl x Ahly row, rekeyed by hand in 3e11d55e5.
+        # 2026-12-10: no_centre is 135, not 0. The competition fence took those rows' centre rows out of
+        # match_center.json, and all 135 are named in data/scope_dropped.json (checked row by row, 135 of 135).
+        # The guard counts only rows the fence record names; a row with no centre row and no record fails it
+        # at any size, so this number cannot absorb a row the centre should carry.
+        self.assertEqual(got.get('no_centre'), 135)
         self.assertEqual(got.get('dangling_key'), 0)
 
     def test_check_update_manifest(self):

@@ -99,5 +99,40 @@ class StatsGuardAppKey(unittest.TestCase):
             self.assertIn('on the app key 1', out)
 
 
+class StatsGuardFenceRecord(unittest.TestCase):
+    """A row the centre no longer carries is either fenced or unexplained, and only one of them is an allowance.
+
+    The competition fence took rows out of match_center.json, and data/scope_dropped.json names every one of them.
+    Counting those against a recorded number is honest only if the record is what decides: a row with no centre row
+    and no scope_dropped record is a row the centre should carry, and it must fail at any size rather than hide
+    inside the same number.
+    """
+
+    def test_a_row_the_fence_dropped_is_reported_as_fenced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, 'match_center.json', {'matches': [CENTRE]})
+            gone = stat_row('d|12:00|x|y', kickoff='2026-12-07T12:00:00Z', home='ج', away='د')
+            write(tmp, 'match_stats.json', {'matches': [stat_row(APP_KEY), gone], 'orphans': []})
+            os.makedirs(os.path.join(tmp, 'data'))
+            write(tmp, os.path.join('data', 'scope_dropped.json'), {'rows': [{'match_key': gone['match_key']}]})
+            code, out = run_guard(tmp)
+            self.assertIn('no_centre: 1 row(s) - 1 outside the competition fence', out)
+            self.assertIn('0 unexplained', out)
+            self.assertNotIn('no scope_dropped record', out)
+
+    def test_a_row_with_no_fence_record_fails_on_its_own(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, 'match_center.json', {'matches': [CENTRE]})
+            write(tmp, 'match_stats.json', {'matches': [stat_row(APP_KEY),
+                                                       stat_row('d|12:00|x|y', kickoff='2026-12-07T12:00:00Z',
+                                                                home='ج', away='د')], 'orphans': []})
+            os.makedirs(os.path.join(tmp, 'data'))
+            write(tmp, os.path.join('data', 'scope_dropped.json'), {'rows': []})
+            code, out = run_guard(tmp)
+            self.assertEqual(code, 1, out)
+            self.assertIn('1 unexplained', out)
+            self.assertIn('no scope_dropped record either', out)
+
+
 if __name__ == '__main__':
     unittest.main()

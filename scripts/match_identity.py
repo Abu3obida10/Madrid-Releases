@@ -158,6 +158,44 @@ def canon_time(kickoff):
     return stamp.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+def match_date(kickoff_utc):
+    """The date half of a match key: the UTC calendar date of the kickoff.
+
+    one row carried `match_key = 2026-12-02|23:00|ys:10077|ys:10089` and
+    `date = 2026-12-03` in the same object - the key written in UTC, the date written in Cairo - so a reader that
+    walks the date and a reader that walks the key disagreed about which day the match was on. The key is the
+    identity and it is UTC, so the date a row prints is this one.
+    """
+    stamp = canon_time(kickoff_utc)
+    return stamp[:10] if stamp else ''
+
+
+def date_conflict(row, date_field='date'):
+    """(key date, the date the row prints) when they disagree, else None. A row is one day, or it is a defect."""
+    parts = key_parts(row.get('match_key'))
+    if not parts:
+        return None
+    shown = str(row.get(date_field) or '')[:10]
+    if shown and shown != parts[0]:
+        return parts[0], shown
+    return None
+
+
+def date_from_key(row, date_field='date'):
+    """Set a row's date from its own key when the two disagree, keeping what it printed. True when it moved.
+
+    The write, not the check: three builders carry a row's date and each one can take it from a source that answers
+    in another timezone. A row is one day - the day its key names - and the day it used to print stays on the row as
+    `<field>_from_source` so the change is visible instead of silent.
+    """
+    conflict = date_conflict(row, date_field)
+    if not conflict:
+        return False
+    row[date_field + '_from_source'] = row.get(date_field)
+    row[date_field] = conflict[0]
+    return True
+
+
 def canon_key(kickoff_utc, home, away):
     """The canon string every lane carries: the kickoff in its one published form, then the two side identities."""
     return '%s|%s|%s' % (canon_time(kickoff_utc), home or '', away or '')

@@ -15,6 +15,7 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import match_identity  # noqa: E402  one key, one date
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -673,6 +674,9 @@ def main(argv):
             k = (m.get('match_key') or '').split('|')[0]
             if re.match(r'^\d{4}-\d{2}-\d{2}$', k):
                 m['date'] = k
+        # a date that disagrees with the key is the same defect as a missing one - the
+        # row would print a day the key does not name. The key wins; the printed day stays on the row.
+        match_identity.date_from_key(m)
     _kinds = reconcile_channel_kinds(feed)
     print('channel_kind reconciled: %s, labels the registry cannot name: %d'
           % ({k: v for k, v in _kinds.items() if k != 'unresolved'}, len(_kinds['unresolved'])))

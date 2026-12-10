@@ -65,8 +65,13 @@ OWNER_PINNED = {'9847', '8611', '9789'}
 OWNER_UNDECIDED = {'7866'}
 
 
-def decide(spellings, tid=None):
-    """(name, method, evidence) for one team id, from {spelling: count}. None when there is nothing to decide."""
+def decide(spellings, tid=None, centre_name=None):
+    """(name, method, evidence) for one team id, from {spelling: count}, and the shape the centre prints.
+
+    rule 2 said the centre settles two genuinely different names, and the code ranked
+    them by count instead. A count is how many desks typed it, and the centre is the surface the app draws, so a
+    spelling that is not an orthography variant of the other one is decided by the centre, not by the majority.
+    """
     counts = {k: v for k, v in (spellings or {}).items() if k}
     if len(counts) < 2:
         return None
@@ -82,6 +87,11 @@ def decide(spellings, tid=None):
     if len({fold(n) for n in counts}) == 1:
         winner = sorted(counts, key=lambda n: (-_marked(n), -len(n), n))[0]
         return winner, 'orthography', 'orthography'
+    if centre_name:
+        # genuinely different names: the shape the centre prints wins, and the count never sees them
+        for n in counts:
+            if n == centre_name or (fold(n) == fold(centre_name)):
+                return n, 'centre', 'the centre prints %s' % centre_name
     ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     top, second = ranked[0], ranked[1]
     if top[1] > second[1]:
@@ -290,10 +300,15 @@ def seed(centre_rows, channel_rows, path=None):
         doc = {'schema': 'team-names/1', 'rule': __doc__.strip().splitlines()[0], 'teams': []}
     have = {str(r['id']) for r in doc.get('teams') or []}
     added = 0
+    centre_by_id = {}
+    for m in centre_rows or []:
+        for idf, nf in (('home_team_id', 'home_ar'), ('away_team_id', 'away_ar')):
+            if m.get(idf) and m.get(nf):
+                centre_by_id.setdefault(str(m[idf]), m[nf])
     for tid, counts in sorted(spellings(centre_rows, channel_rows).items()):
         if tid in have:
             continue
-        verdict = decide(counts, tid)
+        verdict = decide(counts, tid, centre_by_id.get(str(tid)))
         if not verdict:
             continue
         name, method, evidence = verdict

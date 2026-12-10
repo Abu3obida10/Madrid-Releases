@@ -146,3 +146,26 @@ class TheShippedTable(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheCentreSettlesGenuinelyDifferentNames(unittest.TestCase):
+    """rule 2 said the centre settles two genuinely different names, and the code ranked
+    them by count. The count is how many desks typed it; the centre is the surface the app draws."""
+
+    def test_a_majority_of_one_spelling_does_not_beat_the_shape_the_centre_prints(self):
+        name, method, evidence = T.decide({'مان يونايتد': 8, 'مانشستر يونايتد': 3}, '999', 'مانشستر يونايتد')
+        self.assertEqual((name, method), ('مانشستر يونايتد', 'centre'))
+        self.assertIn('مانشستر يونايتد', evidence)
+
+    def test_orthography_still_reads_before_the_centre(self):
+        name, method, _ = T.decide({'الاهلي': 10, 'الأهلي': 1}, '999', 'الاهلي')
+        self.assertEqual((name, method), ('الأهلي', 'orthography'))
+
+    def test_without_a_centre_shape_the_count_still_decides(self):
+        name, method, _ = T.decide({'مان يونايتد': 8, 'مانشستر يونايتد': 3}, '999')
+        self.assertEqual((name, method), ('مان يونايتد', 'majority'))
+
+    def test_the_doubled_qualifier_the_old_rule_picked_is_not_picked(self):
+        # the real id: 101755 printed النصر العماني العُماني under `longer`, and the centre prints النصر العماني
+        name, method, _ = T.decide({'النصر العماني العُماني': 1, 'النصر العماني': 1}, '101755', 'النصر العماني')
+        self.assertEqual((name, method), ('النصر العماني', 'centre'))

@@ -1788,6 +1788,11 @@ def write_feed(doc, path=None):
     path = path or OUT
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import feed_stamp
+    import match_identity
+    for _row in doc.get('rows') or []:
+        # one row shipped `2026-12-02|23:00|ys:10077|ys:10089` with `date = 2026-12-03`,
+        # because the source answers dates in Cairo and the key is UTC. The key wins; the old value stays on the row.
+        match_identity.date_from_key(_row)
     with io.open(path, encoding='utf-8') as fh:
         was = feed_stamp.marker(json.load(fh))
     changed, marker = feed_stamp.save_feed(path, doc)

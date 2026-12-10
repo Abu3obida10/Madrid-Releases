@@ -3755,6 +3755,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # a null primary, a row with one channel a null alt, and channel_others is always a list.
     print('sides the score says scored and the scorers cannot name: %d' % goals_absent[0])
     for rec in out:
+        # a row is one day. The key is UTC and the date some sources answer is Cairo's,
+        # so one row shipped `2026-12-02|23:00|...` with `date = 2026-12-03`. The key wins and the old value stays.
+        match_identity.date_from_key(rec)
         if 'channel_primary' not in rec:
             rec['channel_primary'] = rec.get('channel_ar')
         if 'channel_alt' not in rec:

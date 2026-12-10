@@ -58,6 +58,24 @@ FARSI = ('\u06a9\u06cc', '\u0643\u064a')
 # The Arabic-Indic and the extended Arabic-Indic digits.
 DIGITS = ('\u0660-\u0669', '\u06f0-\u06f9')
 
+# The characters that carry no meaning and still split a name in two: the zero-width space and joiner, the marks
+# that only order a line, the byte-order mark. a name pasted from a page can carry any
+# of them, and a comparison that keeps them reports two clubs where there is one.
+INVISIBLE = '\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff'
+
+# A numeral in a club's name is part of the name: Willem II is not Willem 2 and it is not Willem ٢ either. Owner
+# 2026-12-09 (parent): the scorers lane merged `فيلم تيلبورغ II` away against `فيلم تيلبورغ ٢`, so a search for
+# either spelling returned nothing. The three digit systems and the Roman token are one number here.
+ROMAN = re.compile(r'(?<![A-Za-z])(VIII|VII|VI|IX|X|IV|V|III|II|I)(?![A-Za-z])')
+ROMAN_VALUE = {'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6, 'VII': 7, 'VIII': 8, 'IX': 9, 'X': 10}
+
+
+def numerals_to_ascii(text):
+    """Every way this repo has seen a number written, as the same digits: ٢, ۲, II and 2 all read `2`."""
+    s = re.sub('[%s]' % DIGITS[0], lambda m: str(ord(m.group(0)) - 0x0660), text or '')
+    s = re.sub('[%s]' % DIGITS[1], lambda m: str(ord(m.group(0)) - 0x06f0), s)
+    return ROMAN.sub(lambda m: str(ROMAN_VALUE[m.group(1)]), s)
+
 
 def _table(letters):
     """A translation table from the (source, target) pair this module documents."""
@@ -68,6 +86,7 @@ def _table(letters):
 
 
 def fold(text, *, form='NFKC', marks=MARKS, tatweel=True, combining=False, letters=LETTERS, lower=True,
+         numerals=False, invisible=True,
          keep='none', digits=None, strip=None, strip_after=None):
     """The fold. One call, the options the caller actually needs, nothing hidden.
 
@@ -102,6 +121,10 @@ def fold(text, *, form='NFKC', marks=MARKS, tatweel=True, combining=False, lette
         s = ''.join(c for c in s if not unicodedata.combining(c))
     if tatweel:
         s = s.replace(TATWEEL, '')
+    if invisible:
+        s = re.sub('[%s]' % INVISIBLE, '', s)
+    if numerals:
+        s = numerals_to_ascii(s)
     if digits in ('ascii', 'arabic'):
         for rng, base in ((DIGITS[0], 0x0660), (DIGITS[1], 0x06f0)):
             if digits == 'arabic' and rng != DIGITS[0]:
@@ -131,6 +154,17 @@ def key(text):
     return fold(text)
 
 
+def name_key(text):
+    """The comparison form for a name a person reads, where a numeral is a numeral: `Willem II` and `Willem ٢`.
+
+    Separate from `key()` on purpose, and it carries the letters `match_identity.norm_team` folds - the two hamza
+    carriers, ؤ and ئ - because that is the form the published keys were built with, and a comparison that missed
+    them would split what the published fold already joined: `الطائي` and `الطايي` are one club there. What this
+    adds on top is the numerals and the invisible characters, which the published form leaves alone.
+    """
+    return fold(text, numerals=True, letters=LETTERS_WIDE)
+
+
 def spaced(text):
     """The same fold with the words kept - for a name that is printed, not keyed."""
     return fold(text, keep='word')
@@ -148,5 +182,5 @@ def loose_spaced(text):
 
 def same_name(a, b):
     """Are these two spellings the same word? The question every copy was answering for itself."""
-    fa, fb = key(a), key(b)
+    fa, fb = name_key(a), name_key(b)
     return bool(fa) and fa == fb

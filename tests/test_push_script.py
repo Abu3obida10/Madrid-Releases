@@ -117,3 +117,66 @@ class PushGuard(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheNarrowDefault(unittest.TestCase):
+    """Parent 2026-12-10 (15:23, 15:24): the default ran the whole suite and the gate on every lane push, both were
+    red on main, and 46 lanes stopped pushing. The default now runs no suite and always runs the gate; a lane declares
+    its own suite in its own workflow, and a push that touches a shared module runs the whole suite instead."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.repo = os.path.join(self.dir, 'repo')
+        os.makedirs(self.repo)
+        self.gate_runs = os.path.join(self.dir, 'gate_runs')
+        self.lane_runs = os.path.join(self.dir, 'lane_runs')
+        self.full_runs = os.path.join(self.dir, 'full_runs')
+        subprocess.run(['git', 'init', '-q'], cwd=self.repo, check=True)
+        subprocess.run(['git', '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'r'],
+                       cwd=self.repo, check=True)
+
+    def run_script(self, **env):
+        e = dict(os.environ)
+        e['PUSH_RECEIPT_DIR'] = os.path.join(self.dir, 'receipts')
+        e['PUSH_CMD'] = ''
+        e['GATE_CMD'] = 'echo gate >> %s' % self.gate_runs
+        e['FULL_SUITE_CMD'] = 'echo full >> %s' % self.full_runs
+        e.update(env)
+        return subprocess.run(['bash', SCRIPT], cwd=self.repo, env=e, capture_output=True, text=True)
+
+    def count(self, path):
+        try:
+            return len(open(path).read().split())
+        except OSError:
+            return 0
+
+    def test_the_gate_runs_even_when_the_lane_declares_no_suite(self):
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.count(self.gate_runs), 1, 'the gate is not optional')
+        self.assertEqual(self.count(self.lane_runs), 0)
+        self.assertIn('declares no suite', r.stderr)
+
+    def test_a_lane_suite_is_what_runs_when_nothing_shared_moved(self):
+        r = self.run_script(SUITE_CMD='echo lane >> %s' % self.lane_runs,
+                            DIFF_CMD='echo data/competition_country.json')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.count(self.lane_runs), 1)
+        self.assertEqual(self.count(self.full_runs), 0)
+        self.assertEqual(self.count(self.gate_runs), 1)
+
+    def test_a_push_that_touches_a_shared_module_runs_the_full_suite(self):
+        for shared in ('scripts/feed_stamp.py', 'scripts/match_identity.py', 'scripts/ar_text.py',
+                       'scripts/net_url.py'):
+            with self.subTest(shared=shared):
+                for path in (self.lane_runs, self.full_runs, self.gate_runs):
+                    if os.path.exists(path):
+                        os.unlink(path)
+                # a receipt is keyed to the sha, so each subtest needs its own or the second run reads the first's
+                r = self.run_script(SUITE_CMD='echo lane >> %s' % self.lane_runs,
+                                    DIFF_CMD='echo data/other.json; echo %s' % shared,
+                                    PUSH_RECEIPT_DIR=os.path.join(self.dir, 'receipts-' + shared.replace('/', '-')))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.count(self.full_runs), 1, '%s did not force the full suite' % shared)
+                self.assertEqual(self.count(self.lane_runs), 0)
+                self.assertIn(shared, r.stderr)

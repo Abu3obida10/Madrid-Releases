@@ -22,7 +22,11 @@ set -euo pipefail
 # exactly like the `git push` it replaced. A lane that sets SUITE_CMD/GATE_CMD gets them, and a red one stops that
 # lane only - which is the whole point of the receipt below.
 SUITE_CMD=${SUITE_CMD:-}
-GATE_CMD=${GATE_CMD:-}
+GATE_CMD=${GATE_CMD:-python3 scripts/team_country_gate.py --centre match_center.json --strict --baseline team_country_gate.baseline}
+FULL_SUITE_CMD=${FULL_SUITE_CMD:-python3 -m unittest discover -s tests}
+# Modules every lane depends on: a push that touches one of them runs the whole suite, not the lane's own set.
+SHARED_MODULES=${SHARED_MODULES:-scripts/feed_stamp.py scripts/match_identity.py scripts/ar_text.py scripts/net_url.py}
+DIFF_CMD=${DIFF_CMD:-git diff --name-only origin/main...HEAD}
 PUSH_CMD=${PUSH_CMD:-}
 # Outside the tree on purpose: a receipt inside the tree would change the tree it is certifying.
 RECEIPT_DIR=${PUSH_RECEIPT_DIR:-${TMPDIR:-/tmp}/madrid-push-receipts}
@@ -43,16 +47,36 @@ if [ -f "$receipt" ] && grep -q '"result": "ok"' "$receipt"; then
   echo "receipt for $sha: the suite and the gate already passed on this tree"
 else
   started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  # A lane declares its own suite in its own workflow file. Nothing here guesses it from the path, because a lane that
+  # can quietly shrink its own coverage is the same defect as a guard nobody can see. What is not the lane's choice:
+  # the gate always runs, and a push that touches a shared module runs the whole suite.
+  changed=$($DIFF_CMD 2>/dev/null | tr '\n' ' ' || true)
+  why="the lane's own suite"
+  if [ -z "$changed" ]; then
+    why="the lane's own suite (the diff against origin/main could not be read, so nothing here claims this push touches a shared module)"
+  else
+    for f in $SHARED_MODULES; do
+      case " $changed " in
+        *" $f "*) SUITE_CMD="$FULL_SUITE_CMD"; why="the full suite: this push touches $f"; break;;
+      esac
+    done
+  fi
+  echo "push guard: suite = $why" >&2
   status=0
-  bash -c "$SUITE_CMD" || status=$?
-  if [ "$status" -ne 0 ]; then
-    echo "refusing to push: the suite failed (exit $status)" >&2
-    exit 1
+  if [ -n "$SUITE_CMD" ]; then
+    bash -c "$SUITE_CMD" || status=$?
+    if [ "$status" -ne 0 ]; then
+      echo "refusing to push: the suite failed (exit $status)" >&2
+      exit 1
+    fi
+  else
+    echo "push guard: this lane declares no suite; the gate still runs" >&2
   fi
   status=0
-  bash -c "$GATE_CMD" > /dev/null || status=$?
+  gate_out=$(bash -c "$GATE_CMD" 2>&1) || status=$?
   if [ "$status" -ne 0 ]; then
     echo "refusing to push: the feed gate failed (exit $status)" >&2
+    echo "$gate_out" >&2
     exit 1
   fi
   cat > "$receipt" <<JSON

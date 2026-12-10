@@ -5998,6 +5998,85 @@ def settle_referee_reading(doc, stamp=None):
         else:
             fresh += 1
     return fresh, stale, no_read
+# ---------------------------------------------------------------- how old each served value is
+# Owner 2026-12-10 (parent 15:00): 166 of the 275 served commentator values carried no read date at all, and 49
+# of the 50 referee values on an upcoming match carried none either - so a value read four days ago and one read
+# four minutes ago looked identical on the row. The four fields below say, for each value the card prints, when
+# it was read, how old that is, and whether it is live or stored. A row never loses a value because its source
+# went quiet: the stored value stays with its age, and a value nobody ever read says `missing` instead of the
+# empty field that reads as "this match has no commentator".
+VALUE_FIELDS = (('commentator', 'commentator_ar', ('commentator_provenance',)),
+                ('referee', 'referee_ar', ('referee_ar_provenance', 'referee_latin_provenance')),
+                ('stadium', 'stadium_ar', ('stadium_ar_provenance',)))
+VALUE_FRESH_HOURS = 24
+
+
+def _value_prov(rec, keys):
+    for k in keys:
+        p = rec.get(k)
+        if isinstance(p, dict) and (p.get('read_at_utc') or p.get('source') or p.get('source_label')):
+            return p
+    return {}
+
+
+def _hours_since(now, stamp):
+    try:
+        d = dt.datetime.strptime(str(stamp)[:19], '%Y-%m-%dT%H:%M:%S')
+        n = dt.datetime.strptime(str(now)[:19], '%Y-%m-%dT%H:%M:%S')
+    except (TypeError, ValueError):
+        return None
+    return (n - d).total_seconds() / 3600.0
+
+
+def comparable_rows(rs):
+    """The rows as the content-change guard sees them: the fields that move on every build are left out.
+
+    `kickoff_passed_s` moves with the clock, and so does `values{}.value_age_hours` - the read date it is
+    measured from does not, and that date stays in the file. A guard compared on either would see a change on
+    every run and the file would rewrite itself every half hour for nothing.
+    """
+    def _strip(r):
+        r = {k: v for k, v in (r or {}).items() if k != 'kickoff_passed_s'}
+        vals = r.get('values')
+        if isinstance(vals, dict):
+            r['values'] = {f: {k2: v2 for k2, v2 in (b or {}).items() if k2 != 'value_age_hours'}
+                           for f, b in vals.items()}
+        return r
+    return json.dumps([_strip(r) for r in (rs or [])], ensure_ascii=False, sort_keys=True)
+
+
+def attach_value_ages(rows, now=None):
+    """`values{}` on every row: the read date, its age, the state and the source, for each value the card prints.
+
+    `fresh` is a value read inside the last 24 hours, `stale` one read before that, `stored` a value that exists
+    with no read date on it (we cannot say it is live, so it is not presented as live), and `missing` a value
+    nobody ever read - the one case where the card says «مش متاح» instead of printing an empty line.
+    """
+    now = now or now_utc()
+    counts = {}
+    for rec in rows:
+        block = {}
+        for field, key, prov_keys in VALUE_FIELDS:
+            value = (rec.get(key) or '').strip()
+            prov = _value_prov(rec, prov_keys)
+            read = (prov.get('read_at_utc') or '').strip() or None
+            age = _hours_since(now, read) if read else None
+            source = (prov.get('source_label') or prov.get('source') or '').strip() or None
+            if not value:
+                state = 'missing'
+            elif age is None:
+                state = 'stored'
+            elif age <= VALUE_FRESH_HOURS:
+                state = 'fresh'
+            else:
+                state = 'stale'
+            block[field] = {'value_read_at_utc': read,
+                            'value_age_hours': (round(age, 1) if age is not None else None),
+                            'value_state': state, 'value_source': source,
+                            'value_note_ar': 'مش متاح' if state == 'missing' else None}
+            counts[(field, state)] = counts.get((field, state), 0) + 1
+        rec['values'] = block
+    return counts
 
 
 def main(argv=None):
@@ -6246,12 +6325,14 @@ def main(argv=None):
         if rec['kickoff_passed_s']:
             _passed += 1
     print('kickoff passed: %d row(s) carry kickoff_passed_s' % _passed)
+    _vc = attach_value_ages(doc['matches'], _stamp_now)
+    for _f in ('commentator', 'referee', 'stadium'):
+        print('value age %-11s fresh %-3d stale %-3d stored %-3d missing %d'
+              % (_f, _vc.get((_f, 'fresh'), 0), _vc.get((_f, 'stale'), 0),
+                 _vc.get((_f, 'stored'), 0), _vc.get((_f, 'missing'), 0)))
 
     def _comparable(rs):
-        # kickoff_passed_s moves every build by design, so it does not count as a content change: a file compared on
-        # it would rewrite itself every run and the guard below would never fire.
-        return json.dumps([{k: v for k, v in (r or {}).items() if k != 'kickoff_passed_s'} for r in (rs or [])],
-                          ensure_ascii=False, sort_keys=True)
+        return comparable_rows(rs)
 
     before = _comparable(prev_doc.get('matches'))
     after = _comparable(doc.get('matches'))

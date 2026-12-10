@@ -652,6 +652,27 @@ EXPECTED_CLOCK_ZONE = "America/Los_Angeles"
 CLOCK_ZONE_COVERAGE = 607
 CLOCK_ZONE_COVERAGE_MEASURED = "2026-12-09T06:50Z"
 
+# The population rule is about results, not about rows. "A row whose kickoff has not
+# passed cannot be missing a score" is true of the checks that read a score, a clock or a goal, and it is false of
+# every check that reads a field: a missing crest, an em dash in a rendered value, a kickoff that names its sources
+# and not its zone are defects before the whistle exactly as after it. Until now `population: kickoff_passed`
+# narrowed the rows handed to *every* check, so 401 of the 699 rows in the served centre at 2026-12-10T03:15Z were
+# never examined by anything. The rule stays, and it stays only on these.
+#
+# Measured on the served match_center.json at 03:15Z, this set gated and everything else on all 699 rows: 13 rows
+# carrying an em/en dash as a value, 2 rows naming sources with no zone, 13 more placeholder values, and 46 teams
+# without a crest become visible. Nothing else moved, and no result check complained about a match that has not
+# started, which is what the narrow rule is for. The whole gate went from 4.68s to 4.99s.
+KICKOFF_PASSED_ONLY = frozenset({
+    "check_in_play_clock",              # the clock a row in play must carry
+    "check_finished_but_not_over",      # a final score on a row whose text is not final
+    "check_live_score_vs_centre",       # a live score read against the centre
+    "check_disputed_score_published",   # a disputed score published as a result
+    "check_stale_flag_honesty",         # `stale: false` on a row whose own fields say it may be wrong
+    "check_score_read",                 # a score read before the final whistle
+    "check_score_provenance",           # which site a score's confirming page is on
+})
+
 FAILING_CHECKS = frozenset({
     # Owner 2026-12-09: the block for a real outage, and the only one on this pair. A source half an hour late is
     # not a defect and the two halves below report; missing goal lists above max(20 rows, 10% of the finished rows)
@@ -3678,9 +3699,11 @@ def validate_file(name, path, spec, ctx):
 
     # the population a coverage ratio is measured over: a record whose kickoff has not passed cannot be missing a
     # score, so it is not in the denominator at all rather than special-cased inside the ratio
+    all_rows = rows
     if spec.get("population") == "kickoff_passed":
         kept = [r for r in rows if kickoff_passed(r[1], spec, ctx["now"])]
-        res["population"] = {"rule": "kickoff_passed", "kept": len(kept), "dropped": len(rows) - len(kept)}
+        res["population"] = {"rule": "kickoff_passed", "kept": len(kept), "dropped": len(rows) - len(kept),
+                             "field_checks_over": len(all_rows)}
         rows = kept
 
     # The row universe this run measured, beside the per-check key lists. Without it a run can see that a
@@ -3803,9 +3826,9 @@ def validate_file(name, path, spec, ctx):
             check_stale_flag_honesty(res, rows, spec, ctx)
         res["clock_field"] = spec.get("clock_field") or "minute"
 
-    check_text_hygiene(res, rows, spec)
+    check_text_hygiene(res, all_rows, spec)
     if spec.get("key"):
-        check_duplicates(res, rows)
+        check_duplicates(res, all_rows)
     stats_centre = centre_by_key(path) if name == "match_stats.json" else None
     if spec.get("key_pattern"):
         if name == "match_satellite_verified.json":
@@ -3813,24 +3836,26 @@ def validate_file(name, path, spec, ctx):
             # generated. Re-checking it here would refuse an honest `date|NA|home|away` row that carries none of the
             # state fields the allowance reads - the whole class of them, every time a fixture has no announced
             # kickoff. The question this file can answer is whether the centre publishes that key at all.
-            check_key_pattern(res, rows, centre_keys=set(centre_by_key(path)))
+            check_key_pattern(res, all_rows, centre_keys=set(centre_by_key(path)))
         else:
-            check_key_pattern(res, rows, stats_centre)
-        check_kickoff_windows(res, rows)
+            check_key_pattern(res, all_rows, stats_centre)
+        check_kickoff_windows(res, all_rows)
     if name == "match_stats.json":
         if stats_centre:
-            check_stats_follows_centre(res, rows, stats_centre)
+            check_stats_follows_centre(res, all_rows, stats_centre)
     if spec.get("app_status"):
-        check_status_vocabulary(res, rows)
-    check_kickoffs(res, rows, spec, stamp)
-    check_date_matches_kickoff(res, rows)
+        check_status_vocabulary(res, all_rows)
+    check_kickoffs(res, all_rows, spec, stamp)
+    check_date_matches_kickoff(res, all_rows)
     if spec.get("key_has_kickoff"):
-        check_key_has_kickoff(res, rows, stamp)
-    check_int_ranges(res, rows)
-    check_photos(res, rows)
-    check_crest_urls(res, rows, ctx["sample"], ctx["offline"])
+        check_key_has_kickoff(res, all_rows, stamp)
+    check_int_ranges(res, all_rows)
+    check_photos(res, all_rows)
+    check_crest_urls(res, all_rows, ctx["sample"], ctx["offline"])
     for fn in CUSTOM.get(name, []):
-        fn(res, rows, ctx)
+        # A check whose subject is a result reads the population; every other check reads every row. The list is
+        # KICKOFF_PASSED_ONLY, and it is short on purpose: a check added there stops seeing 401 of 699 rows.
+        fn(res, rows if fn.__name__ in KICKOFF_PASSED_ONLY else all_rows, ctx)
 
     # Owner 2026-12-08 (parent): `complete` used to be overwritten with `records` here, so every file reported a
     # complete count that was its record count twice and a complete_ratio taken over a different numerator. A field

@@ -51,8 +51,9 @@ def centre(tmp, rows):
 
 def centre_row(**over):
     row = {'match_key': '2026-12-08|20:00|ys:8654|ys:8549', 'date': '2026-12-08',
-           # a kickoff that has passed: match_center's coverage population is kickoff_passed, so a future
-           # fixture is filtered out of every row check and a test built on one would pass vacuously
+           # a kickoff that has passed: match_center's population is kickoff_passed, and that population is the
+           # one the score and clock checks read, so a result check built on a future fixture would pass
+           # vacuously. Field checks see every row (KICKOFF_PASSED_ONLY), so they do not need this.
            'kickoff_utc': '2026-12-07T18:00:00Z', 'competition_ar': 'الدوري المصري',
            'home_ar': 'الأهلي', 'away_ar': 'الزمالك', 'status': 'not_started'}
     row.update(over)

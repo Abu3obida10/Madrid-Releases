@@ -175,14 +175,18 @@ class Centre(unittest.TestCase):
         return {'matches': [{'match_key': k, 'kickoff_utc': kick or self.KICK} for k in keys]}
 
     def test_a_fixture_the_centre_does_not_carry_is_recorded_and_not_compared(self):
-        code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)), '--centre', self.write(self.centre('b')))
+        code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)),
+                                 '--centre', self.write(self.centre('b')),
+                                 '--centre-prev', self.write(self.centre('b')))
         self.assertEqual(code, 0, 'the build cannot write a row for a fixture the centre does not have')
         self.assertEqual(rec['not_in_centre'], 1)
         self.assertEqual(rec['lost'], [])
         self.assertEqual(rec['comparable'], 0)
 
     def test_a_fixture_the_centre_carries_and_the_build_dropped_is_refused(self):
-        code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)), '--centre', self.write(self.centre('a')))
+        code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)),
+                                 '--centre', self.write(self.centre('a')),
+                                 '--centre-prev', self.write(self.centre('a')))
         self.assertEqual(code, 1)
         self.assertEqual(rec['not_in_centre'], 0)
         self.assertEqual(rec['lost'][0]['cause'], 'centre_has_it_build_lost_it')
@@ -201,6 +205,22 @@ class Centre(unittest.TestCase):
         code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)))
         self.assertEqual(code, 1)
         self.assertEqual(rec['lost'][0]['cause'], 'no_row_in_build')
+
+    def test_the_centre_without_the_previous_copy_is_refused_rather_than_checked_blind(self):
+        """The coverage count is the only thing that sees the centre losing fixtures, and it needs yesterday's copy.
+        A caller that forgot the flag used to get a green run over a check that never ran."""
+        code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)), '--centre', self.write({'matches': []}))
+        self.assertEqual(code, 1)
+        self.assertFalse(rec['ok'])
+        self.assertTrue(any('--centre-prev' in r for r in rec['reasons']))
+
+    def test_an_unreadable_previous_centre_is_refused_rather_than_checked_blind(self):
+        code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)),
+                                 '--centre', self.write({'matches': []}),
+                                 '--centre-prev', os.path.join(ROOT, 'no-such-centre-file.json'))
+        self.assertEqual(code, 1)
+        self.assertFalse(rec['ok'])
+        self.assertTrue(any('could not be read' in r for r in rec['reasons']))
 
     def write(self, doc_):
         import json

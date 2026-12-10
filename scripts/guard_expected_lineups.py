@@ -243,6 +243,20 @@ def main():
                                      'refusal is a fact a reader of the file can see, not a line in a run log')
     a = ap.parse_args()
     now = parse(a.now) if a.now else datetime.now(timezone.utc)
+    # 2026-12-10: the centre coverage count is the only thing that catches the centre itself losing fixtures, and it
+    # needs yesterday's copy to compare against. Without that copy the guard still passes every fixture the centre no
+    # longer carries, so a caller that forgot the flag got a green run over a blind check. A guard that checks nothing
+    # says so and refuses, and the verdict goes into the record like every other refusal.
+    if a.centre and not a.centre_prev:
+        msg = ('--centre was given without --centre-prev: the centre coverage count has nothing to compare against, '
+               'and a centre losing fixtures would read as a clean build')
+        print('guard: ' + msg)
+        if a.record:
+            write_record(a.record, {'schema': RECORD_SCHEMA, 'ok': False, 'at': stamp(now), 'kept': 0,
+                                    'expected': 0, 'comparable': 0, 'not_read_this_cycle': 0, 'lost': [],
+                                    'lost_by_cause': {}, 'not_in_centre': 0, 'centre_in_window': None,
+                                    'centre_in_window_prev': None, 'excluded': [], 'reasons': [msg]})
+        return 1
     try:
         built = json.load(open(a.built, encoding='utf-8'))
     except (OSError, ValueError) as e:
@@ -268,8 +282,17 @@ def main():
     if a.centre_prev:
         try:
             centre_prev = json.load(open(a.centre_prev, encoding='utf-8'))
-        except (OSError, ValueError):
-            centre_prev = None
+        except (OSError, ValueError) as e:
+            # the same blindness by another route: the flag is there and the file it points at cannot be read
+            msg = ('--centre-prev could not be read (%s): the centre coverage count has nothing to compare against, '
+                   'and a centre losing fixtures would read as a clean build' % e)
+            print('guard: ' + msg)
+            if a.record:
+                write_record(a.record, {'schema': RECORD_SCHEMA, 'ok': False, 'at': stamp(now), 'kept': 0,
+                                        'expected': 0, 'comparable': 0, 'not_read_this_cycle': 0, 'lost': [],
+                                        'lost_by_cause': {}, 'not_in_centre': 0, 'centre_in_window': None,
+                                        'centre_in_window_prev': None, 'excluded': [], 'reasons': [msg]})
+            return 1
     ok, reasons, detail = judge_detail(built, published, now, centre=centre, centre_prev=centre_prev)
     for r in reasons[:10]:
         print('guard: ' + r)

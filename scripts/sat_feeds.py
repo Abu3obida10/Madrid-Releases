@@ -14,6 +14,22 @@ def fetch():
     req = urllib.request.Request(quote_url(URL), headers={"User-Agent": "MadridTV-data/1.0 (+https://github.com/Abu3obida10/Madrid-Releases)"})
     return urllib.request.urlopen(req, timeout=30).read().decode("utf8")
 
+def empty_state(t):
+    """True when the page says, in its own markup, that there are no matches. False means it was not understood.
+
+    2026-12-10: "صفر ماتشات بعد قراية ناجحة → exit 0 ... الماركرز نفسها مش موجودة → exit 1 و«الصفحة
+    اتغيرت» تبقى كلام حقيقي." Before this, both states took the same exit: a day the source published nothing left
+    the lane red with the message "page layout changed", which was false and sent every reader after the wrong cause.
+    """
+    return bool(re.search(r'class="sch-empty-state"', t or "") or re.search(r"No matches scheduled", t or "", re.I))
+
+
+def source_date(t):
+    """The date the page itself is serving, so a quiet day can be named instead of described."""
+    m = re.search(r'data-server-date-value="([^"]*)"', t or "")
+    return m.group(1) if m else None
+
+
 def tp(s):
     m = re.match(r"\s*(\d+)\s*([HVLRhvlr])?\s*(\d+)?", s or "")
     if not m: return None, "", None
@@ -260,10 +276,20 @@ def main():
         json.dump(d, open(p, "w", encoding="utf8"), ensure_ascii=False, indent=1)
         print("position fix:", stats)
         return
-    t = open(args[args.index("--html") + 1], encoding="utf8").read() if "--html" in args else fetch()
+    try:
+        t = open(args[args.index("--html") + 1], encoding="utf8").read() if "--html" in args else fetch()
+    except Exception as e:  # noqa: BLE001 - a page that did not arrive is its own state, not a layout change
+        sys.exit("the page could not be read (%s): file left unchanged" % e)
     now = dt.datetime.strptime(args[args.index("--now") + 1], "%Y-%m-%dT%H:%M:%SZ") if "--now" in args else dt.datetime.utcnow()
     new = parse_page(t)
-    if not new: sys.exit("no matches parsed: page layout changed, file left unchanged")
+    if not new:
+        # three states used to land here as one message. Only the last of them is a defect on our side.
+        if empty_state(t):
+            print("no matches scheduled today (source date %s): the source says so itself, file left unchanged"
+                  % (source_date(t) or "not stated"))
+            return 0
+        sys.exit("no matches parsed and the page carries no empty-state marker: page layout changed, "
+                 "file left unchanged")
     if "--fix-positions-only" not in args:
         print("positions:", fix_positions(new, verified_positions(), verified_channels()))
     join_keys(new)

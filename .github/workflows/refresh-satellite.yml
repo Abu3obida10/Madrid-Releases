@@ -28,9 +28,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Refresh sat_feeds.json
         run: python3 scripts/sat_feeds.py
+      # 2026-12-10 (parent): "الخطوة التانية متبقاش رهينة الأولى ... يوم فاضي ما يوقفش تحديث حاجة تانية خالص."
+      # A day the source publishes nothing is a quiet day, and it must not stop the live-feed refresh or the commit
+      # behind it. The job still goes red when a step fails: a step that runs under `always()` does not clear the
+      # failure above it.
       - name: Refresh the live-feed part of match_satellite.json
+        if: always()
         run: python3 scripts/build_match_satellite.py
       - name: State, check, commit, push
+        if: always()
         run: |
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check

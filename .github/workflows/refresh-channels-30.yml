@@ -70,7 +70,7 @@ jobs:
           # data/day_listing_last_run.json (exit_code, log tail, the layer's source_read_at); the lane still
           # continues, because stopping it here would also stop the commit of everything else it built.
           set +e
-          python3 scripts/ys_day_fixtures.py --days 30 --follow-only-after 8 2>&1 | tee /tmp/day_listing.log
+          python3 scripts/ys_day_fixtures.py --days 35 --follow-only-after 8 2>&1 | tee /tmp/day_listing.log
           DAYLIST_RC=${PIPESTATUS[0]}
           set -e
           python3 scripts/record_day_listing_run.py --exit-code "$DAYLIST_RC" --log /tmp/day_listing.log

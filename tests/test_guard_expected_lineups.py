@@ -83,17 +83,62 @@ class Record(unittest.TestCase):
         self.assertEqual(rec['at'], '2026-12-08T12:00:00Z')
         self.assertTrue(rec['reasons'])
 
-    def test_a_fixture_the_build_never_read_is_not_reported_as_a_source_that_gave_nothing(self):
-        # 2026-12-10: build_expected_lineups.py writes state=not_read past --limit with home and away set to None.
-        # That row is a build out of budget, not a source with no XI, and the two need different fixes.
+    def test_a_fixture_the_build_never_read_is_unknown_and_not_a_loss(self):
+        # 2026-12-10: build_expected_lineups.py writes state=not_read past --limit with home and away set to
+        # None. That row is a fixture nobody looked at this cycle, not one that lost its XI, and counting it as a loss
+        # freezes the file on every day the reader runs out of pages. It is counted and named, and it is not compared.
         pub = doc(fx('a', '2026-12-08T17:45:00+00:00'), fx('b', '2026-12-08T18:00:00+00:00'))
         not_read = {'match_key': 'b', 'kickoff_utc': '2026-12-08T18:00:00+00:00', 'state': 'not_read',
                     'home': None, 'away': None}
         code, rec = self.guard(doc(fx('a', '2026-12-08T17:45:00+00:00'), not_read), pub)
+        self.assertEqual(code, 0, 'an unread fixture is not a lost one')
+        self.assertTrue(rec['ok'])
+        self.assertEqual(rec['kept'], 1)
+        self.assertEqual(rec['comparable'], 1)
+        self.assertEqual(rec['not_read_this_cycle'], 1)
+        self.assertEqual(rec['lost'], [])
+
+    def test_an_unread_row_does_not_hide_a_row_that_really_lost_its_xi(self):
+        pub = doc(fx('a', '2026-12-08T17:45:00+00:00'), fx('b', '2026-12-08T18:00:00+00:00'),
+                  fx('c', '2026-12-08T19:00:00+00:00'))
+        built = doc(fx('a', '2026-12-08T17:45:00+00:00'), fx('b', '2026-12-08T18:00:00+00:00', False),
+                    {'match_key': 'c', 'kickoff_utc': '2026-12-08T19:00:00+00:00', 'state': 'not_read',
+                     'home': None, 'away': None})
+        code, rec = self.guard(built, pub)
         self.assertEqual(code, 1)
-        self.assertEqual(rec['lost_by_cause'], {'not_read_this_cycle': 1})
-        self.assertEqual(rec['lost'][0]['state'], 'not_read')
-        self.assertEqual(rec['lost'][0]['cause'], 'not_read_this_cycle')
+        self.assertEqual([x['match_key'] for x in rec['lost']], ['b'])
+        self.assertEqual(rec['not_read_this_cycle'], 1)
+        self.assertEqual(rec['comparable'], 2)
+
+    def test_a_build_that_read_nothing_at_all_is_refused(self):
+        # 2026-12-10: with no XI rows anywhere, built_sources was empty and every published XI was excluded
+        # as "a source this build did not read" - so the worst possible build passed the guard built to stop it.
+        pub = doc(fx('a', '2026-12-08T17:45:00+00:00'), fx('b', '2026-12-08T18:00:00+00:00'))
+        code, rec = self.guard(doc(), pub)
+        self.assertEqual(code, 1)
+        self.assertEqual(rec['kept'], 0)
+        self.assertEqual(rec['comparable'], 2)
+        self.assertEqual(len(rec['lost']), 2)
+
+    def test_a_build_with_no_xi_anywhere_is_refused_even_when_no_source_was_read(self):
+        pub = doc(fx('a', '2026-12-08T17:45:00+00:00'))
+        built = doc(fx('a', '2026-12-08T17:45:00+00:00', False))
+        code, rec = self.guard(built, pub)
+        self.assertEqual(code, 1)
+        self.assertEqual(rec['lost'][0]['cause'], 'source_has_no_xi')
+
+    def test_a_source_this_build_did_not_read_is_still_excluded_when_it_did_read_another(self):
+        # the exclusion keeps its meaning: a shard XI is not lost by a build that reads the game pages only.
+        pub = {'fixtures': [{'match_key': 'a', 'kickoff_utc': '2026-12-08T17:45:00+00:00',
+                             'home': {'starters': [{'name': 'a'}], 'source': 'lineups-shard'},
+                             'away': {'starters': [{'name': 'b'}], 'source': 'lineups-shard'}},
+                            fx('b', '2026-12-08T18:00:00+00:00')]}
+        built = {'fixtures': [{'match_key': 'b', 'kickoff_utc': '2026-12-08T18:00:00+00:00',
+                               'home': {'starters': [{'name': 'a'}], 'source': '365scores'},
+                               'away': {'starters': [], 'source': '365scores'}}]}
+        code, rec = self.guard(built, pub)
+        self.assertEqual(code, 0)
+        self.assertEqual([x['match_key'] for x in rec['excluded']], ['a'])
 
     def test_a_pass_says_so_and_names_nothing_lost(self):
         pub = doc(fx('a', '2026-12-08T17:45:00+00:00'))

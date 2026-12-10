@@ -21,7 +21,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEY = 'last_build_refused'
-VERDICT_FIELDS = ('kept', 'expected', 'lost', 'lost_by_cause', 'reasons')
+VERDICT_FIELDS = ('kept', 'expected', 'comparable', 'not_read_this_cycle', 'lost', 'lost_by_cause',
+                  'reasons')
 
 
 def load(path):
@@ -66,6 +67,8 @@ def main():
         'at': rec.get('at'),
         'kept': rec.get('kept'),
         'expected': rec.get('expected'),
+        'comparable': rec.get('comparable', rec.get('expected')),
+        'not_read_this_cycle': rec.get('not_read_this_cycle') or 0,
         'lost': rec.get('lost') or [],
         'lost_by_cause': rec.get('lost_by_cause') or {},
         'reasons': (rec.get('reasons') or [])[:10],

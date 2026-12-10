@@ -80,7 +80,11 @@ def classify(x, built_by_key, built_xi_rows, built_sources):
     if row is None and any(same_match(x, y) for y in built_xi_rows):
         return 'legacy_duplicate_key'
     pub_src = xi_sources(x)
-    if pub_src and not (pub_src & built_sources):
+    # 2026-12-10: `built_sources` empty means this build read no source at all - a crashed reader, a cap hit
+    # on the first page, a run that wrote no XI anywhere. Excluding every published XI as "a source this build did
+    # not read" then leaves nothing to compare and the worst possible build passes. A build that read nothing cannot
+    # explain anything away, so the exclusion needs a read behind it.
+    if pub_src and built_sources and not (pub_src & built_sources):
         return 'source_kind_differs'
     return 'lost_from_source'
 
@@ -122,20 +126,29 @@ def judge_detail(built, published, now):
     """(ok, reasons, detail). Both arguments are the parsed documents.
 
     Published in-window XIs are sorted into classes; legacy_duplicate_key and source_kind_differs leave the
-    comparison and are reported, everything else must still have its XI. The count and the per-fixture rule are
-    both taken over that one comparable set, so removing a row from one cannot leave it in the other.
+    comparison and are reported, and so does a row this build never read (not_read_this_cycle: unknown, not lost).
+    Everything else must still have its XI. The count and the per-fixture rule are both taken over that one
+    comparable set, so removing a row from one cannot leave it in the other.
     """
     b = {x.get('match_key'): x for x in (built or {}).get('fixtures') or [] if isinstance(x, dict)}
     built_xi_rows = [x for x in b.values() if has_xi(x)]
     built_sources = set()
     for x in built_xi_rows:
         built_sources |= xi_sources(x)
-    comparable, excluded = [], []
+    comparable, excluded, unread = [], [], []
     for x in (published or {}).get('fixtures') or []:
         if not isinstance(x, dict) or not has_xi(x):
             continue
         k = parse(x.get('kickoff_utc'))
         if k is not None and k < now - GRACE:
+            continue
+        # 2026-12-10: "the source gave nothing" and "this build never asked" are different facts and they
+        # need different fixes. A row the build wrote with state=not_read (past --limit, home and away set to None)
+        # is not a fixture that lost its XI, it is a fixture nobody looked at this cycle. Counting it as a loss makes
+        # the guard freeze the file every day the reader runs out of pages. It is reported, and it is not compared.
+        row = b.get(x.get('match_key'))
+        if row is not None and str(row.get('state') or '') == 'not_read':
+            unread.append({'match_key': x.get('match_key'), 'why': 'not_read_this_cycle'})
             continue
         cls = classify(x, b, built_xi_rows, built_sources)
         if cls in ('legacy_duplicate_key', 'source_kind_differs'):
@@ -163,7 +176,11 @@ def judge_detail(built, published, now):
     by_cause = {}
     for x in lost:
         by_cause[x['cause']] = by_cause.get(x['cause'], 0) + 1
-    detail = {'kept': kept, 'expected': len(comparable), 'lost': lost, 'lost_by_cause': by_cause,
+    if unread:
+        print('guard: %d published fixtures were not read this cycle; unknown, not lost' % len(unread))
+    detail = {'kept': kept, 'expected': len(comparable), 'comparable': len(comparable),
+              'not_read_this_cycle': len(unread), 'unread': unread,
+              'lost': lost, 'lost_by_cause': by_cause,
               'excluded': [{'match_key': k, 'why': cls} for k, cls in excluded]}
     return (not reasons), reasons, detail
 
@@ -189,7 +206,8 @@ def main():
         print('guard: built file unreadable (%s)' % e)
         if a.record:
             write_record(a.record, {'schema': RECORD_SCHEMA, 'ok': False, 'at': stamp(now), 'kept': 0,
-                                    'expected': 0, 'lost': [], 'lost_by_cause': {}, 'excluded': [],
+                                    'expected': 0, 'comparable': 0, 'not_read_this_cycle': 0, 'lost': [],
+                                    'lost_by_cause': {}, 'excluded': [],
                                     'reasons': ['built file unreadable: %s' % e]})
         return 1
     try:
@@ -202,7 +220,8 @@ def main():
     print('guard: expected_lineups %s' % ('passes' if ok else 'REFUSED, the published file stays'))
     if a.record:
         write_record(a.record, {'schema': RECORD_SCHEMA, 'ok': ok, 'at': stamp(now), 'kept': detail['kept'],
-                                'expected': detail['expected'], 'lost': detail['lost'],
+                                'expected': detail['expected'], 'comparable': detail['comparable'],
+                                'not_read_this_cycle': detail['not_read_this_cycle'], 'lost': detail['lost'],
                                 'lost_by_cause': detail['lost_by_cause'],
                                 'excluded': detail['excluded'], 'reasons': reasons})
     return 0 if ok else 1

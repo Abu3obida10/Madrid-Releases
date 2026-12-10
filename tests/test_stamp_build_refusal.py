@@ -10,8 +10,10 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import stamp_build_refusal as S  # noqa: E402
 
 
-def verdict(ok=False, kept=0, expected=2, lost=('a',), at='2026-12-10T01:00:00Z', reasons=('built keeps 0 of 2',)):
+def verdict(ok=False, kept=0, expected=2, lost=('a',), at='2026-12-10T01:00:00Z', reasons=('built keeps 0 of 2',),
+            unread=0):
     return {'schema': 'lineup-build-verdict/1', 'ok': ok, 'at': at, 'kept': kept, 'expected': expected,
+            'comparable': expected, 'not_read_this_cycle': unread,
             'lost': [{'match_key': k, 'why': 'lost_from_source', 'state': 'both', 'cause': 'source_has_no_xi'}
                      for k in lost],
             'lost_by_cause': {'source_has_no_xi': len(lost)}, 'excluded': [],
@@ -46,6 +48,7 @@ class Stamp(unittest.TestCase):
         self.assertEqual([x['match_key'] for x in rec['lost']], ['a'])
         self.assertEqual(rec['reasons'], ['built keeps 0 of 2'])
         self.assertEqual(rec['lost_by_cause'], {'source_has_no_xi': 1})
+        self.assertEqual(rec['not_read_this_cycle'], 0)
 
     def test_the_same_refusal_again_does_not_touch_the_file(self):
         self.run_stamp(verdict())
@@ -62,6 +65,13 @@ class Stamp(unittest.TestCase):
         self.assertEqual(rec['since'], '2026-12-10T01:00:00Z')
         self.assertEqual(rec['at'], '2026-12-10T03:00:00Z')
         self.assertEqual(rec['kept'], 1)
+
+    def test_the_count_the_build_never_read_is_written_beside_the_loss(self):
+        self.run_stamp(verdict(kept=1, expected=1, lost=(), unread=7, reasons=()))
+        rec = self.read()[S.KEY]
+        self.assertEqual(rec['not_read_this_cycle'], 7)
+        self.assertEqual(rec['comparable'], 1)
+        self.assertEqual(rec['lost'], [])
 
     def test_a_passing_build_removes_the_record(self):
         self.run_stamp(verdict())

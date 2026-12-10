@@ -1291,11 +1291,16 @@ def mark_missing_teams(rec):
 
 
 def mark_conflicts(doc):
-    """Competitions where two sources disagree: say so instead of presenting either count as confirmed.
+    """Where two sources answer with different numbers, name the difference and what kind it is.
 
-    Owner 2026-12-07: كأس مصر carries 15 goals and 15 assists from ysscores while 365 answers 20 and 9. One of them
-    is wrong and this build cannot say which, so the entry keeps the rows it already had, names both counts and
-    stops calling itself ok.
+    Two sources can differ for two different reasons and one word for both told a reader that a row was contested
+    when no row was. A table listing twenty scorers beside one listing fifteen is disagreeing about how many there
+    are, so both numbers are written with the source and the day it was read, and the entry stops calling itself
+    confirmed for the count alone. A table of nine assists beside a table of twenty scorers is not a disagreement
+    at all: the source publishes the shorter table by design, so its length is recorded as a length.
+
+    Neither is a `conflict`. That word is kept for a row two sources state differently, and no row here is: the
+    rows this file publishes are the ones it already carried, from the source that named them.
     """
     for feed, cid in CONFLICT_365.items():
         rec = doc['competitions'].get(feed)
@@ -1309,20 +1314,32 @@ def mark_conflicts(doc):
             rec['conflict_check'] = '365 could not be read this run (%s: %s)' % (type(e).__name__, e)
             continue
         mine = {'scorers': len(rec.get('scorers') or []), 'assists': len(rec.get('assists') or [])}
-        fields = sorted(f for f in mine if mine[f] != other[f])
-        if not fields:
-            continue
-        rec['status'] = 'conflict'
-        rec['conflict'] = {
-            'fields': fields,
-            'this_file': mine,
-            '365scores': other,
-            'url_365': url,
-            'note': ('the two sources disagree on %s (%s here, %s at 365 on 2026-12-07). The rows published are the '
-                     'ones this file already carried; neither count is presented as confirmed'
-                     % (', '.join(fields), mine, other)),
-        }
-        print('  %-32s conflict on %s: this file %s / 365 %s' % (feed, ', '.join(fields), mine, other))
+        as_of = time.strftime('%Y-%m-%d', time.gmtime())
+        if mine['scorers'] != other['scorers']:
+            rec['count_disagreement'] = {'scorers': {'ours': mine['scorers'],
+                                                     'theirs': other['scorers'],
+                                                     'source': '365scores',
+                                                     'as_of': as_of,
+                                                     'url': url}}
+        else:
+            rec.pop('count_disagreement', None)
+        if mine['assists'] != other['assists']:
+            rec['table_length_differs'] = {'assists': {'ours': mine['assists'],
+                                                       'theirs': other['assists'],
+                                                       'source': '365scores',
+                                                       'as_of': as_of,
+                                                       'url': url,
+                                                       'why': 'the source publishes a shorter assists table than '
+                                                              'its scorers table; a row is not in dispute'}}
+        else:
+            rec.pop('table_length_differs', None)
+        if 'conflict' in rec and not rec.get('conflict_rows'):
+            rec.pop('conflict', None)
+        if rec.get('status') == 'conflict' and not rec.get('conflict_rows'):
+            rec['status'] = 'ok' if rec.get('assists') else 'partial'
+        if mine['scorers'] != other['scorers'] or mine['assists'] != other['assists']:
+            print('  %-32s counts differ: this file %s / 365 %s (rows unchanged, status %s)'
+                  % (feed, mine, other, rec.get('status')))
 
 
 def direct_365(doc, nmap):

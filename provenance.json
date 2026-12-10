@@ -1,49 +1,37 @@
 {
  "schema": 1,
- "apk_file": "arda-v0.1.120-220-2b9a3cf.apk",
- "version_name": "0.1.120",
- "version_code": 220,
+ "apk_file": "arda-v0.1.121-221-8757ca2.apk",
+ "version_name": "0.1.121",
+ "version_code": 221,
  "application_id": "com.uobidah.madridlauncher",
  "source_repo": "Abu3obida10/Real-TV",
- "source_ref": "build-compose",
- "build_commit": "2b9a3cf1fb440d4527485f9ebaa98bb1362a50b7",
- "code_commit": "2b9a3cf1fb440d4527485f9ebaa98bb1362a50b7",
- "parent_commit": "9a35b7a090b4d8972b9fd2f62a9b4ecd98f0e3cc",
+ "source_ref": "build-221",
+ "build_commit": "8757ca2457b033c8bad4bae073ef6b098e3b36eb",
+ "code_commit": "8757ca2457b033c8bad4bae073ef6b098e3b36eb",
+ "parent_commit": "5d0dd5756fef762e9f4ef23c1e7b8fddd0295fce",
  "signed": {
-  "sha256": "f9abc89d098a487201566f66b532321c7b1db4c9cf0e1bfd9a2ea84ad5906211",
-  "byte_size": 5088624
+  "sha256": "5b096b225c5f8a5ed458b271f29c95d557ec6208362b4e25d883970e4e87227f",
+  "byte_size": 5105360
  },
  "signer_sha256": "a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a",
  "signer_dn": "CN=Arda Launcher, OU=Launcher, O=Mostafa Hassan, L=Alexandria, C=EG",
- "built_at_utc": "2026-12-10T13:18:06Z",
+ "built_at_utc": "2026-12-10T14:47:20Z",
  "changes": [
-  "prayer: the five times as a page. ScreenId.PRAYER_TIMES plus PrayerTimesScreen.kt plus the drawer route, taken from build-221-island (46c2c49) and from nowhere else: it reads PrayerTimes.forDate/next, the same object the home pill reads, so the page cannot disagree with the pill",
-  "match details: the empty cards are gone. 'مسجلو المباراة' and 'أرقام الفريقين' drew a heading over air on a match with no data, and a card of air reads as a broken page (p26_match_details_v2)",
-  "match details: the player-stats card, in the slot the empty 'أرقام الفريقين' card used to hold. It draws only when the published file carries a player_stats block, and no published match_details file carries one yet (p27_player_stats_card_v1)",
-  "match details: team rating, its table rank, the top scorer and the leaders, from the same file (p28_form_table_rating_leaders_v2)",
-  "settings: the extras page - the التنظيف group with its explanation, its buttons at 64 not 96 (p9-extras-design)",
-  "update screen: 'تحقق الآن' takes the first focus because it is the button present in every state; the install button appears only when there is an update (up1c-update-screen)",
-  "settings: the update row says 'النسخة المثبّتة <build>' and 'بيدوّر…' while it looks, instead of a state and a reason that contradict each other (up3-update-row)",
-  "tables: the standings screen said 'ملف الترتيب رجع فاضي' while the file held 1,054 rows, because it read one shape only. It now reads both (tables_two_reads_v9)",
-  "iptv: the door comes before the list, the three cards count once for all three counters, and one back press is one level (iptv_home)",
-  "iptv: the three counters under the title read the same count as the cards, from one pass over 31,871 rows instead of one per recomposition (iptv_subtitle)",
-  "sources: the channel count with no logo is split between the feed and the channel file, so the number says which of the two it came from (channels_without_logo_v4)",
-  "favourites: a club's card no longer fills the slot of a match that is not there, and the keys are ids - four different clubs are called الأهلي, so a name was never a key (fav_store_cards_v3)",
-  "ibtihalat: the title shrinks to fit over two lines instead of being cut with an ellipsis; the largest title in the source is 104 characters and one line could never hold it (ibtihalat_title)",
-  "readers: 'كل القراء' is the 244 in the source, not the twelve the grid draws, with a strip under the grid (all_readers_v2)",
-  "radio: one row per station instead of tiles - name 20, narration and state 17, row 72, from the token ladder (radio_rows)",
-  "ticker: geometry.ticker.height 39 -> 31.2, 80% of the approved height",
-  "home: the weather block is gone (weather-remove-exact8), per the owner's instruction",
-  "island: no weather state and no prayer priority - islandShowsPrayer is a constant false, IslandPriority.kt is deleted, and the three callers and the signature are untouched (island-band-min, applied with --unidiff-zero)",
-  "build: two compile fixes of mine, not any lane's - Island.kt was missing the imports for fillMaxSize and data.LiveTick, and QuranReadersGrid passed textAlign to BasicText, which has no such parameter; it moved into the TextStyle of the same call (8d6fd81)",
-  "tests: IslandPriorityTest.kt and WeatherCycleTest.kt are deleted because their subjects were deleted by decision - islandFor()/IslandState.Collapsed and weatherOnScreen(). Neither file could compile and neither covered anything still in the tree (a150d4e)"
+  "match details: an empty lineup panel is not drawn at all, instead of a panel with nothing in it (lineup_panel_gate_v1)",
+  "match details: the feed's error sentence no longer sits where the referee's name goes; team strength and table position are rows of their own (p29_info_and_team_facts_v1)",
+  "match details: the channel, the commentator and the button were drawn twice 200px apart; BroadcastersTab is gone and the frequency moved into the hero strip with TextDirection.Ltr (p30_channels_once_v1)",
+  "ibtihalat: the title and the transport buttons no longer overlap (ibtihalat_player_fix; its PlayerCopy.kt hunk is a KDoc-only rewrite and was excluded, the code there is unchanged)",
+  "reciters: a card with no picture no longer draws a bare card (tilawa_cards)",
+  "radio: the empty space under the station row is filled (radio_player_fill)",
+  "iptv: the empty bands on the IPTV screen (iptv_fill)",
+  "quran: ten surah tiles per screen instead of nine - card 84dp at density 1.0 on 1920x1080, forty surahs (pSurahList-tiles)",
+  "reciters: a test for the initials, no production change (pQariInitials-test)",
+  "reciters: the last two of the twelve get their pictures, with the CC BY-SA 3.0 attribution the licence requires (qari_ajmi_face, qari_saber_face)",
+  "home: the results strip no longer repeats a fixture that is already drawn as a card under it - plan() takes the identities of the fixtures the cards show and drops them; when the whole day is on cards the strip is empty rather than a list of repeats (this lane's own change; red proof in /tmp/red2.log: 15 tests completed, 3 failed with the filter off)",
+  "build: versionCode 221, versionName 0.1.121"
  ],
- "verification": {
-  "dex": "classes.dex sha256 d5980ce858822821271a18a1e9029d2f55111f2675ac1047bfa6d2ba9fd51147",
-  "badging": "versionCode 220, versionName 0.1.120",
-  "signer": "apksigner verify --print-certs: a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a",
-  "installed_on_device": false,
-  "render_1920x1080": false
- },
- "notes": "Not installed or launched on any Android device or emulator - no device exists in this environment. No 1920x1080 render was taken from this build. The unit-test suite was not green at build time: 26 failures in 10 classes on this tree, and 3 of them (KickoffTimeSourceTest, NullKickoffTest, TablesFeedTest) also fail on the base fcb53eac, so those are older than this work; the other 23 were not yet isolated against the base when the build shipped. Not in this build: qr_transfer_v5_v8 (clean, applied after this build), patch-1-mushaf-full-bleed, pMushaf-vcenter, pMushaf-spec-measured, patch-2-iptv-resume, patch-3-quality-auto, patch-4-aspect-16x9 (needs androidx.media3:media3-ui:1.5.1, which is not in the offline gradle cache), and the weather/island work on build-221-island that the owner chose not to take."
+ "caveats": [
+  "no unit test ran on this tree: TeamInfoBlocksTest.kt still references tableLine, which p29 removed from main, so the test source set does not compile. assembleRelease does not compile tests, so the APK is unaffected. The lane's fix (p33) arrives in 222.",
+  "not tested on an Android device or on the TV. This is a build, not a verified screen."
+ ]
 }

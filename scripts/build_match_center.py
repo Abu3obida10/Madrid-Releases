@@ -5182,9 +5182,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             return _ys_pages.get(str(_ch.get('ys_match_id') or ''))
         return None
 
-    _rnd, _rnd_line, _stad, _comp = {}, {}, {}, {}
-    _fg_rounds, _fg_ambiguous = load_filgoal_rounds()
-    _fill_ys = _fill_fg = _rnd_alt = 0
+    _fg_rounds = load_filgoal_rounds()[0]
     _dv_by_key = load_match_details_venues()
     _dc_by_key = load_match_details_coaches()
 
@@ -5194,16 +5192,14 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                 return _dv_by_key[k]
         return None
 
-    _from_details = 0
     for rec in out:
         _page = ys_page_of(rec)
-        _from_details += apply_details_venue(rec, dv_of(rec))
-        _s = settle_round(rec, _page)
-        _rnd[_s] = _rnd.get(_s, 0) + 1
+        apply_details_venue(rec, dv_of(rec))
+        settle_round(rec, _page)
         # The round the lanes already hold and the row does not draw: the ysscores page first, because it is the page
         # this build already read and the one every other round on the file is shaped to, then the filgoal page.
-        _fill_ys += apply_ys_page_round(rec, _page)
-        _fill_fg += apply_filgoal_round(rec, _fg_rounds.get(rec.get('match_key')))
+        apply_ys_page_round(rec, _page)
+        apply_filgoal_round(rec, _fg_rounds.get(rec.get('match_key')))
         _fg_here = _fg_rounds.get(rec.get('match_key'))
         if _fg_here and (rec.get('round_ar') or '').strip() and round_witnessed(rec) \
                 and not same_round(_fg_here['stage'], rec['round_ar']):
@@ -5211,39 +5207,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             # stays on the row because it is the one the file shapes every round to, and the other is kept.
             rec['round_alt'] = {'value': _fg_here['stage'], 'source': 'filgoal_match_page',
                                 'source_url': _fg_here['source_url'], 'read_at_utc': _fg_here['read_at_utc']}
-            _rnd_alt += 1
-        _s = settle_round_line(rec)
-        _rnd_line[_s] = _rnd_line.get(_s, 0) + 1
-        _s = settle_stadium(rec, [p for p in (vr_of(rec), ys_of(rec), lv_of(rec), _page) if isinstance(p, dict)],
-                            latin=stadium_latin_alternative(rec, dv_of(rec)))
-        _stad[_s] = _stad.get(_s, 0) + 1
+        settle_round_line(rec)
+        settle_stadium(rec, [p for p in (vr_of(rec), ys_of(rec), lv_of(rec), _page) if isinstance(p, dict)],
+                       latin=stadium_latin_alternative(rec, dv_of(rec)))
         _dc = _dc_by_key.get(rec.get('match_key'))
         apply_details_coaches(rec, _dc)
         settle_coach_line(rec, _dc)
-        _s = annotate_competition_provenance(rec, ch_of(rec), _page)
-        _comp[_s] = _comp.get(_s, 0) + 1
-    print('round: named %d (page behind it %d) | not_read %d | page_has_no_round %d | named_in_latin_only %d'
-          % (_rnd.get('named', 0),
-             sum(1 for rec in out if ((rec.get('round_ar_provenance') or {}).get('source_url'))),
-             _rnd.get(ROUND_NOT_READ, 0), _rnd.get(ROUND_PAGE_HAS_NONE, 0), _rnd.get(LATIN_ONLY, 0)))
-    print('round fill (candidate rows): ysscores page %d | filgoal page %d | two sources naming the stage differently %d '
-          '(the page kept, the other in round_alt) | filgoal headers not split as ambiguous %d'
-          % (_fill_ys, _fill_fg, _rnd_alt, _fg_ambiguous))
-    print('round cell: named %d | removed_unwitnessed %d | not_read %d | page_has_no_round %d | '
-          'named_in_latin_only %d' % (_rnd_line.get(ROUND_NAMED, 0), _rnd_line.get(ROUND_ABSENT_REMOVED, 0),
-                                      _rnd_line.get(ROUND_NOT_READ, 0), _rnd_line.get(ROUND_PAGE_HAS_NONE, 0),
-                                      _rnd_line.get(LATIN_ONLY, 0)))
-    print('stadium: named %d | not_published %d | not_read %d | page_has_no_stadium %d | named_in_latin_only %d'
-          % (_stad.get('named', 0), _stad.get(STADIUM_NOT_PUBLISHED, 0), _stad.get(STADIUM_NOT_READ, 0),
-             _stad.get(STADIUM_PAGE_HAS_NONE, 0), _stad.get(LATIN_ONLY, 0)))
-    print('stadium name_source: %d generated (removed), %d unrecorded (kept, question open)'
-          % (sum(1 for rec in out if (rec.get('stadium_dropped') or {}).get('name_source') == 'generated'),
-             sum(1 for rec in out if (rec.get('stadium_ar_provenance') or {}).get('name_source') == 'unrecorded')))
-    print('stadium generated kept for want of a Latin alternative: %d row(s)'
-          % sum(1 for rec in out if rec.get('stadium_generated_kept')))
-    print('competition provenance: %s' % ', '.join('%s %d' % (k, v) for k, v in sorted(_comp.items())))
-    if _from_details:
-        print('stadium filled from the details lane\'s page read: %d row(s)' % _from_details)
+        annotate_competition_provenance(rec, ch_of(rec), _page)
 
     # a key with no kickoff time is not a match key: hold the row out of matches[] with its reason instead of
     # serving a row the app cannot place. A row comes back on its own once its key carries a time.
@@ -5413,10 +5383,35 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     for _rec in out:
         _st = ROUND_NAMED if (_rec.get('round_ar') or '').strip() else (_rec.get('round_ar_absent') or ROUND_NOT_READ)
         _rp[_st] = _rp.get(_st, 0) + 1
-    print('round on the published rows: drawn %d | removed_unwitnessed %d | not_read %d | page_has_no_round %d | '
-          'two sources named it differently %d'
-          % (_rp.get(ROUND_NAMED, 0), _rp.get(ROUND_ABSENT_REMOVED, 0), _rp.get(ROUND_NOT_READ, 0),
-             _rp.get(ROUND_PAGE_HAS_NONE, 0), sum(1 for _rec in out if _rec.get('round_alt'))))
+    _rsrc, _sp, _cprov = {}, {}, {}
+    for _rec in out:
+        if (_rec.get('round_ar') or '').strip():
+            _k = (_rec.get('round_ar_provenance') or {}).get('source') or 'unrecorded'
+            _rsrc[_k] = _rsrc.get(_k, 0) + 1
+        _drawn = (_rec.get('stadium_ar') or '').strip()
+        _k = 'named' if _drawn else (_rec.get('stadium_ar_absent') or STADIUM_NOT_READ)
+        _sp[_k] = _sp.get(_k, 0) + 1
+        if _drawn and ((_rec.get('stadium_ar_provenance') or {}).get('source') == 'match_details'):
+            _sp['from_match_details'] = _sp.get('from_match_details', 0) + 1
+        _k = (_rec.get('competition_ar_provenance') or {}).get('source') or 'none'
+        _cprov[_k] = _cprov.get(_k, 0) + 1
+    print('round on the published rows: drawn %d (filgoal page %d, ysscores page %d, other %d) | '
+          'removed_unwitnessed %d | not_read %d | page_has_no_round %d | two sources named it differently %d'
+          % (_rp.get(ROUND_NAMED, 0), _rsrc.get('filgoal_match_page', 0), _rsrc.get('ys_match_page', 0),
+             sum(v for k, v in _rsrc.items() if k not in ('filgoal_match_page', 'ys_match_page')),
+             _rp.get(ROUND_ABSENT_REMOVED, 0), _rp.get(ROUND_NOT_READ, 0), _rp.get(ROUND_PAGE_HAS_NONE, 0),
+             sum(1 for _rec in out if _rec.get('round_alt'))))
+    print('stadium on the published rows: named %d (from the details lane %d) | not_published %d | not_read %d | '
+          'page_has_no_stadium %d | named_in_latin_only %d'
+          % (_sp.get('named', 0), _sp.get('from_match_details', 0), _sp.get(STADIUM_NOT_PUBLISHED, 0),
+             _sp.get(STADIUM_NOT_READ, 0), _sp.get(STADIUM_PAGE_HAS_NONE, 0), _sp.get(LATIN_ONLY, 0)))
+    print('stadium name_source on the published rows: %d generated (removed), %d unrecorded (kept, question open) | '
+          'generated kept for want of a Latin alternative %d'
+          % (sum(1 for _rec in out if (_rec.get('stadium_dropped') or {}).get('name_source') == 'generated'),
+             sum(1 for _rec in out if (_rec.get('stadium_ar_provenance') or {}).get('name_source') == 'unrecorded'),
+             sum(1 for _rec in out if _rec.get('stadium_generated_kept'))))
+    print('competition provenance on the published rows: %s'
+          % ', '.join('%s %d' % kv for kv in sorted(_cprov.items())))
     _carried = carry_published_read(out, prev_rows)
     doc['carried_no_read'] = carry_mark.no_read_block(out)
     doc['carried_stale'] = carry_mark.stale_block(out)

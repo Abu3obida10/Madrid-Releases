@@ -2,8 +2,8 @@
 
 Owner 2026-12-09 (parent 00:34 EET): channel_merge.py --write refused to publish the whole file because three rows
 named «ثمانية 3» / «قنوات ثمانية» lost a platform, and the 32 ids it had repaired were never written. Those rows are
-TV channels, and a TV channel carries no platform, so the refusal held the file for a change the rules ask for. The
-value still has to be recorded - a row that quietly loses a field is the defect this guard exists to catch - so it
+TV channels, and no source names a platform for them, so the refusal held the file for a change it could record. An
+empty platform says no source named one; it never says the channel needs none. The value still has to be recorded - a row that quietly loses a field is the defect this guard exists to catch - so it
 is written on the row and in the log, and only a loss on a row that is not a TV channel still stops the run.
 """
 import os

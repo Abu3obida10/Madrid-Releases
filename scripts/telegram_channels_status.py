@@ -31,6 +31,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'data', 'telegram_channels_status.json')
 WORKER = os.path.join(ROOT, 'worker', 'madrid-live.deployed')
 
+# Channels the owner named that are not in the fetch list at all, with the measurement that closed them.
+# fixturesonsat is the one: the preview answers 200 and carries 20 posts, its newest is 2026-11-08T20:31Z, and every
+# post puts a satellite frequency beside a BISS decryption key. The owner's rule is that decryption keys are never
+# collected or shown, so the channel is closed rather than read for its transponders alone (owner 2026-12-10:
+# «متحاولش تقراها بالتردد بس، اقفلها»).
+EXCLUDED = {
+    'fixturesonsat': {
+        'state': 'excluded',
+        'why': 'newest post 2026-11-08T20:31Z (quiet 32 days) and every post carries a BISS decryption key beside '
+               'its frequency; keys are never collected or shown',
+        'measured_at': '2026-12-10',
+        'measured_by': 'one GET on t.me/s/fixturesonsat: 200, 20 posts on the preview',
+    },
+}
+
 QUIET_DAYS = 7
 # a channel row counts as a current yield only when it is dated on the day of the read: a row from last week says
 # the channel once published, not that it publishes now.
@@ -163,6 +178,10 @@ def build(root=ROOT):
         row['platform_note'] = ('the alias table names this channel as a platform' if row['platform']
                                 else 'no platform in the alias table names this channel')
         rows.append(row)
+    for name, rec in EXCLUDED.items():
+        rows.append({'handle': name, 'state': rec['state'], 'in_worker': False, 'in_github_lanes': False,
+                     'why': rec['why'], 'measured_at': rec['measured_at'], 'measured_by': rec['measured_by'],
+                     'platform': None, 'platform_note': 'excluded: not read at all'})
     counts = {}
     for r in rows:
         counts[r['state']] = counts.get(r['state'], 0) + 1
@@ -218,8 +237,8 @@ def main(argv):
     print(summary(doc))
     for r in doc['channels']:
         print('  %-24s %-16s worker=%-5s gh=%-5s posts24h=%-4s last=%s rows=%s events=%s'
-              % (r['handle'], r['state'], r['in_worker'], r['in_github_lanes'], r['posts_24h'],
-                 r['last_post_at'], r['newest_channel_row_date'], r['goal_events_in_live_window']))
+              % (r['handle'], r['state'], r.get('in_worker'), r.get('in_github_lanes'), r.get('posts_24h'),
+                 r.get('last_post_at'), r.get('newest_channel_row_date'), r.get('goal_events_in_live_window')))
     if '--write' in argv:
         os.makedirs(os.path.dirname(OUT), exist_ok=True)
         with open(OUT, 'w', encoding='utf-8') as f:

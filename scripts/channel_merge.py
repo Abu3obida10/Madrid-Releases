@@ -824,10 +824,13 @@ def platform_losses(prev_platform, rows):
     """(recorded, blocking): a platform that disappeared, split by whether the row may carry one at all.
 
     Owner 2026-12-09 (parent 00:34 EET): `channel_merge.py --write` refused the whole file because three rows named
-    «ثمانية 3» and «قنوات ثمانية» lost a platform, and 32 repaired ids were never published. Those rows are TV
-    channels, and the rule from 2026-12-07 is that a TV channel carries no platform - so the value going empty is
-    that rule being applied, not a value being lost. The refusal was right about the fact and wrong about what to do
-    with it: it held the whole file for a change the rules asked for.
+    «ثمانية 3» and «قنوات ثمانية» lost a platform, and 32 repaired ids were never published. The refusal was right
+    about the fact and wrong about what to do with it: it held the whole file for a change it could record.
+
+    Owner 2026-12-10 (parent): an empty platform means no source named one for this row. It does not mean the
+    channel needs none - reading a TV row's empty field as the rule working is how 66 empty platforms were filed as
+    correct. The kind of the row is a place to look, never a reason a value is allowed to be missing: the guard
+    below still records every disappearance, and only the blocking decision uses the kind.
 
     A disappearance on a TV row is written on the row and kept in the log, and the file publishes. A disappearance
     on a row that is not a TV channel - an app, a platform, or a row that does not say which it is - is still a loss
@@ -868,8 +871,8 @@ def reject_channel_name_platforms(rows):
     Owner 2026-12-09: five «ثمانية 2» broadcasts, a TIME Sport row and an MBC row showed a channel name in the
     platform field. The first five came from the published row through the carry, and a source can send the same
     value, so the check sits where every write path converges instead of inside one of them: a channel that sits
-    on no platform (tv, terrestrial) carries no platform, and the row records which value was refused rather
-    than keeping it in the hope that it is right. An app or a stream channel is named after its own platform
+    on no platform (tv, terrestrial) has no platform named for it by any source, and the row records which value
+    was refused rather than keeping it in the hope that it is right. An app or a stream channel is named after its own platform
     (StarzPlay, Apple TV, stc tv), so there the same name IS the platform and is kept.
     """
     rejected = []

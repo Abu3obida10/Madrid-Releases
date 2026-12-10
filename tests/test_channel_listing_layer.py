@@ -286,9 +286,13 @@ class BuildLayer(unittest.TestCase):
         self.assertEqual(rec['page_url'], 'https://example/tv-guide')
         self.assertEqual(rec['read_at'], '2026-12-07T01:05:00Z')
         self.assertEqual(rec['match_key'], 'k1')
-        # everything the page could not place is written down with a reason
-        self.assertEqual(len(layer['dropped']), 3)
-        self.assertTrue(all(d['reason'] for d in layer['dropped']))
+        # everything the page could not place is written down with a reason - and a read the centre has no
+        # fixture for is stored as out_of_scope instead of being called a drop (owner 2026-12-10: the read has
+        # to be kept and the centre filter belongs to publish time).
+        self.assertEqual(len(layer['dropped']), 0)
+        self.assertEqual(len(layer['out_of_scope']), 3)
+        self.assertTrue(all(d['reason'] for d in layer['out_of_scope']))
+        self.assertTrue(all(d['state'] == 'out_of_scope' for d in layer['out_of_scope']))
 
 
 class RegistryIdentityTests(unittest.TestCase):

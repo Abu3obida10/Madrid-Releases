@@ -481,9 +481,97 @@ def coverage_block(rows, matches, layer_rows, hours=COVERAGE_HOURS):
             'rows': out}
 
 
-def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLERANCE_MIN):
-    """{layer, stats}: one layer row per confidently mapped match, one dropped entry per unmapped row."""
-    layer_rows, dropped = [], []
+# A row the page carries and the centre has no fixture for is a READ, not a refusal. Owner 2026-12-10 (parent):
+# «ماتش المركز لسه مافيهوش بقى مش قادر يشيل سطر قناة، حتى لو لاير القنوات قراه» - the read has to be stored, and
+# the centre filter belongs to publish time. A row that shares the kickoff and names other teams stays a refusal.
+def carried_by_the_centre(row, matches):
+    """Does the centre carry this fixture at ANY kickoff? Names only, both sides, the same NAME_MIN the join uses.
+
+    The sentence the join gives is never consulted: a kickoff with no fixture beside it and a kickoff whose fixture
+    names other teams produce the same sentence, and only the names say whether the match is ours.
+
+    The question this answers is not «does the join accept this row» but «is this match ours at all». A row whose two
+    names appear nowhere in the centre is a match we do not carry yet: the read is kept and the centre filter runs
+    at publish time. A row whose names DO appear, at another kickoff or under another competition, is a disagreement
+    about the time and stays a refusal.
+    """
+    # a stored row keeps the names as the card prints them (`home`/`away`), a fresh one has both spellings
+    mine = ((row.get('home_ar'), row.get('away_ar')), (row.get('home_en'), row.get('away_en')),
+            (row.get('home'), row.get('away')))
+    for m in matches or []:
+        home = m.get('home_name_ar') or m.get('home') or ''
+        away = m.get('away_name_ar') or m.get('away') or ''
+        if not home or not away:
+            continue
+        for mine_home, mine_away in mine:
+            if not mine_home or not mine_away:
+                continue
+            ok_home, _ = fixture_match.side_ok(mine_home, home, fixture_match.NAME_MIN)
+            ok_away, _ = fixture_match.side_ok(mine_away, away, fixture_match.NAME_MIN)
+            if ok_home and ok_away:
+                return True
+    return False
+
+
+def scope_key(rec):
+    """What makes two cycles' rows the same read: the two clubs and the kickoff."""
+    return ('%s|%s|%s' % (str(rec.get('home') or '').strip().lower(),
+                          str(rec.get('away') or '').strip().lower(),
+                          str(rec.get('kickoff_utc') or '')[:16]))
+
+
+def carry_scope(out_of_scope, previous, matches, at):
+    """(rows, stats): this cycle's stored reads, carried forward, with the ones that came into scope marked.
+
+    A read kept today is only worth keeping if somebody can see it arrive. Every stored row carries the cycle it
+    was first seen (`first_seen_at`) and how many cycles it has been waiting (`cycles`); a row from `previous`
+    whose match is now in the centre is marked `entered_scope` with the cycle it arrived (`entered_scope_at`), and
+    counted in `entered_scope`. Without those two numbers the inversion is a promise, not a measurement.
+    """
+    stats = {'out_of_scope': len(out_of_scope), 'out_of_scope_new': 0, 'entered_scope': 0}
+    before = {}
+    for rec in previous or []:
+        if isinstance(rec, dict) and rec.get('state') == 'out_of_scope':
+            before[scope_key(rec)] = rec
+    now_keys = set()
+    for rec in out_of_scope:
+        k = scope_key(rec)
+        now_keys.add(k)
+        old = before.get(k)
+        rec['first_seen_at'] = (old or {}).get('first_seen_at') or rec.get('read_at') or at
+        rec['cycles'] = int((old or {}).get('cycles') or 0) + 1
+        if not old:
+            stats['out_of_scope_new'] += 1
+    arrived = []
+    for k, old in before.items():
+        if k in now_keys:
+            continue
+        if carried_by_the_centre(old, matches):
+            kept = dict(old)
+            kept['state'] = 'entered_scope'
+            kept['entered_scope_at'] = at
+            arrived.append(kept)
+            stats['entered_scope'] += 1
+        else:
+            kept = dict(old)
+            kept['cycles'] = int(kept.get('cycles') or 0) + 1
+            out_of_scope.append(kept)
+    stats['out_of_scope'] = len(out_of_scope)
+    stats['waiting'] = len([r for r in out_of_scope if r.get('state') == 'out_of_scope'])
+    out_of_scope.sort(key=lambda r: (r.get('kickoff_utc') or '', scope_key(r)))
+    return out_of_scope + arrived, stats
+
+
+def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLERANCE_MIN, previous=None,
+                at=None):
+    """{layer, stats}: one layer row per confidently mapped match, one out_of_scope row per read the centre has
+    no fixture for, one dropped entry per row the join refused.
+
+    `previous` is the out_of_scope list the last cycle wrote. It is how a stored read becomes a measured one: a row
+    seen before keeps its first sighting and its cycle count, and the cycle its match turns up in the centre is the
+    cycle it is marked `entered_scope` - the number that says the inversion is working, instead of a promise that
+    it will."""
+    layer_rows, dropped, out_of_scope = [], [], []
     # The competition gate runs only when the registry is supplied, and map_row always supplies it: counting every
     # evaluation is what says whether the gate is asleep or working (2026-12-09). A published zero is a fact.
     fixture_match.reset_gate_stats()
@@ -492,11 +580,25 @@ def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLER
         kick = row_kickoff(r, site_offset)
         m, score, reason = map_row(r, matches, kick=kick, tolerance=tolerance)
         if m is None:
-            dropped.append({'home': r.get('home_en') or r.get('home_ar'), 'away': r.get('away_en') or r.get('away_ar'),
-                            'league': r.get('league_en'), 'server_date': r.get('server_date'),
-                            'server_time': r.get('server_time'),
-                            'kickoff_utc': kick.strftime('%Y-%m-%dT%H:%M:%SZ') if kick else None,
-                            'reason': reason})
+            kept = {'home': r.get('home_en') or r.get('home_ar'), 'away': r.get('away_en') or r.get('away_ar'),
+                    # both spellings, because the cycle that asks whether the match has arrived asks the centre
+                    # in the names the centre writes, and the card's name is the English one
+                    'home_ar': r.get('home_ar'), 'away_ar': r.get('away_ar'),
+                    'home_en': r.get('home_en'), 'away_en': r.get('away_en'),
+                    'league': r.get('league_en'), 'server_date': r.get('server_date'),
+                    'server_time': r.get('server_time'),
+                    'kickoff_utc': kick.strftime('%Y-%m-%dT%H:%M:%SZ') if kick else None,
+                    'channels': r.get('channels') or [],
+                    'page_url': r.get('page_url'), 'read_at': r.get('read_at'),
+                    'reason': reason}
+            if not carried_by_the_centre(r, matches):
+                # the page named this fixture and we do not carry it yet. The read is kept whole so the day it
+                # enters the centre its channel is already here - the filter that hides it runs at publish time.
+                kept['state'] = 'out_of_scope'
+                out_of_scope.append(kept)
+            else:
+                kept['state'] = 'refused'
+                dropped.append(kept)
             continue
         first = r['channels'][0] if r['channels'] else {}
         rec = {
@@ -518,12 +620,15 @@ def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLER
         }
         layer_rows.append(rec)
     layer_rows.sort(key=lambda x: (x.get('kickoff_utc') or '', x.get('match_key') or ''))
+    out_of_scope, scope_stats = carry_scope(out_of_scope, previous, matches, at or stamp())
     stats = {'page_rows': len(rows), 'football_rows': len(football),
              'rows_with_channel': sum(1 for r in football if r['channels']),
              'mapped': len(layer_rows),
              'mapped_with_channel': sum(1 for r in layer_rows if r.get('channel')),
              'dropped': len(dropped),
+             'out_of_scope': len(out_of_scope),
              'competition_gate': fixture_match.gate_stats()}
+    stats.update(scope_stats)
     layer = {'schema': 1, 'source': SOURCE_NAME, 'url': SOURCE_URL,
              'site_utc_offset': site_offset, 'kick_tolerance_min': tolerance,
              'read_at': rows[0]['read_at'] if rows else None,
@@ -532,6 +637,8 @@ def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLER
                       'reason. Applied into match_channels.json by channel_listing_layer.py --apply, called '
                       'from refresh_channels.py; goal.com/ar keeps the value when the two disagree.' % tolerance),
              'counts': stats, 'matches': layer_rows, 'dropped': dropped,
+             'out_of_scope': [r for r in out_of_scope if r.get('state') == 'out_of_scope'],
+             'entered_scope': [r for r in out_of_scope if r.get('state') == 'entered_scope'],
              'page_coverage': coverage_block(rows, matches, layer_rows)}
     return layer, stats
 
@@ -557,9 +664,11 @@ def fetch(args=None):
     if not rows:
         print('no match cards parsed from %s - layer unchanged' % page_url)
         return 2
+    _prev = (load(LAYER, {}) or {})
     layer, stats = build_layer(rows, pub['matches'],
                                site_offset=int(args.get('--site-offset', SITE_UTC_OFFSET)),
-                               tolerance=int(args.get('--tolerance', KICK_TOLERANCE_MIN)))
+                               tolerance=int(args.get('--tolerance', KICK_TOLERANCE_MIN)),
+                               previous=(_prev.get('out_of_scope') or []) + (_prev.get('entered_scope') or []))
     layer.update(page_meta(page))
     layer['updated'] = stamp()
     if '--dry-run' in args:
@@ -603,7 +712,9 @@ def maybe_fetch_in_cycle(max_pages=1, gap_min=30):
             # a page that parsed to nothing is a page whose markup moved, not a day without football: keep
             # the last good layer rather than replacing it with an empty one
             raise ValueError('no match cards parsed from %s' % SOURCE_URL)
-        layer, stats = build_layer(rows, pub['matches'])
+        _prev = (load(LAYER, {}) or {})
+        layer, stats = build_layer(rows, pub['matches'],
+                                   previous=(_prev.get('out_of_scope') or []) + (_prev.get('entered_scope') or []))
         layer.update(page_meta(page))
         layer['updated'] = stamp()
         write(LAYER, layer)

@@ -89,6 +89,23 @@ class TheFetchListDropsOnlyThroughARecord(unittest.TestCase):
             self.assertTrue(rec['measured_at'], '%s is printed as skipped with no measurement date' % name)
 
 
+class AChannelThatWasClosedIsRecorded(unittest.TestCase):
+    def test_fixturesonsat_is_excluded_with_its_reason(self):
+        rec = T.EXCLUDED.get('fixturesonsat')
+        self.assertIsNotNone(rec, 'fixturesonsat was named by the owner and is not in any lane; it has to be recorded')
+        self.assertEqual(rec['state'], 'excluded')
+        self.assertIn('2026-11-08', rec['why'])
+        self.assertTrue(rec.get('measured_by'))
+
+    def test_an_excluded_channel_is_in_the_written_state_and_in_no_fetch_list(self):
+        doc = T.build()
+        handles = {r['handle']: r for r in doc['channels']}
+        self.assertIn('fixturesonsat', handles)
+        self.assertEqual(handles['fixturesonsat']['state'], 'excluded')
+        self.assertNotIn('fixturesonsat', M.TG_ALL)
+        self.assertNotIn('fixturesonsat', T.OWNER_LIST)
+
+
 class TheOwnerSpellsAPlatformMoreThanOneWay(unittest.TestCase):
     """The spellings he named are resolved where the file is written, not by the bare index.
 

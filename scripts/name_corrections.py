@@ -72,8 +72,15 @@ def apply(rows, table=None, field_alias=None):
             r[row_field + '_renamed_from'] = value
             r[row_field] = c['to']
             if field in PROVENANCE_FIELDS:
-                r[row_field + '_provenance'] = {'source': 'name_correction',
-                                                'source_label': 'data/name_corrections.json'}
+                # A correction is a statement somebody made on a page, so the page travels with it. Without the
+                # url and the read time the row says a human replaced the name and not one word about where the
+                # replacement came from, which is the same defect as a value with no provenance at all.
+                _prov = {'source': 'name_correction', 'source_label': 'data/name_corrections.json'}
+                if c.get('source_url'):
+                    _prov['source_url'] = c['source_url']
+                if c.get('read_at_utc'):
+                    _prov['read_at_utc'] = c['read_at_utc']
+                r[row_field + '_provenance'] = _prov
             notes = r.get('name_correction_notes')
             if not isinstance(notes, list):
                 notes = []

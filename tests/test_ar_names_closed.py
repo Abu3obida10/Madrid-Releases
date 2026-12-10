@@ -181,5 +181,45 @@ class NothingGeneratedShips(unittest.TestCase):
                          'a row the cycle built keeps its built document')
 
 
+
+class AStatedGroundCarriesItsPage(unittest.TestCase):
+    """A ground name taken from a page publishes the page with it, not just the word "correction"."""
+
+    def test_the_url_and_read_time_reach_the_provenance(self):
+        import name_corrections as N
+        table = {('stadium_ar', N.norm('Estadio Bernabéu')): {
+            'field': 'stadium_ar', 'from': 'Estadio Bernabéu', 'to': 'ملعب سانتياغو برنابيو',
+            'method': 'attested', 'source_url': 'https://ar.wikipedia.org/wiki/x',
+            'read_at_utc': '2026-12-10T23:38:30Z'}}
+        rows = [{'stadium_ar': 'Estadio Bernabéu'}]
+        self.assertEqual(N.apply(rows, table=table), 1)
+        self.assertEqual(rows[0]['stadium_ar'], 'ملعب سانتياغو برنابيو')
+        prov = rows[0]['stadium_ar_provenance']
+        self.assertEqual(prov['source_url'], 'https://ar.wikipedia.org/wiki/x')
+        self.assertEqual(prov['read_at_utc'], '2026-12-10T23:38:30Z')
+
+    def test_every_attested_ground_correction_names_a_page(self):
+        import name_corrections as N
+        for (field, _key), c in N.load().items():
+            if field != 'stadium_ar' or c.get('method') != 'attested':
+                continue
+            self.assertTrue(c.get('source_url'), 'no page: %s' % c.get('from'))
+            self.assertTrue(c.get('read_at_utc'), 'no read time: %s' % c.get('from'))
+
+    def test_no_ground_stores_the_latin_name_in_the_arabic_field(self):
+        """A value copied from the Latin column is not an Arabic name; it is the Latin one wearing the Arabic field.
+
+        The table is the one place a name is written by hand, so it is also the place a hand can paste the Latin
+        column in and leave a row that looks covered and states nothing.
+        """
+        import re
+        import name_corrections as N
+        for (field, _key), c in N.load().items():
+            if field != 'stadium_ar':
+                continue
+            self.assertNotEqual(c.get('to'), c.get('from'), 'latin stored as Arabic: %s' % c.get('from'))
+            self.assertTrue(re.search('[\u0600-\u06FF]', c.get('to') or ''),
+                            'no Arabic letters: %s' % c.get('from'))
+
 if __name__ == '__main__':
     unittest.main()

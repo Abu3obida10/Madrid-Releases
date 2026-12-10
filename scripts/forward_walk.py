@@ -40,6 +40,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+from refresh_channels import repair_doubled_qualifier  # one qualifier where two were written, one copy of the rule
 
 USER_AGENT = 'MadridTV-personal-app/1.0 (fixture walk; one request per page; contact via the app owner)'
 YSS = 'https://www.ysscores.com/ar'
@@ -577,6 +578,25 @@ def save_layer(path, layer, last_run=None):
         json.dump(layer, fh, ensure_ascii=False, indent=1)
 
 
+def repair_layer_names(rows) -> int:
+    """One qualifier on every name the layer publishes. Returns how many values changed.
+
+    Measured 2026-12-10: fixture_layer.json carried one doubled name (الحسين العراقي العراقي) that the served
+    kickoff_map does not supply - 0 doubled names in that read - so the row is stale, not re-read. This file is
+    append-only, so an existing row is never rewritten: without this pass the doubled name stays in the layer and in
+    every file that copies it, and a run that appends nothing never repairs it. The pass runs over existing and new
+    rows alike, so a doubled name is repaired whichever of the two it arrives in.
+    """
+    changed = 0
+    for r in rows or []:
+        for field_name in ('home_ar', 'away_ar'):
+            fixed = repair_doubled_qualifier(r.get(field_name))
+            if fixed != r.get(field_name):
+                r[field_name] = fixed
+                changed += 1
+    return changed
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--served', required=True, help='base URL of the served worker')
@@ -596,9 +616,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     site = Site(pause=args.pause)
     rows_out, appended, refused = walk(site, candidates_from_kickoff_map(
         kickoff_map['payload'], kickoff_map['url'], kickoff_map['read_at_utc']), existing)
+    doubled_repaired = repair_layer_names(rows_out)
 
     print(json.dumps(dict(centre_rows=len(centre['payload'].get('matches') or []), layer_rows_before=len(existing),
-                          appended=len(appended), refused=len(refused), site_reads=site.reads), ensure_ascii=False))
+                          appended=len(appended), refused=len(refused), doubled_repaired=doubled_repaired,
+                          site_reads=site.reads), ensure_ascii=False))
     for r in refused:
         print('refused: %s %s v %s (%s): %s' % (r['date'], r['home'], r['away'], r['competition'], r['reason']), file=sys.stderr)
     if args.dry_run:

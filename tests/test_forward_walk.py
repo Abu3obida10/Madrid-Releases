@@ -37,6 +37,20 @@ def row(mid, home, hid, away, aid, date='الأحد 20-12-2026'):
     return dict(match_id=mid, date_heading=date, home=home, away=away, home_id=hid, away_id=aid, status='0')
 
 
+class TestDoubledQualifier(unittest.TestCase):
+    """The layer is append-only, so a doubled name written once would stay in it forever."""
+
+    def test_a_stale_row_is_published_with_one_qualifier(self):
+        rows = [{'match_key': 'k', 'home_ar': 'الحسين العراقي العراقي', 'away_ar': 'المصافي'}]
+        self.assertEqual(fw.repair_layer_names(rows), 1)
+        self.assertEqual((rows[0]['home_ar'], rows[0]['away_ar']), ('الحسين العراقي', 'المصافي'))
+
+    def test_a_real_repeated_word_is_left_alone(self):
+        rows = [{'home_ar': 'دبليو دبليو كي أرينا', 'away_ar': 'بي بي سي عربي'}]
+        self.assertEqual(fw.repair_layer_names(rows), 0)
+        self.assertEqual((rows[0]['home_ar'], rows[0]['away_ar']), ('دبليو دبليو كي أرينا', 'بي بي سي عربي'))
+
+
 class TestKeys(unittest.TestCase):
     def test_build_key_shape(self):
         self.assertEqual(fw.build_key('2026-12-20', '2026-12-20T20:00:00Z', '10260', '9826'),

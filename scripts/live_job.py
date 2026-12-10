@@ -16,6 +16,7 @@ import resolve_channel_ids as R
 import name_corrections  # the Arabic name table, one owner for both lanes
 import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two ids print the same name
+from refresh_channels import repair_doubled_qualifier  # one qualifier where two were written, one copy of the rule
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -685,6 +686,22 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         _out_rows += [dict(r, ys_match_id=live_match_id(r.get('ys_match_id'), r.get('match_key'), r.get('source_url')))
                       for r in (load(lp).get('rows') or []) if r.get('match_key') not in _seen]
         _out_rows.sort(key=lambda r: (r['kickoff_utc'] or '', str(r.get('ys_match_id') or '')))
+    # a name that arrives with its qualifier takes a second one when team_display_names decides one for the same id:
+    # the feed prints الأهلي السعودي and the qualifier table appends السعودي again, so 8 of 379 published rows said
+    # الأهلي السعودي السعودي while the centre and the channels file said it once. Measured 2026-12-10: the same 8
+    # rows in match_live and match_stats, 0 keys where one file is doubled and the other is not, and match_channels
+    # carries the single form for every one of them. The repair runs on the rows this run publishes, carried rows
+    # included: a carried row is published by this run, and repairing only the rows the run read would leave the
+    # published file doubled until each of them was read again.
+    _doubled = 0
+    for _r in _out_rows:
+        for _side in ('home_ar', 'away_ar'):
+            _fixed = repair_doubled_qualifier(_r.get(_side))
+            if _fixed != _r.get(_side):
+                _r[_side] = _fixed
+                _doubled += 1
+    if _doubled:
+        print('doubled qualifier repaired on %d name(s)' % _doubled)
     # how long ago each fixture's own time was. Stamped on the carried rows too: this run publishes them.
     for _r in _out_rows:
         _r['kickoff_passed_s'] = kickoff_passed_s(_r.get('kickoff_utc'), now)
@@ -695,6 +712,7 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         updated_at=iso(now), stopped=stopped,
         team_names_missing=_missing_names,
         team_names_qualified=_qualified,
+        team_names_doubled_repaired=_doubled,
         rows=_out_rows)
     # Owner 2026-12-07 (parent): the guard speaks only for a write this run would make. refresh-live passes
     # --skip-match-live because the results agent owns that file, and until this ran after the branch a run that
@@ -737,6 +755,14 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         for src, dst in (('referee_ar', 'referee'), ('stadium_ar', 'stadium')):
             if r.get(src) and c.get(dst) != r[src]:
                 c[dst] = r[src]; c['fetched_at'] = r['read_at_utc']; changed += 1
+    # the same doubled qualifier reached this file and stays here: a card keeps the name it was created with, so 8
+    # published cards said الأهلي السعودي السعودي after the rows above stopped printing it. The card is repaired
+    # where it stands, on every run, so the file heals without waiting for each fixture to be read again.
+    for c in cards['rows']:
+        for side in ('home', 'away'):
+            _fixed = repair_doubled_qualifier(c.get(side))
+            if _fixed != c.get(side):
+                c[side] = _fixed; changed += 1
     if changed:
         if 'generated_at' in cards:
             cards['generated_at'] = iso(now)

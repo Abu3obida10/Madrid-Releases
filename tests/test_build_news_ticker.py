@@ -648,6 +648,55 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertEqual(h['feeds']['blocked_streak'], 3)
         self.assertFalse(h['ok'])
 
+    X_ROW = {'ok': False, 'kind': 'x', 'blocked': True, 'state': 'blocked',
+             'error': 'HTTPError: HTTP Error 403: Forbidden', 'reason': B.X_BLOCK_REASON,
+             'attempts': 3, 'first_seen': '2026-12-10T11:45:13Z', 'last_seen': '2026-12-10T12:00:00Z',
+             'checked_at': '2026-12-10T12:00:00Z'}
+
+    def test_a_channel_the_runner_is_refused_by_is_a_recorded_block(self):
+        # 2026-12-10: fifteen X profiles answered 403 in the same build while the same GET answered 200 from outside
+        # GitHub. That is one fact about the address the build runs from, so it is named with its reason, its first
+        # sighting and the attempts it has cost - not fifteen bare failures that redden the gate for ever.
+        h = self.block({'x:mi2040mim': dict(self.X_ROW)}, self.feeds())
+        self.assertEqual([r['name'] for r in h['failed']], [], 'a recorded block is not an unexplained failure')
+        self.assertEqual([(r['name'], r['kind'], r['state'], r['attempts'])
+                          for r in h['blocked_channels']], [('x:mi2040mim', 'channel', 'blocked', 3)])
+        row = h['blocked_channels'][0]
+        self.assertEqual(row['since'], '2026-12-10T11:45:13Z', 'the row carries when the block was first seen')
+        self.assertEqual(row['last_seen'], '2026-12-10T12:00:00Z')
+        self.assertIn('403', row['reason'])
+        self.assertEqual(h['degraded_counts']['blocked_channels'], 1)
+        self.assertEqual(h['degraded_counts']['blocked'], 0, 'a channel block is not a feed block')
+        self.assertEqual(h['feeds']['blocked_now'], 0)
+        self.assertTrue(h['degraded'])
+        self.assertTrue(h['ok'], 'a door shut from outside is named, not reddened')
+
+    def test_a_channel_that_fails_without_a_recorded_block_is_still_a_fault(self):
+        # the other half: only a row that says `blocked` gets the recorded treatment. Anything else is unexplained
+        # and keeps reddening the gate.
+        h = self.block({'x:mi2040mim': {'ok': False, 'kind': 'x', 'error': 'HTTPError: 500'}}, self.feeds())
+        self.assertEqual([(r['name'], r['state']) for r in h['failed']], [('x:mi2040mim', 'fetch')])
+        self.assertEqual(h['blocked_channels'], [])
+        self.assertFalse(h['ok'])
+
+    def test_the_x_cadence_asks_once_every_six_builds_and_also_on_the_clock(self):
+        now = B.dt.datetime(2026, 12, 10, 12, 0, tzinfo=B.dt.timezone.utc)
+        blocked = {'x_cache': {'checked_at': '2026-12-10T11:45:00Z', 'builds_since': 0, 'attempts': 1,
+                               'first_seen': '2026-12-10T11:45:00Z', 'last_seen': '2026-12-10T11:45:00Z',
+                               'error': 'HTTPError: HTTP Error 403: Forbidden'}}
+        self.assertTrue(B.x_fetch_due({}, now)[0], 'a family nobody has asked is due')
+        self.assertFalse(B.x_fetch_due(blocked, now)[0], 'a block recorded this build is not asked again')
+        self.assertEqual(B.x_fetch_due(dict(blocked, x_cache=dict(blocked['x_cache'], builds_since=4)), now)[0],
+                         False)
+        self.assertTrue(B.x_fetch_due(dict(blocked, x_cache=dict(blocked['x_cache'], builds_since=5)), now)[0],
+                        'the sixth build asks again')
+        # builds stop, and a block that lifts while the workflow is paused has to be found by the clock
+        old = dict(blocked['x_cache'], checked_at='2026-12-10T05:59:00Z')
+        self.assertTrue(B.x_fetch_due({'x_cache': old}, now)[0], 'six hours without a build still asks once')
+        # a family that answered is asked every build: the cadence is for the block, not for the source
+        answered = {'x_cache': {'checked_at': '2026-12-10T11:59:00Z', 'builds_since': 0, 'attempts': 0}}
+        self.assertTrue(B.x_fetch_due(answered, now)[0])
+
     def test_a_block_that_follows_a_throttle_starts_its_own_count(self):
         prev = {'not_read': [{'name': 'kooora', 'kind': 'feed', 'state': 'throttled', 'throttle_streak': 2}]}
         h = self.block({}, self.feeds(kooora=dict(self.BLOCKED)), prev_health=prev)

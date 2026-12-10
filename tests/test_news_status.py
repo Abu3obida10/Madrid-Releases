@@ -38,6 +38,30 @@ def run(report_doc, existing=None):
 
 
 class NewsStatus(unittest.TestCase):
+    def test_a_finished_run_over_failing_sources_is_not_a_healthy_status(self):
+        # 2026-12-10 (parent): the file said `ok: true` with fifteen X profiles answering 403 in the same build.
+        # `ok` means the build finished and keeps that meaning; the strip not being whole is its own flag, its own
+        # count and a reason for every source that failed.
+        r, doc = run({'attempt_utc': '2026-12-10T11:45:35Z', 'ok': True, 'items': 113,
+                      'channels_failed': ['x:a', 'x:b'], 'feeds_failed': [],
+                      'degraded': True, 'sources_failed': 2,
+                      'failed_reasons': {'x:a': 'HTTPError: HTTP Error 403: Forbidden',
+                                         'x:b': 'HTTPError: HTTP Error 403: Forbidden'}})
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertTrue(doc['ok'], 'the build did finish, and ok still answers that')
+        self.assertTrue(doc['degraded'], 'a finished run over two dark sources is not a healthy status')
+        self.assertEqual(doc['sources_failed'], 2)
+        self.assertEqual(sorted(doc['failed_reasons']), ['x:a', 'x:b'])
+        self.assertIn('403', doc['failed_reasons']['x:a'])
+
+    def test_a_build_that_never_reported_is_not_degraded_by_default(self):
+        # the failure path has no report to read, so the flag must not invent one: `ok` false is the verdict there
+        r, doc = run(None)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertFalse(doc['ok'])
+        self.assertFalse(doc['degraded'])
+        self.assertEqual(doc['failed_reasons'], {})
+
     def test_the_window_the_build_used_travels_with_the_status(self):
         # 2026-12-10 (parent): the morning read needs the tier, not an impression. The build reports which rung of
         # the freshness ladder it served and the widest age it declared, and both land here.

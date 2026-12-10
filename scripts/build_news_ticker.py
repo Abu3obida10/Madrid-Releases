@@ -312,6 +312,23 @@ X_HANDLES = ['mi2040mim', 'mj_aldamkhi', 'TOSPORTHD', 'kuwaity__10', 'euroAS2020
 # browser agent. The header is the whole difference, and it is one GET per handle per build, cached like a channel.
 X_UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
         'Chrome/122.0.0.0 Safari/537.36')
+# Measured 2026-12-10 11:45:13Z, the first build that ran the X read: all fifteen profiles answered
+# `HTTPError: HTTP Error 403: Forbidden` in the same build, and the same GET with the same headers answered 200
+# with the whole page from outside GitHub a few minutes later. A refusal that arrives on every profile at once is
+# one fact about the address the build runs from, not fifteen facts about fifteen accounts, so it is recorded
+# once - with this reason, its first and last sighting and the attempts it has cost - instead of fifteen bare
+# failures with no date and no count.
+X_BLOCK_REASON = ('403 from the build runner: the same GET answers 200 from outside GitHub, '
+                  'so the profile page and the header are not what is refused')
+# A blocked family is asked again once every X_EVERY_BUILDS builds, and at least once every X_EVERY_HOURS of wall
+# clock. The build count alone is never if the workflow itself stops, which is exactly when a block would lift
+# unnoticed: six builds is ~14 minutes at the measured 2.3-minute cadence, six hours is the longest a closed door
+# goes unchecked.
+X_EVERY_BUILDS = 6
+X_EVERY_HOURS = 6
+# the two answers that are about the address rather than about the handle: a block and a rate limit. A 404 is a
+# handle that does not exist and belongs to that one row, never to the family.
+X_REFUSAL_CODES = ('403', '429')
 # A strip line needs words. Measured 2026-12-10 11:15Z on the owner's own channel list: 35 of 252 posts in a day
 # carried fewer than twenty Arabic letters - "🇫🇷", "👀🔥", "💎" - and each one that shipped was a line with
 # nothing on it. Twenty is the floor, and a post under it is counted under its own name so the number is
@@ -3480,6 +3497,29 @@ def mirror_fetch_due(src, prev_health, now):
     return False, cache
 
 
+def x_fetch_due(prev_health, now):
+    """(due, cache): whether this build asks X for its profiles, and what the last attempt answered.
+
+    A profile that refuses the build runner refuses every profile in the same build, so the family is asked on a
+    cadence of its own instead of fifteen requests every two minutes. Two conditions, and the second one is not a
+    duplicate of the first: builds stop, and a block that lifts while the workflow is paused has to be found by the
+    clock rather than by a build that never runs. A family that answered is due on the next build whatever the
+    cache says - the cadence exists for the block, not for the source.
+    """
+    cache = ((prev_health or {}).get('x_cache') or {})
+    if not cache or not cache.get('error'):
+        return True, cache
+    if int(cache.get('builds_since') or 0) + 1 >= X_EVERY_BUILDS:
+        return True, cache
+    try:
+        checked = dt.datetime.strptime(cache.get('checked_at') or '', '%Y-%m-%dT%H:%M:%SZ')
+    except (TypeError, ValueError):
+        return True, cache
+    if (now - checked.replace(tzinfo=dt.timezone.utc)).total_seconds() >= X_EVERY_HOURS * 3600:
+        return True, cache
+    return False, cache
+
+
 def list_serves(list_rows, mirror_rows, now):
     """Whether the publisher's list carries this desk instead of its mirror.
 
@@ -4641,7 +4681,7 @@ def source_cadence_minutes(row):
     return gaps[mid] if len(gaps) % 2 else (gaps[mid - 1] + gaps[mid]) / 2.0
 
 
-def source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health=None):
+def source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health=None, x_cache=None):
     """The served health block: one verdict, and one list of what is wrong with it.
 
     `ok` used to mean channels only while feeds_ok sat beside it saying the
@@ -4689,7 +4729,24 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     preview_off_rows = []
     channel_silent_rows = []
     paused_rows = []
+    # the channel loop below fills this one too: a channel blocked at the build's own address is a recorded
+    # state, and it has to be collected before the feeds are walked
+    blocked_rows = []
     for name, row in sorted(per.items()):
+        if row.get('blocked'):
+            # A channel the build's own address is refused by is a recorded block, not an unexplained fault. It is
+            # named with its reason, its first and last sighting and the attempts it has cost, and counted on its
+            # own counter instead of reddening a gate over a door that is shut from outside the building. Measured
+            # 2026-12-10 11:45Z: fifteen X profiles answered 403 in one build while the same GET answered 200 from
+            # outside GitHub, and the gate went red for a fact about the runner's address.
+            blocked_rows.append({'name': name, 'kind': 'channel', 'state': 'blocked',
+                                 'error': row.get('error'), 'reason': row.get('reason'),
+                                 'attempts': row.get('attempts'),
+                                 'first_seen': row.get('first_seen'), 'last_seen': row.get('last_seen'),
+                                 'checked_at': row.get('checked_at'),
+                                 'since': row.get('first_seen') or _since(name, 'blocked'),
+                                 'blocked_streak': int(row.get('attempts') or 1)})
+            continue
         if not row.get('ok'):
             failed_rows.append({'name': name, 'kind': 'channel', 'state': 'fetch',
                                 'error': row.get('error')})
@@ -4752,7 +4809,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # someone wrote down, or a desk that answered and had nothing new), or UNEXPLAINED (a fault nobody has
     # explained yet). A desk in KNOWN is named with its reason and is not a success; a desk in UNEXPLAINED is
     # what makes the gate red. No source may pass without saying which of the three it is.
-    read_rows, known_rows, refused_rows, throttled_rows, blocked_rows, mirror_only_rows = [], [], [], [], [], []
+    read_rows, known_rows, refused_rows, throttled_rows, mirror_only_rows = [], [], [], [], []
     for name in published:
         row = feed_health.get(name) or {}
         if row.get('mirror_only') and not row.get('items_kept'):
@@ -4862,9 +4919,12 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     throttled_feeds = sorted(r['name'] for r in throttled_rows)
     _throttled = len(throttled_rows)
     _throttle_streak_max = max([r['throttle_streak'] for r in throttled_rows] or [0])
-    blocked_feeds = sorted(r['name'] for r in blocked_rows)
-    _blocked = len(blocked_rows)
-    _blocked_streak_max = max([r['blocked_streak'] for r in blocked_rows] or [0])
+    blocked_feeds = sorted(r['name'] for r in blocked_rows if r['kind'] == 'feed')
+    # a blocked FEED and a blocked CHANNEL are two different questions: `feeds.blocked_now` counts the declared
+    # desks, and the channel count travels on its own so the arithmetic over the declared list cannot move
+    _blocked = len(blocked_feeds)
+    _blocked_channels = len(blocked_rows) - _blocked
+    _blocked_streak_max = max([r['blocked_streak'] for r in blocked_rows if r['kind'] == 'feed'] or [0])
     # A redirect loop is named in BOTH `redirected` (why the desk is dark) and
     # `failed` (why the gate is red). Naming it only in one of them is what let it read as fine.
     redirect_rows = [_row(n, r, 'redirect') for n, r in sorted(feed_health.items()) if r.get('redirect')]
@@ -5003,15 +5063,21 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # reads back from its own previous output.
             'mirror_cache': {n: v['mirror_cache_entry'] for n, v in (feed_health or {}).items()
                              if v.get('mirror_cache_entry')},
+            # what the next build reads instead of asking X again: when the family was last asked, how many
+            # builds ago, how many attempts the block has cost, and the error it answered with
+            'x_cache': x_cache or {},
             'ok': _accounted,
             # A source that is declared and not working, with its reason written down,
             # is a degraded feed rather than a red gate. This says so without moving `ok`.
-            'degraded': (_refused_known + _empty + _stale + _blocked + len(preview_off_rows)
+            'degraded': (_refused_known + _empty + _stale + _blocked + _blocked_channels + len(preview_off_rows)
                          + len(mirror_only_rows)) > 0,
             # `degraded: true` alone does not say whether that is a desk asleep
             # or a desk that has refused us for a month. One explicit counter per state, beside the verdict.
             'degraded_counts': {'refused_known': _refused_known, 'empty': _empty, 'stale': _stale,
                                 'throttled': _throttled, 'blocked': _blocked,
+                                # a channel blocked at the build's own address is its own count: it is not a desk
+                                # that went quiet, and it must not hide inside the feed number
+                                'blocked_channels': _blocked_channels,
                                 # a closed preview is its own count: it is not silence, and a reader who wants to
                                 # know why a channel shows nothing has to be able to tell the two apart
                                 'preview_off': len(preview_off_rows),
@@ -5106,6 +5172,9 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # again and not what the gate turns on, so it is gone rather than left to mean something else.
             'throttled': throttled_feeds,
             'blocked': blocked_feeds,
+            # a channel blocked at the build's own address: named with its reason and its dates, counted apart
+            # from the feeds, and not a row that makes `ok` false over something the build cannot change
+            'blocked_channels': [r for r in blocked_rows if r['kind'] == 'channel'],
             'carried': sum(1 for it in items if it.get('carried_at')),
             # A feature that silently does nothing looks exactly like a quiet hour.
             # attempted/skipped_no_tool say whether it ran at all, players/numbers/mapped_ar say how much of a
@@ -5219,8 +5288,22 @@ def main(argv):
     # X profiles are read the way a channel is: one GET, the same cache so a quiet handle does not cost a
     # request every cycle, and the same per-source row in the health block. The source name carries the `x:`
     # prefix so a post's url is built from the handle and not from a status id.
+    # The cadence is not the channel cadence: a profile that refuses the runner refuses every profile in the same
+    # build, so the family is asked once every X_EVERY_BUILDS builds - or once every X_EVERY_HOURS of wall clock
+    # when the builds themselves stop - and the builds in between carry the recorded block instead of spending
+    # fifteen requests to learn the same thing again.
+    x_due, x_prev = x_fetch_due(prev_health, now)
+    x_attempted, x_refused = [], []
     for handle in X_HANDLES:
         name = 'x:' + handle
+        if not x_due:
+            # not asked this build: the row says so, with the reason, the attempts and the dates it was measured
+            per[name] = {'ok': False, 'kind': 'x', 'blocked': True, 'cached': True, 'state': 'blocked',
+                         'error': x_prev.get('error') or X_BLOCK_REASON, 'reason': X_BLOCK_REASON,
+                         'attempts': int(x_prev.get('attempts') or 0),
+                         'first_seen': x_prev.get('first_seen'), 'last_seen': x_prev.get('last_seen'),
+                         'checked_at': x_prev.get('checked_at')}
+            continue
         cached = channel_cache.get(name) or {}
         if serve_channel_from_cache(cached, now):
             posts[name] = [list(r) for r in (cached.get('posts') or [])]
@@ -5228,10 +5311,14 @@ def main(argv):
             per[name]['cached'] = True
             per[name]['cache_age_min'] = int(minutes_since(cached.get('fetched_at'), now) or 0)
             continue
+        x_attempted.append(name)
         try:
             html = get_x('https://x.com/%s' % handle)
         except Exception as e:  # noqa: BLE001
             per[name] = {'ok': False, 'kind': 'x', 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
+            # a refusal of the address is 403 or 429; a 404 is about the handle and stays that handle's failure
+            if any('HTTP Error %s' % _code in str(e) for _code in X_REFUSAL_CODES):
+                x_refused.append(name)
             channel_cache.pop(name, None)
             continue
         dx = {}
@@ -5256,6 +5343,26 @@ def main(argv):
         channel_cache[name] = {'fetched_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
                                'posts': parsed, 'newest': per[name]['newest'],
                                'per': {k: v for k, v in per[name].items() if k != 'cached'}}
+    # One verdict for the family, written where the next build reads it. Every profile asked answering an HTTP
+    # error is the block; a build where only some profiles refused is not a block at all and keeps the channel
+    # cadence, so one handle that died cannot stop the other fourteen from being read.
+    if not x_due:
+        x_cache_state = dict(x_prev, builds_since=int(x_prev.get('builds_since') or 0) + 1)
+    elif x_attempted and len(x_refused) == len(x_attempted):
+        _x_stamp = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+        x_cache_state = {'checked_at': _x_stamp, 'builds_since': 0,
+                         'attempts': int(x_prev.get('attempts') or 0) + 1,
+                         'first_seen': x_prev.get('first_seen') or _x_stamp,
+                         'last_seen': _x_stamp,
+                         'error': per[x_refused[0]].get('error') or X_BLOCK_REASON}
+        for _name in x_refused:
+            per[_name].update({'blocked': True, 'state': 'blocked', 'reason': X_BLOCK_REASON,
+                               'attempts': x_cache_state['attempts'],
+                               'first_seen': x_cache_state['first_seen'],
+                               'last_seen': x_cache_state['last_seen'],
+                               'checked_at': _x_stamp})
+    else:
+        x_cache_state = {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'builds_since': 0, 'attempts': 0}
     save_channel_cache(channel_cache)
     feeds, feed_health = [], {}
     mirror_fetches = mirror_skips = list_rereads = 0
@@ -5555,7 +5662,8 @@ def main(argv):
                 'error': v.get('error')}
                for n, v in sorted(per.items())]
     sources += []  # feeds ride in their own list: the served 'sources' array stays one row per channel
-    health_block = source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health)
+    health_block = source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health,
+                                       x_cache=x_cache_state)
     feed_sources = feed_sources_rows(health_block, feed_health, stats)
     doc = {'schema': 1, 'block': 'news_ticker', 'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -5625,6 +5733,10 @@ def main(argv):
             f.write('\n')
         print('written %s and %s' % (OUT, LOG))
     # the run report the always() status step reads, written on every outcome so a failed build still names itself
+    _failed_names = sorted(log['counts']['channels_failed']) + sorted(log['counts']['feeds_failed'])
+    _failed_reasons = {n: ((per.get(n) or feed_health.get(n) or {}).get('error')
+                           or (per.get(n) or feed_health.get(n) or {}).get('reason'))
+                       for n in _failed_names}
     report = {'attempt_utc': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'ok': True,
               'channels_read': log['counts']['channels_read'], 'channels_failed': log['counts']['channels_failed'],
               'feeds_read': log['counts']['feeds_read'], 'feeds_failed': log['counts']['feeds_failed'],
@@ -5643,10 +5755,25 @@ def main(argv):
                           'with_lineup': (graphic or {}).get('with_lineup', 0),
                           'named': (graphic or {}).get('named_total', 0),
                           'arabic_mapped': (graphic or {}).get('arabic_mapped_total', 0)},
+              # The run finished and the strip is not whole. `ok` answers "did the build complete" and always has;
+              # a status file that read green over fifteen sources that answered nothing answered a question nobody
+              # asked. These three carry the second answer - the flag, the count, and the reason for every source
+              # that failed - so the diagnostics screen never has to guess which desk is dark or why.
+              'degraded': bool((health_block or {}).get('degraded') or _failed_names
+                               or throttled_feeds or blocked_feeds),
+              'sources_failed': len(_failed_names),
+              'failed_reasons': _failed_reasons,
               # a throttle that survived the delay is a different problem from a quiet desk, so it is named in
-              # the run report the diagnostics screen reads instead of being absorbed by the carried headlines
-              'reason': ('throttled: %d desks answered 429 in one run even with the delay' % len(throttled_feeds)
-                         if len(throttled_feeds) >= 4 else '')}
+              # the run report the diagnostics screen reads instead of being absorbed by the carried headlines.
+              # A source that failed is named here too: the count and the flag say how many, this says which.
+              'reason': '; '.join(_r for _r in (
+                  ('throttled: %d desks answered 429 in one run even with the delay' % len(throttled_feeds)
+                   if len(throttled_feeds) >= 4 else ''),
+                  ('sources_failed: %d (%s%s)' % (len(_failed_names), ', '.join(_failed_names[:6]),
+                                                  ', +%d more' % (len(_failed_names) - 6)
+                                                  if len(_failed_names) > 6 else '')
+                   if _failed_names else ''),
+              ) if _r)}
     try:
         with open(REPORT, 'w', encoding='utf-8') as f:
             json.dump(report, f, ensure_ascii=False, indent=1)

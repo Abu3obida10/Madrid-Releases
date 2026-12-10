@@ -61,6 +61,13 @@ def main(argv):
         'feeds_read': report.get('feeds_read'),
         'feeds_failed': report.get('feeds_failed'),
         'items': report.get('items'),
+        # The run finished and the strip is not whole: `ok` answers "did the build complete", and a file that read
+        # green over fifteen sources that answered nothing answered a question nobody asked. These three are the
+        # second answer - the flag, the count, and the reason for every source that failed, so the screen never has
+        # to guess which desk is dark. A build that reports none of them keeps `degraded` false and the count null.
+        'degraded': bool(report.get('degraded')),
+        'sources_failed': report.get('sources_failed'),
+        'failed_reasons': report.get('failed_reasons') or {},
         # the freshness tier the build served and the widest age it declared. The ladder widens the window on a thin
         # night, and a status file that cannot say which tier ran leaves the morning read guessing whether the strip
         # was thin or the window was wide. A build that reports neither keeps the last pair it had.

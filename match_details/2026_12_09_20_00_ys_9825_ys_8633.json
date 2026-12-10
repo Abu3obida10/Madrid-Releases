@@ -14,7 +14,9 @@
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
- "absent": {},
+ "absent": {
+  "goals": "goals_fewer_than_score: the goal list on this row says 1-3 and the score says 2-4, so the list is dropped and the score stands; the fixture is read again next build"
+ },
  "conflicts": [
   {
    "field": "round",
@@ -735,7 +737,7 @@
   }
  },
  "value_changed_at": "2026-12-09T23:22:12Z",
- "written_at": "2026-12-10T00:20:27Z",
+ "written_at": "2026-12-10T00:47:13Z",
  "absent_dropped": {
   "value_changed_at": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page, probe page) do not state value_changed_at at all",
   "goals": "goals_fewer_than_score",
@@ -743,54 +745,8 @@
   "goals_witness.state": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page, probe page) do not state goals_witness at all",
   "stats": "removed_unwitnessed"
  },
- "goals": [
-  {
-   "minute": 13,
-   "team": "home",
-   "player_ar": "مارتن أوديجارد",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v92/Athletes/11583",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
-  },
-  {
-   "minute": 2,
-   "team": "away",
-   "player_ar": "كيليان مبابي ",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v89/Athletes/39820",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
-  },
-  {
-   "minute": 4,
-   "team": "away",
-   "player_ar": "يان ديوماندي",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v34/Athletes/201651",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
-  },
-  {
-   "minute": 19,
-   "team": "away",
-   "player_ar": "كيليان مبابي ",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v89/Athletes/39820",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
-  }
- ],
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
- },
  "absent_reason": {
-  "goals": "the score says 2-4 and the goal list read here names 4 goal(s), so the block is not published and the gap is ours"
+  "goals": "the goal list on this row says 1-3 and the score says 2-4, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "stats": {
   "rows": [
@@ -1134,5 +1090,16 @@
    "page_away": "Real Madrid",
    "checked_at_utc": "2026-12-09T16:06:33Z"
   }
+ },
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 2,
+   "away": 4
+  },
+  "found": {
+   "home": 1,
+   "away": 3
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
  }
 }

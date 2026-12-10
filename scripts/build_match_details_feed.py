@@ -2007,6 +2007,7 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read, layer=None):
         sources.append({'source': S_FILGOAL, 'source_url': fg.get('source_url'),
                         'read_at_utc': fg.get('read_at_utc')})
     if (not r.get('name_ar') and layer_names_the_referee(layer)
+            and layer_read_is_from_the_match_day(layer, rec.get('match_key'))
             and not rec.get('referee_ar') and not ref_ar_lookup(r.get('name_latin'))):
         # the lane read this page itself, so the citation is the row's own url and read time - a url rebuilt from
         # the id is not what was read. It is tried before the file built from the same lane, because the file is
@@ -4100,7 +4101,20 @@ def unread_reason_code(fg):
     return 'page_for_the_same_two_clubs' if fg.get('slug_both') else 'page_found_for_other_fixture'
 
 
-def fill_referee_from_the_live_layer(doc, row):
+def layer_read_is_from_the_match_day(row, match_key):
+    """Whether the lane's read of this page happened on the day the fixture is played.
+
+    A referee is appointed hours before kickoff, and the lane's file is not re-read every cycle, so a name read the
+    day before can be a name that has since changed. A read from the match's own day is the only one this build
+    publishes; an older one leaves the field absent with `stale_read`, which states a fact about our data instead of
+    putting a name on the screen that the appointment may have replaced.
+    """
+    read = str((row or {}).get('fetched_at') or '')[:10]
+    day = str(match_key or '').split('|')[0]
+    return bool(read) and bool(day) and read == day
+
+
+def fill_referee_from_the_live_layer(doc, row, match_key=None):
     """Write the referee the lane read onto a row this build read nothing for, and write nothing else.
 
     A followed fixture nothing has been read for is in the index with every block absent `not_probed` and
@@ -4112,6 +4126,17 @@ def fill_referee_from_the_live_layer(doc, row):
     if not isinstance(doc, dict) or not layer_names_the_referee(row):
         return False
     if not row.get('url') or not row.get('fetched_at'):
+        return False
+    if isinstance(doc.get('referee'), dict) and doc['referee'].get('name_ar'):
+        # it fills a gap and nothing else: a name this document already publishes was read from a page of its own,
+        # and a second source replacing it would be one page overruling another with no evidence between them
+        return False
+    if not layer_read_is_from_the_match_day(row, match_key):
+        # the page names the referee, but the read is older than the day of the match: the name is not published,
+        # and the row says why instead of leaving the gap unexplained
+        absent = doc.get('absent')
+        if isinstance(absent, dict) and not doc.get('referee'):
+            absent['referee'] = 'stale_read'
         return False
     doc['referee'] = {'name_ar': row['referee'],
                       'name_ar_source': 'source',
@@ -4925,7 +4950,7 @@ def main():
                     postponed_indexed += 1
                 elif rec.get('followed'):
                     _nd, _nr = unread_followed_row(rec, comp, fg_reason)
-                    if fill_referee_from_the_live_layer(_nd, ys_layer.get(mk)):
+                    if fill_referee_from_the_live_layer(_nd, ys_layer.get(mk), mk):
                         # the index says the same thing the document does: the field is there, so it is not
                         # also listed as a block nothing was probed for
                         _nr['has']['referee'] = True

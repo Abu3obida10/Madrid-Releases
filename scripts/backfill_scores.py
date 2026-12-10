@@ -617,24 +617,50 @@ def has_score(row):
         not isinstance(s.get('home'), bool) and not isinstance(s.get('away'), bool)
 
 
+# One counter over four different facts is a number about the tool, not about the work: a fixture skipped because
+# it already carries a score is finished, one skipped because its kickoff is in the future is not due, and one with
+# no kickoff cannot be read at all. They are counted apart, and each skipped row keeps its own sentence and code.
+def _tally(entries, field):
+    """{code: count} over one field of a list of rows - one entry may carry a code or a list of codes."""
+    out = {}
+    for e in entries or []:
+        v = e.get(field)
+        for code in (v if isinstance(v, list) else [v]):
+            if code:
+                out[code] = out.get(code, 0) + 1
+    return dict(sorted(out.items()))
+
+
+SKIP_CODES = {
+    'already_has_a_score': 'the row already carries a score: nothing to fill',
+    'not_yet_played': 'the kickoff is still in the future: nothing to read yet',
+    'no_kickoff': 'the row carries no kickoff time, so it cannot enter a window',
+    'void': 'the fixture is postponed, cancelled or abandoned',
+}
+
+
 def select(rows, now):
     """(candidates, skipped). A candidate is a fixture that has kicked off, carries no score, and is not a
-    void fixture. Everything else is skipped with the reason it was skipped."""
+    void fixture. Everything else is skipped with the sentence it was skipped for and a code that counts it."""
     cands, skipped = [], []
     for r in rows:
         k = kickoff(r)
         if not k:
-            skipped.append({'match_key': r.get('match_key'), 'reason': 'no kickoff time'})
+            skipped.append({'match_key': r.get('match_key'), 'reason': 'no kickoff time',
+                            'reason_code': 'no_kickoff'})
             continue
         if k > now:
-            skipped.append({'match_key': r.get('match_key'), 'reason': 'kickoff is in the future'})
+            skipped.append({'match_key': r.get('match_key'), 'reason': 'kickoff is in the future',
+                            'reason_code': 'not_yet_played'})
             continue
         if has_score(r):
-            skipped.append({'match_key': r.get('match_key'), 'reason': 'already has a score'})
+            skipped.append({'match_key': r.get('match_key'), 'reason': 'already has a score',
+                            'reason_code': 'already_has_a_score'})
             continue
         st = str(r.get('status') or '').strip().lower()
         if st in VOID_STATUSES:
-            skipped.append({'match_key': r.get('match_key'), 'reason': 'status is %s' % st})
+            skipped.append({'match_key': r.get('match_key'), 'reason': 'status is %s' % st,
+                            'reason_code': 'void'})
             continue
         cands.append(r)
     return cands, skipped
@@ -782,6 +808,9 @@ def main(argv=None):
     cands, skipped = select(rows, now)
     table = competition_table(rows, now)
     print('past fixtures with no score: %d (skipped %d)' % (len(cands), len(skipped)))
+    for code, n in _tally(skipped, 'reason_code').items():
+        # four different facts, four numbers: a single total says how much the tool looked at, not what it found
+        print('  skipped %-20s %4d  %s' % (code, n, SKIP_CODES.get(code, '')))
     for e in table:
         if e['missing']:
             print('  %-34s past %3d  scored %3d  missing %3d  %s'
@@ -819,8 +848,10 @@ def main(argv=None):
     notes = {}          # match_key -> reasons gathered on the way, emitted only if the fixture stays open
     stopped = {}        # source -> the code that stopped it (403/429); that source is not read again this run
 
-    def note(row, reason):
-        notes.setdefault(row.get('match_key'), []).append(reason)
+    def note(row, code, text):
+        # the sentence a person reads, and the code a counter can count: a free-text-only reason cannot be totalled,
+        # and a total with no per-row reason cannot be checked
+        notes.setdefault(row.get('match_key'), []).append({'code': code, 'text': text})
     for row in cands:
         t = kickoff(row)
         cairo = (t + dt.timedelta(hours=2)).date().isoformat()
@@ -839,7 +870,7 @@ def main(argv=None):
                 if e.code in (403, 429):
                     stopped['filgoal'] = e.code
                 else:
-                    note(row, '%s unreadable: %s' % (FG_MATCH % fid, e))
+                    note(row, 'page_unreadable', '%s unreadable: %s' % (FG_MATCH % fid, e))
 
         # 2. ysscores: the match id match_stats already resolved for this fixture
         mid = ys_match_id(row, stats_ids)
@@ -854,7 +885,7 @@ def main(argv=None):
                 if e.code in (403, 429):
                     stopped['ysscores'] = e.code
                 else:
-                    note(row, '%s unreadable: %s' % (YS_MATCH % mid, e))
+                    note(row, 'page_unreadable', '%s unreadable: %s' % (YS_MATCH % mid, e))
 
         # 3. the 365 day listing, one request per Cairo date, shared by every fixture of that day
         y, m, d = cairo.split('-')
@@ -881,14 +912,14 @@ def main(argv=None):
             r365['match_evidence']['listing'] = ALLSCORES % (ds, ds)
             reads.append(r365)
         else:
-            note(row, 'no 365 game: %s' % why)
+            note(row, 'no_365_game', 'no 365 game: %s' % why)
 
         # decide from what was read
         oriented = []
         for r in reads:
             o, side_note = orient(r, row)
             if o is None:
-                note(row, '%s: %s' % (r['source'], side_note))
+                note(row, 'page_not_oriented', '%s: %s' % (r['source'], side_note))
                 continue
             o['side_note'] = side_note
             oriented.append(o)
@@ -896,15 +927,15 @@ def main(argv=None):
         ended = [r for r in reads if read_status(r) == 'ended' and score_pair(r)]
         voided = [r for r in reads if read_status(r) in ('postponed', 'cancelled')]
         if voided:
-            note(row, 'source says %s' % read_status(voided[0]))
+            note(row, 'source_says_void', 'source says %s' % read_status(voided[0]))
             continue
         if not ended:
             states = ', '.join('%s=%s' % (r['source'], read_status(r)) for r in reads) or 'no source page found'
-            note(row, 'no source says the match ended (%s)' % states)
+            note(row, 'no_source_says_ended', 'no source says the match ended (%s)' % states)
             continue
         pairs = {score_pair(r) for r in ended}
         if len(pairs) > 1:
-            note(row, 'sources disagree: %s' % '; '.join('%s %d-%d' % (r['source'], score_pair(r)[0], score_pair(r)[1])
+            note(row, 'sources_disagree', 'sources disagree: %s' % '; '.join('%s %d-%d' % (r['source'], score_pair(r)[0], score_pair(r)[1])
                                                           for r in ended))
             continue
         home, away = pairs.pop()
@@ -912,7 +943,8 @@ def main(argv=None):
         if not primary.get('read_at_utc'):
             # the page came out of the local cache. It was read at a moment this run cannot name, so the fixture is
             # not filled from it: a replay is not a read, and a row that says "read" must have been read.
-            note(row, '%s came from the page cache, which is not a read' % primary['source'])
+            note(row, 'cache_replay_is_not_a_read',
+                 '%s came from the page cache, which is not a read' % primary['source'])
             continue
         rec = {'home': home, 'away': away,
                'source': primary['source'],
@@ -944,14 +976,16 @@ def main(argv=None):
     # every one of those is the same unanswered question. A fixture that got a score is not open, whatever
     # a secondary source did on the way.
     merged = {}
-    for k, reasons in notes.items():
+    for k, seen in notes.items():
         if k in filled:
             continue
-        merged[k] = {'match_key': k, 'reasons': reasons}
+        merged[k] = {'match_key': k,
+                     'reasons': [x['text'] for x in seen],
+                     'reason_codes': [x['code'] for x in seen]}
     comp_of = {r.get('match_key'): r.get('competition_ar') for r in rows}
     for k, e in merged.items():
         e['competition_ar'] = comp_of.get(k)
-        e['reason'] = '; '.join(e.pop('reasons'))
+        e['reason'] = '; '.join(e['reasons'])
     open_rows = sorted(merged.values(), key=lambda e: (e.get('competition_ar') or '', e['match_key']))
 
     # ---- the file the centre builder consumes
@@ -967,8 +1001,11 @@ def main(argv=None):
            'open': open_rows,
            'competitions': table,
            'counts': {'candidates': len(cands), 'filled': len(filled), 'open': len(open_rows),
-                      'skipped': len(skipped), 'pages_read': pages, 'days_read': len(days),
+                      'skipped': len(skipped), 'skipped_by_reason': _tally(skipped, 'reason_code'),
+                      'open_by_reason': _tally(open_rows, 'reason_codes'),
+                      'pages_read': pages, 'days_read': len(days),
                       'cache_replays': cache_replays},
+           'skipped_rows': skipped,
            'stopped_sources': stopped}
     with open(a.out, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
@@ -1014,9 +1051,17 @@ def report_md(out, rows, now):
                      % (c, e['past'], e['scored'], e['missing'], f, o, e['coverage']))
     lines.append('| **all** | **%d** | **%d** | **%d** | **%d** | **%d** | |'
                  % (tot['past'], tot['scored'], tot['missing'], tot['filled'], tot['open']))
+    lines += ['', '## Skipped, by why', '']
+    for code, n in (out.get('counts', {}).get('skipped_by_reason') or {}).items():
+        lines.append('- `%s` - %d - %s' % (code, n, SKIP_CODES.get(code, '')))
+    lines += ['', '## Still open, by why', '']
+    for code, n in (out.get('counts', {}).get('open_by_reason') or {}).items():
+        lines.append('- `%s` - %d' % (code, n))
     lines += ['', '## Still open', '']
     for o in out['open']:
-        lines.append('- `%s` - %s' % (o.get('match_key'), o.get('reason') or o.get('error') or o.get('stage')))
+        codes = ', '.join(o.get('reason_codes') or [])
+        lines.append('- `%s` - %s%s' % (o.get('match_key'), o.get('reason') or o.get('error') or o.get('stage'),
+                                        (' [%s]' % codes) if codes else ''))
     return '\n'.join(lines) + '\n'
 
 

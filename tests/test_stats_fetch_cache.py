@@ -135,5 +135,51 @@ class ThePathIsNotTheDefault(unittest.TestCase):
         self.assertIsNone(S.CACHE_ARG)
 
 
+class FailedReadsAreRemembered(unittest.TestCase):
+    """A fill run that forgets a 404 pays for it on every call and never reaches the pages behind it."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.saved = (S.CACHE, S.CACHE_NO_EXPIRY, dict(S.FETCH_STATS), S.fetch)
+        S.CACHE = self.dir
+        S.CACHE_NO_EXPIRY = True
+        S.FETCH_STATS.clear()
+        S.FETCH_STATS.update({'hit': 0, 'miss': 0, 'fetch': 0})
+
+    def tearDown(self):
+        S.CACHE, S.CACHE_NO_EXPIRY, _stats, S.fetch = self.saved
+        S.FETCH_STATS.clear()
+        S.FETCH_STATS.update(_stats)
+
+    def test_a_failure_is_answered_from_the_file_on_the_next_call(self):
+        S.fetch = lambda url: (None, 'http 404')
+        body, how, _ = S.cached_fetch('https://example.invalid/x', 'fm_1.html', 3600)
+        self.assertIsNone(body)
+        self.assertEqual(how, 'http 404')
+        self.assertTrue(os.path.exists(os.path.join(self.dir, 'fm_1.html.miss')))
+        calls = []
+        S.fetch = lambda url: calls.append(url) or ('should not happen', None)
+        body2, how2, _ = S.cached_fetch('https://example.invalid/x', 'fm_1.html', 3600)
+        self.assertIsNone(body2)
+        self.assertEqual(how2, 'http 404')
+        self.assertEqual(calls, [])
+
+    def test_a_page_that_answers_removes_the_note(self):
+        S.fetch = lambda url: (None, 'http 404')
+        S.cached_fetch('https://example.invalid/x', 'fm_2.html', 3600)
+        self.assertTrue(os.path.exists(os.path.join(self.dir, 'fm_2.html.miss')))
+        os.remove(os.path.join(self.dir, 'fm_2.html.miss'))
+        S.fetch = lambda url: ('page', None)
+        body, how, _ = S.cached_fetch('https://example.invalid/x', 'fm_2.html', 3600)
+        self.assertEqual(body, 'page')
+        self.assertFalse(os.path.exists(os.path.join(self.dir, 'fm_2.html.miss')))
+
+    def test_the_plain_run_keeps_no_failure_note(self):
+        S.CACHE_NO_EXPIRY = False
+        S.fetch = lambda url: (None, 'http 404')
+        S.cached_fetch('https://example.invalid/x', 'fm_3.html', 3600)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, 'fm_3.html.miss')))
+
+
 if __name__ == '__main__':
     unittest.main()

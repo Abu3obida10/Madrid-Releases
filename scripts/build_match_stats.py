@@ -427,10 +427,21 @@ def cached_fetch(url, key, ttl=None):
         FETCH_STATS['hit'] += 1
         return (open(p, encoding='utf-8').read(), 'cache',
                 time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(os.path.getmtime(p))))
+    # a read that failed is a fact about the source too, and a fill run that forgets it pays for the same 404 on
+    # every call and never reaches the pages behind it. The failure is kept beside the page and answered from
+    # there while the fill run lasts; a page that later answers deletes the note.
+    if CACHE_NO_EXPIRY and os.path.exists(p + '.miss'):
+        FETCH_STATS['hit'] += 1
+        return (None, open(p + '.miss', encoding='utf-8').read().strip() or 'miss',
+                time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(os.path.getmtime(p + '.miss'))))
     FETCH_STATS['miss'] = FETCH_STATS.get('miss', 0) + 1
     body, err = fetch(url)
     if body:
         open(p, 'w', encoding='utf-8').write(body)
+        if os.path.exists(p + '.miss'):
+            os.remove(p + '.miss')
+    elif CACHE_NO_EXPIRY and err:
+        open(p + '.miss', 'w', encoding='utf-8').write(err)
     FETCH_STATS['fetch'] += 1
     # the file's own time, so a fetch and a later hit of that same file report the same read instant
     stamp = os.path.getmtime(p) if body and os.path.exists(p) else time.time()
@@ -1675,8 +1686,6 @@ def main():
                 continue
         elif fetched_live >= N_PER_RUN:
             continue
-        if fetched:
-            time.sleep(SPACING)
         fetched += 1
         if _p == 1:
             fetched_finished += 1
@@ -1698,6 +1707,8 @@ def main():
             entry.pop('stats', None)
             print('ID_UNVERIFIED %s | id %s | page ids %s | fixture ids %s'
                   % (entry['match_key'], mid, '/'.join(sorted(pids)), '/'.join(sorted(fids))))
+            if how != 'cache':
+                time.sleep(SPACING)
             continue
         if verdict == 'partial':
             entry['id_check'] = 'partial'
@@ -1706,6 +1717,11 @@ def main():
         fot = parse_fotmob(body) if body else {'values': {}, 'block_found': False}
         ys_url = 'https://www.ysscores.com/ar/match/%s/x' % mid
         ys_body, ys_how, _ys_read_at = cached_fetch(ys_url, 'ys_%s.html' % mid, _ttl)
+        # the gap between reads is owed to the source, not to the disk. A row served from the cache asked
+        # nothing of anyone, so a run filling a cache does not pay the source's delay for it - that delay is
+        # what kept a build at five minutes whether it read the network or a file.
+        if how != 'cache' or ys_how != 'cache':
+            time.sleep(SPACING)
         ys = parse_ys_stats(ys_body) if ys_body else {}
         rows = build_rows(fot['values'], ys, fm_url, ys_url, NOW)
         if rows:

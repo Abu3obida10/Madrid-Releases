@@ -27,7 +27,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from feed_stamp import save_feed  # noqa: E402
-from match_identity import postponed_key  # noqa: E402
+from match_identity import postponed_key, rejected_key  # noqa: E402
 
 
 def apply(patch, root, dry_run=False, with_untimed_centre=False):
@@ -65,15 +65,21 @@ def apply(patch, root, dry_run=False, with_untimed_centre=False):
         else:
             row.pop('legacy_keys', None)
         if op.get('same_fixture'):
-            rej = [k for k in (row.get('rejected_legacy_keys') or []) if k != old]
+            rej = [j for j in (row.get('rejected_legacy_keys') or []) if rejected_key(j) != old]
             if rej:
                 row['rejected_legacy_keys'] = rej
             else:
                 row.pop('rejected_legacy_keys', None)
         else:
             rej = list(row.get('rejected_legacy_keys') or [])
-            if old not in rej:
-                rej.append(old)
+            # 2026-12-10: this line used to append the bare key while the rest of the file writes
+            # {'key': ..., 'why': ...}. The field carried two shapes and every comparison against it was
+            # dict-only, so one key could be recorded twice and 46 of 99 published entries were invisible to
+            # the guards. One shape from here on.
+            if not any(rejected_key(j) == old for j in rej):
+                rej.append({'key': old,
+                            'why': 'retired by a channel key repair to %s; the old key named another fixture'
+                                   % str(new)})
             row['rejected_legacy_keys'] = rej
         moved.append((old, new))
 

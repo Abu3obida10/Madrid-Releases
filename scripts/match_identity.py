@@ -222,3 +222,28 @@ def retime_canon(canon, kickoff_utc):
     if not new_time:
         return canon
     return '|'.join([new_time] + parts[1:])
+
+
+def rejected_key(item):
+    """The key a `rejected_legacy_keys` entry names, in either shape the field is written in.
+
+    2026-12-10: the field carries two shapes - `{'key': ..., 'why': ...}` from apply_match_channels_patch.py and
+    fixture_layer_merge.py, and a bare string from apply_channel_key_repair.py. Three guards compared only the dict
+    shape (fixture_layer_merge's moved_away, apply_match_channels_patch's retired_keys, build_match_center's
+    kept_keys), so 46 of the 99 entries published on 2026-12-10 were invisible to every guard that stops a retired
+    key from coming back as a new fixture, while kickoff_policy._key_times read both. The same blind comparison ran in
+    the writers, which is how one key could be recorded twice - once in each shape. One shape is written from now on;
+    every reader normalises, because the entries already published stay as they were written.
+    """
+    k = item.get('key') if isinstance(item, dict) else item
+    return k if isinstance(k, str) and k else None
+
+
+def rejected_keys(row):
+    """Every key this row's `rejected_legacy_keys` names, both shapes, in order. [] when the row has none."""
+    out = []
+    for item in (row or {}).get('rejected_legacy_keys') or ():
+        k = rejected_key(item)
+        if k:
+            out.append(k)
+    return out

@@ -37,6 +37,12 @@ a duplicate - do not "fix" it by keeping both.
 import json
 import os
 import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import match_identity  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYER = os.path.join(ROOT, 'fixture_layer.json')
@@ -197,9 +203,8 @@ def merge(feed, layer):
         by_pair.setdefault(id_pair(m.get('match_key')), m)
         for k in m.get('legacy_keys') or []:
             moved_away.add(k)
-        for j in m.get('rejected_legacy_keys') or []:
-            if isinstance(j, dict) and j.get('key'):
-                moved_away.add(j['key'])
+        for rk in match_identity.rejected_keys(m):
+            moved_away.add(rk)
         if m.get('rekeyed_from'):
             moved_away.add(m['rekeyed_from'])
     for r in layer.get('rows') or []:
@@ -268,7 +273,7 @@ def merge(feed, layer):
                 old['legacy_keys'] = legacy
             elif retired and retired != k:
                 rejected = list(old.get('rejected_legacy_keys') or [])
-                if not any(isinstance(j, dict) and j.get('key') == retired for j in rejected):
+                if not any(match_identity.rejected_key(j) == retired for j in rejected):
                     rejected.append({'key': retired,
                                      'why': 'retired by a correction to %s; the old key names the old time'
                                             % str(want or k)})

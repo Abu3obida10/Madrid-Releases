@@ -16,6 +16,12 @@ second edit.
 import json
 import os
 import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import match_identity  # noqa: E402
 
 KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|(ys:\d+)\|(ys:\d+)$')
 # Owner 2026-12-08 (parent, 06:05): a fixture whose kickoff the organiser never announced publishes no time, so
@@ -66,9 +72,8 @@ def retired_keys(feed):
             out.add(k)
         if m.get('rekeyed_from'):
             out.add(m['rekeyed_from'])
-        for j in m.get('rejected_legacy_keys') or []:
-            if isinstance(j, dict) and j.get('key'):
-                out.add(j['key'])
+        for rk in match_identity.rejected_keys(m):
+            out.add(rk)
     return out
 
 
@@ -103,7 +108,7 @@ def apply_patch(feed, patch):
             already = cur is not None and (
                 old_key in (cur.get('legacy_keys') or [])
                 or cur.get('rekeyed_from') == old_key
-                or any(isinstance(j, dict) and j.get('key') == old_key
+                or any(match_identity.rejected_key(j) == old_key
                        for j in cur.get('rejected_legacy_keys') or []))
             if already:
                 out['skipped'] += 1     # this correction is already in the file
@@ -162,7 +167,7 @@ def apply_patch(feed, patch):
         # as the row that carries it (tests/test_legacy_key_kickoff.py). It is kept where a moved key belongs -
         # rekeyed_from, the patch's key_map, and rejected_legacy_keys with the reason.
         rejected = list(old.get('rejected_legacy_keys') or [])
-        if not any(isinstance(j, dict) and j.get('key') == old_key for j in rejected):
+        if not any(match_identity.rejected_key(j) == old_key for j in rejected):
             rejected.append({'key': old_key,
                              'why': 'retired by a kickoff correction to %s; the old key names the old time'
                                     % str(row.get('kickoff_utc') or new_key)})
@@ -218,7 +223,7 @@ def apply_centre(centre, patch):
         if 'canon' in r:
             r['canon'] = row.get('canon')
         rejected = list(r.get('rejected_legacy_keys') or [])
-        if not any(isinstance(j, dict) and j.get('key') == old_key for j in rejected):
+        if not any(match_identity.rejected_key(j) == old_key for j in rejected):
             rejected.append({'key': old_key,
                              'why': 'retired by a kickoff correction to %s; the old key names the old time'
                                     % str(row.get('kickoff_utc') or new_key)})

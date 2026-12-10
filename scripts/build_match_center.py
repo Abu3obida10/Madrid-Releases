@@ -1832,8 +1832,7 @@ def guard_rows(out, prev_rows, merged=(), held=(), out_of_scope=()):
     if lost_keys and lost_keys <= set(out_of_scope):
         return
     kept_keys = {k for r in out
-                 for k in list(r.get('legacy_keys') or [])
-                 + [j.get('key') for j in (r.get('rejected_legacy_keys') or []) if j.get('key')]}
+                 for k in list(r.get('legacy_keys') or []) + match_identity.rejected_keys(r)}
     if (lost <= len(merged) + len(held) and all(k in kept_keys for k in merged)
             and all(not key_has_time(k) for k in held)):
         return

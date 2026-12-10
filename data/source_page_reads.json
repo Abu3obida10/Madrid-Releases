@@ -61,5 +61,48 @@
     }
    ]
   }
+ },
+ "sources_note": "The news lane's half of this file: every desk whose only road was its Google News mirror, and the address measured on the publisher's own site with the answer it gave. A desk in here is closed to us for a measured reason, not forgotten - the ticker keeps logging it as mirror_only and this says why that will not change on its own. `state` names the kind of road left: blocked_by_bot_wall, blocked_by_robots_policy, no_article_list, list_frozen, or rss_from_site when the site publishes a feed of its own. Method: GET the address with a browser User-Agent and read the body, because a 403 whose body is a challenge page is a bot wall and not an empty sitemap, and a 200 is not a pass until the rows are articles carrying publish times. Measured 2026-12-10T06:03:00Z.",
+ "sources": {
+  "almasryalyoum": {
+   "url": "https://www.almasryalyoum.com/sitemap.xml",
+   "declared_in_robots": true,
+   "code": 403,
+   "answer": "a Cloudflare challenge page titled 'Just a moment...', not a sitemap",
+   "state": "blocked_by_bot_wall",
+   "note": "robots.txt declares this sitemap and the site answers 403 to a plain GET. Same wall on /news-sitemap.xml."
+  },
+  "alarabiya_sport": {
+   "url": "https://www.alarabiya.net/ar-news-sitemap.xml",
+   "declared_in_robots": true,
+   "code": 403,
+   "answer": "an Arabic access-denied page titled 'تم رفض الوصول'",
+   "state": "blocked_by_bot_wall",
+   "note": "robots.txt declares ar-news-sitemap.xml, sitemap.xml, ar-images-sitemap.xml and ar-videos-sitemap.xml; every one of them answered 403."
+  },
+  "aljazeera_sport": {
+   "url": "https://www.aljazeera.net/news-sitemap.xml",
+   "declared_in_robots": true,
+   "code": null,
+   "answer": "not requested: the feed entry carries list_news false because the site's robots policy excludes it",
+   "state": "blocked_by_robots_policy",
+   "note": "mirror newest row 2026-12-09T20:00:00Z at 03:58Z, so the mirror is 8 hours behind and the list is closed."
+  },
+  "shorouknews": {
+   "url": "https://www.shorouknews.com/sitemap.xml",
+   "declared_in_robots": false,
+   "code": 200,
+   "answer": "500 <loc> entries, every one a section page such as /egypt/Eg-Politics, and no article URL among them",
+   "state": "no_article_list",
+   "note": "/news-sitemap.xml answers 302 to /404.aspx, and robots.txt declares no sitemap at all."
+  },
+  "filgoal": {
+   "url": "https://www.filgoal.com/sitemaps/listurls_sectionId_1_number_200.xml",
+   "declared_in_robots": true,
+   "code": 200,
+   "answer": "200 article rows, each with news:title and news:publication_date, but the newest publication date is 2025-12-30T10:30:38+02:00",
+   "state": "list_frozen",
+   "note": "346 days old on 2026-12-10. A cache-busting query returned the same rows and dates; the article page it lists states datePublished 2025-12-30 itself, and the homepage carries article ids up to 542859 against 520227 in the list, so the site publishes and the sitemap does not. /rss redirects to /home/rss, which is an HTML page with no items; /rss/all answers 'Sorry, this service is no longer available.' The only live list is the homepage HTML, which is a parser, not an address."
+  }
  }
 }

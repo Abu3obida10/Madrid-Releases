@@ -463,6 +463,48 @@ def record_source(rec):
     return KIND_UNRECORDED
 
 
+def _read_stating_another_minute(rec):
+    """The read recorded on this row that states a kickoff other than the one published."""
+    published = _utc(rec.get('kickoff_utc'))
+    if published is None:
+        return None
+    for src in rec.get('kickoff_sources') or []:
+        if not isinstance(src, dict):
+            continue
+        value = _utc(src.get('value_utc'))
+        if value is not None and value != published:
+            return src
+    return None
+
+
+def mark_correction_disagreement(rows):
+    """A row whose time a correction settled, and whose own recorded read states another minute, says so.
+
+    The published value stays the correction: it is the time a page quoted, and the read beside it is the weaker
+    record. What may not happen is the silence - a correction that outranks a read and records nothing about it
+    leaves a fixed-looking time in the tree that no later reader can check. The row keeps both values and the
+    counter beside the file names how many rows are in that state, so the disagreement is a number that moves
+    instead of a fact nobody knows. Returns how many rows carry it.
+    """
+    found = 0
+    for rec in rows or []:
+        settled = (str(rec.get('kickoff_source_agreement') or '') == 'corrected'
+                   or rec.get('kickoff_policy') == 'pinned')
+        other = _read_stating_another_minute(rec) if settled else None
+        if other is None:
+            rec.pop('kickoff_source_disagreement', None)
+            continue
+        rec['kickoff_source_disagreement'] = {
+            'value_utc': other.get('value_utc'),
+            'source': other.get('url'),
+            'read_at_utc': other.get('read_at_utc'),
+            'rule': 'the correction is published and this read states another minute; both are kept so the '
+                    'disagreement is counted rather than settled in silence',
+        }
+        found += 1
+    return found
+
+
 def source_kind_conflicts(rows):
     """Every row whose kickoff_source does not match its kickoff_source_kind.
 
@@ -480,6 +522,9 @@ def source_kind_conflicts(rows):
         kind = r.get('kickoff_source_kind')
         if not kind:
             continue
+        if r.get('kickoff_source_disagreement') and _read_stating_another_minute(r) is None:
+            out.append({'match_key': r.get('match_key'), 'kind': kind, 'kickoff_source': r.get('kickoff_source'),
+                        'why': 'a disagreement flag with no read stating another minute'})
         src = r.get('kickoff_source')
         is_url = bool(src) and str(src).strip().lower().startswith('http')
         if _names_schedule_as_origin(r):
@@ -572,7 +617,10 @@ def origin_counts(rows):
     without_time = 0
     key_time_no_row_time = 0
     schedule = 0
+    disagreeing = 0
     for r in rows:
+        if r.get('kickoff_source_disagreement'):
+            disagreeing += 1
         kind = r.get('kickoff_source_kind')
         if _names_schedule_as_origin(r):
             schedule += 1
@@ -594,7 +642,8 @@ def origin_counts(rows):
         ORIGIN_FROM_SCHEDULE: schedule,
         ORIGIN_UNKNOWN: by[KIND_UNRECORDED],
         'no_time': without_time,
-        'two_reads_disagree': by[KIND_CONFLICTED],
+        'two_reads_disagree': by[KIND_CONFLICTED] + disagreeing,
+        'correction_overruled_a_read': disagreeing,
         'by_kind': by,
         'unrecognised': other,
         'key_time_no_row_time': key_time_no_row_time,
@@ -707,7 +756,17 @@ def apply(rows, slots=None, pins=None, now=None):
             if not _pin_matches(rec, pin):
                 continue
             matched.add(id(pin))
+            _previous = rec.get('kickoff_utc')
             rec['kickoff_utc'] = ko.strftime('%Y-%m-%dT%H:%M:%SZ')
+            # A correction that moves a time keeps the minute it overruled and when it overruled it. Without that,
+            # the served row states a time whose only witness is the pin file: nothing on the row says the value
+            # moved, so a read that comes back stating the old minute cannot be seen to disagree with anything.
+            if _previous and str(_previous) != rec['kickoff_utc']:
+                rec['kickoff_previous_utc'] = str(_previous)
+                rec['kickoff_changed_at'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')
+            else:
+                rec.pop('kickoff_previous_utc', None)
+                rec.pop('kickoff_changed_at', None)
             rec['date'] = ko.strftime('%Y-%m-%d')
             if 'kickoff_gmt' in rec:
                 rec['kickoff_gmt'] = ko.strftime('%H:%M')
@@ -819,6 +878,7 @@ def apply(rows, slots=None, pins=None, now=None):
             SLOT_IMPOSSIBLE_WHY)
         rec['kickoff_slot_state'] = SLOT_UNUSUAL
         counts['unusual_slot'] += 1
+    counts['correction_overruled_a_read'] = mark_correction_disagreement(rows)
     for rec in rows:
         if record_source(rec) == KIND_UNRECORDED:
             counts['unrecorded'] = counts.get('unrecorded', 0) + 1

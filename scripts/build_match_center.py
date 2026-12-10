@@ -2935,13 +2935,14 @@ def load_commentator_page_index():
     """
     out = {}
 
-    def put(mk, name, page, when, label):
+    def put(mk, name, page, when, label, kind='source'):
         name = (name or '').strip() if isinstance(name, str) else ''
         page = (page or '').strip() if isinstance(page, str) else ''
         when = (when or '').strip() if isinstance(when, str) else ''
-        if not (mk and name and page and when):
+        if not (mk and page and when):
             return
-        out.setdefault(mk, []).append((fold_person_name(name), page, when, label))
+        # an empty name is kept, as the record that a check happened and printed nobody - never as a page for a name
+        out.setdefault(mk, []).append((fold_person_name(name) if name else '', page, when, label, kind))
 
     for r in (load(EVIDENCE_FILE).get('channels') or []):
         if isinstance(r, dict):
@@ -2955,10 +2956,38 @@ def load_commentator_page_index():
         if isinstance(r, dict):
             put(r.get('match_key'), r.get('commentator') or r.get('commentator_ar'), r.get('url'),
                 r.get('fetched_at'), 'channel_ys_layer.json')
+    # filgoal pages are read only for what they did NOT print here: a filgoal page that prints the same name is a
+    # confirmation, and a confirmation is not the page the name came from.
+    # Joining it as `source_url` would answer "who said this" with "someone else also says it".
+    # The page is put with the name it printed, not with an empty name.
+    # An empty name in this index means "a page was read and printed nobody", and settle_commentator_provenance
+    # records that on the row as `name_checked_no_name`. Writing an empty name for a filgoal page that DID print a
+    # commentator said "checked, printed nobody" about 42 rows whose page printed a name - 39 the same man, 3 a
+    # different one. The name is kept and marked `confirmation`, so it is never joined as the page the name came
+    # from, and it is never read as an empty check.
+    for mk, e in (load(FILGOAL_PAGES).get('matches') or {}).items():
+        if isinstance(e, dict) and not e.get('error'):
+            printed = ((e.get('aux') or {}).get('commentator') or '').strip()
+            put(mk, printed, e.get('source_url'), e.get('read_at_utc'), 'data/filgoal_match_pages.json',
+                'confirmation' if printed else 'checked')
     return out
 
 
-def settle_commentator_provenance(rec, ch, page_index=None):
+def commentator_provenance_line(rows):
+    """One line for the four states a published name can be in - the reader every one of those fields needs."""
+    named = [r for r in rows or [] if (r.get('commentator_ar') or '').strip()]
+    with_page = [r for r in named if ((r.get('commentator_provenance') or {}).get('source_url')
+                                      and (r.get('commentator_provenance') or {}).get('read_at_utc'))]
+    no_page = [r for r in named if r not in with_page]
+    checked = [r for r in no_page if (r.get('commentator_provenance') or {}).get('name_checked_no_name')]
+    confirmed = [r for r in named if (r.get('commentator_provenance') or {}).get('commentator_confirmed_by')]
+    said = [r for r in named if (r.get('commentator_provenance') or {}).get('said_by')]
+    return ('commentators: %d named | %d with a page and a read time | %d with no page (%d of them checked and '
+            'printed nobody) | %d confirmed by another page | %d with a named source'
+            % (len(named), len(with_page), len(no_page), len(checked), len(confirmed), len(said)))
+
+
+def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
     """Say who said the name, and put the page behind it when a committed file already holds that page.
 
     2026-12-10 04:24, two orders in one pass:
@@ -3011,7 +3040,8 @@ def settle_commentator_provenance(rec, ch, page_index=None):
                     break
         if page is None:
             for cand in (page_index or {}).get(rec.get('match_key') or '', []):
-                if cand[0] == want:
+                # a page that printed the same name is a confirmation, not the page the name came from
+                if cand[0] == want and (len(cand) < 5 or cand[4] != 'confirmation'):
                     page = (cand[1], cand[2], cand[3])
                     break
         if page:
@@ -3019,7 +3049,33 @@ def settle_commentator_provenance(rec, ch, page_index=None):
             prov['read_at_source'] = 'joined_from_' + page[2]
             prov['page_joined_from'] = page[2]
             prov.pop('page_not_recorded', None)
+            prov.pop('name_checked_no_name', None)
             changed += 1
+        else:
+            # 65 of the 225 names have a page that was read and printed no
+            # commentator. The row said `said_by_absent` - "nobody said this name" - which reads the same as
+            # "nobody looked". A page read for this fixture whose own record carries no name is a check that
+            # happened and came back empty, and the page, its read time and the file that holds it go on the row.
+            # only a page whose own record carries no name is a check that printed nobody; a page that printed a
+            # name carries that name in the index and is not this
+            empty = next((c for c in (page_index or {}).get(rec.get('match_key') or '', []) if c[0] == ''), None)
+            if empty:
+                block = {'source_url': empty[1], 'read_at_utc': empty[2], 'read_from': empty[3]}
+                if prov.get('name_checked_no_name') != block:
+                    prov['name_checked_no_name'] = block
+                    changed += 1
+    # The page that CONFIRMS a name is not the page the name came from. A filgoal
+    # page that prints the same name is recorded as a confirmation - source, page, read time and the name as the
+    # page printed it - and `page_not_recorded` stays where it is, because it asks a different question.
+    if isinstance(fg, dict):
+        shown = (fg.get('name_ar') or '').strip()
+        if shown and fold_person_name(shown) == want:
+            block = {'source': fg.get('source'), 'source_url': fg.get('source_url'),
+                     'read_at_utc': fg.get('read_at_utc'), 'name_ar': shown,
+                     'read_from': fg.get('source_label')}
+            if prov.get('commentator_confirmed_by') != block:
+                prov['commentator_confirmed_by'] = block
+                changed += 1
     if changed or rec.get('commentator_provenance') is not prov:
         rec['commentator_provenance'] = prov
     return changed
@@ -4230,7 +4286,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
-        settle_commentator_provenance(rec, ch, page_index)
+        settle_commentator_provenance(rec, ch, page_index, fg_record_for(fg_commentators, rec))
         mark_commentator_page_not_recorded(rec)
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
@@ -4287,7 +4343,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
-        settle_commentator_provenance(rec, ch, page_index)
+        settle_commentator_provenance(rec, ch, page_index, fg_record_for(fg_commentators, rec))
         mark_commentator_page_not_recorded(rec)
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
@@ -4989,6 +5045,10 @@ def main(argv=None):
     _weekly = elgoal_weekly.apply(doc['matches'], elgoal_weekly.load(), resolve=registry_channel_name)
     doc['elgoal_weekly'] = _weekly
     print(elgoal_weekly.summary_line(_weekly))
+
+    # The four states a name can be in are counted here so the number is read
+    # off the log instead of being reconstructed with jq hours later. A field nobody counts is a field nobody checks.
+    print(commentator_provenance_line(doc['matches']))
 
     _lane_failed = any('FAILED' in str(v) for k, v in sources.items() if 'channel' in k.lower())
     _gaps = label_channel_gaps(doc['matches'], _lane_failed, now_utc())

@@ -2456,6 +2456,41 @@ def assert_empty_competitions_say_why(doc, label='this file'):
     return 0
 
 
+# A screen reading this file has to tell "the source has no table for this competition" from "the table is there and
+# empty", and that difference lives in `status`, a vocabulary only this build knows. `table_in_source` says it in one
+# value on the entry itself, so the reader does not have to know the states to read the fact.
+NO_TABLE_STATES = ('no_table_in_source', 'no_table', 'no_source', 'no_competition')
+UNCONFIRMED_ID_STATES = ('unreachable',)
+
+
+def mark_table_in_source(doc):
+    """Put `table_in_source` on every competition: true, false, or null when no id here was ever confirmed.
+
+    Owner 2026-12-10 (parent): a competition with no table must read as "no table at the source", not as an empty
+    table, and the reader must not have to infer it from the status vocabulary. So each entry carries the answer
+    directly. `unreachable` is null rather than false on purpose: for those the source does carry a table and our id
+    was the thing that was wrong, so claiming the source has none would be the same wrong blame the Arabic sentence
+    pass removed.
+    """
+    seen = {True: 0, False: 0, None: 0}
+    for name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        st = rec.get('status')
+        if st in NO_TABLE_STATES:
+            rec['table_in_source'] = False
+        elif st in UNCONFIRMED_ID_STATES:
+            rec['table_in_source'] = None
+        else:
+            rec['table_in_source'] = True
+        seen[rec['table_in_source']] += 1
+    doc['table_in_source_rule'] = ('true = the source answered with a standings table for this competition; false = '
+                                   'the source has no table for it (a knockout, a competition or a name it does not '
+                                   'carry); null = no id was ever confirmed for it, so what the source holds is not '
+                                   'known. An entry with false is not an empty table: there is no table to fill.')
+    return seen
+
+
 def apply_empty_state_ar(doc):
     """Every competition with no table says so in a state name and in Arabic.
 
@@ -3064,6 +3099,10 @@ def main():
     apply_list_keys(sc)
     # last, on the documents that are about to be written: an empty competition with no state is a blank tab with no
     # words, and it is the one shape a screen cannot explain to a viewer.
+    for _label, _doc in (('competition_standings.json', st), ('competition_scorers.json', sc)):
+        _seen = mark_table_in_source(_doc)
+        print('%s: table in source - yes %d / no %d / id unconfirmed %d'
+              % (_label, _seen[True], _seen[False], _seen[None]))
     assert_empty_competitions_say_why(st, 'competition_standings.json')
     assert_empty_competitions_say_why(sc, 'competition_scorers.json')
     ok = True

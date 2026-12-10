@@ -106,6 +106,24 @@ class Waiting(unittest.TestCase):
         self.assertEqual(b.count_read_without_xi({}, {'checks_without_xi': 'x'}, 'none'), 1)
         self.assertEqual(b.count_read_without_xi({}, {'checks_without_xi': 3}, 'both'), 0)
 
+    def test_the_count_says_which_read_it_started_at(self):
+        """A row first seen hours before this field existed reads 1, and the number alone would say "looked at once,
+        ever". `checks_without_xi_since` is the read that opened the count, so the row dates its own counting."""
+        first = {'checked_at': '2026-12-10T22:48:00Z'}
+        self.assertEqual(b.count_read_without_xi(first, None, 'none'), 1)
+        self.assertEqual(first['checks_without_xi_since'], '2026-12-10T22:48:00Z')
+        second = {'checked_at': '2026-12-10T23:05:00Z'}
+        self.assertEqual(b.count_read_without_xi(
+            second, {'checks_without_xi': 1, 'checks_without_xi_since': '2026-12-10T22:48:00Z'}, 'none'), 2)
+        self.assertEqual(second['checks_without_xi_since'], '2026-12-10T22:48:00Z')
+
+    def test_a_count_inherited_without_a_start_dates_nothing_instead_of_borrowing_a_read(self):
+        """A file written before the field existed carries a count with no start. The row says so - no `since` -
+        rather than stamping this read and claiming the count began here."""
+        base = {'checked_at': '2026-12-10T23:05:00Z'}
+        self.assertEqual(b.count_read_without_xi(base, {'checks_without_xi': 54}, 'none'), 55)
+        self.assertIsNone(base['checks_without_xi_since'])
+
     def test_a_row_with_no_kickoff_says_why_it_is_not_a_wait(self):
         rows, _ = self.run_rows([row('none', 'ليغا', None)])
         self.assertIs(rows[0]['waiting'], False)

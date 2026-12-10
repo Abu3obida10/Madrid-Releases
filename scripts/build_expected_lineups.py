@@ -61,8 +61,10 @@ NO_PAGE_AR = NO_LINEUP_AR
 SOURCE_NOT_COVERED_AR = NO_LINEUP_AR
 COVERAGE_PATH = os.path.join(ROOT, 'data', 'lineup_competition_coverage.json')
 # `checks_without_xi` is how many of this lane's own reads of a fixture's page came back with no XI, this cycle's
-# included, and `checked_at` is the last of them. Measured on the published file of 2026-12-10T22:35Z: one row had
-# been read and found empty in 54 consecutive builds. Both numbers are fields on the row, never a sentence.
+# included, `checked_at` is the last of them, and `checks_without_xi_since` is the read that opened the count.
+# Measured on the published file of 2026-12-10T22:35Z: one row had been read and found empty in 54 consecutive
+# builds - but the field itself starts at 1 in the first build that writes it, so the row says where its counting
+# began instead of implying it covers a history it never saw. All three are fields on the row, never a sentence.
 CAIRO = dt.timezone(dt.timedelta(hours=2))
 
 # `side()` returned None for two different worlds - a source that has not
@@ -885,6 +887,12 @@ def count_read_without_xi(base, prev_row, state):
     The count is carried on the row and incremented only by a build that read the page in that cycle: a row that
     was carried (no read) keeps the number it had, and a row that carries an XI has no count at all. It answers the
     one question a `none` row could not: is the source still empty after 54 looks, or did we look once and stop.
+
+    `checks_without_xi_since` is the read that opened the count, because a count that begins with this field is not
+    a count of the row's whole history. A row first seen at 13:00Z whose count reads 1 with a `since` of 22:48Z says
+    exactly that: it was looked at once, and the looking started at 22:48Z. When the count is carried, the `since`
+    it started at is carried with it; a count inherited from a file written before the field existed keeps no
+    `since` rather than borrowing one, so the row states where the counting began and never guesses.
     """
     if state != 'none':
         return 0
@@ -894,6 +902,11 @@ def count_read_without_xi(base, prev_row, state):
         prev_n = 0
     n = prev_n + 1
     base['checks_without_xi'] = n
+    prev_since = (prev_row or {}).get('checks_without_xi_since')
+    if prev_n >= 1:
+        base['checks_without_xi_since'] = prev_since if isinstance(prev_since, str) and prev_since else None
+    else:
+        base['checks_without_xi_since'] = base.get('checked_at')
     return n
 
 
@@ -1254,7 +1267,9 @@ def main():
                  'window. A fixture the day listing could not resolve is listed under unmapped with its reason; a '
                  'fixture whose game carries no XI is state none with reason_ar, never an empty array; that reason '
                  'carries `checks_without_xi`, how many of this lane\'s reads of the fixture\'s own page came back '
-                 'with no XI, so an empty row says whether it was looked at once or fifty times. lineup stays '
+                 'with no XI, so an empty row says whether it was looked at once or fifty times, and '
+                 '`checks_without_xi_since`, the read that opened that count, because a count that starts with this '
+                 'field is not a count of the row\'s whole history. lineup stays '
                  'announced-only in the shards, so a predicted XI rides in `predicted` and never renders as a team '
                  'sheet.'),
         'source': {'primary': '365scores', 'endpoint': 'webws.365scores.com/web/game/', 'lang': 'ar (langId=27)'},

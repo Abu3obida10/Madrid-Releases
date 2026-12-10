@@ -6,12 +6,18 @@
  "competition_full_ar": null,
  "home_ar": "رين",
  "away_ar": "دينامو زغرب",
- "status": "not_started",
- "score": null,
+ "status": "live",
+ "score": {
+  "home": 0,
+  "away": 1,
+  "as_of": "2026-12-10T18:03:05.763Z",
+  "source": "live-lane/365scores",
+  "side_basis": "match_key"
+ },
  "absent": {
-  "stats": "not_played",
-  "goals": "not_played",
-  "venue.city": "not_probed",
+  "stats": "removed_unwitnessed",
+  "goals": "scored_match_without_goal_list",
+  "venue.city": "probed_empty",
   "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
   "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
   "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
@@ -19,19 +25,21 @@
   "form.away": "no_team_page",
   "standings": "team_not_in_the_table",
   "events": "no_events_row_for_this_fixture",
-  "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
   "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "h2h": "no_meetings",
+  "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
+  "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
+  "stopped_removed.venue.capacity": "not_read_this_cycle",
   "form": "no_block_for_away_side"
  },
  "conflicts": [],
  "renderings": [],
  "probed": false,
  "index_only": true,
- "written_at": "2026-12-10T16:52:18Z",
+ "written_at": "2026-12-10T18:17:06Z",
  "venue": {
   "name_latin": null,
   "name_ar": "روازون بارك",
@@ -82,7 +90,7 @@
   "value": "الجولة 6",
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828669",
-  "read_at_utc": "2026-12-10T16:51:27Z",
+  "read_at_utc": "2026-12-10T18:16:04Z",
   "note": "composed from the source's roundName and roundNum"
  },
  "coaches": {
@@ -209,14 +217,6 @@
     "avg_age": 26.1,
     "market_value_total": 241012500
    },
-   "next_match": {
-    "date": "2026-12-10T17:45:00.000Z",
-    "competition": "Europa League",
-    "home": "Rennes",
-    "away": "Dinamo Zagreb",
-    "is_home": true,
-    "match_url": "https://www.fotmob.com/matches/rennes-vs-dinamo-zagreb/3b64cn#6112307"
-   },
    "crest": "https://imgs.ysscores.com/teams/150/5061690287944.png",
    "provenance": {
     "name_latin": {
@@ -264,17 +264,13 @@
      "source_url": "https://www.fotmob.com/teams/9851/overview",
      "read_at_utc": "2026-12-06T21:20:23Z"
     },
-    "next_match": {
-     "source": "team_blocks/<team id>.json (FotMob team page)",
-     "source_url": "https://www.fotmob.com/teams/9851/overview",
-     "read_at_utc": "2026-12-06T21:20:23Z"
-    },
     "crest": {
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
     }
-   }
+   },
+   "next_match_absent": "kickoff_passed"
   },
   "away": {
    "name_latin": "Dinamo Zagreb",
@@ -402,8 +398,8 @@
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
-   "form": "this build rebuilt form and had no value at this path; the sources read this cycle (no source at all) do not state it"
+   "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file, probe page) do not state it",
+   "form": "this build rebuilt form and had no value at this path; the sources read this cycle (lineup file, probe page) do not state it"
   }
  },
  "coverage": {
@@ -429,7 +425,7 @@
    "state": "checked_absent"
   },
   "goals": {
-   "state": "checked_absent"
+   "state": "missing"
   },
   "teams": {
    "state": "present"
@@ -441,21 +437,34 @@
  "absent_dropped": {
   "index_only": "the sources read this cycle (no source at all) do not state index_only at all",
   "coaches": "the sources read this cycle state no coaches for this fixture, so the value the previous build published is not restated without a source that states it",
-  "venue.capacity": "the sources read this cycle (no source at all) state venue but not this value, so the block is published without it",
+  "venue.capacity": "the sources read this cycle (lineup file, probe page) state venue but not this value, so the block is published without it",
   "h2h": "no_meetings",
   "scorers": "no_scorers_table_for_competition",
   "data_as_of": "the sources read this cycle (no source at all) do not state data_as_of at all",
   "data_as_of_absent.channel": "the sources read this cycle (no source at all) do not state data_as_of_absent at all",
   "form": "no_block_for_away_side",
-  "stopped_removed.data_as_of": "the sources read this cycle (no source at all) do not state stopped_removed at all"
+  "stopped_removed.data_as_of": "the sources read this cycle (lineup file, probe page) do not state stopped_removed at all",
+  "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
+  "teams.home.next_match.away": "the sources read this cycle (lineup file, probe page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.competition": "the sources read this cycle (lineup file, probe page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.date": "the sources read this cycle (lineup file, probe page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.home": "the sources read this cycle (lineup file, probe page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.is_home": "the sources read this cycle (lineup file, probe page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.match_url": "the sources read this cycle (lineup file, probe page) state teams but not this value, so the block is published without it"
  },
  "h2h": null,
- "value_changed_at": "2026-12-10T16:52:18Z",
+ "value_changed_at": "2026-12-10T18:17:06Z",
  "stopped_removed": {
   "venue.capacity": "reason_for_a_field_the_stop_does_not_name",
   "data_as_of": "the_document_publishes_a_value_at_this_path",
   "data_as_of_absent.channel": "the_document_publishes_a_value_at_this_path",
-  "stopped_removed.data_as_of": "the_document_publishes_a_value_at_this_path"
+  "stopped_removed.data_as_of": "the_document_publishes_a_value_at_this_path",
+  "teams.home.next_match.away": "the_document_publishes_a_value_at_this_path",
+  "teams.home.next_match.competition": "the_document_publishes_a_value_at_this_path",
+  "teams.home.next_match.date": "the_document_publishes_a_value_at_this_path",
+  "teams.home.next_match.home": "the_document_publishes_a_value_at_this_path",
+  "teams.home.next_match.is_home": "the_document_publishes_a_value_at_this_path",
+  "teams.home.next_match.match_url": "the_document_publishes_a_value_at_this_path"
  },
  "rejected_stop_names": [
   "stopped_removed.data_as_of_absent.channel",
@@ -828,5 +837,331 @@
  "data_as_of": "2026-12-08T19:01:13.877364+00:00",
  "data_as_of_absent": {
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
+ },
+ "player_stats": {
+  "source": "365scores game endpoint",
+  "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828669",
+  "read_at_utc": "2026-12-10T18:16:04Z",
+  "game_id": 4828669,
+  "types": {
+   "goals": 27,
+   "assists": 26,
+   "shots": 3,
+   "minutes": 30,
+   "interceptions": 41,
+   "clearances": 40,
+   "accurate_passes": 19,
+   "tackles": 39
+  },
+  "rule": "every number is the one 365 states for that player in this game; a stat it does not state for him has no key and is never written as a zero; accurate_passes is out of passes and tackles out of tackles_attempted; 365 publishes no blocks and none is named here",
+  "home": {
+   "team_ar": "ستاد رين",
+   "rows": [
+    {
+     "name_ar": "كيليان بلعزوق",
+     "shirt_number": 60,
+     "position_ar": "حارس مرمى",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 1,
+     "passes": 2
+    },
+    {
+     "name_ar": "محمدو نجدة",
+     "shirt_number": 18,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 1,
+     "clearances": 0,
+     "accurate_passes": 6,
+     "passes": 6
+    },
+    {
+     "name_ar": "غونزالو أوليفيرا",
+     "shirt_number": 5,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 1,
+     "clearances": 1,
+     "accurate_passes": 25,
+     "passes": 25
+    },
+    {
+     "name_ar": "تشارلي كريسويل",
+     "shirt_number": 4,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 1,
+     "accurate_passes": 32,
+     "passes": 35,
+     "tackles": 1,
+     "tackles_attempted": 2
+    },
+    {
+     "name_ar": "بريان رينولدز",
+     "shirt_number": 14,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 15,
+     "passes": 19
+    },
+    {
+     "name_ar": "ادريان تومسون",
+     "shirt_number": 28,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 1,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 9,
+     "passes": 13,
+     "tackles": 1,
+     "tackles_attempted": 1
+    },
+    {
+     "name_ar": "فالانتين رونجير",
+     "shirt_number": 21,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 17,
+     "passes": 18
+    },
+    {
+     "name_ar": "سيباستيان زيمانسكي",
+     "shirt_number": 17,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 9,
+     "passes": 13
+    },
+    {
+     "name_ar": "بولاي ديا",
+     "shirt_number": 22,
+     "position_ar": "الهجوم",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 7,
+     "passes": 8
+    },
+    {
+     "name_ar": "استيبان ليبول",
+     "shirt_number": 9,
+     "position_ar": "الهجوم",
+     "goals": 0,
+     "assists": 0,
+     "shots": 2,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 4,
+     "passes": 4
+    },
+    {
+     "name_ar": "ارنو نوردين",
+     "shirt_number": 70,
+     "position_ar": "الهجوم",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 6,
+     "passes": 7
+    }
+   ]
+  },
+  "away": {
+   "team_ar": "دينامو زغرب",
+   "rows": [
+    {
+     "name_ar": "دومينيك كوتارسكي",
+     "shirt_number": 24,
+     "position_ar": "حارس مرمى",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 9,
+     "passes": 9
+    },
+    {
+     "name_ar": "ماتيو فينلوف",
+     "shirt_number": 22,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 1,
+     "accurate_passes": 9,
+     "passes": 10,
+     "tackles": 1,
+     "tackles_attempted": 1
+    },
+    {
+     "name_ar": "سكوت مكينا",
+     "shirt_number": 26,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 11,
+     "passes": 13
+    },
+    {
+     "name_ar": "نيكو جاليسيتش",
+     "shirt_number": 15,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 1,
+     "accurate_passes": 11,
+     "passes": 14
+    },
+    {
+     "name_ar": "موريس فالينسيك",
+     "shirt_number": 25,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 2,
+     "accurate_passes": 10,
+     "passes": 12
+    },
+    {
+     "name_ar": "كيريل كرافتسوف",
+     "shirt_number": 5,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 10,
+     "passes": 12,
+     "tackles": 1,
+     "tackles_attempted": 1
+    },
+    {
+     "name_ar": "آربر هوكسا",
+     "shirt_number": 11,
+     "position_ar": "الهجوم",
+     "goals": 0,
+     "assists": 0,
+     "shots": 2,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 8,
+     "passes": 8
+    },
+    {
+     "name_ar": "لوكا ستويكوفيتش",
+     "shirt_number": 10,
+     "position_ar": "الهجوم",
+     "goals": 0,
+     "assists": 0,
+     "shots": 1,
+     "minutes": 26,
+     "interceptions": 1,
+     "clearances": 1,
+     "accurate_passes": 9,
+     "passes": 10
+    },
+    {
+     "name_ar": "لوكاس كاشافيندا",
+     "shirt_number": 80,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 2,
+     "clearances": 0,
+     "accurate_passes": 11,
+     "passes": 12,
+     "tackles": 1,
+     "tackles_attempted": 1
+    },
+    {
+     "name_ar": "داني رودريجيز",
+     "shirt_number": 7,
+     "position_ar": "الهجوم",
+     "goals": 1,
+     "assists": 0,
+     "shots": 1,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 8,
+     "passes": 10
+    },
+    {
+     "name_ar": "ديون درينا بيلجو",
+     "shirt_number": 9,
+     "position_ar": "الهجوم",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 26,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 6,
+     "passes": 6
+    }
+   ]
+  }
+ },
+ "absent_reason": {
+  "goals": "the score says 0-1 and no page read for this fixture states the goal list, so the block is absent and the gap is ours"
  }
 }

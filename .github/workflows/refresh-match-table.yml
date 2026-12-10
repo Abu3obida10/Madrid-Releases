@@ -14,8 +14,12 @@ on:
   # 2026-12-06 (06:50Z): a push is not enough on its own. The publisher commits with the workflow's own
   # GITHUB_TOKEN, and GitHub does not start new workflow runs for those pushes, so the lane also runs when
   # the workflow that writes the match list finishes. The cron stays as a third line.
+  # 2026-12-10 (parent): this watched refresh-live, and refresh-live's schedule was removed on 2026-12-09, so the
+  # trigger was dead. It watches refresh-centre instead: that is the lane that actually writes the match data the
+  # tables are built from. Not refresh-channels-live, because the channels lane stops and starts and the tables
+  # must not stop with it.
   workflow_run:
-    workflows: [refresh-live]
+    workflows: [refresh-centre]
     types: [completed]
   push:
     paths: [match_center.json, cycle_stamp.json]

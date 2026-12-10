@@ -1,35 +1,38 @@
 {
   "schema": 1,
-  "apk_file": "arda-v0.1.112-212-5ede928.apk",
-  "version_name": "0.1.112",
-  "version_code": 212,
+  "apk_file": "arda-v0.1.113-213-1eedbaf.apk",
+  "version_name": "0.1.113",
+  "version_code": 213,
   "application_id": "com.uobidah.madridlauncher",
   "source_repo": "Abu3obida10/Real-TV",
   "source_ref": "qr-transfer-2422e77",
-  "build_commit": "5ede9283df1591482363a707b2ed0cbdd3c7d22b",
-  "code_commit": "5ede9283df1591482363a707b2ed0cbdd3c7d22b",
-  "parent_commit": "2422e77",
+  "build_commit": "1eedbafb2eddea6061be0457086018d184325f71",
+  "code_commit": "1eedbafb2eddea6061be0457086018d184325f71",
+  "parent_commit": "4415a0361ba4b127ce873e0b7e0ca5cbc4394e7c",
   "signed": {
-    "sha256": "0d437a071441bfe093f28c1b70fa4b4d15b9e6bdbe9c31205c21edb8842b2f9a",
+    "sha256": "0b48f0a9d827ced7c887f5829f4e7203fa915ce04d9dd1dbecf1aef70710d4d8",
     "byte_size": 5057425
   },
   "signer_sha256": "a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a",
   "signer_dn": "CN=Arda Launcher, OU=Launcher, O=Mostafa Hassan, L=Alexandria, C=EG",
-  "built_at_utc": "2026-12-10T06:10:27Z",
+  "built_at_utc": "2026-12-10T07:28:04Z",
   "changes": [
-    "sources screen: the ten source cards fill their box (Arrangement.SpaceBetween), name 26sp, description 19sp, source line 17sp; the author measured the dead space down from 127px to 36px",
-    "favourites: the team name is no longer multiplied by the card scale s, so it draws at the design size on a 621px-wide card instead of 25.9px",
-    "favourites: the name row is 44dp fixed, name_gap 20->22, body_height 419->420; crest_height stays 89",
-    "drawer: the settings entry no longer draws a second title and a second back button under the drawer header",
-    "page scaffold: a panel owns its own back level (p10_v3 + p9_v3)",
-    "test sources: PageHeaderMeasureTest imports androidx.compose.ui.test.getBoundsInRoot, so the unit-test source set compiles again"
+    "sources: the ten cards are a grid on the page scaffold (p11_sources_grid_v3 + p13_sources_on_scaffold_v7); the grid takes the remaining height instead of scrolling inside a scroll",
+    "favourites: the page is on the scaffold with a 343dp band and no verticalScroll of its own (p8_favourites_on_scaffold_v2)",
+    "match detail: venue city line (venue_city)",
+    "radio and iptv sections draw on the page scaffold (p14_radio_on_scaffold_v3, p16_iptv_on_scaffold_v2)",
+    "settings scroll: bring-into-view on focus (f1 with the Compose 1.7 relocation imports and @OptIn(ExperimentalFoundationApi::class) on the function, plus f2a, f3, f4)",
+    "sura index: eight columns and a 171-unit tile (pSuraGrid-8col-16; the 171 came in with 5c6494c)",
+    "the sura tile comment now gives the name 189.25 units of the 217.25 column and names the widest of the 114 at 108.2 in Amiri Quran",
+    "not in this build: p15_mushaf_on_scaffold (v3 put a closing brace inside QuranSection, which moved SuraTile and QuranPageScreen inside the scaffold lambda and broke the file; it was removed from the tree), p15_v4, p17_sources_grid_fits_the_page, p18_tables_door_reads_the_enum, qr_pair_transfer v2-v5, and the two ibtihalat patches"
   ],
   "verification": {
-    "dex": "classes.dex sha256 e17c028f93bf23bda4a7fa424fd5387e45c08e3d5ba4ca66f97c2fee87794324",
-    "badging": "versionCode 212, versionName 0.1.112",
-    "signer": "apkverify pending",
+    "dex": "classes.dex sha256 f388a43486332f9408be64b8eda994f5ed5b05ae0764d3dd25faab8394a21ef4",
+    "badging": "versionCode 213, versionName 0.1.113",
+    "signer": "apksigner verify --print-certs: SHA-256 digest a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a, DN CN=Arda Launcher, OU=Launcher, O=Mostafa Hassan, L=Alexandria, C=EG",
+    "raw_url_downloaded_and_sha_matched": true,
     "installed_on_device": false,
     "render_1920x1080": false
   },
-  "notes": "Not installed or launched on any Android device or emulator - no device exists in this environment. No 1920x1080 render was taken from this build. The sources-grid and favourites numbers above are the patch authors' measurements, not re-measured here. Tests that ran on this tree: QrEncodeTest 4/4 and TransferServerTest 2/2 (the tree carries the older transfer tests; the 5/5 set lives in patches that did not apply). Not in this build: the all-matches rows-fill page (p11_v2/p12), p13-p16 (sources/radio/mushaf/iptv on the scaffold), the settings scroll (s1b/s24/s3), qr_pair_transfer v2-v4, and the two ibtihalat patches (they edit a composable with no call sites)."
+  "notes": "Not installed or launched on any Android device or emulator - no device exists in this environment. No 1920x1080 render was taken from this build. The release build compiled and assembled (assembleRelease BUILD SUCCESSFUL 09:28:04 local). The unit tests named for this build had not finished when it was published; their result is reported separately."
 }

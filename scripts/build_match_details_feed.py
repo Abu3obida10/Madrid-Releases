@@ -56,7 +56,7 @@ INDEX = 'match_details/index.json'   # inside the served match_details/ path: fe
 def competition_label(raw):
     """The competition name this feed publishes: the display layer's, never the raw source string.
 
-    Owner 2026-12-08 (parent): the centre, the tables and the scorers all read competition_display.DISPLAY_AR, and
+    The centre, the tables and the scorers all read competition_display.DISPLAY_AR, and
     the feed glues a stage onto the competition name with a pipe that the launcher cannot split. This file was the
     one path still publishing the raw label - one index row and its match file kept showing
     "الدوري الإنجليزي | الدرجة الأولى" after the centre had dropped the pipe. The label here is display only: the
@@ -82,7 +82,7 @@ S_CRESTS = 'team_crests.json (ysscores crest table)'
 S_PLAYER_NAMES = 'player_names_ar.json (curated Arabic player names)'
 G365_FILE = 'data/fixture_365_ids.json'
 G365_CACHE = '.365_cache'
-# Owner 2026-12-08 (parent): the id maps are a cache the build fills, not a source a person edits. The resolver's
+# The id maps are a cache the build fills, not a source a person edits. The resolver's
 # own file is read here (until now only build_match_stats.py read it), and a fixture the build is about to read
 # without an id is resolved with the resolver's own proof and written back into the map.
 ID_FIXES_FILE = 'data/fotmob_id_fixes.json'
@@ -90,7 +90,7 @@ ID_MAP_FILE = 'data/fotmob_match_ids.json'
 ID_RESOLVE_WINDOW_DAYS = 10
 MATCH_PAGE_URL = 'https://www.fotmob.com/match/%s'
 MATCH_PAGE_CACHE = '.match_page_cache'
-# Owner 2026-12-08 (parent): a provenance field that says where a name came from cannot stop at "a match page"
+# A provenance field that says where a name came from cannot stop at "a match page"
 # when two publishers both print one. A wrong coach from one is not the same bug as a wrong coach from the other.
 ROUTE_MATCH_PAGE = 'match_page: %s'
 ROUTE_TEAM_OVERVIEW = 'team_overview'
@@ -285,7 +285,7 @@ def stamp_365(block):
 def round_from_365(game):
     """The round a 365 game states, as the Arabic label the screen shows.
 
-    Owner 2026-12-08 (parent 16:35): the round was read from `stageName` only. 365 leaves `stageName` null on a
+    The round was read from `stageName` only. 365 leaves `stageName` null on a
     league game and states the round as `roundName` ("الجولة") plus `roundNum` (10), so five fixtures whose page
     the resolver had already proved published no round while the page said exactly which one it was. The label is
     those two fields joined; nothing is invented, and the note says it was composed so a reader can see it.
@@ -318,7 +318,7 @@ def fill_from_365(doc, game, game_id, restate=False):
     home_ok = name_close(home, doc.get('home_ar'))
     away_ok = name_close(away, doc.get('away_ar'))
     if not (home_ok and away_ok):
-        # Owner 2026-12-08 (parent 16:35): 365 spells a club its own way ("منتخب السويس بتروجت" for
+        # 365 spells a club its own way ("منتخب السويس بتروجت" for
         # "السويس بتروجيت"), and the similarity gate refused a game the resolver had already proved. A club cannot
         # play two matches at the same instant, so one competitor matching exactly at the row's own kickoff names
         # the same fixture; the other side's spelling is the source's and is kept on the row rather than dropped.
@@ -369,7 +369,7 @@ def fill_from_365(doc, game, game_id, restate=False):
         absent['venue.city'] = 'the source gives a country id and code, not the city'
     offs = [o for o in (g.get('officials') or []) if str(o.get('name') or '').strip()]
     if offs:
-        # Owner 2026-12-08 (parent 12:03): 365 answers in the language of the request, and for a fixture near
+        # 365 answers in the language of the request, and for a fixture near
         # kickoff it states the referee in Arabic under `officials`. The name was written into `name_latin`
         # whatever script it was in, with the fixed sentence "the source gives the referee in Latin script only"
         # beside it - a value in the wrong field and a sentence that was not true. The script decides the field
@@ -415,7 +415,7 @@ def fill_from_365(doc, game, game_id, restate=False):
             if not doc['absent_dropped']:
                 doc.pop('absent_dropped', None)
     if g.get('statusText'):
-        # Owner 2026-12-09 07:55 (parent): `status_365` is not written any more. It was built here, shipped in every
+        # `status_365` is not written any more. It was built here, shipped in every
         # match file and read by nothing - not the app, not match_center, not match_stats, not channels_frequencies -
         # and its absence froze 11 rows that had read the same fixture from another source. A field nobody reads is
         # not a field; the centre's `status` below is the one the screen draws.
@@ -454,7 +454,7 @@ def parse_match_page(html):
     return {'stadium': (stadium or {}).get('name') if isinstance(stadium, dict) else stadium,
             'referee': (referee.get('text') or None),
             # the page states which match it is about: its own kickoff. Kept so a read can be checked against the
-            # fixture before a value from it is published (owner 2026-12-08, the unread-fixture attempt path).
+            # fixture before a value from it is published (the unread-fixture attempt path)
             'kickoff_utc': ((box.get('Match Date') or {}).get('utcTime') or None),
             'coach_home': coach('homeTeam'), 'coach_away': coach('awayTeam')}
 
@@ -527,7 +527,7 @@ def lineup_page(lu):
 def proven_id_readable(g365_row, fotmob_row):
     """Whether a fixture carries an id the resolver proved, which is a page this build can read.
 
-    Owner 2026-12-08 (parent): the index's population is the fixtures something has been read for, and an id the
+    The index's population is the fixtures something has been read for, and an id the
     resolver proved is something to read - not a placeholder. A fixture carrying one used to fall into `unread`
     and never get a file at all, so a match sat on the card with an empty screen behind it while the id that
     answers it was on disk the whole time.
@@ -541,10 +541,10 @@ def proven_id_readable(g365_row, fotmob_row):
 def id_proved_but_unread(rec, g365, fotmob_map, mk, attempt):
     """Whether this fixture had a page to read and this build still read nothing for it.
 
-    Owner 2026-12-08 (parent 08:19): proving an id and then not reading it is the defect the
+    Proving an id and then not reading it is the defect the
     `proved id but unread` counter exists for. `proven_id_readable` says the fixture had a page;
     `attempt` is what the read came back with. Both facts, one answer.
-    Owner 2026-12-08 (parent 08:21): the case does not occur on today's data, so the counter reads 0
+    The case does not occur on today's data, so the counter reads 0
     on every build. It is a function rather than three lines inside the row loop so a test can enter
     the case artificially and watch the counter move, which is the only thing that tells a real 0
     apart from a counter that never runs.
@@ -557,7 +557,7 @@ def id_proved_but_unread(rec, g365, fotmob_map, mk, attempt):
 def report_id_proved_unread(id_proved_unread, unread, out=None):
     """Print the `proved id but unread` line on every build, at 0 as well.
 
-    Owner 2026-12-08 (parent 08:21): the line used to sit inside `if id_proved_unread:`, so a real
+    The line used to sit inside `if id_proved_unread:`, so a real
     zero and a counter that never ran produced the same log - nothing. That is the defect named in
     `publish_integrity.py:64-68` (green by construction), in a counter built to catch a defect.
     """
@@ -576,10 +576,10 @@ def fill_from_match_page(doc, page, ground_only=False, coach_if_missing=False):
     being deleted. A field the page does not carry says probed_empty, because the page that owns it has now been
     read for this fixture.
 
-    Owner 2026-12-08 (parent): ground_only is the same read for a fixture still to come. It takes the ground and
+    Ground_only is the same read for a fixture still to come. It takes the ground and
     the referee and leaves the coach alone, because for a fixture still to come the coach is the team overview
     page's answer and this read must not churn that route.
-    Owner 2026-12-08 (parent 08:09, item 5): coach_if_missing is the exception, and
+    Coach_if_missing is the exception, and
     `details-proven-id-recut-875e9ff0.patch` is the file that exposed it. The second cycle loses the coach when a
     ground_only page is the row's only coach source: the row is rebuilt with no coach the previous build
     published, the stop rule holds the whole row for a field this read could have restated, and the index pass
@@ -642,7 +642,7 @@ def fill_from_match_page(doc, page, ground_only=False, coach_if_missing=False):
 def played(rec):
     """Whether this fixture has been played, so statistics can exist for it at all.
 
-    Owner 2026-12-07 (parent): the return leg of a tie was published with has.stats true while it was still
+    The return leg of a tie was published with has.stats true while it was still
     not_started, because the played match's row is filed under the return leg's key.
     """
     return (rec or {}).get('status') in ('finished', 'live')
@@ -680,7 +680,7 @@ def stats_for(rec, stats, key_map, mk):
 def stamp_source_keys(doc, keys):
     """Record, beside every value, the key of the page that stated it - not only the page's url.
 
-    Owner 2026-12-07 (parent): stats_filed_under was the right idea and it was only on statistics. A url says
+    Stats_filed_under was the right idea and it was only on statistics. A url says
     where a value was read; the key says which fixture the page was filed under, and that is the fact that was
     missing when another match's coach reached a row.
     """
@@ -736,7 +736,7 @@ def foreign_fields(doc, rec):
 def stop_reason(field, absent, reads):
     """What happened to one stopped field, in words rather than the field's own name.
 
-    Owner 2026-12-08 (parent): `reasons: {referee.country: null}` is not a reason, it is the field name repeated,
+    `reasons: {referee.country: null}` is not a reason, it is the field name repeated,
     and a stop that says "null is null" is the silent drop in another costume. The reason names the sources this
     cycle did read and what they did or did not state.
     """
@@ -766,7 +766,7 @@ def stop_reason(field, absent, reads):
 def strip_build_stamps(doc):
     """Remove every build stamp from a finished document: `stopped.fields`, `stopped.reasons`, `absent`.
 
-    Owner 2026-12-08 (parent 09:19): the filter ran on the index row and left the per-match file naming
+    The filter ran on the index row and left the per-match file naming
     `written_at` in `stopped.fields` on 467 of 467 documents. The index said the row was clean and the document
     it points at still named a stamp - the contradiction was moved, not fixed. Runs on the document before it is
     written, so the two cannot disagree. Returns how many names it removed.
@@ -788,7 +788,7 @@ def strip_build_stamps(doc):
         for f in [k for k in absent if is_a_build_stamp(k)]:
             absent.pop(f)
             removed += 1
-    # Owner 2026-12-08 (parent 11:58): the gate counted 255 rows whose `dropped.fields` still names `written_at`
+    # The gate counted 255 rows whose `dropped.fields` still names `written_at`
     # and reported each as "no state recorded" - a field the previous build published and the row cannot account
     # for. The stamp had been taken out of `stopped.fields` and `absent` and left in the third list that carries
     # field names. A stamp is never a field in any of the three.
@@ -813,13 +813,13 @@ def is_a_build_stamp(field):
 def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
     """The row that stands when a build cannot restate a published field: the last published row, plus why.
 
-    Owner 2026-12-07 (parent): the row says WHY each field went, from this build's own absence record, so a
+    The row says WHY each field went, from this build's own absence record, so a
     gate can tell a correction (absent: not_played) from a loss (a page was read and had nothing). Without the
     reasons every drop looks the same and the gate learns to ignore all of them.
-    Owner 2026-12-08 (parent): a stop holds back the field it cannot prove, not the facts the centre states every
+    A stop holds back the field it cannot prove, not the facts the centre states every
     cycle. Status, score and kickoff come from the centre and publish even when the row is stopped.
     """
-    # Owner 2026-12-08 (parent 08:34): filtered here as well as in note_dropped, because a stop reaches this
+    # Filtered here as well as in note_dropped, because a stop reaches this
     # function from more than one producer and the guard found 466 rows still naming `written_at` after the first
     # filter. A build stamp is never a field a page states, whichever pass put it in the list.
     fields = [f for f in ((stopped or {}).get('fields') or [])
@@ -829,7 +829,7 @@ def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
               and str((absent or {}).get(f) or '') != 'not_published'
               and str((absent or {}).get(f.split('.')[0]) or '') != 'not_published']
     row = dict(prev_row or {})
-    # Owner 2026-12-08 (parent 09:11): a stop that names no field is not a stop. On the served file the stamp
+    # A stop that names no field is not a stop. On the served file the stamp
     # filter took the stamp out of `fields` and left the block standing with an empty list on 414 of 468 rows,
     # and the index grew 557,298 -> 947,492 bytes with the same 476 rows. The block goes with its last field.
     if fields:
@@ -837,7 +837,7 @@ def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
                               reasons={f: stop_reason(f, absent, reads) for f in fields})
     else:
         row.pop('stopped', None)
-    # Owner 2026-12-08 (parent 07:47): the row carried the PREVIOUS document's absent map and only the centre
+    # The row carried the PREVIOUS document's absent map and only the centre
     # facts were refreshed, so a reason written for an id that has since been corrected outlived the correction
     # and sat beside the value it denied. This build's own absence record is merged in, and any reason for a
     # field that carries a value is dropped with the removal recorded on the row.
@@ -850,14 +850,14 @@ def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
 def carry_h2h_labels(doc, prev_doc, dropped=()):
     """A head-to-head meeting keeps the Arabic competition label the last build published for it.
 
-    Owner 2026-12-08 (parent): 28 rows were frozen because a meeting's league had no Arabic name in
+    28 rows were frozen because a meeting's league had no Arabic name in
     build_match_h2h_ar.MAP on this cycle, so `h2h.matches.#.competition_ar` went missing and the stop rule held
     the whole page. The label is not a number that can drift: the same meeting, the same league, the same word.
     It is carried as it was, and the row says it was carried.
     """
     new_rows = (doc.get('h2h') or {}).get('matches') or []
     old_rows = ((prev_doc or {}).get('h2h') or {}).get('matches') or []
-    # Owner 2026-12-09 (parent): a name this build removed by evidence is not carried back. Carrying is for a
+    # A name this build removed by evidence is not carried back. Carrying is for a
     # label this cycle could not restate; it is not a way for a rejected name to come back in through the
     # previous file, which is the same value outliving the fact it described.
     no_carry = set(dropped or ())
@@ -908,7 +908,7 @@ def _fixture_team_ids(doc):
 
 NESTED_META = ('absent', 'dropped', 'stopped', 'key_mismatch', 'conflicts', 'renderings', 'has', 'coverage',
                'probed', 'stats_filed_under', 'carried_forward',
-               # Owner 2026-12-08 (parent 13:40): a removal record is not a value. `absent_dropped` says a field
+               # A removal record is not a value. `absent_dropped` says a field
                # was removed and why; `field_values` read it as a published value, so the next build saw it gone
                # and wrote a reason for the loss at a path that was never a field - which is how the index came
                # to carry `absent["absent_dropped.referee.name_latin"]` while the document carried the same fact
@@ -945,7 +945,7 @@ def published_doc(mk):
 def field_values(doc):
     """Every value an entry publishes, by dotted field name, at any depth.
 
-    Owner 2026-12-07 (parent): a value inside a composite field is a field too. A path through a list element has
+    A value inside a composite field is a field too. A path through a list element has
     no field name of its own - a list with fewer rows is the same field with fewer rows, not a field that went -
     and a provenance entry says where a value came from, so it is not a value of its own.
     """
@@ -968,7 +968,7 @@ def field_values(doc):
     return out
 
 
-# Owner 2026-12-09 07:51 Cairo (parent): a field whose ABSENCE is itself the state is not a loss of one, and it
+# A field whose ABSENCE is itself the state is not a loss of one, and it
 # must not stop the row. `goals_witness` is popped the moment a goals block becomes witnessed, so a better block
 # read as a lost field; `first_read.why` goes when the first read is no longer the question. The owner's rule is
 # that absent data is omitted, not that the row freezes - and the freeze is the worse defect because it is
@@ -976,10 +976,10 @@ def field_values(doc):
 # goals_witness.*, and all 191 carried a published goals block (190 of those on a finished match) - a witnessed
 # block was replaced by an unwitnessed one. Still a loss, so the row still stops: `score`, `status`, `status_365.*`,
 # `goals`. Those going missing says something is broken rather than that a block was never there.
-# Owner 2026-12-09 07:51 (parent, narrowing this): `venue` and `referee.name_latin` stay a loss for now - 261 of the
+# `venue` and `referee.name_latin` stay a loss for now - 261 of the
 # 308 rows that also name other fields have not started, where a missing venue line is a nuisance and not damage.
 # One change, one measurement; the venue item opens after this one has landed.
-# Owner 2026-12-09 07:55 (parent): `status_365` is the same defect as `goals_witness`. It is written only when the
+# `status_365` is the same defect as `goals_witness`. It is written only when the
 # 365 game object was read (`if g.get('statusText')`), so a cycle that read this fixture from another source drops
 # it - measured on the 05:33Z index: 11 rows stopped on `status_365.*` alone, every one `not_started`, with the
 # written reason naming a filgoal read. The absence is a source swap, not worse data, and `status` (the field the
@@ -1013,7 +1013,7 @@ def is_loss(path):
     p = str(path or '')
     if p.split('.')[0] in REASON_PATHS:
         return False
-    # Owner 2026-12-09 (parent 14:36): a build mark is never a loss, wherever the question is asked. The two
+    # A build mark is never a loss, wherever the question is asked. The two
     # callers already filter BUILD_METADATA themselves, and this keeps a third one from reintroducing the defect
     # the list exists to prevent: a flag this build writes about its own work read as a value a page stated.
     return bool(p) and p.split('.')[0] not in NOT_A_LOSS_TOP and p.split('.')[0] not in BUILD_METADATA
@@ -1042,7 +1042,7 @@ def states_not_published(doc, path):
 def note_nested(doc, prev_doc, allow=(), reads=None):
     """A value the previous published file carried and this build cannot restate, at any depth.
 
-    Owner 2026-12-07 (parent): the stop rule read only the top-level names, so venue.country_code could go from a
+    The stop rule read only the top-level names, so venue.country_code could go from a
     published value to nothing between two reads of the same code and the row published anyway. Every value the
     previous file carried is checked at its own path: a path that is gone stops the row, and a path this build has
     no recorded reason for carries no reason, so it reads as a loss rather than a correction.
@@ -1054,7 +1054,7 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
     # A field already named at the top level is not named again by each of its values: the row is stopped once,
     # with the reason the top-level rule found.
     named = set((doc.get('stopped') or {}).get('fields') or []) | set((doc.get('dropped') or {}).get('fields') or [])
-    # Owner 2026-12-08 (parent): a path through a list element has no field name of its own - field_values spells
+    # A path through a list element has no field name of its own - field_values spells
     # one with '#' - so a list with fewer rows is the same field with fewer rows, not a field that went. Those
     # paths were counted as lost values: four of the eight field_dropped errors left after patch 8 were
     # `stats_flagged_fields_dropped.#`, a list that simply came back shorter.
@@ -1066,13 +1066,13 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
                   and f.split('.')[0] not in REASON_PATHS)
     if not gone:
         return []
-    # Owner 2026-12-08 (parent): a nested value that disappears needs a state at its own path, exactly as a
+    # A nested value that disappears needs a state at its own path, exactly as a
     # top-level one does - venue.country_code going missing is the same event as venue going missing, just
     # smaller. The sentence names the sources this cycle read and what they did not state, so the row is not
     # silent at a path it used to publish. `absent` holds it because that is where the gate reads a field's state.
     _read_txt = ', '.join(reads) if reads else 'no source at all'
     for _p in gone:
-        # Owner 2026-12-08 (parent): a specific reason already written for this path stands. What may not stand is
+        # A specific reason already written for this path stands. What may not stand is
         # silence, or a bare `probed_empty` - a field the previous build published that is gone now needs a
         # written account, and a top-level field is no different from a nested one: four `stats` drops carried
         # `probed_empty` and were counted as unexplained for exactly that reason.
@@ -1115,7 +1115,7 @@ DROP_STATE_REASONS = {
     'not_played': 'the fixture has not been played, so this value cannot exist yet',
     'removed_unwitnessed': ('the previous build published this and no page read this cycle states it, so it is '
                             'not restated'),
-    # Owner 2026-12-09 (parent 13:37): the sentence the dropped-field pass used to write into `absent` itself, which
+    # The sentence the dropped-field pass used to write into `absent` itself, which
     # the classifier cannot read as a state - so the row stated why and was still counted as if it had not.
     'not_read_this_cycle': ('the previous build published this field and this cycle read no source that states it'),
 }
@@ -1129,7 +1129,7 @@ NESTED_STOP_REASON = ('a field the previous build published has no value in this
 def row_file(row, fn_rel, exists):
     """The file a stopped row names, and never a reason beside a file that is there.
 
-    Owner 2026-12-07 (match-details lane): the stopped row is the last published row, so it carries whatever that
+    The stopped row is the last published row, so it carries whatever that
     row said about its file - including a "no file for this key" reason written by an older build. Once this build
     can name a file that is on disk, that reason is no longer true and is dropped with it.
     """
@@ -1151,7 +1151,7 @@ def mismatch_keys(doc):
     return out
 
 
-# Owner 2026-12-08 (parent 08:34): a stamp this build puts on a document is not a field a page states, and the
+# A stamp this build puts on a document is not a field a page states, and the
 # stop rule may never treat one as a published field that went missing. When the previous index came from another
 # lineage, `written_at` differed on nearly every row and 466 of 471 rows were stopped for it - a stop signal with
 # 466 false alarms buries the one that is real. The list is explicit so a new stamp has to be named here, and the
@@ -1160,11 +1160,11 @@ BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built
                   # the score the goals list was checked against: derived from the row's own score, not stated by
                   # any page, so it is a mark this build writes and never a value a page stopped stating
                   'score_at_validation',
-                  # Owner 2026-12-08 (parent 11:21): flags this build writes about its own work, not values a
+                  # Flags this build writes about its own work, not values a
                   # page states. `stats_corrected_on_stopped_row` was published inside `stopped.fields` as if it
                   # were a field name, and a stop that names a flag says nothing about the fixture.
                   'stats_corrected_on_stopped_row', 'stats_flagged_fields_dropped',
-                  # Owner 2026-12-09 (parent 14:36): `index_only` is the mark a build puts on a row it added to
+                  # `index_only` is the mark a build puts on a row it added to
                   # the index for a fixture nothing has been read for - it is not a value a page states. When
                   # the first page for such a fixture finally arrived, the rebuild dropped the mark, note_nested
                   # counted that as a lost field, and the stop rule restored the frozen row - probed false,
@@ -1182,7 +1182,7 @@ BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built
 def note_dropped(doc, prev_row, allow=()):
     """Record the fields a previous build published that this one cannot prove, and never stop the cycle.
 
-    Owner 2026-12-07 (parent): this used to raise SystemExit, so one fixture without a value stopped the whole
+    This used to raise SystemExit, so one fixture without a value stopped the whole
     run - the index and every other match with it - while the workflow kept firing every half hour. A field this
     build cannot prove is a fact about this fixture: the row is written without it, the row says which fields
     went and why, and every other fixture publishes normally.
@@ -1193,7 +1193,7 @@ def note_dropped(doc, prev_row, allow=()):
     allowed = sorted(f for f in dropped if f in (allow or ()))
     stopped = [f for f in dropped if f not in allowed and is_loss(f)]
     if dropped:
-        # Owner 2026-12-08 (parent): a reason already written for these fields stands. A venue removed because it
+        # A reason already written for these fields stands. A venue removed because it
         # was read from another match's page is not "no source read this cycle states it", and replacing the
         # sentence with the generic one would lose the only account of why the value went.
         prior = doc.get('dropped') or {}
@@ -1206,7 +1206,7 @@ def note_dropped(doc, prev_row, allow=()):
                                      'them; nothing here restates a value it cannot prove')}
         if prior_detail:
             doc['dropped']['wrong_page'] = prior_detail
-        # Owner 2026-12-08 (parent): a field that reaches this list with no state at all, or with a bare
+        # A field that reaches this list with no state at all, or with a bare
         # `probed_empty`, is a drop the gate cannot read - indistinguishable from a bug. A top-level field has no
         # path for note_nested to write on, so it is answered here: what was read this cycle and what it did not
         # state, in a sentence, which is what makes a drop a correction instead of a loss.
@@ -1218,7 +1218,7 @@ def note_dropped(doc, prev_row, allow=()):
                 'the sources read this cycle state no %s for this fixture, so the value the previous build '
                 'published is not restated without a source that states it' % _f)
     if stopped:
-        # Owner 2026-12-07 (parent): a field that had a value and now has none is not published quietly. The
+        # A field that had a value and now has none is not published quietly. The
         # row is stopped: this build's version is not written and the last published row stands, with the
         # fields named. A correction the build can prove - statistics on a fixture that was never played - is
         # in `allow` and publishes, because there the value was wrong rather than lost.
@@ -1231,7 +1231,7 @@ def note_dropped(doc, prev_row, allow=()):
 def wrong_page_fields(out, cited):
     """Drop the fields read from the same wrong page as the stats block.
 
-    Owner 2026-12-08 (parent): a wrong stadium or a wrong referee is worse than none. When the stats block was
+    A wrong stadium or a wrong referee is worse than none. When the stats block was
     read from another match's page, the venue and the referee in the same document came from that page too: the
     السد x القوة الجوية row carried Bosuilstadion in Deurne, Belgium and referee Bram Van Driessche, both read
     from the Belgian match the wrong id pointed at. The test is the document's own provenance: a field whose
@@ -1266,7 +1266,7 @@ def wrong_page_fields(out, cited):
 def flag_stats_on_published(mk, published, flags, stamp=None):
     """Return the published doc with only its stats correction applied.
 
-    Owner 2026-12-08 (parent): "A known-wrong stats block must never publish as verified, and it must not depend
+    "A known-wrong stats block must never publish as verified, and it must not depend
     on another field being healthy." A row that is stopped for an unrelated field keeps every value it already
     published; the only thing that changes is the stats block that was read from another match's page.
     """
@@ -1295,7 +1295,7 @@ def flag_stats_on_published(mk, published, flags, stamp=None):
 def keep_stop_on_corrected_doc(fixed, kept):
     """The corrected document is the last published file, so it is the stopped row's document - and it says so.
 
-    Owner 2026-12-08 (parent 11:21): on `2026-12-02|20:15|ys:10261|ys:10260` the index carried a stop block naming
+    On `2026-12-02|20:15|ys:10261|ys:10260` the index carried a stop block naming
     three fields and the document it points at carried `stopped: null` and a shorter `absent` map - the one row
     where the two copies of the row disagreed. The stop and the absence map are copied onto the corrected document
     so a reader of either file sees the same row.
@@ -1310,13 +1310,13 @@ def keep_stop_on_corrected_doc(fixed, kept):
 def carry_forward(prev_index, index_rows, prev_updated_at=None):
     """No entry that already exists is removed by a rebuild.
 
-    Owner 2026-12-07 (parent): a cycle that does not rebuild an entry - the fixture left the centre, or nothing
+    A cycle that does not rebuild an entry - the fixture left the centre, or nothing
     was read for it - keeps the last published row instead of dropping it, and the row says it was carried so a
     stale entry is visible rather than silent. The per-match file it points at is left untouched by the same rule.
     """
     carried = sorted(mk for mk in (prev_index or {}) if mk not in index_rows)
     for mk in carried:
-        # Owner 2026-12-09 (parent): the row says which file it came from and when that file was written, so the
+        # The row says which file it came from and when that file was written, so the
         # age of what the screen shows is a number rather than a boolean.
         index_rows[mk] = carry_mark.mark(
             dict(prev_index[mk],
@@ -1345,14 +1345,14 @@ def settle_ghosts(centre_rows, index_rows, carried):
     """A carried row the centre keys on another kickoff is removed when the centre keys the pair on another
     kickoff; a carried row whose pair the centre does not carry at all is kept and marked.
 
-    Owner 2026-12-08 (parent 13:40): the index published ريال أفيلا x ريال مدريد on 2026-12-15 while the centre
+    The index published ريال أفيلا x ريال مدريد on 2026-12-15 while the centre
     carries the same two teams on 2026-12-17. A wrong date on the screen for the user's own team is worse than the
     match not being there, so a carried row whose pair the centre keys on another date leaves the index, its file
     goes with it, and both dates are written down. A carried row whose pair the centre does not carry at all is a
     match the centre is short of: it stays and says `centre_missing`. Nothing is removed on a count - every key
     is named in the index under `ghosts`.
 
-    Owner 2026-12-08 (parent 16:15): the served index carried two more pairs twice - ريال مدريد x خيتافي on
+    The served index carried two more pairs twice - ريال مدريد x خيتافي on
     2027-01-03 at both 14:00 and 15:15, and السويس بتروجيت x بيراميدز on 2026-12-09 and 2026-12-10 - while the
     centre carries each pair once. The date rule above could not see either: the first pair shares one date, so
     the carried row looked like it was on its own date, and the second pair's carried row spells the club
@@ -1403,7 +1403,7 @@ def settle_ghosts(centre_rows, index_rows, carried):
 def mark_unwitnessed_goals(doc):
     """A goals block whose every row names no page is published, and the row says so.
 
-    Owner 2026-12-08 (parent 13:40): nine rows carry a goals block whose every row has `source_urls: []`. The
+    Nine rows carry a goals block whose every row has `source_urls: []`. The
     witness gate refuses a field that RETURNS without a witness; it does not refuse a block that was already
     published, and a goal with no witness is better than no goal, because the goal is what the screen is for. So
     the block stays and the row says it is unwitnessed - marked, never removed.
@@ -1425,7 +1425,7 @@ def mark_unwitnessed_goals(doc):
 def index_goals_witness():
     """The mark an index row carries when its goals block names no page.
 
-    Owner 2026-12-09 (parent): the row carried the string 'none', which is a placeholder in a rendered field - the
+    The row carried the string 'none', which is a placeholder in a rendered field - the
     gate reads it as "a value where a value belongs" (220 rows on the 00:52 index), and a reader cannot tell "no
     witness" from "a witness called none". The key stays so the field is visibly considered; its value is null.
     `doc['goals_witness']['state']` keeps the words, because that object is the record and not a rendered field.
@@ -1462,7 +1462,7 @@ def pick_keyed(mapping, rec):
 def drop_foreign(rec, source, key, value):
     """(value, mismatch): a value filed under another fixture's key is dropped and the row says so.
 
-    Owner 2026-12-07 (parent): Enzo Maresca reached the Barcelona x Manchester City row from a page filed
+    Enzo Maresca reached the Barcelona x Manchester City row from a page filed
     under manchester-city|leeds-united, so a coach was shown for a match it was never stated for. A value
     carries the key it came from; when that key is another fixture the value is not shown, and the row
     records key_mismatch with the key instead.
@@ -1478,7 +1478,7 @@ def drop_foreign(rec, source, key, value):
 def pick(mapping, rec):
     """The row's own key first, then the keys the centre moved away from.
 
-    Owner 2026-12-07 (277-row rekey): the files this screen joins (venue ref, filgoal pages, h2h, stats, events,
+    The files this screen joins (venue ref, filgoal pages, h2h, stats, events,
     live, lineups) are keyed by the old key until their own lanes catch up, and the centre lists those keys in
     legacy_keys. Reading only the current key would silently drop the venue, the referee, the h2h and the stats for
     277 matches: the screen would go blank while every file still holds the data.
@@ -1618,7 +1618,7 @@ _ROUND_WORDS = {norm(k): v for k, v in {
 def round_number(text):
     """The round a label names, as a number, or None when the label carries no number.
 
-    Owner 2026-12-09 (parent 14:45): two sources name the same round in different words - 'الأسبوع 14' and
+    Two sources name the same round in different words - 'الأسبوع 14' and
     'الجولة 14', 'دور الـ32' and 'دور ال32', 'الجولة الرابعة عشرة' and 'الجولة 14'. Comparing the strings made
     every one of those a conflict: 69 of the 79 round disagreements on the 12:27 build were wording, and a field
     that shouts about wording is a field nobody reads when it shouts about the number. Arabic-Indic digits,
@@ -1658,7 +1658,7 @@ def same_round(a, b):
 def note_conflict(doc, field, chosen, candidates, same=None):
     """Every other source that named this field differently goes into `conflicts`, with its own source.
 
-    Owner 2026-12-09 (parent 14:42): the row publishes one value by the existing priority, and the sources that
+    The row publishes one value by the existing priority, and the sources that
     said something else were compared only against one of the others - the round was not compared at all, and the
     ysscores and centre statements of a venue or a referee were never looked at. A disagreement that is computed
     and then dropped is worse than one never computed: the row then reads as if every source agreed. Two spellings
@@ -1667,7 +1667,7 @@ def note_conflict(doc, field, chosen, candidates, same=None):
     """
     if not isinstance(chosen, dict) or not str(chosen.get('value') or '').strip():
         return 0
-    # Owner 2026-12-09 (parent 14:42): a round is compared as a token, not by similarity - `same_name` reads
+    # A round is compared as a token, not by similarity - `same_name` reads
     # 'الأسبوع 14' and 'الأسبوع 15' as the same label at its 0.8 ratio, and the number is the whole value.
     same = same or (lambda a, b: same_name(a, b))
     have = set()
@@ -1865,7 +1865,7 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read):
                         'read_at_utc': cp.get('read_at_utc')})
     if not r:
         return None
-    # NAMING RULE (parent 2026-12-07): for a person, Arabic only when a source states it. A
+    # NAMING RULE: for a person, Arabic only when a source states it. A
     # rule-built spelling ("ميتشايل أوليفير" for Michael Oliver) is an invented value, so it is kept
     # out of name_ar and left on the record as name_ar_generated for anyone who wants to see it.
     if r.get('name_ar') and r.get('name_ar_source') == 'generated':
@@ -1883,7 +1883,7 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read):
 def build_coach(fg_name, fg, tb_coach, tb, photos=None):
     """The coach named for this match beats the team page's, and Arabic stated by a source beats
     Arabic built by rule. Both stay on the record."""
-    # Owner 2026-12-08 (parent): a coach is time-specific, so the route that named him is recorded. A page about
+    # A coach is time-specific, so the route that named him is recorded. A page about
     # this match knows who was in charge that day; a team overview page knows who is in charge now. Without the
     # label nobody can tell later which of the two a row carries.
     out = {}
@@ -1931,7 +1931,7 @@ def build_coach(fg_name, fg, tb_coach, tb, photos=None):
 def form_block(form, source_url, read_at, team_ar, team_latin=None):
     """The last-five block, with the opponent and the venue read off the team's own name.
 
-    Owner 2026-12-09 (parent): the side test compared the row's `home` - a Latin name off the FotMob team page
+    The side test compared the row's `home` - a Latin name off the FotMob team page
     (`team_blocks/<id>.json` carries `name_latin` and no `name_ar`) - against the fixture's Arabic team name, so it
     was false on every row: a team's home games came out with the team itself as the opponent and the venue as
     `away`. 2509 of 7252 served form rows across 553 of 1167 fixtures carried that. The Latin name travels with the
@@ -2018,7 +2018,7 @@ def h2h_label_verdict(label, home_id, away_id):
 def h2h_block(h):
     """The head-to-head block the screen prints, or None when nothing was read for this fixture.
 
-    Owner 2026-12-08 (parent 07:49): "a row whose page was read and carried no previous meeting is a fact, and the
+    "a row whose page was read and carried no previous meeting is a fact, and the
     screen must not go silent about it." match_h2h.json says which fixtures those are - state no_rows, with the
     page it read and when - and returning None there made a stated zero indistinguishable from a source nobody
     read. The line says what the file says, in the file's own words, and carries the page and the read time it
@@ -2032,7 +2032,7 @@ def h2h_block(h):
                 'source_url': h.get('source_url'), 'read_at_utc': h.get('read_at_utc')}
     if h.get('state') != 'ok' or not h.get('matches'):
         return None
-    # Owner 2026-12-09 (parent): a meeting whose competition name was removed by evidence is not printed. The
+    # A meeting whose competition name was removed by evidence is not printed. The
     # row carries `league_ar_dropped` when the clubs proved a competition its Latin label does not name, and a
     # meeting printed without its competition is worse than a shorter list - the same rule page_h2h_block states.
     kept = [m for m in h['matches'] if not (m.get('league_ar_dropped') and not m.get('league_ar'))]
@@ -2091,11 +2091,11 @@ def h2h_block(h):
 def h2h_absent_reason(read_now, page_published, has_h2h, row_probed=False):
     """Why h2h has no value this cycle.
 
-    Owner 2026-12-07 (parent): a page-h2h file the lineup lane has not published yet is not "these two have never
+    A page-h2h file the lineup lane has not published yet is not "these two have never
     met". Zero meetings and an unread source are different facts, and neither is shown as a number: no_source says
     there is no source at all this cycle, probed_empty says the page was read and carried nothing, not_probed says
     nothing read this fixture.
-    Owner 2026-12-08 (parent 08:19): the first parameter is named for what it is, a read in this cycle, not for
+    The first parameter is named for what it is, a read in this cycle, not for
     the row. The row's own fact is carried across cycles and arrives as `row_probed`; a row that says a page was
     read for it may not say `not_probed` on its h2h. This path was the largest single source of that
     contradiction - 149 of the 223 cells the landed chain carries - because it was the one reason function the
@@ -2172,7 +2172,7 @@ def goals_block(events, scorers, match_key=None):
 
 
 # ---- goals: one goal reported by two sources is one goal -------------------
-# Owner 2026-12-08 (parent): a screen that prints four scorers under a 2-0 is worse than a screen with no
+# A screen that prints four scorers under a 2-0 is worse than a screen with no
 # scorers. The events lane merges three feeds, and the same goal arrives from two of them (a live tick one or
 # two minutes after the page goal, often with no player name), so the row list carried duplicates and 24
 # finished fixtures published a goal list that contradicted their own score. Two rules here:
@@ -2212,7 +2212,7 @@ def goal_source_label(g):
 def goal_urls(g):
     """The urls behind a goal row, whichever shape the events lane recorded them in.
 
-    Owner 2026-12-09: `match_events.json` writes `source_urls` as plain url strings on the older rows and as
+    `match_events.json` writes `source_urls` as plain url strings on the older rows and as
     {"url", "read_at_utc", "source"} objects on the rows the events lane began writing at 01:39Z. `set()` over
     the second shape raises TypeError: unhashable type: 'dict', which killed every run of this builder from
     01:57Z: the index stopped being rebuilt and the whole details screen - form, h2h, players - stayed on an
@@ -2349,7 +2349,7 @@ def drop_goals_that_contradict_the_score(doc, rec=None, index_row=None):
     # dropped must not leave the index claiming one, or the app draws a block it was told would be full.
     if isinstance(index_row, dict) and isinstance(index_row.get('has'), dict):
         index_row['has']['goals'] = False
-    # 2026-12-10 (owner): the index said `has.goals: false` and `absent.goals: null` on the same row while the
+    # 2026-12-10 (the index said `has.goals: false` and `absent.goals: null` on the same row while the
     # document said `goals_fewer_than_score` - the token was written on the document only. A row that does not
     # serve a block states why it does not, in the same map as every other field, and that map is the index's.
     if isinstance(index_row, dict):
@@ -2369,7 +2369,7 @@ _GOALS_READS = None
 def goals_page_reads():
     """What each page read for a fixture said about its goals, as the reading lane recorded it.
 
-    Owner 2026-12-09 (parent 19:02): `scored_match_without_goal_list` covered two different facts and the screen
+    `scored_match_without_goal_list` covered two different facts and the screen
     showed the same thing for both - a fixture whose goals a page states and we never read, and a fixture whose
     goals no source states at all. The first is our gap and is fixable by reading; the second is the source's and
     is not. The file this reads is the record of the reads: one entry per fixture with the pages read, each page's
@@ -2503,7 +2503,7 @@ FOTMOB_MATCH_URL = re.compile(r'fotmob\.com/match/(\d+)')
 def withhold_contradicted_block(doc, mk, fotmob_map, cited_audit):
     """Withhold a stats block whose citation was rewritten from another match's page.
 
-    Owner 2026-12-08 (parent 07:51): a block whose citation contradicts the id the fix map proves is withheld, and
+    A block whose citation contradicts the id the fix map proves is withheld, and
     the row records the page the numbers came from (its two teams and kickoff), the id it cited and the right id.
     The surviving evidence in a published file is `id_corrected_from`: rebuild_citations writes it on every source
     whose url it rewrote, so a row carrying it is a row whose numbers were read off a different page. This pass
@@ -2561,7 +2561,7 @@ def withhold_contradicted_block(doc, mk, fotmob_map, cited_audit):
     return len(rows)
 
 
-# Owner 2026-12-08 (parent 07:56, confirmed 11:32): a function stood here that promoted `id_unverified` to
+# A function stood here that promoted `id_unverified` to
 # `verified` once every fotmob citation in the block named one id. That is a comparison of urls, not a reading of the
 # page: the doubt the state records is "these numbers may belong to another match", and a corrected url says nothing
 # about the numbers. rebuild_citations rewrites the citation, so a pass that ran after it always found one id and
@@ -2575,7 +2575,7 @@ def withhold_contradicted_block(doc, mk, fotmob_map, cited_audit):
 def rebuild_citations(block, proven_id):
     """Every fotmob citation comes from the map, never from the id that happened to be on the url.
 
-    Owner 2026-12-08 (parent): "Rebuild every cited id in match_details from the map rather than from the number
+    "Rebuild every cited id in match_details from the map rather than from the number
     that was there. Where the map has no id, the citation goes and the block says so." The map is the only
     statement about which fotmob page belongs to this fixture: it read the page and found this fixture's two teams
     and kickoff on it. A source entry citing another id was read from another match's page, so its id is rewritten
@@ -2618,7 +2618,7 @@ def rebuild_citations(block, proven_id):
 def apply_ys_citation_reads(block, reads):
     """A ysscores citation stands only when the page it resolves to was read and carries this fixture.
 
-    Owner 2026-12-08 (parent): every ysscores url in the served set was fetched and read against the fixture. A
+    Every ysscores url in the served set was fetched and read against the fixture. A
     page whose own title names both teams and the file's score is proof that the url is this match, and the read
     is recorded beside the source entry so the citation is no longer a url that was built from an id and never
     read. A page that resolves to another match drops the entry, and the block says which url went and why.
@@ -2657,7 +2657,7 @@ def apply_ys_citation_reads(block, reads):
 def form_absent_reason(home_id, away_id, team_blocks):
     """Why a fixture has no form, in whichever of the three states is true.
 
-    Owner 2026-12-08 (parent 11:53): `no_source` carried three different situations - the centre records no FotMob
+    `no_source` carried three different situations - the centre records no FotMob
     team id for either side, the id has no team page fetched, and the page was read and carries no form. One token
     for three states is why the real gap (12 fixtures) could not be told apart from the structural one (219
     fixtures whose teams have no id at all). Each state now says which one it is, so a reader can count them apart
@@ -2675,14 +2675,14 @@ def form_absent_reason(home_id, away_id, team_blocks):
 def absent_reason(read_now, can_state=True, probed=False):
     """Why a field is absent, told by the source that owns the field rather than by the fixture.
 
-    Owner 2026-12-08 (parent): `probed_empty` used to mean "some page for this fixture was read", so a fixture
+    `probed_empty` used to mean "some page for this fixture was read", so a fixture
     with a lineup and no team page said its form page had been read and carried nothing. Three facts, apart:
       probed_empty - the page that states this field was read for this fixture, and it did not carry the field
       not_probed   - that page has not been read; a promise to read it
       not_read_this_cycle - the fixture has been read, but not this field's page, in this cycle
       no_source    - no source can state this field for this fixture at all (a fixture with no team id has no
                      team page to read, so its form can never arrive from there)
-    Owner 2026-12-08 (parent 08:19): `probed: true` on a row and `not_probed` on one of its fields said opposite
+    `probed: true` on a row and `not_probed` on one of its fields said opposite
     things about the same fixture - the row said a page had been read for it, the field said none had. The
     row-level fact is carried across cycles (see `probed` in main); this reason was rebuilt from this cycle's
     reads alone, so a field read in an earlier cycle came back saying it had never been read. A probed row now
@@ -2701,15 +2701,15 @@ def absent_reason(read_now, can_state=True, probed=False):
 # checked_absent is a coverage statement: the row says a source-grounded reason the field cannot be shown.
 # held_by_stop is not one of these: this build proved the field and did not publish it, so it counts as missing.
 CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'not_played',
-                          # Owner 2026-12-09 (parent 01:42): a goalless draw has no goal list because there were no
+                          # A goalless draw has no goal list because there were no
                           # goals, not because a published field was removed.
                           'no_goals_in_a_0_0',
-                          # Owner 2026-12-09 (parent 19:02): a page states the goals and we have none of them is
+                          # A page states the goals and we have none of them is
                           # our gap; no page listing a goal is the source's. They are not the same absence.
                           'goals_missing', 'source_does_not_cover', 'goals_more_than_score',
                           'cited_page_is_another_match', 'not_read_this_cycle',
-                          # Owner 2026-12-08 (parent 11:53): form's three states, split out of `no_source`.
-                          # Owner 2026-12-09 (parent 01:42): the token names the missing key instead of saying
+                          # Form's three states, split out of `no_source`.
+                          # The token names the missing key instead of saying
                           # "no team id" - the id that is missing is the FotMob one. `no_team_id` stays accepted so a
                           # row written before the rename still counts as checked_absent.
                           'no_fotmob_team_id', 'no_team_id', 'no_team_page', 'team_page_without_form')
@@ -2741,7 +2741,7 @@ def has_counts(index_rows):
 def block_witness(value):
     """Whether a block names at least one page it was read from.
 
-    Owner 2026-12-08 (parent 11:21): a block whose every row carries an empty `source_urls` is a value with no
+    A block whose every row carries an empty `source_urls` is a value with no
     page behind it. `goals` was the one block type that could publish that way - venue, referee and coaches carry
     `provenance.<field>.source_url`, h2h and stats carry `sources[]` - so ten rows whose goals had been removed
     for want of a witness came back on the next cycle carrying a block that named no page at all.
@@ -2786,7 +2786,7 @@ def field_path_resolves(doc, path):
 def reject_non_field_names(doc, prev_doc):
     """`stopped.fields` may name only a path that carries a value. A build flag is not a field.
 
-    Owner 2026-12-08 (parent 11:21): `stats_corrected_on_stopped_row` is a boolean this build writes about its own
+    `stats_corrected_on_stopped_row` is a boolean this build writes about its own
     work, and the stop rule reads every leaf of the previous document as a field - so the flag was published
     inside `stopped.fields` as though a source had failed to state it, with a written reason beside it. A name
     that is a build flag, or that resolves to nothing in the document the stop is about, is rejected here, out
@@ -2817,7 +2817,7 @@ def reject_non_field_names(doc, prev_doc):
 def refuse_unwitnessed_return(doc, prev_row, prev_doc):
     """A field removed for want of a witness may not come back without one.
 
-    Owner 2026-12-08 (parent 11:21): ten rows whose goals were removed as `removed_unwitnessed` came back on the
+    Ten rows whose goals were removed as `removed_unwitnessed` came back on the
     next cycle carrying a goals block whose every row had `source_urls: []`, and the reason went with it - so the
     removal meant nothing and a row travels between two states every cycle. The gate reads the reason from the row
     this build replaces, and a block only restores the field when it names a page: `goals` is the one block type
@@ -2927,7 +2927,7 @@ def stale_absent_dropped(doc, absent):
     for f in HAS_FIELDS:
         if doc.get(f) and (absent or {}).get(f):
             gone[f] = absent.pop(f)
-    # Owner 2026-12-08 (parent 12:03): the loop above read only the eight top-level block names, so a reason at a
+    # The loop above read only the eight top-level block names, so a reason at a
     # nested path stood beside the value it denied - `referee.name_latin`, `status_365.value`,
     # `venue.country_code`. On the 09:10 file 174 documents carried both at the same path, 21 of them on a fixture
     # inside the live window. Every key in the map is now checked at its own path. The roots below are records of
@@ -2975,7 +2975,7 @@ def drop_build_mark_reasons(doc):
 def field_state(has_value, absent_state):
     """One of present, checked_absent, not_probed or missing for one block on one row.
 
-    Owner 2026-12-08 (parent): a counter that adds "no source can ever state this" to "we read the page and did
+    A counter that adds "no source can ever state this" to "we read the page and did
     not fill it" stops meaning "we have a defect" and starts meaning "some rows are what they are", and then
     everyone learns to ignore it. The three states are the split: present carries a value; checked_absent means
     the row itself states a source was read and did not carry the field (probed_empty), that no source can state
@@ -3003,7 +3003,7 @@ def source_read(name, key, url, read_at, had):
 def count_probed_unread(doc, row_probed):
     """How many cells on a probed row say `not_probed`, and which fields.
 
-    Owner 2026-12-08 (parent 08:29): the rule has to be enforced by the builder, not only by a test in a test
+    The rule has to be enforced by the builder, not only by a test in a test
     file - a test proves a function, a guard proves every row the build produces. The builder refuses the write
     when a row it built this cycle carries one, so the path that wrote it wrong gets fixed instead of masked.
     """
@@ -3016,7 +3016,7 @@ def count_probed_unread(doc, row_probed):
 def reconcile_probed_reasons(doc, row_probed):
     """Stop a row that says a page was read for it from saying, on a field, that none was.
 
-    Owner 2026-12-08 (parent 08:19): the contradiction was produced by three different paths - the field loop's
+    The contradiction was produced by three different paths - the field loop's
     `absent_reason`, `h2h_absent_reason`, and a reason carried from the previous index on a row this cycle did
     not read. Fixing one path left the other two: on the landed chain 223 cells on `probed: true` rows still say
     `not_probed` (h2h 149, venue.city 16, goals 21, round 21, stats 11, venue 4, referee 1). This runs once, on
@@ -3040,13 +3040,13 @@ COVERAGE_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats
 def reclassify_dropped_fields(row):
     """Give every dropped field a recognised state token and the sentence that explains it.
 
-    Owner 2026-12-08 (parent): every row the index serves - rebuilt, carried forward from an earlier cycle, or
+    Every row the index serves - rebuilt, carried forward from an earlier cycle, or
     stopped - has to account for every field it stopped publishing, with a state that is not an unknown one and a
     sentence saying why. A carried row kept the state it was written with and none of the prose, so a correction
     made two cycles ago read as a loss today. This is the last place every row passes through, so the invariant is
     enforced here rather than in each of the three paths that build a row.
 
-    Owner 2026-12-09 (parent 13:37): the state used to be written as the sentence itself, and the classifier only
+    The state used to be written as the sentence itself, and the classifier only
     reads tokens, so a row that said exactly why a field was gone was counted `missing` - "nothing states why".
     Measured on the served index at 11:32Z: 7 rows (players 4, coaches 3) counted `missing` while the per-match
     file for the same build said `checked_absent`. The token for this fact already exists - `not_read_this_cycle`,
@@ -3077,7 +3077,7 @@ def reclassify_dropped_fields(row):
 def coverage_from_has(has, absent=None, sources=None, not_read=None):
     """The four states for every block, from a row's own has map and absent map.
 
-    Owner 2026-12-08 (parent): the index row and the match document each carried their own copy of this loop, and
+    The index row and the match document each carried their own copy of this loop, and
     the copy a test could reach (`field_coverage`, on the document) was not the one the index published from.
     There is one computation now, fed by whichever map the caller holds: `field_coverage` passes the document,
     whose fields are its has map, and the index passes the `has` map it publishes. Measured on the served files
@@ -3154,7 +3154,7 @@ def unread_reason_counts(index_rows):
 def coverage_reason_maps(index_rows, cov_counts):
     """Why every field that reports a coverage state is in the state it is in, for every field.
 
-    Owner 2026-12-08 (parent 16:32): only venue, referee and stats summed their reasons, so 142 rows reported
+    Only venue, referee and stats summed their reasons, so 142 rows reported
     `missing` for round, coaches, form, h2h, goals, teams and players with no entry under
     `coverage_missing_reasons` at all. A `missing` count with no reason reads as unexplained loss, and the
     project rule is that a row with no written reason is a defect of ours rather than missing data. The reason a
@@ -3188,7 +3188,7 @@ def coverage_reason_maps(index_rows, cov_counts):
 def not_indexed_block(centre_rows, index_rows, held):
     """Every centre fixture the index does not carry, with the reason it is not there.
 
-    Owner 2026-12-08 (parent): the index is the file a consumer enumerates the population from, so a fixture
+    The index is the file a consumer enumerates the population from, so a fixture
     that is in the centre and absent from `matches` has to be declared instead of left as a silence. The reason
     is a sentence and it is keyed by reason, so a second class of omission (a row the build dropped, say) can
     state something different instead of borrowing this one's words. A fixture already named in `held` is not
@@ -3228,7 +3228,7 @@ NO_READ_REASONS = {
 def unread_reason_code(fg):
     """Why nothing was read for this fixture, from the reader's own record.
 
-    Owner 2026-12-09 (parent 13:59): 151 rows of the index said `not_probed` and nothing said why, so "the source
+    151 rows of the index said `not_probed` and nothing said why, so "the source
     has no page for this match" and "we could not match a page that exists" read the same on the screen. The
     reader now records, per candidate page, whether its slug named both clubs and why each page was refused;
     this turns that into one code per fixture. An entry written before the reader recorded it says
@@ -3246,7 +3246,7 @@ def unread_reason_code(fg):
 def unread_followed_row(rec, comp, fg=None):
     """The document and the index row for a followed fixture nothing has been read for.
 
-    Owner 2026-12-08 (parent 07:55): a fixture the feed follows belongs in the index even when nothing has been
+    A fixture the feed follows belongs in the index even when nothing has been
     read for it. The population used to be "the fixtures something has been read for", so a followed fixture
     nobody happened to read was absent from the index outright, while data/fotmob_match_ids.json already carried
     a proved page id for every one of them. The row states that nothing was read instead of vanishing, and the
@@ -3254,7 +3254,7 @@ def unread_followed_row(rec, comp, fg=None):
     written too, so the index never names a file that is not there; it carries the centre's own facts and no
     value this build did not read.
 
-    Owner 2026-12-08 (parent 08:02): `index_only` marks it, and the build treats it as no previous row at all.
+    `index_only` marks it, and the build treats it as no previous row at all.
     Without that mark the next cycle took the full-build path for these 26 fixtures and published the centre's own
     stadium, referee and round on rows that had none, so the same tree answered "how many rows carry a venue?"
     with 424 on the first build and 446 on the second. A number that depends on how many times the build has run
@@ -3363,7 +3363,7 @@ def proved_id(entry):
 def fix_proved_id(fix):
     """The id a record in data/fotmob_id_fixes.json proves, or None.
 
-    Owner 2026-12-08 (parent): a file one lane writes and no other lane reads is the whole disease in one line.
+    A file one lane writes and no other lane reads is the whole disease in one line.
     scripts/resolve_fotmob_ids.py writes this file and until today only build_match_stats.py read it, so a proved
     id changed nothing on a details screen. Only a record the resolver marked verified counts; unverified,
     not_found and no_team_ids prove nothing and are never turned into an id.
@@ -3417,7 +3417,7 @@ def id_map_written(doc, ids, resolved_now, fixes_filled, stamp=None):
 def id_map_should_write(resolved_now, fixes_filled, write):
     """Whether this build writes data/fotmob_match_ids.json.
 
-    Owner 2026-12-09 (parent): the write asked `resolved_now and write`, so a build that filled the map from
+    The write asked `resolved_now and write`, so a build that filled the map from
     data/fotmob_id_fixes.json and resolved nothing new of its own wrote nothing - the merge happened in memory and
     died with the process, and the published map kept going without it. The map is written when either half put an
     id in it; a build that changed neither still writes nothing.
@@ -3493,7 +3493,7 @@ def published_values(doc):
 def in_resolve_window(rec, now=None, days=ID_RESOLVE_WINDOW_DAYS):
     """Whether a fixture is close enough to now that resolving its id is worth a request.
 
-    Owner 2026-12-08 (parent): the bound lives here rather than in the cron expression, because a bound that lives
+    The bound lives here rather than in the cron expression, because a bound that lives
     in a schedule is a bound that disappears the day somebody edits the schedule.
     """
     kick = str((rec or {}).get('kickoff_utc') or '')
@@ -3507,7 +3507,7 @@ def in_resolve_window(rec, now=None, days=ID_RESOLVE_WINDOW_DAYS):
 def resolve_id(rec, ids, resolve_module=None):
     """Resolve one fixture's FotMob id with the resolver's own proof and write it into the map.
 
-    Owner 2026-12-08 (parent): the proof is not re-implemented here. scripts/resolve_fotmob_ids.one() identifies a
+    The proof is not re-implemented here. scripts/resolve_fotmob_ids.one() identifies a
     fixture by kickoff minute plus both team ids on the team page and then opens the match page to prove it, and
     that rule stays in one place. A resolve that fails the proof is returned with its reason and never becomes an
     id: a wrong id puts another match's stadium on a screen, a missing id leaves a page empty and says why.
@@ -3535,7 +3535,7 @@ def resolve_id(rec, ids, resolve_module=None):
 def index_stamps(centre_updated_at, built_at=None):
     """The index's own build time, with the stamps it was derived from kept beside it.
 
-    Owner 2026-12-08 (parent): this field used to carry match_center.json's stamp, so a field named updated_at
+    This field used to carry match_center.json's stamp, so a field named updated_at
     reported the age of another file. A reader measuring whether this index was current concluded it was stale
     when it had just been rebuilt, and that mistake cost a night. updated_at is now when this file was written.
     Every stamp it derives from stays beside it under its own name and is never merged into it.
@@ -3547,7 +3547,7 @@ def index_stamps(centre_updated_at, built_at=None):
 def first_read_attempt(rec, g365, fotmob_map, mk, game_reader=None, page_reader=None):
     """The pages worth reading for a fixture nothing has been read for yet, or None.
 
-    Owner 2026-12-08 (parent): the lineup index is not a read, and its line is never coverage. A `file: null` entry
+    The lineup index is not a read, and its line is never coverage. A `file: null` entry
     says a lineup source looked at this fixture; it is not a page about this match, it carries no venue, no referee
     and no coach, and it is why nine followed fixtures tonight were named not_indexed every cycle while a resolved
     365 game id and a verified FotMob id sat in the maps.
@@ -3773,7 +3773,7 @@ def main():
         if a == '--only-match':
             only = sys.argv[i + 1]
 
-    # Owner 2026-12-08 (parent 07:44): --write with --only-match looks like "rebuild one row" and is not. The index
+    # --write with --only-match looks like "rebuild one row" and is not. The index
     # is computed over every fixture, so one row rebuilt still rewrites the index for all of them and drops what
     # this run did not read. Measured on 771a0a86: venue present 424 -> 420, referee 374 -> 370, and 8 rows left
     # saying "no written reason". Refused unless the caller says it means to rewrite the whole index.
@@ -3800,7 +3800,7 @@ def main():
     events = {v['match_key']: v for v in (load('match_events.json') or {}).get('matches') or []}
     stats_id_flags_doc = load('data/stats_id_flags.json') or {}
     stats_id_flags = stats_id_flags_doc.get('matches') or {}
-    # Owner 2026-12-08 (parent): the map is the proof, not a placeholder. An id is verified when the map read
+    # The map is the proof, not a placeholder. An id is verified when the map read
     # that page and it carried this fixture's two teams and kickoff, and the document cites that same id. The
     # audit's classes are the second half: unconfirmed_name and a missing map id are not proof either.
     fotmob_map_doc = load('data/fotmob_match_ids.json') or {}
@@ -3812,7 +3812,7 @@ def main():
     # a page that carries both of this fixture's teams but a round-wide placeholder date is not proof:
     # the teams say which match it is, the date says nothing about when this fixture kicks off
     fotmob_placeholder = fotmob_map_doc.get('team_match_date_placeholder') or {}
-    # Owner 2026-12-08 (parent): the ysscores urls were fetched and read one by one; this file is the record of
+    # The ysscores urls were fetched and read one by one; this file is the record of
     # what each page said, so a citation is proven by a read rather than by having been built from an id.
     ys_reads_doc = load('data/ys_citation_reads.json') or {}
     ys_reads = {}
@@ -3919,23 +3919,23 @@ def main():
             yp = {'venue': pr.get('venue_ar'), 'referee': pr.get('referee_ar'),
                   'round': pr.get('round_ar')}
         ys_read_here = (pr.get('read_at_utc') if pr else None) or ys_read
-        # Owner 2026-12-07 (parent): `probed` is a fact about the fixture, not about this cycle. Reading it from
+        # `probed` is a fact about the fixture, not about this cycle. Reading it from
         # this cycle's fetches alone made a row flip to not_probed when a page simply was not re-read, and it labelled
         # absent fields not_probed on rows that carried data from the centre row and the team pages, none of which
         # are in this expression. A page read once has been read, so the fact is carried forward and never lost.
-        # Owner 2026-12-08 (parent): a fixture whose 365 game id or FotMob match id the resolver has already
+        # A fixture whose 365 game id or FotMob match id the resolver has already
         # proved has a page this builder reads below (fill_from_365, match_page), so it has something to read
         # even when no page for it has been read yet. Without this it fell into `unread` and was never indexed:
         # the row sat on the card with an empty screen behind it while the id to read was on disk all along.
         probed_now = bool(lu or vr or yp or fg or pr)
         prev_row = pick(prev_index, rec) or {}
         probed = probed_now or bool(prev_row.get('probed'))
-        # Owner 2026-12-07 (gate): the index's population is the fixtures something has been read for. A fixture
+        # The index's population is the fixtures something has been read for. A fixture
         # with nothing read at all is not indexed here, because the gate measures publication per indexed record
         # and an entry whose every field is not_probed only dilutes that measure. Growing the population is a
-        # decision for the owner, not something to slip into a key-move commit; an entry that already exists keeps
+        # decision for the not something to slip into a key-move commit; an entry that already exists keeps
         # being rebuilt, so nothing that was published disappears.
-        # Owner 2026-12-08 (parent): resolve an id only for a fixture this build is about to read and that has
+        # Resolve an id only for a fixture this build is about to read and that has
         # none, only inside the served window, and only when nothing has been read for it yet. The resolve is
         # cached in the map, so the next cycle asks the same question once and not again.
         if (not proved_id(fotmob_map.get(mk)) and not prev_row and not (lu or vr or yp or fg or pr)
@@ -3947,7 +3947,7 @@ def main():
                 id_unresolved[mk] = _res.get('status') or 'unresolved'
         # a fixture nothing has been read for is the one case where this build has no page at all, so the pages
         # about this match are read here, before the row is dropped as unread (see first_read_attempt).
-        # Owner 2026-12-08 (parent 08:02): a row this build wrote only to put the fixture in the population is
+        # A row this build wrote only to put the fixture in the population is
         # not a previous read, and it must not start one either. `index_only` keeps the row in the population and
         # keeps every read decision exactly where it was; unfreezing these fixtures is a separate change.
         # A row inside its kickoff window is read again, on the 45-minute rule, instead of standing on the one read
@@ -3970,7 +3970,7 @@ def main():
         if not probed and not _prev_read:
             if attempt is None:
                 unread += 1
-                # Owner 2026-12-08 (parent 08:19): proving an id and then not reading it is the defect this
+                # Proving an id and then not reading it is the defect this
                 # counter exists for. `proven_id_readable` is the predicate that says the fixture had a page to
                 # read; if the attempt still came back empty, the id was proved and the read failed, and that is
                 # a named loss, not an unread fixture. It is counted here and printed, so the next audit reads a
@@ -4017,7 +4017,7 @@ def main():
         elif rec.get('round_ar'):
             doc['round'] = {'value': rec['round_ar'], **pv(S_CENTRE, None, center.get('updated_at'),
                                                            note='the page this round came from is not recorded in the centre')}
-        # Owner 2026-12-09 (parent 14:42): the round was published from the first source that had it and the
+        # The round was published from the first source that had it and the
         # other two were never compared. A round the sources disagree on is now on the row instead of nowhere.
         if doc.get('round'):
             note_conflict(doc, 'round', doc['round'], [
@@ -4065,9 +4065,9 @@ def main():
                     {'value': fg['venue_ar'], 'name_ar_source': 'source', 'source': S_FILGOAL,
                      'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')}]})
 
-        # Owner 2026-12-09 (parent 14:42): the filgoal statement of the ground was compared with the FotMob one
+        # The filgoal statement of the ground was compared with the FotMob one
         # and nothing else was. The ysscores page states a ground too, and a row that shows one while another
-        # source names a different stadium must not read as agreement. Owner 2026-12-09 (parent 14:45): the
+        # source names a different stadium must not read as agreement. The
         # centre row is deliberately NOT a candidate - its short ground name against a page's full name made 213
         # 'conflicts' of which nearly all were the same ground written shorter, and a field that shouts about
         # spelling stops being read when it shouts about the ground.
@@ -4104,7 +4104,7 @@ def main():
                     {'value': fg_ref, 'name_ar_source': 'source', 'source': S_FILGOAL,
                      'source_url': fg.get('source_url'), 'read_at_utc': fg.get('read_at_utc')}]})
 
-        # Owner 2026-12-09 (parent 14:42): the same for the referee - the ysscores page states one and was never
+        # The same for the referee - the ysscores page states one and was never
         # compared with the name the row publishes. The centre row is out for the same reason as the ground.
         if doc.get('referee') and doc['referee'].get('name_ar'):
             note_conflict(doc, 'referee.name_ar',
@@ -4160,7 +4160,7 @@ def main():
         # the app's own key first (2026-12-07): match_stats carries the key StatsBook computes from this centre
         # row, so that is the lookup that works. The older ones stay in order for a row the centre cannot key,
         # which keeps its own key, and for a client holding the centre's key through key_map.
-        # Owner 2026-12-07 (parent): statistics are read from this fixture's own row only. The old expression
+        # Statistics are read from this fixture's own row only. The old expression
         # took stats_key_map.get(mk) and read whatever key it pointed at, so 2026-11-29 Ahly x Deportivo took the
         # 2027-01-15 return leg's row while that leg - never played - kept has.stats true. stats_for() proves the
         # key belongs to this fixture and refuses a fixture that has not been played.
@@ -4169,7 +4169,7 @@ def main():
             doc['stats'] = sb
             if sb_key != mk:
                 doc['stats_filed_under'] = sb_key
-            # Owner 2026-12-08 (parent): a stats block read from another match's page must not say verified.
+            # A stats block read from another match's page must not say verified.
             # ysscores and fotmob share a match id space, so when the fixture's fotmob id is wrong both reads
             # land on the same wrong page and "two sources agree" proves nothing. data/stats_id_flags.json is the
             # evidence file; it is applied on every build so the flag cannot be lost by the next cycle.
@@ -4186,7 +4186,7 @@ def main():
             _cited = sorted(set(_cited))
             _audit = (cited_audit.get(mk) or {})
             _bad_audit = any((e.get('status') or '') == 'unconfirmed_name' for e in (_audit.get('ids') or []))
-            # Owner 2026-12-08 (parent 07:51): a block whose numbers were read from another match's page is
+            # A block whose numbers were read from another match's page is
             # withheld, not relabelled. rebuild_citations can rewrite the url to the proven id, but the numbers in
             # the rows were read off the page the citation named, so rewriting the label leaves a true-looking
             # citation sitting over another match's numbers - which is the defect, not the fix. The block goes, the
@@ -4256,7 +4256,7 @@ def main():
                 doc['stats'], _cit = rebuild_citations(doc['stats'], _map_id)
                 doc['stats'], _ysc = apply_ys_citation_reads(doc['stats'], ys_reads)
 
-        # Owner 2026-12-08 (parent 12:19): 0c12b306 deleted this line with the block above it and left the
+        # 0c12b306 deleted this line with the block above it and left the
         # consumer behind, so `gb` was unbound and every run of this builder - the 3-hourly workflow included -
         # died on the first centre row with UnboundLocalError. Restored.
         gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'), rec.get('match_key'))
@@ -4270,7 +4270,7 @@ def main():
                                        'rule': 'one goal reported by two feeds is one goal; a cluster counts as '
                                                'the most any single feed reported in it'}
 
-        # ---- teams and players: the info half of the screen (owner 2026-12-08, this lane)
+        # ---- teams and players: the info half of the screen (this lane)
         for side, tid in (('home', rec.get('home_team_id')), ('away', rec.get('away_team_id'))):
             tb = team_page_for(tid, club_profile, team_blocks)
             info = team_info_block(side, tid, club_profile, tb, team_crests)
@@ -4281,7 +4281,7 @@ def main():
                 doc.setdefault('players', {})[side] = pb
 
         # ---- absence, with the reason the source that owns the field can give
-        # Owner 2026-12-08 (parent): one `probed` flag for the whole fixture let a row say a page had been read
+        # One `probed` flag for the whole fixture let a row say a page had been read
         # when the page that states the field had never been fetched. Each field now answers for its own source.
         _hid, _aid = str(rec.get('home_fotmob_id') or ''), str(rec.get('away_fotmob_id') or '')
         _team_page = bool(team_blocks.get(_hid) or team_blocks.get(_aid))
@@ -4369,7 +4369,7 @@ def main():
         if foreign:
             doc['key_mismatch'] = foreign
 
-        # Owner 2026-12-07 (parent): the fixtures FotMob does not carry. 153 of the 495 in the centre have no
+        # The fixtures FotMob does not carry. 153 of the 495 in the centre have no
         # fotmob id at all, and this builder used to have no source for them, so their venue, referee and round
         # could only ever be absent. 365 is that source when the resolver proved a game id for the fixture; a
         # fixture with neither id says no_source, which is a different fact from probed_empty.
@@ -4386,7 +4386,7 @@ def main():
                 provenance_id_reads += 1
             _g365 = game_365(fid)
             if _g365.get('error'):
-                # Owner 2026-12-08 (parent): the second page read in this file dropped its refusal the same way
+                # The second page read in this file dropped its refusal the same way
                 # the match page did - fill_from_365 returns on an error object, so a 429 from 365 looked exactly
                 # like a game that carries nothing. Same shape as the match-page line, and the same reason it is
                 # here: the fixture key only exists at the caller. The state it publishes carries the same
@@ -4420,7 +4420,7 @@ def main():
         if attempt and attempt.get('page'):
             fill_from_match_page(doc, attempt['page'])
 
-        # Owner 2026-12-08 (parent): 365 answers the fixtures it carries a game for, but the resolver's id can
+        # 365 answers the fixtures it carries a game for, but the resolver's id can
         # point at another event, and then the endpoint names a different match and fill_from_365 refuses it,
         # leaving a row on the card with nothing behind it while this fixture's own page states the ground. A
         # proven FotMob match id is that page, so a fixture still to come reads it for the ground and the referee.
@@ -4428,7 +4428,7 @@ def main():
             _gmap = fotmob_map.get(mk) or {}
             _gid = str(_gmap.get('fotmob_id') or '') if _gmap.get('status') in ('verified', 'found') else ''
             if _gid.isdigit():
-                # Owner 2026-12-08 (parent 08:09, item 5): when this page is the row's only source for the coach,
+                # When this page is the row's only source for the coach,
                 # the coach comes with the ground. `details-proven-id-recut-875e9ff0.patch` is the file that
                 # exposed it: the second cycle loses the coach when a ground_only page is the row's only coach
                 # source - ground_only leaves it out, the row is stopped for a field this read could have
@@ -4437,7 +4437,7 @@ def main():
                 fill_from_match_page(doc, match_page(_gid), ground_only=True,
                                      coach_if_missing=not doc.get('coaches'))
 
-        # Owner 2026-12-08 (parent): a coach is time-specific. The team overview page answers "who coaches this
+        # A coach is time-specific. The team overview page answers "who coaches this
         # team now" - the right answer for a fixture still to come, the wrong one for a match played three weeks
         # ago - so a played fixture is re-derived from that match's own lineup block. The lineup file already on
         # disk holds that read; where there is none, the match page is read. Only fields the row does not state
@@ -4458,7 +4458,7 @@ def main():
                 if not _page.get('error'):
                     fill_from_match_page(doc, _page)
                 else:
-                    # Owner 2026-12-08 (parent): a read that failed used to leave no trace at all - the caller
+                    # A read that failed used to leave no trace at all - the caller
                     # simply did not fill, so a refusal from the source looked exactly like a page that carried
                     # nothing, and the fields it owned fell back to "no state recorded". The failure is now a
                     # state on the row and a line in the run log, so a 429 is visible instead of invisible.
@@ -4468,7 +4468,7 @@ def main():
                     # code of any kind, because until now the code never wrote one.
                     _err = str(_page.get('error') or 'unreadable')[:160]
                     print('MATCH PAGE UNREADABLE %s fotmob %s: %s' % (mk, _pg_id, _err))
-                    # Owner 2026-12-08 (parent): the state starts with `read_failed` because every other state in
+                    # The state starts with `read_failed` because every other state in
                     # this map is a one-word token - probed_empty, not_probed, no_source, not_played,
                     # removed_unwitnessed, source_wrong_match - and a client that switches on tokens would handle
                     # six of them and silently mishandle the seventh, which is the only one that means "we did not
@@ -4493,10 +4493,10 @@ def main():
                 if fname in (doc.get('absent') or {}):
                     doc['absent'][fname] = 'no_source'
 
-        # Owner 2026-12-07 (parent): a rebuild may not turn a published field into not_probed. If this build has no
+        # A rebuild may not turn a published field into not_probed. If this build has no
         # value for a field the previous index published, either a source lost it or a probe result was dropped -
         # both are bugs, and both must stop the build instead of quietly relabelling themselves.
-        # Owner 2026-12-07 (parent): statistics and goals cannot exist for a fixture that has not been played, so a
+        # Statistics and goals cannot exist for a fixture that has not been played, so a
         # row that loses them is being corrected, not degraded. Every other field keeps the old value.
         allow = list(('stats', 'goals')) if not played(rec) else []
         if goals_corrected:
@@ -4509,7 +4509,7 @@ def main():
         for _f in (doc.get('stats_flagged_fields_dropped') or ()):
             if _f not in allow:
                 allow.append(_f)
-        # Owner 2026-12-08 (parent): five rows went blank this way and said `probed_empty`, which reads as "a page
+        # Five rows went blank this way and said `probed_empty`, which reads as "a page
         # was read and had nothing" - not what happened. The row now says the value came from another match's page
         # and was removed, at the field's own name and at its nested values.
         _wrong = list(doc.get('stats_flagged_fields_dropped') or ())
@@ -4522,7 +4522,7 @@ def main():
             _gone = [f for f in _wrong if not doc.get(f)]
             for _f in _gone:
                 doc['absent'][_f] = 'source_wrong_match'
-                # Owner 2026-12-08 (parent): the token alone is not an explanation. A reader that knows the
+                # The token alone is not an explanation. A reader that knows the
                 # vocabulary looks for a sentence at absent_reason[field] or dropped_reason[field], and this row
                 # carried its sentence only at dropped.reason - so it read as unexplained while being explained.
                 # The sentence is written at both keys now, and the token stays for anything that counts states.
@@ -4532,7 +4532,7 @@ def main():
                         doc['absent'][_nested] = 'source_wrong_match'
                         doc.setdefault('absent_reason', {})[_nested] = _why
             if _gone:
-                # Owner 2026-12-08 (parent): the gate reads a written reason from stopped.reasons[field],
+                # The gate reads a written reason from stopped.reasons[field],
                 # stopped.reason, absent_reason[field] or dropped_reason[field]. This row's prose was written at
                 # dropped.reason only, which the gate does not read, so it reported "source_wrong_match, no
                 # written reason" for a row that did write one. It is written where the reader looks.
@@ -4546,7 +4546,7 @@ def main():
         reads = [n for n, ok in (('filgoal page', bool(fg)), ('venue/ref page', bool(vr)),
                                  ('lineup file', bool(lu)), ('365 page', bool(yp)),
                                  ('probe page', bool(pr)), ('first read (attempt)', bool(attempt))) if ok]
-        # Owner 2026-12-08 (parent 07:43): a stopped row republished the whole previous document and then
+        # A stopped row republished the whole previous document and then
         # updated only status, score and kickoff from the centre, so a competition label the centre had since
         # corrected stayed on the row for as long as the row stayed stopped - the one entry the owner was told
         # was fixed went on showing "الدوري الإنجليزي | الدرجة الأولى" after match_center.json had dropped the
@@ -4563,9 +4563,9 @@ def main():
         apply_goals_absence(doc)
         _carried_labels = carry_h2h_labels(doc, published_doc(mk), dropped=h2h_names_dropped)
         stopped, allowed = note_dropped(doc, prev_row, allow=allow)
-        # Owner 2026-12-07 (parent): the same rule at any depth, from the file this build replaces.
+        # The same rule at any depth, from the file this build replaces.
         stopped = sorted(set(stopped) | set(note_nested(doc, published_doc(mk), allow=allow, reads=reads)))
-        # Owner 2026-12-08 (parent): every block says which of the three it is, so a counter can count defects
+        # Every block says which of the three it is, so a counter can count defects
         # instead of adding "no source can state this" to "we failed to fill it". Computed last, because a field
         # can still change its state above (a value read from another fixture's page is removed and says so).
         # a value and a reason it is missing cannot both stand: the reason goes, with the removal recorded
@@ -4579,7 +4579,7 @@ def main():
         stale_absent_dropped(doc, doc.get('absent'))
         drop_build_mark_reasons(doc)
         doc['coverage'] = field_coverage(doc, _cov_sources, _cov_not_read)
-        # Owner 2026-12-08 (parent): a proven id earns the row a read, but a read that comes back with nothing at
+        # A proven id earns the row a read, but a read that comes back with nothing at
         # all does not put an entry in the index. The index's population is the fixtures something has been read
         # FOR, and an entry whose every field is absent only dilutes the gate's publication measure.
         if not prev_row and not any(doc.get(_f) for _f in ('venue', 'referee', 'round', 'coaches',
@@ -4599,7 +4599,7 @@ def main():
             index_rows[mk]['first_read'] = ', '.join(r['source'] for r in attempt['reads'])
         if doc.get('dropped'):
             index_rows[mk]['dropped'] = doc['dropped']['fields']
-        # Owner 2026-12-08 (parent): the gate walks index rows and reads a written reason from dropped_reason[field]
+        # The gate walks index rows and reads a written reason from dropped_reason[field]
         # or absent_reason[field]. The prose was written into the per-match file only, so a row that lost a field to
         # another fixture's page still read "source_wrong_match, no written reason" to a reader that never opens the
         # file - the row that blocked the baseline pin was exactly that. The reason is mirrored here, where the
@@ -4607,22 +4607,22 @@ def main():
         for _rk in ('dropped_reason', 'absent_reason'):
             if doc.get(_rk):
                 index_rows[mk][_rk] = doc[_rk]
-        # Owner 2026-12-07 (parent): the index always says how many values on this row came from another
+        # The index always says how many values on this row came from another
         # fixture's page. A field written only when it has something to say cannot be told apart from a field the
         # builder stopped writing, so 0 has to be a real 0.
         index_rows[mk]['key_mismatch'] = mismatch_keys(doc)
-        # Owner 2026-12-07 (match-details lane): the entry names the file this build writes for it, from the same
+        # The entry names the file this build writes for it, from the same
         # slug() the write loop uses. The lineups listing is not the record of this directory: it spells most
         # fixtures with hashed team ids, so a keyed lookup there reports "no file" for matches that have one.
         fn_rel = os.path.join(OUT_DIR, slug(mk) + '.json')
         index_rows[mk]['file'] = fn_rel
         if stopped:
-            # Owner 2026-12-08 (parent): the stopped row publishes the centre's facts. A missing referee country
+            # The stopped row publishes the centre's facts. A missing referee country
             # froze a status, a score and a timestamp that were never in doubt; the field goes, the facts stay.
             _base = published_doc(mk) or {}
             _kept = dict(_base) if _base else {k: v for k, v in doc.items() if k not in ('dropped', 'stopped')}
             _kept.update(centre_facts)
-            # Owner 2026-12-08 (parent): a stop holds back the field it cannot prove, not the fields this build
+            # A stop holds back the field it cannot prove, not the fields this build
             # proved. The published row stood in for the whole record, so a venue this build read from its own
             # match page was thrown away because a different block (stats) could not be restated - and because the
             # published file never gained it, every later build threw it away again. A block this build proved
@@ -4642,7 +4642,7 @@ def main():
                                            if k not in _restated}
                 if not _kept['absent_dropped']:
                     _kept.pop('absent_dropped', None)
-            # Owner 2026-12-08 (parent): a removal this build did not witness must say so. The stopped row used
+            # A removal this build did not witness must say so. The stopped row used
             # to inherit the previous index row's absent map, so a venue the last build published and this one
             # cannot restate still read `probed_empty` - a claim that a page was read and carried nothing, which
             # this build cannot make about a value it never saw go. The field now says the removal was not
@@ -4657,14 +4657,14 @@ def main():
                                   if st == 'probed_empty' and not _kept.get(str(f).split('.')[0])
                                   and not doc.get(str(f).split('.')[0]))
             for _f in _unwitnessed:
-                # Owner 2026-12-09 (parent 01:42): a 0-0 fixture has no goal list to publish - there were no goals.
+                # A 0-0 fixture has no goal list to publish - there were no goals.
                 # Calling that `removed_unwitnessed` says a field left the file, on a match where the field could
                 # never have had anything in it. The reason names the score instead.
                 if str(_f).split('.')[0] == 'goals' and goals_wanted(_kept.get('score') or doc.get('score')) == (0, 0):
                     _absent_eff[_f] = 'no_goals_in_a_0_0'
                     continue
                 _absent_eff[_f] = 'removed_unwitnessed'
-            # Owner 2026-12-08 (parent): a stop holds back the field it cannot prove, not the fields this build
+            # A stop holds back the field it cannot prove, not the fields this build
             # proved. The published row stood in for the whole record, so a venue this build read from its match
             # page was thrown away because a different block (stats) could not be restated - and because the
             # published file never gained it, every later build threw it away again. It is not published here
@@ -4732,7 +4732,7 @@ def main():
         docs[mk] = doc
 
     if stopped_rows:
-        # Owner 2026-12-08 (parent): "0 published values changed" and "436 rows stopped" must never look the
+        # "0 published values changed" and "436 rows stopped" must never look the
         # same from outside, so the line carries its denominator.
         print('stopped %d of %d rows that lost a published field: %s'
               % (len(stopped_rows), len(index_rows), ', '.join(sorted(stopped_rows)[:5])))
@@ -4768,7 +4768,7 @@ def main():
             state = 'published' if c['pages_with'] else ('probed_empty' if c['pages_read'] else 'not_probed')
             pub_summary[comp][f] = {'fixtures': c['pages_read'], 'with_field': c['pages_with'], 'state': state}
 
-    # Owner 2026-12-07 (gate): a match_key whose second field is not a time is unusable, because the app splits
+    # A match_key whose second field is not a time is unusable, because the app splits
     # the key on the pipe. Same rule as the centre and match_stats: hold the row out with its reason, keep it whole,
     # and let it walk back in when a kickoff is announced.
     held_details = {}
@@ -4778,12 +4778,12 @@ def main():
         held_details[mk] = index_rows.pop(mk)
     if held_details:
         print('held %d match(es) whose key carries no kickoff time: %s' % (len(held_details), ', '.join(held_details)))
-    # Owner 2026-12-08 (parent): a fixture the centre carries and this index does not was a silence a consumer
+    # A fixture the centre carries and this index does not was a silence a consumer
     # could only notice by diffing two files, and even then it could not tell "nothing has been read for this
     # fixture" from "the build dropped it". It is declared here, keyed by its reason.
     not_indexed = not_indexed_block(rows, index_rows, held_details)
 
-    # Owner 2026-12-08 (parent): this index is built against a centre that moves every three minutes, so every
+    # This index is built against a centre that moves every three minutes, so every
     # rebuild states the age of the centre it was built from. Three gate reds tonight were the index lagging a
     # centre that had already been corrected, and nothing in the report said the centre was hours old.
     _centre_stamp = center.get('updated_at')
@@ -4794,7 +4794,7 @@ def main():
                 time.strptime(_centre_stamp, '%Y-%m-%dT%H:%M:%SZ'))) / 60)
         except ValueError:
             _centre_age = None
-    # Owner 2026-12-08 (parent 07:51): a stats block whose citation was rewritten from another match's page is
+    # A stats block whose citation was rewritten from another match's page is
     # withheld, and the index row says so - before the counts and the coverage states are computed, so a withheld
     # block is a checked absence with a written reason and never a lost fact. This runs on the finished documents,
     # which is the only place a row rebuilt this cycle and a row carried from an earlier one are judged alike.
@@ -4802,14 +4802,14 @@ def main():
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         stamps_dropped_from_docs += strip_build_stamps(_doc)
         stop_names_rejected += len(reject_non_field_names(_doc, published_doc(_mk)))
-        # Owner 2026-12-08 (parent 13:44): the mark is recorded on every block that names no page - measured 203 of
+        # The mark is recorded on every block that names no page - measured 203 of
         # the 331 goals blocks on the 11:34:08Z file - and it is a record of the gap, not a warning to a reader:
         # the screen draws the goals as they are and shows nothing, because a mark on two thirds of the goals is
         # noise and not safety. What it buys is that nobody deletes a goal by comparison while it was never
         # witnessed, which is the failure it exists for.
         if mark_unwitnessed_goals(_doc) and isinstance(index_rows.get(_mk), dict):
             index_rows[_mk]['goals_witness'] = index_goals_witness()
-        # Owner 2026-12-08 (this lane): `_w` was read here and assigned nowhere, so the build died with
+        # `_w` was read here and assigned nowhere, so the build died with
         # NameError on the first document and every cycle since the 13:44 edit was red. The pass writes the
         # record onto the document (`stats_withheld`) and returns a count, so the record is read from the
         # document: a row with no stats block and a withheld record is the row this index entry is about.
@@ -4832,14 +4832,14 @@ def main():
     # row publishes the previous file, and its absent map is the one the gate will see. Computing the states here
     # is what keeps the two from disagreeing.
     for _mk, _r in index_rows.items():
-        # Owner 2026-12-08 (parent): one invariant for every row the index serves, rebuilt or carried forward.
+        # One invariant for every row the index serves, rebuilt or carried forward.
         # `absent` says why a field is not shown, so a field the row shows cannot also be explained as missing
         # (the gate counted one value as present and missing at once on four rows), and a field the row shows is
         # not a drop (it counted the same value again in field_dropped). A nested path under a block that is
         # shown stays: venue.country_code can be missing while the venue itself is published.
         _abs = _r.get('absent')
         if isinstance(_abs, dict):
-            # Owner 2026-12-08 (parent 08:15): the served document decides, not the reason and not `has` on its own.
+            # The served document decides, not the reason and not `has` on its own.
             # A field the document carries is not a field the row explains as missing: the reason is the stale half
             # (it was written for a read that has since been replaced), so the reason goes and `has` stands, with the
             # removal recorded in `absent_dropped` exactly as `stale_absent_dropped` records it for a document. A
@@ -4868,13 +4868,13 @@ def main():
                             if '.' in str(f) or not (_r.get('has') or {}).get(f)]
             if not _d['fields']:
                 _r.pop('dropped', None)
-        # Owner 2026-12-08 (parent): every row the index serves - rebuilt, carried forward from an earlier cycle,
+        # Every row the index serves - rebuilt, carried forward from an earlier cycle,
         # or stopped - has to account for every field it stopped publishing, with a state that is not an unknown
         # one and a sentence saying why. A carried row kept the state it was written with and none of the prose, so
         # a correction made two cycles ago read as a loss today. This is the last place every row passes through,
         # so the invariant is enforced here rather than in each of the three paths that build a row.
         reclassify_dropped_fields(_r)
-        # Owner 2026-12-08 (parent 08:19): the same rule as the document pass, for the rows carried from an earlier
+        # The same rule as the document pass, for the rows carried from an earlier
         # cycle and never rebuilt: a row that says a page was read for it may not say `not_probed` on a field. This
         # is the last place every row passes through - rebuilt, carried, stopped - so the invariant lives here too
         # rather than in each of the paths that build a row.
@@ -4882,10 +4882,10 @@ def main():
         # counted here, and the guard above does not refuse for it. The stopped-row path copies the previous
         # row's absent map and never merges this cycle's, which is how the landed chain carries 9 of these
         # (2026-12-15|17:00|ys:189689|ys:8633 and two others, h2h + venue + venue.city each).
-        # Owner 2026-12-08 (parent 08:34): a stop block carried from an earlier index names whatever that build
+        # A stop block carried from an earlier index names whatever that build
         # stopped on. When it names a build stamp the stop was never real: the stamp goes, and a stop left with no
         # field goes with it. Last place every row passes through, so carried and rebuilt rows are treated alike.
-        # Owner 2026-12-08 (parent 09:13): the stamp filter took `written_at` out of `stopped.fields` and left it
+        # The stamp filter took `written_at` out of `stopped.fields` and left it
         # in the row's `absent` map on ~172 rows - the same defect one layer down. A build stamp is not a field a
         # page states, so it is not a reason a field is missing either. Removed here, the last place every row
         # passes through, and from the per-match document below, so the two cannot disagree.
@@ -4896,7 +4896,7 @@ def main():
                 stamps_dropped_from_absent += 1
         _st = _r.get('stopped')
         if isinstance(_st, dict):
-            # Owner 2026-12-08 (parent 09:11): `and _st.get('fields')` skipped the block that was ALREADY empty -
+            # `and _st.get('fields')` skipped the block that was ALREADY empty -
             # the guard only cleaned a stop it could see fields on. A block with no field is dropped here whether
             # this build emptied it or an earlier one wrote it empty.
             _named = _st.get('fields') or []
@@ -4911,10 +4911,10 @@ def main():
         probed_unread_carried += reconcile_probed_reasons(_r, _r.get('probed'))
         # the same computation the document uses, not a second copy of it (coverage_from_has, 2026-12-08)
         _r['coverage'] = coverage_states(coverage_from_has(_r.get('has'), _r.get('absent')))
-    # Owner 2026-12-08 (parent 08:29): the guard, in the builder. A row this build built may not say `not_probed`
+    # The guard, in the builder. A row this build built may not say `not_probed`
     # on a field while it says a page was read for it - the two are answers about the same fixture. The build
     # refuses the write and names the cells, so the path that produced them is fixed instead of reclassified.
-    # Owner 2026-12-08 (parent 08:34): the rule as a guard. A stop that names a build stamp means the stop rule is
+    # The rule as a guard. A stop that names a build stamp means the stop rule is
     # asking about metadata again, and the write is refused rather than published as a false alarm.
     _meta_stops = [(mk, [f for f in ((r.get('stopped') or {}).get('fields') or []) if f in BUILD_METADATA])
                    for mk, r in index_rows.items()]
@@ -4975,7 +4975,7 @@ def main():
         'not_indexed': not_indexed,
     }
 
-    # Owner 2026-12-08 (parent 07:46): a write that lowers a field's `present` count without moving the same
+    # A write that lowers a field's `present` count without moving the same
     # rows into checked_absent lost a fact; it did not find the fact wrong. Refuse and write nothing. This is the
     # guard the --only-match run needed: it took venue present 424 -> 420 and referee 374 -> 370 and left 8 rows
     # saying "no written reason", and nothing objected. A deliberate removal moves a row to checked_absent with
@@ -4988,7 +4988,7 @@ def main():
         for _f, _pv in _pc.items():
             _nv = _nc.get(_f) or {}
             _p, _n = int(_pv.get('present') or 0), int(_nv.get('present') or 0)
-            # Owner 2026-12-08 (parent 13:40): a row removed on purpose is not coverage lost. A ghost whose pair
+            # A row removed on purpose is not coverage lost. A ghost whose pair
             # the centre keys on another date leaves the index by a written rule and its fields leave with it;
             # that is a smaller population, not a fact gone missing. The guard subtracts exactly the rows this
             # build removed, and nothing else.
@@ -5020,14 +5020,14 @@ def main():
     if write:
         out = os.path.join(ROOT, OUT_DIR)
         os.makedirs(out, exist_ok=True)
-        # Owner 2026-12-08 (parent 07:52): every file says when it was written, under its own name. `updated_at`
+        # Every file says when it was written, under its own name. `updated_at`
         # means "the data changed" and this means "this file was written", and mixing the two is how a stale file
         # comes to look fresh. A doc this cycle built is written now, so its stamp is now.
         _stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
         _wrote = set()
         _refused = []
         for mk, doc in docs.items():
-            # Owner 2026-12-08 (parent 07:54): a document whose key states one kickoff and whose own kickoff_utc
+            # A document whose key states one kickoff and whose own kickoff_utc
             # states another is not written at all. The gate finds the files already on disk that contradict
             # themselves; this stops new ones from existing. The key's own time may be NA - that is an unknown
             # time, not a disagreement - and a document with no kickoff_utc has nothing to disagree with.
@@ -5069,7 +5069,7 @@ def main():
             _wrote.add(_name)
             with open(os.path.join(out, _name), 'w', encoding='utf-8') as f:
                 json.dump(doc, f, ensure_ascii=False, indent=1)
-        # Owner 2026-12-08 (parent 07:52): a file the centre does not key for its fixture is not the served row, and
+        # A file the centre does not key for its fixture is not the served row, and
         # it says so: `shadowed_by` is the key the centre carries, `shadowed_reason` says why this one loses. A
         # file this cycle did not rebuild keeps the write time its content landed at, read off the file itself -
         # stamping it "now" would make a frozen file report itself as fresh, which is the defect the stamp exists
@@ -5116,7 +5116,7 @@ def main():
                         'it keeps its content and says which key covers the fixture'
                         % (_ident[0], _ident[1], _ident[2], _win, _mk))
             elif not _win and _mk and _d.get('home_ar') and _d.get('away_ar'):
-                # Owner 2026-12-08 (parent 07:53): the centre is the time authority. Two files can describe one
+                # The centre is the time authority. Two files can describe one
                 # fixture without sharing a kickoff: one carries no time at all, or the two disagree on the minute.
                 # Neither is a twin by identity, and leaving them unlabelled leaves two rows claiming one fixture.
                 # The match is made on the key's own date plus the two team names, and only when the centre keys
@@ -5162,7 +5162,7 @@ def main():
         if _refused:
             print('refused to write %d document(s) whose key disagrees with their own kickoff_utc: %s'
                   % (len(_refused), json.dumps(_refused[:3], ensure_ascii=False)))
-        # Owner 2026-12-08 (parent 13:40): a ghost row that leaves the index takes its file with it. Leaving the
+        # A ghost row that leaves the index takes its file with it. Leaving the
         # file behind would keep serving a match the index no longer carries - a served file the listing cannot
         # account for is exactly the shape the gate reads as a shadow.
         _deleted = []
@@ -5184,7 +5184,7 @@ def main():
         for _mk, _row in (index.get('matches') or {}).items():
             if isinstance(_row, dict):
                 drop_build_mark_reasons(_row)
-        # 2026-12-10 (owner): the write loop is the last writer of a row's `has`, so the counts are read off the
+        # 2026-12-10 (the write loop is the last writer of a row's `has`, so the counts are read off the
         # rows again here, after it. The first pass is what built the index; this one is what the file says.
         # It runs after the reason cleanup above so nothing edits a row between these counts and the write.
         index['counts'].update(has_counts(index_rows))
@@ -5196,7 +5196,7 @@ def main():
     print('centre: updated_at %s, %s min old when this index was built'
           % (_centre_stamp, _centre_age if _centre_age is not None else 'unknown'))
     report_id_proved_unread(id_proved_unread, unread)
-    # Owner 2026-12-08 (parent 08:19): printed every build, at 0 as well - the same rule as the line above.
+    # Printed every build, at 0 as well - the same rule as the line above.
     print('stops that named a build stamp: %d field(s) dropped' % stamps_dropped_from_stops)
     print('build stamps removed from absent maps: %d reason(s) dropped' % stamps_dropped_from_absent)
     print('build stamps removed from match documents: %d name(s) dropped' % stamps_dropped_from_docs)
@@ -5224,7 +5224,7 @@ def main():
         print('id map: %d id(s) resolved, %d filled from %s, written to %s'
               % (resolved_now, _fixes_filled, ID_FIXES_FILE, ID_MAP_FILE))
     if id_unresolved:
-        # Owner 2026-12-08 (parent): "17 unresolved" and "101 filled" are the same sentence from two directions,
+        # "17 unresolved" and "101 filled" are the same sentence from two directions,
         # and only one of them says what to do next. The count is printed with the resolver's own reasons.
         _by = {}
         for _mk, _st in id_unresolved.items():

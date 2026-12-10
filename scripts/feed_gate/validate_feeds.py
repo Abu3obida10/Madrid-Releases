@@ -49,7 +49,7 @@ PLACEHOLDERS = {
 }
 # Markers that mean the builder leaked its own template into a line the screen shows.
 JUNK_RE = re.compile(r"•\s*\[\s*\]|\[\s*\]|\{\{|\}\}|\bNone\b|\bnull\b|\bundefined\b|\bNaN\b")
-# Owner 2026-12-09 (parent): the news lane leaked the single-brace form of its own template into a headline and
+# The news lane leaked the single-brace form of its own template into a headline and
 # nothing caught it. JUNK_RE only knew the double-brace shape, and a headline is a free-text field, which the junk
 # check skipped altogether - so `{title}` as a headline was invisible to the gate. A brace token is never prose and
 # never a vocabulary word, so this marker is looked for in every string field, free text included. A brace token at
@@ -64,7 +64,7 @@ MIN_FREQ, MAX_FREQ = 1000, 30000        # MHz; Ku 10700-12750, C 3400-4200, Ka 1
 MAX_SCORE, MAX_MINUTE, MAX_SHIRT = 50, 140, 99
 KICKOFF_PAST_DAYS, KICKOFF_FUTURE_DAYS = 200, 400
 # The centre's own timezone. `date` is the day he looks for a match under, the key is the UTC instant, and a
-# 23:00Z kickoff is 01:00 the next day in Cairo - so a date check has to accept both conventions (parent 06:42Z).
+# 23:00Z kickoff is 01:00 the next day in Cairo - so a date check has to accept both conventions
 LOCAL_UTC_OFFSET_HOURS = 2
 STALE_AFTER_HOURS = 3                   # a past kickoff this old with no score is stale data
 
@@ -103,7 +103,7 @@ SPECS = {
         "population": "kickoff_passed",
         "max_age_min": 240,
     },
-    # 2026-12-08 05:33 EET (parent 05:31): id_check, counts and id_unverified exist in the file and were in no
+    # 2026-12-08 05:33 EET: id_check, counts and id_unverified exist in the file and were in no
     # schema, so a reader of the contract could not know they were there. id_check is a vocabulary
     # (verified / stale_team_id / unchecked / no_fixture_ids) and counts is a vocabulary subtree; id_unverified is
     # the block that names every fixture kept off matches[] for a wrong id, with the page it landed on.
@@ -179,28 +179,28 @@ SPECS = {
         # the evidence it was ticking). Coverage of `minute` is therefore asked of these rows only, and the
         # finished rows are counted and reported beside them. See check_in_play_clock.
         "in_play": ("LIVE", "HT"),
-        # Owner 2026-12-09 (parent 13:41): the worker maps 365scores statusGroup 4 to FT whatever statusText says, so a
+        # The worker maps 365scores statusGroup 4 to FT whatever statusText says, so a
         # suspended match is published as finished with the score it had when play stopped (two rows on 2026-12-09:
         # status FT, status_text Suspended, 0-1 and 1-1, while the centre has 2-1 and 3-2). The words below are the
         # texts that say the match did not end. They are a closed list read by exact match, not a pattern over text.
         "finished_status": "FT",
         "not_finished_texts": ("suspended", "abandoned", "postponed", "cancelled", "canceled", "interrupted"),
-        # Owner 2026-12-09 (parent 15:51): the same shape at two ages is not the same fact. A row whose own clock is
+        # The same shape at two ages is not the same fact. A row whose own clock is
         # inside this window is live now - a reader sees a final score for a match that is still being played - and
         # that stops a publish. The same shape on a row from days ago is history nobody can see any more: reported,
         # never blocking. The window is measured from the row's own minute_at against the file's generated_utc.
         "live_window_hours": 6,
-        # Owner 2026-12-09 (parent 15:51): "مفيش فحص بيقارن سكور live_ticks بسكور المركز - ده مش ملاحظة جانبية، ده
+        # "مفيش فحص بيقارن سكور live_ticks بسكور المركز - ده مش ملاحظة جانبية، ده
         # السبب الجذري." Two rows were published 0-1 and 1-1 while the centre had 2-1 and 3-2, and nothing in the
         # gate compared the two files, so the wrong score passed everything. The centre carries the corrections.
         "score_vs_centre": True,
-        # Owner 2026-12-09 (parent 15:59): "ده مش تأخير، ده إعلان غلط عن علم." A row whose own confidence block says
+        # "ده مش تأخير، ده إعلان غلط عن علم." A row whose own confidence block says
         # the score is disputed, published as FT with that score, is the lane shipping a number it has already told us
         # not to trust - Aston Villa v PSG on 2026-12-09 carried 3-2 that way against a 1-1 the club's own report
         # confirms. Same age rule as the rest: live now stops a publish, history is reported.
         "disputed_score_path": "confidence.score",
         "disputed_score_values": ("disputed",),
-        # Owner 2026-12-09 (parent 16:01): `stale` is the one flag that could say "this row may be wrong", and on the
+        # `stale` is the one flag that could say "this row may be wrong", and on the
         # served file it reads false on every row whose status text says the match was stopped and on every row whose
         # own confidence says the score is disputed. Measured at 11:50:32Z: 10 such rows, all stale:false, 1 row
         # stale:true in the whole file. The worker computes stale only for LIVE rows
@@ -209,7 +209,7 @@ SPECS = {
         "stale_field": "stale",
         "clock_field": "minute",
         "max_age_min": 120,     # a mirror: the repo copy runs up to an hour behind the worker
-        # Exempt from stamp_ahead (parent 2026-12-07): generated_utc is deliberately the lane's own generation
+        # Exempt from stamp_ahead: generated_utc is deliberately the lane's own generation
         # time and this repo copy is a mirror written later, so a stamp behind the commit is the honest
         # statement, not a lie. Freshness for this file is read by comparing generated_utc with now, which is
         # what publishing-rules tells a reader to do. The exemption is named here, not left out of the list.
@@ -223,7 +223,7 @@ SPECS = {
         # A headline is prose; so is the body, and the body is not ours. build_news_ticker.py:1136 and :1169
         # carry it off the publisher's own page (article_body(it['url'], ...)), so a dash inside it is their
         # punctuation, not a value somebody failed to fill. Measured on the served file at 11:25Z: one em dash
-        # in one body (291fc85d2b3a) was the only thing failing news.json. Owner 2026-12-09 (parent): a rule that
+        # in one body (291fc85d2b3a) was the only thing failing news.json. A rule that
         # forbids a publisher's punctuation in a publisher's text is editing somebody else's sentence.
         "free_text": ["title_ar", "body_ar"],
         # body_kind is the vocabulary the news lane writes about the item's own body, three words:
@@ -232,7 +232,7 @@ SPECS = {
         #   none    - the source was read and had no body for it
         # `none` is one of the three words, not a value somebody forgot to fill. Counted as a placeholder it put 59
         # errors on news.json at 08:44Z on 2026-12-09 (62 in the file itself) while the real placeholder count in
-        # that file was 0 - and the false count hid any real placeholder beside it (parent 2026-12-09).
+        # that file was 0 - and the false count hid any real placeholder beside it
         "enum": {"body_kind"},
         "enum_paths": [],
         "kickoff_fields": ["published_at"],
@@ -285,7 +285,7 @@ SPECS = {
         "key_fields": ["competition_ar", "has", "absent"],
         "free_text": ["note", "absent"],   # absent holds reason codes, not values
         "enum": {"status"},
-        # Owner 2026-12-09 (parent): `score` and `goals_witness` are the same vocabularies the centre excludes, and
+        # `score` and `goals_witness` are the same vocabularies the centre excludes, and
         # they were counted as placeholders here and not there - one field under two rule-sets. A state that says
         # "there is no source" is a state, not stand-in text.
         "enum_paths": ["has", "counts", "source_publication", "score", "goals_witness"],
@@ -339,7 +339,7 @@ SPECS = {
     },
 }
 
-# Owner 2026-12-09 (parent, 17:14): thirty-nine published root files were watched for their stamps and
+# Thirty-nine published root files were watched for their stamps and
 # nothing else, because they had no SPECS entry at all. The gate's reading list was twenty files and the
 # published set is fifty-nine, so a file could lose every row it had and the gate would still call it clean:
 # `stamp_scan_results` builds an entry from the directory itself, and that entry carries stamps, not rows.
@@ -399,7 +399,7 @@ def now_utc():
 def kickoff_has_passed(row):
     """True when this fixture's kickoff is behind us.
 
-    Owner 2026-12-09 (parent): final_score_missing counted every row without a score, so a fixture that has not
+    Final_score_missing counted every row without a score, so a fixture that has not
     started was counted beside a fixture that finished and lost its score, and the number moved with the fixture
     list. A missing score before kickoff is what the file is supposed to say; a missing score after kickoff is the
     defect. kickoff_utc is used when the row carries it, and the date alone (midnight, so the whole day counts as
@@ -426,7 +426,7 @@ def kickoff_has_passed(row):
 def parse_iso(value):
     """An ISO-8601 timestamp, or None. Accepts Z, offsets and a bare date.
 
-    Owner 2026-12-09 (parent, 17:33): a stamp may carry the digest of what it describes, written as
+    A stamp may carry the digest of what it describes, written as
     `2026-12-09T15:27:07Z#9dec23bc`. That shape is a valid stamp with a tag on the end, and this parser read the
     whole string, failed, and returned None - so `match_channels.json` reported `stamp_unread` for seven runs while
     its stamp sat there readable. An unreadable stamp is worse than a frozen one: a frozen stamp is a number, this
@@ -452,13 +452,13 @@ STAMP_AHEAD_MINUTES = 10
 # file's headline stamp, but a served file can carry more than one, and a rebuild that bumps one and forgets
 # another lies about the file just as surely as one that bumps none. live_ticks.json carries generated_utc,
 # last_poll_utc and updated_at; only the headline was ever recorded, so the other two could freeze unnoticed.
-# Owner 2026-12-08 (parent): "extend it to every served file that carries a stamp ... that is the check that
+# "extend it to every served file that carries a stamp... That is the check that
 # would have caught all eleven."
 #
 # These are WRITE stamps only. A date that describes the content rather than the write - published_at on a news
 # item, newest_item_at, commentators_checked_at on the centre - is allowed to stand still while other bytes
 # move, and watching it would fail every honest file. The set stays narrow on purpose.
-# `written_at` is the per-match file's own write time (owner 2026-12-08: "updated_at in the index means the data
+# `written_at` is the per-match file's own write time ("updated_at in the index means the data
 # moved; I want a separate field that means this file was written when. They are not the same thing, and mixing them
 # is what makes this story happen again"). It is listed last so that a file carrying both still reads its
 # `updated_at` as the headline, and a per-match file carrying only `written_at` becomes watchable.
@@ -527,7 +527,7 @@ def nonempty(value):
 def field_value(row, path):
     """The value of a field, following dotted keys: `home.starters` is the list inside the home object.
 
-    Owner 2026-12-07 (parent): two counters read 0 because they counted a key that is not at the top of the
+    Two counters read 0 because they counted a key that is not at the top of the
     row - expected_lineups has no `lineups`, its eleven is `home.starters`, and match_scorers has no
     `player_name_ar`, its scorer names live inside `scorers[]`. A counter that reads a key nobody writes
     reports nothing missing while everything is missing, which is worse than no counter.
@@ -546,7 +546,7 @@ def carries(value):
     """Whether a value is content a reader sees.
 
     False is not content: `names_ar: false` states an absence, and a row whose only values are diagnostics is
-    a row with nothing in it. Owner 2026-12-07 (parent): a row removed because it carried nothing is not a
+    a row with nothing in it. A row removed because it carried nothing is not a
     loss, and a row that carried something and carries nothing now is.
     """
     if value is None or value is False:
@@ -576,12 +576,12 @@ def field_of(path):
 def kickoff_passed(row, spec, now):
     """True when this record's kickoff is at or before now, i.e. when a missing value is a missing value.
 
-    Owner 2026-12-09 (parent, 18:11): "rows with no kickoff are included here and excluded from metric denominators -
+    "rows with no kickoff are included here and excluded from metric denominators -
     never use this count as a denominator." That sentence is the whole guard on this rule: the coverage population
     and a metric's denominator are two populations, and on 2026-12-09 a regression message printed one beside a
     ratio computed on the other (past_match_without_score read 7 of 414 while the message said "records 436 -> 429").
 
-    Owner 2026-12-07 (parent): "change it to judge only records whose kickoff has passed, and keep the future out of the
+    "change it to judge only records whose kickoff has passed, and keep the future out of the
     denominator entirely." On 2026-12-07 match_center held 495 records: 136 were future fixtures with no score, which
     is correct, and they were 30 points of score_home's ratio without one score being lost. Only 15 past records lacked
     a score - 10 postponed, 4 still not_started after kickoff, 1 with a null status - and those are the real finding.
@@ -612,7 +612,7 @@ def rows_of(doc, spec):
     return None
 
 
-# Owner 2026-12-08 (parent): the gate splits in two, and this set is the whole of the difference.
+# The gate splits in two, and this set is the whole of the difference.
 #
 # BLOCKING means the app would break or lie if it received this file: bytes that do not parse, a file that is not
 # there, no records collection at all, a records collection with nothing in it, a match key the app cannot split into
@@ -639,19 +639,19 @@ BLOCKING_CHECKS = frozenset({
     "status_not_in_app_vocabulary",  # a status the app reads as not_started, which hides the fixture
 })
 
-# Owner 2026-12-08 (parent 07:58): a third verdict, and the one this file was missing. BLOCKING says the bytes are
+# A third verdict, and the one this file was missing. BLOCKING says the bytes are
 # unusable; REPORTING says publish and say so. Neither fits a debt with a recorded size: a stat field whose two
 # sources disagree is published with the FotMob value and both values kept in sources[], which is a decision, so the
 # row is right - but one more of them is a decision nobody made, and a check that only warns prints an OK that gets
 # quoted. These stop the run (ok false, exit 1) without claiming the file cannot be read.
-# Owner 2026-12-09 (parent): "الأوقات كلها بتتحوّل من ساعة خام + clock_zone، والـclock_zone ده بيجي من الصفحة حسب
+# "الأوقات كلها بتتحوّل من ساعة خام + clock_zone، والـclock_zone ده بيجي من الصفحة حسب
 # جلسة الطالب (IP). كل الـ٦٠٧ صف America/Los_Angeles لأن الـrunner في LA. لو الـrunner اتنقل، كل الفيد بيتزحزح بنفس
 # الشكل المعقول — مفيش حاجة هتبان غلط." This one line says which zone the feed was built in. Changing it is a
 # deliberate commit that someone has to stand behind, not a threshold that widens itself: a moved runner turns the
 # gate red and it stays red until a person edits this line.
 EXPECTED_CLOCK_ZONE = "America/Los_Angeles"
 
-# Owner 2026-12-09 (parent): "الحارس بيحرس ٦٠٧ من ١٠٦٤ صف. الـ٤٥٧ الباقيين مش عندهم clock_zone أصلاً - يعني مش داخلين
+# "الحارس بيحرس ٦٠٧ من ١٠٦٤ صف. الـ٤٥٧ الباقيين مش عندهم clock_zone أصلاً - يعني مش داخلين
 # الحساب، ولو حد شال الحقل من صفوف، الحارس بيرجع أخضر وهو أعمى." So the zone check carries a second number: how many
 # rows say which zone they were read in. Measured on match_center.json at 2026-12-09T06:50Z: 607 rows of 1064 carry
 # one. It may go up and that is fine; it must not go down, because a row that loses the field leaves the zone check
@@ -681,18 +681,18 @@ KICKOFF_PASSED_ONLY = frozenset({
 })
 
 FAILING_CHECKS = frozenset({
-    # Owner 2026-12-09: the block for a real outage, and the only one on this pair. A source half an hour late is
+    # The block for a real outage, and the only one on this pair. A source half an hour late is
     # not a defect and the two halves below report; missing goal lists above max(20 rows, 10% of the finished rows)
     # is the goal lane being out, and every score showing with no goals is the failure that blocks.
     "goals_missing_broken",
-    # Owner 2026-12-08 (parent): a record that says ok and publishes no row. The file is readable - so this is not
+    # A record that says ok and publishes no row. The file is readable - so this is not
     # the blocking set - but the run must not publish a record that claims a table and shows nothing, and a reader
     # cannot tell it from a competition whose source returned nothing.
     "ok_but_empty",
     "score_read_before_end_up",       # a finished row whose score was read before the final whistle: a new one
     "score_read_before_end_ceiling_stale",  # fewer than the recorded number: the ceiling has to come down
     "goals_state_absent",             # a finished row that does not say which kind of absence it carries
-    # Owner 2026-12-09 (parent): "يفشل، مش يحذّر ... ومفيش auto-heal." A kickoff read in another zone is not a row
+    # "يفشل، مش يحذّر... ومفيش auto-heal." A kickoff read in another zone is not a row
     # with an odd field, it is the whole feed sitting on a clock nobody chose. There is no baseline to hold it open:
     # it reads 0 today and any number above 0 is a runner or a source that moved.
     "clock_zone_changed",
@@ -703,25 +703,25 @@ FAILING_CHECKS = frozenset({
 # anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
 # direction of the default does not change - it just says out loud that nobody has classified it yet.
 REPORTING_CHECKS = frozenset({
-    # Owner 2026-12-09 (parent 18:07): a row whose kickoff this feed cannot defend, and a row that carries no status
+    # A row whose kickoff this feed cannot defend, and a row that carries no status
     # and no reason. Neither is a violation of the row's own data: the first is a measurement nobody can stand
     # behind, the second is a sentence the writer owes and has not written. Both name their rows.
     "kickoff_unverified", "row_without_status_or_note",
-    # Owner 2026-12-09 (parent 13:41): reports until the worker stops mapping a suspended match to FT, then it is the
+    # Reports until the worker stops mapping a suspended match to FT, then it is the
     # proof the fix arrived. It becomes blocking only by a decision, in its own commit.
     "finished_but_not_over",
     # Same owner decision, for the score: severity per row comes from the row's age (see check_live_score_vs_centre).
     "live_score_not_centre_score", "live_score_not_compared", "live_score_centre_unverified",
     "disputed_score_published",
     "stale_flag_lies", "metric_above_target", "metric_ratcheted",
-    # Owner 2026-12-09 (parent, 17:19): the worker payload against its own meta. Reported, not blocking, for its
+    # The worker payload against its own meta. Reported, not blocking, for its
     # first week - the file it measures is the publisher's, and a gate that stops a publish over a record it does
     # not own would be stopping it on the wrong thing.
     "worker_payload_drift",
-    # Owner 2026-12-09 (parent, 17:04): the empty-stats counter split by why the row is empty. They report; none of
+    # The empty-stats counter split by why the row is empty. They report; none of
     # them blocks, and a state the builder invents tomorrow is counted in the total only.
     "empty_stats_not_read", "empty_stats_unplayed", "stats_waiting_fotmob",
-    # Owner 2026-12-09 (parent, 17:40): "ادفع دلوقتي والعدّاد يتحسب ومش blocking، واقلبه blocking بعد الديبلوي بكوميت
+    # "ادفع دلوقتي والعدّاد يتحسب ومش blocking، واقلبه blocking بعد الديبلوي بكوميت
     # سطر واحد. الديبلوي بتاع ٢١:٠٠Z مش هو المشكلة — الـ١٨١ صف هما المشكلة، وقرايتهم محتاجة وقت. بوابة حمرا أثناء
     # الديبلوي بتوقف الحاجة اللي مصطفى بيستخدمها، ومش بتسرّع قراية ولا صف. بس العدّاد يبان من أول ثانية."
     # The check now asks for reread_at rather than verified_url and finds 181 rows with no read anywhere, so it holds
@@ -734,7 +734,7 @@ REPORTING_CHECKS = frozenset({
     # are already played: a gate that stops the whole feed over four finished rows stops the thing people are using
     # and reads none of them. It becomes blocking in the same commit that gives those rows their zone.
     "clock_zone_missing_on_a_row_with_sources",
-    # Owner 2026-12-09 (parent, 17:47): "غيّر اسمه، متشيلوش. الحارس ده بيسأل سؤال حقيقي — «فيه كاتب بيحط حالة صف مش
+    # "غيّر اسمه، متشيلوش. الحارس ده بيسأل سؤال حقيقي — «فيه كاتب بيحط حالة صف مش
     # في المفردات؟» ... بس اسمه الحالي بيقول «عدد صفوف التعارض» وهو بيعدّ حاجة تانية." The row-level `state` field
     # is a phase, and no writer puts `conflict` in it: build_match_stats.py writes finished/live/ht/not_started/
     # not_read/ys_only/id_unverified/not_played/no_fotmob_id/no_stats_on_page/fotmob_unreadable/outside_read_window
@@ -742,10 +742,10 @@ REPORTING_CHECKS = frozenset({
     # writes at 340, 763, 1421). The 60 the publisher described as "60 rows with state: conflict" are 60
     # stats[].status entries over 40 rows - stats_conflict_fields and stats_field_conflict_rows, not this.
     "guard_row_state_outside_vocabulary",
-    # Owner 2026-12-09 (parent): a separate counter for the stops that are not losses - the build declined to
+    # A separate counter for the stops that are not losses - the build declined to
     # restate a field and the published value stands. It reports so the number stays visible; it never blocks.
     "field_rewrite_skipped",
-    # Owner 2026-12-09 (parent, 19:28): two checks appeared from other lanes and ran unclassified, which the gate's
+    # Two checks appeared from other lanes and ran unclassified, which the gate's
     # own test refuses. They report here so a new signal is never a silent default; the severity belongs to the lane
     # that writes them - news.json's block to the news lane, lineups_index's dead key to the lineups lane - and
     # neither is the gate's to make blocking.
@@ -753,7 +753,7 @@ REPORTING_CHECKS = frozenset({
     "baseline_not_committed", "baseline_without_reason", "details_index_behind_centre",
     "app_channel_with_frequency", "channel_entry_no_id", "channel_entry_no_platform",
     "channel_entry_no_platform_tv", "channel_id_drift", "channel_no_sourced_transponder",
-    # Owner 2026-12-09 (parent, 19:42): the cid-name counter is a coverage number tracked against the baseline,
+    # The cid-name counter is a coverage number tracked against the baseline,
     # not a stop - it reports so the two numbers (raw and deduped) stay visible while the names are unified.
     "standings_cid_multiple_names",
     "channel_not_in_frequency_file", "coaches_missing", "competition_without_table",
@@ -775,7 +775,7 @@ REPORTING_CHECKS = frozenset({
     # 0 once the centre stops writing them.
     "legacy_key_is_the_own_key", "legacy_key_unmatchable",
     "live_fixture_field_dropped", "match_details_baseline", "metric_worse", "name_missing",
-    # Owner 2026-12-09 (parent): the satellite file copies its match key from the centre, so it answers the
+    # The satellite file copies its match key from the centre, so it answers the
     # membership question and not the shape one. A key the centre does not publish is the centre's missing fixture,
     # which centre_guard counts - same severity as channel_name_absent_from_centre, and a warning when the centre
     # cannot be read rather than a silent pass.
@@ -801,7 +801,7 @@ REPORTING_CHECKS = frozenset({
     "stats_left_coverage",
     "shard_behind_index", "shard_counts", "shard_date", "shard_dead_key", "shard_state",
     "shard_window_missing", "stale", "stamp_ahead", "stamp_frozen", "stamp_no_digest",
-    # Owner 2026-12-09 (parent): a frozen stamp on a file this repo has no writer for is a hand/patch edit, not a
+    # A frozen stamp on a file this repo has no writer for is a hand/patch edit, not a
     # defect in code. It reports - it is the record that the stamp stopped describing the file - and it never
     # blocks, because there is no line to fix.
     "stamp_ownerless",
@@ -828,14 +828,14 @@ REPORTING_CHECKS = frozenset({
     "index_file_missing", "worker_meta_unreadable",
     "channel_names_not_compared",     # the comparison never ran: said out loud rather than passed
     "channel_name_absent_from_centre",  # a channel fixture the centre has no row for: never compared, so not a pass
-    # Owner 2026-12-08 (parent, 15:44 EET): "قاعدة الاسم مينفعش تقفل النشر قبل إن طبقة القنوات تنسخ الاسم ...
+    # "قاعدة الاسم مينفعش تقفل النشر قبل إن طبقة القنوات تنسخ الاسم...
     # الفحص اللي بيمنع وهو لسه مش قادر يعدّي = توقف كامل مش جودة." The team name has one writer, the centre, and a
     # channel row that prints its own spelling of it is still a defect - but it reports until the lane that owns
     # the rows can satisfy it. It becomes blocking in its own commit on the first cycle the count reaches zero.
     "channel_name_not_centre_name",
     # Same ordering for the kickoff_map rule: report first, block when the count is zero.
     "kickoff_corroborated_one_source",
-    # Owner 2026-12-08 (parent 16:10 EET): "البوابة قاعدة تمنع لين الستاتس من البناء ١١ مرة النهاردة، وده رقم أسوأ
+    # "البوابة قاعدة تمنع لين الستاتس من البناء ١١ مرة النهاردة، وده رقم أسوأ
     # من ٤ صفوف ناقصة جولات. البوابة اللي بتوقف شغل سليم أخطر من العيب اللي بتمسكه." Four finished rows with no goal
     # list and no reason were holding the whole stats lane at blocking=4.
     #
@@ -843,14 +843,14 @@ REPORTING_CHECKS = frozenset({
     # goals_missing_up reporting, the moment the goals lane fixes the rows below GOALS_MISSING_CEILING the other
     # half (goals_missing_ceiling_stale) fires and blocks the same publish it was just unblocked for.
     #
-    # Owner 2026-12-09 (parent, after 20:00): the 16:57 ruling is reversed. "السقف يفضل 2 (سماحية)، وgoals_missing_up
+    # The 16:57 ruling is reversed. "السقف يفضل 2 (سماحية)، وgoals_missing_up
     # تحذير مش حجب ... لو up بيحجب عند أول صف فوق 2، مصدر بيتأخر نص ساعة في يوم مزدحم يوقف نشر الفيد كله - يعني
     # التطبيق ميلاقيش سكورات عشان 3 أهداف ناقصة." A goal list a source is late with is not a product defect; the
     # block belongs to a real outage, and that check is `goals_missing_broken` (missing greater than max(20 rows,
     # 10% of finished rows)), which patch 0017 adds. Both halves here are reports.
     "goals_missing_up",
     "goals_missing_ceiling_stale",
-    # Owner 2026-12-08 (parent 16:54 EET): "stats_conflict_up ينتقل لـREPORTING_CHECKS - مابيمنعش نشر خلاص. سبب القرار:
+    # "stats_conflict_up ينتقل لـREPORTING_CHECKS - مابيمنعش نشر خلاص. سبب القرار:
     # ده عدّاد خلاف بين مصدرين على حقل واحد، مش عيب في المنتج. لما حقل واحد عليه خلاف بين FotMob وYscores يوقف اللين
     # كله، مصطفى بيشوف بيانات قديمة على التلفزيون - وده أسوأ من الخلاف نفسه. والعدّاد بيقول الرقم، وده اللي عايزه."
     # So both halves of this ceiling report: the count and the dated baseline are the reading, and neither direction
@@ -858,12 +858,12 @@ REPORTING_CHECKS = frozenset({
     # anything that would show the user a wrong fact.
     "stats_conflict_up",
     "stats_conflict_ceiling_stale",
-    # Owner 2026-12-08 (parent 16:44): "٧٣ قايمة هدافين منشورة فاضية ومفيش ولا صف مكتوب عليه «مصدر ناقص». اعمل القاعدة
+    # "٧٣ قايمة هدافين منشورة فاضية ومفيش ولا صف مكتوب عليه «مصدر ناقص». اعمل القاعدة
     # اللي اتفقنا عليها: القايمة الفاضية تتنشر بسببها المكتوب، مش فاضية وخلاص." Reads 30 on the served file at
     # 2026-12-08T14:42:27Z (73 empty lists, 43 carry a note, 30 say `parsed` with no score and no sentence), so it
     # reports now and becomes blocking in its own commit on the first cycle it reads zero.
     "scorers_empty_no_reason",
-    # Owner 2026-12-08 (parent): "أي فحص بيشتغل لازم يكون له severity مكتوب، وإلا بيبان كأنه ناجح وهو مش شغال."
+    # "أي فحص بيشتغل لازم يكون له severity مكتوب، وإلا بيبان كأنه ناجح وهو مش شغال."
     # These are emitted by the baseline comparison and by the window and stamp checks and were in neither set, so
     # a green run still listed them in summary.unclassified. Every one of them is non-blocking today - an
     # unclassified check already fell through to reporting in is_blocking - so this writes down the severity that
@@ -888,7 +888,7 @@ DERIVED_SUFFIX = '_allowed'
 def base_check(check):
     """The check a derived name came from.
 
-    Owner 2026-12-09 (parent): "أي اسم مشتق بيلبس تصنيف اللي اتشتق منه، ومفيش اسم جديد يحتاج تصنيف يدوي كل مرة حد
+    "أي اسم مشتق بيلبس تصنيف اللي اتشتق منه، ومفيش اسم جديد يحتاج تصنيف يدوي كل مرة حد
     يعمل allowance." apply_allowances() writes `<check>_allowed` when a check's backlog is acknowledged by count, so
     that name has no severity of its own - it is the same finding, recorded instead of failing. It takes its
     parent's classification, and a parent nobody classified still reads as unclassified: the guard against a new
@@ -928,7 +928,7 @@ def unclassified_of(results, regressions):
     return sorted(n for n in names if n and not is_blocking(n) and base_check(n) not in REPORTING_CHECKS)
 
 
-# Owner 2026-12-08 (parent 16:44 EET): "البوابة مش توقف على عدّاد بيتحرك مع حجم البيانات. اللي يحجب هو قفزة فوق
+# "البوابة مش توقف على عدّاد بيتحرك مع حجم البيانات. اللي يحجب هو قفزة فوق
 # خط أساس موثّق بتاريخه، مش رقم ثابت."
 #
 # Measured on the served file at 2026-12-08T14:42:27Z: 58 stat fields on 38 rows carried status conflict, out of
@@ -946,22 +946,22 @@ def unclassified_of(results, regressions):
 # `stats_conflicts`, so the number did not fall with the values: it is the same disagreement, kept where an audit
 # can see it and away from the screen.
 #
-# Both directions report now (owner 2026-12-08 16:54): a disagreement between two sites on one stat field is a
+# Both directions report now (): a disagreement between two sites on one stat field is a
 # counter, not a product defect, and the TV showing a slightly old table is worse than the disagreement itself.
 # The baseline stays here as the number a reader compares against; it no longer decides a publish.
 STATS_CONFLICT_CEILING = 60
 
-# Owner 2026-12-08 (parent 08:43): two finished rows published a score read while the match was still being played,
+# Two finished rows published a score read while the match was still being played,
 # because the state moved to finished after the whistle and the score did not move with it. The centre now writes
 # score_read_before_end on the row; these two ceilings are the number of such rows the file may carry, and both
 # directions fail - one more is a decision nobody made, one fewer means the ceiling has to come down in the same
 # commit. The same shape for a finished score with no goal list and no reason on it.
-# Owner 2026-12-09 (parent): the file carried 0 rows at fault on 552b08a while the ceiling recorded 4, so the
+# The file carried 0 rows at fault on 552b08a while the ceiling recorded 4, so the
 # gate read a gap of 4 and stopped the publish over a number nobody was at fault for. The ceiling comes down to
 # the number the file carries, in the commit that publishes it: zero, and every early read is a decision again.
 SCORE_READ_BEFORE_END_CEILING = 0
 
-# Owner 2026-12-09 (parent 18:07): a score's read time is measured from the kickoff, so a kickoff this feed cannot
+# A score's read time is measured from the kickoff, so a kickoff this feed cannot
 # defend turns that measurement into a guess - and blocking on a guess is the defect shape we spent the day removing:
 # a number asserting something about a value nobody verified. Measured on the served centre at 16:01Z: the row
 # 2026-12-09|14:30|ys:1868635|ys:102199 carried score_read_minutes 86 while its kickoff came from a listing read
@@ -980,11 +980,11 @@ def kickoff_verified(row):
     kind = str(row.get("kickoff_source_kind") or "").strip()
     agreement = str(row.get("kickoff_source_agreement") or "").strip()
     return kind in KICKOFF_VERIFIED_KINDS or agreement in KICKOFF_VERIFIED_AGREEMENTS
-# Owner 2026-12-08 (parent 15:32): the gate blocked the centre on `goals_missing_ceiling_stale` while the file
+# The gate blocked the centre on `goals_missing_ceiling_stale` while the file
 # carried 2 finished rows with a result and no goal list - سانت جالن × جراسهوبرز and عجمان × يونايتد إف سي -
 # so the ceiling comes down to the number the file carries, in the commit that publishes it. The ratchet only
 # ever moves down with the rows, never on its own.
-# Owner 2026-12-09 (parent, after 20:00): the ceiling stays at 2 as tolerance, not at the measured 0. A source half
+# The ceiling stays at 2 as tolerance, not at the measured 0. A source half
 # an hour late on a busy day would otherwise stop the whole feed publish over three missing goal lists, and the app
 # would show no scores at all. The block for a real outage is `goals_missing_broken` (missing greater than max(20
 # rows, 10% of finished rows)), added by patch 0017 - not this pair. Measured 0 at 2026-12-08T22:20Z.
@@ -1029,7 +1029,7 @@ SCORE_READ_FLOOR_MIN_GATE = 95
 def add_error(res, check, count, detail, sample=None, blocking=None):
     """Record an error. `blocking` overrides the check's own severity for this one entry.
 
-    Owner 2026-12-09 (parent 15:51): a row that is live now and a row from three days ago are the same shape and not
+    A row that is live now and a row from three days ago are the same shape and not
     the same fact. The check's name stays one name, and the entry says which half it belongs to: a gate that goes red
     on history stops every lane for a defect nobody can see any more, and a gate that only ever reports does not stop
     the one that is on screen. `None` means the check's classification decides, as before.
@@ -1059,7 +1059,7 @@ def add_metric(res, check, count, total, detail, sample=None):
     # `total` is the population this metric measured. Without it the only denominator in the run was the file's
     # coverage records, and a regression message printed that number beside a ratio computed on a different
     # population: on 2026-12-09 past_match_without_score read 7 of 414 while the message said "records 436 -> 429"
-    # (owner 2026-12-09 18:08: "رقم في التقرير مصدره الملف مايدعمهوش = نفس العيب").
+    # ("رقم في التقرير مصدره الملف مايدعمهوش = نفس العيب").
     res["metrics"][check] = {"count": count,
                              "total": total,
                              "ratio": round(count / total, 4) if total else 0.0,
@@ -1086,7 +1086,7 @@ def add_metric(res, check, count, total, detail, sample=None):
 #
 # These three states are not corrections: each says the value may well exist and the build could not get it, so a
 # value that was published before and is gone now is a loss whatever the row calls it.
-# Owner 2026-12-08 (parent 11:58): the details builder split `no_source` for form into its three real states -
+# The details builder split `no_source` for form into its three real states -
 # no team id at all, an id with no team page fetched, and a page read that carries no form. Each is the same kind
 # of event as `no_source` was, so each belongs here; without them the row reads "no written reason" instead of the
 # loss it is.
@@ -1095,24 +1095,23 @@ UNKNOWN_STATES = ("probed_empty", "not_probed", "no_source",
                   # and the build could not get. Without these here the gate reads the token as "no written
                   # reason" instead of the gap it is.
                   "scored_match_without_goal_list", "goals_fewer_than_score",
-                  # Owner 2026-12-09 (parent 01:42): the details builder renamed form's first state to name the key
+                  # The details builder renamed form's first state to name the key
                   # that is missing. Without it here the gate reads the new token as "no written reason".
                   "no_fotmob_team_id",
                   "no_team_id", "no_team_page", "team_page_without_form")
 
 # A state that is itself the explanation: `source_wrong_match` says the value was read from a page filed under
 # another fixture and removed on purpose, so a row carrying it is accounted for even with no sentence beside it
-# (owner 2026-12-08, parent).
 SELF_EXPLAINED_STATES = ("source_wrong_match",)
 
-# Owner 2026-12-08 (parent 16:59): "الخلاف كله كان في مكان الشرح، مش في وجوده. باني بيكتب السبب في مكان والبوابة
+# "الخلاف كله كان في مكان الشرح، مش في وجوده. باني بيكتب السبب في مكان والبوابة
 # بتدور عليه في مكان تاني - ده عيب في القارئ مش في البيانات." The details index accounts for a stopped field in
 # `stopped.fields` and writes the sentence in `stopped.reasons[field]` (or one `reason` for the block). The reader
 # only looked for a state in `absent`, so 140 rows that had written a full sentence were counted as "no state
 # recorded". A stopped field is a written state; this is the token it reads as.
 STOPPED_STATE = "stopped_unproven"
 
-# Owner 2026-12-08 (parent 17:02): "written_at — أيوه، اعتبره حالة مكتوبة. dropped.reason موجود على الصف، فالبوابة
+# "written_at — أيوه، اعتبره حالة مكتوبة. dropped.reason موجود على الصف، فالبوابة
 # مش عارفة تشوفه بس. استثنيه من الفشل زي ما الباني بيعمل، وخلي الـ8 دول ok. مش عايز ضوضاء على ختم بناء."
 # These are stamps the build writes about its own work, not values a page states. The details builder already keeps
 # them out of `stopped.fields` (scripts/build_match_details_feed.py BUILD_METADATA); this reader counted a build
@@ -1152,7 +1151,7 @@ def _written_reason(row, field, state):
                 return why.strip()
     dropped = row.get("dropped")
     if isinstance(dropped, dict):
-        # Owner 2026-12-08 (parent): the per-match file writes its reason as `dropped.reason` - one sentence for the
+        # The per-match file writes its reason as `dropped.reason` - one sentence for the
         # whole block - and as `dropped.<field>.reason` where a field carries its own. This reader knew only
         # `reasons[field]`, so it said "no written reason" on a row that explains itself in a sentence, and a green
         # run would then have pinned a baseline over a real explanation.
@@ -1328,7 +1327,7 @@ KEY_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}\|\d{2}:\d{2}\|.+\|.+$")
 def check_key_pattern(res, rows, stats_centre=None, centre_keys=None):
     """A match key is date|time|home|away; the app splits it, so a stray 'NA' breaks the row.
 
-    Owner 2026-12-09 (parent): on a file that copies its key from the centre, this function asks the one question
+    On a file that copies its key from the centre, this function asks the one question
     that file can answer. `centre_keys` is that mode - the centre's published keys - and the shape question is not
     asked at all, because the file holds no kickoff state to excuse an honest NA and would refuse a row the centre
     already vetted. `match_satellite_verified.json` is that file: on 2026-12-09 a fixture with no announced kickoff
@@ -1339,7 +1338,7 @@ def check_key_pattern(res, rows, stats_centre=None, centre_keys=None):
     `channel_name_absent_from_centre` reports this shape in the names check. A warning nobody reads is no check, so
     the name says whose question it is. When the centre cannot be read the check says it compared nothing.
 
-    Owner 2026-12-07: two exceptions, and the row states which one it is. A fixture whose kickoff was never announced
+    Two exceptions, and the row states which one it is. A fixture whose kickoff was never announced
     has no time to put in the second field; the centre publishes it with kickoff_time_unknown true rather than deleting
     the match, and the key carries NA there. The flag is what makes it honest - the app is told the time is unknown, so
     it cannot read a time that is not there. The two named states are postponed (not played as scheduled) and finished
@@ -1359,7 +1358,7 @@ def check_key_pattern(res, rows, stats_centre=None, centre_keys=None):
 
     def excused(key, row):
         parts = str(key).split('|')
-        # Owner 2026-12-07 (parent): a postponed fixture with no announced kickoff is now keyed on the documented
+        # A postponed fixture with no announced kickoff is now keyed on the documented
         # third shape `postponed|ys:HOME|ys:AWAY` (docs/key-space.md), where the word sits in the date field instead
         # of an NA. It makes the same honest statement as the NA exception below, in the shape the key-space doc
         # names, so it is excused on the same two facts: the row says the time is unknown and it is postponed.
@@ -1368,7 +1367,7 @@ def check_key_pattern(res, rows, stats_centre=None, centre_keys=None):
                 and row.get('kickoff_time_unknown') is True
                 and (row.get('status') or '') == 'postponed'):
             return True
-        # Owner 2026-12-08 (parent, 06:05): a fixture whose kickoff the organiser has not announced is the same
+        # A fixture whose kickoff the organiser has not announced is the same
         # honest statement while it is still ahead of us - the row publishes no time, says why, and carries the
         # documented date|NA|home|away key. The reason is required: an NA with nothing written beside it is a
         # deleted field, not a stated unknown.
@@ -1395,7 +1394,7 @@ def check_key_pattern(res, rows, stats_centre=None, centre_keys=None):
 def check_stats_follows_centre(res, rows, centre):
     """match_stats computes no key and no kickoff: both are the centre's for the same fixture.
 
-    Owner 2026-12-08 (parent): stats is a join. An NA key here is not excused by a state field it does not carry -
+    Stats is a join. An NA key here is not excused by a state field it does not carry -
     it is correct exactly when the centre publishes that same key with no kickoff. So the rule is one comparison
     against the centre, keyed on the key itself: a stats key the centre does not publish is a row the app cannot
     join, and a kickoff that differs from the centre's is the retired time coming back.
@@ -1514,7 +1513,7 @@ def check_fotmob_id_space(res, rows, centre):
 def check_kickoff_windows(res, rows):
     """A row whose date is unconfirmed must publish the window, because the window is the real information.
 
-    Owner 2026-12-08 (parent): a fixture the organiser has only placed inside a window ("8 to 10 January") publishes
+    A fixture the organiser has only placed inside a window ("8 to 10 January") publishes
     that window, not a confident date. A row claiming kickoff_date_unknown with no window, a window that does not
     parse, or a date sitting outside its own window is a row nobody can read honestly, so each is reported here.
     """
@@ -1590,7 +1589,7 @@ def check_kickoffs(res, rows, spec, stamp):
 def check_date_matches_kickoff(res, rows):
     """A row's date and its kickoff must name the same night, in either of the two day conventions used here.
 
-    Owner 2026-12-08 (parent 06:42Z): `date` is the day he looks for the match under, and the key is the UTC
+    `date` is the day he looks for the match under, and the key is the UTC
     instant - so 23:00Z on 2 December is 01:00 on 3 December in Cairo, and `date: 2026-12-03` against
     `kickoff_utc: 2026-12-02T23:00:00Z` is two conventions doing their jobs, not a disagreement. The first
     version of this check treated it as one and a builder then rewrote good dates to satisfy it; an instrument
@@ -1662,7 +1661,7 @@ PHOTO_BAD = ("placeholder", "default", "no-photo", "nophoto", "player.png", "sil
 
 
 def check_photos(res, rows):
-    """Two findings, two names (owner 2026-12-09, parent).
+    """Two findings, two names
 
     `photo_url_invalid` is a photo that is not an http(s) URL: the screen cannot load it, and that is a defect.
     `photo_placeholder` is a real URL to the source's own stand-in image: the screen loads it and draws a silhouette,
@@ -1842,7 +1841,7 @@ def check_match_center(res, rows, ctx):
                   if nonempty(r.get("channel_ar")) and r.get("channel_ar") not in by_name]
     add_error(res, "channel_not_in_frequency_file", len(unresolved),
               "channel name in match_center does not resolve in channels_frequencies.json", unresolved)
-    # Owner 2026-12-09 (parent 18:07): "صف من غير حالة لازم يبقى معاه سبب مسمّى ... الفاضي ممنوع." A row with no
+    # "صف من غير حالة لازم يبقى معاه سبب مسمّى... الفاضي ممنوع." A row with no
     # status and no reason states nothing, so a reader cannot tell "not read yet" from "unknown", and until now
     # nothing counted that shape. resolve_status already writes status_unresolved on every statusless row it handles
     # (measured on the served centre: 8 of 8 at 16:01Z, 7 of 7 at 16:10Z), so this is the counter that makes a gap in
@@ -1881,7 +1880,7 @@ def check_match_center(res, rows, ctx):
                no_status)
 
 
-# The builder's own words for why a row has no stats. Owner 2026-12-09 (parent, 17:04): one ratio over both hid the
+# The builder's own words for why a row has no stats. One ratio over both hid the
 # half that matters - a match that has not been played has no stats to draw and never will until it kicks off, while
 # a match the builder says it did not read is a gap with a reader to fix. The split is read off the row, not guessed:
 # every state below is a value the builder writes into `state` itself.
@@ -1890,7 +1889,7 @@ STATS_UNPLAYED_STATES = ("not_started", "not_played")
 STATS_FOTMOB_STATES = ("fotmob_unreadable", "no_fotmob_id")
 
 
-# Owner 2026-12-09 (parent, 17:47): "سمّيه guard_row_state_outside_vocabulary، وخليه في REPORTING_CHECKS مش في
+# "سمّيه guard_row_state_outside_vocabulary، وخليه في REPORTING_CHECKS مش في
 # عدّادات health. الاسم بيقول إنه حارس، والصفر بتاعه يبقى معنى — «مفيش كاتب بيخرج عن المفردات» — مش «مفيش تعارض»."
 # The set is what build_match_stats.py can actually write into a row's `state`, read out of the file rather than
 # guessed: phase_state returns ys_only/not_started/finished/live/ht (89-105), move_state and move_row_state carry
@@ -1900,14 +1899,14 @@ STATS_FOTMOB_STATES = ("fotmob_unreadable", "no_fotmob_id")
 MATCH_STATS_ROW_STATES = frozenset({
     "finished", "live", "ht", "not_started", "not_read", "ys_only", "id_unverified", "not_played",
     "no_fotmob_id", "no_stats_on_page", "fotmob_unreadable", "outside_read_window",
-    # 2026-12-10 (owner): a row the centre no longer keys and that holds no numbers is not waiting for a read. It
+    # 2026-12-10 (a row the centre no longer keys and that holds no numbers is not waiting for a read. It
     # left the centre's coverage, no lane will read it again, and the row says so in `state` and in `reason`.
     "left_centre_coverage",
 })
 
 
 def check_match_stats(res, rows, ctx):
-    # 2026-12-10 (owner): two different facts shared one number. A row with no numbers at all and a row that holds
+    # 2026-12-10 (two different facts shared one number. A row with no numbers at all and a row that holds
     # numbers it cannot serve both read as `empty_stats_section`, and only the first is empty. A row carrying
     # `stats_unverified` (or the record the builder now writes, `stats_withheld_unproved_id`) has numbers: the fixture
     # id is not proved by a page and no field there has a second source printing the same number, so nothing is
@@ -1945,7 +1944,7 @@ def check_match_stats(res, rows, ctx):
     add_metric(res, "stats_waiting_fotmob", len(fotmob), len(rows),
                "row has no stats[] and its own state names FotMob as the reason: the size of that dependency",
                fotmob)
-    # 2026-12-10 (owner): a row the centre dropped and that holds no numbers is in none of the three buckets above,
+    # 2026-12-10 (a row the centre dropped and that holds no numbers is in none of the three buckets above,
     # because none of them is true of it: it is not a gap with a reader, it is not unplayed, and it is not waiting on
     # FotMob - no lane will read it again. It stays inside `empty_stats_section` and gets its own name, so the total
     # never hides rows that no bucket explains.
@@ -1972,7 +1971,7 @@ def check_match_stats(res, rows, ctx):
         for s in r.get("stats") or []:
             if isinstance(s, dict):
                 entries.append((_k, s.get("key"), s.get("status")))
-        # 2026-12-10 (owner): a field the two sources disagree on no longer ships in `stats` - it is kept under
+        # 2026-12-10 (a field the two sources disagree on no longer ships in `stats` - it is kept under
         # `stats_conflicts` with both readings, and the row serves no value for it. The debt did not go away with
         # the value, so this counter reads both places: a counter that read only the served list would have gone
         # 60 -> 0 on the commit that withheld them and called a documented disagreement resolved.
@@ -1980,7 +1979,7 @@ def check_match_stats(res, rows, ctx):
             if isinstance(s, dict):
                 entries.append((_k, s.get("key"), "conflict"))
     conflicts = [(k, key) for k, key, st_ in entries if st_ == "conflict"]
-    # Owner 2026-12-09 (parent, 17:33): "stats_conflict_up = ١ وده كدب. اسمه بيقول تعارض واللي بيقيسه تعارض حقل ضد
+    # "stats_conflict_up = ١ وده كدب. اسمه بيقول تعارض واللي بيقيسه تعارض حقل ضد
     # حقل جوه الصف، والـ٦٠ صف اللي عليهم state: conflict محدش بيعدّهم." Two counters, each named for what it counts:
     # a row that carries at least one disagreeing stat field, and a row the builder itself marked `state: conflict`.
     # Measured on the served match_stats.json at 15:33Z: 4777 stat entries, 60 of them `status: conflict`, spread
@@ -2025,7 +2024,7 @@ def check_score_read(res, rows, ctx):
     early_rows = [(k, r) for k, r in finished if r.get("score_read_before_end")]
     early = [(k, r.get("score_read_minutes"), r.get("score_home"), r.get("score_away")) for k, r in early_rows
              if kickoff_verified(r)]
-    # Owner 2026-12-09 (parent 18:07): the same rows, minus the ones whose kickoff is a listing read or a single
+    # The same rows, minus the ones whose kickoff is a listing read or a single
     # source. Those are not this check's business: the read time is measured from a clock the feed cannot defend.
     unverified = [(k, r.get("score_read_minutes"), r.get("kickoff_source_kind"), r.get("kickoff_source_agreement"))
                   for k, r in early_rows if not kickoff_verified(r)]
@@ -2044,7 +2043,7 @@ def check_score_read(res, rows, ctx):
                   "data/score_corrections.json" % (SCORE_READ_FLOOR_MIN_GATE, SCORE_READ_BEFORE_END_CEILING,
                                                    len(early)), early)
     elif len(finished) >= FINISHED_ROWS_BASELINE and len(early) < SCORE_READ_BEFORE_END_CEILING:
-        # Owner 2026-12-09 (parent), the same rule as the goals ceiling: the number printed next to a check must be
+        # The same rule as the goals ceiling: the number printed next to a check must be
         # the rows at fault, and the ceiling is named as a ceiling.
         add_error(res, "score_read_before_end_ceiling_stale",
                   SCORE_READ_BEFORE_END_CEILING - len(early),
@@ -2076,7 +2075,7 @@ def check_score_read(res, rows, ctx):
                   "(%d now): an absence nobody wrote reads as 'there were no goals'" % (GOALS_MISSING_CEILING,
                                                                                        len(missing)), missing)
     elif len(finished) >= FINISHED_ROWS_BASELINE and len(missing) < GOALS_MISSING_CEILING:
-        # Owner 2026-12-09 (parent): "الرقم اللي بيطبع هو السقف مش عدد الصفوف ... يطبع الصفوف (٠) والسقف في نفس
+        # "الرقم اللي بيطبع هو السقف مش عدد الصفوف... يطبع الصفوف (٠) والسقف في نفس
         # السطر، وبطريقة تفرّق بينهم." The count is the gap, and the line names the rows at fault and the ceiling
         # apart from it, so nobody reads the ceiling as a number of broken rows again.
         add_error(res, "goals_missing_ceiling_stale", GOALS_MISSING_CEILING - len(missing),
@@ -2233,7 +2232,7 @@ def check_player_names(res, rows, ctx):
                   "counts.resolved=%s but names holds %d entries" % (stated, len(rows)), [])
 
 
-# Owner 2026-12-09 (parent): the news tests that read the published file are gone, because a test that changes
+# The news tests that read the published file are gone, because a test that changes
 # when the builder publishes is red or green by the clock. What they were asking is a guard's question, so it is
 # here, with its number: the block the app reads must carry the health of its own sources, and its counters must
 # agree with its own lists. Measured 2026-12-09T07:30Z on main 207f8875e: 0 disagreements.
@@ -2265,7 +2264,7 @@ def check_news_health_block(res, rows, ctx):
         return
     feeds = h.get("feeds") or {}
     bad = ["the block carries no %r" % f for f in ("ok", "failed", "degraded") if f not in h]
-    # Owner 2026-12-09 (parent 10:20). Two defects in one loop. (1) degraded_counts.throttled was compared with
+    # Two defects in one loop. (1) degraded_counts.throttled was compared with
     # feeds.throttled, a key the block does not carry - the counter is feeds.throttled_now - so the first honest
     # throttle (the one case this block exists to show as weather) read as a disagreement and turned the gate red on
     # nothing. (2) The states a desk can be in are a closed set, and each count is checked against the rows that carry
@@ -2407,7 +2406,7 @@ def check_crest_coverage(res, rows, ctx):
     missing = sorted(i for i in ids if i not in by_id)
     res["team_ids"] = len(ids)
     # The set, not only the count: the baseline has to know which teams carried a crest, so that a team
-    # losing one fails while a team appearing without one is only reported (owner rule 2026-12-07).
+    # losing one fails while a team appearing without one is only reported ().
     res["sets"] = {"crest_missing_team_ids": missing, "team_ids": sorted(ids)}
     add_metric(res, "crest_missing_for_team_id", len(missing), len(ids),
                "team id appears in match_center with no crest row in crests_by_id.json", missing)
@@ -2426,7 +2425,7 @@ def key_kickoff(key):
         return None
     head = parts[0]
     if head.strip().lower() == "postponed":
-        # Owner 2026-12-07 (parent): the postponed shape (postponed|ys:HOME|ys:AWAY) names no kickoff at all -
+        # The postponed shape (postponed|ys:HOME|ys:AWAY) names no kickoff at all -
         # three fields, the word where the date would be. None says that out loud, so callers do not read
         # "postponed" as a date and "ys:7866" as a time.
         return None
@@ -2450,7 +2449,7 @@ def check_legacy_keys(res, rows, ctx):
     for k, r in rows:
         mk = key_kickoff(k)
         if not mk:
-            # Owner 2026-12-07 (parent): a postponed row with no announced kickoff is keyed on the documented
+            # A postponed row with no announced kickoff is keyed on the documented
             # `postponed|ys:HOME|ys:AWAY` shape, which names no kickoff. The fact to hold its legacy keys to is
             # the row's own date, which survives a postponement by design - the same rule split_legacy_keys
             # applies in the centre builder, so the gate and the builder cannot drift apart.
@@ -2485,7 +2484,7 @@ def check_legacy_keys(res, rows, ctx):
     add_warning(res, "legacy_key_time_differs", len(time_only),
                 "a legacy key shares the kickoff date but not the kickoff time: a corrected kickoff looks "
                 "like this, and so does a same-day swap", time_only)
-    # 2026-12-10 (owner): two more ways a legacy key stops being a legacy key, both measured on the served centre.
+    # 2026-12-10 (two more ways a legacy key stops being a legacy key, both measured on the served centre.
     # A list named "the keys this row used to have" carried the row's current key on 595 of 699 rows, and two keys
     # named their kickoff in a notation no comparison can match. Neither broke a join, which is why both lived:
     # the field described the present under a name that promises the past.
@@ -2516,7 +2515,7 @@ def check_lineups(res, rows, ctx):
     add_error(res, "lineup_side_missing", len(empty_side), "lineup side is empty", empty_side)
 
 
-# Owner 2026-12-09 (parent 15:19): the details builder stopped a row for losing a part of the ground the screen
+# The details builder stopped a row for losing a part of the ground the screen
 # does not draw, and 27 rows were standing on their last published version for it. Those paths no longer stop the
 # row, and the number is tracked here instead of vanishing: a field taken out of the stop rule leaves a trace, not
 # a hole. The names match `NOT_A_LOSS_PATHS` in scripts/build_match_details_feed.py.
@@ -2529,7 +2528,7 @@ def check_match_details(res, rows, ctx):
     for key, r in rows:
         has = r.get("has") or {}
         absent = r.get("absent") or {}
-        # Owner 2026-12-09 (parent): the name said "ever" and the number counted "this cycle", which is the defect
+        # The name said "ever" and the number counted "this cycle", which is the defect
         # this audit is about - a name that lies about its own subject. The metric is now named for what it measures.
         # `probed_ever` is not written by build_match_details_feed.py at all (0 of 916 index rows carry it), so
         # reading it as a preference would make this number change meaning the day the builder starts writing it.
@@ -2543,7 +2542,7 @@ def check_match_details(res, rows, ctx):
             if v is True and f in absent:
                 contradiction.append((key, f, absent.get(f)))
     n = len(rows)
-    # Owner 2026-12-09 (parent 15:19): a venue sub-field the screen does not show went missing, so the row publishes
+    # A venue sub-field the screen does not show went missing, so the row publishes
     # without it instead of stopping. Counted, never blocking, so the number is visible on every run.
     sub_missing = []
     for key, r in rows:
@@ -2571,7 +2570,7 @@ def check_match_details(res, rows, ctx):
               "has.X is true while absent still explains X as missing", contradiction)
 
 
-# Owner 2026-12-09 (parent): a competition with no table is only a finding when the file does not say why it has
+# A competition with no table is only a finding when the file does not say why it has
 # none. The served file names a reason on every one of them - an alias spelling whose table lives under the canonical
 # name, a knockout the source answered with no standings block, a friendly with no table in any source, a name the
 # feed does not carry - and counting all of them as "missing" printed 24 where the number with no reason was 0. The
@@ -2638,7 +2637,7 @@ def check_standings(res, rows, ctx):
             rk = [r.get("rank") for r in trs]
             if rk and rk != list(range(1, len(rk) + 1)):
                 rank_bad.append((name, t.get("name_ar"), rk[:6]))
-    # Owner 2026-12-09 (parent, 19:42): "cid هو المفتاح في كل عدّ وفي كل بوابة ... وعدّاد: cid ليه أكتر من اسم -
+    # "cid هو المفتاح في كل عدّ وفي كل بوابة... وعدّاد: cid ليه أكتر من اسم -
     # مستهدف صفر ... وخليك عايز الرقمين في health.json، مش واحد." A competition is one cid, not one spelling: two
     # names for one cid are two rows on the screen for one table, and the number is counted per file so the raw
     # file and the deduped one can be read side by side. An entry that declares itself an alias is not a second
@@ -2655,7 +2654,7 @@ def check_standings(res, rows, ctx):
     add_metric(res, "standings_cid_multiple_names", len(multi_named), len(by_cid),
                "one cid carrying more than one competition name among the entries that are not declared aliases: "
                "the same table would be drawn once per spelling", [(c, sorted(by_cid[c])) for c in multi_named])
-    # Owner 2026-12-09 (parent, 19:42): "unreachable على ١٦ بطولة ده رقم محتاج سبب، مش حالة ... لازم يبان في
+    # "unreachable على ١٦ بطولة ده رقم محتاج سبب، مش حالة... لازم يبان في
     # health.json بأسمائهم - مش يتجمّعوا في عدّاد واحد." So they are named here, one line each, with the reason the
     # entry wrote and whether it carries a cid at all.
     unreachable = [(name, comp.get("competition_id"), str(comp.get("reason") or comp.get("reason_ar") or "")[:120])
@@ -2716,7 +2715,7 @@ def check_scorer_lists(res, rows, ctx):
 def check_ok_but_empty(res, rows, ctx):
     """A record that says ok and holds no rows is refused, whatever else it carries.
 
-    Owner 2026-12-08 (parent): nine spellings of four competitions were published with `status: ok`, an empty
+    Nine spellings of four competitions were published with `status: ok`, an empty
     scorers list and an empty assists list. Their rows had been folded into the published spelling and the fold was
     recorded, but the record itself still said ok - and a reader, or a total, cannot tell that from a competition
     whose source returned nothing. The fold writes `status: alias` and names the key that holds the rows, so `ok`
@@ -2753,7 +2752,7 @@ def check_satellites(res, rows, ctx):
 
 def check_match_scorers(res, rows, ctx):
     TYPES = ("normal", "penalty", "own", "disallowed")
-    # needs_review: the source lists goals that do not add up to its own score. Owner 2026-12-07: a wrong number
+    # needs_review: the source lists goals that do not add up to its own score. A wrong number
     # on the card is worse than an empty row, so that fixture is held rather than published.
     SCORERS_STATES = ("parsed", "not_parsed", "needs_review")
     bad_type, bad_side, bad_name, bad_score, no_score = [], [], [], [], []
@@ -2768,14 +2767,14 @@ def check_match_scorers(res, rows, ctx):
         for s in r.get("scorers") or []:
             if not isinstance(s, dict):
                 continue
-            # Owner 2026-12-07: null means the source did not state what kind of goal it was, and that is a
+            # Null means the source did not state what kind of goal it was, and that is a
             # legitimate value. Accepting only the four words would make inventing one the only way to pass, and
             # the screen prints no type for these rather than a dash.
             if s.get("type") is not None and s.get("type") not in TYPES:
                 bad_type.append((key, s.get("player_name_ar"), s.get("type")))
             if s.get("side") not in ("home", "away"):
                 bad_side.append((key, s.get("player_name_ar"), s.get("side")))
-            # Owner 2026-12-07: null means the source did not name the scorer, the same kind of value as a null goal
+            # Null means the source did not name the scorer, the same kind of value as a null goal
             # type - the screen prints nothing rather than a blank or a dash. An empty string is a lie: it says the
             # field was filled and the answer is nothing.
             nm = s.get("player_name_ar", s.get("player_name"))
@@ -2783,7 +2782,7 @@ def check_match_scorers(res, rows, ctx):
                 name_unknown.append((key, s.get("minute")))
             elif not str(nm).strip():
                 bad_name.append((key, s.get("minute")))
-        # Owner 2026-12-07: scorers is a list on every row and is never null. Whether an empty list means "nobody has
+        # Scorers is a list on every row and is never null. Whether an empty list means "nobody has
         # parsed this match" or "parsed, no goals" is stated in scorers_state and nowhere else: a null field made the
         # two look identical to every reader that did not also read the state, and this gate was what pushed the
         # builder into writing null against the file's own note.
@@ -2842,7 +2841,7 @@ def check_match_scorers(res, rows, ctx):
 def check_scorers_empty_reason(res, rows, ctx):
     """An empty scorer list has to say why it is empty.
 
-    Owner 2026-12-08 (parent 16:44): "٧٣ قايمة هدافين منشورة فاضية ومفيش ولا صف مكتوب عليه «مصدر ناقص». اعمل القاعدة
+    "٧٣ قايمة هدافين منشورة فاضية ومفيش ولا صف مكتوب عليه «مصدر ناقص». اعمل القاعدة
     اللي اتفقنا عليها: القايمة الفاضية تتنشر بسببها المكتوب، مش فاضية وخلاص."
 
     An empty list with nothing beside it is indistinguishable from a list nobody looked for. The app draws a fixture
@@ -2880,7 +2879,7 @@ def check_scorers_empty_reason(res, rows, ctx):
 def check_version_marker(directory, ctx):
     """The version marker has to move when the content moves.
 
-    Owner 2026-12-07: a six-announcement change went out with match_channels.json's updated_at still at
+    A six-announcement change went out with match_channels.json's updated_at still at
     2026-12-07T00:14:06Z, because only refresh_channels.py stamped the marker and the apply scripts never touched it, so
     a lane built on that file trusted a cache it had no reason to trust. A stamp that can lie is worse than a missing id.
     The comparison is against the file as committed at HEAD: when the working copy's content differs from HEAD's and the
@@ -2942,7 +2941,7 @@ def _match_identity():
 def check_channel_names_copy_centre(directory):
     """A channel row's team name has to be the centre's name, character for character.
 
-    Owner 2026-12-08 (parent): the team name has one writer, and it is the centre. `apply_shared` is the only
+    The team name has one writer, and it is the centre. `apply_shared` is the only
     place that adds a country qualifier; every other layer - the ysscores channel layer included - copies the
     centre's name and never qualifies on its own. At 13:25:20Z the direction had flipped: match_channels.json
     printed "كهرباء الإسماعيلية المصري" for a fixture the centre printed as "كهرباء الإسماعيلية", 13 fixtures
@@ -3061,7 +3060,7 @@ def _source_site(label):
 def check_kickoff_map_provenance(directory):
     """A row that says `corroborated` has to name two independent sources.
 
-    Owner 2026-12-08 (parent): "البوابة لازم ترفض أي corroborated مش بيسمّي المصدرين." The word is not in
+    "البوابة لازم ترفض أي corroborated مش بيسمّي المصدرين." The word is not in
     match_center's kickoff_source_kind at all - that field's five values were pinned, own_read, listing_read,
     conflicted and unrecorded, and it is six since 2026-12-09 with canon_fallback added - so "corroborated 0 of
     1063" was a true number about a field that cannot hold
@@ -3119,7 +3118,7 @@ def check_kickoff_map_provenance(directory):
 def check_channel_entries(directory, ctx):
     """Every entry that names a channel carries a registry id and a platform, or it is counted here.
 
-    Owner 2026-12-07: 297 entries had the Arabic channel name in the id field and 322 had a null platform, so for nearly
+    297 entries had the Arabic channel name in the id field and 322 had a null platform, so for nearly
     half the file the app had no id to resolve - the channel column was half-filled all along. The population is every
     channel-bearing entry, pairs and broadcasts both, because that is what the app reads. The backlog is acknowledged by
     count in limits.json and the gate fails the moment a publish grows it."""
@@ -3143,13 +3142,13 @@ def check_channel_entries(directory, ctx):
                 continue
             # The population is the raw union of pairs and broadcasts (632 on 2026-12-07), because that is what the
             # app reads; 12 of them are the same entry in both layers, and deduping made the file, the matcher and the
-            # reports quote two numbers for one fact. Owner 2026-12-07: one population everywhere.
+            # reports quote two numbers for one fact. One population everywhere.
             entries += 1
             cid = e.get("channel_id")
             if not cid or cid not in by_id:
                 no_id.append("%s %s %s" % (key, e.get("channel"), cid))
             if not (e.get("platform") or "").strip():
-                # Owner 2026-12-07: the app reads channel_ar / channel_alt / channel_others / commentator_ar and
+                # The app reads channel_ar / channel_alt / channel_others / commentator_ar and
                 # nothing else, so this field is not served. It is used by the build to tell one platform row from
                 # another, and a television channel has no platform by design (channel_merge's own rule), so an
                 # empty value there is correct. Only an entry that IS a platform, with no platform named, is an
@@ -3180,13 +3179,13 @@ SOURCE_HOST = {"filgoal": "filgoal.com", "365scores": "365scores.com", "ysscores
 def check_score_provenance(res, rows, ctx):
     """The site that confirmed a value has to be the site its confirming page is on.
 
-    Owner 2026-12-07: 75 finished rows labelled one site and carried a verified_url on another, and that mismatch is what
+    75 finished rows labelled one site and carried a verified_url on another, and that mismatch is what
     let a 365scores page order be recorded as a filgoal fact - the two reversed Confederation Cup rows. The repair is not
     a count: each row now says which site its value came from (score.source) and, when a second page was read to confirm
     it, which site that was (score.verified_source). A row passes when the host of verified_url is the site named by
     verified_source. Anything else is a provenance hole, whether or not the value happens to be right.
 
-    Owner 2026-12-09 (parent 15:20): the `source_url` / `source_url_source` half is gone, not repaired. That field is
+    The `source_url` / `source_url_source` half is gone, not repaired. That field is
     not a statement from the source: scripts/score_provenance.py:63-66 builds it as `site = site_of(url)` and returns
     `'source_url_source': site`, so it is the same reading taken twice, and comparing it to the host of `source_url`
     is a comparison that cannot fail. A check that cannot fail is not a check; it is a confirmation wearing a check's
@@ -3228,12 +3227,12 @@ def check_score_provenance(res, rows, ctx):
                 wrong.append("%s says verified_source %s, points at %s" % (key, vs, host))
             elif not vs and host:
                 unlabelled.append("%s says %s, verified_url is %s and no verified_source says so" % (key, src, host))
-        # Owner 2026-12-09 (parent 15:20): the source_url half lived here. It is deleted, not fixed - see the
+        # The source_url half lived here. It is deleted, not fixed - see the
         # docstring: source_url_source is derived from the host of source_url, so the comparison was a circle.
-    # Owner 2026-12-09 (parent): "اسم واحد يجمع اتنين هو اللي خلّى «٣١ مشكلة» تطلع «٠ مشكلة»". `unlabelled` is a row
+    # "اسم واحد يجمع اتنين هو اللي خلّى «٣١ مشكلة» تطلع «٠ مشكلة»". `unlabelled` is a row
     # that names no site at all - a data boundary, not a wrong value. `wrong` is a row that names one site and points
     # at another - the provenance hole this check exists for.
-    # Owner 2026-12-09 (parent 15:22): both names say which page they are about. `score_source_url_wrong` named a
+    # Both names say which page they are about. `score_source_url_wrong` named a
     # field that no longer participates, and a name that points at a deleted field sends the next reader looking
     # there. The pages this check reads now are verified_url and verified_source, and nothing else.
     add_error(res, "score_verified_url_unlabelled", len(unlabelled),
@@ -3241,12 +3240,12 @@ def check_score_provenance(res, rows, ctx):
               "so a reader cannot tell which site the number came from", unlabelled)
     add_error(res, "score_verified_url_conflict", len(wrong),
               "a row names one site and points at another", wrong)
-    # Owner 2026-12-08 (parent 16:44): "verified من غير verified_url = مرفوض في البوابة. القيمة اللي بتقول «متحقّق»
+    # "verified من غير verified_url = مرفوض في البوابة. القيمة اللي بتقول «متحقّق»
     # من غير صفحة اتقرأت مش متحقّقة." A row that claims a second read has to carry the page it was read on: the
     # claim is the whole value of the field, and without the url the next reader cannot tell it from a row somebody
     # marked by hand. The centre writes score.verified_source (76 rows at 14:42:27Z) and score.verified_url (181), and
     # a truthy score.verified - a claim shape a builder could write later - counts the same way.
-    # Owner 2026-12-09 (parent, 17:33): "verified مستحقة بس لو فيه reread_at حقيقي. وجود verified_url مش دليل على
+    # "verified مستحقة بس لو فيه reread_at حقيقي. وجود verified_url مش دليل على
     # حاجة - ده اللي بيسيب باني بيقارن URLين يعدّي." The old test was `verified` without `verified_url`, and a
     # builder that compared two urls writes both, so it passed the check that exists to catch exactly that. The
     # evidence of a read is a read: `reread_at` on the row, on its score block, or on any entry of its sources[].
@@ -3362,7 +3361,7 @@ def _utc_or_none(value):
 def check_canon_fallback_backing(res, rows, ctx):
     """A row that says its time came back from canon has to show the canon time it published.
 
-    Owner 2026-12-09 (parent 09:45): kickoff_policy grew a sixth kind, canon_fallback - a refused reading whose time
+    Kickoff_policy grew a sixth kind, canon_fallback - a refused reading whose time
     was recovered from the canon record beside the row - and source_kind_conflicts had no branch for it, so a row
     carrying it passed the build check by being unknown to it. The branch is there now; this is the reader on the
     published side, because a builder's count of its own rows is not a check. The kind names a record, so the record
@@ -3407,7 +3406,7 @@ CUSTOM = {
     "expected_lineups.json": [check_lineups],
     "match_details/index.json": [check_match_details, check_dropped_fields],
     "competition_standings.json": [check_standings],
-    # Owner 2026-12-09 (parent, 19:42): "خليك عايز الرقمين في health.json، مش واحد ... والفرق بين الرقمين هو
+    # "خليك عايز الرقمين في health.json، مش واحد... والفرق بين الرقمين هو
     # نفسه اللي بيقول إن الديدوب بيشتغل." The deduped file is checked by the same function so its cid count is
     # read beside the raw one, on the same rule, in the same run.
     "competition_standings_dedup.json": [check_standings],
@@ -3422,7 +3421,7 @@ CUSTOM = {
 def stale_evidence(doc, rows, spec, now, allowance):
     """Why the producer should have written and did not, or None when nothing says it should have.
 
-    Owner 2026-12-08 (parent): "it should only speak when there is positive evidence the producer should have
+    "it should only speak when there is positive evidence the producer should have
     written and did not - a run that happened and produced nothing, a row that says live, a lane that fired and
     failed. A file that is simply old, with no evidence anything should have changed it, says nothing."
 
@@ -3539,7 +3538,7 @@ def check_finished_but_not_over(res, rows, spec, ctx=None):
     builder keeping one and dropping the other. A row whose status already says POSTPONED is the honest state and is
     not asked: only the status named in `finished_status` is. The rows are named so the fix can be shown to reach them.
 
-    Owner 2026-12-09 (parent 15:51): the severity is the row's age, not the check's name. A row live now is a final
+    The severity is the row's age, not the check's name. A row live now is a final
     score on a screen for a match still being played, and it stops a publish. The same row three days later is
     reported: blocking on it would hold every lane for a defect nobody can see any more, and a gate red for ever is
     not a gate.
@@ -3585,7 +3584,7 @@ def centre_score_is_verified(centre_row):
 def check_live_score_vs_centre(res, rows, spec, ctx=None):
     """A live_ticks row whose score disagrees with the centre's score for the same fixture.
 
-    Owner 2026-12-09 (parent 15:51): the two suspended rows were published 0-1 and 1-1 while the centre had 2-1 and
+    The two suspended rows were published 0-1 and 1-1 while the centre had 2-1 and
     3-2, and every check in this file passed them, because nothing compared the live file with the centre. The centre
     is the file that carries the corrections (data/score_corrections.json writes `score.superseded` there), so the
     centre is the one that answers. Both scores are printed with the row: "differs" is not something a reader can act
@@ -3683,13 +3682,13 @@ def _disagreement_named(row):
 def check_disputed_score_published(res, rows, spec, ctx=None):
     """A row published as finished with a score the row itself marks disputed.
 
-    Owner 2026-12-09 (parent 15:59): "ده مش تأخير، ده إعلان غلط عن علم." The lane writes `confidence.score` about
+    "ده مش تأخير، ده إعلان غلط عن علم." The lane writes `confidence.score` about
     the score it is publishing; a row that says `disputed` and carries the score anyway has told the reader the number
     cannot be trusted and shipped it in the same breath. The row is named, and the age rule decides the severity: a
     row live now stops a publish, one from days ago is reported.
 
     Only rows in the spec's `finished_status` are named - a live row's disputed score is a different question with a
-    different owner (the live lane is still reading it), and it is counted in the metrics without being named so the
+    different and it is counted in the metrics without being named so the
     wider number stays visible instead of being folded into this one.
     """
     path = spec.get("disputed_score_path")
@@ -3699,7 +3698,7 @@ def check_disputed_score_published(res, rows, spec, ctx=None):
     finished = str(spec.get("finished_status") or "").upper()
     disputed = [(str(k), r) for k, r in rows if str(field_value(r, path) or "").strip().lower() in values]
     hits = [k for k, r in disputed if str(r.get("status") or "").upper() == finished]
-    # Owner 2026-12-09 (parent 00:16Z): "لو المصدرين متعارضين، النتيجة تطلع موسومة بالخلاف مع مصدر كل رقم — مش رقم
+    # "لو المصدرين متعارضين، النتيجة تطلع موسومة بالخلاف مع مصدر كل رقم — مش رقم
     # واحد وخلاص." A row that shows the disagreement it is talking about is no longer the defect this check names;
     # a row that says `disputed` and shows nothing still is. The marked form has to name every source the row itself
     # says it covered, so a writer cannot pass by labelling the number and leaving the evidence out.
@@ -3727,7 +3726,7 @@ def check_disputed_score_published(res, rows, spec, ctx=None):
 def check_stale_flag_honesty(res, rows, spec, ctx=None):
     """A row that says `stale: false` while its own fields say the row may be wrong.
 
-    Owner 2026-12-09 (parent 16:01): "الفلاج الكدّاب يبان النهاردة، صفر تغيير في السلوك." The worker's `stale` is
+    "الفلاج الكدّاب يبان النهاردة، صفر تغيير في السلوك." The worker's `stale` is
     computed only for rows in play, so a row that stopped mid-match and was never re-read carries `stale: false` by
     construction - the flag is silent exactly where it was meant to speak. The gate cannot fix that code (the worker
     deploys from Cloudflare, and the repo holds a dump of the upload, not the source), so it measures the claim: a row
@@ -3756,7 +3755,7 @@ def check_stale_flag_honesty(res, rows, spec, ctx=None):
         if stopped_but_finished or conf in disputed:
             hits.append(str(k))
     # `stale_not_computed` used to live here: a row carrying `stale` with no `stale_reason` was counted as never
-    # computed. Removed by the owner on 2026-12-09 (parent, 17:04) after the number was measured on the served file -
+    # computed. Removed by the owner on 2026-12-09 after the number was measured on the served file -
     # 217 of 217 rows, ratio 1.0 - because the worker that is actually deployed writes no `stale_reason` at all. The
     # counter was measuring the absence of a field, not staleness, and a counter that reads 100% on every row cannot
     # fall: it reads as "watched" while watching nothing. It comes back only when the field is on the wire, and then
@@ -3820,7 +3819,7 @@ def validate_file(name, path, spec, ctx):
         res["status"] = "fail"
         return res
 
-    # Owner 2026-12-08 (parent): a row that leaves under one key and is still reachable under another is a merge, not
+    # A row that leaves under one key and is still reachable under another is a merge, not
     # a loss. match_scorers.json went from the 601-row baseline to 394 and every key that no longer carries its own
     # row is named in a row that remains (253 of them, measured 08:01Z). The baseline stores counts, not keys, so the
     # number of absorbed keys is the evidence available here, and check_regression compares it with the rows lost.
@@ -3908,7 +3907,7 @@ def validate_file(name, path, spec, ctx):
                 res["status"] = "fail"
 
     required = spec["required"]
-    # Owner 2026-12-08 (parent): a spelling whose rows were folded into the published entry is not a competition of
+    # A spelling whose rows were folded into the published entry is not a competition of
     # its own - it names the entry that holds them - so coverage cannot be computed on it. Counting it did exactly
     # what the fold exists to prevent: on 2026-12-08 nine folded spellings of four competitions took complete_ratio
     # from 92.3% to 75.0% and the scorers count from 45 to 36 with no row leaving the file. `records` stays the
@@ -4001,7 +4000,7 @@ def validate_file(name, path, spec, ctx):
         # KICKOFF_PASSED_ONLY, and it is short on purpose: a check added there stops seeing 401 of 699 rows.
         fn(res, rows if fn.__name__ in KICKOFF_PASSED_ONLY else all_rows, ctx)
 
-    # Owner 2026-12-08 (parent): `complete` used to be overwritten with `records` here, so every file reported a
+    # `complete` used to be overwritten with `records` here, so every file reported a
     # complete count that was its record count twice and a complete_ratio taken over a different numerator. A field
     # that says 48 when the ratio was taken over 36 of 39 is worse than a field that is absent: it lets a reader of
     # the line feel safe. `complete` is now the count the ratio was computed from, and `carrying` on the printed
@@ -4014,7 +4013,7 @@ def validate_file(name, path, spec, ctx):
 def check_lineup_index(directory, now):
     """The lineup file the app reads: every row names a fixture the centre carries and a sheet that is there.
 
-    Owner 2026-12-09 (parent 09:53): the dated shards lineups_YYYYMMDD.json went with their writer, and this is the
+    The dated shards lineups_YYYYMMDD.json went with their writer, and this is the
     file the app actually reads - its Kotlin names lineups_index.json twice and the dated shards not at all. The
     gate had been measuring the dead copy and not the live one, which is worse than no coverage because it reads as
     coverage. Measured 2026-12-09T07:52Z on 6d2c424b3: 589 rows, 0 keys the centre no longer carries, 0 rows
@@ -4118,7 +4117,7 @@ def content_digest(doc):
     return canonical_digest({k: v for k, v in doc.items() if k not in STAMP_KEYS})
 
 
-# Fields that record when a source was last read, not what it said. Owner 2026-12-09 (parent): match_live.json
+# Fields that record when a source was last read, not what it said. match_live.json
 # carries `last_read_utc` beside `updated_at` on purpose - live_from_lane.py:744 says `updated_at` means the content
 # moved, and save_feed writes the body without the read fields - so a commit that moves only a read clock is the
 # stamp doing its job, not lying. A guard that shouts at it turns the next real freeze into more of the same noise.
@@ -4156,7 +4155,7 @@ def substantive_digest(doc):
 def digest_history(prev_entry, value, field="contents", limit=DIGEST_HISTORY):
     """The content digests this file has been seen with, oldest first, capped.
 
-    Owner 2026-12-08 (parent): the centre went A -> B -> A tonight, a commit reverted by another commit. Against a
+    The centre went A -> B -> A tonight, a commit reverted by another commit. Against a
     single previous digest a revert is indistinguishable from a frozen stamp, and a check that cries wolf on every
     revert is ignored on the day it is right. Keeping the digests is what lets the gate tell "bytes nobody has seen
     arrive under an old stamp" from "an hour ago's data coming back".
@@ -4172,7 +4171,7 @@ def digest_history(prev_entry, value, field="contents", limit=DIGEST_HISTORY):
 # A line an hour, kept beside the runs: the runs are a window of minutes and cannot answer "what does this
 # hour usually look like", which is the question a check that compares a count needs. 48 lines is two days. The
 # fields are the ones a check compares, not a copy of the run.
-# Owner 2026-12-09 (parent): 720 hourly lines is 30 days, and the fill-ratio question needs weeks, not minutes.
+# 720 hourly lines is 30 days, and the fill-ratio question needs weeks, not minutes.
 # One full run record (below) plus 720 minimal lines is what makes the history long without making it heavy:
 # a full run is ~1 KB of file entries, and 720 of those would be ~720 KB rewritten every hour on a public repo.
 HOURLY_KEEP = 720
@@ -4195,7 +4194,7 @@ def _hour_line(run):
             "records": {n: (files.get(n) or {}).get("records") for n in HOURLY_FILES if n in files}}
 
 
-# How long a finding stays in the record, and how many are kept at most. Owner 2026-12-09 (parent): a finding has
+# How long a finding stays in the record, and how many are kept at most. A finding has
 # to last a week. The runs list cannot do that - it keeps 50 runs and the gate runs every 2.9 minutes, so a finding
 # survived 2.4 hours - and keeping ~3,400 runs to cover a week would be a 100 MB file. The log is one line per
 # (file, check), updated in place: a handful of lines instead of a run history.
@@ -4206,12 +4205,12 @@ FINDINGS_MAX = 2000
 def merge_findings(log, findings, at, commit=None):
     """Fold this run's findings into the standing log: one open entry per (file, check), first and last seen.
 
-    Owner 2026-12-09 (parent): a fixed finding that looks exactly like an open one is a log nobody reads. A finding
+    A fixed finding that looks exactly like an open one is a log nobody reads. A finding
     the run no longer reports is CLOSED with `resolved_at`, never deleted - the line stays as the record that it
     happened and when it stopped. A finding that comes back after being closed opens a NEW line: reviving the old
     one would erase the fact that it was fixed once and came back, which is the more useful of the two facts.
 
-    Owner 2026-12-09 (parent 15:26): each entry now records the writer that logged it (`logged_by`) and the writer
+    Each entry now records the writer that logged it (`logged_by`) and the writer
     that closed it (`closed_by`), both the run's commit. `resolved_at` later than `last_seen` is otherwise two stories
     in one number - a finding that stayed broken and was fixed late, and a finding nobody checked for an hour because
     no run happened - and the second one made the log claim a resolution time it never observed. Both fields are
@@ -4248,7 +4247,7 @@ def merge_findings(log, findings, at, commit=None):
 def findings_gap_lines(log, runs):
     """One line per closed finding: when it was last seen, when it was closed, and by which writer.
 
-    Owner 2026-12-09 (parent 15:26): `resolved_at` later than `last_seen` is two different stories in one number. A
+    `resolved_at` later than `last_seen` is two different stories in one number. A
     finding that stayed broken and was fixed late, and a finding nobody checked for an hour because no run happened,
     produce the same gap, and the second one is the failure that made a log unreadable today: an entry that says
     "still broken" when it means "never looked at again". The writer on each side separates them. The close is always
@@ -4335,7 +4334,7 @@ def trim_findings(log, now, days=FINDINGS_KEEP_DAYS, limit=FINDINGS_MAX):
 def findings_of(health):
     """Every error this run raised, in the run record, so a finding survives the run that found it.
 
-    Owner 2026-12-09 (parent): health.json is the newest run and history kept sha/canon/stamps only, so a real
+    Health.json is the newest run and history kept sha/canon/stamps only, so a real
     stamp_frozen - the gate fired on channels_frequencies.json at 12:02:27Z - left no trace by 12:44Z. A record
     that cannot answer "when did this file's stamp stop moving" a week later is a snapshot with a longer name.
     The detail is trimmed: the file, the check, the count and the blocking verdict are what a later reader needs.
@@ -4363,7 +4362,7 @@ def write_history(path, health, keep=1):
     runs land. A line that changed every three minutes would read as half an hour the moment someone opened it
     in the middle of one, which is the same lie as a stamp that does not move with its content.
 
-    Owner 2026-12-09 (parent): the file serves two purposes and they want different retention. `runs` is the
+    The file serves two purposes and they want different retention. `runs` is the
     witness - the previous build, the stamps it carried, the content digests a revert can come back against - and
     it is one record, rewritten every run. `hours` is the series the fill-ratio question needs, and it is 30 days.
     Trimming `runs` to one is only safe because the hour lines are closed from the runs BEFORE that trim: close
@@ -4431,7 +4430,7 @@ def write_history(path, health, keep=1):
 def source_stamp_of(doc):
     """The time the file itself says its content was written, or '' when it says nothing.
 
-    Owner 2026-12-08 (parent): a baseline taken from a file that was frozen or rebuilt is a baseline of the wrong
+    A baseline taken from a file that was frozen or rebuilt is a baseline of the wrong
     state, and the regressions it then reports are false ones. expected_lineups.json sat frozen for sixteen hours,
     the baseline was taken from that frozen copy, and the first build after it unfroze reported 99 -> 70 rows and
     100% -> 51.4% complete as regressions against a state that no longer existed. The baseline now records the
@@ -4478,7 +4477,7 @@ def coverage_of(res):
 def superseded_of(old, new_files):
     """The numbers this baseline replaces, and the date the replaced one was taken, or None.
 
-    Owner 2026-12-08 (parent): a baseline overwritten in place left no trace of what it said, so the next
+    A baseline overwritten in place left no trace of what it said, so the next
     reader who sees 100% become 51.4% has to reconstruct why. The replaced baseline's date and the numbers
     that moved are written into the new file beside the new numbers, and the note says the same sentence.
     """
@@ -4591,14 +4590,14 @@ def _count_of(v, records):
     return int(round(_ratio_of(v) * (records or 0)))
 
 
-# Owner 2026-12-09 (parent): `not_probed` is now `not_probed_this_cycle` and it is the same measurement - the name
+# `not_probed` is now `not_probed_this_cycle` and it is the same measurement - the name
 # changed because the number always counted this cycle, not "ever". The baseline was written under the old name, and
 # re-baselining is the owner's decision, not a side effect of a rename. So the old key is read as the new one below.
 # This map is the only place the rename is recorded: without it, a reader a month from now sees two keys for one
 # counter and no reason for either.
 RENAMED_METRICS = {"not_probed": "not_probed_this_cycle"}
 
-# Owner 2026-12-09 (parent, 16:01): a defect counter's target is zero, and the number the baseline accepts only ever
+# A defect counter's target is zero, and the number the baseline accepts only ever
 # falls. A baseline frozen at the number a defect had the day it was written cannot catch a return to that number:
 # 10 falls to 2, nobody moves the reference, 2 climbs back to 10 and every run stays green. These measure a defect
 # rather than a shape, so any rise above the accepted number fails and a fall lowers it (see check_regression).
@@ -4607,12 +4606,12 @@ DEFECT_METRICS = frozenset({
     "live_score_vs_centre", "disputed_score_published",
     # kickoff has passed and the row carries no final score: the defect counter. Its sibling
     # final_score_missing_before_kickoff is the rows whose kickoff has not come yet - expected, not a defect, and it
-    # is deliberately not here (owner 2026-12-09, parent 16:11: a target that can never be met discredits the rest).
+    # is deliberately not here
     "final_score_missing",
 })
 
 # Counters whose target is zero, written into the baseline with that target beside them so the number cannot be read
-# as an accepted state (owner 2026-12-09, parent 16:10: "دول مش مقبولين، دول عيبين بيتعقّبوا لصفر"). A counter that
+# as an accepted state A counter that
 # can never be zero while fixtures are ahead is NOT here: final_score_missing_before_kickoff counts the rows whose
 # kickoff has not come yet, and its own message says "expected, not a defect" - the defect sibling is
 # final_score_missing, which counts the rows whose kickoff has passed with no score. venue_subfield_missing is here by
@@ -4646,7 +4645,7 @@ def baseline_accepted_at():
 
     The gate's messages said "until a green run re-baselines", which describes a mechanism that does not exist:
     nothing re-baselines on green. The baseline moves only when someone dispatches the gate with `rebaseline: true`,
-    and the date in the sentence has to come from the file, not from memory (owner 2026-12-09, parent 16:01).
+    and the date in the sentence has to come from the file, not from memory
     """
     try:
         with open(BASELINE_PATH, encoding="utf-8") as fh:
@@ -4692,7 +4691,7 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     def _measured(entry):
         """The rows this metric measured, or None when the baseline predates the field.
 
-        Owner 2026-12-09 (parent 18:08): the file's coverage records and a metric's own denominator are two
+        The file's coverage records and a metric's own denominator are two
         populations and were printed as one. A message about a metric says the metric's denominator or says it is
         not recorded; it never borrows the file's count.
         """
@@ -4745,7 +4744,7 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     row_share = 2.5 / max(1, b_rec) if b_rec else 0.0
     allowed_cov = max(margin_ratio, row_share)
     if b_cr and n_cr < b_cr - allowed_cov:
-        # Owner 2026-12-07 (parent): "Treat the scorers drop as dilution... Fix the check, not the data." A file
+        # "Treat the scorers drop as dilution... Fix the check, not the data." A file
         # that grows with entries which are legitimately not complete dilutes the ratio without losing one: on
         # 2026-12-07 competition_scorers went 36 entries at 75.0% to 51 entries at 52.9%, and the complete count
         # stayed at 27 because the 15 new entries are 14 no_source and one marker. The count is the thing a reader
@@ -4961,13 +4960,13 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                              ("; %d came back" % len(back)) if back else "")})
             continue
         # A baseline written before this change carries no row keys, so this file is measured on counts until
-        # someone dispatches the gate with `rebaseline: true` - a green run does not write the baseline (owner
+        # someone dispatches the gate with `rebaseline: true` - a green run does not write the baseline (
         # 2026-12-09, parent 16:01: the old wording promised a mechanism that does not exist). The records that are
         # FINE - records minus defects - are what a
         # reader sees, so they are the floor, the same way a field's present count is. A file that grew by
         # fixtures whose source has nothing yet adds defective records without taking one away: the ratio
         # rises and nothing is lost. A record that had the value and lost it lowers the fine count and fails.
-        # Owner 2026-12-07 (parent): "the count is the thing a reader sees".
+        # "the count is the thing a reader sees".
         # The fine count is this metric's rows minus this metric's defects. It used the file's coverage records as
         # its denominator, so a metric measuring 414 past rows reported a fine count out of 436.
         b_den, n_den = _measured(b), _measured(n)
@@ -5002,7 +5001,7 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     # pass this gate exists to avoid: on 2026-12-07 four matches lost their status and three rows lost their
     # provenance while every counter in the baseline was still satisfied. A new counter says so until someone
     # dispatches the gate with `rebaseline: true`; a green run does not write the baseline.
-    # The defect counters: target zero, and the accepted number only falls (owner 2026-12-09, parent 16:01). The
+    # The defect counters: target zero, and the accepted number only falls The
     # comparison above works on the count of fine records with a tolerance of one, which cannot catch a defect that
     # returns to a number the baseline already accepted - so these are asked directly.
     ratchet = {}
@@ -5163,7 +5162,7 @@ def md_row_snapshot(row):
 def md_value_standing(directory, row, path):
     """Whether the published per-match document still carries a value at `path`.
 
-    Owner 2026-12-09 (parent): 32 fields were reported as lost from fixtures inside the live window while all 32
+    32 fields were reported as lost from fixtures inside the live window while all 32
     values were standing in the published file. The build had declined to restate them this cycle and recorded that
     in `stopped`, which is exactly what the stop mechanism is for - "the last published version stands". A report
     that calls that a loss is a guard crying about a healthy row, and a guard nobody believes is worse than none. A
@@ -5444,7 +5443,7 @@ MD_INDEX_MAX_LAG_MIN = 30
 def index_lag(directory):
     """(lag_minutes, centre_stamp, index_stamp) for the details index against the centre it is built from.
 
-    Owner 2026-12-08 (parent): the details build stopped at 03:40Z because a guard ahead of it failed on two files
+    The details build stopped at 03:40Z because a guard ahead of it failed on two files
     the worker does not serve, and the gate went on reporting about that file for hours. A health check on an
     artefact nothing is producing is a check that stays green about the wrong thing, so the artefact's own
     timestamp is compared with the file it is built from. None when either stamp cannot be read: an unreadable
@@ -5508,7 +5507,7 @@ def stamp_frozen_findings(res, before):
     now_sub, prev_sub = res.get("substantive"), before.get("substantive")
     if now_sub and prev_sub and now_sub == prev_sub:
         # The only thing that moved is a read clock (READ_FIELDS). The stamp is not lying: nothing it speaks for
-        # changed. Owner 2026-12-09 (parent): match_live.json keeps updated_at for content and last_read_utc for
+        # changed. match_live.json keeps updated_at for content and last_read_utc for
         # the read, and a commit that moves only the second must not read as a frozen first.
         return []
     content = res.get("content")
@@ -5533,7 +5532,7 @@ def stamp_frozen_findings(res, before):
 
 # Which published file has a writer in this repo, and whether that writer moves the write stamps itself.
 #
-# Owner 2026-12-09 (parent): of the seven published files with a frozen stamp, five have no writer in this repo at
+# Of the seven published files with a frozen stamp, five have no writer in this repo at
 # all - they are edited by a patch or by hand - and two more are written by a script that either stamps correctly or
 # was already fixed. Calling all seven `stamp_frozen` is a guard that is red for ever, and a guard that is red for
 # ever is the one nobody looks at. The two cases are different facts and now have different names:
@@ -5617,7 +5616,7 @@ def last_commit_for(data_dir, name):
 def stamp_scan_results(data_dir, results):
     """One result entry per published root JSON that carries a write stamp and is not already a result.
 
-    Owner 2026-12-09 (parent): the frozen-stamp loop ran over `results`, and `results` is the twenty files the gate
+    The frozen-stamp loop ran over `results`, and `results` is the twenty files the gate
     reads. Fifty-four published root files carry a write stamp, so thirty-nine of them were never compared - the
     list came from the gate's reading list, not from the published set. This builds the missing entries from the
     directory itself: every root .json whose document carries a write stamp gets one, so the rule that follows is
@@ -5720,7 +5719,7 @@ def _key_claim(key):
 def check_per_match_files(res, directory):
     """A per-match file must not explain a block as absent while carrying data for it.
 
-    Owner 2026-12-08 (parent): `detail_state_contradiction` compares `has` with `absent` inside one index row, and
+    `detail_state_contradiction` compares `has` with `absent` inside one index row, and
     nothing compared a per-match file's `absent` with the data in that same file. The index was cleaned, the gate
     went green, and three per-match files still carried nine stat rows each beside the sentence "the sources read
     this cycle state no stats for this fixture". A gate that sees half the picture is worse than no gate, because
@@ -5749,21 +5748,21 @@ def check_per_match_files(res, directory):
         if not isinstance(doc, dict):
             continue
         key = doc.get('match_key') or name[:-5]
-        # Owner 2026-12-08 (parent): "every per-match file written from today carries a write-time stamp. Not a
+        # "every per-match file written from today carries a write-time stamp. Not a
         # deletion, not a decision - a stamp. A file that cannot say its age is a file lying by silence, even when
         # it is new." All 773 per-match files carry no stamp at all today, so nothing can tell a file written an
         # hour ago from one written a fortnight ago, and the stamp checks cannot see them.
         if not stamp_values(doc):
             unstamped.append((key, name))
         elif str(doc.get('written_at_source') or '').lower() == 'mtime':
-            # Owner 2026-12-08: "written_at_source == build means the file is fresh; mtime means the content is old
+            # "written_at_source == build means the file is fresh; mtime means the content is old
             # and only the file moved. Treat the two alike and the check says everything is new when it is not."
             mtime_stamp.append((key, name, str(doc.get('written_at') or '')))
-        # Owner 2026-12-08 (parent): "a match file whose key says one date and whose kickoff_utc says another. The
+        # "a match file whose key says one date and whose kickoff_utc says another. The
         # file contradicts itself, and no judgement is needed: I do not have to know which one is right, only that a
         # file is claiming two dates." Not the same as the stamp checks - a stamp says when it was written, this says
         # what it claims.
-        # Owner 2026-12-09 (parent): a postponed fixture keeps its original key as the fixture's identity and carries
+        # A postponed fixture keeps its original key as the fixture's identity and carries
         # the new date in kickoff_utc, so the two disagreeing is the record being right, not the file contradicting
         # itself. The exception is one state by name - postponed - and nothing else: any other state still has to
         # agree with its own key.
@@ -5788,7 +5787,7 @@ def check_per_match_files(res, directory):
                 continue               # a sub-field (venue.city) is not the block itself
             if _block_has_data(doc.get(field)):
                 contradiction.append((key, field, reason if isinstance(reason, str) else str(reason)))
-        # Owner 2026-12-08 (parent): "id_corrected_not_reverified - a row that carries id_corrected_from and whose
+        # "id_corrected_not_reverified - a row that carries id_corrected_from and whose
         # state is still from the old id's time." The pipeline corrected the id, read the right page, and nothing
         # went back to ask the corrected page: the row kept id_unverified, and the file kept the sentence refusing
         # the stats, both from the old id. A field that records that we fixed something, with nothing acting on the
@@ -5807,7 +5806,7 @@ def check_per_match_files(res, directory):
                 citations_corrected.append((key, field, str(cites.get('corrected'))[:120]))
         for row, froms in corrected:
             state = str(row.get('state') or '')
-            # Owner 2026-12-08 (parent): the five rows whose sources disagree after an id correction belong to the
+            # The five rows whose sources disagree after an id correction belong to the
             # same finding. A corrected id whose sources now conflict is the same defect as a corrected id whose
             # row still says unverified: the correction was recorded and nothing acted on it. One check name, with
             # the state carried in the finding, so the number keeps one meaning.
@@ -5849,7 +5848,7 @@ def check_per_match_files(res, directory):
                   "the fix is in the writer, not here" % (len(unstamped), len(names)), unstamped[:50])
     if not_reverified:
         # Two counts on one line, because they answer two different questions: how many files say it, and how many
-        # matches a reader would see it on. Owner 2026-12-08: "I want both counts, not one."
+        # matches a reader would see it on. "I want both counts, not one."
         add_error(res, "id_corrected_not_reverified", len(not_reverified),
                   "a row carries id_corrected_from and its state is still the old id's: the correction was recorded "
                   "and nothing acted on it (%d file-level finding(s) across %d match(es))"
@@ -5884,7 +5883,7 @@ def md_change_summary(block):
 def baseline_dirty_warning(block, dirty):
     """A reference that is edited in the working tree is not pinned. Returns a (check, detail) pair or None.
 
-    Owner 2026-12-08 (parent): the baseline is committed and immutable, and the gate never writes it. This is the
+    The baseline is committed and immutable, and the gate never writes it. This is the
     half of that rule a file cannot state for itself - if the pinned file has uncommitted changes, the run is
     comparing against bytes nobody agreed to, and it says so instead of reporting a trend.
     """
@@ -5900,7 +5899,7 @@ def baseline_dirty_warning(block, dirty):
 def write_match_details_baseline(directory, now, block, reason=""):
     """Write data/match_details_baseline_<UTC date>.json from the bytes that just passed, then prune.
 
-    Owner 2026-12-08 (parent): this is no longer something a run does on its way to green. A baseline that the
+    This is no longer something a run does on its way to green. A baseline that the
     measured thing can rewrite is not a baseline - every green run quietly ratified whatever state it found, and
     the trend line reset each time. So the gate reads the pinned file and never writes it, and moving it is a
     deliberate act (--pin-baseline) that has to carry a written reason and names the rows it changes.
@@ -5996,7 +5995,7 @@ def prune_match_details_baselines(data_dir, today):
 def resolver_block(root="."):
     """How the FotMob id resolver ended, as health.json carries it.
 
-    Owner 2026-12-09 (parent 10:19): the resolver's exit code used to land in a run annotation nobody opens, and
+    The resolver's exit code used to land in a run annotation nobody opens, and
     data/fotmob_id_fixes.json sat at its 2026-12-06 stamp through at least two cycles without anything saying why.
     The lane writes data/resolver_last_run.json itself (scripts/record_resolver_run.py); this puts the same numbers
     where health is read.
@@ -6013,7 +6012,7 @@ def resolver_block(root="."):
                 "fixes_updated_at": None, "fixes_age_hours": None, "fixes_matches": None, "log_tail": [],
                 "note": "no resolver run recorded (%s: %s)" % (type(e).__name__, path)}
     code = doc.get("exit_code")
-    # Owner 2026-12-09 (parent 10:21): the fixes file stood still from 2026-12-06 and nobody noticed. This is the
+    # The fixes file stood still from 2026-12-06 and nobody noticed. This is the
     # number that would have made someone notice. Null when there is no stamp to age - never zero.
     fixes_at = doc.get("fixes_updated_at")
     age_hours = None
@@ -6039,7 +6038,7 @@ def resolver_block(root="."):
 def apply_ratchet(base_doc, name, ratchet, baseline_path, stamp=None):
     """Move the accepted number down for each defect counter this run beat, and write the baseline back.
 
-    Owner 2026-12-09 (parent, 16:01): the defect counters ratchet down and never up. This is the one place the
+    The defect counters ratchet down and never up. This is the one place the
     reference moves without a person dispatching a rebaseline, and it can only move toward zero - a caller that
     hands it a higher number is ignored here rather than trusted, because raising an accepted count is a dispatch
     and never a side effect.
@@ -6073,7 +6072,7 @@ def apply_ratchet(base_doc, name, ratchet, baseline_path, stamp=None):
 def check_worker_payload(root):
     """The dumped worker payload against the sha256 and byte count its own meta records for it.
 
-    Owner 2026-12-09 (parent, 17:19): "6c4ed4b4 != 079f3d78 و 188456 != 185525 - رقم أحمر كل تشغيل لحد ما لين
+    "6c4ed4b4 != 079f3d78 و 188456 != 185525 - رقم أحمر كل تشغيل لحد ما لين
     يديبلوي ... بس خلّيه blocking: false في أول أسبوع". Measured that day: worker/madrid-live.deployed was 188456
     bytes with sha256 6c4ed4b4..., worker/madrid-live.meta.json recorded 185525 bytes and 079f3d78... for the
     deployed payload, and both claimed build v109. The commit that adds the stale_reason write (3212c63f0) was in
@@ -6177,7 +6176,7 @@ def main(argv=None):
                     help="why the reference is moving, and which rows changed - recorded inside the baseline file")
     ap.add_argument("--update-baseline", action="store_true",
                     help="accept this run's coverage as the new baseline")
-    # Owner 2026-12-08 (parent): --force-baseline is for a baseline that was taken from a file that was
+    # --force-baseline is for a baseline that was taken from a file that was
     # not fresh. There the FILE was wrong, so the numbers it set are not a reference and replacing them
     # fixes the record. It is not for a build that produced bad numbers: there the CODE is wrong, and
     # forcing the baseline moves the reference onto the defect and files it as accepted. The difference
@@ -6257,7 +6256,7 @@ def main(argv=None):
             pass
 
     # The baseline the gate compares against, named once here so a message about it can read its own accepted_at
-    # instead of promising a mechanism that does not exist (owner 2026-12-09, parent 16:01).
+    # instead of promising a mechanism that does not exist
     global BASELINE_PATH
     BASELINE_PATH = a.baseline
     base_doc = {}
@@ -6283,7 +6282,7 @@ def main(argv=None):
     results, regressions, reports = {}, [], []
     for name in wanted:
         res = validate_file(name, os.path.join(a.dir, name), SPECS[name], ctx)
-        # Owner 2026-12-08 (parent): the size of the file this run actually read, beside every file. A verdict of
+        # The size of the file this run actually read, beside every file. A verdict of
         # `ok` on a 17-byte placeholder and a verdict of `ok` on a 1.6 MB centre look identical in the reasons
         # list, and that is what made a healthy gate read like a stale one. The number is on the file, not
         # inferred from its content, so it is the one fact a reader cannot argue with.
@@ -6325,7 +6324,7 @@ def main(argv=None):
     if ch_marker is not None:
         results["match_channels_version"] = ch_marker
 
-    # Owner 2026-12-08 (parent): the team name has one writer, the centre, and a channel row that prints its
+    # The team name has one writer, the centre, and a channel row that prints its
     # own spelling of that name is a publish failure with the team named in it. This runs beside the entries
     # check because both read the same bytes, and its result carries its own name so a reader of health.json
     # can tell which rule failed without opening the file.
@@ -6365,14 +6364,14 @@ def main(argv=None):
     # 2026-12-07 and cost two wrong conclusions. The previous run is the witness: history.json keeps
     # each file's sha256 and stamp, so a rebuild that forgot to bump the stamp shows up here. prev_files was
     # read before the per-file checks.
-    # Owner 2026-12-08 (parent): "Extend it to every served file that carries a stamp ... the rule each one gets:
+    # "Extend it to every served file that carries a stamp... The rule each one gets:
     # bytes changed since the previous run in history.json while the stamp did not, that is a failure, and it
     # names the file and both stamps." This loop is that rule and it is deliberately not a list of file names: it
     # runs over every result, and `results` is widened just below with every published root file that carries a
     # write stamp. Until 2026-12-09 the sentence here said "every result, so a served file that starts carrying a
     # stamp is watched the day it appears" while `results` was the twenty files the gate reads and fifty-four
     # published root files carried a stamp: the sentence described the intention, the code watched a fifth of it.
-    # Owner 2026-12-09 (parent, 17:19): the worker's build string cannot be trusted, so the payload is measured
+    # The worker's build string cannot be trusted, so the payload is measured
     # against its own record. This is not a served file: it carries records 0 so nothing counts it as one.
     results["worker_payload"] = check_worker_payload(a.dir)
 
@@ -6414,7 +6413,7 @@ def main(argv=None):
                        (before["sha"] or "")[:12], res["sha256"][:12]])
             res["status"] = "fail"
 
-    # Owner 2026-12-08 (parent): `reasons` and `reason_fields` are one list, not two. They were built in different
+    # `reasons` and `reason_fields` are one list, not two. They were built in different
     # orders - reason_fields sorted blocking-first, reasons in insertion order - so reason_fields[i] was not
     # reasons[i]'s data, and a reader matching by index read another check's rows. Each entry now carries the line
     # it prints, and `reasons` is derived from the sorted list at the end, so the two cannot drift apart.
@@ -6434,7 +6433,7 @@ def main(argv=None):
     ok = verdict["ok"]
     # A field that left a fixture which is on a screen tonight is a bug that reaches the screen, and it is still
     # not a reason to stop the publish: the row renders either way. It reports, under its own check name, so a
-    # wake can watch for exactly that event (owner 2026-12-08, parent: "make it visible rather than merely
+    # wake can watch for exactly that event
     # reported"). Blocking is the wrong instrument for it; silence is also wrong.
     md_failed = md_block.get("result") == "fail"
     md_live_drops = [item for field in sorted(md_block.get("down") or {})
@@ -6542,12 +6541,12 @@ def main(argv=None):
         # A lane that fired and failed has to be readable here, not in an annotation nobody opens. A signal, not
         # a verdict: it does not move `ok`.
         "resolver": resolver_block(getattr(a, "dir", ".") or "."),
-        # Owner 2026-12-09 (parent 10:22): the centre's quarantine writes its own record and this carries it as it is.
+        # The centre's quarantine writes its own record and this carries it as it is.
         # No logic here: the count, the budget and the rows are data/quarantine.json's business.
         "centre_quarantine": centre_quarantine_block(getattr(a, "dir", ".") or "."),
         # The key sets are the baseline's business. health.json is written and committed on every run, and
         # carrying every record key would turn a 35 KB file into a quarter of a megabyte per run.
-        # Owner 2026-12-09 (parent, 18:11): "records ده اسم كذّاب ... سمّيه coverage_rows أو population_rows - أي اسم
+        # "records ده اسم كذّاب... سمّيه coverage_rows أو population_rows - أي اسم
         # بيقول إنه تعداد تغطية مش مقام." The field is the file's coverage population: it includes rows with no
         # kickoff, which a metric's denominator excludes. `records` stays in this block for one cycle because the
         # publisher's lane reads health.json and a rename is not worth landing hours before a deploy; every reader
@@ -6575,7 +6574,7 @@ def main(argv=None):
         fh.write("\n")
 
     if a.update_baseline:
-        # Owner rule 2026-12-07: never re-baseline a run that is not green, because that is how a bad
+        # Never re-baseline a run that is not green, because that is how a bad
         # state becomes the reference. --force-baseline exists for a defect that has been accepted on
         # purpose, and the note says so, so the next reader can tell the two apart.
         if not ok and not a.force_baseline:
@@ -6593,7 +6592,7 @@ def main(argv=None):
                        "" if ok else " - accepted with --force-baseline on a run that was not green"))
             if a.baseline_note:
                 note += "; reason: " + a.baseline_note
-            # Owner 2026-12-08 (parent): the file being replaced is read first, so its date and the numbers
+            # The file being replaced is read first, so its date and the numbers
             # that moved go into the new baseline instead of being lost with it. A truncated or unreadable
             # old baseline is not an error - it just leaves nothing to record.
             old = None
@@ -6626,7 +6625,7 @@ def main(argv=None):
     if not a.quiet:
         print("feed gate: %s" % ("OK" if ok else "NOT OK"))
         for name, res in results.items():
-            # Owner 2026-12-08 (parent): a counter that changes what another counter means is printed beside it,
+            # A counter that changes what another counter means is printed beside it,
             # on the same line. `records` (48 keys) and `coverage` (39 keys that publish) are two different
             # denominators, and the ratio reads the second: three numbers in three places is one number read by
             # whoever found it first, and that reading is wrong whenever the two differ.

@@ -150,7 +150,7 @@ class GoalsAndStats(unittest.TestCase):
 
 
 class TheGoalsWitnessIndexMark(unittest.TestCase):
-    """The index row's mark is null, never the string 'none' (parent 2026-12-09)."""
+    """The index row's mark is null, never the string 'none' """
 
     def test_the_mark_is_null_not_the_word_none(self):
         self.assertIsNone(b.index_goals_witness())
@@ -227,7 +227,7 @@ class RefereeArabicTable(unittest.TestCase):
 class PickThroughALegacyKey(unittest.TestCase):
     """A join must read the row's own key, and a legacy key only when it names the same fixture.
 
-    Owner 2026-12-07 (rekey): the sources this screen joins are keyed by the old key until their own lanes catch up,
+    The sources this screen joins are keyed by the old key until their own lanes catch up,
     so the row's legacy_keys are the way in. One of those keys named a different fixture (a duplicate the centre
     merged), and taking it first gave the row another match's live page - which is how a referee disappeared.
     """
@@ -253,7 +253,7 @@ class PickThroughALegacyKey(unittest.TestCase):
 
 
 class OneBadFixtureDoesNotStopTheCycle(unittest.TestCase):
-    """Owner 2026-12-07 (parent): the guard that used to raise SystemExit is why the details index stopped
+    """the guard that used to raise SystemExit is why the details index stopped
     updating. One fixture missing a value must not cost the other 425 their cycle."""
 
     def test_a_field_the_previous_build_published_stops_the_row(self):
@@ -285,7 +285,7 @@ class OneBadFixtureDoesNotStopTheCycle(unittest.TestCase):
 
 
 class AnEntryIsNeverRemoved(unittest.TestCase):
-    """Owner 2026-12-07 (parent): no entry that already exists may leave the index because a cycle did not
+    """no entry that already exists may leave the index because a cycle did not
     rebuild it."""
 
     def test_an_entry_the_cycle_did_not_rebuild_is_carried_forward(self):
@@ -330,7 +330,7 @@ class The365GameMustBeThisFixture(unittest.TestCase):
         self.assertEqual(doc['referee']['name_latin'], 'Ismael Rosario Lopez Peñuelas')
         self.assertIsNone(doc['referee']['name_ar'])       # no Arabic name is invented
         self.assertEqual(doc['round']['value'], 'ربع النهائي')
-        # owner 2026-12-09: the field is no longer written at all - nothing read it
+        # The field is no longer written at all - nothing read it
         self.assertNotIn('status_365', doc)
         self.assertEqual(doc['status'], 'لم تبدأ')
         for f in ('venue', 'referee', 'round'):
@@ -355,7 +355,7 @@ class The365GameMustBeThisFixture(unittest.TestCase):
 
 
 class AValueCarriesTheKeyItCameFrom(unittest.TestCase):
-    """Owner 2026-12-07 (parent): Enzo Maresca reached the Barcelona x Manchester City row from a page filed
+    """Enzo Maresca reached the Barcelona x Manchester City row from a page filed
     under manchester-city|leeds-united. A value born for one match is never shown on another."""
 
     def _rec(self, **kw):
@@ -408,7 +408,7 @@ class AValueCarriesTheKeyItCameFrom(unittest.TestCase):
 
 
 class ThePageBlockIsASourceWithoutALineup(unittest.TestCase):
-    """Owner 2026-12-07 (parent): the meetings sit on the same page read as the lineup, and the details screen
+    """the meetings sit on the same page read as the lineup, and the details screen
     is what shows them. They are published as their own file, so no lineup file changes shape and a fixture
     with no published XI still has meetings."""
 
@@ -484,7 +484,7 @@ class ThePageBlockIsASourceWithoutALineup(unittest.TestCase):
 
 
 class StatisticsBelongToTheMatchThatWasPlayed(unittest.TestCase):
-    """Owner 2026-12-07 (parent): the return leg of a tie was published with has.stats true while it was still
+    """the return leg of a tie was published with has.stats true while it was still
     not_started, because the played match's row is filed under the return leg's key."""
 
     ROW = {'match_key': '2026-11-29|16:00|ys:101745|ys:101667', 'status': 'finished',
@@ -527,7 +527,7 @@ class StatisticsBelongToTheMatchThatWasPlayed(unittest.TestCase):
 
 
 class EveryValueRecordsItsKey(unittest.TestCase):
-    """Owner 2026-12-07 (parent): stats_filed_under was right and it was only on statistics. A url says where a
+    """stats_filed_under was right and it was only on statistics. A url says where a
     value was read; the key says which fixture the page was filed under."""
 
     REC = {'match_key': '2026-12-08|20:00|ys:8634|ys:8456', 'legacy_keys': []}
@@ -575,10 +575,10 @@ class EveryValueRecordsItsKey(unittest.TestCase):
 
 
 class AStoppedRowSaysWhyEachFieldWent(unittest.TestCase):
-    """Owner 2026-12-07 (parent): the gate has to tell a correction from a loss. The row carries the reason this
+    """the gate has to tell a correction from a loss. The row carries the reason this
     build recorded, and the last published values stand.
 
-    Owner 2026-12-08 (parent): `reasons: {referee.country: null}` is not a reason, it is the field name repeated.
+    `reasons: {referee.country: null}` is not a reason, it is the field name repeated.
     Every stopped field now says what happened, in words, and names the sources this cycle did read."""
 
     def test_every_stopped_field_says_what_happened(self):
@@ -618,7 +618,7 @@ class AStoppedRowSaysWhyEachFieldWent(unittest.TestCase):
 
 
 class AHeadToHeadMeetingKeepsItsCompetitionLabel(unittest.TestCase):
-    """Owner 2026-12-08 (parent): 28 rows were frozen over an Arabic competition label inside the h2h block. The
+    """28 rows were frozen over an Arabic competition label inside the h2h block. The
     label is the same meeting and the same league, so it is carried as it was instead of freezing the page."""
 
     def test_a_meeting_keeps_the_label_the_last_build_published(self):
@@ -639,7 +639,7 @@ class AHeadToHeadMeetingKeepsItsCompetitionLabel(unittest.TestCase):
 
 
 class AMissingPageH2HFileIsNotZeroMeetings(unittest.TestCase):
-    """Owner 2026-12-07 (parent): a file that was never published says no_source, not zero meetings."""
+    """a file that was never published says no_source, not zero meetings."""
 
     def test_no_published_file_says_no_source(self):
         self.assertEqual(b.h2h_absent_reason(True, False, False), 'no_source')
@@ -658,13 +658,13 @@ class AMissingPageH2HFileIsNotZeroMeetings(unittest.TestCase):
 
 
 class AValueInsideAFieldIsAField(unittest.TestCase):
-    """Owner 2026-12-07 (parent): the stop rule covers the values inside a composite field, not only its name.
+    """the stop rule covers the values inside a composite field, not only its name.
 
-    Owner 2026-12-09 (parent 15:19): except the four parts of the ground the screen does not draw
+    Except the four parts of the ground the screen does not draw
     (`NOT_A_LOSS_PATHS`). A sub-field that is drawn still stops the row."""
 
     def test_a_value_that_vanishes_inside_venue_stops_the_row(self):
-        # Owner 2026-12-09 (parent 15:19): the rule stands for a part of the ground the screen draws. The city is on
+        # The rule stands for a part of the ground the screen draws. The city is on
         # the screen (`has_city`); the country code, the capacity, the Latin name and the source kind are not, and a
         # row held on old data over a field nobody draws is a bigger loss than the field. Those four are still
         # recorded in `dropped` with a written reason - see tests/test_details_venue_subfield.py.
@@ -704,7 +704,7 @@ class AValueInsideAFieldIsAField(unittest.TestCase):
 
 
 class AStoppedRowDoesNotDenyTheFileItNames(unittest.TestCase):
-    """Owner 2026-12-07 (match-details lane): a row cannot say "here is the file" and "there is no file" at once."""
+    """a row cannot say "here is the file" and "there is no file" at once."""
 
     def test_a_stale_absent_reason_goes_when_the_file_is_there(self):
         row = {'file': None, 'file_absent_reason': 'no file for this key in the match_details/ directory listing',
@@ -720,7 +720,7 @@ class AStoppedRowDoesNotDenyTheFileItNames(unittest.TestCase):
 
 
 class TheIndexAlwaysSaysHowManyValuesCameFromElsewhere(unittest.TestCase):
-    """Owner 2026-12-07 (parent): a field written only when non-empty cannot be told apart from one nobody writes."""
+    """a field written only when non-empty cannot be told apart from one nobody writes."""
 
     def test_a_row_with_no_foreign_value_says_zero(self):
         self.assertEqual(b.mismatch_keys({}), [])
@@ -734,7 +734,7 @@ class TheIndexAlwaysSaysHowManyValuesCameFromElsewhere(unittest.TestCase):
 
 
 class AFlaggedBlockCorrectsAStoppedRowWithoutUnstoppingIt(unittest.TestCase):
-    """Owner 2026-12-08 (parent): a known-wrong stats block must not publish as verified even when the row is
+    """a known-wrong stats block must not publish as verified even when the row is
     stopped for another field, and a row with no published file has nothing to correct."""
 
     def test_no_published_doc_means_no_correction(self):
@@ -754,7 +754,7 @@ class AFlaggedBlockCorrectsAStoppedRowWithoutUnstoppingIt(unittest.TestCase):
 
 
 class TheCitationComesFromTheMap(unittest.TestCase):
-    """Owner 2026-12-08 (parent): rebuild every cited id from the map; where the map has no id the citation goes."""
+    """rebuild every cited id from the map; where the map has no id the citation goes."""
 
     def _block(self, fotmob_id):
         return {'rows': [{'key': 'possession', 'state': 'verified', 'sources': [
@@ -786,7 +786,7 @@ class TheCitationComesFromTheMap(unittest.TestCase):
 
 
 class AYsscoresCitationStandsOnARead(unittest.TestCase):
-    """Owner 2026-12-08 (parent): a url built from an id is not a citation until the page it resolves to is read."""
+    """a url built from an id is not a citation until the page it resolves to is read."""
 
     def _block(self):
         return {'rows': [{'key': 'possession', 'state': 'verified', 'sources': [
@@ -814,7 +814,7 @@ class AYsscoresCitationStandsOnARead(unittest.TestCase):
 
 
 class AnAbsentReasonBelongsToTheFieldNotTheFixture(unittest.TestCase):
-    """Owner 2026-12-08 (parent): not_probed is a promise to read, no_source is a fact about the fixture."""
+    """not_probed is a promise to read, no_source is a fact about the fixture."""
 
     def test_a_page_that_was_read_and_carried_nothing_says_probed_empty(self):
         self.assertEqual(b.absent_reason(True, True), 'probed_empty')
@@ -834,7 +834,7 @@ class AnAbsentReasonBelongsToTheFieldNotTheFixture(unittest.TestCase):
 
 
 class TheIndexSaysWhenItWasBuilt(unittest.TestCase):
-    """Owner 2026-12-08 (parent): a field named updated_at reports this file's build, not another file's age."""
+    """a field named updated_at reports this file's build, not another file's age."""
 
     def test_updated_at_is_the_build_time_and_the_centre_stamp_sits_beside_it(self):
         s = b.index_stamps('2026-12-07T23:16:08Z', '2026-12-08T02:30:00Z')
@@ -849,7 +849,7 @@ class TheIndexSaysWhenItWasBuilt(unittest.TestCase):
 
 
 class AWrongPageRemovalKeepsItsOwnReason(unittest.TestCase):
-    """Owner 2026-12-08 (parent): five rows went blank and said probed_empty - "a page was read and had nothing" -
+    """five rows went blank and said probed_empty - "a page was read and had nothing" -
     when what happened is that the venue or referee came from another match's page and was removed."""
 
     def test_the_wrong_page_reason_is_not_replaced_by_the_generic_one(self):
@@ -871,7 +871,7 @@ class AWrongPageRemovalKeepsItsOwnReason(unittest.TestCase):
 
 
 class CoverageSaysWhichOfThreeItIs(unittest.TestCase):
-    """Owner 2026-12-08 (parent): a counter that adds "no source can ever state this" to "we read the page and
+    """a counter that adds "no source can ever state this" to "we read the page and
     did not fill it" stops meaning "we have a defect" and becomes "some rows are what they are"."""
 
     def test_a_value_is_present(self):
@@ -922,7 +922,7 @@ class CoverageNamesTheSourcesItRead(unittest.TestCase):
         states = b.coverage_states(cov)
         self.assertEqual(states['venue'], 'present')
         self.assertEqual(states['referee'], 'checked_absent')
-        # owner 2026-12-08: the two blocks this lane added (teams, players) are covered by the same rule
+        # The two blocks this lane added (teams, players) are covered by the same rule
         self.assertEqual(len(states), 10)
 
     def test_the_coverage_block_is_not_a_published_value(self):
@@ -935,7 +935,7 @@ class CoverageNamesTheSourcesItRead(unittest.TestCase):
 
 
 class AProvenIdIsAPageToRead(unittest.TestCase):
-    """Owner 2026-12-08 (parent): 25 fixtures sat on the card with an empty screen behind them. Every one of them
+    """25 fixtures sat on the card with an empty screen behind them. Every one of them
     carried a proven id; the build dropped each row as `unread` before reading anything, because its population
     test counted only pages already read and not the ids that say which page to read."""
 
@@ -957,7 +957,7 @@ class AProvenIdIsAPageToRead(unittest.TestCase):
 
 
 class GroundOnlyMatchPageRead(unittest.TestCase):
-    """Owner 2026-12-08 (parent): a fixture still to come reads its own page for the ground and the referee. The
+    """a fixture still to come reads its own page for the ground and the referee. The
     coach is not taken here - for a fixture to come that is the team overview page's answer."""
 
     def page(self):
@@ -999,7 +999,7 @@ class GroundOnlyMatchPageRead(unittest.TestCase):
 class NotReadThisCycle(unittest.TestCase):
     """A row that says a page was read for it may not say, on one of its fields, that none was.
 
-    Owner 2026-12-08 (parent 08:19): `probed: true` on the row and `not_probed` on the field said
+    `probed: true` on the row and `not_probed` on the field said
     opposite things about the same fixture, because the reason was rebuilt from this cycle's reads
     alone while the row's fact is carried across cycles. Fails on the build before the change: there
     `absent_reason(False, True)` returned `not_probed` for a probed row.
@@ -1024,7 +1024,7 @@ class NotReadThisCycle(unittest.TestCase):
 class ProvedIdButUnread(unittest.TestCase):
     """The counter reads 0 on today's data, so the test enters the case rather than waiting for it.
 
-    Owner 2026-12-08 (parent 08:21): a count of 0 that nobody can make move is not evidence of
+    A count of 0 that nobody can make move is not evidence of
     health. The case is built here by hand - a fixture whose id the resolver proved, and an attempt
     that came back empty - and the counter has to move from 0 to 1.
     """
@@ -1068,7 +1068,7 @@ class ProvedIdButUnread(unittest.TestCase):
 class ProbedRowCannotSayUnread(unittest.TestCase):
     """A row that says a page was read for it may not say, on any field, that none was.
 
-    Owner 2026-12-08 (parent 08:19): the contradiction came from three paths - the field loop,
+    The contradiction came from three paths - the field loop,
     `h2h_absent_reason`, and a reason carried from the previous index on a row this cycle did not
     read. The landed chain carries 223 such cells; the h2h path alone is 149 of them.
     """
@@ -1099,7 +1099,7 @@ class ProbedRowCannotSayUnread(unittest.TestCase):
 class ABuildStampIsNotAField(unittest.TestCase):
     """A stamp this build writes is not a field a page states, and the stop rule may not treat it as one.
 
-    Owner 2026-12-08 (parent 08:34): 466 of 471 rows were stopped for `written_at` when the previous index came
+    466 of 471 rows were stopped for `written_at` when the previous index came
     from another lineage. A stop signal with 466 false alarms buries the one that is real.
     """
 
@@ -1126,7 +1126,7 @@ class ABuildStampIsNotAField(unittest.TestCase):
         self.assertEqual((row.get('stopped') or {}).get('fields'), ['venue'])
 
 class AStopThatNamesNoFieldIsNotAStop(unittest.TestCase):
-    """Owner 2026-12-08 (parent 09:11): the served file carried 468 stop blocks, 414 of them with an empty field
+    """the served file carried 468 stop blocks, 414 of them with an empty field
     list, and grew 557,298 -> 947,492 bytes with the same 476 rows. The block goes with its last field.
     """
 
@@ -1139,7 +1139,7 @@ class AStopThatNamesNoFieldIsNotAStop(unittest.TestCase):
         self.assertEqual((row.get('stopped') or {}).get('fields'), ['venue'])
 
 class ABuildStampIsNotAReasonEither(unittest.TestCase):
-    """Owner 2026-12-08 (parent 09:13): the stamp filter cleaned `stopped.fields` and left the same stamp in the
+    """the stamp filter cleaned `stopped.fields` and left the same stamp in the
     row's `absent` map on ~172 rows. A stamp is not a field, so it is not a reason a field is missing.
     """
 
@@ -1150,7 +1150,7 @@ class ABuildStampIsNotAReasonEither(unittest.TestCase):
         self.assertFalse(b.is_a_build_stamp('referee'))
 
 class AStampIsNotInTheMatchDocumentEither(unittest.TestCase):
-    """Owner 2026-12-08 (parent 09:19): the index said the row was clean and the match document it points at still
+    """the index said the row was clean and the match document it points at still
     named `written_at` in `stopped.fields` on 467 of 467 documents. The contradiction was moved, not fixed.
     """
 
@@ -1182,7 +1182,7 @@ class AStampIsNotInTheMatchDocumentEither(unittest.TestCase):
             built = time.mktime(time.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S')) - time.timezone
         except ValueError:
             self.skipTest('index carries no readable updated_at')
-        # Owner 2026-12-08 (parent): the window was 300 seconds while the line said half an hour, so a five-minute
+        # The window was 300 seconds while the line said half an hour, so a five-minute
         # old index was skipped under a message that read as if the check had run. A skip that says nothing about how
         # old the index is cannot be told from a pass, so the threshold is the half hour the message names and the
         # age is printed in seconds.
@@ -1196,7 +1196,7 @@ class AStampIsNotInTheMatchDocumentEither(unittest.TestCase):
 
 
 class ABlockRemovedForWantOfAWitnessMayNotComeBackWithoutOne(unittest.TestCase):
-    """Owner 2026-12-08 (parent 11:21): ten rows whose goals were removed as `removed_unwitnessed` came back on the
+    """ten rows whose goals were removed as `removed_unwitnessed` came back on the
     next cycle carrying a goals block whose every row had `source_urls: []`, and the reason went with it.
     """
 
@@ -1234,7 +1234,7 @@ class ABlockRemovedForWantOfAWitnessMayNotComeBackWithoutOne(unittest.TestCase):
 
 
 class AStopNamesAFieldOrItDoesNotStand(unittest.TestCase):
-    """Owner 2026-12-08 (parent 11:21): `stats_corrected_on_stopped_row` is a flag this build writes about its own
+    """`stats_corrected_on_stopped_row` is a flag this build writes about its own
     work, and it was published inside `stopped.fields` as though a source had failed to state it.
     """
 
@@ -1272,7 +1272,7 @@ class AStopNamesAFieldOrItDoesNotStand(unittest.TestCase):
 
 
 class AStoppedDocumentSaysItIsStopped(unittest.TestCase):
-    """Owner 2026-12-08 (parent 11:21): on `2026-12-02|20:15|ys:10261|ys:10260` the index carried a stop block
+    """on `2026-12-02|20:15|ys:10261|ys:10260` the index carried a stop block
     naming three fields and the document it points at carried `stopped: null` and a shorter `absent` map.
     """
 
@@ -1291,7 +1291,7 @@ class AStoppedDocumentSaysItIsStopped(unittest.TestCase):
 
 
 class FormSaysWhichOfThreeStatesItIsIn(unittest.TestCase):
-    """Owner 2026-12-08 (parent 11:53): `no_source` carried three different states - no team id at all, an id with
+    """`no_source` carried three different states - no team id at all, an id with
     no team page fetched, and a page read that carries no form - so the real gap (12 fixtures) could not be counted
     apart from the structural one (219 fixtures whose teams have no id).
     """
@@ -1317,7 +1317,7 @@ class FormSaysWhichOfThreeStatesItIsIn(unittest.TestCase):
 
 
 class ADroppedListNamesNoBuildStamp(unittest.TestCase):
-    """Owner 2026-12-08 (parent 11:58): the gate counted 255 rows whose `dropped.fields` still named `written_at`
+    """the gate counted 255 rows whose `dropped.fields` still named `written_at`
     and reported each as "no state recorded" - a field the previous build published and the row cannot account for.
     The stamp had been taken out of `stopped.fields` and `absent` and left in the third list of field names.
     """
@@ -1334,7 +1334,7 @@ class ADroppedListNamesNoBuildStamp(unittest.TestCase):
 
 
 class AMissingReasonCannotStandBesideTheValue(unittest.TestCase):
-    """Owner 2026-12-08 (parent 12:03): a document on the server may not say two things about itself. The pass that
+    """a document on the server may not say two things about itself. The pass that
     removed a missing-reason from a field carrying a value read only the eight top-level block names, so
     `referee.name_latin` kept both halves: 174 documents on the 09:10 file, 21 of them inside the live window.
     """
@@ -1365,7 +1365,7 @@ class AMissingReasonCannotStandBesideTheValue(unittest.TestCase):
 
 
 class TheRefereeNameGoesIntoTheFieldItsScriptBelongs(unittest.TestCase):
-    """Owner 2026-12-08 (parent 12:03): 365 answers in the language of the request. For a fixture near kickoff it
+    """365 answers in the language of the request. For a fixture near kickoff it
     states the referee in Arabic under `officials`, and the builder put that text into `name_latin` whatever
     script it was in, beside the fixed sentence "the source gives the referee in Latin script only".
     """
@@ -1409,7 +1409,7 @@ class TheRefereeNameGoesIntoTheFieldItsScriptBelongs(unittest.TestCase):
 class OneComputationForCoverage(unittest.TestCase):
     """The index and the document answer the same question about a field, so they answer it in one place.
 
-    Owner 2026-12-08 (parent): the index row computed its coverage states with its own copy of the loop, and the
+    The index row computed its coverage states with its own copy of the loop, and the
     copy a test could reach - field_coverage, on the document - was not the one the index published from. The
     extraction is behaviour-identical for both callers: measured on the served index, 477 of 477 rows publish the
     same states the new path produces. What is NOT unified is the absent map the two callers read: the index
@@ -1440,7 +1440,7 @@ class OneComputationForCoverage(unittest.TestCase):
         self.assertEqual(states['referee'], 'missing')
 
 class AGhostRowIsNamedBeforeItIsTouched(unittest.TestCase):
-    """Owner 2026-12-08 (parent 13:40): the index published ريال أفيلا x ريال مدريد on 2026-12-15 while the centre
+    """the index published ريال أفيلا x ريال مدريد on 2026-12-15 while the centre
     keys the same two teams on 2026-12-17. A wrong date on the screen for the user's own team is worse than the
     match not being there, so a carried row whose pair the centre has on another date is removed; a carried row
     whose pair the centre has nowhere is kept and marked, because a real match is not deleted for a short centre.
@@ -1474,7 +1474,7 @@ class AGhostRowIsNamedBeforeItIsTouched(unittest.TestCase):
 
 
     def test_a_carried_row_on_the_same_date_at_another_kickoff_is_removed_and_named(self):
-        """Owner 2026-12-08 (parent 16:15): ريال مدريد x خيتافي sat in the served index twice on 2027-01-03, at
+        """ريال مدريد x خيتافي sat in the served index twice on 2027-01-03, at
         14:00 and at 15:15, while the centre keys the pair once. Both rows share a date, so a date rule cannot
         see it; the pair is matched by team id and the carried key that is not the centre's key leaves."""
         index_rows = {'2027-01-03|14:00|ys:8633|ys:8305': self._row('2027-01-03', 'ريال مدريد', 'خيتافي')}
@@ -1488,7 +1488,7 @@ class AGhostRowIsNamedBeforeItIsTouched(unittest.TestCase):
         self.assertEqual(missing, {})
 
     def test_a_carried_row_whose_club_is_spelled_another_way_is_matched_by_id(self):
-        """Owner 2026-12-08 (parent 16:15): the carried row spells the club منتخب السويس بتروجت and the centre
+        """the carried row spells the club منتخب السويس بتروجت and the centre
         spells it السويس بتروجيت, so the two rows never met by name and the same fixture stood on two dates.
         A club's display name is not an identity; the two team ids are."""
         index_rows = {'2026-12-09|15:00|ys:103017|ys:517894': self._row('2026-12-09', 'منتخب السويس بتروجت',
@@ -1503,7 +1503,7 @@ class AGhostRowIsNamedBeforeItIsTouched(unittest.TestCase):
 
 
 class AGoalWithNoPageIsMarkedNotRemoved(unittest.TestCase):
-    """Owner 2026-12-08 (parent 13:40): a goal with no witness is better than no goal, because the goal is what
+    """a goal with no witness is better than no goal, because the goal is what
     the screen is for. The block stays and the row says it is unwitnessed.
     """
 
@@ -1524,7 +1524,7 @@ class AGoalWithNoPageIsMarkedNotRemoved(unittest.TestCase):
 
 
 class ARemovalRecordIsNotAValue(unittest.TestCase):
-    """Owner 2026-12-08 (parent 13:40): `absent_dropped` says a field was removed and why. Read as a value it made
+    """`absent_dropped` says a field was removed and why. Read as a value it made
     the next build write a reason for its loss at a path that was never a field, which is how the index came to
     carry `absent["absent_dropped.referee.name_latin"]` while the document carried the same fact as
     `absent_dropped: {referee.name_latin: reason}`.
@@ -1542,7 +1542,7 @@ class ARemovalRecordIsNotAValue(unittest.TestCase):
 
 
 class AFieldThatReportsCoverageReportsWhy(unittest.TestCase):
-    """Owner 2026-12-08 (parent 16:32): only venue, referee and stats summed their reasons, so 142 rows said
+    """only venue, referee and stats summed their reasons, so 142 rows said
     `missing` for round, coaches, form, h2h, goals, teams and players with nothing under
     `coverage_missing_reasons`. A `missing` count with no reason is a defect of ours, not missing data, so every
     field that reports a coverage state reports why, and a row with no reason at all says so.
@@ -1572,7 +1572,7 @@ class AFieldThatReportsCoverageReportsWhy(unittest.TestCase):
 
 
 class AFixtureWithNoPageSaysWhichKindOfFixtureItIs(unittest.TestCase):
-    """Owner 2026-12-08 (parent 16:32): `not_indexed` named all 136 with one sentence. The five finished ones are
+    """`not_indexed` named all 136 with one sentence. The five finished ones are
     the real defect - a played match the user can open nothing for - so each class states its own reason instead
     of borrowing the sentence written for a fixture nobody has read yet.
     """
@@ -1593,7 +1593,7 @@ class AFixtureWithNoPageSaysWhichKindOfFixtureItIs(unittest.TestCase):
 
 
 class ARoundTheSourceStatesIsReadFromTheFieldItStates(unittest.TestCase):
-    """Owner 2026-12-08 (parent 16:35): 365 leaves `stageName` null on a league game and states the round as
+    """365 leaves `stageName` null on a league game and states the round as
     `roundName` ("الجولة") plus `roundNum` (10). The round was read from `stageName` only, so five fixtures whose
     page the resolver had already proved published no round while the page said exactly which one it was.
     """
@@ -1623,7 +1623,7 @@ class ARoundTheSourceStatesIsReadFromTheFieldItStates(unittest.TestCase):
 
 
 class AnIdentityThatRestsOnTheKickoff(unittest.TestCase):
-    """Owner 2026-12-08 (parent 16:35): 365 spells a club its own way, and the similarity gate refused a game the
+    """365 spells a club its own way, and the similarity gate refused a game the
     resolver had already proved. A club cannot play two matches at the same instant, so one competitor matching
     exactly at the row's own kickoff names the same fixture; anything else still refuses.
     """
@@ -1650,7 +1650,7 @@ class AnIdentityThatRestsOnTheKickoff(unittest.TestCase):
 
 
 class AGoallessDrawHasNoGoalList(unittest.TestCase):
-    """Owner 2026-12-09 (parent 01:42): a 0-0 match was publishing `removed_unwitnessed` for goals - a marker that
+    """a 0-0 match was publishing `removed_unwitnessed` for goals - a marker that
     says a published field left the file, on a match where the field could never have carried anything."""
 
     def setUp(self):
@@ -1676,7 +1676,7 @@ class AGoallessDrawHasNoGoalList(unittest.TestCase):
 
 
 class ADroppedCompetitionNameDoesNotComeBack(unittest.TestCase):
-    """Owner 2026-12-09 (parent): match_h2h.json removes a competition name when the clubs prove another
+    """match_h2h.json removes a competition name when the clubs prove another
     competition, and the carry from the previous file must not put the rejected name back. A meeting printed
     without its competition is worse than a shorter list - the rule page_h2h_block already states."""
 

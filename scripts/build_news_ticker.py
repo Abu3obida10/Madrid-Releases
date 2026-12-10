@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Home-screen news ticker, built from the Telegram channels the owner named.
 
-Owner 2026-12-07: the channels already read by the channels lane carry news, and he wants it in the ticker
-on the launcher's home screen. The file is served next to match_center.json. Owner 2026-12-07 (parent): the
+The channels already read by the channels lane carry news, and he wants it in the ticker
+on the launcher's home screen. The file is served next to match_center.json. The
 old rule that a served file carries no source name is withdrawn for this file. Every item names its channel
 and carries the post's own url, because the file is the record and a headline with no origin cannot be
 traced later. None of it is drawn beside a headline: the app prints the ticker line only, and the source
@@ -17,7 +17,7 @@ Rules the file obeys:
   * no teaser lead: the line says what happened, not "watch the video";
   * a promo, a name card, a bare link or a follow-us line is not news and never enters the set.
 
-Second layer (owner 2026-12-07, parent): the file was 100% Telegram, so Telegram alone held the screen up.
+Second layer: the file was 100% Telegram, so Telegram alone held the screen up.
 It now also reads the sport RSS feeds of the outlets the owner named - the Egyptian desk first, then the
 Arabic world desks - and a feed that fails is a failed source in the log, never an empty strip. The
 non-Arabic desks (Sky, kicker, Football Italia) are read and logged as corroboration and never printed:
@@ -53,7 +53,7 @@ from net_url import quote_url  # a url that carries text is quoted before it rea
 OUT = os.path.join(ROOT, 'news.json')
 REPORT = os.environ.get('NEWS_RUN_REPORT') or '/tmp/news_run_report.json'
 LOG = os.path.join(ROOT, 'pipeline', 'news_ticker_log.json')
-# Owner 2026-12-07 (parent): the video verdict per post, kept so the same post is never opened twice.
+# The video verdict per post, kept so the same post is never opened twice.
 # A live post's verdict comes free from the preview page; this file is what a carried post is judged by
 # on the next run, when the preview no longer shows it.
 VIDEO_CACHE = os.path.join(ROOT, 'pipeline', 'news_video_cache.json')
@@ -180,7 +180,7 @@ def lineup_candidates_from(cands, limit=None):
 CHANNEL_CACHE_MINUTES = 12
 CHANNEL_ACTIVE_MINUTES = 60
 VIDEO_CACHE_MAX = 4000
-# Owner 2026-12-07 (parent): bylines and outlets these channels actually use, built from their own posts.
+# Bylines and outlets these channels actually use, built from their own posts.
 # An exact match strips the head; anything else keeps its pipe. A rule cannot tell "جون كروس |" from
 # "ريال مدريد | يفوز على إشبيلية", and dropping the first would cut the subject off the second.
 BYLINES_PATH = os.path.join(ROOT, 'data', 'news_bylines.json')
@@ -205,7 +205,7 @@ BYLINES = load_bylines()
 
 # The owner's channel list (2026-12-07): the eight the channels lane already reads, plus the news channels
 # he sent for the ticker. A channel that does not resolve is a failed source in the log, never an empty one.
-# Owner 2026-12-07 (parent): the channels stay. The owner read the served file and refused the video, not
+# The channels stay. The owner read the served file and refused the video, not
 # the channels - "يعم لا قنوات تليجرام فيها اخبار نصيه، شيل اي حاجه فيها فيديو" - so nothing here is judged by
 # its source. A channel that posts a goal clip at 21:03 and a transfer line at 21:07 keeps the transfer line.
 # The video test is per post, from the markup the preview page already carries (post_has_video), and the
@@ -225,7 +225,7 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
             # not what it posts: read this number again before treating the channel as coverage.
             'AlNassr']
 
-# Owner 2026-12-09 (parent): a channel that cannot yield a post is not a channel that was read, and sitting in the
+# A channel that cannot yield a post is not a channel that was read, and sitting in the
 # list it propped up a 26/26 that was never true - the counter asked "did the page answer", never "did it carry
 # anything". Measured 2026-12-09 01:50 EET, one GET per name:
 #   matches_today2317260  t.me/<name> answers the contact page with no subscriber count: the username is gone.
@@ -233,7 +233,7 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
 #   alnaassrr             28,283 subscribers, same 302: preview off.
 # None of the three can put a line on the strip, so none of them is declared any more. The name, the date and the
 # reason stay here so the removal is a record instead of a quiet deletion.
-# Owner 2026-12-09 (parent): a channel that has gone quiet is paused, not deleted. It is not fetched, the date and the
+# A channel that has gone quiet is paused, not deleted. It is not fetched, the date and the
 # measurement stay here, and putting its name back in CHANNELS is the whole of bringing it back. These channels post
 # around matches like the rest, so silence is a reason to stop spending a request on them, not a verdict.
 # The pause is no longer a list a person edits: a channel quiet for CHANNEL_PAUSE_HOURS is paused by the clock
@@ -253,7 +253,7 @@ CHANNELS_REMOVED = [
 UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
 RSS_UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per feed)'
 
-# Owner 2026-12-07 (parent): the second layer, and its priority is the order of this list. Every url here was
+# The second layer, and its priority is the order of this list. Every url here was
 # fetched live on 2026-12-07 and returned 200 with dated items; a url that stops answering is a failed source
 # in the log and never a silent gap. Marca is deliberately absent: its feed's newest item was 4 December, and a
 # dead feed in a fallback list is worse than no fallback, because it reads as cover that will never fire.
@@ -263,13 +263,13 @@ FEEDS = [
     {'name': 'youm7_sport', 'name_ar': 'اليوم السابع - الرياضة',
      'url': 'https://www.youm7.com/rss/SectionRss?SectionID=298', 'lang': 'ar', 'publish': True,
      'cache_bust': True, 'strip_prefix': r'^\s*المصدر\s*:\s*اليوم السابع\s*'},
-    # Owner 2026-12-07 (parent): three Egyptian desks from the owner's own list that had no feed here. Each is
+    # Three Egyptian desks from the owner's own list that had no feed here. Each is
     # the site's Google
     # News mirror, filtered to the host that answered (measured live: 100 rows each, every row from the site
     # itself), and filter_sport is on because these desks publish politics and gold prices beside the football:
     # only a row that names the sport enters the ticker.
     {'name': 'almasryalyoum', 'name_ar': 'المصري اليوم - رياضة',
-     # Owner 2026-12-08 (parent): the plain site: query read the whole newspaper - gold prices, an arrest,
+     # The plain site: query read the whole newspaper - gold prices, an arrest,
      # three obituaries, rain photos - and every one of its thirty rows was correctly dropped by the strict
      # sport filter, so the desk published nothing and read as a quiet desk. Measured live at 03:54Z against
      # the same thirty rows with the sport terms added: seven survive the strict filter and four of those sit
@@ -282,7 +282,7 @@ FEEDS = [
              '%20OR%20%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83%29&hl=ar&gl=EG&ceid=EG:ar'),
      'lang': 'ar', 'publish': True, 'host': 'almasryalyoum.com', 'strip_suffix': True,
      'filter_sport': True},
-    # Owner 2026-12-09 (parent): the same fault as elwatannews and almasryalyoum above - the plain site: query
+    # The same fault as elwatannews and almasryalyoum above - the plain site: query
     # reads the whole newspaper and the strict sport filter then has nothing to keep. Measured 2026-12-09 04:57Z
     # on the same desk, same minute, both queries side by side:
     #   site:shorouknews.com                        30 rows, 30 inside 24h, 0 pass the strict sport test, 0 on screen
@@ -299,7 +299,7 @@ FEEDS = [
      'lang': 'ar', 'publish': True, 'host': 'shorouknews.com', 'strip_suffix': True,
      'filter_sport': True},
     {'name': 'elwatannews', 'name_ar': 'الوطن - رياضة',
-     # Owner 2026-12-08 (parent): this desk read the newspaper's front page, a site: query with no sport
+     # This desk read the newspaper's front page, a site: query with no sport
      # section, and answered with thirty general rows every cycle - the fast train, a corruption committee, a
      # horoscope - all of them correctly dropped by the strict sport filter, so it published nothing and its
      # last line on the strip left at 03:46Z. The site serves no RSS of its own (/rss and /rss/sport are 404),
@@ -309,7 +309,7 @@ FEEDS = [
      'url': ('https://news.google.com/rss/search?q=site%3Aelwatannews.com%20'
              '%28%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20OR%20%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9%20OR%20%D9%83%D8%B1%D8%A9%20%D8%A7%D9%84%D9%82%D8%AF%D9%85%20OR%20%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A%20OR%20%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83%29'
              '&hl=ar&gl=EG&ceid=EG:ar'),
-     # Owner 2026-12-09 (parent): the publisher's own list first, the mirror only when it carries nothing.
+     # The publisher's own list first, the mirror only when it carries nothing.
      'list_url': 'https://www.elwatannews.com/news-sitemap.xml',
      'lang': 'ar', 'publish': True, 'host': 'elwatannews.com', 'strip_suffix': True,
      'filter_sport': True},
@@ -326,7 +326,7 @@ FEEDS = [
      'url': 'https://news.google.com/rss/search?q=site:kooora.com&hl=ar&gl=EG&ceid=EG:ar',
      'list_url': 'https://www.kooora.com/sitemap/google-news.xml',
      'lang': 'ar', 'publish': True, 'host': 'kooora.com', 'strip_suffix': True},
-    # Owner 2026-12-09 (parent): added on the owner's decision, from a measured read rather than from a guess.
+    # Added on the owner's decision, from a measured read rather than from a guess.
     # بطولات is a football desk end to end, so `filter_sport` stays off: there is nothing on it for the strict
     # test to remove, and switching it on would only drop real football whose title names no sport word.
     # Measured 2026-12-09 04:15Z on site:btolat.com: 100 rows, every one carrying
@@ -346,17 +346,17 @@ FEEDS = [
     {'name': 'alarabiya_sport', 'name_ar': 'العربية - رياضة',
      'url': 'https://news.google.com/rss/search?q=site:alarabiya.net/sport&hl=ar&gl=EG&ceid=EG:ar',
      'lang': 'ar', 'publish': True, 'host': 'alarabiya.net', 'strip_suffix': True},
-    # Owner 2026-12-07 (parent): BBC Arabic's "sport" feed is not a sport feed. Measured live: 23 items and
+    # BBC Arabic's "sport" feed is not a sport feed. Measured live: 23 items and
     # the first one was "إيران تعلن احتراق أربع ناقلات نفط في هرمز" - the address serves the general Arabic
     # feed. With filter_sport on it published nothing, run after run, while source_health said ok:true, which
     # is a source that lies. It is out; the four desks below take its place, each measured live today.
-    # الجزيرة رياضة. Owner 2026-12-07: https://www.aljazeera.net/rss/sport is NOT a sport feed - measured
+    # الجزيرة رياضة. https://www.aljazeera.net/rss/sport is NOT a sport feed - measured
     # live, its channel title is «الجزيرة نت» and its 25 rows were the dollar and AI, Ukrainian wheat, a US
     # carrier and the Iraqi PM on displaced people. That path soft-404s into the front page, the same fault as
     # bbc_arabic_sport. The Google News mirror of the /sport section was measured instead: 100 rows, every one
     # of them sport, with «شاهد» and «(فيديو)» items in it, which is what the desk should have been reading.
     # Re-check this address in a week: a soft-404 is how the last one died.
-    # Owner 2026-12-09 (parent): this address is the section itself (site:aljazeera.net/sport), so every row is
+    # This address is the section itself (site:aljazeera.net/sport), so every row is
     # sport by construction and the strict test only removes real football from it. sport_desk says that, and the
     # build skips filter_sport for it. Measured 2026-12-09 01:57Z: 12 in-window rows, 6 dropped as "not sport",
     # all six football (Salah, Atletico and Barcelona, Inter, Tottenham, an academy in Damascus, a Felix
@@ -364,7 +364,7 @@ FEEDS = [
     {'name': 'aljazeera_sport', 'name_ar': 'الجزيرة - رياضة',
      'url': 'https://news.google.com/rss/search?q=site:aljazeera.net/sport&hl=ar&gl=EG&ceid=EG:ar',
      'list_url': 'https://www.aljazeera.net/news-sitemap.xml',
-     # Owner 2026-12-09 (parent): this desk is read through the mirror only, and its own sitemap is not read for
+     # This desk is read through the mirror only, and its own sitemap is not read for
      # news, for article bodies, or by the reachability probe. The reason is aljazeera.net's robots.txt, which
      # names AI crawlers (ClaudeBot, anthropic-ai, GPTBot, ChatGPT-User, PerplexityBot, cohere-ai, Bytespider) with
      # `Disallow: /`. We are another user agent and not blocked technically, but a sitemap read is a crawl whether it
@@ -373,7 +373,7 @@ FEEDS = [
      'list_news': False, 'body_match': False,
      'lang': 'ar', 'publish': True, 'host': 'aljazeera.net', 'strip_suffix': True,
      'filter_sport': True, 'sport_desk': True},
-    # Owner 2026-12-08 (parent): the desk stays in FEEDS as stale, not deleted, and the UA below is deliberate.
+    # The desk stays in FEEDS as stale, not deleted, and the UA below is deliberate.
     # Measured 2026-12-08 06:28Z from one address, one second, 8 UA values on the same URL:
     #   no UA / Python-urllib/3.11 / curl/8.5.0  -> 200, 157,842 bytes, 27 dated rows
     #   Chrome 131 full, Chrome without a version, Firefox 133, Googlebot, madrid-launcher/1 -> 403
@@ -384,7 +384,7 @@ FEEDS = [
     # address reports country-code: US). Open question for whoever can run it inside Actions.
     # Content: newest item on the wire 2026-12-07T21:46:23Z and zero items inside the 6h display window, so the
     # desk contributes nothing today. That is why its row reads stale, not ok and not failed.
-    # العربي الجديد - رياضة: removed 2026-12-10 (parent). It refuses us at the door: 403 Access Denied (Akamai) on
+    # العربي الجديد - رياضة: removed 2026-12-10 It refuses us at the door: 403 Access Denied (Akamai) on
     # /rss/sport and /rss and /feed and /sport/rss, a 301 redirect loop on the runner, robots.txt with no AI rule
     # to read, news-sitemap 404, and a sitemap frozen at 2024-05-23. A source that answers 403 on every path is
     # not a source, and its row was the one line in `feeds_failed` every build while it never fetched anything.
@@ -395,7 +395,7 @@ FEEDS = [
      'url': 'https://aawsat.com/feed', 'lang': 'ar', 'publish': True, 'filter_sport': True},
     # المنتخب المغربي - 30 rows, dated within the hour.
     {'name': 'almountakhab', 'name_ar': 'المنتخب - رياضة',
-     # Owner 2026-12-08 (parent): /rss answers a 266-byte HTML meta-refresh page pointing at /feed. It resolves
+     # /rss answers a 266-byte HTML meta-refresh page pointing at /feed. It resolves
      # today, which is why it is wrong: a redirect standing in for a feed stops working without anyone noticing,
      # and the desk then reads as quiet. /feed serves 30 items, newest measured at 22:11Z.
      'url': 'https://www.almountakhab.com/feed', 'lang': 'ar', 'publish': True},
@@ -406,7 +406,7 @@ FEEDS = [
     {'name': 'football_italia', 'name_ar': 'فوتبول إيطاليا',
      'url': 'https://www.football-italia.net/feed', 'lang': 'en', 'publish': False},
 ]
-# Owner 2026-12-08 (parent): the sources we decided not to use, written here by hand, each with its reason. A
+# The sources we decided not to use, written here by hand, each with its reason. A
 # source never enters this list because it failed. It stays declared and it stays failed, because a denominator that
 # shrinks with the failures is a report that always agrees with itself: measured 11:45Z, alaraby_sport moved
 # failed -> redirect -> refused in two hours and took `feeds.read` from 14 to 11 of 15 with `failed: 0` and
@@ -420,7 +420,7 @@ OFF_BY_DESIGN_NAMES = tuple(n for n, _ in OFF_BY_DESIGN)
 # The sources we say we use. Fixed by this list, not by whether a source answered: a desk that refuses access is
 # still one of ours, so `read` can fall below `declared` and the gate goes red instead of getting shorter.
 DECLARED_FEEDS = tuple(f['name'] for f in FEEDS if f['name'] not in OFF_BY_DESIGN_NAMES)
-# Owner 2026-12-08 (parent): a declared source the site refuses is not "off by design" - writing that on the
+# A declared source the site refuses is not "off by design" - writing that on the
 # sources screen would be a lie - and it is not a failure without an explanation either. It is a KNOWN REFUSAL:
 # it stays declared, its reason and the day it was first seen are recorded, it comes out of `failed`, and the
 # gate is green because every declared source is accounted for, not because the denominator got shorter. If the
@@ -428,7 +428,7 @@ DECLARED_FEEDS = tuple(f['name'] for f in FEEDS if f['name'] not in OFF_BY_DESIG
 def mark_empty_desks(feed_health, stats):
     """Name every publishable desk that answered and put nothing on the strip.
 
-    Owner 2026-12-09 (parent): this block used to read `name` - a variable left over from the loops above it - so
+    This block used to read `name` - a variable left over from the loops above it - so
     every empty desk was explained with the last desk's drop reasons, and a desk the sport filter had emptied said
     "no row inside the window". Measured on the served file at 04:47Z: shorouknews carried
     `dropped_by_reason: {not_sport: 30}` and an error that blamed the clock. It is a function now, so the name it
@@ -452,7 +452,7 @@ def mark_empty_desks(feed_health, stats):
 def empty_row_reason(name, row, stats):
     """Why a desk that answered put nothing on the strip.
 
-    Owner 2026-12-09 (parent): the row said "none inside the 360-minute display window" about every empty desk,
+    The row said "none inside the 360-minute display window" about every empty desk,
     so a desk a filter had emptied read as a desk the clock had emptied. The two are now told apart: kept items
     that are all older than the display window say so, and a desk the filters emptied names them, with counts.
     """
@@ -468,7 +468,7 @@ def empty_row_reason(name, row, stats):
                ('the filters took them all - %s' % why) if why else 'no row inside the window'))
 
 
-# Owner 2026-12-09 (parent): the served row names a drop reason in words, not in the counter's key.
+# The served row names a drop reason in words, not in the counter's key.
 DROP_LABELS = {
     'not_sport': 'dropped as not sport',
     'not_news': 'dropped as not news',
@@ -483,7 +483,7 @@ DROP_LABELS = {
     'video': 'dropped as a video post',
 }
 REFUSED_KNOWN_STATE = 'refused_known'
-# Owner 2026-12-08 (parent): a recorded state is not a permanent home. A desk that answers with nothing is
+# A recorded state is not a permanent home. A desk that answers with nothing is
 # `empty` while that is new information, and after this many hours of the same answer it is `stale` - the same
 # desk with a longer silence, said out loud, instead of an "empty" that could sit there for a week looking
 # recorded. `ok` does not change with the label; the counters do, so the desk is never buried inside "fine".
@@ -504,7 +504,7 @@ REFUSED_KNOWN_URL = {r[0]: r[3] for r in REFUSED_KNOWN}
 # must not fill the ticker while another sits at zero.
 FEED_CAP = 30
 
-# Owner 2026-12-08 (parent): a desk taken out of FEEDS is a decision, and a decision with no record is a number
+# A desk taken out of FEEDS is a decision, and a decision with no record is a number
 # that quietly improves. `feeds.total` follows this list, so deleting an entry turns 14/15 into 14/14 and a
 # reader sees a repair where there was a deletion. Every desk removed from FEEDS is listed here with the date and
 # the measured reason, and it is published in the served file.
@@ -521,10 +521,10 @@ DESKS_REMOVED = [
                'story about oil tankers in Hormuz. With filter_sport on it published nothing run after run '
                'while the health block said ok.'},
 ]
-# Owner 2026-12-07 (parent): the cap was the limit, not the sources. Measured live: 232 unique Arabic
+# The cap was the limit, not the sources. Measured live: 232 unique Arabic
 # items a day from 19 of 26 channels, one every six minutes. At 40 the file reached 116 minutes
 # back; at 120 it reached 135 minutes once the six Arabic RSS desks joined, and it evicted 28 items that
-# were still inside the six-hour window. Owner 2026-12-07 (parent): raise it to 180 and keep the depth -
+# were still inside the six-hour window. Raise it to 180 and keep the depth -
 # the cap bounds a display, it does not decide what counts as news, and a per-source cap is refused
 # because it would silence the quiet channels. If 180 still evicts inside the window, the cap rises again;
 # the window does not shrink. Measured again at 180: the file reached 260 minutes back and still evicted
@@ -565,14 +565,14 @@ def doc_window(stats=None):
     return DISPLAY_MINUTES
 
 
-# Owner 2026-12-09 (parent): a 429 is a rate limit, not a dead desk. Measured this morning: shorouknews
+# A 429 is a rate limit, not a dead desk. Measured this morning: shorouknews
 # throttled in one build at 06:56Z and read again three minutes later, alarabiya_sport at 06:11 and
 # elwatannews at 06:02 - three different feeds, each back in the next build. A gate that reddens on that is
 # noise, and noise is what teaches everyone to ignore the colour. So a throttle is its own counter and does
 # not colour the gate. What does colour it is the same feed throttled in this many builds running: that is a
 # block, not a jitter, and the difference has to be visible in the block, not buried.
 THROTTLE_STREAK_RED = 3
-# Owner 2026-12-09 (parent 10:20): a 429 and a 403 are different facts. Every jitter measured this morning was a 429
+# A 429 and a 403 are different facts. Every jitter measured this morning was a 429
 # (shorouknews, alarabiya_sport, elwatannews, each back in the next build); the 403 Akamai on alaraby_sport has stood
 # since 8 December. A 429 is `throttled`, a 403 is `blocked`, and neither is the other's word. A blocked feed colours
 # the gate on the same run of builds, and it COUNTS: it carries the days it has been blocked, and past
@@ -587,7 +587,7 @@ BLOCKED_REVIEW_DAYS = 7
 # already means "paused, and a person decided it", so a source is reviewed by a human before this fires, and a
 # source that reaches it is not coming back on its own.
 DEAD_AFTER_DAYS = 7
-# Owner 2026-12-09 (parent): the floor and the freshness a strip needs before a quiet desk stops colouring the
+# The floor and the freshness a strip needs before a quiet desk stops colouring the
 # gate. Both sit outside the measured range on 405 builds (in-window items min 38; newest item age max 54), so
 # they cannot fire on a healthy night and they do fire on a dead one.
 CONTENT_FLOOR_ITEMS = 30
@@ -603,7 +603,7 @@ SPORT = ('مباراة', 'مباريات', 'الدوري', 'دوري', 'كأس',
 # a post that is plainly about something else stays out even if a sport word slips in
 NOT_SPORT = ('اشتراك', 'خصم', 'كود خصم', 'انتخابات', 'سياسة', 'سياسي', 'اقتصاد', 'أسعار', 'دولار', 'طقس', 'صحة', 'تعليم',
              'مسلسل', 'فيلم', 'أغنية', 'زواج', 'طلاق', 'جريمة', 'حادث سير', 'وزير', 'برلمان',
-             # Owner 2026-12-07 (parent): the three Egyptian desks publish the whole paper, and "حكم" is the
+             # The three Egyptian desks publish the whole paper, and "حكم" is the
              # referee in a sport sentence and a court ruling in a crime one. Measured live: two court stories
              # entered the ticker through that one word. These are the words the crime desk actually uses.
              'اختلاس', 'مؤبد', 'متهم', 'محكمة', 'جنايات', 'نيابة', 'حكم على', 'الحكم على', 'هيروين',
@@ -618,7 +618,7 @@ TATWEEL = '\u0640'
 # pipe: a label is decoration, the same word inside a sentence is content and is left alone.
 LABELS = ('\u0631\u0633\u0645\u064a\u0627', '\u0631\u0633\u0645\u064a\u064b\u0627', '\u0639\u0627\u062c\u0644',
           '\u062d\u0635\u0631\u064a\u0627', '\u062e\u0627\u0635')
-# Owner 2026-12-07 (parent): the served file showed why a closed list of three spellings is not enough.
+# The served file showed why a closed list of three spellings is not enough.
 # Heads reading "رسميا |", "عاجل و رسميًا |" and "خافي هيرارز (صحفي) |" were still riding the
 # front of real headlines: the first two carry no tatweel, and the third is a name card rather than a label
 # word. A label is judged by what it says now, not by one spelling of it.
@@ -778,7 +778,7 @@ def clean(html):
     t = re.sub(r'[\u200e\u200f\u061c\u202a-\u202e\ufe0e\ufe0f\U000E0000-\U000E007F]', ' ', t)
     t = re.sub(r'https?://\S+', ' ', t)
     t = re.sub(r'[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]+', ' ', t)
-    # Owner 2026-12-08 (parent): before tidy(), while the tag is still one token. A tag is a label, never a
+    # Before tidy(), while the tag is still one token. A tag is a label, never a
     # headline, and the line it was standing on is usually the only line the post has.
     t = HASHTAG_RAW.sub(' ', t)
     return tidy(t)
@@ -788,7 +788,7 @@ def norm(s):
     return ar.fold(s, form=None, keep=r'[^0-9a-z\u0600-\u06ff]+')
 
 
-# Owner 2026-12-07 (parent): the bar shows Arabic, and a hashtag inside an Arabic sentence is still Latin on
+# The bar shows Arabic, and a hashtag inside an Arabic sentence is still Latin on
 # the screen. A hashtag is a tag, not a headline, so it goes entirely. A Latin term the sentence needs is written
 # in the Arabic name the reader knows, from this table and only this table: an unknown token is dropped rather
 # than left in Latin. A capitalised Latin word is a name (player, club, outlet) and is kept, because a missing
@@ -802,7 +802,7 @@ LATIN_TERMS = (
     (r'(?<![A-Za-z])MD(?![A-Za-z])', 'ماركا'),
 )
 HASHTAG = re.compile(r'#[\w\u0600-\u06ff]+')
-# Owner 2026-12-08 (parent): the tag as the channel wrote it - "#_لويس_انريكي_عن_سافونوف_______". The pattern
+# The tag as the channel wrote it - "#_لويس_انريكي_عن_سافونوف_______". The pattern
 # above cannot see it, because tidy() turns the underscores into spaces first, and "# لويس انريكي" no longer
 # looks like a hashtag. Then headline() strips the bare '#' and the tag becomes the news.
 HASHTAG_RAW = re.compile(r'#[^\s|]+')
@@ -832,7 +832,7 @@ def latin_clean(title):
     return t, kept
 
 
-# Owner 2026-12-07 (parent): «(فيديو)» on the end of a real headline is the word the owner complained about, not
+# «(فيديو)» on the end of a real headline is the word the owner complained about, not
 # the story. The tag comes off the text. The video drop rule is untouched and still removes actual clips, so
 # this must never become a way back in for them: it edits the words, it does not decide what enters the file.
 _VIDEO_TAG = re.compile(r'\s*[\(\[]\s*(?:ب?الفيديو|فيديو)\s*[\)\]]\s*$')
@@ -849,14 +849,14 @@ def strip_video_tag(title):
     return title
 
 
-# Owner 2026-12-08 (parent, from the owner's own screen): "the ticker cuts off suddenly". The longest line on
+# "the ticker cuts off suddenly". The longest line on
 # the file was 269 characters - a whole quote from a channel - and the strip shows one line and does not
 # ellipsize, so it ended mid-word with nothing to say it had been cut. The earlier rule here was "never cut for
 # length, the surface ellipsizes on its own"; the screen says it does not. So the cut happens here, at a word
 # boundary, with three dots, and the full text stays in the post the item links to. Three dots, not «…»:
 # Noto Sans Arabic has no U+2026 glyph, and the app's font is not ours to assume - a missing glyph would put a
 # box on the strip instead of a full stop.
-# Owner 2026-12-08 (parent): "after the Latin strip, remove an empty bracket pair together with the dangling
+# "after the Latin strip, remove an empty bracket pair together with the dangling
 # word before it. That's not a judgement call, it's a rendering bug." The Latin strip takes the English token
 # out of «عبرَ ال [X]» and leaves the bracket standing, so the line reads as a hole. Measured on the served
 # file: 3 lines, all RealMadRIdArabic18 and mercato077.
@@ -870,7 +870,7 @@ def drop_empty_brackets(text):
     return ' '.join(t.split()).strip()
 
 
-# Owner 2026-12-08 (parent, reading the render): "that box is a «|» in the title that your render font has no
+# "that box is a «|» in the title that your render font has no
 # glyph for... the app draws Arabic with a font that isn't yours to assume either, so the data shouldn't carry
 # them." Noto Sans Arabic has no glyph for | . x - - / (bullets and dashes): a separator the data cannot
 # guarantee a glyph for is not a separator, it is a box on his screen. They become a comma here, in the same
@@ -881,7 +881,7 @@ _DASH_SEP = re.compile(r'\s+[\u2013\u2014-]\s+')
 _SLASH_SEP = re.compile(r'(?<!\d)\s*/\s*(?!\d)')
 
 
-# Owner 2026-12-08 (parent): the same rule, taken to the whole line rather than a list of characters we happened
+# The same rule, taken to the whole line rather than a list of characters we happened
 # to see. Anything outside the Arabic blocks, the digits and a short punctuation set is a glyph the app's font may
 # not have. Measured on the served file when this went in: 8 lines carried one - the decorative box rule (14
 # times, used as a separator), an asterisk, a math symbol, braces, an at sign and a zero-width space. A decorative
@@ -913,7 +913,7 @@ def safe_separators(text):
 TITLE_MAX = 120
 
 
-# Owner 2026-12-08 (parent): where a line is cut matters more than how far. Arabic hangs the meaning on the
+# Where a line is cut matters more than how far. Arabic hangs the meaning on the
 # connector, so a line that stops on one reads as broken prose on a ticker - "خلال مشاركته في مران اليوم مع..."
 # is the shape that reached the owner's screen. The cut now lands on a clause boundary, and never on a
 # connector. TITLE_MAX stays at 120: a longer limit only moves the same broken edge further along the strip.
@@ -929,7 +929,7 @@ BODY_MAX = 600
 def body_text(text, source=None):
     """The whole post, in the source's own words, for a reader who wants the story and not just the bar's line.
 
-    Owner 2026-12-08 (parent): the bar carries one capped line, and a quote post lost everything after its first
+    The bar carries one capped line, and a quote post lost everything after its first
     clause - "لويس انريكي عن سافونوف" was the tag, and the answer the man actually gave was never served. This
     runs the same clean() the line runs, so the body says exactly what the post said, minus the tags, the emoji
     and the channel's own signature: nothing here paraphrases and nothing here is a second reading of the text.
@@ -958,31 +958,31 @@ def body_text(text, source=None):
     return t[:BODY_MAX].strip().rstrip(' \u060c,;\u2022*\u2605')
 
 
-# ---- a picture that carries the news (Owner 2026-12-08, parent) ----
+# ---- a picture that carries the news ----
 # Measured on the served file 2026-12-08 07:57Z: 34 of 34 Telegram items are photo posts, so the picture is not
 # the fault - the caption is, when it is a label pointing at the picture ("صحيفة الماركا، تشكيلة برشلونة
 # المتوقعة اليوم."). Four items had a caption under 90 characters with the news inside the graphic. This reads
 # that graphic, and only that case: a caption with the story in it is served as it always was.
 GRAPHIC_TITLE_MAX = 90        # a caption shorter than this is not the story, the picture is
-# Owner 2026-12-08 (parent): 12, not 6. Measured on the committed file that day: 112 of 240 items are
+# 12, not 6. Measured on the committed file that day: 112 of 240 items are
 # Telegram and 85 of them pass the caption gate, so the cap - not detection - was what held the reader at 6.
 # 12 x 8 builds a day covers 96 pictures, enough for new captions without spending the build on all 85.
 GRAPHIC_MAX_PER_BUILD = 12    # a cap so a busy hour cannot stall a build
-# Owner 2026-12-08 (parent): a carried post is retried once, and only when its own text says it is a lineup,
+# A carried post is retried once, and only when its own text says it is a lineup,
 # with three a build as the ceiling. The goal is one more chance for a post that arrived on an earlier
 # build, not a second pass over the file.
 GRAPHIC_CARRY_MAX = 3
 GRAPHIC_RETRY_WORD = re.compile(r'تشكيل|formation|\bXI\b', re.IGNORECASE)
 GRAPHIC_RING_MIN = 0.75       # how much of a circle must be team colour before it counts as a shirt number
 GRAPHIC_MIN_PLAYERS = 6       # fewer names than this is not a lineup, it is noise
-# Owner 2026-12-08 (parent): «لو العدد النهائي مش ١١، اعتبرها فاشلة». A pitch has eleven; nine names under a
+# «لو العدد النهائي مش ١١، اعتبرها فاشلة». A pitch has eleven; nine names under a
 # line that says تشكيلة is a lineup with a hole in it. Published anyway, and named as short, so the screen never
 # claims a full eleven it does not have.
 GRAPHIC_XI = 11
-# Owner 2026-12-08 (parent): «قارن بالحروف العربية المتشابهة (أ/إ/آ، ه/ة، ى/ي)» - two readers spell the same
+# «قارن بالحروف العربية المتشابهة (أ/إ/آ، ه/ة، ى/ي)» - two readers spell the same
 # name differently and the difference is the letter, not the player.
 _AR_LETTERS = str.maketrans({'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ة': 'ه', 'ى': 'ي'})
-# Owner 2026-12-08 (parent): a table graphic carries names too, and the reader found 24 of them with no shirt
+# A table graphic carries names too, and the reader found 24 of them with no shirt
 # number and one Arabic name between them. Measured on the real lineup the same day: 19 names, 9 numbers, 14
 # mapped. A lineup is published only when it carries numbers OR names the app's own map knows.
 GRAPHIC_MIN_NUMBERS = 5
@@ -992,7 +992,7 @@ TESS = shutil.which('tesseract')
 TESS_LANGS = None             # asked once by _tess_langs(); None means not asked yet
 
 
-# ---- the article behind a headline (Owner 2026-12-08, parent) ----
+# ---- the article behind a headline ----
 # «الخبر ينزل كامل». Measured on the served file 2026-12-08 10:19Z: 109 of 167 items carried no body and all 58
 # that did came from a Telegram channel, because a feed row is a headline and the article is the story. Four of
 # the twelve desks hand us the publisher's own link, so the body is one request away: youm7 23, aawsat 2,
@@ -1009,7 +1009,7 @@ ARTICLE_CONTAINERS = (
     # sitemap answers 200, so a match there is not a body and is counted as one rather than pretended.
     ('elwatannews.com', 'class="content-text-wrapper"'),
     ('kooora.com', 'id="article-body"'),
-    # aljazeera.net is absent on purpose (Owner 2026-12-09, parent). Its robots.txt, read by the owner that day
+    # aljazeera.net is absent on purpose Its robots.txt, read by the owner that day
     # (http 200, 1842 bytes), states the strongest form of the same rule: the content is available for personal
     # non-commercial use only, and every other use is forbidden, naming software development, machine learning, AI
     # and LLM training, text and data mining, building or offering an archived dataset or equivalent carrying their
@@ -1025,7 +1025,7 @@ ARTICLE_CONTAINERS = (
 )
 ARTICLE_MAX_PER_BUILD = 10    # a cap so the first build after this lands cannot stall; the carry keeps what it got
 ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
-# Owner 2026-12-09 (parent): the backfill gets its own budget. Sharing ARTICLE_MAX_PER_BUILD would starve it on
+# The backfill gets its own budget. Sharing ARTICLE_MAX_PER_BUILD would starve it on
 # every ordinary build - a morning build takes more than ten new lines, so the first pass would spend the whole
 # budget and the file's older stories would never be filled.
 ARTICLE_BACKFILL_PER_BUILD = 6
@@ -1033,14 +1033,14 @@ ARTICLE_SITEMAP_PER_BUILD = 6  # the sitemap road gets its own budget, for the s
 ARTICLE_PARA_MIN = 60         # a paragraph shorter than this is a caption, a credit or a button
 
 
-# ---- which picture gets read first (Owner 2026-12-08, parent) ----
+# ---- which picture gets read first ----
 # The six-picture budget went to the first six captions in channel order, and five of them were posters and quote
 # cards while the real lineup waited behind them: measured on the served file 2026-12-08 10:19Z, attempted 6,
 # too_few 5, weak 1, numbers 0, and the two lineup graphics of that hour (GOOL53 5788 and 5791) never got a turn.
 # The filter is not the fault - the order is. A caption that says تشكيلة, or that lists names, is tried first.
 LINEUP_WORD = re.compile(r'تشكيل')
 GRAPHIC_ARABIC_MIN = 6        # the same bar as the Latin path: fewer names than this is not a lineup
-# Owner 2026-12-08 (parent): the count alone does not tell a pitch from a dense card. Measured the same day:
+# The count alone does not tell a pitch from a dense card. Measured the same day:
 # GOOL53/5791 (a pitch, 11 circles) read 10 names of which 7 are names the app's own map carries; GOOL53/5788
 # (a "team of the round" card, small type) read 8 names of which 1 was. So the Arabic path publishes only when
 # the map recognises this many of them - the Arabic stand-in for GRAPHIC_MIN_MAPPED.
@@ -1056,7 +1056,7 @@ GRAPHIC_ARABIC_STOP = frozenset((
 def _graphic_tools():
     """(Image, ImageOps) when Pillow is importable, else (None, None).
 
-    Owner 2026-12-08 (parent): the crop and the zoom are the whole reason the shirt numbers read at all - the
+    The crop and the zoom are the whole reason the shirt numbers read at all - the
     number sits inside a coloured circle and tesseract's own segmentation turns that circle into a "©". The
     builder has no dependencies today, so the feature is switched off, not failed, when Pillow is missing.
     """
@@ -1070,7 +1070,7 @@ def _graphic_tools():
 def load_names_ar(path=None):
     """Latin player name -> Arabic, from the map the app already reads.
 
-    Owner 2026-12-08 (parent): nothing here is transliterated and no name is guessed. The map is the app's own
+    Nothing here is transliterated and no name is guessed. The map is the app's own
     approved names (player_names_ar.json, 3907 entries, every one of them taken from 365scores); a name that is
     not in it is served exactly as the graphic spelled it.
     """
@@ -1110,7 +1110,7 @@ def player_ar(latin, names_ar):
     return latin
 
 
-# Owner 2026-12-09 (parent): «مصدر مقفول ومكتوب إنه مقفول أحسن من مصدر مقفول بيتحاول من غير ما حد يعرف».
+# «مصدر مقفول ومكتوب إنه مقفول أحسن من مصدر مقفول بيتحاول من غير ما حد يعرف».
 # Measured 2026-12-09 09:44Z, all nine mirror desks, robots.txt plus the usual feed paths plus each site's own
 # declared sitemap, read down to the second level. Four answer with real article urls on the publisher, five
 # have no list at all - and the five are recorded here so no later pass tries them again every build.
@@ -1127,7 +1127,7 @@ NO_USABLE_LIST = {
     'filgoal': 'answers 200; sitemap frozen at 2025-12-30, all 83 sections end there - the list is dead, not the site',
     'shorouknews': 'answers 200; sitemap.xml lists 2012-era pages and carries no dates',
 }
-# Owner 2026-12-09 (parent): «publisher_list تبقى مقاسة في كل بيلد». One address per publisher, asked every build.
+# «publisher_list تبقى مقاسة في كل بيلد». One address per publisher, asked every build.
 # btolat, almasryalyoum and alarabiya answered 403 from the lane's own sandbox and 200 with real content from
 # another network in the same minute - which is a datacenter WAF, not a refusal - so nothing about them is written
 # down. The run asks, and the row carries the code it got and when it asked.
@@ -1163,7 +1163,7 @@ def probe_code(url, timeout=None):
 def probe_publishers(articles=None, fetch=None, now=None):
     """Ask every publisher once per build and record the code beside the minute it was asked.
 
-    Owner 2026-12-09 (parent): «قايمة ثابتة في الكود بتحوّل قياس لحكم». A row that says closed stays closed
+    «قايمة ثابتة في الكود بتحوّل قياس لحكم». A row that says closed stays closed
     forever because nobody asks again. Nine requests a build is cheap, and the answer is the network's, not ours.
     """
     c = articles if articles is not None else {}
@@ -1180,7 +1180,7 @@ def probe_publishers(articles=None, fetch=None, now=None):
 def label_body_kind(items, articles=None):
     """Say on every row what its text is, and count the ones that have none honestly.
 
-    Owner 2026-12-09 (parent): «رقم بيقيس حاجة مش المفروض تتقاس بيفضل يبان عطل». A channel post is not a
+    «رقم بيقيس حاجة مش المفروض تتقاس بيفضل يبان عطل». A channel post is not a
     truncated article: t.me has no page to read, so a post that carries only its headline is complete at the
     length it has. Measured on the served file at 09:34Z: 135 of 201 rows had no body, and 27 of those were
     t.me posts - a number that can never go down and that nobody can act on. They are posts now, counted apart
@@ -1253,7 +1253,7 @@ def sitemap_titles(desk, fetch=None):
 def sitemap_body(items, articles, fetch_list=None, fetch_body=None, limit=None):
     """Give a mirrored row the publisher's own url and text when exactly one headline in the publisher's list matches.
 
-    Owner 2026-12-09 (parent): «لو طابقت عنوان غلط، البودي اللي هيطلع خبر تاني. والبودي الغلط أسوأ من الفاضي بكتير».
+    «لو طابقت عنوان غلط، البودي اللي هيطلع خبر تاني. والبودي الغلط أسوأ من الفاضي بكتير».
     So a row is filled only on a single exact match after normalisation; two candidates is a skip, never a pick, and
     the counters say which of the three happened for every row: sitemap_matched, sitemap_missing, sitemap_ambiguous.
     sitemap_raw_diff counts the matches whose raw titles were not byte-identical - it must stay small, because a big
@@ -1300,7 +1300,7 @@ def sitemap_body(items, articles, fetch_list=None, fetch_body=None, limit=None):
 def backfill_bodies(items, articles, fetch=None, limit=None):
     """Give a story that is already on the file the body it never got, newest first, inside the build's budget.
 
-    Owner 2026-12-09 (parent): «الخبر ينزل كامل». The body is fetched once, when a line is first built, and the
+    «الخبر ينزل كامل». The body is fetched once, when a line is first built, and the
     comment there says a carried item keeps the body it already has - but an item that never got one keeps
     nothing. Measured on the served file at 09:34Z: 201 items, 66 with a body, and every item without one was
     older than the ones with one (youm7: body on the 12-to-162-minute rows, nothing on the 282-to-553 ones). So
@@ -1334,7 +1334,7 @@ def get_bytes(url):
 def post_image_url(html):
     """The picture a post's caption points at, from the post's own embed page.
 
-    Owner 2026-12-08: the emoji are background images too, so they are skipped by their own host
+    The emoji are background images too, so they are skipped by their own host
     (telegram.org/img/emoji) and the first file left is the post's picture.
     """
     for u in re.findall(r"background-image:url\('([^']+)'\)", html or ''):
@@ -1350,7 +1350,7 @@ def post_image_url(html):
 def article_body(url, title, counter=None):
     """The article's own text from the publisher's page, or None.
 
-    Owner 2026-12-08 (parent): only a desk whose article container we know is read. Measured the same day: youm7
+    Only a desk whose article container we know is read. Measured the same day: youm7
     answers with 10 paragraphs inside id="articleBody", aawsat 21 inside entry-article-inner (its first <p> is
     the headline), almountakhab 16 inside class="article-body".
     """
@@ -1364,7 +1364,7 @@ def article_body(url, title, counter=None):
         c['unknown_desk'] = c.get('unknown_desk', 0) + 1
         return None
     try:
-        # Owner 2026-12-08: the publisher's link carries the headline in Arabic, unencoded, and urllib refuses
+        # The publisher's link carries the headline in Arabic, unencoded, and urllib refuses
         # a non-ASCII URL outright - measured in the runner at 10:56Z, the first build after this landed:
         # articles {attempted: 10, errors: 10} and not one request left the machine. The link is quoted first.
         page = get(urllib.parse.quote(url, safe=':/?&=%#'))
@@ -1478,7 +1478,7 @@ def _read_digit(im, cx, cy, workdir):
 def _tess_langs():
     """The languages this machine's tesseract can read, asked once.
 
-    Owner 2026-12-08 (parent): `ara` is what reads an Arabic lineup graphic, and the runner had only `eng` until
+    `ara` is what reads an Arabic lineup graphic, and the runner had only `eng` until
     the workflow installed it. A pass in a language that is not there fails silently and looks exactly like a
     graphic with nothing on it, so the language is checked before it is asked for.
     """
@@ -1520,7 +1520,7 @@ def _arabic_name(raw):
 def _ar_lines_from_tsv(tsv, scale):
     """The name lines of one OCR pass, split where the gap between words is a column gap, not a space.
 
-    Owner 2026-12-08 (parent): «رودري دانييل أولمو» came back as one name - two players read off one line - and
+    «رودري دانييل أولمو» came back as one name - two players read off one line - and
     a three-token line passes the one-to-three-word rule, so the text alone cannot tell them apart. The pixels
     can: on GOOL53/5791 the words of one name sit 3-14px apart and two names sit 56px or more. The line is split
     at the wide gaps and each part is read right to left, because tesseract hands the words back in visual order.
@@ -1568,7 +1568,7 @@ def _run_box(words):
 def graphic_players_ar(image_path, workdir=None):
     """The Arabic names printed on a lineup graphic, from three passes at two sizes.
 
-    Owner 2026-12-08 (parent): measured on GOOL53/5791 - a pitch, eleven circles, an Arabic name under each and
+    Measured on GOOL53/5791 - a pitch, eleven circles, an Arabic name under each and
     no shirt numbers at all - tesseract with `ara` read 2-3 names at native size, six exactly as the app's map
     spells them at 2x with psm 11, and ten of the eleven across 2x/psm 11, 2x/psm 6 and 3x/psm 11. One pass is
     not a read, which is the same lesson the shirt numbers taught.
@@ -1590,7 +1590,7 @@ def graphic_players_ar(image_path, workdir=None):
 def graphic_players_ar_pos(image_path, workdir=None):
     """The same reads, each with the middle of the box it came from, so two readers can be joined by place.
 
-    Owner 2026-12-08 (parent): «اتنين بيقروا نفس الصورة، والنتيجة اتحاد الاتنين» - and the join has to be by
+    «اتنين بيقروا نفس الصورة، والنتيجة اتحاد الاتنين» - and the join has to be by
     position, because the same name is spelled differently by each pass.
     """
     Image, _unused = _graphic_tools()
@@ -1731,7 +1731,7 @@ def _arabic_known(names, names_ar):
 def graphic_priority(title, text):
     """How likely this picture is the lineup, before any OCR is spent on it.
 
-    Owner 2026-12-08 (parent): «قدّم المرشح اللي فيه ١١ عنصر دائري، أو اللي كابشنه فيه ١١ اسم». The circles cannot
+    «قدّم المرشح اللي فيه ١١ عنصر دائري، أو اللي كابشنه فيه ١١ اسم». The circles cannot
     be counted without OCR, so the caption is what ranks them: the lineup word first, then a caption that lists
     names, then everything else.
     """
@@ -1824,7 +1824,7 @@ def _latin_lines(image_path, workdir=None):
 def graphic_players(image_path, names_ar, workdir=None):
     """[(number, latin, arabic)] off a lineup graphic, by coordinates - never by reading a line.
 
-    Owner 2026-12-08 (parent): two page-segmentation passes, because they miss different words (psm 11 reads
+    Two page-segmentation passes, because they miss different words (psm 11 reads
     "Gerard Martin" and misses "O'Reilly", psm 6 the other way round), and the boxes are what pair a number to
     the name under it. A name with no circle above it is not a player on the pitch - that is what keeps the
     coaches and the bench list out.
@@ -1851,7 +1851,7 @@ def graphic_players(image_path, names_ar, workdir=None):
 def graphic_players_by_name(image_path, names_ar, workdir=None):
     """The lineup on a graphic that prints Latin names and no shirt numbers at all.
 
-    Owner 2026-12-08 (parent): «مطابقة الأسماء بالخريطة بدل الأرقام». Measured on the Marca predicted XI the
+    «مطابقة الأسماء بالخريطة بدل الأرقام». Measured on the Marca predicted XI the
     same day: 82 Latin words read, 28 of them names the app's own map carries, and the numbered reader found
     none of them because it wants a shirt-number circle above every name and that graphic has no numbers.
     Measured on the two dense cards of the same hour: 2 and 7 Latin words, 0 names. The map is the test, and
@@ -1892,7 +1892,7 @@ def _name_key(name):
 def _merge_lineup(primary, secondary, tol_y=24, tol_x=90):
     """Two readers of one picture, joined by place: the union, and never a name neither of them read.
 
-    Owner 2026-12-08 (parent): «لو اسمين قريبين جدًا في الموضع ومختلفين في الحروف، اختار اللي طلع من الاتنين مع
+    «لو اسمين قريبين جدًا في الموضع ومختلفين في الحروف، اختار اللي طلع من الاتنين مع
     بعض، ومتخمّنش». Same place and the same letters is one player with the fuller spelling; same place and
     different letters keeps the primary's read, because choosing between two reads would be a guess.
     """
@@ -1911,7 +1911,7 @@ def _merge_lineup(primary, secondary, tol_y=24, tol_x=90):
 
 
 # ---- which team is on which half ---------------------------------------------------------------
-# Owner 2026-12-09 (parent): «01382b634042» reached the app as «تشكيلة ريال مدريد» with seven Arsenal players
+# «01382b634042» reached the app as «تشكيلة ريال مدريد» with seven Arsenal players
 # in it, because the reader read the whole picture and that picture prints both teams. Measured on it (Marca,
 # 775x800): the left half reads 11 Arsenal names and 0 Real Madrid, the right half 8 Real Madrid and 0 Arsenal.
 # So the picture is split at the midline and only the half that belongs to the team the caption names is read.
@@ -1921,16 +1921,16 @@ def _merge_lineup(primary, secondary, tol_y=24, tol_x=90):
 GRAPHIC_PITCH_TOP = 0.12
 GRAPHIC_PITCH_BOTTOM = 0.86
 GRAPHIC_ROSTER_MIN = 6        # the same bar as every other reader: fewer names than this is not a lineup
-# Owner 2026-12-09 (parent): the caption is a gate, not an ordering - the lineup word, or six names, or no OCR.
+# The caption is a gate, not an ordering - the lineup word, or six names, or no OCR.
 GRAPHIC_CAPTION_NAMES = 6
 GRAPHIC_ABSENT_TWO_TEAMS = 'صورة فيها الفريقين — مش متأكد أنهي نص، فمش منشور'
 GRAPHIC_ABSENT_LATIN = 'تشكيلة فيها اسم لاتيني مش في القاموس — مش منشورة'
-# Owner 2026-12-09 (parent): the one item already on the file with the other team's XI. The re-read below is what
+# The one item already on the file with the other team's XI. The re-read below is what
 # puts the right eleven under it; this entry only says which line stops advertising a lineup when the re-read
 # comes back empty. Delete it once the item has left the window.
 LINEUP_WITHDRAWN = {'01382b634042': '2026-12-09'}
 LINEUP_SENTENCE = re.compile(r'\s*[-–—]\s*التشكيلة[^:]{0,60}:.*$', re.S)
-# Owner 2026-12-09 (parent): «تشكيل/تشكيلة/formation/lineup/XI» - the five words that make a caption a
+# «تشكيل/تشكيلة/formation/lineup/XI» - the five words that make a caption a
 # lineup caption. GRAPHIC_RETRY_WORD is the older, narrower one and still picks the retry queue.
 LINEUP_GATE_WORD = re.compile(r'تشكيل|formation|lineup|\bXI\b', re.IGNORECASE)
 TEAM_CANON = None
@@ -1983,7 +1983,7 @@ def lineup_owner(caption, canon=None):
     """The team the lineup is for, and the other team the caption names: «التشكيلة المتوقعة ل ريال مدريد».
 
     The team after the «ل» is the owner - that is the caption saying whose XI this is. With no «ل» the first team
-    named is the owner, which is the order these captions use.
+    named is the which is the order these captions use.
     """
     teams = teams_in_text(caption, canon)
     if not teams:
@@ -2047,7 +2047,7 @@ def roster_match(word, index):
 def _read_variants(image_path, workdir):
     """The crop as it is, and the same crop flattened to a contrast-stretched grey.
 
-    Owner 2026-12-09 (parent): «٧ من ١١» - Güler, Tchouaméni, Konaté and Mbappé are all in the squad with
+    «٧ من ١١» - Güler, Tchouaméni, Konaté and Mbappé are all in the squad with
     an Arabic name and a number, and the plain read drops the three printed in a lighter colour. Measured on
     the Marca picture: the plain read finds 7 of the 11, the grey one 10, and the two together 11.
     """
@@ -2209,7 +2209,7 @@ def graphic_lineup_by_team(path, caption, workdir):
 class Lineup(list):
     """The names, and with them which team they are and why there are none.
 
-    Owner 2026-12-09 (parent): the reader has to say which team it read, and the caller has to be able to
+    The reader has to say which team it read, and the caller has to be able to
     tell a picture that is not a lineup from a picture it refused to attribute. Both ride on the list
     itself, so the signature every existing caller and test double uses stays as it was.
     """
@@ -2223,7 +2223,7 @@ class Lineup(list):
 def _no_latin(lineup):
     """A lineup carrying a Latin name is a lineup with a name nobody checked: the whole line goes, not the name.
 
-    Owner 2026-12-09 (parent): «لو الاسم مش في names_ar ومش عربي، الآيتم يتشال منه التشكيلة كلها».
+    «لو الاسم مش في names_ar ومش عربي، الآيتم يتشال منه التشكيلة كلها».
     """
     for name in lineup or []:
         text = re.sub(r'\s*\(\d+\)\s*$', '', name or '')
@@ -2235,7 +2235,7 @@ def _no_latin(lineup):
 def withdraw_unattributed_lineups(carried):
     """Lineups written before the reader knew which team it was reading are withdrawn, and freed to be read again.
 
-    Owner 2026-12-09 (parent): «01382b634042» shipped as «تشكيلة ريال مدريد» with seven Arsenal players in it. A
+    «01382b634042» shipped as «تشكيلة ريال مدريد» with seven Arsenal players in it. A
     lineup with no team on it cannot be trusted and cannot be left on the screen, and the only way the same
     picture gets a second chance is for the retry mark to come off with it.
     """
@@ -2265,7 +2265,7 @@ def drop_lineup_word(title):
 def graphic_lineup(post, names_ar, counter=None, caption=None):
     """The lineup inside a post's picture, as lines the ticker can print, or [] when there is nothing to read.
 
-    Owner 2026-12-08 (parent): the Arabic names come from the app's map and a name the map does not carry is
+    The Arabic names come from the app's map and a name the map does not carry is
     printed as the graphic spelled it, Latin - a made-up transliteration is worse than a correct Latin one.
     """
     c = counter if counter is not None else {}
@@ -2284,7 +2284,7 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
         image_sha = hashlib.sha256(blob).hexdigest()
         with open(path, 'wb') as f:
             f.write(blob)
-        # Owner 2026-12-09 (parent): a picture that prints both teams is split at the midline, and only the
+        # A picture that prints both teams is split at the midline, and only the
         # half that belongs to the team the caption names is read. The squad is the filter as well as the
         # side, so a name from the other team cannot reach the line even when the split is wrong.
         by_team = graphic_lineup_by_team(path, caption or '', workdir)
@@ -2306,18 +2306,18 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
             c['team_short'] = c.get('team_short', 0) + 1
             return Lineup()
         players = graphic_players(path, names_ar, workdir)
-        # Owner 2026-12-08 (parent): two more readers for the graphics the numbered one cannot read, and both
+        # Two more readers for the graphics the numbered one cannot read, and both
         # only where the caption says the picture is a lineup. The Latin-by-name reader runs first because it
         # costs the same two English passes already paid for; the Arabic one is four more passes, so it is asked
         # for only when the names did not settle it.
         named, arabic = [], []
         if len(players) < GRAPHIC_MIN_PLAYERS and LINEUP_WORD.search(caption or ''):
             named = graphic_players_by_name(path, names_ar, workdir)
-            # Owner 2026-12-08 (parent): «اتنين بيقروا نفس الصورة، والنتيجة اتحاد الاتنين». Each reader misses a
+            # «اتنين بيقروا نفس الصورة، والنتيجة اتحاد الاتنين». Each reader misses a
             # different name off the same pitch - measured on GOOL53/5791, the runner read the one the local pass
             # did not and the other way round - so both run on every lineup caption and the union is published.
             arabic = graphic_players_ar_pos(path, workdir)
-        # Owner 2026-12-08 (parent): «لكل صورة - الـURL اللي اتسحب وعدد الكلمات». Measured locally the numbered
+        # «لكل صورة - الـURL اللي اتسحب وعدد الكلمات». Measured locally the numbered
         # reader took 19 players off the Marca graphic while the runner took under six, and there are two
         # suspects: the embed page hands over the post's FIRST picture, and the runner's tesseract may read less.
         # This line tells the two apart on the first build instead of another guess.
@@ -2325,7 +2325,7 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
             words = len(_latin_lines(path, workdir)[0])
         except Exception:
             words = 0
-        # Owner 2026-12-08 (parent): the Arabic count names the post. Without it the one lineup a run read could
+        # The Arabic count names the post. Without it the one lineup a run read could
         # only be guessed at from the captions; with it the line says which picture it came off.
         mapped = _arabic_known([p['ar'] for p in arabic], names_ar) if arabic else 0
         c.setdefault('tried', []).append({'post': post, 'image': url, 'words': words,
@@ -2374,7 +2374,7 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
     return _no_latin(['%s (%d)' % (p['ar'], p['num']) if p['num'] else p['ar'] for p in players])
 
 
-# Owner 2026-12-08 (parent): "مباراة X و Y" is a match page, not a headline. Measured 2026-12-08 on the served
+# "مباراة X و Y" is a match page, not a headline. Measured 2026-12-08 on the served
 # file: five yallakora rows were exactly that, and the row's own <title> is that short at the source - nothing was
 # cut. The rule is deliberately narrow: it fires only when the title OPENS with "مباراة" and carries the " و "
 # between the two sides early on, so a headline that merely mentions a match is untouched.
@@ -2387,11 +2387,11 @@ def is_fixture_row(title):
     return bool(FIXTURE_ROW.match(t)) and len(t) < 70
 
 
-# Owner 2026-12-08 (parent): the channel's own name card ("°» الـ CHTV") survives the tag and the Latin strip as a
+# The channel's own name card ("°» الـ CHTV") survives the tag and the Latin strip as a
 # bare "ال" glued to the front of the story. Measured on RealMadRIdArabic18 2026-12-08: three served headlines
 # opened with it ("ال ريال مدريد يُتابع…"). Arabic has no standalone "ال", so a leading one is a leftover.
 LEFTOVER_AL = re.compile(r'^\u0627\u0644[\u0640]*\s+')
-# Owner 2026-12-08 (parent): the same name card leaves the outlet in front of the story in two more shapes -
+# The same name card leaves the outlet in front of the story in two more shapes -
 # "ال:" is AS: and "الاس،" is AS،. Measured on the served file at 09:10:30Z: 3 of 117 lines began that way and
 # removing it emptied none of them. A separator is what makes it a byline, so a word that merely starts with
 # those letters (الاسطورة، اسبانيا) is left alone.
@@ -2403,7 +2403,7 @@ LEFTOVER_BYLINE = re.compile(
 def cap_title(title):
     """One line, cut at a clause boundary when it has to end early - never mid-word and never on a connector.
 
-    Owner 2026-12-08 (parent): the six lines that reached the screen ended on مع, في, وهي - each one a complete
+    The six lines that reached the screen ended on مع, في, وهي - each one a complete
     word and each one leaving the sentence hanging. A cut now takes the last clause boundary inside the limit
     when there is one worth keeping, otherwise the last word boundary, and then drops any connector it landed
     on, so a capped line still reads as Arabic.
@@ -2431,15 +2431,15 @@ def cap_title(title):
 def headline(text):
     """One line from the post, in the post's own words.
 
-    Owner 2026-12-07: the data carries the real value, so nothing here paraphrases or shortens what the source
+    The data carries the real value, so nothing here paraphrases or shortens what the source
     actually said.
 
-    Owner 2026-12-08 (parent): this used to claim the line was never cut for length while the code cut it at
+    This used to claim the line was never cut for length while the code cut it at
     TITLE_MAX on the way out - a comment describing a different function is a trap for whoever reads it next.
     The line IS capped, at TITLE_MAX characters, by cap_title() at the end of this function, and cap_title cuts
     at a clause boundary and never on a connector, so a capped line still reads as Arabic.
 
-    Owner 2026-12-07 (parent): a bilingual post is served in its Arabic. The Arabic line the channel wrote is
+    A bilingual post is served in its Arabic. The Arabic line the channel wrote is
     the source speaking, and paraphrasing a source that already spoke our language is never right. A post
     with no Arabic anywhere has no headline here yet: translation is a later step, not a silent English line.
     """
@@ -2454,7 +2454,7 @@ def headline(text):
             break
         title = (title + ' ' + extra).strip()
     title = ' '.join(title.split())
-    # Owner 2026-12-07: the label usually sits on its own line with its pipe, and the story starts on the next
+    # The label usually sits on its own line with its pipe, and the story starts on the next
     # line. _drop_decoration_head cannot strip it there, because the line it is looking at has no story after the
     # pipe to keep, so the joined line goes through it once more.
     title = _drop_decoration_head(title)
@@ -2462,7 +2462,7 @@ def headline(text):
     if cleaned != title and not reads_as_sentence(cleaned):
         return ''
     line = drop_empty_brackets(safe_separators(latin_clean(strip_video_tag(cleaned))[0]))
-    # Owner 2026-12-08 (parent): the name card left "ال" glued to the front of the story - see LEFTOVER_AL.
+    # The name card left "ال" glued to the front of the story - see LEFTOVER_AL.
     line = LEFTOVER_AL.sub('', line).strip()
     line = LEFTOVER_BYLINE.sub('', line).strip()
     if not line:
@@ -2470,7 +2470,7 @@ def headline(text):
     return cap_title(line)
 
 
-# Owner 2026-12-07 (parent): matching a sport word as a substring let a maritime-port story into the ticker
+# Matching a sport word as a substring let a maritime-port story into the ticker
 # because "يستهدف" contains "هدف". Arabic attaches its prepositions to the front of a word, so the test is a
 # word boundary plus the prefixes allowed to ride along - و، ب، ل، ف، ك and their ال forms - and nothing else.
 SPORT_PREFIXES = ('', 'ال', 'و', 'وال', 'ف', 'فال', 'ب', 'بال', 'ل', 'لل', 'ك', 'كال')
@@ -2504,7 +2504,7 @@ def _load_nonsport_events():
 
 NONSPORT_EVENTS = _load_nonsport_events()
 
-# Owner 2026-12-08 (parent): the word lists above are only as good as the desk's spelling of them. Matching the
+# The word lists above are only as good as the desk's spelling of them. Matching the
 # raw text passed "دوري" and failed "دورى" on the same headline, because SPORT holds one spelling and the desk
 # wrote the other. That is a coincidence, not a filter. Arabic is folded to one spelling per letter before any
 # match - hamza forms to alef, alef maqsura to ya, taa marbuta to ha, diacritics and tatweel dropped - which is
@@ -2517,7 +2517,7 @@ def _fold_ar(text):
     return _DIACRITIC.sub('', (text or '')).replace(TATWEEL, '').translate(_AR_FOLD)
 
 
-# Owner 2026-12-08 (parent): a result written as a scoreline is a sport fact with no sport word in it -
+# A result written as a scoreline is a sport fact with no sport word in it -
 # "فوز الأهلي على اسكو دي كارا 2-0" contains nothing from SPORT. Strict on purpose: two numbers with a dash
 # between them, a boundary on both sides so a date or a longer number cannot match, and both sides a football
 # score rather than any pair of digits.
@@ -2525,11 +2525,11 @@ SCORELINE = re.compile(r'(?<![\d\u2013\u2014-])(\d{1,2})\s*[-\u2013\u2014]\s*(\d
 # a version or an update is the one place two numbers and a dash read as something other than a result
 SCORELINE_GUARD = ('الإصدار', 'إصدار', 'النسخة', 'نسخة', 'تحديث')
 
-# Owner 2026-12-08 (parent): an Egyptian desk names the club, not the sport. Narrow on purpose - the names
+# An Egyptian desk names the club, not the sport. Narrow on purpose - the names
 # that are a club and nothing else in a headline. The ambiguous ones (الاتحاد، الهلال، النصر، الرجاء، المصري)
 # are deliberately absent: those lines almost always carry a word from SPORT as well, and a word that is also a
 # bank, a union or a crescent is not worth the false positives.
-# Owner 2026-12-09 (parent): the list held sixteen Egyptian clubs, so the strict test could not see a European
+# The list held sixteen Egyptian clubs, so the strict test could not see a European
 # club at all and filed real football as "not sport" - a Barcelona academy story had no club, no competition, no
 # score and no action word, so football failed a football launcher's gate. Every name below was read in a headline
 # from these desks on 2026-12-09 (24h window); nothing here came from memory. Left out on purpose, measured the
@@ -2554,7 +2554,7 @@ CLUB_GUARD = ('بنك الأهلي', 'الأهلي المصري', 'شارع ال
 def _scoreline(t):
     """A result written as a scoreline, when the line is not talking about a version or an update.
 
-    Owner 2026-12-08 (parent): an Arabic letter is required in the line as well. A win-loss record - "woeful
+    An Arabic letter is required in the line as well. A win-loss record - "woeful
     1-11 start" - and a football score are the same characters, and the one thing that tells them apart in our
     feeds is that an Arabic desk writes Arabic. If that ever costs a genuinely all-Latin headline on an Arabic
     desk, that headline is not what belongs on the screen anyway.
@@ -2585,7 +2585,7 @@ def _sport_word(t, word):
                      % (pre, re.escape(_fold_ar(word))), _fold_ar(t)) is not None
 
 
-# Owner 2026-12-08 (parent): a general desk must carry a POSITIVE sport signal, not merely escape the
+# A general desk must carry a POSITIVE sport signal, not merely escape the
 # exclusions. "تشكيل الحكومة الجديدة" escaped everything - تشكيل is a sport word (a line-up) and a context word
 # (a squad), so a Netanyahu headline satisfied both old conditions and reached a football launcher's screen.
 # A general desk now publishes only when the line names a club, a competition, a player, a scoreline, or a
@@ -2600,7 +2600,7 @@ FOOTBALL_ACTIONS = ('مباراة', 'مباريات', 'مواجهة', 'مواج�
                     'تجديد', 'إصابة', 'مدرب', 'استبعاد', 'إيقاف', 'إقالة', 'صفقة', 'صفقات', 'احتراف',
                     'ركلة', 'حكم', 'حكام', 'ملعب', 'لاعب', 'لاعبين', 'منتخب', 'فريق', 'نادي', 'تشكيلة',
                     'جولة', 'الناشئين', 'الناشئات', 'معسكر', 'تدريبات', 'مران')
-# Owner 2026-12-08 (parent): the backstop. State words, not country names - a country appears in a real match
+# The backstop. State words, not country names - a country appears in a real match
 # report and excluding on it would cost real rows. Matched with a word boundary like the sport words, so a name
 # that merely contains the letters does not trip it.
 POLITICS = ('حكومة', 'الحكومة', 'وزير', 'وزارة', 'الوزراء', 'برلمان', 'البرلمان', 'انتخابات', 'الانتخابات',
@@ -2659,7 +2659,7 @@ def _parse_pubdate(pub):
             return when.astimezone(dt.timezone.utc)
     except (TypeError, ValueError):
         pass
-    # Owner 2026-12-08 (parent): the desks we carry date their feeds in three shapes - RFC 822 with GMT, RFC 822
+    # The desks we carry date their feeds in three shapes - RFC 822 with GMT, RFC 822
     # with a numeric offset, and Youm7's Arabic sentence - and the two branches around this one read all three.
     # Anahar sends a fourth: ISO 8601 with an offset, "2026-12-08T05:50:00+02:00", which parsedate_to_datetime
     # refuses and which fell through the Arabic pattern as well. A live desk with nine fresh sport items built
@@ -2705,7 +2705,7 @@ AR_MONTHS = {'يناير': 1, 'فبراير': 2, 'مارس': 3, 'ابريل': 4,
 def date_shape(pub):
     """A pubDate's shape with every digit replaced by 9, so a desk's format can be named in a health row.
 
-    Owner 2026-12-08 (parent): a desk that dates its feed in a shape we cannot read used to look exactly like a
+    A desk that dates its feed in a shape we cannot read used to look exactly like a
     desk that published nothing. The shape is what tells the two apart in the log.
     """
     return re.sub(r'\d', '9', (pub or '').strip())[:40] or '(empty)'
@@ -2739,7 +2739,7 @@ def feed_empty_reason(diag):
 def parse_publisher_list(xml, src=None, diag=None):
     """[(published_at ISO, text, url, has_video)] newest first, from the publisher's own sitemap.
 
-    Owner 2026-12-09 (parent): «الميرور بيأخّر الأخبار ساعات. المصدر الأساسي يبقى ليستة الناشر نفسه». Measured the
+    «الميرور بيأخّر الأخبار ساعات. المصدر الأساسي يبقى ليستة الناشر نفسه». Measured the
     same morning: aljazeera's own list carried a 07:40Z story while the Google mirror's newest row was 00:00Z - the
     list gives the publisher's publish time, the mirror gives a lagged one, and publish time is what decides whether
     a row is new on the screen. Same shape as parse_feed so nothing downstream needs to know which road it came by.
@@ -2781,7 +2781,7 @@ def parse_publisher_list(xml, src=None, diag=None):
             _note_undated(diag, (pd.group(1) if pd else '(no date)'))
             continue
         if src.get('list_local_offset_hours'):
-            # Owner 2026-12-09 (parent) asked whether a list time taken from lastmod is the publish time. Measured
+            # Asked whether a list time taken from lastmod is the publish time. Measured
             # on yallakora 2026-12-09: story 577107's own page prints «02:25 ص 09/12/2026» (Cairo) and its sitemap
             # row says 2026-12-09T02:25:58+00:00 - the site writes its wall clock and labels it UTC, so the row read
             # two hours newer than the story was. The offset belongs to the desk and applies only to its list.
@@ -2907,7 +2907,7 @@ def parse_feed(xml, src=None, diag=None):
                 elif tag == 'link':
                     link = (ch.text or '').strip() or ch.get('href')
                 elif tag in ('enclosure', 'content', 'thumbnail', 'group'):
-                    # Owner 2026-12-07 (parent): a desk that attaches the clip to the item says so in its own
+                    # A desk that attaches the clip to the item says so in its own
                     # markup - <enclosure type="video/mp4"> or media:content medium="video". That is the feed's
                     # equivalent of the Telegram embed, so it is read as a fact rather than guessed from the title.
                     if (ch.get('type') or '').startswith('video') or ch.get('medium') == 'video':
@@ -2946,7 +2946,7 @@ def parse_feed(xml, src=None, diag=None):
 def throttled(err):
     """Whether a failed fetch was the desk rate-limiting us rather than the desk having nothing.
 
-    Owner 2026-12-07 (parent): four Google News fetches back to back returned 403, and the same query answered
+    Four Google News fetches back to back returned 403, and the same query answered
     eight seconds later. A fetcher that triggers its own throttle every cycle quietly stops seeing the sites,
     so the 403 is named as a throttle in the log instead of looking like a desk with no news.
     """
@@ -2956,20 +2956,20 @@ def throttled(err):
 def blocked(err):
     """Whether a failed fetch was the desk refusing us outright (403), which a second try does not change.
 
-    Owner 2026-12-09 (parent 10:20): this used to be part of `throttled`, so an Akamai block named itself a rate limit
+    This used to be part of `throttled`, so an Akamai block named itself a rate limit
     and read as weather. It is its own word now, with its own streak and its own age.
     """
     return getattr(err, 'code', None) == 403
 
 
-# Owner 2026-12-08 (parent): a feed that fails with an HTTPError gets one more try before it is called down.
+# A feed that fails with an HTTPError gets one more try before it is called down.
 # This is a mitigation, not a fix. alaraby_sport answered 301 "redirect error that would lead to an infinite
 # loop" from the runner's address at 19:13Z, and the same URL answered 200 to the same UA from elsewhere
 # minutes later, so the decision lives in the CDN's read of the caller and not in the request this script
 # sends; a UA change cannot be shown to fix it, and a browser UA is refused outright (403). What a retry can
 # do is turn a one-shot decision into a recovered read. What it must do is say so, so a 301 reads as
 # retried-and-recovered or as failed twice instead of as a quiet desk.
-# Owner 2026-12-08 (parent), later: the retry is narrowed, not removed. A 301 is the address talking, not the
+# Later: the retry is narrowed, not removed. A 301 is the address talking, not the
 # desk, and when it points at itself the second request walks the same loop - so a redirect is read as "nothing
 # new this cycle", named in `redirected` with its own counter, and the retry is kept for the errors that can
 # actually answer on a second try.
@@ -2983,7 +2983,7 @@ FEED_RETRY_SECONDS = 2
 def redirect_loop(err):
     """Whether this error is the opener refusing to follow a redirect that points at itself.
 
-    Owner 2026-12-08 (parent): a 301 is "the address moved", not "the desk is down", and when the address
+    A 301 is "the address moved", not "the desk is down", and when the address
     redirects to itself there is no page to read - a second request walks the same loop, so the retry costs a
     two-second sleep and returns nothing. The cycle treats it as nothing new and moves on.
     """
@@ -3034,7 +3034,7 @@ def fetch_feed(src, now=None, diag=None):
         if diag is not None:
             diag['code'] = err.code
             diag['checked_at'] = asked_at
-        # Owner 2026-12-08 (parent): a redirect that points at itself is not worth a second request. Retrying it
+        # A redirect that points at itself is not worth a second request. Retrying it
         # walks the same loop, spends the sleep and the request, and the run learns nothing it did not know on
         # the first try. It goes back to the caller as "nothing new this cycle".
         if redirect_loop(err):
@@ -3058,7 +3058,7 @@ def fetch_feed(src, now=None, diag=None):
 def feed_content_is_stale(rows, now):
     """Whether a desk that answered has nothing newer than the screen window.
 
-    Owner 2026-12-09 (parent): a feed that answers 200 is not a feed that is alive. Measured on alarabiya_sport
+    A feed that answers 200 is not a feed that is alive. Measured on alarabiya_sport
     at 04:01Z: ok true, 30 rows, 22 kept in 24h, and its newest row 2026-12-08T21:58Z - six hours old, nothing
     inside the 360-minute display window. The request succeeded and the content had stopped, and only the second
     fact matters to the strip. `stale` already follows this number; this is the same test, named once so the
@@ -3069,7 +3069,7 @@ def feed_content_is_stale(rows, now):
     return age_minutes(rows[0][0], now) > DISPLAY_MINUTES
 
 
-# Owner 2026-12-09 (parent): «الليستة تتفتح لما أحدث صف فيها أحدث من أحدث صف في الميرور بأكتر من ~٢٠ دقيقة».
+# «الليستة تتفتح لما أحدث صف فيها أحدث من أحدث صف في الميرور بأكتر من ~٢٠ دقيقة».
 LIST_AHEAD_MIN = 20
 
 
@@ -3099,7 +3099,7 @@ def list_is_ahead(list_rows, mirror_rows):
 def try_alternates(src, rows, now):
     """(rows, served_by, tries): read a desk's declared alternate when its own address has stopped moving.
 
-    Owner 2026-12-09 (parent): "the switch to the alternate is automatic, without anyone opening a file". A desk
+    "the switch to the alternate is automatic, without anyone opening a file". A desk
     declares `alternates` (a list of addresses, or of dicts with `url` and an optional `cache_bust`) and the run
     moves to the first one that carries something newer than the address that went quiet. The primary's own
     rows are kept when no alternate beats them, so a declared-but-dead alternate costs one request and changes
@@ -3132,7 +3132,7 @@ def try_alternates(src, rows, now):
 def post_has_video(block):
     """Whether this post carries a video, read from markup the preview page already holds.
 
-    Owner 2026-12-07 (parent): the owner wants the video posts gone, not the channels, and he named the embed
+    The owner wants the video posts gone, not the channels, and he named the embed
     page as the real judge. Telegram marks a video in the post markup with tgme_widget_message_video and a
     <video> element, and the channel's own preview page carries that same markup, so the judgment costs no
     second request and needs no cache: a run that reads 26 channels already has the answer for every post.
@@ -3158,7 +3158,7 @@ def parse_channel(html, diag=None):
         try:
             at = dt.datetime.fromisoformat(m.group(1).replace('Z', '+00:00'))
         except ValueError:
-            # Owner 2026-12-09 (parent): this is where a post with a date we cannot read actually dies. The
+            # This is where a post with a date we cannot read actually dies. The
             # post never reaches the loop that filters it, so a counter there can only ever read zero - measured
             # 2026-12-09 02:16Z, both loop counters 0 across 23 channels and 15 feeds. The count is kept per
             # channel so a markup change names the channel instead of thinning it out.
@@ -3319,10 +3319,10 @@ def feed_source_row(src, h, stats=None, known_row=None):
         row['list_rows_in_window'] = h['list_rows_in_window']
     if h.get('list_fetch'):
         row['list_fetch'] = h['list_fetch']
-    # Owner 2026-12-08 (parent): "the source that was not verified shows, with its reason written next to
+    # "the source that was not verified shows, with its reason written next to
     # it". `state` stays a machine word; `state_ar` is what the screen prints, so the row reads «المصدر رافض
     # الوصول» and never a bare Latin token.
-    # Owner 2026-12-08 (parent): the row says exactly what the block says about this desk - refused_known,
+    # The row says exactly what the block says about this desk - refused_known,
     # stale or empty - and since when, so the sources screen cannot tell a different story from source_health.
     if known_row:
         # the row says exactly what the block says, and the block splits stale from empty on the wire: a desk
@@ -3432,12 +3432,12 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             try:
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:
-                # Owner 2026-12-09 (parent): a row whose date cannot be read is a row thrown away in silence, and
+                # A row whose date cannot be read is a row thrown away in silence, and
                 # that is the defect family this lane spent the night clearing. It is counted like every other
                 # drop, so a desk that changes its date format shows up as a number instead of as a quiet hour.
                 _count_reason(stats, name, 'unparseable_date')
                 continue
-            # Owner 2026-12-09 (parent): the feed loop counted what it dropped and this one did not, so 192
+            # The feed loop counted what it dropped and this one did not, so 192
             # posts a build left the file in silence - measured 2026-12-09 01:57Z against 382 read: 89 older
             # than the window, 79 not sport, 9 near-duplicates, 7 cut lines, 4 short or already seen, 4 not
             # news. Same defect as the feed loop, bigger, so it gets the same counters and the same reason keys.
@@ -3447,7 +3447,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if is_not_news(text):
                 _count_reason(stats, name, 'not_news')
                 continue
-            # Owner 2026-12-07 (parent): a post that carries a video is not a headline, whatever its words
+            # A post that carries a video is not a headline, whatever its words
             # say. This is the owner's own test and it runs before the title patterns, because the markup is
             # the fact and the words are only the second line.
             if video:
@@ -3478,7 +3478,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 # here or it comes straight back through the carry in the same run
                 if raw_reason:
                     raw_dropped.add(item_id(title))
-                # Owner 2026-12-07 (parent): counted, never silent. A filter that removes a fifth of the file
+                # Counted, never silent. A filter that removes a fifth of the file
                 # without saying so looks exactly like a quiet afternoon on the screen below.
                 if clips is not None:
                     clips[name] = clips.get(name, 0) + 1
@@ -3496,22 +3496,22 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             iid = item_id(title)
             item = {'id': iid, 'title_ar': title, 'published_at': at,
                     'source': name, 'url': ('https://t.me/%s' % post) if post else None}
-            # Owner 2026-12-08 (parent): the line is capped for the bar, the story is not. A body no longer than
+            # The line is capped for the bar, the story is not. A body no longer than
             # the line it came from is not a body, so it rides only when it adds something to read.
             body = body_text(text, name)
             if len(body) > len(title) + 20:
                 item['body_ar'] = body
-            # Owner 2026-12-08 (parent): the caption points at a picture and the picture holds the news. Only
+            # The caption points at a picture and the picture holds the news. Only
             # for a caption too short to be the story, only when the tool is on the machine. The attempt itself
             # is made after the loop, best candidate first - a budget spent in channel order read five posters
             # and left the real lineup unread (measured 2026-12-08: attempted 6, too_few 5, weak 1, numbers 0).
-            # Owner 2026-12-09 (parent): «الكابشن جيت مش ترتيب» - the lineup word, or six names, or the
+            # «الكابشن جيت مش ترتيب» - the lineup word, or six names, or the
             # picture is not opened at all. Eleven posters were OCRd in one build for a result of too_few.
             if post and graphic is not None and len(title) < GRAPHIC_TITLE_MAX and lineup_caption(text):
                 graphic_candidates.append({'item': item, 'post': post, 'title': title, 'text': text})
             items.append(item)
             log_items.append({'id': iid, 'channel': name, 'published_at': at})
-    # Owner 2026-12-08 (parent): the pictures are read after the carry, not here. A post that arrived on an
+    # The pictures are read after the carry, not here. A post that arrived on an
     # earlier build never re-entered this loop, so it was never queued again: the Marca lineup was attempted
     # once, the post aged out of the channel's twenty-post preview, and the queue below the loop never saw it.
     # the second layer: a feed's title is already a headline, so it skips the Telegram-only filters (a Youm7
@@ -3532,12 +3532,12 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             try:
                 when = dt.datetime.strptime(at, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
             except ValueError:
-                # Owner 2026-12-09 (parent): a row whose date cannot be read is a row thrown away in silence, and
+                # A row whose date cannot be read is a row thrown away in silence, and
                 # that is the defect family this lane spent the night clearing. It is counted like every other
                 # drop, so a desk that changes its date format shows up as a number instead of as a quiet hour.
                 _count_reason(stats, name, 'unparseable_date')
                 continue
-            # Owner 2026-12-09 (parent): four paths dropped a feed row and recorded nothing, so the only number
+            # Four paths dropped a feed row and recorded nothing, so the only number
             # the file carried was the survivor count - and a row whose loss came from a filter still read as
             # "none inside the 360-minute display window". Each of the four now says what it took, in the same
             # counters the clips already use, so `dropped_by_reason` adds up to the rows the desk sent.
@@ -3556,7 +3556,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 # why: a drop is a drop, and it says its reason in the same place every other drop does
                 _count_reason(stats, name, 'video')
                 continue
-            # Owner 2026-12-09 (parent): a desk whose address is a sport section does not have to prove it
+            # A desk whose address is a sport section does not have to prove it
             # again, and the strict test was rejecting real football from one. Measured 2026-12-09 01:57Z on
             # aljazeera_sport (site:aljazeera.net/sport): 12 rows inside the window, 6 of them dropped as "not
             # sport", and all six were football (Salah, Atletico and Barcelona, Inter, Tottenham, an academy in
@@ -3593,7 +3593,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 # carries that difference to `label_body_kind`, so the file never calls a lead a full story.
                 item['body_ar'] = summary
                 item['body_from'] = 'feed_summary'
-            # Owner 2026-12-08 (parent): this desk handed us the publisher's own link, so the story is one
+            # This desk handed us the publisher's own link, so the story is one
             # request away. Only a new line is fetched, and only inside the cap: a carried item keeps the body
             # it already has, so a busy window costs one fetch per story rather than one per build.
             if articles is not None and url and articles.get('attempted', 0) < ARTICLE_MAX_PER_BUILD:
@@ -3613,22 +3613,22 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     (stats if stats is not None else {}).setdefault('window', {}).update(
         {'minutes': DISPLAY_MINUTES, 'items': sum(1 for it in deep
                                                   if age_minutes(it['published_at'], now) <= DISPLAY_MINUTES)})
-    # Owner 2026-12-07 (parent): the six-hour rule is enforced here as well as stated in max_age_minutes, so the
+    # The six-hour rule is enforced here as well as stated in max_age_minutes, so the
     # served file never carries a headline older than the window whether or not the app reads the field yet. The
     # depth is not thrown away: pipeline/news_ticker_log.json keeps every item the filters accepted inside the
     # 24-hour window, and only news.json is cut to the display window and the cap.
     items = [it for it in deep if age_minutes(it['published_at'], now) <= display_minutes()]
-    # Owner 2026-12-07 (parent): the depth is a guarantee, not best effort. A channel's public t.me preview holds
+    # The depth is a guarantee, not best effort. A channel's public t.me preview holds
     # about twenty posts, so a post ages out of the preview long before it leaves the six-hour window, and a source
     # that answered perfectly still loses rows that way. So every item on the previous file that is still inside the
     # window is carried, marked with carried_at, whoever published it and whether or not its source failed this run.
     # The cap bounds the file; the window decides what counts as news. A live row of the same id, or of the same
     # normalised title, is not carried twice.
     carried = []
-    # Owner 2026-12-07 (parent): the carry skips the fetch and the dedupe, never the checks. A line that fails
+    # The carry skips the fetch and the dedupe, never the checks. A line that fails
     # is_sport or clip_reason today leaves the file today, even if it was accepted yesterday: a check costs no
     # network request, and a filter that only ever runs once in a headline's life cannot be repaired later.
-    # Owner 2026-12-09 (parent): the carry runs the same checks the feed loop runs, so the exemption for a desk
+    # The carry runs the same checks the feed loop runs, so the exemption for a desk
     # whose address is a sport section has to reach both. Without this a carried line from aljazeera_sport was
     # still tested and still died as "not sport" - measured: 2 drops in the first build after the flag went in.
     strict_sources = {src['name'] for src in (feeds or [])
@@ -3642,7 +3642,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             continue
         if old.get('id') in raw_dropped:
             continue
-        # Owner 2026-12-07 (parent): the filter also runs on what is already on the file. Without this a clip
+        # The filter also runs on what is already on the file. Without this a clip
         # that shipped before the filter existed would sit on the screen for the whole six-hour window, and a
         # channel dropped from the list would keep publishing through the carry-forward.
         if old.get('title_ar'):
@@ -3666,9 +3666,9 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         key = norm(old.get('title_ar') or '')
         if key and key in seen_keys:
             continue
-        # Owner 2026-12-08: a carried line is the same line, so it gets the same cleanup - otherwise a fix
+        # A carried line is the same line, so it gets the same cleanup - otherwise a fix
         # only reaches the strip once the old copy ages out of the window, and the hole stays on screen.
-        # Owner 2026-12-08 (parent): the rule has to run on the carry as well. Measured on the first build that
+        # The rule has to run on the carry as well. Measured on the first build that
         # carried c17 (08:34:55Z): the five fixture rows were still on the file, all five with carried_at set,
         # because they were carried from a file written before the rule existed and a carried line never passes
         # a feed filter. A dropped story is dropped for good, not until it ages out.
@@ -3681,7 +3681,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
         have.add(old.get('id'))
         if key:
             seen_keys.add(key)
-    # Owner 2026-12-09 (parent): «01382b634042» shipped as «تشكيلة ريال مدريد» with seven Arsenal players
+    # «01382b634042» shipped as «تشكيلة ريال مدريد» with seven Arsenal players
     # in it. A lineup with no team on it is withdrawn and the post is freed to be read again.
     withdrawn = withdraw_unattributed_lineups(carried)
     if withdrawn and graphic is not None:
@@ -3689,7 +3689,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     if carried:
         items = items + carried
         items.sort(key=lambda it: it['published_at'], reverse=True)
-    # Owner 2026-12-07 (parent): one story is one line. This runs after the carry so a story already on the
+    # One story is one line. This runs after the carry so a story already on the
     # file cannot come back as a second line from another desk, and before the cap so the cap is filled with
     # distinct stories instead of the same one five times.
     merged = []
@@ -3704,7 +3704,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     # stands aside makes room for another desk's line instead of leaving the strip short
     pool = list(items)
     items = items[:MAX_ITEMS]
-    # Owner 2026-12-08 (parent): «الزوج المكرر يتختار منه النسخة اللي هتفضل فوق السقف، مش الأقدم بشكل أعمى».
+    # «الزوج المكرر يتختار منه النسخة اللي هتفضل فوق السقف، مش الأقدم بشكل أعمى».
     # Measured 2026-12-08 14:11Z: the dedupe kept the older copy of a story, the 240 cap trimmed it, and the
     # newer copy had already been merged away - the story left the file while a copy of it was inside the cap.
     # The rule that picks the line is not touched: if the keeper is under the cap and a copy of it is not, the
@@ -3741,7 +3741,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     _pool_ids = {it.get('id') for it in pool}
     pool = pool + [it for it in items if it.get('id') not in _pool_ids]
     items = apply_source_share(pool, MAX_ITEMS, stats=stats)
-    # Owner 2026-12-08 (parent): the pictures are read last, on the file that ships, not on the list before the
+    # The pictures are read last, on the file that ships, not on the list before the
     # dedupe and the cap. Measured 2026-12-08 14:11Z: twelve passes were spent and an eleven-name lineup was read
     # off GOOL53/5791, and the story it was attached to never reached the file - the dedupe keeps the older copy
     # and the 240 cap had already trimmed it. A read that cannot reach the screen is a read not worth spending.
@@ -3765,7 +3765,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             if not path:
                 continue
             graphic_candidates.append({'item': it, 'post': path, 'title': title, 'text': text, 'carried': True})
-    # Owner 2026-12-08 (parent): the order the pictures are read in, decided before a single OCR pass is spent.
+    # The order the pictures are read in, decided before a single OCR pass is spent.
     # The cap is unchanged and the filter is unchanged; only the queue is, so the requests go to the captions
     # that name a lineup instead of the ones that happened to be posted first.
     if graphic is not None and graphic_candidates:
@@ -3782,7 +3782,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 cand['item']['graphic_retry_at'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')
             lineup = graphic_lineup(cand['post'], names_ar or {}, graphic, caption=cand['text'])
             if not lineup:
-                # Owner 2026-12-09 (parent): a picture that promised a lineup and cannot be attributed to
+                # A picture that promised a lineup and cannot be attributed to
                 # one team says so on the item, instead of going quiet about it.
                 reason = getattr(lineup, 'reason', None)
                 if reason:
@@ -3793,11 +3793,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             graphic['with_lineup'] = graphic.get('with_lineup', 0) + 1
             item = cand['item']
             item['lineup_ar'] = lineup
-            # Owner 2026-12-09 (parent): a lineup says which team it is. One that does not cannot be
+            # A lineup says which team it is. One that does not cannot be
             # checked, and the carry withdraws a lineup that cannot be checked.
             item['lineup_team'] = getattr(lineup, 'team', None) or 'unknown'
             # the app draws body_ar: a lineup that lived only in a list nobody reads is not served
-            # Owner 2026-12-08 (parent): a predicted XI is published and named as predicted - «المتوقعة» in
+            # A predicted XI is published and named as predicted - «المتوقعة» in
             # the line itself, so nobody takes it for the confirmed eleven and calls the app a liar.
             label = 'التشكيلة المتوقعة من الرسم: ' if PREDICTED_WORD.search(cand['text'] or '') \
                 else 'التشكيلة من الرسم: '
@@ -3860,7 +3860,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             graphic['asked'] = len(rows)
         except OSError:
             pass
-    # Owner 2026-12-09 (parent): a line that says «التشكيلة المتوقعة» over no lineup is the same defect as
+    # A line that says «التشكيلة المتوقعة» over no lineup is the same defect as
     # a wrong one. Only the item the parent named is rewritten, and only while it has nothing to show.
     for it in items:
         if it.get('id') in LINEUP_WITHDRAWN and not it.get('lineup_ar'):
@@ -3949,7 +3949,7 @@ def post_path(url):
 def fetch_post_video(path):
     """True/False for one post from its embed page, or None when it could not be read.
 
-    Owner 2026-12-07 (parent): the embed page is the owner's own test. It is opened only for a carried post
+    The embed page is the owner's own test. It is opened only for a carried post
     whose verdict is not already cached - a live post's answer comes free with the preview page - so a run
     opens at most VIDEO_BUDGET of them, and never the same one twice.
     """
@@ -4012,7 +4012,7 @@ NOTE = ('Home-screen news ticker. One line per item, Arabic, newest first, no du
         'this build ran, newest_item_at is the newest headline.')
 
 
-# Owner 2026-12-09 (parent): a desk in `not_read` says why in words. These are the fallbacks, used only when the
+# A desk in `not_read` says why in words. These are the fallbacks, used only when the
 # row itself carries no error - a refusal, a throttle and a fetch failure arrive with their own.
 NOT_READ_REASONS = {
     'stale': 'answered, and nothing it kept is inside the 360-minute display window',
@@ -4029,7 +4029,7 @@ NOT_READ_REASONS = {
 def _days_blocked(since, now=None):
     """How long a refused or blocked desk has been refused, and whether that has run long enough to need a decision.
 
-    Owner 2026-12-09 (parent 10:20): a refusal is not a final state, it is one that counts. Past BLOCKED_REVIEW_DAYS the
+    A refusal is not a final state, it is one that counts. Past BLOCKED_REVIEW_DAYS the
     row says `review_due`, so the desk is either dropped or given a new address instead of staying "known" until the
     end of the year. `since` is a date or a full stamp; a row with no usable start says so instead of guessing.
     """
@@ -4069,12 +4069,12 @@ def source_cadence_minutes(row):
 def source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health=None):
     """The served health block: one verdict, and one list of what is wrong with it.
 
-    Owner 2026-12-08 (parent): `ok` used to mean channels only while feeds_ok sat beside it saying the
+    `ok` used to mean channels only while feeds_ok sat beside it saying the
     opposite, and a field named ok that can be true while a desk is down is a lie; so this one is true only
     when every enabled channel and every feed answered and kept an item, and `failed` names each one that did
     not, with its kind and state, so a reader never has to combine two booleans to learn whether all is well.
     """
-    # Owner 2026-12-08 (parent): `ok` was computed from "is the failed list empty", so a desk that moved from
+    # `ok` was computed from "is the failed list empty", so a desk that moved from
     # one bucket to another turned the gate green without being fixed. Measured on the served file at 09:44Z:
     # alaraby_sport sat in `redirected` with items_kept 0 and newest_on_wire null, and the same block said
     # ok:true and feeds.failed:0. So the verdict is now stated positively - every PUBLISHED feed kept at least
@@ -4167,12 +4167,12 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         return {'name': name, 'kind': 'feed', 'state': state,
                 'newest_on_wire': row.get('newest'), 'newest_on_screen': row.get('newest_display'),
                 'items_kept': row.get('items_kept'), 'items_display': row.get('items_display'),
-                # Owner 2026-12-09 (parent): an empty row says what emptied it, in the block itself, so the
+                # An empty row says what emptied it, in the block itself, so the
                 # served row and the sources screen cannot say two different things about the same desk.
                 'error': row.get('error') or (None if row.get('items_display')
                                               else empty_row_reason(name, row, stats))}
 
-    # Owner 2026-12-08 (parent): every declared source says what it is, in one of three buckets that add up to
+    # Every declared source says what it is, in one of three buckets that add up to
     # the declared list - READ (it answered and put a line on the strip), KNOWN (a recorded state: a refusal
     # someone wrote down, or a desk that answered and had nothing new), or UNEXPLAINED (a fault nobody has
     # explained yet). A desk in KNOWN is named with its reason and is not a success; a desk in UNEXPLAINED is
@@ -4289,7 +4289,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     blocked_feeds = sorted(r['name'] for r in blocked_rows)
     _blocked = len(blocked_rows)
     _blocked_streak_max = max([r['blocked_streak'] for r in blocked_rows] or [0])
-    # Owner 2026-12-08 (parent): a redirect loop is named in BOTH `redirected` (why the desk is dark) and
+    # A redirect loop is named in BOTH `redirected` (why the desk is dark) and
     # `failed` (why the gate is red). Naming it only in one of them is what let it read as fine.
     redirect_rows = [_row(n, r, 'redirect') for n, r in sorted(feed_health.items()) if r.get('redirect')]
     stale_rows = [r for r in known_rows if r['state'] == 'stale']
@@ -4299,20 +4299,20 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     quiet_rows = [r for r in known_rows if r['state'] == 'quiet_on_display']
     cadence_rows = [r for r in known_rows if r['state'] == 'cadence_unknown']
     publishing = sum(1 for f in FEEDS if f.get('publish', True))
-    # Owner 2026-12-08 (parent): a desk that is off is off for a reason someone wrote down, and the reader
+    # A desk that is off is off for a reason someone wrote down, and the reader
     # gets the reason, the detail and the address - not a bare 'off'.
     off_rows = [{'name': f['name'], 'name_ar': f.get('name_ar'),
                  'reason': f.get('off_reason') or 'not published by design',
                  'url': f.get('url'), 'detail': f.get('reason')}
                 for f in FEEDS if not f.get('publish', True)]
-    # Owner 2026-12-08 (parent): ok is stated against the declared list. `read` below `declared` is red whatever
+    # Ok is stated against the declared list. `read` below `declared` is red whatever
     # the failed list says, so a source that moved between buckets cannot turn the gate green by leaving it.
     _declared = len(DECLARED_FEEDS)
     _read = len(read_rows)
     _known = len(known_rows) + len(refused_rows)
     _unexplained = len(feeds_failed)
     _stale = len(stale_rows)
-    # Owner 2026-12-09 (parent, 03:50): the 8 Dec 11:47 decision is in force again, and this file had stopped
+    # The 8 Dec 11:47 decision is in force again, and this file had stopped
     # implementing it. The 12:09 wording read "every declared source is accounted for" and added `known` into
     # the sum, so a desk that answered with nothing new - `stale` - raised the number that made the gate green:
     # a silent feed improved the verdict, and `ok` never read `stale` at all. Measured on the block published at
@@ -4333,13 +4333,13 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # that carried no post is not one of the thirteen that sum is made of, and counting it there reddened the
     # gate through arithmetic instead of through a fault
     _empty_feeds = len(empty_rows)
-    # Owner 2026-12-09 (parent, 04:54): a gate that is red for ever is not a gate. `refused_known` is not a fault
+    # A gate that is red for ever is not a gate. `refused_known` is not a fault
     # in the gate - the desk was tried, it refused us, and the reason is written down - and `empty` is a desk that
     # answered with nothing new. Both are accounted for, and both are said out loud in `degraded` instead of being
     # spread across the red. `stale` (a desk that used to answer and went quiet) and anything unexplained stay red:
     # those are the faults, and they are the only things that may keep this false. Measured after the change:
     # declared 12 / read 11 / refused_known 1 / stale 0 / failed 0 -> ok true with degraded true.
-    # Owner 2026-12-09 (parent, 07:00): a fixed 360-minute window around the clock made this gate red for desks
+    # A fixed 360-minute window around the clock made this gate red for desks
     # that simply close - a daily false alarm that teaches everyone to ignore the colour, and then the real one
     # passes. Measured over 405 builds (2026-12-07T17:07Z to 2026-12-09T04:53Z): 102 of them had at least one
     # `stale` desk, spread over the whole day (3am 11, 6am 12, 9am 11, 10am 10, 11am 11, 21 11, 22 12, 23 8)
@@ -4376,7 +4376,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                   and _throttle_streak_max < THROTTLE_STREAK_RED
                   # a block is not weather: the same run of builds that reddens a throttle reddens it
                   and _blocked_streak_max < BLOCKED_STREAK_RED)
-    # Owner 2026-12-09 (parent): `ok` false over an empty `failed` is a block that says something is wrong and
+    # `ok` false over an empty `failed` is a block that says something is wrong and
     # names nothing, and it froze this lane for two hours: the committed file carried ok:false with failed:[],
     # the served-file contract test asserted ok == not failed, the test step gated the build, and the file that
     # would have rewritten itself was the one making the test fail. `failed` keeps meaning hard failures; every
@@ -4414,17 +4414,17 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # a channel that answered with nothing belongs here too: a source that put no line on the strip is absent
     # from the strip whether it is a feed or a channel, and this list exists so that absence always says why
     not_read_rows.extend(dict(r) for r in live_channel_empty + preview_off_rows)
-    # Owner 2026-12-09 (parent): `unexplained` and `failed` were one number under two names, so a reader counted
+    # `unexplained` and `failed` were one number under two names, so a reader counted
     # the same problem twice. `failed` keeps meaning a hard failure. `unexplained` is now the only thing it can
     # honestly mean: a declared feed that reached no bucket at all - `unread` - which is a feed nobody has a
     # reason for. It reads zero on a normal build, and when it is not zero it names the feed in `not_read`.
     _unexplained_names = [r['name'] for r in not_read_rows if r.get('state') == 'unread']
     return {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
             'ok': _accounted,
-            # Owner 2026-12-09 (parent): a source that is declared and not working, with its reason written down,
+            # A source that is declared and not working, with its reason written down,
             # is a degraded feed rather than a red gate. This says so without moving `ok`.
             'degraded': (_refused_known + _empty + _stale + _blocked + len(preview_off_rows)) > 0,
-            # Owner 2026-12-09 (parent, 07:00): `degraded: true` alone does not say whether that is a desk asleep
+            # `degraded: true` alone does not say whether that is a desk asleep
             # or a desk that has refused us for a month. One explicit counter per state, beside the verdict.
             'degraded_counts': {'refused_known': _refused_known, 'empty': _empty, 'stale': _stale,
                                 'throttled': _throttled, 'blocked': _blocked,
@@ -4436,7 +4436,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                                 'mirror_only': len(mirror_only_rows),
                                 'channel_silent': len(channel_silent_rows),
                                 'paused': len(paused_rows)},
-            # Owner 2026-12-09 (parent): the numbers `stale` is judged against, so a reader can redo the
+            # The numbers `stale` is judged against, so a reader can redo the
             # arithmetic instead of trusting a colour.
             'content': {'items_in_window': _in_window,
                         'newest_item_age_min': None if _newest_age_min is None else int(_newest_age_min),
@@ -4447,7 +4447,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # a source silent for DEAD_AFTER_DAYS days: named once, with its start date and its streak, on a
             # list the gate does not read
             'dead_sources': dead_rows,
-            # Owner 2026-12-09 (parent): one entry per declared feed that put nothing on the strip, each with the
+            # One entry per declared feed that put nothing on the strip, each with the
             # state it is in - stale, refused, empty, throttled, fetch, redirect - so ok:false always arrives with
             # the desks that made it false, and a reader never has to add up counts to learn which they are.
             'not_read': not_read_rows,
@@ -4466,7 +4466,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             'mirror_only_note': ('%d ديسكات مصدرها مرايا بس — مستثناة' % len(mirror_only_rows))
             if mirror_only_rows else None,
             'redirected': redirect_rows,
-            # Owner 2026-12-09 (parent): `read` counted the pages that answered, so three channels with zero
+            # `read` counted the pages that answered, so three channels with zero
             # posts sat inside a 26/26 while ok said true. The two questions are two fields now: `fetched` is the
             # page that came back, `yielded` is the page that carried a post, and the zero is named in `empty`
             # instead of being counted as a read. `read` keeps its name for the screens that already read it and
@@ -4481,7 +4481,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                          'paused_record': CHANNELS_PAUSED_RECORD},
             # the denominator follows FEEDS, so it states how many of those can publish at all: 14 total with
             # 11 publishing and 3 off by design is a different sentence from a clean 14/14.
-            # Owner 2026-12-08 (parent): `failed` and `stale` are two different faults and the counters now
+            # `failed` and `stale` are two different faults and the counters now
             # say both. "Could not reach it" and "reached it and there was nothing new" used to share one block
             # with only the second one counted, so a reader looking at the counters could not tell a dead desk
             # from a quiet one - and the zero, which is the number that means all is well, was not printed.
@@ -4497,7 +4497,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                       # two states that used to be one: a desk that published and has nothing inside the display
                       # window, and a desk whose rhythm nobody can measure yet. Neither is a stopped desk.
                       'quiet_on_display': len(quiet_rows), 'cadence_unknown': len(cadence_rows),
-                      # Owner 2026-12-09 (parent): the two throttle numbers ship beside the other counters -
+                      # The two throttle numbers ship beside the other counters -
                       # how many feeds were throttled in THIS build, and the longest run of consecutive builds.
                       # The first is weather, the second is the fault, and a reader must be able to see both.
                       'throttled_now': _throttled, 'throttled_streak': _throttle_streak_max,
@@ -4508,22 +4508,22 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # the known states, named with their reasons: a desk here is accounted for, not working
             'known': known_rows,
             'off': off_rows,
-            # Owner 2026-12-09 (parent): the two numbers every time - how many feeds were throttled in THIS
+            # The two numbers every time - how many feeds were throttled in THIS
             # build, and how many are on a run of consecutive builds. The first is weather; the second is the
             # fault. `throttle_alert` counted four throttled feeds in one build, which is the weather question
             # again and not what the gate turns on, so it is gone rather than left to mean something else.
             'throttled': throttled_feeds,
             'blocked': blocked_feeds,
             'carried': sum(1 for it in items if it.get('carried_at')),
-            # Owner 2026-12-08 (parent): a feature that silently does nothing looks exactly like a quiet hour.
+            # A feature that silently does nothing looks exactly like a quiet hour.
             # attempted/skipped_no_tool say whether it ran at all, players/numbers/mapped_ar say how much of a
             # graphic was actually read.
             'graphic': (stats or {}).get('graphic') or {},
-            # Owner 2026-12-08 (parent): the same rule as the graphic - a body fetch that does nothing must say
+            # The same rule as the graphic - a body fetch that does nothing must say
             # so. attempted/with_body are the two numbers; unknown_desk is the Google-News eight, counted here
             # rather than passed over in silence.
             'articles': (stats or {}).get('articles') or {},
-            # Owner 2026-12-07 (parent): what the clip filter removed this run, and the category it removed
+            # What the clip filter removed this run, and the category it removed
             # it under, so a file that got thinner has a stated reason instead of a quiet one. A drop inside
             # the carry-forward counts here too.
             'clips_dropped': sum(clips.values()), 'videos_dropped': sum(videos.values()),
@@ -4583,7 +4583,7 @@ def main(argv):
         for row in parsed:
             if len(row) > 3 and row[2]:
                 video_cache[row[2]] = bool(row[3])
-        # Owner 2026-12-09 (parent): the page answering and the page carrying a post are two different facts.
+        # The page answering and the page carrying a post are two different facts.
         # `yielded` is the second one, and it is the one the health block counts.
         per[name] = {'ok': True, 'posts': len(parsed), 'yielded': bool(parsed),
                      'undated': cdiag.get('undated', 0),
@@ -4608,7 +4608,7 @@ def main(argv):
     feeds, feed_health = [], {}
     for src in FEEDS:
         if src.get('fetch') is False:
-            # Owner 2026-12-08 (parent): a desk the site refuses is not fetched again. A 301 loop every cycle
+            # A desk the site refuses is not fetched again. A 301 loop every cycle
             # buys nothing and buries the reason; the row keeps the refusal and the evidence instead.
             feed_health[src['name']] = {'ok': False, 'skipped': True, 'rows': 0,
                                         'error': src.get('reason') or 'not fetched: the source refuses access'}
@@ -4623,7 +4623,7 @@ def main(argv):
             served_by = 'mirror'
             list_in_window = None
             list_fetch = None
-            # Owner 2026-12-09 (parent): the list is opened when it is AHEAD of the mirror, not when the mirror is
+            # The list is opened when it is AHEAD of the mirror, not when the mirror is
             # old. «ميرور عمره ٢٠٠ دقيقة وليستته عمرها ١٠ دقايق = فجوة ١٩٠ دقيقة وإحنا ساكتين» - a mirror whose
             # newest row is under 360 minutes old is not stale by the absolute test and still leaves the screen
             # hours short. The list is read each build for the desks that have one (one request each) and kept
@@ -4652,7 +4652,7 @@ def main(argv):
                     rows, served_by = lrows, 'list'
         except Exception as e:  # noqa: BLE001
             if redirect_loop(e):
-                # Owner 2026-12-08 (parent): ok stays a statement about the fetch, and a redirect loop is the
+                # Ok stays a statement about the fetch, and a redirect loop is the
                 # address talking, not a dead desk. It is named on its own row, in its own list, with its own
                 # counter, so "could not read it" and "read it and there was nothing new" stay apart.
                 feed_health[src['name']] = {'ok': True, 'redirect': True, 'rows': 0,
@@ -4662,11 +4662,11 @@ def main(argv):
                 continue
             feed_health[src['name']] = dict(feed_failure(e), ms=int((time.time() - started) * 1000))
             if src.get('host'):
-                # owner 2026-12-07 (parent): four Google News queries in the same second is what trips the
+                # Four Google News queries in the same second is what trips the
                 # throttle. Six hundred milliseconds between them is cheap next to losing the site desks.
                 time.sleep(0.6)
             continue
-        # Owner 2026-12-09 (parent): the switch is automatic. A desk whose own address answered but whose
+        # The switch is automatic. A desk whose own address answered but whose
         # newest row is older than the screen window is moved to its declared alternate in the same run, and the
         # health row names which address served it. Nothing here runs for a desk that declared no alternate.
         alt_served, alt_tries = None, []
@@ -4675,14 +4675,14 @@ def main(argv):
         if not rows:
             # a desk that answers with nothing is a failed source, not a quiet one: these desks publish around
             # the clock, and an empty answer is what a changed section id or a bot wall looks like from here.
-            # Owner 2026-12-08 (parent): items that all carried a date we could not read are named as that, with
+            # Items that all carried a date we could not read are named as that, with
             # the shape, because "no items" is what a format change looks like from here.
             feed_health[src['name']] = {'ok': False, 'rows': 0, 'ms': int((time.time() - started) * 1000),
                                         'error': feed_empty_reason(diag)}
             if diag.get('shapes'):
                 feed_health[src['name']]['date_shapes'] = diag['shapes'][:3]
             continue
-        # Owner 2026-12-09 (parent): the row handed to build() is the declared source with its rows, not a
+        # The row handed to build() is the declared source with its rows, not a
         # hand-picked subset. The subset silently dropped sport_desk, so the exemption never reached the build
         # and a carried line from a sport section was still tested and still died as "not sport" - measured: 2
         # drops in the first build after the flag went in. A copy carries every flag a later rule may need.
@@ -4725,7 +4725,7 @@ def main(argv):
     items, log_items = build(posts, now, feeds=feeds, prev_items=prev_items, failed_sources=failed_sources,
                              clips=clips, videos=videos, stats=stats, graphic=graphic, names_ar=names_ar,
                              articles=articles)
-    # Owner 2026-12-09 (parent): the list that ships is the one worth spending the body budget on. build() stays
+    # The list that ships is the one worth spending the body budget on. build() stays
     # pure - it fetches nothing - so the backfill sits here, after the window and the cap have decided what the
     # reader will actually be able to open.
     backfill_bodies(items, articles)
@@ -4759,18 +4759,18 @@ def main(argv):
         feed_health[name]['wire_age_minutes'] = (
             round(age_minutes(feed_health[name]['newest'], now), 1)
             if feed_health[name].get('newest') else None)
-        # Owner 2026-12-09 (parent): closed_since came out. Measured on the served file at 12:57Z: 0 of the 16
+        # Closed_since came out. Measured on the served file at 12:57Z: 0 of the 16
         # rows carried it, and nothing in this repo read it - a field with no reader is the same defect as a
         # number with no measurement. A closed desk is a `state` with an Arabic line beside it, not a date.
         feed_health[name]['clips_dropped'] = clips.get(name, 0)
         feed_health[name]['videos_dropped'] = videos.get(name, 0)
         feed_health[name]['entered'] = [{'id': l['id'], 'published_at': l['published_at']}
                                         for l in log_items if l['channel'] == name][:10]
-    # Owner 2026-12-07 (parent): a source that answered with rows and published nothing said ok:true with
+    # A source that answered with rows and published nothing said ok:true with
     # items:0, and the owner called that a lying source_health. A publishable desk that kept no item is
     # named here as failed with the reason, so the diagnostics screen shows an empty desk as empty.
     mark_empty_desks(feed_health, stats)
-    # Owner 2026-12-07: two different questions, two different fields. refreshed_at is when this build ran and it is
+    # Two different questions, two different fields. refreshed_at is when this build ran and it is
     # what the app reads to decide the strip is stale; newest_item_at is the newest headline and only feeds the item
     # display window. A file refreshed two minutes ago whose newest headline is three hours old is a healthy feed in a
     # quiet hour, so hiding on newest_item_at would blank the strip every night for no reason.
@@ -4779,7 +4779,7 @@ def main(argv):
     # every line on the strip carries its own age, computed here so the screen never has to trust its own clock
     for it in items:
         it['age_minutes'] = round(age_minutes(it['published_at'], now), 1) if it.get('published_at') else None
-    # Owner 2026-12-07 (parent): the source health rides in the file the app reads. The worker serves root names
+    # The source health rides in the file the app reads. The worker serves root names
     # only, so a status file under health/ is unreachable to the app whatever it says; news.json is served and is
     # what the diagnostics screen already opens. One line per source, so a channel that stops posting is visible
     # by name instead of only as a thinner strip.
@@ -4799,7 +4799,7 @@ def main(argv):
     feed_sources = feed_sources_rows(health_block, feed_health, stats)
     doc = {'schema': 1, 'block': 'news_ticker', 'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
-           # Owner 2026-12-09 (parent): which revision's code produced these bytes. The lane builds on the tip it
+           # Which revision's code produced these bytes. The lane builds on the tip it
            # checked out and pushes onto a newer one, so the run id alone cannot say it.
            'built_from_sha': code_sha(ROOT),
            'newest_item_at': newest,
@@ -4813,7 +4813,7 @@ def main(argv):
                                         if i.get('age_minutes') is not None
                                         and i['age_minutes'] > doc_window(stats)),
            'max_age_minutes': doc_window(stats),
-           # Owner 2026-12-09 (parent): the window this build used, next to the one the app reads. Equal today,
+           # The window this build used, next to the one the app reads. Equal today,
            # and separate so a gate can say the strip was widened without parsing the items.
            'window_minutes': doc_window(stats),
            'desks_removed': DESKS_REMOVED,
@@ -4884,7 +4884,7 @@ def main(argv):
     return 0
 
 
-# Owner 2026-12-07 (parent): a post that opens with "watch the video" is selling the post, not reporting the
+# A post that opens with "watch the video" is selling the post, not reporting the
 # event. A teaser is stripped wherever it leads a line, in Arabic and in English, and if what is left is a
 # fragment with no actor and no action the item does not ship - a fragment is a different kind of broken.
 TEASERS = (
@@ -4913,7 +4913,7 @@ VERBS = (
 )
 
 
-# Owner 2026-12-07 (parent): a post that is a channel's own promo, a name card, a bare link or a follow-us
+# A post that is a channel's own promo, a name card, a bare link or a follow-us
 # line is not news and never enters the set. Cheaper than cleaning it afterwards, and it stops the same shape
 # arriving from a wider pull every five minutes.
 PROMO = ('اشترك', 'اشتركوا', 'تابعونا', 'تابعنا', 'قناتنا', 'للمزيد', 'زوروا', 'انضم الينا', 'للتواصل',
@@ -4968,7 +4968,7 @@ def reads_as_sentence(t):
     return len(toks) >= 5
 
 
-# Owner 2026-12-07 (parent): the owner read the served file and refused it - "الاخبار دي مش تنفع", and the
+# The owner read the served file and refused it - "الاخبار دي مش تنفع", and the
 # ask was news, not goal summaries and not "watch it here". The lines he was pointing at are written by
 # live-match bots and by desks that tag every article with its stream, and they all share one property: the
 # line's whole work is to point at a clip or a stream. So the filter runs on the headline, never on the
@@ -4988,7 +4988,7 @@ ORDINALS = frozenset(('الأول', 'الاول', 'أول', 'اول', 'الثا�
                       'التاسع', 'العاشر'))
 PHASES = ('بداية المباراة', 'بداية المباراتين', 'بداية الشوط', 'نهاية المباراة', 'نهاية المباراتين',
           'نهاية الشوط', 'انتهاء المباراة', 'انتهاء الشوط', 'بداية المباراه', 'نهاية المباراه')
-# Owner 2026-12-07 (parent): the owner's own words - "لا شاهد ولا فيديو ولا الحوارات". «شاهد» opens a pointer
+# The owner's own words - "لا شاهد ولا فيديو ولا الحوارات". «شاهد» opens a pointer
 # at a clip, so it is not a headline. The exception is the eyewitness phrase, which is a person, not a video.
 _SHAHED_POINTER = re.compile(
     r'(?<![\u0600-\u06ff])(?:و|ف|ب|ل)?شاهد(?:وا(?![\u0600-\u06ff])'
@@ -4998,23 +4998,23 @@ _EYEWITNESS = re.compile(r'شاهد\s+عيان|شهود\s+عيان')
 WATCH = ('بث مباشر', 'بث المباراة', 'القنوات الناقلة', 'القنوات الناقله', 'القناة الناقلة', 'القناه الناقله',
          'كيف تشاهد', 'كيفية مشاهدة', 'كيفية مشاهده', 'شاهد المباراة', 'مشاهدة المباراة', 'اون لاين',
          'أونلاين', 'روابط اليوم', 'بث اليوم', 'مباشر مباراة')
-# Owner 2026-12-07 (parent): a schedule is not a story. "المباريات المنقولة ليوم الثلاثاء" and "مباريات اليوم"
+# A schedule is not a story. "المباريات المنقولة ليوم الثلاثاء" and "مباريات اليوم"
 # are the TV guide the owner refused, and they carry none of the words that made a line look like a clip.
-# Owner 2026-12-07 (parent): the third costume of the TV guide - a graphic announcing the next fixture, which
+# The third costume of the TV guide - a graphic announcing the next fixture, which
 # the listing list never caught because it never says «مباريات اليوم». Measured on the four channels that post
 # them: 1 of 20 posts on RealMadridNewsHD, 1 of 19 on RealMadridWorldHD, 0 on Madrid50k and Ahly_News72 - two
 # worthless items a cycle. Only a title that BEGINS with the phrase: a preview story that mentions the next
 # match mid-sentence is real news and stays.
 _NEXT_MATCH_CARD = re.compile(r'^(?:#\s*)?(?:المباراة القادمة|المباراه القادمه)')
-# Owner 2026-12-07 (parent): "إليكم مباريات الجولة ال 10 من بطولة الدوري المصري" is a fixtures list, and the
+# "إليكم مباريات الجولة ال 10 من بطولة الدوري المصري" is a fixtures list, and the
 # listing list never had the phrase. The guard is the whole rule: a fixtures list never says نتائج, and a
 # results round-up always does, so a title carrying a results word keeps its place.
-# Owner 2026-12-08 (parent, from the owner's own screen): "ترتيب الدوري الإيطالي بعد الجولة 14 - I don't
+# "ترتيب الدوري الإيطالي بعد الجولة 14 - I don't
 # understand what that means. If you don't have it, why write the phrase at all." Five of these were on the
 # strip at once, from four desks. They all say the same two things: they open with ترتيب, and they say بعد
 # الجولة or بعد نهاية - a table snapshot, with the table inside an image.
 _STANDINGS = re.compile(r'^(?:جدول\s+)?ترتيب\s')
-# Owner 2026-12-08: the same card on the other side of the round. «ترتيب الدوري المصري قبل الجولة العاشرة» took
+# The same card on the other side of the round. «ترتيب الدوري المصري قبل الجولة العاشرة» took
 # position 1 of the strip at 00:30 and the marks only knew «بعد». A standings card is a standings card whichever
 # way the round is named.
 _STANDINGS_MARKS = ('بعد الجولة', 'بعد نهاية', 'بعد نهايه', 'قبل الجولة', 'قبل نهاية', 'قبل نهايه')
@@ -5024,7 +5024,7 @@ ROUND_FIXTURES = ('مباريات الجولة', 'مباريات الدور', '�
 RESULT_WORDS = ('نتائج', 'أهداف', 'اهداف', 'ملخص', 'ترتيب')
 LISTINGS = ('المباريات المنقولة', 'مباريات اليوم', 'مواعيد المباريات', 'مواعيد مباريات', 'جدول المباريات',
             'جدول مباريات', 'برنامج المباريات', 'مباريات الغد', 'مباريات الأسبوع', 'حصاد مباريات')
-# Owner 2026-12-07 (parent): the ticker is the present. A post about a 2025 shirt, "آخر مرة" or "في مثل هذا
+# The ticker is the present. A post about a 2025 shirt, "آخر مرة" or "في مثل هذا
 # اليوم" is archive, and an archive line crowds out a live one.
 ARCHIVE = ('آخر مرة', 'اخر مرة', 'ذكريات', 'في مثل هذا اليوم', 'أرشيف', 'ارشيف', 'موسم 2025', 'موسم 2024')
 _OLD_YEAR = re.compile(r'(?<![0-9])(20[0-2][0-5])(?![0-9])')
@@ -5037,7 +5037,7 @@ FIXTURE_MARKS = ('𝐕', '⃣')
 _LIVE_WORD = re.compile(r'(?<![\u0600-\u06ff])لايف(?![\u0600-\u06ff])')
 
 
-# Owner 2026-12-07 (parent): twenty-seven sources cover the same dozen stories. Two desks word the same
+# Twenty-seven sources cover the same dozen stories. Two desks word the same
 # event differently - "ليلة سوداء للعميد.. الاتحاد يخسر برباعية أمام الوصل" and "الوصل يزيد أوجاع الاتحاد
 # برباعية" - and a text match on the headline never sees it. So a story is compared as a bag of words: a
 # Jaccard overlap of at least half, with at least four words in common, is one story. Measured on the served
@@ -5066,7 +5066,7 @@ def story_tokens(title):
     return {w for w in words if w.isdigit() or (w not in STORY_STOP and len(w) > 1)}
 
 
-# Owner 2026-12-08 (parent): "the strip takes whatever is in news.json in order. He wants it to choose."
+# "the strip takes whatever is in news.json in order. He wants it to choose."
 # Three rules, and only three - the owner's own numbers, not a taste model:
 #   a. at most 2 lines from any one desk in the first 12
 #   b. a story two or more desks carry outranks a single-desk item of the same hour
@@ -5077,7 +5077,7 @@ PER_SOURCE_HEAD = 2
 QUOTE_FREE_HEAD = 5
 QUOTE_CAP = 0.15
 _QUOTE_LEAD = re.compile(r'^[\u0621-\u064A][\u0621-\u064A\s\.]{1,24}:')
-# Owner 2026-12-08 (parent): a name with a job behind it walks past a 24-character lead - «عصام عبد الفتاح، رئيس
+# A name with a job behind it walks past a 24-character lead - «عصام عبد الفتاح، رئيس
 # لجنة الحكام: ...» sat at position 1 in three builds running. So a longer lead counts when it names a role, and
 # does not count when it already contains two headlines of its own («مدرب الأهلي السابق.. تقارير: ...» is news).
 _ROLE_WORDS = ('مدرب', 'رئيس', 'لاعب', 'نجم', 'حارس', 'وكيل', 'مدير', 'عضو', 'حكم', 'خبير', 'مصدر',
@@ -5183,7 +5183,7 @@ def dedupe_stories(items, feed_names=(), merged=None):
         if hit:
             if merged is not None:
                 merged.append({'keeper': hit['item'], 'losers': [it]})
-            # Owner 2026-12-08 (parent): a lineup the picture reader pulled off the copy that loses the dupe is
+            # A lineup the picture reader pulled off the copy that loses the dupe is
             # still that story's lineup. Measured the same day: GOOL53/5791 (a Barcelona XI read as 9 names, 7 of
             # them in the app's map) lost to Akhbar_Alkora/239383 and the lineup died with it - the reader worked
             # and the served file showed nothing, which is worse than a reader that does not work. The rule that
@@ -5201,7 +5201,7 @@ def dedupe_stories(items, feed_names=(), merged=None):
         else:
             clusters.append({'tk': tk, 'members': [it['id']], 'sources': {it.get('source')}, 'item': it})
             kept.append(it)
-    # Owner 2026-12-08 (parent): "a story two or more desks carry outranks a single-desk item of the same hour".
+    # "a story two or more desks carry outranks a single-desk item of the same hour".
     # The merge already knows who carried it, so the count is recorded here and read by rank_items.
     for c in clusters:
         if len(c['members']) > 1:
@@ -5209,7 +5209,7 @@ def dedupe_stories(items, feed_names=(), merged=None):
     return kept, removed
 
 
-# Owner 2026-12-07 (parent): a number that looks like a year is not always a year. "شتم مورينيو بكلمة عمرها
+# A number that looks like a year is not always a year. "شتم مورينيو بكلمة عمرها
 # 2000 عام" is today's story and was dropped as archive; dropping a real headline is worse than keeping an old
 # one, because the strip is then short and nobody knows why. A year counts as archive only when nothing after
 # it says "عام" or "سنة" or "أعوام", and when it does not open a "منذ ... ولحد" range.
@@ -5228,7 +5228,7 @@ def _year_reads_as_archive(t):
     return False
 
 
-# Owner 2026-12-07 (parent): a broadcast schedule is the TV guide even when its words sit on the second or
+# A broadcast schedule is the TV guide even when its words sit on the second or
 # third line of the post - headline() keeps the first Arabic line, so a card that says «جدول البث» further down
 # looks like a bare competition line. Measured on OWSR_3: 2 of 16 posts carry one of these in the raw text, and
 # only one of them was caught, by «القنوات الناقلة» in the line that survived.
@@ -5275,14 +5275,14 @@ def clip_reason(title):
         return 'listing'
     if _STANDINGS.match(t) and any(m in t for m in _STANDINGS_MARKS):
         return 'listing'
-    # Owner 2026-12-08 (parent): two more costumes, both markers rather than shapes. A fixture card that says
+    # Two more costumes, both markers rather than shapes. A fixture card that says
     # «مباراة فريقي ... الأسبوع 20» is the round-fixtures family in a different costume, and «حساب النادي عبر» is
     # a channel's own card boilerplate the way «جدول البث» was - the card rides in behind it.
     if 'مباراة فريقي' in t and ('الأسبوع' in t or 'الجولة' in t):
         return 'listing'
     if 'حساب النادي عبر' in t:
         return 'listing'
-    # Owner 2026-12-08 (parent): "newspaper covers and bulletin indices are cards, and they come in costumes."
+    # "newspaper covers and bulletin indices are cards, and they come in costumes."
     # A cover is a cover. A bulletin is a table of contents, and what makes it one is the index it carries - a
     # bracketed number or a date - so the shape is «نشرة» plus that, not the literal line we saw tonight.
     if 'غلاف صحيف' in t:

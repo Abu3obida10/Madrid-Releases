@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """match_scorers.json: the goal scorers, side and minute of every finished match, parsed from the ysscores match page.
 
-Owner 2026-12-07: "parse goal events from the source's match page into match_scorers.json, both sides, player name and
+"parse goal events from the source's match page into match_scorers.json, both sides, player name and
 minute", "if the count for a finished match drops, refuse and tell me".
 
 Where the goals are: https://www.ysscores.com/ar/match/<ys_match_id>/x carries one block per event,
@@ -167,7 +167,7 @@ def disallowed_reasons(payload):
 def attach_reasons(row, reasons):
     """Write the source's own reason on the row's disallowed goals, and remove it where the source states none.
 
-    Owner 2026-12-07 (parent): reason_ar is the label exactly as the source wrote it, reason_state is
+    Reason_ar is the label exactly as the source wrote it, reason_state is
     'source_subtype' because the reason is the source's own subtype rather than our reading of the event, and
     reason_code is that subtype's id. The field is absent when there is no subtype. Per-field provenance rides on the
     entry: the type and the reason come from 365, the player from ysscores. Returns (row, count attached).
@@ -240,7 +240,7 @@ def events(page):
 def goals(page, include_disallowed=False):
     """[{side, minute, type, player, photo}] for the goals on the page. Empty list when the page carries none.
 
-    Owner 2026-12-08 (parent 11:26): a page prints a disallowed goal as an event of its own, and counting `len()` of
+    A page prints a disallowed goal as an event of its own, and counting `len()` of
     this list counted it - the Aalesund page reads 1-4 and its six entries are one goal, four goals and one
     \u0647\u062f\u0641 \u0645\u0644\u063a\u064a. So the default is the goals that count, and a caller that wants the
     disallowed entries as well (the list a card draws, which is a feature) asks for them by name. A caller that
@@ -296,7 +296,7 @@ def page_identity(page):
 def attach_verified_ids(doc, path=None):
     """Give a row the ys match id found on the two teams' own pages (data/scorers_ys_ids_verified.json).
 
-    Owner 2026-12-08 (parent 09:20): 32 finished rows carried a score and no list because nothing in any published
+    32 finished rows carried a score and no list because nothing in any published
     file linked them to a match page, and the builder skips a row without an id before it fetches. The id is a
     candidate, not a claim: build() re-checks every one of them against the page itself (same two teams, same order,
     same date, and the page's own goals counted to our score) and refuses the ones that disagree. Nothing here
@@ -343,7 +343,7 @@ def dedupe(scorers):
 def one_own_goal(scorers, page_goals, final=None):
     """An own goal recorded on both sides is one goal: it belongs to the side that benefits.
 
-    Owner 2026-12-07: dropping one blindly can leave the card crediting an own goal to the team that conceded it, so
+    Dropping one blindly can leave the card crediting an own goal to the team that conceded it, so
     the side kept is the one the page names for that own goal; when the page has no own goal for the player, the side
     whose count is still short of its score keeps it. Returns (scorers, dropped).
     """
@@ -375,7 +375,7 @@ def one_own_goal(scorers, page_goals, final=None):
 def _other_script(a, b):
     """True when one name is written in Arabic and the other in Latin: one goal, two spellings.
 
-    Owner 2026-12-08 (parent): the same-minute fallback answers for an entry another source left unnamed, and for
+    The same-minute fallback answers for an entry another source left unnamed, and for
     the same goal under another script. It does not answer for two different players in the same printed minute -
     stoppage time prints 90 twice, and merging those two lost a goal (Crystal Palace 2-3 Hull).
     """
@@ -387,7 +387,7 @@ def _other_script(a, b):
 def seed_from_page(row, fg_goals):
     """A goal list for a fixture only FilGoal has listed, taken from its own match page.
 
-    Owner 2026-12-08 (parent): two finished rows sat as not_parsed with a FilGoal page in hand - a page is work we
+    Two finished rows sat as not_parsed with a FilGoal page in hand - a page is work we
     can do, not a reason. The goals are published as single_source_filgoal_only because that is what they are: one
     source names them. The page is refused unless its goals add up to the score, the same guard the merge applies,
     and a page with no goal on it seeds nothing.
@@ -415,7 +415,7 @@ def seed_from_page(row, fg_goals):
 def mark_no_page(rows, page_keys, at_utc=None):
     """A finished row nobody can read is absence with a name, not a hole.
 
-    Owner 2026-12-08 (parent): five finished rows carried a result, no goal list and no reason, so they counted as
+    Five finished rows carried a result, no goal list and no reason, so they counted as
     `missing` - "we are short" - when the truth is that no FilGoal page exists for the fixture at all. The reason is
     written on the row, with the date it was established, so the count stays honest and the row stops being debt.
     """
@@ -447,7 +447,7 @@ def mark_no_page(rows, page_keys, at_utc=None):
 def agree_from_filgoal(scorers, fg_goals):
     """The other direction: a goal the file carries from ysscores alone, named again by FilGoal's own page.
 
-    Owner 2026-12-08 (parent): merge_row reads the ys page, so a goal only ysscores named could never be confirmed
+    Merge_row reads the ys page, so a goal only ysscores named could never be confirmed
     even when FilGoal has it. This is the same agreement rule with the two sources swapped: same side, same name, a
     minute either way. Only a single_source_ysscores goal is upgraded - a filgoal-only goal confirmed by a FilGoal
     page is still one source. Own goals are skipped: the page prints the side of the player who put it in, the file
@@ -570,7 +570,7 @@ ARABIC = re.compile(r'[\u0600-\u06FF]')
 def load_name_map(path=None):
     """The repo's own name map: Latin name -> Arabic name, with the 365scores athlete page it came from.
 
-    Owner 2026-12-07: four rows of match_scorers print Latin names in an Arabic feed. Names come from a source or they
+    Four rows of match_scorers print Latin names in an Arabic feed. Names come from a source or they
     stay as the feed printed them - nothing here transliterates by ear. An entry counts only when the map carries the
     Arabic spelling and the athlete page it was read from; a name the map has not resolved is left alone.
     """
@@ -600,7 +600,7 @@ def athlete_id_of(photo):
 def move_latin_names(scorers):
     """A name still in Latin after the map is not an Arabic name: it moves to name_latin, and the Arabic field is null.
 
-    Owner 2026-12-08 (main): 209 scorer rows printed a Latin name in player_name_ar. The map fills what it knows; what
+    209 scorer rows printed a Latin name in player_name_ar. The map fills what it knows; what
     is left is kept in name_latin (with the reason recorded) instead of being printed as if it were Arabic.
     """
     moved = []
@@ -651,7 +651,7 @@ def fill_names_from_map(scorers, by_name, by_id):
 def refill_names(scorers, by_name, by_id):
     """Name a goal that was written before the map knew it, using only what the row and the map already hold.
 
-    Owner 2026-12-09 (main): the map is rebuilt after the scorer rows are, and a finished match is never read again,
+    The map is rebuilt after the scorer rows are, and a finished match is never read again,
     so a goal whose Arabic name landed in the map later keeps `player_name_ar: null` for good. On 2026-12-09 that was
     64 of 92 unnamed goals. Nothing here reads the network and nothing here guesses: the Latin name and the athlete id
     are already on the row, the map is the only thing consulted, and a goal the map still cannot name keeps its
@@ -735,7 +735,7 @@ CENTRE_GOAL_TYPE = {'goal': 'normal', 'penalty_goal': 'penalty', 'own_goal': 'ow
 def centre_scorer_rows(m, h, a):
     """The goals the centre already carries for a finished fixture, in this file's own flat shape.
 
-    Owner 2026-12-07: the seed copied the score and dropped the goals, so 342 rows sat not_parsed while
+    The seed copied the score and dropped the goals, so 342 rows sat not_parsed while
     match_center.json - the very file the seed reads - already carried every scorer's name, minute and photo.
     Nothing is inferred here: a row is parsed only when the goals the centre lists add up to the score it lists, and
     a fixture whose lists disagree with its own score is left for a person (needs_review) instead of published.
@@ -749,7 +749,7 @@ def centre_scorer_rows(m, h, a):
                 'note': 'the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed'}
     home = sc.get('home') or []
     away = sc.get('away') or []
-    # 2026-12-08 (parent): a centre row whose two lists are empty has no list to disagree with. Calling that
+    # 2026-12-08: a centre row whose two lists are empty has no list to disagree with. Calling that
     # 'needs_review' told the file a disagreement existed when the truth was that nobody had read the fixture, and
     # it parked 15 rows in a queue no job walks: needs_review is a person, not_parsed is the fetch. Measured that
     # night: 15 rows dated 2026-12-07, every one with an empty object and a live-lane score, all sitting in the
@@ -865,7 +865,7 @@ def CENTRE_HIDDEN(table_path=None):
 def seed_from_centre(doc, nows=None, centre=None):
     """Give the job a row for every finished fixture the centre carries and the file does not have.
 
-    Owner 2026-12-07: the job started from its own published file and never read the centre, so a fixture the centre
+    The job started from its own published file and never read the centre, so a fixture the centre
     finished after the file was seeded (2026-12-06T00:23) was invisible to it for ever - 101 finished matches with a
     real score, 94 with a source_url, and not one scorer row written. Reading the current centre is the fix; hunting
     the source for a bug was not. Additive: a row that exists is never touched, and a fixture the centre has not
@@ -928,7 +928,7 @@ def seed_from_centre(doc, nows=None, centre=None):
 def repair_from_centre(doc, centre=None, live=None):
     """Fill the rows the file already carries from the centre, and drop a team id that was written as a match id.
 
-    Owner 2026-12-07: seed_from_centre never touches a row that exists, so the 342 rows already published stayed
+    Seed_from_centre never touches a row that exists, so the 342 rows already published stayed
     empty even though match_center.json - the file this job reads - carried their goals all along. This is the same
     reading as the seed, applied to the rows that are already there: a row is parsed when the centre's goals add up
     to the centre's score, held for review when they do not, and left not_parsed when the centre has nothing.
@@ -1029,7 +1029,7 @@ def _ys_urls(obj, out):
 def repo_match_ids(keys, root=None):
     """The ysscores match id another file in this repo already records for each match key.
 
-    Owner 2026-12-07: after the centre repair, 86 rows were still not_parsed and only 14 of them are actually missing
+    After the centre repair, 86 rows were still not_parsed and only 14 of them are actually missing
     an id - the rest sit in the same repo as the fixture, with the match page URL or ys_match_id written by the lane
     that read them. Reading it here is mechanical, not a scrape: nothing is fetched and nothing is guessed.
 
@@ -1254,7 +1254,7 @@ def reopen_false_id_conflicts(doc, root=None, pages=None):
 def normalize_scorers_lists(doc):
     """scorers is a list on every row; the unresolved state lives in scorers_state, never in the field's type.
 
-    Owner 2026-12-07: 342 seeded rows carried scorers null with scorers_state not_parsed, and the file's own note
+    342 seeded rows carried scorers null with scorers_state not_parsed, and the file's own note
     said the field is a flat list and never null. A null and an empty list look the same to any reader that does not
     also read the state, so the state carries the difference and the field keeps its type. Returns the row count
     repaired.
@@ -1266,7 +1266,7 @@ def normalize_scorers_lists(doc):
             fixed += 1
         if 'scorers_state' not in r:
             r['scorers_state'] = 'parsed' if r['scorers'] else 'not_parsed'
-    # 2026-12-08 (parent): a scored row with an empty list must never read as 'this match had no goals'.
+    # 2026-12-08: a scored row with an empty list must never read as 'this match had no goals'.
     # goals_never_read says the list was never fetched. goals_incomplete says the source's own list was short
     # of its own score, so it is withheld rather than printed: an empty list says 'not known', a short list
     # says 'this is what happened', and the second is a lie the screen cannot show. A row that carries neither
@@ -1295,7 +1295,7 @@ def normalize_scorers_lists(doc):
 def dedupe_published_rows(doc):
     """A goal a row prints twice is one goal on the served file too, and the row then has to say so.
 
-    Owner 2026-12-07 (parent): four rows carried the same goal twice - Harry Boyes 17' twice on a 6-2, and the same
+    Four rows carried the same goal twice - Harry Boyes 17' twice on a 6-2, and the same
     shape on three more - because the seed copied the centre's list as it stood and the length check ran before
     dedupe. repair_from_centre skips a row that is already parsed, so those rows were never revisited. This pass is
     the one that reaches them: the list is deduped, and because a deduped list no longer adds up to the row's own
@@ -1473,7 +1473,7 @@ def fixture_identity_groups(rows, key_index=None):
 def merge_duplicate_fixtures(doc, key_index=None):
     """One row per fixture, and a goal list only when it adds up to the score the row carries.
 
-    2026-12-08 (parent), the rule already agreed for goals: the list whose length equals the score is the one
+    2026-12-08 the rule already agreed for goals: the list whose length equals the score is the one
     that is written. When no copy's list adds up, the row is published with no list and both numbers, so it never
     pretends to be a list. When the copies carry two different scores, nothing is chosen: the row is held for
     review with both scores in its note. Returns (doc, rows merged, report).
@@ -1488,7 +1488,7 @@ def merge_duplicate_fixtures(doc, key_index=None):
             out.append(g[0])
             continue
         merged += len(g) - 1
-        # 2026-12-08 (parent, coordination): the details feed does not read one key. pick() looks the row up by
+        # 2026-12-08: the details feed does not read one key. pick() looks the row up by
         # its own match_key and then by every key in legacy_keys, so a merge that drops a key must carry it into
         # legacy_keys or that lane goes blank and reports 'the source has nothing' for a row we do hold.
         g_keys = [r.get('match_key') for r in g if r.get('match_key')]
@@ -1526,7 +1526,7 @@ def merge_duplicate_fixtures(doc, key_index=None):
                 found = _side_counts(best)
                 keep['scorers'] = []
                 keep['scorers_state'] = 'incomplete'
-                # 2026-12-08 (parent): the reason has to be on the row, not in a message, so a screen that asks
+                # 2026-12-08: the reason has to be on the row, not in a message, so a screen that asks
                 # 'why is this list empty' gets the answer from the file. Same field name the goals pass writes,
                 # so one reader finds both: goals_incomplete with the numbers and a sentence naming the sides.
                 keep['goals_incomplete'] = {
@@ -1536,7 +1536,7 @@ def merge_duplicate_fixtures(doc, key_index=None):
                             'one lists %d (%d-%d)%s' % (score[0], score[1], found[0] + found[1], found[0],
                                                          found[1],
                                                          '' if len(g) < 2 else ' out of %d rows for it' % len(g)))}
-                # 2026-12-08 (parent): computed, never a constant. 'never read' is true only when the row
+                # 2026-12-08: computed, never a constant. 'never read' is true only when the row
                 # carries no evidence that anybody read a page for it - no incomplete marker, no page and no
                 # read stamp. Here there is evidence (the incomplete marker above), so it comes out False.
                 keep['goals_never_read'] = not any(keep.get(k) for k in
@@ -1633,7 +1633,7 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
         # the disallowed entries are wanted here: they reach the row as type disallowed with their reason attached,
         # and every count taken below uses goal_count, which never counts them.
         gs = goals(page, include_disallowed=True) if page else []
-        # 2026-12-08 (parent 09:21): an id that came from the two teams' own pages is a candidate, not a claim. The
+        # 2026-12-08: an id that came from the two teams' own pages is a candidate, not a claim. The
         # page has to agree before the id is used: same two teams in the same order, same date, and the goals counted
         # on the page equal to our score. A page that disagrees is refused and the row is left exactly as it was - a
         # right list on the wrong match is worse than an empty one, and the id is refused rather than attached.
@@ -1780,7 +1780,7 @@ def build(doc, only=None, limit=None, pace=2.0, budget=1800, fetch=None, offset=
 def write_feed(doc, path=None):
     """Write this feed through save_feed, and refuse to publish a body whose marker did not move with it.
 
-    Owner 2026-12-07: the served match_scorers.json was migrated from schema 2 to 3 at 19:16Z while updated_at stayed
+    The served match_scorers.json was migrated from schema 2 to 3 at 19:16Z while updated_at stayed
     at 19:02Z, so every reader that caches by the marker was told the file had not changed when its shape had. A
     marker that can lie is worse than no marker: save_feed moves it with the body, and this fails loudly if a write
     ever comes back changed with the old marker, so the fault stops here instead of reaching the app.
@@ -1804,7 +1804,7 @@ def write_feed(doc, path=None):
 def apply_score_corrections(doc):
     """Correct a published final_score from the same records the centre reads.
 
-    Owner 2026-12-08 (parent 08:47): the centre published 3-2 and this file published 1-1 for the same match, and both
+    The centre published 3-2 and this file published 1-1 for the same match, and both
     reach the screen. The list on a corrected row belongs to the superseded score, and this file's own rule is that a
     list is written only when its count equals the score - so the list is withheld, scorers_state says needs_review and
     the note carries both numbers. A short list is worse than an empty one.
@@ -1841,7 +1841,7 @@ def apply_score_corrections(doc):
 def annotate_score_verification(doc):
     """score_verification on the rows a later read proved, the same records the centre reads.
 
-    Owner 2026-12-08 (parent 08:51): a score with no source behind it is the same gap in this file as in the centre,
+    A score with no source behind it is the same gap in this file as in the centre,
     and the page that closes it is the same page. A record whose page disagrees with this file's final_score is
     printed with both numbers instead of being written as if it agreed.
     """
@@ -1870,7 +1870,7 @@ def annotate_score_verification(doc):
 def adopt_centre_not_announced(doc, centre_path=None):
     """A fixture the centre publishes as not_announced carries that state here instead of a time.
 
-    Owner 2026-12-09 (parent): five fixtures sat in this file with a kickoff - 17:00, 17:00, 14:00, 14:00, 14:00 -
+    Five fixtures sat in this file with a kickoff - 17:00, 17:00, 14:00, 14:00, 14:00 -
     while the centre published the same two ys ids with no time and a reason: the competitions had announced none,
     and the times this file carried were the claims `data/kickoff_pins.json` had already refused with a page behind
     each refusal (the club's own calendar saying to-be-confirmed, CAF publishing a window instead of a day). A time
@@ -1935,7 +1935,7 @@ def adopt_centre_not_announced(doc, centre_path=None):
 def publish_centre_list_when_it_adds_up(doc, centre_path=None):
     """A held row publishes the centre's goal list when that list adds up to the score, and keeps the disagreement.
 
-    Owner 2026-12-09 (parent): 48 of 294 played fixtures on his screen carried a score and no scorers because the row
+    48 of 294 played fixtures on his screen carried a score and no scorers because the row
     was held - the page's list did not add up to the score. In 38 of them the centre's own list added up exactly. The
     page's disagreement is not a reason to throw away a list that is consistent with its own score, so the centre's
     list is published, and the disagreement stays on the row: `page_disagreed` true, the page's claim kept in
@@ -1979,7 +1979,7 @@ def publish_centre_list_when_it_adds_up(doc, centre_path=None):
 def compare_with_centre(doc, centre_path=None):
     """(agree, disagree, diffs) between this file's final_score and the centre's score for the same key.
 
-    Owner 2026-12-08 (parent 08:47): both files reach the same screen, so a disagreement is the user reading two
+    Both files reach the same screen, so a disagreement is the user reading two
     different results for one match. Counted and printed every run, with the keys, because a measurement that only
     exists in a report is a measurement nobody re-runs.
     """
@@ -2008,7 +2008,7 @@ def compare_with_centre(doc, centre_path=None):
 def fill_final_score_from_centre(doc, centre_path=None):
     """A finished fixture takes its final_score from the centre when the row carries none.
 
-    Owner 2026-12-09 (parent): the centre had manchester united x leipzig `status: finished` with `score {home: 1,
+    The centre had manchester united x leipzig `status: finished` with `score {home: 1,
     away: 1}` read at 22:59Z, and the scorers row for the same key carried `final_score: null` beside two goals that
     were already parsed. The number was read in the centre and the file never took it, so a finished match with two
     named goals reached the screen with no result. The centre is the same source this job already seeds rows from,
@@ -2063,7 +2063,7 @@ def fill_final_score_from_centre(doc, centre_path=None):
 def rekey_postponed_from_centre(doc, centre_path=None):
     """A fixture the centre moved takes its key with it.
 
-    Owner 2026-12-09 (parent): olympiacos x aek sat at `2026-12-05|18:00|ys:8638|ys:8563` in this file while the
+    Olympiacos x aek sat at `2026-12-05|18:00|ys:8638|ys:8563` in this file while the
     centre carried the same two ys ids at `2026-12-23|18:00|ys:8638|ys:8563` and said postponed. The fixture moved and
     the scorers row kept the old key, so the row named a match that does not exist and the two files could never meet
     on a fixture that is on his screen.
@@ -2123,7 +2123,7 @@ def rekey_postponed_from_centre(doc, centre_path=None):
 def rekey_non_id_keys(doc, channels=None):
     """A row keyed by team names or a hash is moved onto the date|time|ys:<home>|ys:<away> shape the file uses.
 
-    Owner 2026-12-09 (parent): 6 of the 415 rows carried a slug key - `2027-01-08|17:00|raja-club-athletic|al-ahly-egypt`
+    6 of the 415 rows carried a slug key - `2027-01-08|17:00|raja-club-athletic|al-ahly-egypt`
     - while the file's join key is the ys shape, so the row never met the centre's row for the same fixture even
     though ys_match_id sat in its own field. The key is proved, not guessed: match_channels.json carries this fixture
     and its own match_key holds the two ys team ids, and where its key has no time ('NA') the same record's
@@ -2243,7 +2243,7 @@ def main():
         print('id conflicts re-examined: %d reopened (the other candidate was the fixture\'s own team id), '
               '%d still held (two real ids), %d left with no id at all'
               % (heal['reopened'], heal['still_conflicting'], heal['no_id_left']))
-    # 2026-12-08 (parent 09:12): the correction runs twice on purpose. Here, before the merge, so the rows being
+    # 2026-12-08: the correction runs twice on purpose. Here, before the merge, so the rows being
     # merged and the list that survives are judged against the corrected score; and again at the end, because build()
     # rewrites final_score and would put the superseded value back. Neither pass overwrites
     # final_score_superseded, so the value that was actually published is the one the row keeps.
@@ -2258,7 +2258,7 @@ def main():
     doc, seeded = seed_from_centre(doc)
     if seeded:
         print('seeded %d finished fixture(s) the centre carries and the file did not have' % seeded)
-    # 2026-12-08 (parent): one row per fixture, before anything goes looking for goals, so a fixture is fetched
+    # 2026-12-08: one row per fixture, before anything goes looking for goals, so a fixture is fetched
     # once and the screen cannot read two different lists for the same match.
     centre_index = centre_key_index()
     doc, merged_dup, dup_report = merge_duplicate_fixtures(doc, centre_index)
@@ -2285,10 +2285,10 @@ def main():
     import centre_legacy_map as clm
     doc2['rows'], doc2['rekey'], doc2['key_map'] = clm.apply_to_doc(
         doc2['rows'], clm.load_centre_rows(CENTRE), id_fields=('filgoal_id', 'fg_match_id'))
-    # 2026-12-09 (parent): the rekey above can leave a row on the centre's team-name key while the file's join key is
+    # 2026-12-09: the rekey above can leave a row on the centre's team-name key while the file's join key is
     # the ys shape; those rows are moved onto it where the ids are proved by match_channels.
     doc2, idrep = rekey_non_id_keys(doc2)
-    # 2026-12-09 (parent): a fixture the centre moved keeps its old key here until this runs, so the row names a
+    # 2026-12-09: a fixture the centre moved keeps its old key here until this runs, so the row names a
     # match that does not exist and never meets the centre.
     _post = rekey_postponed_from_centre(doc2)
     if _post['rekeyed'] or _post['kept_with_goals']:
@@ -2309,7 +2309,7 @@ def main():
         print('rows %d | distinct matches %d | duplicates %d after the rekey'
               % (len(doc2['rows']) + merged_dup2, len(doc2['rows']), merged_dup2))
 
-    # 2026-12-08 (parent 09:11): the final pass. Applied before build() alone, the correction was overwritten: on a
+    # 2026-12-08: the final pass. Applied before build() alone, the correction was overwritten: on a
     # real run the two corrected rows came out final_score null, and a null score on a finished match is worse than the
     # wrong score it replaced. It runs after every step that rewrites a row and before the signature check, so a run
     # that changes only a score still writes. The verification note goes with it, because it compares against
@@ -2327,17 +2327,17 @@ def main():
         if marked:
             print('no FilGoal page: %d finished row(s) marked not_recorded with the reason and the read date'
                   % marked)
-    # 2026-12-09 (parent): a finished fixture with no score of its own takes the centre's. It runs after the
+    # 2026-12-09: a finished fixture with no score of its own takes the centre's. It runs after the
     # corrections, so a corrected score is never replaced by the centre's older number, and before the verification
     # note and the centre comparison, because both compare against final_score and must read the value that is
     # published.
-    # 2026-12-09 (parent): a fixture whose organiser announced no time publishes none here either, and takes the
+    # 2026-12-09: a fixture whose organiser announced no time publishes none here either, and takes the
     # centre's key shape so the two files meet on it.
     _na = adopt_centre_not_announced(doc2)
     if _na['adopted'] or _na['skipped_collision']:
         print('not_announced fixtures: %d row(s) took the centre state, %d left because the NA key is taken'
               % (_na['adopted'], _na['skipped_collision']))
-    # 2026-12-09 (parent): a held row publishes the centre's list when that list adds up to the score, with the
+    # 2026-12-09: a held row publishes the centre's list when that list adds up to the score, with the
     # page's disagreement kept on the row and counted in the build report.
     _held = publish_centre_list_when_it_adds_up(doc2)
     if _held['published']:
@@ -2387,7 +2387,7 @@ def main():
                      'published_with_page_disagreement': _held['published'],
                      'score_from_centre': fill_stats['filled'],
                      'score_from_centre_held': fill_stats['held']}
-    # 2026-12-08 (parent 09:20): the counters a reader needs every cycle, in the document and not only in a log
+    # 2026-12-08: the counters a reader needs every cycle, in the document and not only in a log
     # nobody opens. no_page sat in the build log while 32 finished rows were in it, so the number that explained the
     # gap was the one number not published.
     _states = {}

@@ -41,7 +41,7 @@ class TickerTests(unittest.TestCase):
         self.assertIn('الدوري', items[0]['title_ar'])
 
     def test_every_dropped_telegram_post_reports_its_reason(self):
-        # Owner 2026-12-09 (parent): the feed loop counted what it dropped and this one did not - measured
+        # The feed loop counted what it dropped and this one did not - measured
         # 2026-12-09 01:57Z, 192 posts a build left the file in silence against 382 read.
         stats = {}
         B.build({'chan': [
@@ -155,7 +155,7 @@ class TickerTests(unittest.TestCase):
         self.assertEqual(len(items), 2)
         self.assertGreater(items[0]['published_at'], items[1]['published_at'])
         for it in items:
-            # Owner 2026-12-08: the strip shows one line and does not ellipsize, so a long post is cut here at a
+            # The strip shows one line and does not ellipsize, so a long post is cut here at a
             # word boundary and ends in an ellipsis - the ellipsis is the signal that it was cut, not a defect.
             self.assertLessEqual(len(it['title_ar']), B.TITLE_MAX)
             self.assertTrue(it['title_ar'].endswith('...'))
@@ -192,7 +192,7 @@ class TickerTests(unittest.TestCase):
         self.assertGreater(B.age_minutes('not-a-date', NOW), 360)
 
     def test_the_cap_is_the_display_window_not_a_forty_item_budget(self):
-        """Owner 2026-12-07 (parent): the cap was what limited reach to 116 minutes, so it is raised to 120.
+        """the cap was what limited reach to 116 minutes, so it is raised to 120.
 
         232 unique Arabic items a day is one every six minutes; a 40-item file covered under two hours of it.
         """
@@ -203,7 +203,7 @@ class TickerTests(unittest.TestCase):
         self.assertGreater(len(items), 40)
 
     def test_item_carries_its_source_and_url(self):
-        """Owner 2026-12-07 (parent): the served file keeps source and url per item.
+        """the served file keeps source and url per item.
 
         The screen still draws neither of them. The file is the record, so a headline that cannot be traced
         back to the post it came from is a headline nobody can check later.
@@ -238,7 +238,7 @@ class DisplayWindow(unittest.TestCase):
 
 
 class BilingualPost(unittest.TestCase):
-    """Owner 2026-12-07 (parent): the Arabic half of a bilingual post is the headline.
+    """the Arabic half of a bilingual post is the headline.
 
     ml3bcom1 posts the English line first and the Arabic second. Dropping the channel lost real news; a
     translation engine would invent wording the channel never used. The Arabic line is already there.
@@ -263,7 +263,7 @@ class BilingualPost(unittest.TestCase):
 
 
 class Decoration(unittest.TestCase):
-    """Owner 2026-12-07 (parent): three rules, each with its own test.
+    """three rules, each with its own test.
 
     The ticker is one line. Decoration at the head of a post costs characters a reader needs for the news,
     and a stretched word or a stray underscore is not a headline. A hashtag inside a real sentence is the
@@ -373,7 +373,7 @@ class Decoration(unittest.TestCase):
 
 
 class TeaserAndFragment(unittest.TestCase):
-    """Owner 2026-12-07 (parent): no teaser leads, and a fragment never ships in their place.
+    """no teaser leads, and a fragment never ships in their place.
 
     "بالفيديو" and "شاهد" at the head of a post are selling the post. The line has to say what happened. But
     stripping a teaser off a two word caption leaves a fragment, and a fragment is a different kind of broken,
@@ -416,7 +416,7 @@ class TeaserAndFragment(unittest.TestCase):
 
 
 class NotNews(unittest.TestCase):
-    """Owner 2026-12-07 (parent): a promo, a name card, a bare link or a follow-us line never enters the set.
+    """a promo, a name card, a bare link or a follow-us line never enters the set.
 
     Three of the forty served items are a journalist's name, a pipe and a down arrow. There is no sentence in
     the post to clean, so the post is not taken in the first place. Cheaper than cleaning, and it stops the
@@ -445,7 +445,7 @@ class NotNews(unittest.TestCase):
 
 
 class ChannelName(unittest.TestCase):
-    """Owner 2026-12-07 (parent): sources[].name_ar is the channel's own name, the handle stays separate.
+    """sources[].name_ar is the channel's own name, the handle stays separate.
 
     A settings list that shows ml3bcom1 tells the reader nothing. The display name is in the preview page
     title, which the build already fetches, so naming a source costs no extra request.
@@ -463,14 +463,14 @@ if __name__ == '__main__':
     unittest.main()
 
 
-# Owner 2026-12-09 (parent): the class that used to stand here read `news.json` off disk, which the ticker
+# The class that used to stand here read `news.json` off disk, which the ticker
 # workflow rewrites every cycle - so its tests went red and green depending on the minute the suite ran, and a
 # lane owner reading the suite's colour was reading a clock. Every assertion it made about the SHAPE of the block
 # is pinned on fixtures in HealthOneVerdict, which builds its own block and cannot move. The one thing only the
 # published file can answer - "is the block in the file the app fetches, with its counters agreeing" - is a
 # guard's job, not a test's, and lives in validate_feeds with its own number.
 class HealthOneVerdict(unittest.TestCase):
-    """Owner 2026-12-08 (parent): the field that says everything is fine must not say it while a desk is down.
+    """the field that says everything is fine must not say it while a desk is down.
 
     `ok` meant channels only while feeds_ok sat beside it saying the opposite. Now there is one verdict and one
     list of what is wrong with it, so no reader has to combine two booleans to learn whether all is well.
@@ -485,11 +485,11 @@ class HealthOneVerdict(unittest.TestCase):
     def feeds(self, **over):
         """Every published desk reading normally, with the named ones overridden.
 
-        Owner 2026-12-08 (parent): the verdict is now "every published feed kept an item", so a test that hands
+        The verdict is now "every published feed kept an item", so a test that hands
         the block one feed row describes a build where the other desks were never read - which is itself a
         failure. The map has to be the whole published list.
         """
-        # Owner 2026-12-08 (parent): the map is the DECLARED list, not the feeds that happen to be publishing. A
+        # The map is the DECLARED list, not the feeds that happen to be publishing. A
         # source that refuses access is still one of ours, so a fixture that leaves it out describes a shorter
         # denominator - the exact shape that let 11 of 15 read as a green block.
         rows = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
@@ -507,7 +507,7 @@ class HealthOneVerdict(unittest.TestCase):
         return rows
 
     def test_a_desk_that_put_nothing_on_the_strip_is_named_in_not_read(self):
-        # Owner 2026-12-09 (parent): ok false over an empty failed list is a block that says something is wrong
+        # Ok false over an empty failed list is a block that says something is wrong
         # and names nothing. `failed` keeps meaning hard failures; this list names every declared feed that
         # contributed nothing, with the state it is in and the reason.
         h = self.block({'a': {'ok': True}},
@@ -541,11 +541,11 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertFalse(h['ok'])
         self.assertEqual([(r['name'], r['kind'], r['state']) for r in h['failed']],
                          [('elwatannews', 'feed', 'empty')])
-        # Owner 2026-12-08 (parent): the denominator states how many of the list can publish at all, so a
+        # The denominator states how many of the list can publish at all, so a
         # clean total never hides a desk that is off by design.
         self.assertEqual(h['feeds']['read'], len(B.DECLARED_FEEDS) - 1)
         self.assertEqual(h['feeds']['total'], len(B.FEEDS))
-        # Owner 2026-12-08 (parent): off_by_design is the hand-written list, and `declared` is everything else. A
+        # Off_by_design is the hand-written list, and `declared` is everything else. A
         # feed whose publish flag is flipped off is still declared, so it lands in `failed`, not in this count.
         self.assertEqual(h['feeds']['off_by_design'], len(B.OFF_BY_DESIGN_NAMES))
         self.assertEqual(h['feeds']['declared'], len(B.DECLARED_FEEDS))
@@ -563,7 +563,7 @@ class HealthOneVerdict(unittest.TestCase):
                          [('a', 'channel', 'fetch'), ('yallakora', 'feed', 'fetch')])
 
     def test_a_throttled_feed_is_named_a_throttle(self):
-        # Owner 2026-12-09 (parent): a 429 is a rate limit, not a dead desk. Measured this morning: shorouknews
+        # A 429 is a rate limit, not a dead desk. Measured this morning: shorouknews
         # throttled in one build at 06:56Z and read again three minutes later, alarabiya_sport at 06:11 and
         # elwatannews at 06:02 - three different desks, each back in the next build. So a throttle is its own
         # list, it is named in `not_read` with its reason, it is counted apart from `failed`, and one build of
@@ -667,7 +667,7 @@ class HealthOneVerdict(unittest.TestCase):
                        self.feeds(kooora={'ok': True, 'stale': True, 'items_kept': 28, 'items_display': 0,
                                           'newest': (self.NOW - B.dt.timedelta(minutes=400))
                                           .strftime('%Y-%m-%dT%H:%M:%SZ')}))
-        # Owner 2026-12-09 (parent, 03:50): stale is its own count now and it cannot green the gate - the desk
+        # Stale is its own count now and it cannot green the gate - the desk
         # was not read, it answered with nothing inside the display window.
         self.assertFalse(h['ok'], 'a stale desk never makes the gate green')
         self.assertEqual(h['failed'], [])
@@ -676,7 +676,7 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertEqual(h['feeds']['stale'], 1)
 
     def test_the_counters_carry_failed_and_stale_side_by_side(self):
-        # Owner 2026-12-08 (parent): a number that is not in the file is not there. A reader who only reads the
+        # A number that is not in the file is not there. A reader who only reads the
         # counters must be able to tell a desk that could not be reached from a desk that answered with nothing
         # new: different faults, different fixes, and before this only the second one was counted.
         h = self.block({'a': {'ok': True}},
@@ -696,7 +696,7 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertEqual(h['feeds']['stale'], 0)
 
     def test_a_redirect_loop_is_a_failure_and_still_named_on_its_own(self):
-        # Owner 2026-12-08 (parent), reversing this morning's ruling: a redirect read nothing, so it is a
+        # Reversing this morning's ruling: a redirect read nothing, so it is a
         # failure and it turns the gate red. It also stays named in `redirected`, because "could not reach it"
         # and "reached it and there was nothing new" are still two faults with two fixes - but neither of them
         # may read as fine. Measured on the served file at 09:44Z: alaraby_sport was here with items_kept 0 and
@@ -720,7 +720,7 @@ class HealthOneVerdict(unittest.TestCase):
         # one says the gate is red, the other says why - and the quiet desk is a recorded state in `known`.
         self.assertEqual(h['feeds']['read'], len(B.DECLARED_FEEDS) - 2)
         self.assertEqual(h['feeds']['known'], 1)
-        # Owner 2026-12-09 (parent): `unexplained` no longer stands in for the failed count - it means a feed in
+        # `unexplained` no longer stands in for the failed count - it means a feed in
         # no bucket at all, which this redirect is not. The arithmetic that has to close is read + known + failed.
         self.assertEqual(h['feeds']['unexplained'], 0)
         self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['failed'],
@@ -828,7 +828,7 @@ class HealthOneVerdict(unittest.TestCase):
         h = self.block({}, {})
         for gone in ('feeds_ok', 'feeds_failed', 'channels_read', 'channels_total', 'feeds_read', 'feeds_total'):
             self.assertNotIn(gone, h)
-        # Owner 2026-12-09 (parent): `read` counted a page that answered, so it now carries the yielded number
+        # `read` counted a page that answered, so it now carries the yielded number
         # and the two questions are named apart.
         ch = h['channels']
         self.assertEqual((ch['declared'], ch['total'], ch['fetched'], ch['yielded'], ch['read'], ch['empty']),
@@ -862,7 +862,7 @@ class HealthOneVerdict(unittest.TestCase):
             self.assertNotIn(row['name'], B.CHANNELS)
 
     def test_an_empty_desk_names_the_filter_that_emptied_it(self):
-        # Owner 2026-12-09 (parent): "none inside the 360-minute display window" was said about desks a filter
+        # "none inside the 360-minute display window" was said about desks a filter
         # had emptied, so the reader blamed the clock for our own rule.
         h = self.block({'a': {'ok': True}},
                        self.feeds(elwatannews={'ok': True, 'items_kept': 0, 'items_display': 0, 'rows': 30}),
@@ -887,7 +887,7 @@ class HealthOneVerdict(unittest.TestCase):
 
 
 class LatinOnTheBarTests(unittest.TestCase):
-    """Owner 2026-12-07 (parent): no Latin reaches the bar except a name the source gave in Latin.
+    """no Latin reaches the bar except a name the source gave in Latin.
 
     A hashtag is a tag and goes entirely; a term the sentence needs is written in its Arabic name; any other
     Latin token is dropped rather than left on screen. A capitalised Latin word is a name and stays.
@@ -930,7 +930,7 @@ class LatinOnTheBarTests(unittest.TestCase):
 
 
 class Bylines(unittest.TestCase):
-    """Owner 2026-12-07 (parent): a byline list, exact match, built from the channels' own posts.
+    """a byline list, exact match, built from the channels' own posts.
 
     A rule cannot tell "جون كروس |" from "ريال مدريد | يفوز": dropping the first would cut the subject off the
     second. So the input is a list, every entry carries the channel and post it came from, and a head that is
@@ -963,7 +963,7 @@ class Bylines(unittest.TestCase):
 
 
 class FeedLayerTests(unittest.TestCase):
-    """Owner 2026-12-07 (parent): Telegram alone held the screen up, so the build reads a second layer of outlet
+    """Telegram alone held the screen up, so the build reads a second layer of outlet
     RSS desks. A feed headline is already a headline, a desk that fails is named rather than silent, and a desk
     that failed a run does not take its headlines off the screen with it."""
 
@@ -990,7 +990,7 @@ class FeedLayerTests(unittest.TestCase):
         self.assertEqual([i['title_ar'] for i in items], ['منتخب مصر يفوز على كولومبيا في كأس العالم'])
 
     def test_a_dropped_feed_row_reports_the_reason_it_was_dropped(self):
-        # Owner 2026-12-09 (parent): four paths in the feed loop dropped a row and recorded nothing, so a desk
+        # Four paths in the feed loop dropped a row and recorded nothing, so a desk
         # whose loss came from the sport filter could only read "none inside the 360-minute display window".
         stats = {}
         B.build({}, NOW, stats=stats, feeds=[{
@@ -1006,7 +1006,7 @@ class FeedLayerTests(unittest.TestCase):
                                               'not_news': 1, 'short_title': 1}})
 
     def test_a_declared_sport_desk_does_not_have_to_prove_it_is_sport(self):
-        # Owner 2026-12-09 (parent): site:aljazeera.net/sport cannot return anything but sport, and the strict
+        # Site:aljazeera.net/sport cannot return anything but sport, and the strict
         # test was dropping 6 of its 12 in-window rows - every one of them football.
         rows = [('2026-12-06T20:00:00Z', 'غولدن غلوب 2027: الأوديسة يتصدر الترشيحات', 'u1')]
         items, _ = B.build({}, NOW, feeds=[{'name': 'aljazeera_sport', 'publish': True, 'filter_sport': True,
@@ -1022,7 +1022,7 @@ class FeedLayerTests(unittest.TestCase):
         self.assertEqual(stats['reasons'], {'not_sport': 1})
 
     def test_a_european_club_is_a_sport_signal(self):
-        # Owner 2026-12-09 (parent): the club list held sixteen Egyptian clubs, so a Barcelona academy story read
+        # The club list held sixteen Egyptian clubs, so a Barcelona academy story read
         # as "not sport". The names come from headlines these desks actually served.
         for text in ('برشلونة يفتتح أكاديميته في دمشق',
                      'توتنهام يستعد للديربي بغيابات جديدة',
@@ -1043,7 +1043,7 @@ class FeedLayerTests(unittest.TestCase):
         self.assertIn('carried_at', items[0])
 
     def test_a_live_source_still_carries_a_headline_inside_the_window(self):
-        # Owner 2026-12-07 (parent): this test used to assert the opposite - that only a failed source carried.
+        # This test used to assert the opposite - that only a failed source carried.
         # The ruling reversed it: a t.me preview holds about twenty posts, so a post leaves the preview while it
         # is still inside the six-hour window, and a source that answered perfectly would drop it. The depth is a
         # guarantee now, so a live source's old headline inside the window is carried and marked.
@@ -1081,7 +1081,7 @@ class FeedLayerTests(unittest.TestCase):
         self.assertEqual([r[1] for r in rows], ['خبر كووورة'])
 
     def test_a_403_is_named_blocked_not_a_throttle(self):
-        # Owner 2026-12-09 (parent 10:20): this test used to assert the opposite - a 403 named a throttle - which is
+        # This test used to assert the opposite - a 403 named a throttle - which is
         # the conflation the owner asked to end. Every measured jitter was a 429; a 403 is a refusal.
         import urllib.error
         err = urllib.error.HTTPError('https://news.google.com/rss', 403, 'Forbidden', {}, None)
@@ -1107,7 +1107,7 @@ class FeedLayerTests(unittest.TestCase):
 
 
 class FilterSpelling(unittest.TestCase):
-    """Owner 2026-12-08 (parent): three separate defects behind one empty desk, each pinned to a real headline
+    """three separate defects behind one empty desk, each pinned to a real headline
     that the filter dropped on the live almasryalyoum feed at 03:54Z, or admitted when it should not have.
 
     They fail differently, so they are tested separately: the spelling fold (a word list that only works when
@@ -1170,7 +1170,7 @@ class FilterSpelling(unittest.TestCase):
 
 
 class TitleCap(unittest.TestCase):
-    """Owner 2026-12-08 (parent): six of the 64 lines on the strip ended in "...", and two of them stopped on a
+    """six of the 64 lines on the strip ended in "...", and two of them stopped on a
     connector - مع, في, وهي - which is what reads as broken Arabic on a ticker. TITLE_MAX stays at 120; only
     where the cut lands changed. The fixtures are the real channel posts behind those lines, so a regression on
     the seventh line fails here first.
@@ -1225,7 +1225,7 @@ class TitleCap(unittest.TestCase):
 
 
 class GeneralDeskSignal(unittest.TestCase):
-    """Owner 2026-12-08 (parent): a general desk publishes only when the line carries a positive sport signal,
+    """a general desk publishes only when the line carries a positive sport signal,
     and the politics vocabulary is the second line rather than the first.
 
     The row that forced it is on the served strip: a Netanyahu headline about forming a cabinet, admitted by
@@ -1280,7 +1280,7 @@ class GeneralDeskSignal(unittest.TestCase):
 
 
 class HashtagIsATag(unittest.TestCase):
-    """Owner 2026-12-08 (parent): a post whose only line is a tag published the tag as the news.
+    """a post whose only line is a tag published the tag as the news.
 
     The measured shape, from PSG_Arabic_3 on 2026-12-08: the caption opens with
     "#_لويس_انريكي_عن_سافونوف_______ | #PSG" and the answer the manager gave sits after the pipe. tidy() turns
@@ -1313,7 +1313,7 @@ class HashtagIsATag(unittest.TestCase):
 
 
 class BodyIsThePost(unittest.TestCase):
-    """Owner 2026-12-08 (parent): the body is what the post said, and nothing the channel decorates it with.
+    """the body is what the post said, and nothing the channel decorates it with.
 
     The measured shape, from PSG_Arabic_3 and RealMadrIdArabic18 on 2026-12-08: the caption opens with an emoji,
     a bullet dash and a tag, and closes with the channel's own signature ("@PSG_Arabic_3" between two rules). A
@@ -1343,7 +1343,7 @@ class BodyIsThePost(unittest.TestCase):
 
 
 class GraphicLineup(unittest.TestCase):
-    """Owner 2026-12-08 (parent): the caption points at a picture and the picture holds the news.
+    """the caption points at a picture and the picture holds the news.
 
     The Arabic names come from the app's own map (player_names_ar.json), never from a transliteration: a name
     the map does not carry is served exactly as the graphic spelled it.
@@ -1381,7 +1381,7 @@ class GraphicLineup(unittest.TestCase):
 
 
 class FixtureRowIsNotNews(unittest.TestCase):
-    """Owner 2026-12-08 (parent): "مباراة X و Y" is a match page, not a headline, and it was on the strip."""
+    """"مباراة X و Y" is a match page, not a headline, and it was on the strip."""
 
     def test_the_match_page_title_is_dropped(self):
         for title in ('مباراة كارتاخينا و اشبيلية', 'مباراة ريوس ديبورتيو و ريال سوسيداد',
@@ -1396,7 +1396,7 @@ class FixtureRowIsNotNews(unittest.TestCase):
 
 
 class LeftoverNameCard(unittest.TestCase):
-    """Owner 2026-12-08 (parent): the channel's name card survives the tag and Latin strips as a bare "ال"."""
+    """the channel's name card survives the tag and Latin strips as a bare "ال"."""
 
     POST = ('• 🚨 🚨 #بــرنــامــج °» الـ CHTV 📰 - يُعد مايكل أوليسي الصفقة التي يحلم بها ريال مدريد.')
 
@@ -1408,7 +1408,7 @@ class LeftoverNameCard(unittest.TestCase):
         head = B.headline(B.clean('الزمالك يعلن جدول أعمال الجمعية العمومية'))
         self.assertTrue(head.startswith('الزمالك'), head)
 
-    # Owner 2026-12-08 (parent): the same name card leaves the outlet in front of the story in two more
+    # The same name card leaves the outlet in front of the story in two more
     # shapes - "ال:" (AS:) and "الاس،" (AS،). Measured on the served file at 09:10:30Z: 3 of 117 lines began
     # that way, and removing it emptied none of them.
     def test_the_outlet_before_a_colon_is_not_the_headline(self):
@@ -1426,7 +1426,7 @@ class LeftoverNameCard(unittest.TestCase):
 
 
 class GraphicMustBeALineup(unittest.TestCase):
-    """Owner 2026-12-08 (parent): a table graphic carries names too, and the reader called it a lineup.
+    """a table graphic carries names too, and the reader called it a lineup.
 
     Measured on the first served build that carried c16 (08:34:55Z): attempted 6, too_few 5, and the sixth gave
     24 names, 0 shirt numbers and 1 Arabic name - a table, read as a lineup. The real lineup that day gave 19
@@ -1464,7 +1464,7 @@ class GraphicMustBeALineup(unittest.TestCase):
 
 
 class LineupBelongsToTheTeamInTheTitle(unittest.TestCase):
-    """Owner 2026-12-09 (parent): «01382b634042» was published as «تشكيلة ريال مدريد» with seven Arsenal players
+    """«01382b634042» was published as «تشكيلة ريال مدريد» with seven Arsenal players
     in it, because the reader read the whole picture and that picture prints both teams.
 
     The picture is split at the midline, the half is picked by the header and by the squads themselves, and a name
@@ -1536,7 +1536,7 @@ class LineupBelongsToTheTeamInTheTitle(unittest.TestCase):
 
 
 class TheFileIsBoundedByItsWindowNotByACap(unittest.TestCase):
-    """Owner 2026-12-09 (parent): «مفيش سقف. مش سقف رقمي» - any cap, two lines or two hundred, is the same defect
+    """«مفيش سقف. مش سقف رقمي» - any cap, two lines or two hundred, is the same defect
     as the list being cut, in a different haircut. What bounds the file is the freshness window.
 
     A cap did stand in this build for one cycle and was inert: it read `items_display` off the feed config, and
@@ -1563,7 +1563,7 @@ class TheFileIsBoundedByItsWindowNotByACap(unittest.TestCase):
         self.assertFalse(hasattr(B, 'cap_by_display'))
 
     def test_a_closed_desk_is_a_state_not_a_date_field(self):
-        # Owner 2026-12-09 (parent): closed_since came out. 0 of the 16 served rows carried it and nothing read
+        # Closed_since came out. 0 of the 16 served rows carried it and nothing read
         # it; the row already says what the desk is doing in `state`, and `state_ar` is what the screen prints.
         row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
                                 {'ok': True, 'items_display': 0, 'newest_display': '2026-12-09T05:40:00Z'})
@@ -2018,7 +2018,7 @@ class AQuietChannelIsNotARedGate(unittest.TestCase):
 
 
 class HealthCannotLie(unittest.TestCase):
-    """Owner 2026-12-08 (parent): a desk that kept nothing is a failure, whatever bucket it moved to.
+    """a desk that kept nothing is a failure, whatever bucket it moved to.
 
     Measured on the served file at 09:44Z: alaraby_sport was in `redirected` with items_kept 0 and
     newest_on_wire null, and the same block said ok:true with feeds.failed:0.
@@ -2034,7 +2034,7 @@ class HealthCannotLie(unittest.TestCase):
         return B.source_health_block(self.NOW, per or {}, rows, items or [], {}, {}, {})
 
     def rows(self, **over):
-        # Owner 2026-12-08 (parent): the declared list, not the publishing list. A source that refuses access is
+        # The declared list, not the publishing list. A source that refuses access is
         # still one of ours, so a fixture built from `publish` describes a denominator that shrinks with the
         # failures - the shape that made 11 of 15 read as green.
         rows = {f['name']: {'ok': True, 'items_kept': 4, 'items_display': 2}
@@ -2053,7 +2053,7 @@ class HealthCannotLie(unittest.TestCase):
         return rows
 
     def test_the_gate_is_green_and_degraded_on_a_refused_source(self):
-        """Owner 2026-12-09 (parent, 04:54): the measured state of the served block - declared 12, read 11, one
+        """the measured state of the served block - declared 12, read 11, one
         refused_known, stale 0, failed 0, unexplained 0 - must read ok true with degraded true. A gate that is
         red for ever is not a gate: the next real fault would be invisible in the same colour."""
         if not B.REFUSED_KNOWN_NAMES:
@@ -2062,7 +2062,7 @@ class HealthCannotLie(unittest.TestCase):
                                                        'refused': True}})
         block = self.health(rows)
         feeds = block['feeds']
-        # Owner 2026-12-09 (parent): the counts follow the declared list, not a number typed into a test. Adding
+        # The counts follow the declared list, not a number typed into a test. Adding
         # a desk to FEEDS is a deliberate change; it should not turn a test red for arithmetic, and it must not
         # leave the test quietly describing a denominator that no longer exists.
         self.assertEqual((feeds['declared'], feeds['read'], feeds['refused_known'], feeds['stale'],
@@ -2072,7 +2072,7 @@ class HealthCannotLie(unittest.TestCase):
         self.assertTrue(block['degraded'], 'a declared source that refuses us is degraded')
 
     def test_an_empty_desk_names_the_filter_that_emptied_it(self):
-        # Owner 2026-12-09 (parent): measured on the served file at 04:47Z - shorouknews carried
+        # Measured on the served file at 04:47Z - shorouknews carried
         # dropped_by_reason {not_sport: 30} and an error that said "no row inside the window", because the block
         # explained every desk with a name left over from the loop above it. The row has to name the filter.
         stats = {'reasons_by_source': {'shorouknews': {'not_sport': 30}}}
@@ -2092,7 +2092,7 @@ class HealthCannotLie(unittest.TestCase):
                 for i in range(n)]
 
     def test_a_stale_desk_does_not_colour_the_gate_while_the_strip_is_healthy(self):
-        """Owner 2026-12-09 (parent, 07:00): the measured night. Two desks quiet since 22:00 and the strip still
+        """the measured night. Two desks quiet since 22:00 and the strip still
         carrying 76 items with its newest minutes old - the app has news to show, so the gate is green and
         `stale` is reported in `degraded`, in `degraded_counts` and by name in `not_read`."""
         rows = self.rows(alarabiya_sport={'ok': True, 'items_kept': 22, 'items_display': 0,
@@ -2131,13 +2131,13 @@ class HealthCannotLie(unittest.TestCase):
         block = self.health(rows)
         feeds = block['feeds']
         self.assertEqual(feeds['stale'], 1)
-        # Owner 2026-12-09 (parent, 07:00): the same stale desk no longer colours the gate by itself - it does
+        # The same stale desk no longer colours the gate by itself - it does
         # so here because the fixture carries no items at all, so the strip is not being fed.
         self.assertFalse(block['ok'], 'a stale desk over an empty strip keeps the gate red')
         self.assertTrue(block['degraded'])
 
     def test_the_removed_desk_keeps_its_reason_and_the_way_back(self):
-        # 2026-12-10 (parent): alaraby_sport refused us on every feed path, so it is out of FEEDS and its record
+        # 2026-12-10: alaraby_sport refused us on every feed path, so it is out of FEEDS and its record
         # is in DESKS_REMOVED with the address that refused and the day. One entry puts it back.
         self.assertNotIn('alaraby_sport', [f['name'] for f in B.FEEDS])
         self.assertNotIn('alaraby_sport', B.DECLARED_FEEDS)
@@ -2180,7 +2180,7 @@ class HealthCannotLie(unittest.TestCase):
         self.assertIn('المصدر رافض الوصول', row['error'])
 
     def test_a_desk_that_stopped_says_so_in_words(self):
-        # Owner 2026-12-09 (parent): the label is not for today (0 stale rows at 13:02Z), it is for the first
+        # The label is not for today (0 stale rows at 13:02Z), it is for the first
         # time a desk goes quiet, so an empty list has a reason on it instead of looking like a quiet news day.
         row = B.feed_source_row({'name': 'a', 'url': 'u', 'items_display': 2},
                                 {'ok': True, 'items_display': 0, 'newest_display': '2026-12-09T05:40:00Z'})
@@ -2230,13 +2230,13 @@ class HealthCannotLie(unittest.TestCase):
         self.assertEqual(block['feeds']['read'], len(B.DECLARED_FEEDS))
 
     def test_a_published_feed_that_kept_nothing_is_a_recorded_state_not_a_success(self):
-        # Owner 2026-12-08 (parent), 12:09: "a feed that reads but produces no news is not ok - it is stale or
+        # 12:09: "a feed that reads but produces no news is not ok - it is stale or
         # empty with a recorded state, a known state, not a failure, and not a success either." So it leaves
         # `failed`, it is named in `known`, and it is NOT counted in `read` - which is why the three numbers
         # still add up to the declared list.
         name = self.published[0]
         block = self.health(self.rows(**{name: {'ok': True, 'items_kept': 0, 'items_display': 0}}))
-        # Owner 2026-12-09 (parent, 04:54): an empty desk is accounted for and the gate is green; `degraded`
+        # An empty desk is accounted for and the gate is green; `degraded`
         # is what says a declared feed kept nothing.
         self.assertTrue(block['ok'], 'an empty desk is accounted for')
         self.assertTrue(block['degraded'], 'an empty desk is degraded')
@@ -2271,7 +2271,7 @@ class HealthCannotLie(unittest.TestCase):
     def test_a_feed_that_is_off_by_design_is_named_in_off_not_failed(self):
         if not self.off:
             self.skipTest('no desk is off by design today')
-        # Owner 2026-12-08 (parent): "publish False" is not the same as off by design. alaraby_sport is publish
+        # "publish False" is not the same as off by design. alaraby_sport is publish
         # False and still DECLARED, so this test has to name a desk from the hand-written list.
         name = B.OFF_BY_DESIGN_NAMES[0]
         rows = self.rows()
@@ -2302,7 +2302,7 @@ class HealthCannotLie(unittest.TestCase):
 
 
 class FeedDateFormats(unittest.TestCase):
-    """Owner 2026-12-08 (parent): every date shape the desks actually emit, one test each, plus the shape none
+    """every date shape the desks actually emit, one test each, plus the shape none
     of them sends yet.
 
     The list is a census, not a guess: all fifteen feeds in FEEDS were fetched live on 2026-12-08 and their raw
@@ -2390,7 +2390,7 @@ class FeedDateFormats(unittest.TestCase):
 
 
 class FeedRetry(unittest.TestCase):
-    """Owner 2026-12-08 (parent): a feed that fails with an HTTPError is tried twice, and the row says so.
+    """a feed that fails with an HTTPError is tried twice, and the row says so.
 
     This is a mitigation, not a fix. alaraby_sport answered 301 "redirect error that would lead to an infinite
     loop" from the runner's address at 19:13Z, and the same URL answered 200 to the same UA from elsewhere
@@ -2428,7 +2428,7 @@ class FeedRetry(unittest.TestCase):
         B.urllib.request.urlopen = urlopen
 
     def test_a_301_is_not_retried_even_when_a_second_try_would_answer(self):
-        # Owner 2026-12-08 (parent): a 301 means "the address moved", not "the desk is down", and when it points
+        # A 301 means "the address moved", not "the desk is down", and when it points
         # at itself a second request walks the same loop. The retry spent a request and a two-second sleep and
         # came back with the same answer, so it goes: the cycle treats the desk as having nothing new.
         # (This test used to assert the opposite - one retry, then `retried: true` - and that decision is the one
@@ -2474,7 +2474,7 @@ class FeedRetry(unittest.TestCase):
 
 
 class FeedUrlPointsAtTheFeed(unittest.TestCase):
-    """Owner 2026-12-08 (parent): a feed URL that answers a redirect page is a feed that can stop working
+    """a feed URL that answers a redirect page is a feed that can stop working
     without anyone noticing, and the desk then reads as quiet. almountakhab's /rss answers a 266-byte HTML
     meta-refresh page; /feed serves 30 items."""
 
@@ -2532,7 +2532,7 @@ class TheWindowIsFixedTest(unittest.TestCase):
 
 
 class BodyBackfillTest(unittest.TestCase):
-    """Owner 2026-12-09 (parent): «الخبر ينزل كامل». Measured on the served file at 09:34Z: 201 items, 66 with a
+    """«الخبر ينزل كامل». Measured on the served file at 09:34Z: 201 items, 66 with a
     body, and every item without one was older than the ones with one - the body is fetched when a line is first
     built and never again, so a carried story keeps the nothing it got."""
 
@@ -2574,7 +2574,7 @@ class BodyBackfillTest(unittest.TestCase):
         self.assertEqual(c['backfill_attempted'], 0)
 
 class BodyKindTest(unittest.TestCase):
-    """Owner 2026-12-09 (parent): «رقم بيقيس حاجة مش المفروض تتقاس بيفضل يبان عطل». Measured on the served file at
+    """«رقم بيقيس حاجة مش المفروض تتقاس بيفضل يبان عطل». Measured on the served file at
     09:34Z: 135 of 201 rows had no body and 27 of those were t.me posts with no page to read at all."""
 
     def test_a_channel_post_is_a_post_not_a_missing_article(self):
@@ -2623,7 +2623,7 @@ class BodyKindTest(unittest.TestCase):
             self.assertIn(name, B.PUBLISHER_PROBE)
 
     def test_the_probe_asks_each_desk_once_and_stamps_the_answer(self):
-        # Owner 2026-12-09 (parent): «طلب واحد لكل ناشِر (٩ طلبات، رخيصة)»
+        # «طلب واحد لكل ناشِر (٩ طلبات، رخيصة)»
         asked = []
 
         def fetch(url):
@@ -2663,7 +2663,7 @@ class BodyKindTest(unittest.TestCase):
         self.assertEqual(c['publisher_list'], {})
 
 class SitemapBodyTest(unittest.TestCase):
-    """Owner 2026-12-09 (parent): «لو طابقت عنوان غلط، البودي اللي هيطلع خبر تاني. والبودي الغلط أسوأ من الفاضي
+    """«لو طابقت عنوان غلط، البودي اللي هيطلع خبر تاني. والبودي الغلط أسوأ من الفاضي
     بكتير». So one exact match after normalisation fills a row; two candidates is a skip, never a pick."""
 
     LIST = ('<url><loc>https://www.elwatannews.com/news/details/1</loc>'
@@ -2744,7 +2744,7 @@ class SitemapBodyTest(unittest.TestCase):
         self.assertEqual(c['sitemap_missing'], 0)
 
 class PublisherListTest(unittest.TestCase):
-    """Owner 2026-12-09 (parent): «الميرور بيأخّر الأخبار ساعات. المصدر الأساسي يبقى ليستة الناشر نفسه». Measured
+    """«الميرور بيأخّر الأخبار ساعات. المصدر الأساسي يبقى ليستة الناشر نفسه». Measured
     the same morning: aljazeera's own list had a 07:40Z story while the mirror's newest row was 00:00Z."""
 
     XML = ('<urlset><url><loc>https://www.aljazeera.net/sport/2026/12/9/a</loc>'

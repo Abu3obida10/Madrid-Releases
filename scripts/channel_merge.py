@@ -19,6 +19,7 @@ Usage: channel_merge.py [--write] [--match KEY] [--disputed]
 import json
 import feed_stamp
 import os
+import re
 import sys
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -506,6 +507,39 @@ def platform_names():
     return out
 
 
+# Pipeline parent 2026-12-10 (0234): names the file's own table cannot spell, added here rather than in the data
+# file so the table has one author (this lane) and a published file is never hand-edited. Measured on the live file
+# at 11:41:55Z: 66 of 310 broadcast records carry no platform, on 17 channel names. «الكأس 1..9» (30 records) and
+# «On Sport Max / Plus / ON Sport / أون سبورت» (18) are one platform each with numbered or suffixed channels, and
+# the token below is what names them.
+PLATFORM_ALIASES_ADDED = {
+    'On Sport': ['on sport', 'أون سبورت', 'on sport max', 'on sport plus'],
+    'الكأس': ['الكأس', 'alkass', 'al kass'],
+}
+
+
+def platform_from_table(channel, idx, exact):
+    """(platform, how) from the file's own table: the name as written, then without a trailing number.
+
+    Pipeline parent 2026-12-10 (0234): «ثمانية 1» and «ثمانية 2» (13 records) are the Thmanyah network's own
+    channels. «ثمانية» sits in platform_aliases_exact precisely so the bare token cannot claim a sibling, which is
+    why the name as written matches nothing - so the trailing number is dropped and what remains is compared as a
+    whole name through the same table. The number is only ever dropped to reach a platform the remaining name
+    matches on its own; it never widens a token match, so no sibling can be claimed by another.
+    """
+    import build_broadcasts as bb  # noqa: PLC0415  (same directory, one copy of the matcher)
+    got = bb.platform_of(channel, idx, exact)
+    if got:
+        return got, 'exact'
+    name = str(channel or '').strip()
+    stripped = re.sub(r'\s+\d{1,2}$', '', name)
+    if stripped and stripped != name:
+        got = bb.platform_of(stripped, idx, exact)
+        if got:
+            return got, 'suffix'
+    return None, None
+
+
 def platform_alias_fill(doc, rows):
     """Fill a broadcast's platform from the file's own platform_aliases, with build_broadcasts' matcher.
 
@@ -514,23 +548,49 @@ def platform_alias_fill(doc, rows):
     its own fill read channel_alias_ar.json by channel_id instead - a different table, keyed by an id a merged row
     need not be listed under. So the rebuild dropped 28 platforms the build had already named. One table, one
     matcher: both steps now read the same index through the same function.
+
+    Every value written here is marked (`platform_from_alias`), because the channel-name rejection below cannot
+    tell a table answer from a source repeating the channel's own name - and MBC and TIME Sport are both, so the
+    rejection was emptying a value this function had just filled.
     """
     try:
         import build_broadcasts as bb  # noqa: PLC0415  (same directory, one copy of the matcher)
     except Exception:  # noqa: BLE001
         return 0
-    idx = bb.build_platform_index(doc.get('platform_aliases'), doc.get('platform_aliases_exact'))
+    aliases = dict(doc.get('platform_aliases') or {})
+    for platform, names in PLATFORM_ALIASES_ADDED.items():
+        have = [str(n) for n in (aliases.get(platform) or [])]
+        aliases[platform] = have + [n for n in names if n not in have]
+    idx = bb.build_platform_index(aliases, doc.get('platform_aliases_exact'))
     exact = doc.get('platform_aliases_exact') or {}
     filled = 0
     for r in rows:
         for b in r.get('broadcasts') or []:
             if b.get('platform') or not b.get('channel'):
                 continue
-            got = bb.platform_of(b['channel'], idx, exact)
+            got, how = platform_from_table(b['channel'], idx, exact)
             if got:
                 b['platform'] = got
+                b['platform_from_alias'] = how
                 filled += 1
     return filled
+
+
+def platform_unmapped(rows):
+    """The channel names nothing in the table can name, with how many records each carries.
+
+    Pipeline parent 2026-12-10 (0234): three names are on the live file and no alias or table entry covers them -
+    «الوطنية (بث أرضي)», «القناة الأرضية الجزائرية», «الجزائرية السادسة». They are recorded and counted, never
+    guessed: a platform invented for them would be a value on the card with nothing behind it.
+    """
+    out = {}
+    for r in rows:
+        for b in r.get('broadcasts') or []:
+            if b.get('platform') or not b.get('channel'):
+                continue
+            name = str(b['channel']).strip()
+            out[name] = out.get(name, 0) + 1
+    return dict(sorted(out.items(), key=lambda kv: (-kv[1], kv[0])))
 
 
 def pick_platform(cid, channel, plats):
@@ -742,6 +802,13 @@ def reject_channel_name_platforms(rows):
             if not p or not b.get('channel') or norm(p) != norm(b.get('channel')):
                 continue
             if (b.get('channel_kind') or '') not in PLATFORM_KINDS_WITHOUT_ONE:
+                continue
+            if b.get('platform_from_alias'):
+                # Pipeline parent 2026-12-10 (0234): this value is the file's own table answering, not a source
+                # repeating the channel's name. MBC and TIME Sport are both - the channel is named after the
+                # platform - and rejecting them here emptied a value the run had filled four lines earlier. That is
+                # how a file goes out with 66 records and no platform while its own table can name two of them.
+                b['platform_kept_because'] = 'the alias table names this platform for this channel'
                 continue
             b['platform_rejected'] = p
             b['platform'] = None
@@ -1026,8 +1093,15 @@ def main():
             print('REFUSED', k2['match_key'], k2['channel'], k2['platform'], k2['channel_kind'])
         print('REFUSED to publish: a platform that was filled would become empty. Fix the build instead.')
         return 1
+    unmapped = platform_unmapped(rows)
+    if unmapped:
+        print('platform unmapped (no alias, not guessed): %d record(s) on %d name(s) | %s'
+              % (sum(unmapped.values()), len(unmapped),
+                 ', '.join('%s=%d' % (n, c) for n, c in list(unmapped.items())[:5])))
     log = {'schema': 'channel-merge/1', 'run_at': now(),
            'platform_dropped_on_tv_rows': recorded[-100:],
+           'platform_unmapped': unmapped,
+           'platform_unmapped_records': sum(unmapped.values()),
            'rule': ('key is (platform, channel_id); a value one source carries and another does not is '
                     'confirmed; two different values are both kept as variants; no source name is written '
                     'into match_channels.json - attribution is here only'),

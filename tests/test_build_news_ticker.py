@@ -102,7 +102,7 @@ class TickerTests(unittest.TestCase):
             if s['url'] == 'https://primary.example/rss':
                 return ('<rss><channel><item><title>خبر قديم عن الأهلي</title>'
                         '<link>https://primary.example/1</link>'
-                        '<pubDate>Sun, 06 Dec 2026 15:00:00 GMT</pubDate></item></channel></rss>', False)
+                        '<pubDate>Fri, 04 Dec 2026 15:00:00 GMT</pubDate></item></channel></rss>', False)
             return ('<rss><channel><item><title>الأهلي يفوز على الزمالك في الدوري</title>'
                     '<link>https://alt.example/1</link>'
                     '<pubDate>Sun, 06 Dec 2026 23:50:00 GMT</pubDate></item></channel></rss>', False)
@@ -2742,6 +2742,77 @@ class SitemapBodyTest(unittest.TestCase):
         B.sitemap_body(items, c, fetch_list=lambda u: self.LIST, fetch_body=lambda u, t, c: 'نص')
         self.assertEqual(c['sitemap_matched'], 0)
         self.assertEqual(c['sitemap_missing'], 0)
+
+class TheScreenWindowDecidesNothingAboutReading(unittest.TestCase):
+    """2026-12-10: one number for what shows was deciding which address is read, in three places.
+
+    `c101` fixed the file cut, `c155` the list gate, and this is the third: the alternate switch. A desk whose
+    newest row is four hours old is not stopped - the ladder still has three hours of it to show - and the run
+    must not replace its rows with another address's on the strength of the screen window.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 10, 3, 52, tzinfo=B.dt.timezone.utc)
+
+    def rows(self, minutes_ago):
+        at = (self.NOW - B.dt.timedelta(minutes=minutes_ago)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        return [(at, 'خبر عن الأهلي في الدوري', 'https://www.kooora.com/a')]
+
+    def test_a_desk_four_hours_old_is_not_a_desk_to_replace(self):
+        self.assertFalse(B.feed_content_is_stale(self.rows(249), self.NOW))
+
+    def test_a_desk_with_nothing_in_the_day_is(self):
+        self.assertTrue(B.feed_content_is_stale(self.rows(25 * 60), self.NOW))
+
+    def test_a_desk_with_no_rows_at_all_is(self):
+        self.assertTrue(B.feed_content_is_stale([], self.NOW))
+
+
+class TheMirrorOnlyDesksAreOneNamedLine(unittest.TestCase):
+    """A reader a month from now has to see seven desks on the mirror, not one quiet desk."""
+
+    def test_the_line_names_every_desk(self):
+        rows = {'kooora': {'ok': True, 'rows': 30, 'mirror_only': 30, 'served_by': 'mirror', 'items_kept': 0},
+                'aljazeera_sport': {'ok': True, 'rows': 30, 'mirror_only': 30, 'served_by': 'mirror',
+                                    'items_kept': 0}}
+        block = B.source_health_block(B.dt.datetime(2026, 12, 10, 3, 52, tzinfo=B.dt.timezone.utc),
+                                      {}, rows, [], {}, {}, {})
+        self.assertEqual(block['mirror_only_desks']['count'], 2)
+        self.assertEqual(block['mirror_only_desks']['names'], ['kooora', 'aljazeera_sport'])
+        self.assertIn('mirror_only_desks: 2 (kooora, aljazeera_sport)', block['mirror_only_desks']['line'])
+
+
+class TheListDecidesWhichAddressIsRead(unittest.TestCase):
+    """2026-12-10: a desk with a usable list is served by its list, not by a mirror that cannot publish.
+
+    Measured 03:52Z: kooora's list answered 200 with 268 rows and 107 publishable inside the day, newest four hours
+    old; the build served its mirror instead, thirty rows all dropped as `mirror_link`, zero on the screen. The
+    screen window had closed the gate on a list that was the only road out.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 10, 3, 52, tzinfo=B.dt.timezone.utc)
+
+    def rows(self, minutes_ago, n=3, mirror=False):
+        out = []
+        for i in range(n):
+            at = (self.NOW - B.dt.timedelta(minutes=minutes_ago + i)).strftime('%Y-%m-%dT%H:%M:%SZ')
+            url = 'https://news.google.com/rss/articles/x%d' % i if mirror else 'https://www.kooora.com/a%d' % i
+            out.append((at, 'عنوان %d' % i, url))
+        return out
+
+    def test_a_list_four_hours_old_beats_a_mirror_that_cannot_publish(self):
+        # `mirror_rows` is the mirror rows that can still publish, which for a Google News mirror is none of them:
+        # every row is a mirror link and the policy drops it. kooora at 03:52Z is exactly this shape.
+        self.assertTrue(B.list_serves(self.rows(249, 10), [], self.NOW))
+
+    def test_an_empty_list_leaves_the_mirror(self):
+        self.assertFalse(B.list_serves([], self.rows(5, 30, mirror=True), self.NOW))
+
+    def test_a_list_older_than_the_build_window_is_not_a_list(self):
+        self.assertFalse(B.list_serves(self.rows(25 * 60, 10), self.rows(5, 30, mirror=True), self.NOW))
+
+    def test_a_mirror_that_can_publish_and_is_fresher_keeps_the_desk(self):
+        self.assertFalse(B.list_serves(self.rows(120, 10), self.rows(5, 30), self.NOW))
+
 
 class PublisherListTest(unittest.TestCase):
     """«الميرور بيأخّر الأخبار ساعات. المصدر الأساسي يبقى ليستة الناشر نفسه». Measured

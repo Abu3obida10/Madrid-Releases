@@ -3061,16 +3061,38 @@ def feed_content_is_stale(rows, now):
     A feed that answers 200 is not a feed that is alive. Measured on alarabiya_sport
     at 04:01Z: ok true, 30 rows, 22 kept in 24h, and its newest row 2026-12-08T21:58Z - six hours old, nothing
     inside the 360-minute display window. The request succeeded and the content had stopped, and only the second
-    fact matters to the strip. `stale` already follows this number; this is the same test, named once so the
-    switch below cannot drift from the verdict above.
+    fact matters to the strip.
+
+    2026-12-10: this read DISPLAY_MINUTES, and it does not only colour a verdict - it decides whether the run reads
+    the desk's alternate address. A desk whose newest row was four hours old counted as stopped and its rows were
+    replaced by an alternate's, while the strip still had hours of that desk to show. The screen window deciding
+    which address is read is the same fault as the list gate that served a mirror over a working list: one number
+    for what shows, used where the question is what to read. An alternate is worth a request when the desk has
+    nothing publishable in the day, not when its newest row is older than the two hours the screen shows.
     """
     if not rows:
         return True
-    return age_minutes(rows[0][0], now) > DISPLAY_MINUTES
+    return age_minutes(rows[0][0], now) > WINDOW_H * 60
 
 
 # «الليستة تتفتح لما أحدث صف فيها أحدث من أحدث صف في الميرور بأكتر من ~٢٠ دقيقة».
 LIST_AHEAD_MIN = 20
+
+
+def list_serves(list_rows, mirror_rows, now):
+    """Whether the publisher's list carries this desk instead of its mirror.
+
+    The window that decides which address to read is the build window, not the screen window. Measured 2026-12-10
+    03:52Z: kooora's list answered 200 with 268 rows, newest 23:43:32Z - four hours old, nothing inside the
+    120-minute screen window, 107 publishable inside the day - and the build served its mirror instead: thirty
+    rows, every one a Google link, all dropped as `mirror_link`, zero on the screen. The list was the only road
+    that could publish and the gate that closed it was the screen's two hours. The screen window decides what
+    shows, and the ladder widens it; it has no business choosing which address is read.
+    """
+    usable = [r for r in (list_rows or ()) if age_minutes(r[0], now) <= WINDOW_H * 60]
+    if not usable:
+        return False
+    return list_is_ahead(list_rows, mirror_rows)
 
 
 def list_is_ahead(list_rows, mirror_rows):
@@ -4458,6 +4480,14 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # every row these desks sent was a Google News mirror, so nothing of theirs can be published: one
             # list and one line, instead of eight desks reading as if they had stopped.
             'mirror_only': mirror_only_rows,
+            # one line a reader can find a month from now: how many desks were served by a mirror that cannot
+            # publish, and which ones. Seven of them is not one quiet desk, and the count alone says that.
+            'mirror_only_desks': {
+                'count': len(mirror_only_rows),
+                'names': [r['name'] for r in mirror_only_rows],
+                'line': ('mirror_only_desks: %d (%s)' % (len(mirror_only_rows),
+                                                         ', '.join(r['name'] for r in mirror_only_rows)))
+                        if mirror_only_rows else 'mirror_only_desks: 0'},
             # a channel that answered but has posted nothing for CHANNEL_SILENT_HOURS: named with its last post,
             # because "the channel went quiet" is a coverage hole and the only row that would say so
             'channel_silent': channel_silent_rows,
@@ -4648,7 +4678,7 @@ def main(argv):
                 # mirror the list has to beat (see list_is_ahead)
                 mirror_publishable = [r for r in rows
                                       if not is_mirror_link(r[2] if len(r) > 2 else None)]
-                if list_in_window and list_is_ahead(lrows, mirror_publishable):
+                if list_serves(lrows, mirror_publishable, now):
                     rows, served_by = lrows, 'list'
         except Exception as e:  # noqa: BLE001
             if redirect_loop(e):
@@ -4689,10 +4719,20 @@ def main(argv):
         feeds.append(dict(src, rows=rows))
         if src.get('host'):
             time.sleep(0.6)
-        feed_health[src['name']] = {'ok': True, 'rows': len(rows), 'newest': rows[0][0] if rows else None,
-                                    'lang': src.get('lang'), 'publish': bool(src.get('publish')),
-                                    'served_by': served_by, 'mirror_only': mirror_rows,
-                                    'ms': int((time.time() - started) * 1000)}
+        row = {'ok': True, 'rows': len(rows), 'newest': rows[0][0] if rows else None,
+               'lang': src.get('lang'), 'publish': bool(src.get('publish')),
+               'served_by': served_by, 'mirror_only': mirror_rows,
+               'ms': int((time.time() - started) * 1000)}
+        if served_by == 'mirror' and rows and mirror_rows == len(rows):
+            # The mirror is not a feed line. Every row it answers with is a Google link, and the policy drops all
+            # of them, so a desk served by it publishes nothing this build. The row says it in words instead of
+            # reading as a healthy desk that happened to be quiet, and `feeds_read` does not count it.
+            row['mirror_only_failure'] = True
+            row['error'] = 'mirror only - every row will be dropped by policy'
+            if src.get('list_news') is False:
+                row['policy'] = 'blocked by robots policy, 0 by design'
+                row['error'] += '; blocked by robots policy, 0 by design'
+        feed_health[src['name']] = row
         if list_in_window is not None:
             # the desk had a list and the row says what it held inside the window, whether it served or not: a
             # fallback can never be read as a desk that never had a list at all, and a list that served can be
@@ -4832,8 +4872,11 @@ def main(argv):
                       'channels_empty': sorted(n for n, v in per.items() if v.get('ok') and v.get('posts') == 0),
                       'posts_read': sum((v.get('posts') or 0) for v in per.values()),
                       'channels_failed': sorted(n for n, v in per.items() if not v.get('ok')),
+                      # a desk served by its mirror only is not a read: every row it answered is dropped by
+                      # policy, so counting it here is the report saying a road works when it carries nothing
                       'feeds_read': sum(1 for v in feed_health.values()
-                                        if v.get('ok') and not v.get('redirect')),
+                                        if v.get('ok') and not v.get('redirect')
+                                        and not v.get('mirror_only_failure')),
                       'feeds_failed': feeds_failed,
                       'feeds_redirected': sorted(n for n, v in feed_health.items() if v.get('redirect')),
                       'throttled': throttled_feeds, 'blocked': blocked_feeds,

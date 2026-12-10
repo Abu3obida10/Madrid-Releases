@@ -1,29 +1,31 @@
 {
   "schema": 1,
-  "apk_file": "arda-v0.1.109-209-95f69d4.apk",
-  "version_name": "0.1.109",
-  "version_code": 209,
+  "apk_file": "arda-v0.1.110-210-3bfbc30.apk",
+  "version_name": "0.1.110",
+  "version_code": 210,
   "application_id": "com.uobidah.madridlauncher",
   "source_repo": "Abu3obida10/Real-TV",
   "source_ref": "trial-1882",
-  "build_commit": "95f69d4a969d453e9e973c12ff56a9f90ffa6762",
-  "code_commit": "95f69d4a969d453e9e973c12ff56a9f90ffa6762",
-  "parent_commit": "5c6494c6951740dd4067c1bb26cdc93f0d39e7af",
-  "signed": { "sha256": "58f3b0ca04500cbfe0c0cc1a21ac2dc0577d36dc96c87b824a3a12f4dea13592", "byte_size": 5040989 },
+  "build_commit": "3bfbc30ada6d4e26f04eb7dff657a7a660df5876",
+  "code_commit": "3bfbc30ada6d4e26f04eb7dff657a7a660df5876",
+  "parent_commit": "95f69d4a969d453e9e973c12ff56a9f90ffa6762",
+  "signed": {
+    "sha256": "83698c05931e9feb15b12b4f80f6751a9fa9219f59ae679e3e25c5ad3b93072f",
+    "byte_size": 5040989
+  },
   "signer_sha256": "a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a",
   "signer_dn": "CN=Arda Launcher, OU=Launcher, O=Mostafa Hassan, L=Alexandria, C=EG",
-  "built_at_utc": "2026-12-10T02:49:39Z",
+  "built_at_utc": "2026-12-10T04:36:32Z",
   "changes": [
-    "match card: the team name's type follows the card's own scale (AppType.Body * s) instead of a fixed 36sp, so the name is no longer clipped by the card (208 render: names visible y 313-329, hard cut at 329)",
-    "home: the boot weather card left the overlay over the match band; it is drawn bottom-centre above the app row (padding bottom 305dp) and covers no match card. The overlay now carries the adhan and adhkar rungs only",
-    "settings: the section header row takes a 24dp safe inset (geometry.safe_inset), because the gold label ended at x 1916 of 1920 on the 208 render"
+    "match card: each team name is measured with rememberTextMeasurer before it is drawn and takes the largest size on a 36/34/32/30/28/26sp ladder that fits its column; the row stays 43dp and the ellipsis is the last resort only",
+    "match card: the competition, state and venue rows are wrapped with wrapContentHeight(Alignment.CenterVertically, unbounded = true), the ScoreBand pattern, so their ink is no longer cut by the row height"
   ],
   "verification": {
-    "dex": "classes.dex sha256 4041824b7a4e41f36d37b16643ef69c6, differs from 208's 32bbd287bab2084c11ac35e5b431f63a",
-    "badging": "versionCode 209, versionName 0.1.109, minSdk 24, targetSdk 30",
+    "dex": "classes.dex sha256 7cf91dce11c627bf5442aedaf9ca7ade6316211fc4a031d39513e6800ac7903e, differs from 209's 4041824b7a4e41f36d37b16643ef69c6",
+    "badging": "versionCode 210, versionName 0.1.110, minSdk 24, targetSdk 30",
     "signer": "apksigner verify ok, certificate a848150a",
     "installed_on_device": false,
-    "render_1920x1080": false
+    "render_1920x1080": true
   },
-  "notes": "Byte size equals 208's 5040989 exactly; the dex hash differs, so this is a different build. No emulator or device exists in this environment, so the APK was never installed or launched on Android. The Robolectric launch test on this code was killed mid-run by the sandbox, so no render of 209 exists yet."
+  "notes": "Byte size equals 209's 5040989 exactly; the dex hash differs, so this is a different build. The names were rendered at 1920x1080 from the shipped composables (LongNameCardRenderTest, 8 pictures at the full row width and at the favourites width) and all eight names are whole with no ellipsis. No emulator or device exists in this environment, so the APK was never installed or launched on Android. The commentator/channel strip still touches both card edges; that is the 213 item."
 }

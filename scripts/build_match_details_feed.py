@@ -3999,7 +3999,7 @@ def team_page_for(tid, club_profile, team_blocks):
     return out
 
 
-def team_info_block(side, tid, club_profile, tb, crests):
+def team_info_block(side, tid, club_profile, tb, crests, now=None):
     """What a source states about one club, for the info half of the details screen.
 
     Every value names the page it came from and when that page was read. Nothing is invented and nothing is
@@ -4060,7 +4060,18 @@ def team_info_block(side, tid, club_profile, tb, crests):
         for k in ('date', 'competition', 'home', 'away', 'is_home', 'match_url'):
             if nm.get(k) not in (None, ''):
                 nxt[k] = nm[k]
-        put('next_match', nxt, S_TEAM_PAGE, tb_url, tb_read)
+        if tb_read:
+            # the read stamp rides on the block itself as well as in provenance: the date below is what the
+            # screen draws, and how old that reading is has to be readable without opening another map
+            nxt['read_at_utc'] = tb_read
+        when = _epoch(nxt.get('date'))
+        if when is not None and when <= (now if now is not None else time.time()):
+            # "next" is a claim about the clock. A match that has kicked off is not next, and a page read
+            # before it kicked off still carries it as next: the block is not published and the team says why,
+            # instead of a past date drawn under a word that means the future
+            out['next_match_absent'] = 'kickoff_passed'
+        else:
+            put('next_match', nxt, S_TEAM_PAGE, tb_url, tb_read)
     crest = crests.get(tid) or {}
     if crest.get('crest'):
         put('crest', crest['crest'], S_CRESTS, crest.get('source_url'), crest.get('read_at_utc'))

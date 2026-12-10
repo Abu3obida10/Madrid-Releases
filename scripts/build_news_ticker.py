@@ -247,6 +247,14 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
 # around matches like the rest, so silence is a reason to stop spending a request on them, not a verdict.
 # The pause is no longer a list a person edits: a channel quiet for CHANNEL_PAUSE_HOURS is paused by the clock
 # and comes back by itself on its first new post. The one entry that used to live here is kept as a record.
+# Owner 2026-12-10 (parent): the channels measured and closed in telegram_channels_status.NOT_FETCHED are not
+# fetched here either - one registry, so a channel cannot be paused in one lane and read in another.
+try:  # noqa: SIM105
+    import telegram_channels_status as _tcs
+    _NOT_FETCHED = _tcs.NOT_FETCHED
+except Exception:  # noqa: BLE001
+    _NOT_FETCHED = {}
+CHANNELS = [c for c in CHANNELS if c not in _NOT_FETCHED]
 CHANNELS_PAUSED_RECORD = [
     {'name': 'ZTT9I', 'decided': '2026-12-09',
      'reason': 'last post 2026-12-03T20:12Z, 5 days of silence at the measurement (2026-12-09 11:12Z)'},

@@ -346,6 +346,16 @@ TG_PAUSED = {
 }
 
 # Putting a name back in the fetch list is the whole of bringing it back: delete its TG_PAUSED entry.
+# Owner 2026-12-10 (parent): a channel that is read every cycle and produces nothing is paused the same way, and the
+# record lives in one place (telegram_channels_status.NOT_FETCHED) so this lane and the news lane cannot disagree
+# about which channels are being fetched.
+try:  # noqa: SIM105 - the import is optional: a tree without the status module still fetches its channels
+    import telegram_channels_status as _tcs
+    _NOT_FETCHED = _tcs.NOT_FETCHED
+except Exception:  # noqa: BLE001
+    _NOT_FETCHED = {}
+for _name, _rec in _NOT_FETCHED.items():
+    TG_PAUSED.setdefault(_name, dict(_rec, measured_by='channel lane, t.me/s preview at 2026-12-10T13:58Z'))
 TG = [c for c in TG_ALL if c not in TG_PAUSED]
 TG_UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
 

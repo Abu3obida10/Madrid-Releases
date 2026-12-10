@@ -58,6 +58,61 @@ OWNER_LIST = ['onsidear2', 'OWSR_3', 'magicoo3', 'matches_today2', 'matches_toda
               'YSMSPRZ72', 'Koortk_Goals', 'FASTERGOALEGYY', 'OffsideOffside1', 'MEDIAYSMSPORTS1']
 
 
+# Owner 2026-12-10 (parent): the channels that are read every cycle and produce nothing, with the measurement that
+# closed them. A reader that reads and finds nothing makes the lane look alive: the shape is healthy and the rows are
+# zero. Each entry carries its last post and the date it was measured, so a month from now the answer to "why is this
+# not being fetched" is written down rather than recomputed.
+#
+# Measured with one GET each on t.me/s at 2026-12-10T13:58Z: all answered 200 with 15-20 posts, so none of them is
+# dead - they publish, and what they publish is not a fixture's channel.
+NOT_FETCHED = {
+    'matches_today2': {
+        'state': 'read_no_yield',
+        'why': 'publishes subscription adverts, not channel names',
+        'last_post_at': '2026-12-10T09:52:21Z',
+        'measured_at': '2026-12-10T13:58:00Z',
+    },
+    'Europaking_md26': {
+        'state': 'read_no_yield',
+        'why': 'publishes goal videos, not channel names',
+        'last_post_at': '2026-12-10T10:44:56Z',
+        'measured_at': '2026-12-10T13:58:00Z',
+    },
+    'FASTERGOALEGYY': {
+        'state': 'read_no_yield',
+        'why': 'publishes religious posts, not football',
+        'last_post_at': '2026-12-10T03:07:49Z',
+        'measured_at': '2026-12-10T13:58:00Z',
+    },
+    'YSMSPRZ72': {
+        'state': 'read_no_yield',
+        'why': 'publishes player news and social-media reposts, not channel names',
+        'last_post_at': '2026-12-10T11:52:45Z',
+        'measured_at': '2026-12-10T13:58:00Z',
+    },
+    'onsidear2': {
+        'state': 'read_no_yield',
+        'why': 'publishes results and video, not a channel table',
+        'last_post_at': '2026-12-09T22:00:03Z',
+        'measured_at': '2026-12-10T13:58:00Z',
+    },
+    'connecttechnologyplus': {
+        'state': 'read_no_yield',
+        # Owner 2026-12-10 (parent), in his words. An m3u8 is not a channel: it is a restream of beIN that is not
+        # licensed to him, and storing one turns a public frequency into something else with a legal risk on him
+        # personally. The links are never stored and the channel is out of the fetch list.
+        'why': 'بتنشر لينكات ريبستريم، مش أسماء قنوات',
+        'last_post_at': '2026-12-09T20:22:08Z',
+        'measured_at': '2026-12-10T13:58:00Z',
+    },
+}
+
+
+def is_not_fetched(name):
+    """True when this handle was measured and closed. One place decides, so the lanes cannot disagree."""
+    return str(name) in NOT_FETCHED
+
+
 def load(path, default=None):
     p = path if os.path.isabs(path) else os.path.join(ROOT, path)
     try:

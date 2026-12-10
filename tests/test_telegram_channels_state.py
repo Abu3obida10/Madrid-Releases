@@ -67,10 +67,14 @@ class TheFetchListDropsOnlyThroughARecord(unittest.TestCase):
     def test_every_paused_name_carries_the_measurement_that_took_it_out(self):
         self.assertTrue(M.TG_PAUSED)
         for name, rec in M.TG_PAUSED.items():
-            self.assertIn(name, M.TG_ALL, '%s is paused and not even in the list' % name)
+            # a paused name is named either in this lane's own list or in the registry the lanes share: a pause
+            # whose channel is named nowhere cannot be reversed by deleting one entry
+            self.assertTrue(name in M.TG_ALL or name in T.NOT_FETCHED,
+                            '%s is paused and named in no list' % name)
             self.assertTrue(rec.get('why'), '%s is paused with no reason' % name)
             self.assertTrue(rec.get('measured_at'), '%s is paused with no date on the measurement' % name)
-            self.assertIn(rec.get('state'), ('gone', 'quiet'))
+            # a channel read every cycle that produces nothing is paused on the same record, with its own state
+            self.assertIn(rec.get('state'), ('gone', 'quiet', 'read_no_yield'))
 
     def test_a_paused_channel_is_not_fetched(self):
         for name in M.TG_PAUSED:

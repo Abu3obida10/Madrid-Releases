@@ -26,18 +26,17 @@ class EveryPublishedNameFollowsTheTable(unittest.TestCase):
         cls.seen = G.team_spellings(G._load('match_table.json'), G._load('match_center.json'),
                                     G._load('match_channels.json'))
 
-    # 2026-12-10: two ids were decided today (102102 النادي الإفريقي, 165184 إيست بنغال) and match_table.json has not
-    # been rebuilt since, so it still prints the old form. That is a pending rebuild, not a builder ignoring a
-    # decision - the file is older than the decision. The ceiling is the ratchet: a NEW disagreement fails here.
-    UNAPPLIED_CEILING = 2
+    # 2026-12-10: the two ids decided today (102102 النادي الإفريقي, 165184 إيست بنغال) were applied to
+    # match_table.json by the same pass the builder runs at its save, so the ceiling is zero: from here on, a published
+    # name that disagrees with a written decision fails this test.
+    UNAPPLIED_CEILING = 0
 
     def test_no_new_team_name_disagrees_with_a_written_decision(self):
         unapplied = sorted((v[2], v[3]) for v in self.verdicts if v[0] == 'UNAPPLIED' and v[1] == 'team')
         self.assertLessEqual(
             len(unapplied), self.UNAPPLIED_CEILING,
             'more published names disagree with data/team_names.json than the two pending rebuilds: %s' % unapplied)
-        self.assertEqual([i for i, _d in unapplied if i not in ('102102', '165184')], [],
-                         'a name disagrees with a decision that is not a pending rebuild: %s' % unapplied)
+        self.assertEqual([i for i, _d in unapplied], [], 'a published name disagrees with its decision: %s' % unapplied)
 
     def test_a_team_printed_two_ways_has_a_decision_or_is_named_here(self):
         """Two spellings of one id and no decision is the defect this file exists for. It is counted, not failed, and

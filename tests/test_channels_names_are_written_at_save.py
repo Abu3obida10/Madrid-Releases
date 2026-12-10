@@ -24,6 +24,10 @@ import team_names  # noqa: E402
 # a decided id from the repo's own table: 10189 prints شالكة, and the served channels file carried شالكه
 DECIDED_ID = '10189'
 
+# 2026-12-10: save_feed refuses a write to match_channels.json that does not say whether it ran the scope filter.
+# This test builds its own document from nothing, so it did not filter anything, and it says so the way a writer does.
+SCOPE = {'merged': False, 'by': 'test_channels_names_are_written_at_save'}
+
 
 def _decided():
     table = team_names.load()
@@ -48,26 +52,26 @@ class ChannelsNamesAtSave(unittest.TestCase):
     def test_a_wrong_spelling_is_fixed_by_whoever_saves(self):
         want = _decided()
         doc = _channels('شالكه')
-        feed_stamp.save_feed(self.path, doc)
+        feed_stamp.save_feed(self.path, doc, scope=SCOPE)
         written = json.load(io.open(self.path, encoding='utf-8'))
         self.assertEqual(written['matches'][0]['home_name_ar'], want)
 
     def test_the_marker_moves_because_the_content_moved(self):
         # the pass runs before the comparison, so a save that fixes a name is a save whose marker moves
-        changed, stamp = feed_stamp.save_feed(self.path, _channels('شالكه'))
+        changed, stamp = feed_stamp.save_feed(self.path, _channels('شالكه'), scope=SCOPE)
         self.assertTrue(changed)
         self.assertTrue(stamp)
 
     def test_a_second_save_of_the_same_content_changes_nothing(self):
-        feed_stamp.save_feed(self.path, _channels('شالكه'))
+        feed_stamp.save_feed(self.path, _channels('شالكه'), scope=SCOPE)
         before = feed_stamp.marker(json.load(io.open(self.path, encoding='utf-8')))
-        changed, stamp = feed_stamp.save_feed(self.path, _channels('شالكه'))
+        changed, stamp = feed_stamp.save_feed(self.path, _channels('شالكه'), scope=SCOPE)
         self.assertFalse(changed)
         self.assertEqual(stamp, before)
 
     def test_a_row_already_right_is_left_alone(self):
         want = _decided()
-        changed, _ = feed_stamp.save_feed(self.path, _channels(want))
+        changed, _ = feed_stamp.save_feed(self.path, _channels(want), scope=SCOPE)
         self.assertTrue(changed)  # the file did not exist before, so this write is a change
         written = json.load(io.open(self.path, encoding='utf-8'))
         self.assertEqual(written['matches'][0]['home_name_ar'], want)
@@ -77,7 +81,7 @@ class ChannelsNamesAtSave(unittest.TestCase):
         doc = {'schema': 3, 'matches': [{'match_key': 'k', 'home_ar': 'شالكه', 'home_team_id': 10189,
                                          'away_ar': 'هامبورغ', 'away_team_id': 9789}]}
         self.assertIsNone(feed_stamp.reapply_team_names(doc))
-        feed_stamp.save_feed(self.path, doc)
+        feed_stamp.save_feed(self.path, doc, scope=SCOPE)
         written = json.load(io.open(self.path, encoding='utf-8'))
         self.assertEqual(written['matches'][0]['home_ar'], 'شالكه')
 

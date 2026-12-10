@@ -37,8 +37,8 @@ sys.path.insert(0, HERE)
 import ar_text  # noqa: E402  the one Arabic fold
 
 
-def _load(name):
-    path = os.path.join(ROOT, name)
+def _load(name, root=None):
+    path = os.path.join(root or ROOT, name)
     try:
         with open(path, encoding='utf-8') as fh:
             return json.load(fh)
@@ -46,9 +46,9 @@ def _load(name):
         return None
 
 
-def decisions():
+def decisions(root=None):
     """{team id: the one name decided for it} - written down, never recomputed."""
-    doc = _load(os.path.join('data', 'team_names.json'))
+    doc = _load(os.path.join('data', 'team_names.json'), root)
     out = {}
     for t in (doc or {}).get('teams') or []:
         if t.get('id') and t.get('name'):
@@ -94,13 +94,17 @@ def competition_spellings(canon_map):
 
 
 def audit(root=None):
-    """(verdicts, counts). A verdict is (kind, id, decided name, {spelling: where})."""
-    global ROOT
-    if root:
-        ROOT = root
-    table, centre, channels = _load('match_table.json'), _load('match_center.json'), _load('match_channels.json')
-    canon_map = _load('competition_ids_canonical_map.json')
-    decided = decisions()
+    """(verdicts, counts). A verdict is (kind, id, decided name, {spelling: where}).
+
+    2026-12-10: this used to assign the module-level ROOT when a caller passed a fixture directory, so one test that
+    audited a three-file fixture left every later read in that process pointed at the fixture - the coverage line then
+    counted six names out of the 578 the served files print, and the run reported a clean file it had not read.
+    `root` is passed down to every read now and the module global never moves.
+    """
+    table, centre, channels = (_load('match_table.json', root), _load('match_center.json', root),
+                               _load('match_channels.json', root))
+    canon_map = _load('competition_ids_canonical_map.json', root)
+    decided = decisions(root)
     out = []
     # the canonical map is itself the written decision for a competition: name_ar is the one published spelling
     # and `spellings` the aliases it is also known by.

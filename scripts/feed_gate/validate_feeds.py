@@ -820,6 +820,12 @@ REPORTING_CHECKS = frozenset({
     # resolves to nothing is counted and named, not failed: ambiguity is not a lie. `input_missing` is a check that
     # could not run because the file it compares against was not there - a state, said out loud.
     "fotmob_match_id_resolves_to_a_team", "fotmob_id_unresolved", "input_missing",
+    # "فحص غير متصنّف هو فحص محدش يعرف هو بيمنع نشر ولا لأ." Both report.
+    # `index_file_missing` is an index row pointing at a lineup file that is not in the tree: the app asks for a
+    # fixture's lineup and gets nothing, which is a hole in one screen, not an unreadable file. `worker_meta_unreadable`
+    # is a build record, not served content. Neither is in the "the app cannot read this file" class, so neither
+    # blocks a publish; if the owner wants the first to block, that is one word here and a different decision.
+    "index_file_missing", "worker_meta_unreadable",
     "channel_names_not_compared",     # the comparison never ran: said out loud rather than passed
     "channel_name_absent_from_centre",  # a channel fixture the centre has no row for: never compared, so not a pass
     # Owner 2026-12-08 (parent, 15:44 EET): "قاعدة الاسم مينفعش تقفل النشر قبل إن طبقة القنوات تنسخ الاسم ...
@@ -2385,6 +2391,13 @@ def check_crest_coverage(res, rows, ctx):
     """Every team id a match row points at needs a crest, or the screen shows an empty square."""
     by_id = ctx.get("crests_by_id")
     if not by_id:
+        # "فحص بيرجع أخضر لأنه مشافش حاجة، مش لأنه فحص ولقى كل حاجة تمام. والفرق بين
+        # الاتنين هو الفرق بين أمان وكدب." A crest file that is missing, unreadable or holds no teams left this
+        # check returning nothing at all - the same silence as a floor, and it reads as a pass. It names which of
+        # the three happened, because they are fixed in different places.
+        add_warning(res, "input_missing", 1,
+                    "crest coverage did not run: crests_by_id.json is %s, so a team with no crest cannot be seen"
+                    % ctx.get("crests_state", "not loaded"), [ctx.get("crests_state", "not loaded")])
         return
     ids = set()
     for _k, r in rows:
@@ -6230,11 +6243,16 @@ def main(argv=None):
             channels_doc = None
     ctx["channels"] = channels_index(channels_doc)
     cb_path = os.path.join(a.dir, "crests_by_id.json")
+    # A file that is not there, a file that will not parse and a file that holds no teams all leave the crest
+    # check with nothing to compare, and from inside the check all three looked the same: silence. The state
+    # travels so the check can say which one it was.
+    ctx["crests_state"] = "missing" if not os.path.exists(cb_path) else "unreadable"
     if os.path.exists(cb_path):
         try:
             cb = json.load(open(cb_path))
             ctx["crests_by_id"] = {str(t.get("ys_team_id")): t for t in cb.get("teams") or []
                                    if isinstance(t, dict)}
+            ctx["crests_state"] = "loaded" if ctx["crests_by_id"] else "empty"
         except Exception:                      # noqa: BLE001
             pass
 

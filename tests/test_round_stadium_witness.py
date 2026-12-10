@@ -404,9 +404,18 @@ class TheRoundComesFromAPageAndNeverFromTheRow(unittest.TestCase):
         rec['round_ar_provenance'].pop('read_at_utc')
         self.assertFalse(B.round_witnessed(rec), 'a file name with no read time is still not a witness')
 
-    def test_the_frozen_loader_claims_no_url_and_names_its_stamp(self):
+    def test_the_frozen_loader_states_each_pages_own_read_and_skips_a_page_without_one(self):
+        """Pipeline parent 2026-12-10 (15:13): the file's one `generated_at` is not any page's read time.
+
+        The stamp belongs to the run that wrote the file; taking it as every page's read made a re-read of one page
+        move the read time of all of them, which is the witness being a stamp again. Each page now states the read
+        that produced it, and a page that states none is not an entry at all.
+        """
         doc = {'generated_at': '2026-12-06T01:11:48Z',
-               'pages': {'123': {'round': 'الجولة 16 - مباراة الذهاب', 'stadium': 'استاد', 'referee': 'حكم'}}}
+               'pages': {'123': {'round': 'الجولة 16 - مباراة الذهاب', 'stadium': 'استاد', 'referee': 'حكم',
+                                 'read_at_utc': '2026-12-10T12:59:59Z',
+                                 'read_url': 'https://www.ysscores.com/ar/match/123/x'},
+                         '456': {'round': 'الجولة 3', 'stadium': 'استاد'}}}
         with tempfile.TemporaryDirectory() as td:
             path = os.path.join(td, 'ys_match_page.json')
             with open(path, 'w', encoding='utf-8') as f:
@@ -418,12 +427,31 @@ class TheRoundComesFromAPageAndNeverFromTheRow(unittest.TestCase):
             finally:
                 B.YS_FROZEN_MATCH_PAGE = kept
         page = pages['123']
-        self.assertNotIn('source_url', page)
-        self.assertEqual(page['read_at_utc'], '2026-12-06T01:11:48Z')
-        self.assertEqual(page['page_source'], 'frozen_2026-12-06')
-        self.assertEqual(B.round_source_label(page), 'ys_match_page.json#123 (frozen_2026-12-06)')
+        self.assertEqual(page['read_at_utc'], '2026-12-10T12:59:59Z',
+                         'the read time is the page\'s own, not the file\'s stamp')
+        self.assertEqual(page['source_url'], 'https://www.ysscores.com/ar/match/123/x')
+        self.assertEqual(page['page_source'], 'frozen_2026-12-10')
+        self.assertEqual(B.round_source_label(page), 'ys_match_page.json#123 (frozen_2026-12-10)')
         self.assertEqual(B.round_source_label({'page_id': '9', 'page_source': 'live'}),
                          'channel_ys_layer.json#9')
+        self.assertNotIn('456', pages, 'a page with no read time of its own witnesses nothing')
+
+    def test_a_drop_the_row_later_made_good_does_not_stay_on_the_row(self):
+        """A row that dropped a round for want of a witness and then drew the same words off a page must not keep the
+        drop record: it would say "no witness" about a value that now has one (37 rows did at 2737b7f9)."""
+        rec = {'match_key': 'k', 'round_ar': 'الجولة 6',
+               'round_dropped': {'reason': 'removed_unwitnessed', 'value': 'الجولة 6', 'named_by': 'unrecorded'},
+               'round_ar_provenance': {'source': 'ys_match_page', 'read_at_utc': '2026-12-10T12:59:59Z',
+                                       'source_url': 'https://www.ysscores.com/ar/match/5836989/x'}}
+        self.assertEqual(B.settle_round_line(rec), B.ROUND_NAMED)
+        self.assertNotIn('round_dropped', rec)
+        rec2 = {'match_key': 'k2', 'round_ar': 'الجولة 7',
+                'round_dropped': {'reason': 'removed_unwitnessed', 'value': 'الجولة 6', 'named_by': 'unrecorded'},
+                'round_ar_provenance': {'source': 'ys_match_page', 'read_at_utc': '2026-12-10T12:59:59Z',
+                                        'source_url': 'https://www.ysscores.com/ar/match/5836989/x'}}
+        self.assertEqual(B.settle_round_line(rec2), B.ROUND_NAMED)
+        self.assertEqual(rec2['round_dropped']['value'], 'الجولة 6',
+                         'a different round that was dropped is still recorded')
 
     def test_the_loader_counts_a_header_it_could_not_split(self):
         with tempfile.TemporaryDirectory() as td:

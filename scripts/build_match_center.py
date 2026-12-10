@@ -3804,21 +3804,32 @@ def load_frozen_ys_match_pages():
     `stadium_source`), and the run counts how many rows still rest on it. When that number reaches zero the file can
     go.
 
-    The entries carry `page_source` = `frozen_<date of its stamp>`, so the row names the read it came from instead of
-    saying "the page", and the stamp is read off the file rather than typed here.
+    Pipeline parent 2026-12-10 (15:13): the file carries ONE `generated_at` for all of its pages, and taking that as
+    every page's read time made the file's own stamp into a witness. Measured on the build at 2737b7f9 (797 rows):
+    189 round cells named `ys_match_page.json#<id> (frozen_…)` with `read_at_utc` = that single stamp and no url, so a
+    re-read of one page would have moved the read time of all 222. Each page now carries the read it came from -
+    `read_at_utc` and `read_url`, written by `scripts/read_ys_match_pages.py` - and the entry states those, not the
+    file's stamp. A page with no read time of its own is not an entry: it witnesses nothing, and the round it would
+    have carried comes off the cell with its reason written, which is the rule everywhere else. `page_source` names
+    the date of the page's own read, so the row still says which read stands behind it.
     """
     try:
         with open(YS_FROZEN_MATCH_PAGE, encoding='utf-8') as f:
             doc = json.load(f)
     except (OSError, ValueError):
         return {}
-    at = doc.get('generated_at') or doc.get('ingested_at')
-    label = 'frozen_%s' % str(at or 'unknown')[:10]
     out = {}
     for mid, page in (doc.get('pages') or {}).items():
-        if isinstance(page, dict):
-            # no source_url: this file never stored one, and a url built from the page id opens another match
-            out[str(mid)] = dict(page, page_id=str(mid), read_at_utc=at, page_source=label)
+        if not isinstance(page, dict):
+            continue
+        at = page.get('read_at_utc')
+        if not at:
+            continue
+        entry = dict(page, page_id=str(mid), read_at_utc=at, page_source='frozen_%s' % str(at)[:10])
+        url = page.get('read_url')
+        if url:
+            entry['source_url'] = url
+        out[str(mid)] = entry
     return out
 
 
@@ -3933,6 +3944,11 @@ def settle_round_line(rec):
         return rec['round_ar_absent']
     if round_witnessed(rec):
         rec.pop('round_ar_absent', None)
+        held = rec.get('round_dropped')
+        if isinstance(held, dict) and (held.get('value') or '').strip() == name:
+            # the words this row once dropped are the words it now draws off a page: the drop is superseded, and a
+            # kept record would say "no witness" about a value that has one (37 rows did that at 2737b7f9)
+            rec.pop('round_dropped', None)
         return ROUND_NAMED
     prov = rec.get('round_ar_provenance') or {}
     held = rec.get('round_dropped') if isinstance(rec.get('round_dropped'), dict) else {}

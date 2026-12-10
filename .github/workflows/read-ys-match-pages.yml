@@ -29,13 +29,25 @@ jobs:
         # 2026-12-10 (parent): the lane had no tests. These pin the summary block being counted rather than carried
         # (the 15:23 defect: 222 pages and 129 stadiums claimed over pages carrying 219 and 154), the order pages
         # are read in, and that a field the page does not state is absent rather than empty.
-        run: python3 scripts/run_tests.py tests.test_read_ys_match_pages
+        run: python3 scripts/run_tests.py tests.test_read_ys_match_pages tests.test_ys_lineup_players_reader
       - name: Read the stale pages, one at a time, 2.5 seconds apart
         id: read
         continue-on-error: true
         run: |
           set -uo pipefail
           python3 scripts/read_ys_match_pages.py --delay 2.5 --max-age-days 2
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+      - name: Read the lineup pages for the fixtures the centre proves an id for
+        # Pipeline parent 2026-12-11: the lineup reader had no lane, so its store stayed empty. It shares this lane
+        # because both read the same host and this lane already owns the politeness budget for it: one page at a
+        # time, 2.5 seconds apart, stop on a block. This lane runs twice a day, so it populates the store and keeps
+        # it honest; a lineup that appears in the hour before kickoff is a cadence this lane cannot promise, and
+        # that is a separate decision for the lane that owns details freshness.
+        id: lineup
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          python3 scripts/read_ys_lineup_players.py --delay 2.5
           echo "exit=$?" >> "$GITHUB_OUTPUT"
       - name: Commit and push what the read produced
         env:
@@ -44,10 +56,10 @@ jobs:
           set -euo pipefail
           git config user.name "madrid-ys-pages-bot"
           git config user.email "madrid-ys-pages-bot@users.noreply.github.com"
-          git add ys_match_page.json
+          git add ys_match_page.json data/ys_lineup_players.json
           if git diff --cached --quiet; then echo "nothing read this run"; exit 0; fi
           git commit -qm "ys match pages: $(date -u +%H:%MZ) pages carrying their own read time"
-          PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_read_ys_match_pages' bash scripts/push.sh
+          PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_read_ys_match_pages tests.test_ys_lineup_players_reader' bash scripts/push.sh
       - name: A blocked read is reported, not retried
         if: steps.read.outputs.exit != '0' && steps.read.outputs.exit != '2'
         run: |

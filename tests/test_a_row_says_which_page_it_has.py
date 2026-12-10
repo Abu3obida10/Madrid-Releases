@@ -275,5 +275,31 @@ class ASourcePageReadInFullSaysWhetherItCarriesACommentator(unittest.TestCase):
                 self.assertIn('officials', control, host)
 
 
+class AnEntryThatOnlySaysErrorIsNotAResult(unittest.TestCase):
+    """The search stops at a result, not at the first key that happens to have an entry."""
+
+    def test_a_failed_entry_under_the_rows_own_key_does_not_shadow_the_page_under_a_legacy_key(self):
+        rec = row(match_key='new|key', legacy_keys=['old|key'])
+        B.settle_commentator_page_state(rec, {}, {'new|key': page(name_ar='', source_url='', read_at_utc='',
+                                                                 error='no_candidate_page_verified'),
+                                                  'old|key': page(name_ar=NAME)})
+        self.assertEqual(rec['commentator_page_state'], 'page_printed_the_name')
+        self.assertEqual(rec['commentator_page_evidence']['name_ar'], NAME)
+
+    def test_a_page_read_with_no_name_under_a_legacy_key_is_still_found(self):
+        rec = row(match_key='new|key', legacy_keys=['old|key'])
+        B.settle_commentator_page_state(rec, {}, {'new|key': page(name_ar='', source_url='', read_at_utc='',
+                                                                 error='no_candidate_page_verified'),
+                                                  'old|key': page()})
+        self.assertEqual(rec['commentator_page_state'], 'page_read_no_name')
+
+    def test_an_error_with_nothing_else_still_says_the_read_failed(self):
+        rec = row(match_key='new|key', source_url='https://www.kooora.com/?m=1')
+        B.settle_commentator_page_state(rec, {}, {'new|key': page(name_ar='', source_url='', read_at_utc='',
+                                                                 error='HTTP 503')})
+        self.assertEqual(rec['commentator_page_state'], 'page_read_failed')
+        self.assertEqual(rec['commentator_page_evidence']['error'], 'HTTP 503')
+
+
 if __name__ == '__main__':
     unittest.main()

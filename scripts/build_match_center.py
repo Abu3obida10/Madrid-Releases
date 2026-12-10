@@ -2858,6 +2858,17 @@ def _game_id_of(url):
     return m.group(1) if m else ''
 
 
+def _page_is_a_result(entry):
+    """A page entry that carries what the page printed or when it was read - not a failed attempt.
+
+    An entry that says only `error` is not a result, it is the absence of one. The lookup below used to stop at
+    the first key that had any entry at all, so an error filed under a row's own key ended the search before a
+    page that was actually read under one of its legacy keys, and the row reported a page it could not attach
+    while the confirmation sat in `commentator_provenance` on the same row.
+    """
+    return bool((entry.get('name_ar') or '').strip() or (entry.get('read_at_utc') or '').strip())
+
+
 def _source_page_read_for(rec, page_reads=None):
     """The finding and the page read for this row's own match page, when a store holds one.
 
@@ -3270,9 +3281,14 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
     want = fold_person_name(name)
     page = None
     for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
-        if k and (fg_pages or {}).get(k):
-            page = fg_pages[k]
+        cand = (fg_pages or {}).get(k)
+        if not cand:
+            continue
+        if _page_is_a_result(cand):
+            page = cand
             break
+        if page is None:
+            page = cand
     src_finding, src_page = _source_page_read_for(rec, page_reads)
     state, ev = None, {}
     # A page we actually read: it carries a time and no error. A failed attempt is not a read, and the

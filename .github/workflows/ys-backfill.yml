@@ -58,7 +58,7 @@ jobs:
             python3 scripts/stage_guard.py --check
             git commit -qm "channels: ysscores match pages backfill"
             # a refusal here is a lost race, not a broken build: fall through to the reset-and-reapply branch
-            if python3 scripts/stage_guard.py --check-commit HEAD && PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then
+            if python3 scripts/stage_guard.py --check-commit HEAD && PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_a_name_goes_out_with_its_page tests.test_counts_describe_the_rows_they_count tests.test_referee_reread_after_kickoff tests.test_stage_guard tests.test_ys_channel_layer tests.test_ys_channel_pair_id tests.test_ys_day_index tests.test_ys_fetch_status_log tests.test_ys_layer_additions' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files channel_ys_layer.json state.json
               exit 0
             fi

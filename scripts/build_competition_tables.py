@@ -2374,6 +2374,30 @@ REASON_CODE = {
 STATUS_RENAMES = {'no_table': 'no_table_in_source'}
 
 
+def assert_empty_competitions_say_why(doc, label='this file'):
+    """Refuse to publish a competition that has no data and no state to explain it.
+
+    The empty-state pass writes the Arabic sentence, the machine code and the
+    technical sentence out of the entry's `status`, and it skips an entry that has none. So a competition written
+    without a status reaches the file empty and wordless, and the screen draws a blank tab that no one can explain.
+    Nothing else in the build catches it, because an empty competition is a legal shape. This is the same defect as a
+    zero that means the fact is missing: the reader cannot tell "no table exists" from "nobody filled this in", and
+    only one of those is our fault. A count would let it through, so this raises.
+    """
+    bad = []
+    for name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        has_data = any(rec.get(k) for k in ('tables', 'rows', 'row_count', 'scorers', 'assists'))
+        if not has_data and not rec.get('status'):
+            bad.append(name)
+    if bad:
+        raise ValueError(
+            '%s: %d competition(s) have no data and no status, so nothing on the screen could explain them: %s'
+            % (label, len(bad), ', '.join(sorted(bad)[:12])))
+    return 0
+
+
 def apply_empty_state_ar(doc):
     """Every competition with no table says so in a state name and in Arabic.
 
@@ -2826,6 +2850,10 @@ def main():
     apply_empty_state_ar(sc)
     apply_list_keys(st)
     apply_list_keys(sc)
+    # last, on the documents that are about to be written: an empty competition with no state is a blank tab with no
+    # words, and it is the one shape a screen cannot explain to a viewer.
+    assert_empty_competitions_say_why(st, 'competition_standings.json')
+    assert_empty_competitions_say_why(sc, 'competition_scorers.json')
     ok = True
     if write_mode:
         ok = write(OUT_STANDINGS, st) and ok

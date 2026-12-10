@@ -149,6 +149,8 @@ def main():
     # its Arabic reasons, so they reached the screen with the developer's English sentence or none at all. This file is
     # the one the screen draws, so the same pass runs here over everything it carries.
     B.apply_empty_state_ar({'competitions': out})
+    # the file the screen actually draws: the same refusal as the tables build, on this file's own entries
+    B.assert_empty_competitions_say_why({'competitions': out}, 'competition_standings_dedup.json')
     doc={'schema':'competition-standings-dedup/1',
          'generated_at':datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
          'source':{'served_url':'https://madrid-live.mostafahassan1582000.workers.dev/competition_standings.json',

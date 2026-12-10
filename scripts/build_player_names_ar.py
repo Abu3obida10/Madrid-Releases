@@ -101,7 +101,20 @@ def athlete_id(rec):
 
 
 def norm_ar(s):
-    return ar.fold(s, marks=ar.MARKS_WIDE, letters=ar.LETTERS_WIDE, strip_after=r'^(ال)')
+    """The fold, and the article is left alone: this table holds names where ال is part of the name.
+
+    `strip_after=r'^(ال)'` runs after the letters are folded, and أ/إ/آ all fold to ا, so every name beginning with
+    أل, إل or آل lost its first two letters - 116 of the 4007 Arabic strings this table reads on the 2026-12-10
+    file: `ألبرتو موليرو` -> `برتوموليرو`, `أليكس روبرتسون` -> `يكسروبرتسون`. A key that drops the front of a name
+    merges two different people.
+
+    Stripping the plain-alef article instead was tried and is still wrong: 47 of those strings start with ال, and
+    they are both kinds - `البرازيل` and `الأهلي` carry the article, `البيرتو مورينو`, `الفارو فرناندز` and
+    `الكس مكارثي` carry it as the first syllable of a name, and it also split `أليكس` from `اليكس`, two spellings
+    of one player. No string rule separates those, so the fold does not touch the article at all: two spellings of
+    one name still meet, and no name loses a letter.
+    """
+    return ar.fold(s or '', marks=ar.MARKS_WIDE, letters=ar.LETTERS_WIDE)
 
 
 def club_ok(a, b):

@@ -1580,11 +1580,13 @@ class LineupBelongsToTheTeamInTheTitle(unittest.TestCase):
 
     def test_the_names_a_blocked_team_read_did_find_are_stored(self):
         # the record used to write `read_ar: []` by hand on this path, so a diagnosis read "read nothing" for a
-        # branch that never stored what it read
+        # branch that never stored what it read. A short read also says so now, with the count in the sentence.
         short = [{'ar': 'جولر', 'num': '5'}, {'ar': 'تشواميني', 'num': '14'}]
         verdict = B._lineup_verdict(short, 'ys:8633')
         self.assertTrue(verdict['blocked'])
-        self.assertIsNone(verdict['reason'])      # a short read is counted, not called an absence
+        self.assertEqual(verdict['reason'], B.GRAPHIC_ABSENT_SHORT % (2, B.GRAPHIC_ROSTER_MIN))
+        self.assertIn('2', verdict['reason'])
+        self.assertNotEqual(verdict['reason'], B.GRAPHIC_ABSENT_NONE)
         self.assertEqual(verdict['read'], ['جولر', 'تشواميني'])
 
     def test_a_latin_name_takes_the_whole_lineup(self):

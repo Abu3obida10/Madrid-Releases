@@ -95,6 +95,56 @@ def reapply_team_names(doc):
     return team_names.apply(rows, centre=False)
 
 
+def reapply_team_names_on_tables(doc):
+    """Write the decided team name onto every standings row, and stamp the row with the age of its table.
+
+    Returns (names changed, rows stamped), or None when this document is not the standings file.
+
+    2026-12-10: match_table.json printed 19 rows with a name `data/team_names.json` had already decided against.
+    The builder does apply the decision - its own inline copy of it, on the rows it rebuilds - so the rows that
+    were wrong were the rows of tables it never rebuilds: nine of the twenty-eight tables carry no `fetched_at` at
+    all and date from 2026-12-05, and three more were last built before the decision changed. Fixing only the name
+    would have made a five-day-old row look current, so the row now carries `table_built_at` from its own table's
+    `fetched_at`: a corrected name on a dead table still says the table is dead.
+
+    Three more tables (61, 937276, 941071) were last built 2026-12-09T22:33, before the decision changed at
+    2026-12-10T01:17. They are not a defect of their own: their rows settle on the first rebuild after that, and
+    until then they carry the name they were built with, stamped with the time they were built.
+
+    Only the standings document is touched: a `tables` list whose rows carry `ys_team_id`. Nothing else in the repo
+    has that shape (checked across the repo root's JSON on 2026-12-10).
+    """
+    if not isinstance(doc, dict):
+        return None
+    tables = doc.get('tables')
+    if not isinstance(tables, list):
+        return None
+    if not any(isinstance(t, dict) and any(isinstance(r, dict) and 'ys_team_id' in r for r in (t.get('rows') or []))
+               for t in tables):
+        return None
+    import team_names  # local: it reads data/team_names.json and this module is imported by everything
+    decided = team_names.load()
+    changed = stamped = 0
+    for t in tables:
+        if not isinstance(t, dict):
+            continue
+        built = t.get('fetched_at') or None
+        for r in t.get('rows') or []:
+            if not isinstance(r, dict):
+                continue
+            r['table_built_at'] = built
+            stamped += 1
+            tid = str(r.get('ys_team_id') or '')
+            row = decided.get(tid) if tid else None
+            cur = r.get('name_ar')
+            if not row or not cur or cur == row.get('name'):
+                continue
+            r['name_ar_from_source'] = cur
+            r['name_ar'] = row['name']
+            changed += 1
+    return changed, stamped
+
+
 def save_feed(path, doc, now=None, content=None, fields=None, read_at=None):
     """Write doc to path, moving the version marker if and only if the content changed.
 

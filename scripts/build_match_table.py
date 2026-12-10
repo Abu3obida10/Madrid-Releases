@@ -30,6 +30,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 import prev_row  # noqa: E402  one lookup for "the row this one replaces", shared by every builder
+import feed_stamp  # noqa: E402  the save-time pass that every writer of a published file shares
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, 'match_table.json')
@@ -384,6 +385,11 @@ def main():
         if isinstance(o, list):
             return sum(nonnull(v) for v in o)
         return 0 if o is None else 1
+    _named = feed_stamp.reapply_team_names_on_tables(doc)
+    if _named is not None:
+        # the rows of a table this run did not rebuild are carried forward, so their names are decided here too,
+        # and each row is stamped with the build time of the table it came from (None when the table has none).
+        print('  standings names at save: %d value(s) changed, %d row(s) stamped with their table build time' % _named)
     before = nonnull(json.load(open(TABLE, encoding='utf-8')))
     after = nonnull(doc)
     print('non-null values: %d -> %d (%+d)' % (before, after, after - before))

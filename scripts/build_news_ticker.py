@@ -1101,7 +1101,10 @@ ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
 # The backfill gets its own budget. Sharing ARTICLE_MAX_PER_BUILD would starve it on
 # every ordinary build - a morning build takes more than ten new lines, so the first pass would spend the whole
 # budget and the file's older stories would never be filled.
-ARTICLE_BACKFILL_PER_BUILD = 6
+ARTICLE_BACKFILL_PER_BUILD = 12   # 2026-12-10: measured on the served file at 11:57Z, 20 rows of filgoal and
+# kooora had a body one request away and the budget of 6 filled them over three builds; at 6 the fill cost about
+# 8 seconds a build and the screen showed headlines meanwhile. The first pass keeps its own budget, so this one
+# still cannot starve it.
 ARTICLE_SITEMAP_PER_BUILD = 6  # the sitemap road gets its own budget, for the same reason the backfill has one
 ARTICLE_PARA_MIN = 60         # a paragraph shorter than this is a caption, a credit or a button
 
@@ -2024,6 +2027,10 @@ GRAPHIC_ABSENT_LATIN = 'تشكيلة فيها اسم لاتيني مش في ال
 # reason, not a short read: measured on the served file at 11:57Z, 8 of the 10 pictures on this path came back with
 # a count of 0 and no reason, and the row shipped as an ordinary post - silence instead of a stated absence.
 GRAPHIC_ABSENT_NONE = 'الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة'
+# 2026-12-10: a read shorter than the bar is the same silence with a number on it. Measured on the same file:
+# the team path returns count 0..5 and every one of them shipped with no lineup and no reason. The count is in the
+# sentence, so a reader of the row can tell "3 names, stopped early" from "nothing read at all".
+GRAPHIC_ABSENT_SHORT = 'اتقرأ %d أسماء بس من الكشف على الصورة — أقل من %d، فالصف مش منشور'
 # The one item already on the file with the other team's XI. The re-read below is what
 # puts the right eleven under it; this entry only says which line stops advertising a lineup when the re-read
 # comes back empty. Delete it once the item has left the window.
@@ -2241,7 +2248,8 @@ def _lineup_verdict(names, team):
     """One team's read as lines the ticker can print, or the reason it is not published."""
     read = [n['ar'] for n in names][:24]
     if len(names) < GRAPHIC_ROSTER_MIN:
-        return {'blocked': True, 'reason': GRAPHIC_ABSENT_NONE if not names else None,
+        return {'blocked': True, 'reason': GRAPHIC_ABSENT_NONE if not names
+                else GRAPHIC_ABSENT_SHORT % (len(names), GRAPHIC_ROSTER_MIN),
                 'team': team, 'count': len(names), 'read': read}
     latin = [n for n in names if not n['ar'] or re.search(r'[A-Za-z]', n['ar'])]
     if latin:
@@ -2410,8 +2418,13 @@ def graphic_lineup(post, names_ar, counter=None, caption=None, reads_path=None):
                                   'team': by_team.get('team'), 'roster': by_team.get('count'),
                                   'reason': by_team.get('reason') or 'team read only'}, path=reads_path)
             if by_team.get('reason'):
+                # 2026-12-10: a short read carries a reason now, so the counter and the sentence say the same
+                # thing - team_short counts the short reads, absent counts every refusal.
+                if by_team.get('count'):
+                    c['team_short'] = c.get('team_short', 0) + 1
                 c['absent'] = c.get('absent', 0) + 1
                 return Lineup(reason=by_team['reason'])
+            # unreachable: every blocked path above now carries a reason, so this branch never runs
             c['team_short'] = c.get('team_short', 0) + 1
             return Lineup()
         players = graphic_players(path, names_ar, workdir)

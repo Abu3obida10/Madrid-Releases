@@ -1,0 +1,26 @@
+{
+ "schema": "drop-rules/1",
+ "note": "The reasons a build may cite when it publishes fewer leaves than the file it replaces. A rule has to exist here, on main, in a reviewed commit, before any build may cite it: a build that can write its own reason at run time can authorise any drop it likes. The guard in scripts/declared_drops.py accepts a shrink only when every missing leaf is declared in data/declared_drops/<file>.json with one of these ids, the declared value matches the value on disk character for character, and the leaf really is gone. Nothing here is a permission for a lane to drop a value on its own: a rule says what kind of loss is acceptable, the manifest says exactly which leaves and why for this one change.",
+ "rules": [
+  {
+   "id": "venue-name-generated",
+   "why": "the venue name was written by this pipeline from the city and the clubs, not read from a source that names the ground. A name we generated ourselves is not evidence and cannot be checked by a reader, so the row keeps a sourced venue or nothing. The value being removed is the generated string itself.",
+   "at": "2026-12-11"
+  },
+  {
+   "id": "ground-not-published",
+   "why": "a ground this repo no longer stands behind: no source names it at the fixture, and keeping the row published a place the app could not defend. The ground is not deleted from the record, only from the served field.",
+   "at": "2026-12-11"
+  },
+  {
+   "id": "referee-not-published",
+   "why": "an appointment this repo no longer stands behind: the name was carried without a source that names the referee at that fixture. A referee is a person named wrongly in public, which is worse than a missing field.",
+   "at": "2026-12-11"
+  },
+  {
+   "id": "fotmob-fields-removed",
+   "why": "city, capacity and country came only from FotMob, and FotMob is being removed from this repo. A value whose only source is being deleted cannot be checked afterwards, so the field goes with the source: keeping the number would leave a fact in the file with nothing behind it. A second source leaving later needs its own rule - a rule whose text could justify tomorrow's decision as well as today's is the thing this list exists to prevent.",
+   "at": "2026-12-11"
+  }
+ ]
+}

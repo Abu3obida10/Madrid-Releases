@@ -32,6 +32,7 @@ Usage: build_competition_tables.py [--write] [--only NAME ...]   (default: repor
 """
 import json
 import competition_display  # one name per competition, one owner for the rule
+import declared_drops  # a shrink is allowed only where the manifest names every leaf it removes
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for every lane
 import os
 import re
@@ -2256,7 +2257,7 @@ def nonnull(o, top=True):
     return 0 if o is None else 1
 
 
-def write_attempt(doc, non_null, refused, before=None, refusals=None):
+def write_attempt(doc, non_null, refused, before=None, refusals=None, drops=None):
     """Every doc carries one record of the last attempt to write it, refused or not.
 
     The block has the same keys whether the write was refused or made, so recording a refusal never changes
@@ -2274,11 +2275,17 @@ def write_attempt(doc, non_null, refused, before=None, refusals=None):
         block['before'] = before
     if refusals is not None:
         block['refusals'] = refusals
+    # Pipeline parent 2026-12-11: a refusal used to say only the two totals, so a reader could not tell a build that
+    # lost data from a build whose shrink was declared and blocked by the count alone. Both numbers are on the file
+    # now: `declared` is what the manifest named, `undeclared` is what disappeared with nothing naming it.
+    if drops is not None:
+        block['declared'] = drops.get('declared')
+        block['undeclared'] = len(drops.get('undeclared') or [])
     doc['write_attempt'] = block
     return doc
 
 
-def record_refusal(path, doc, before, after):
+def record_refusal(path, doc, before, after, drops=None):
     """The refusal belongs on the file, not only in a log nobody reads.
 
     The published values are left exactly as they were - nothing is thinned - and the block says the build
@@ -2294,7 +2301,7 @@ def record_refusal(path, doc, before, after):
         refusals = int((on_disk.get('write_attempt') or {}).get('refusals') or 0) + 1
     except (TypeError, ValueError):
         refusals = 1
-    write_attempt(on_disk, after, True, before=before, refusals=refusals)
+    write_attempt(on_disk, after, True, before=before, refusals=refusals, drops=drops)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(on_disk, f, ensure_ascii=False, indent=1, sort_keys=False)
@@ -2890,14 +2897,26 @@ def write(path, doc, guard=True):
         print('%s: %d empty competition(s) carry a state and an Arabic reason'
               % (os.path.basename(path), _stated))
     after = nonnull(doc)
-    write_attempt(doc, after, False)
+    # A declared drop is checked per leaf, before the totals, because the totals cannot tell a correction from a
+    # loss: a build may shrink only by the leaves its manifest names, for a reason already in data/drop_rules.json,
+    # and a leaf that disappears with nothing naming it is refused however the arithmetic comes out.
+    _drops = declared_drops.check(path, on_disk, doc) if on_disk is not None else None
+    if _drops is not None:
+        for line in declared_drops.describe(_drops):
+            print(line)
+    write_attempt(doc, after, False, drops=_drops)
     if on_disk is not None:
         before = nonnull(on_disk)
+        if _drops['refused']:
+            print('REFUSING to write %s: %s' % (os.path.basename(path), _drops['reason']))
+            record_refusal(path, doc, before, after, drops=_drops)
+            return False
         print('%s non-null %d -> %d (%+d)' % (os.path.basename(path), before, after, after - before))
         # a shorter list or a row that lost its Arabic name is a loss; a list that only changed members is churn
         lost = lost_rows(on_disk, doc)
         if lost:
-            saved = identical_fold_leaves(doc, on_disk) + identical_merge_leaves(doc, on_disk)
+            saved = (identical_fold_leaves(doc, on_disk) + identical_merge_leaves(doc, on_disk)
+                     + _drops['declared_leaves'])
             if saved and after + saved >= before:
                 print('%s: %d leaf/leaves lighter (%d -> %d), and %d of those belong to rows that are byte-identical '
                       'to a row the surviving entry still carries, so this is not a thinning'
@@ -2910,7 +2929,7 @@ def write(path, doc, guard=True):
         else:
             churn_leaves_allowed, churn_lists = churn_leaves(doc, on_disk)
             if (after < before and after + churn_leaves_allowed + identical_fold_leaves(doc, on_disk)
-                    + identical_merge_leaves(doc, on_disk) < before):
+                    + identical_merge_leaves(doc, on_disk) + _drops['declared_leaves'] < before):
                 print('  a list lost more than the rows that left it carried: %d -> %d, %d accounted by churn'
                       % (before, after, churn_leaves_allowed))
                 record_refusal(path, doc, before, after)
@@ -2923,6 +2942,8 @@ def write(path, doc, guard=True):
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=False)
     os.replace(tmp, path)
+    if _drops is not None and _drops.get('entries'):
+        declared_drops.consume(path, _drops, declared_drops.commit_sha())
     print('written', path)
     return True
 

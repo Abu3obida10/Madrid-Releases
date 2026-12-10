@@ -14,7 +14,10 @@ Rules (main's gate, 2026-12-07):
   - the read time is this run's, never carried forward.
 """
 import json, datetime, os, sys
-sys.path.insert(0, '/tmp')
+# 2026-12-10 (owner): this inserted '/tmp' into sys.path when imported - a lane's old working directory, chosen for
+# the whole process by a library module. `name_script` sits beside this file in the repo, so the repo copy is what
+# gets imported and no directory outside the repo enters the path.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import name_script
 
 DS = '/tmp/expected_lineups.json'

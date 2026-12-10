@@ -27,7 +27,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, '/downloads')
+# 2026-12-10 (owner): the hardcoded '/downloads' is gone. It was this lane's old working directory, and importing
+# this module from a test put that path at sys.path[0] for the whole process - after which `import tests.<module>`
+# resolved to whatever copy of tests/ sat in /downloads, so the gate's own collector measured a stale tree. A
+# library module does not get to decide where the process imports from; the caller does.
 import team_identity as T  # noqa: E402
 
 ROOT = os.path.dirname(HERE)

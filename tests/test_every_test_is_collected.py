@@ -10,6 +10,7 @@ answer is computed with that same loader, and compared against what each file de
 cannot see fails here and names the file, the line and the shape.
 """
 import ast
+import importlib
 import os
 import unittest
 
@@ -101,3 +102,58 @@ class TheGateRunsEveryTestTheRepoDeclares(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheCollectorReadsThisRepo(unittest.TestCase):
+    """A name match is not enough: the collector can collect the right names out of the wrong file.
+
+    `scripts/apply_alias_ids.py` inserted '/downloads' at sys.path[0] when imported, and
+    one test that imported it did that for the whole process. `import tests.<module>` then resolved to whatever copy
+    of tests/ sat in /downloads - a Dec 7 tree. The gate collected 16 tests from `test_forward_walk.py` while this
+    repo's file declared 24: ten tests of this repo ran nowhere, and two tests that no longer exist ran in their
+    place. The name comparison above passed, because the names it compared came from the file on disk, not from the
+    file the loader read. A check that answers "which file" is the missing half of "which names".
+    """
+
+    def test_every_module_is_the_one_in_this_repo(self):
+        outside = []
+        for rel in _test_files():
+            if '/' in rel:
+                continue
+            module = importlib.import_module('tests.' + rel[:-3])
+            path = os.path.abspath(module.__file__)
+            if os.path.dirname(path) != HERE:
+                outside.append('%s -> %s' % (rel, path))
+        self.assertEqual(outside, [],
+                         'the collector is reading test files from outside tests/: %r' % (outside,))
+
+    def test_no_module_puts_a_path_outside_the_repo_on_sys_path(self):
+        """The cause, guarded at its source: a library module does not choose where the process imports from."""
+        offenders = []
+        for base, dirs, files in os.walk(ROOT):
+            dirs[:] = [d for d in dirs if d not in ('.git', '__pycache__', 'node_modules')]
+            for f in sorted(files):
+                if not f.endswith('.py'):
+                    continue
+                path = os.path.join(base, f)
+                try:
+                    tree = ast.parse(open(path, encoding='utf-8').read(), filename=path)
+                except SyntaxError:
+                    continue
+                for node in ast.walk(tree):
+                    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                            and node.func.attr in ('insert', 'append')
+                            and isinstance(node.func.value, ast.Attribute)
+                            and node.func.value.attr == 'path'
+                            and isinstance(node.func.value.value, ast.Name)
+                            and node.func.value.value.id == 'sys'):
+                        continue
+                    for arg in node.args:
+                        if isinstance(arg, ast.Constant) and isinstance(arg.value, str) \
+                                and os.path.isabs(arg.value) \
+                                and os.path.commonpath([os.path.abspath(arg.value), ROOT]) != ROOT:
+                            offenders.append('%s:%d %s' % (os.path.relpath(path, ROOT), node.lineno,
+                                                            arg.value))
+        self.assertEqual(offenders, [],
+                         'these lines put a directory outside the repo on sys.path, and every later import in the '
+                         'process can resolve through it: %r' % (offenders,))

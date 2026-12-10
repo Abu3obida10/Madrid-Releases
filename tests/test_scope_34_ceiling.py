@@ -120,21 +120,37 @@ class TheGoalFileHasTheSameRule(unittest.TestCase):
 
 
 class TheChannelFileFollowsTheCentre(unittest.TestCase):
+
+    def setUp(self):
+        # 2026-12-10: scope_filter writes the dropped rows it found to `path`, and with no path it writes the
+        # published record - which is how a test row landed in data/scope_dropped_channels.json on main.
+        self.path = os.path.join(tempfile.mkdtemp(), 'dropped.json')
+
+    def tearDown(self):
+        shutil.rmtree(os.path.dirname(self.path), ignore_errors=True)
+
     def test_a_row_the_centre_still_carries_is_kept_whatever_it_says(self):
         rows = [{'match_key': 'k1', 'competition': HIDDEN}]
-        kept, dropped = M.scope_filter(rows, centre_keys={'k1'}, shown={SHOWN}, fav_ids=set(), hidden={HIDDEN})
+        kept, dropped = M.scope_filter(rows, centre_keys={'k1'}, shown={SHOWN}, fav_ids=set(), hidden={HIDDEN}, path=self.path)
         self.assertEqual(len(kept), 1)
         self.assertEqual(dropped, [])
 
     def test_a_hidden_row_the_centre_dropped_is_dropped_here_too(self):
         rows = [{'match_key': 'k2', 'competition': HIDDEN}]
-        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN})
+        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN}, path=self.path)
         self.assertEqual(kept, [])
         self.assertEqual(len(dropped), 1)
 
+    def test_the_dropped_row_is_recorded_in_the_file_it_was_given(self):
+        # the redirection must not be a way of not recording at all: the row still lands, in the test's own file
+        rows = [{'match_key': 'k2', 'competition': HIDDEN}]
+        M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN}, path=self.path)
+        doc = json.load(open(self.path, encoding='utf-8'))
+        self.assertEqual([r['match_key'] for r in doc['rows']], ['k2'])
+
     def test_an_unclassified_row_is_kept_and_flagged(self):
         rows = [{'match_key': 'k3', 'competition': UNKNOWN}]
-        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN})
+        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN}, path=self.path)
         self.assertEqual(dropped, [])
         self.assertIn('scope_unresolved', kept[0])
 
@@ -146,7 +162,7 @@ class TheChannelFileFollowsTheCentre(unittest.TestCase):
         filter's own gap as the row's is the same defect as a refusal that names the wrong reason.
         """
         rows = [{'match_key': '2026-12-10|13:30|ys:6585|ys:1068865', 'competition': SHOWN}]
-        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN})
+        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN}, path=self.path)
         self.assertEqual([r['match_key'] for r in kept], ['2026-12-10|13:30|ys:6585|ys:1068865'])
         self.assertEqual(dropped, [])
         self.assertNotIn('scope_unresolved', kept[0])
@@ -154,7 +170,7 @@ class TheChannelFileFollowsTheCentre(unittest.TestCase):
     def test_a_name_his_list_carries_is_shown_even_when_the_index_says_hide(self):
         rows = [{'match_key': 'k5', 'competition': SHOWN}]
         kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(),
-                                       hidden={SHOWN, HIDDEN})
+                                       hidden={SHOWN, HIDDEN}, path=self.path)
         self.assertEqual(len(kept), 1)
         self.assertEqual(dropped, [])
         self.assertNotIn('scope_unresolved', kept[0])
@@ -162,7 +178,7 @@ class TheChannelFileFollowsTheCentre(unittest.TestCase):
     def test_the_three_states_are_three_outcomes(self):
         rows = [{'match_key': 'a', 'competition': SHOWN}, {'match_key': 'b', 'competition': HIDDEN},
                 {'match_key': 'c', 'competition': UNKNOWN}]
-        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN})
+        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN}, path=self.path)
         self.assertEqual([r['match_key'] for r in kept], ['a', 'c'])
         self.assertEqual([r['match_key'] for r in dropped], ['b'])
         self.assertNotIn('scope_unresolved', kept[0])

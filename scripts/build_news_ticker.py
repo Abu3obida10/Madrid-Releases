@@ -2332,11 +2332,16 @@ def drop_lineup_word(title):
     return cap_title(t) if t and t != (title or '') else (title or '')
 
 
-def graphic_lineup(post, names_ar, counter=None, caption=None):
+def graphic_lineup(post, names_ar, counter=None, caption=None, reads_path=None):
     """The lineup inside a post's picture, as lines the ticker can print, or [] when there is nothing to read.
 
     The Arabic names come from the app's map and a name the map does not carry is
     printed as the graphic spelled it, Latin - a made-up transliteration is worse than a correct Latin one.
+
+    2026-12-10: `reads_path` is the file the read is kept in, and it defaults to the published one. It is not called
+    `path` because this function already has a `path` - the downloaded picture - and a parameter that is silently
+    overwritten a few lines in is worse than no parameter. A caller that reads a fixture passes its own file, so a
+    test can no longer write a row into `pipeline/graphic_reads.json`.
     """
     c = counter if counter is not None else {}
     if not TESS or _graphic_tools()[0] is None:
@@ -2369,7 +2374,7 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
                                   'image': url, 'image_sha': image_sha, 'caption': (caption or '')[:400],
                                   'read_ar': [], 'read_latin': [], 'named': 0, 'arabic_mapped': 0,
                                   'team': by_team.get('team'), 'roster': by_team.get('count'),
-                                  'reason': by_team.get('reason') or 'team read only'})
+                                  'reason': by_team.get('reason') or 'team read only'}, path=reads_path)
             if by_team.get('reason'):
                 c['absent'] = c.get('absent', 0) + 1
                 return Lineup(reason=by_team['reason'])
@@ -2409,7 +2414,8 @@ def graphic_lineup(post, names_ar, counter=None, caption=None):
                               'image': url, 'image_sha': image_sha, 'caption': (caption or '')[:400],
                               'read_ar': [p['ar'] for p in arabic][:24],
                               'read_latin': [p['latin'] for p in named][:24],
-                              'named': len(named), 'arabic_mapped': mapped, 'players': len(players)})
+                              'named': len(named), 'arabic_mapped': mapped, 'players': len(players)},
+                             path=reads_path)
     except Exception:
         c['errors'] = c.get('errors', 0) + 1
         return []

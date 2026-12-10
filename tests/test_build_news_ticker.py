@@ -10,6 +10,17 @@ import unittest.mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 import build_news_ticker as B  # noqa: E402
 
+
+def _reads_path():
+    """A file of the test's own for the kept read.
+
+    2026-12-10: with no path, graphic_lineup keeps the read in pipeline/graphic_reads.json - the published file -
+    which is how a `chan/1` row with an example.invalid picture reached main. The read is still written and still
+    asserted; it is written where a test may write.
+    """
+    return os.path.join(tempfile.mkdtemp(), 'reads.json')
+
+
 NOW = B.dt.datetime(2026, 12, 6, 21, 30, tzinfo=B.dt.timezone.utc)
 
 
@@ -1414,7 +1425,7 @@ class GraphicLineup(unittest.TestCase):
         counter, old = {}, B.TESS
         B.TESS = None
         try:
-            self.assertEqual(B.graphic_lineup('mercato077/1', {}, counter), [])
+            self.assertEqual(B.graphic_lineup('mercato077/1', {}, counter, reads_path=_reads_path()), [])
         finally:
             B.TESS = old
         self.assertEqual(counter.get('skipped_no_tool'), 1)
@@ -1483,9 +1494,18 @@ class GraphicMustBeALineup(unittest.TestCase):
         B.post_image_url = lambda html: 'https://example.invalid/p.jpg'
         B.get_bytes = lambda url: b''
         try:
-            return B.graphic_lineup('chan/1', {}, {})
+            # 2026-12-10: the read is kept in a file of the test's own. It used to go to pipeline/graphic_reads.json,
+            # which is how a `chan/1` row with an example.invalid picture reached the published file on main.
+            self.reads_path = os.path.join(tempfile.mkdtemp(), 'reads.json')
+            return B.graphic_lineup('chan/1', {}, {}, reads_path=self.reads_path)
         finally:
             (B.graphic_players, B.TESS, B._graphic_tools, B.get, B.post_image_url, B.get_bytes) = old
+
+    def test_the_read_is_kept_in_the_file_it_was_given(self):
+        # the redirection must not be a way of not writing at all: the read still lands, in the test's own file
+        self._run([{'num': 5, 'latin': 'Eric Garcia', 'ar': 'إريك جارسيا'}])
+        doc = json.load(open(self.reads_path, encoding='utf-8'))
+        self.assertEqual([r['post'] for r in doc['reads']], ['chan/1'])
 
     def test_a_table_of_names_is_not_published_as_a_lineup(self):
         table = [{'num': None, 'latin': 'Name %d' % i, 'ar': 'Name %d' % i} for i in range(24)]
@@ -1533,7 +1553,7 @@ class LineupBelongsToTheTeamInTheTitle(unittest.TestCase):
         B.post_image_url = lambda html: 'https://example.invalid/p.jpg'
         B.get_bytes = lambda url: data
         try:
-            lineup = B.graphic_lineup('RealMadridWorldHD/73191', B.load_names_ar(), {}, caption=self.TITLE)
+            lineup = B.graphic_lineup('RealMadridWorldHD/73191', B.load_names_ar(), {}, caption=self.TITLE, reads_path=_reads_path())
         finally:
             (B.get, B.post_image_url, B.get_bytes) = old
         self.assertEqual(getattr(lineup, 'team', None), 'ys:8633')

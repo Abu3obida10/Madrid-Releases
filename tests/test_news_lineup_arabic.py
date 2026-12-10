@@ -15,11 +15,22 @@ The contract these tests hold:
   * the names come back as the graphic spells them, cleaned of the furniture tesseract reads around them.
 """
 import os
+import tempfile
 import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 import build_news_ticker as B  # noqa: E402
+
+
+def _reads_path():
+    """A file of the test's own for the kept read.
+
+    2026-12-10: with no path, graphic_lineup keeps the read in pipeline/graphic_reads.json - the published file -
+    which is how a `chan/1` row with an example.invalid picture reached main. The read is still written and still
+    asserted; it is written where a test may write.
+    """
+    return os.path.join(tempfile.mkdtemp(), 'reads.json')
 
 
 def _positions(names):
@@ -93,7 +104,7 @@ class ArabicGraphicTest(unittest.TestCase):
         B.graphic_players_ar_pos = _positions(names)
         c = {}
         out = B.graphic_lineup('GOOL53/5791', B.load_names_ar(), c,
-                               caption='تشكيلة برشلونة بحسب الموثوق خافي ميغيل')
+                               caption='تشكيلة برشلونة بحسب الموثوق خافي ميغيل', reads_path=_reads_path())
         self.assertEqual(out, names)
         self.assertEqual(c.get('arabic_lineups'), 1)
         self.assertEqual(c.get('arabic_names'), 6)
@@ -102,14 +113,14 @@ class ArabicGraphicTest(unittest.TestCase):
         B.graphic_players_ar_pos = _positions(['رافينيا', 'رودري', 'جوان جارسيا',
                                                           'جوليز كاوندي', 'إريك جارسيا'])
         c = {}
-        self.assertEqual(B.graphic_lineup('GOOL53/5791', B.load_names_ar(), c, caption='تشكيلة'), [])
+        self.assertEqual(B.graphic_lineup('GOOL53/5791', B.load_names_ar(), c, caption='تشكيلة', reads_path=_reads_path()), [])
         self.assertEqual(c.get('too_few'), 1)
 
     def test_a_caption_that_is_not_a_lineup_is_not_ocrd_for_arabic(self):
         def boom(path, workdir=None):
             raise AssertionError('the Arabic pass must not run without the lineup word')
         B.graphic_players_ar_pos = boom
-        self.assertEqual(B.graphic_lineup('mercato077/164820', {}, {}, caption='بوستر مانشستر سيتي'), [])
+        self.assertEqual(B.graphic_lineup('mercato077/164820', {}, {}, caption='بوستر مانشستر سيتي', reads_path=_reads_path()), [])
 
     def test_a_dense_card_is_not_published_as_a_lineup(self):
         # what GOOL53/5788 actually read: eight lines, one of them a name the app's map carries
@@ -117,7 +128,7 @@ class ArabicGraphicTest(unittest.TestCase):
             'غيرا', 'دجوي', 'لابورت هويسين', 'دالجة', 'التيميرا', 'نوما', 'فاوغاس ناليس الزلزولي', 'العا'])
         c = {}
         self.assertEqual(B.graphic_lineup('GOOL53/5788', B.load_names_ar(), c,
-                                          caption='تشكيلة الجولة 15 من الدوري الاسباني حسب'), [])
+                                          caption='تشكيلة الجولة 15 من الدوري الاسباني حسب', reads_path=_reads_path()), [])
         self.assertEqual(c.get('arabic_weak'), 1)
 
     def test_the_pitch_of_that_hour_is_published(self):
@@ -126,7 +137,7 @@ class ArabicGraphicTest(unittest.TestCase):
                  'جوان جارسيا', 'رافينيا', 'رودري', 'باو كوبارسي', 'فيرمين لوبيز']
         B.graphic_players_ar_pos = _positions(names)
         c = {}
-        self.assertEqual(B.graphic_lineup('GOOL53/5791', B.load_names_ar(), c, caption='تشكيلة'), names)
+        self.assertEqual(B.graphic_lineup('GOOL53/5791', B.load_names_ar(), c, caption='تشكيلة', reads_path=_reads_path()), names)
         # 8, not 7: the read is matched through match_arabic_name now, so «دانييل أولمو» names «داني أولمو»
         # (unique surname, same first three letters) instead of counting as unknown. Measured 2026-12-09 on
         # the same ten reads: 7 under the old exact-or-surname test, 8 under the new one.
@@ -412,10 +423,10 @@ class NumberlessGraphicTest(unittest.TestCase):
     def test_fourteen_names_are_not_a_lineup_and_fifteen_are(self):
         fourteen = [{'num': '', 'latin': 'P%d' % i, 'ar': 'لاعب %d' % i} for i in range(14)]
         B.graphic_players_by_name = lambda path, names, workdir=None: fourteen
-        self.assertEqual(B.graphic_lineup('x/1', {}, {}, caption='تشكيلة اليوم'), [])
+        self.assertEqual(B.graphic_lineup('x/1', {}, {}, caption='تشكيلة اليوم', reads_path=_reads_path()), [])
         B.graphic_players_by_name = lambda path, names, workdir=None: fourteen + [
             {'num': '', 'latin': 'P14', 'ar': 'لاعب ١٤'}]
-        self.assertEqual(len(B.graphic_lineup('x/1', {}, {}, caption='تشكيلة اليوم')), 15)
+        self.assertEqual(len(B.graphic_lineup('x/1', {}, {}, caption='تشكيلة اليوم', reads_path=_reads_path())), 15)
 
     def test_the_numbered_reader_still_comes_first(self):
         def boom(path, names, workdir=None):
@@ -423,14 +434,14 @@ class NumberlessGraphicTest(unittest.TestCase):
         B.graphic_players = lambda path, names, workdir=None: [
             {'num': 9, 'latin': 'Haaland', 'ar': 'إيرلينج هالاند'}] * 8
         B.graphic_players_by_name = boom
-        out = B.graphic_lineup('x/1', {}, {}, caption='تشكيلة اليوم')
+        out = B.graphic_lineup('x/1', {}, {}, caption='تشكيلة اليوم', reads_path=_reads_path())
         self.assertEqual(len(out), 8)
 
     def test_a_caption_without_the_lineup_word_is_not_read_by_name(self):
         def boom(path, names, workdir=None):
             raise AssertionError('no lineup word, no name matching')
         B.graphic_players_by_name = boom
-        self.assertEqual(B.graphic_lineup('x/1', {}, {}, caption='بوستر مانشستر سيتي'), [])
+        self.assertEqual(B.graphic_lineup('x/1', {}, {}, caption='بوستر مانشستر سيتي', reads_path=_reads_path()), [])
 
 
 class TriedLineTest(unittest.TestCase):
@@ -463,7 +474,7 @@ class TriedLineTest(unittest.TestCase):
 
     def test_the_line_names_the_picture_and_the_words(self):
         c = {}
-        B.graphic_lineup('mercato077/164794', {}, c, caption='تشكيلة برشلونة المتوقعة اليوم')
+        B.graphic_lineup('mercato077/164794', {}, c, caption='تشكيلة برشلونة المتوقعة اليوم', reads_path=_reads_path())
         tried = c.get('tried') or []
         self.assertEqual(len(tried), 1)
         self.assertEqual(tried[0]['post'], 'mercato077/164794')
@@ -474,7 +485,7 @@ class TriedLineTest(unittest.TestCase):
     def test_a_picture_that_could_not_be_fetched_says_so_and_adds_no_line(self):
         B.get = lambda url: '<html>no picture here</html>'
         c = {}
-        self.assertEqual(B.graphic_lineup('x/1', {}, c, caption='تشكيلة'), [])
+        self.assertEqual(B.graphic_lineup('x/1', {}, c, caption='تشكيلة', reads_path=_reads_path()), [])
         self.assertEqual(c.get('no_image'), 1)
         self.assertFalse(c.get('tried'))
 

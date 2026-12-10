@@ -23,7 +23,7 @@ import build_expected_lineups as b  # noqa: E402
 
 NOW = dt.datetime(2026, 12, 9, 23, 39, tzinfo=dt.timezone.utc)
 READ_AT = '2026-12-09T23:08:25.658169+00:00'          # 01:08 Cairo on 2026-12-10
-READ_SENTENCE = b.READ_NO_XI_AR % '10/12 الساعة 01:08'
+READ_SENTENCE = b.READ_NO_XI_AR % ('مرة واحدة', '10/12 الساعة 01:08')
 
 
 def row(state, comp, ko, checked_at=READ_AT, read_mode='live', reason=None):
@@ -65,11 +65,37 @@ class Waiting(unittest.TestCase):
         self.assertEqual(rows[1]['waiting_why'], 'page_not_read')
         self.assertEqual(rows[1]['reason_ar'], b.NO_PAGE_AR)
 
-    def test_a_row_with_no_read_time_prints_no_time(self):
+    def test_a_row_with_no_read_time_prints_no_time_but_keeps_the_count(self):
+        """2026-12-11: a stamp this builder cannot read used to drop the whole sentence back to «ما اتنشرتش لسه»,
+        which threw away the one number the row exists to publish. The count stays; only the time goes."""
         rows, _ = self.run_rows([row('none', 'ليغا', '2026-12-10T20:00:00Z', checked_at='not-a-stamp')])
-        self.assertEqual(rows[0]['reason_ar'], b.NO_XI_AR)
-        self.assertNotIn(':', b.NO_XI_AR)
-        self.assertNotIn('القاهرة', b.NO_XI_AR)
+        self.assertEqual(rows[0]['reason_ar'], b.READ_NO_XI_COUNT_AR % 'مرة واحدة')
+        self.assertNotIn(':', rows[0]['reason_ar'])
+        self.assertNotIn('القاهرة', rows[0]['reason_ar'])
+
+    def test_the_sentence_says_how_many_times_the_page_was_read(self):
+        r = row('none', 'ليغا', '2026-12-10T20:00:00Z')
+        r['checks_without_xi'] = 54
+        rows, _ = self.run_rows([r])
+        self.assertIn('54 مرة', rows[0]['reason_ar'])
+        self.assertIn('10/12 الساعة 01:08', rows[0]['reason_ar'])
+
+    def test_one_two_three_and_eleven_reads_are_counted_the_way_arabic_counts_them(self):
+        self.assertEqual(b.times_ar(1), 'مرة واحدة')
+        self.assertEqual(b.times_ar(2), 'مرتين')
+        self.assertEqual(b.times_ar(3), '3 مرات')
+        self.assertEqual(b.times_ar(10), '10 مرات')
+        self.assertEqual(b.times_ar(11), '11 مرة')
+        self.assertEqual(b.times_ar(54), '54 مرة')
+        self.assertEqual(b.times_ar(None), 'مرة واحدة')
+
+    def test_the_counter_adds_this_builds_read_to_the_count_already_on_the_row(self):
+        base = {}
+        self.assertEqual(b.count_read_without_xi(base, {'checks_without_xi': 53}, 'none'), 54)
+        self.assertEqual(base['checks_without_xi'], 54)
+        self.assertEqual(b.count_read_without_xi({}, None, 'none'), 1)
+        self.assertEqual(b.count_read_without_xi({}, {'checks_without_xi': 'x'}, 'none'), 1)
+        self.assertEqual(b.count_read_without_xi({}, {'checks_without_xi': 3}, 'both'), 0)
 
     def test_a_row_with_no_kickoff_says_why_it_is_not_a_wait(self):
         rows, _ = self.run_rows([row('none', 'ليغا', None)])

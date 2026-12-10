@@ -57,9 +57,13 @@ NO_XI_AR = 'التشكيلة ما اتنشرتش لسه'            # this fixtu
 NO_PAGE_AR = 'مش قادرين نوصل لصفحة الماتش'       # no source page for this fixture at all
 SOURCE_NOT_COVERED_AR = 'المصدر مش شايل الماتش ده'   # the source carries no page for this match at all
 COVERAGE_PATH = os.path.join(ROOT, 'data', 'lineup_competition_coverage.json')
-# A row that was checked and carries no XI has to say WHEN it was checked. `checked_at` is the page's own read time,
-# printed in Cairo so a reader can tell a read from a memory.
-READ_NO_XI_AR = 'التشكيلة ما اتنشرتش · اتشيك %s (القاهرة)'
+# A row that was checked and carries no XI has to say WHEN it was checked and HOW MANY TIMES. `checked_at` is the
+# page's own read time, printed in Cairo so a reader can tell a read from a memory; `checks_without_xi` is how many
+# of this lane's own reads of that page came back with no XI, this cycle's included. Measured on the published file
+# of 2026-12-10T22:35Z: one row had been read and found empty in 54 consecutive builds and published «اتشيك 11/12
+# الساعة 00:34» - a count of one, on a fixture nobody had given up on.
+READ_NO_XI_AR = 'التشكيلة ما اتنشرتش · اتشيك %s · آخر قراية %s (القاهرة)'
+READ_NO_XI_COUNT_AR = 'التشكيلة ما اتنشرتش · اتشيك %s'
 CAIRO = dt.timezone(dt.timedelta(hours=2))
 
 # `side()` returned None for two different worlds - a source that has not
@@ -838,17 +842,50 @@ def measured_competitions(path=COVERAGE_PATH):
     return out
 
 
-def read_no_xi_ar(stamp):
-    """The sentence for a row whose own page was read and carried no XI, with the time of that read.
+def times_ar(n):
+    """How many times, in Arabic: 1 is «مرة واحدة», 2 is «مرتين», 3-10 take «مرات», 11 and up take «مرة»."""
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        n = 1
+    if n <= 1:
+        return 'مرة واحدة'
+    if n == 2:
+        return 'مرتين'
+    if n <= 10:
+        return '%d مرات' % n
+    return '%d مرة' % n
+
+
+def read_no_xi_ar(stamp, checks=None):
+    """The sentence for a row whose own page was read and carried no XI: how many reads, and when the last one was.
 
     `checked_at` is the page's own read time (see `read_game_page`), so the sentence carries a measurement and not
-    the build clock. A stamp this builder cannot parse keeps the older sentence rather than printing a blank time.
+    the build clock. A stamp this builder cannot parse keeps the count and drops the time rather than printing a
+    blank one: the count is the fact the reader needs, the time is the detail.
     """
     t = b365.parse_iso(stamp)
     if not t:
-        # a read with no readable stamp: the sentence drops the time rather than printing a blank one
-        return NO_XI_AR
-    return READ_NO_XI_AR % t.astimezone(CAIRO).strftime('%d/%m الساعة %H:%M')
+        return READ_NO_XI_COUNT_AR % times_ar(checks)
+    return READ_NO_XI_AR % (times_ar(checks), t.astimezone(CAIRO).strftime('%d/%m الساعة %H:%M'))
+
+
+def count_read_without_xi(base, prev_row, state):
+    """How many of this lane's own reads of this fixture's page came back with no XI, this cycle's included.
+
+    The count is carried on the row and incremented only by a build that read the page in that cycle: a row that
+    was carried (no read) keeps the number it had, and a row that carries an XI has no count at all. It answers the
+    one question a `none` row could not: is the source still empty after 54 looks, or did we look once and stop.
+    """
+    if state != 'none':
+        return 0
+    try:
+        prev_n = int((prev_row or {}).get('checks_without_xi') or 0)
+    except (TypeError, ValueError):
+        prev_n = 0
+    n = prev_n + 1
+    base['checks_without_xi'] = n
+    return n
 
 
 def mark_waiting(fixtures, now, measured=None):
@@ -887,6 +924,7 @@ def mark_waiting(fixtures, now, measured=None):
             why = 'competition_unknown'
         elif page_read:
             why = None if t > now else 'kickoff_passed'
+            f['reason_ar'] = read_no_xi_ar(f.get('checked_at'), f.get('checks_without_xi'))
         else:
             # the registry still separates the two reasons a row has no page, and it never writes a sentence:
             # a competition the day listing does not carry cannot be reached by any build, and a fixture we simply
@@ -896,9 +934,7 @@ def mark_waiting(fixtures, now, measured=None):
                    else 'page_not_read')
         f['waiting'] = why is None
         f['waiting_why'] = why
-        if page_read:
-            f['reason_ar'] = read_no_xi_ar(f.get('checked_at'))
-        else:
+        if not page_read:
             f['reason_ar'] = NO_PAGE_AR
         out['waiting' if why is None else 'not_waiting'] += 1
     return out
@@ -1150,6 +1186,8 @@ def main():
                      'xi_state': {'home': how_h, 'away': how_aw},
                      'reason_ar': reason_ar,
                      'home': h, 'away': aw})
+        # this build read the page: count it, so a row that stays empty says how many looks it has had
+        count_read_without_xi(base, p, state)
         # the page opened and carried no XI this time: keep the one that was published, marked as an older read
         carry_from_prev(base, p, prev_doc, now)
         fixtures.append(base)
@@ -1188,7 +1226,9 @@ def main():
         'generated_at': now.isoformat(),
         'note': ('Predicted and confirmed XIs read from 365scores for the fixtures in match_center.json inside the '
                  'window. A fixture the day listing could not resolve is listed under unmapped with its reason; a '
-                 'fixture whose game carries no XI is state none with reason_ar, never an empty array. lineup stays '
+                 'fixture whose game carries no XI is state none with reason_ar, never an empty array; that reason '
+                 'carries `checks_without_xi`, how many of this lane\'s reads of the fixture\'s own page came back '
+                 'with no XI, so an empty row says whether it was looked at once or fifty times. lineup stays '
                  'announced-only in the shards, so a predicted XI rides in `predicted` and never renders as a team '
                  'sheet.'),
         'source': {'primary': '365scores', 'endpoint': 'webws.365scores.com/web/game/', 'lang': 'ar (langId=27)'},

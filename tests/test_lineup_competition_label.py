@@ -24,7 +24,7 @@ import build_expected_lineups as b  # noqa: E402
 
 NOW = b.dt.datetime(2026, 12, 9, 12, 0, tzinfo=b.dt.timezone.utc)
 READ_AT = '2026-12-09T09:58:00+00:00'                   # 11:58 Cairo on 2026-12-09
-READ_SENTENCE = b.READ_NO_XI_AR % '09/12 الساعة 11:58'
+READ_SENTENCE = b.READ_NO_XI_AR % ('مرة واحدة', '09/12 الساعة 11:58')
 MEASURED = {'الدوري العراقي': {'competition_ar': 'الدوري العراقي', 'read_at': '2026-12-09T17:34:00Z',
                               'listing_matches': 0, 'matches_with_xi': 0}}
 NOT_COVERED = {'الدوري العراقي': {'competition_ar': 'الدوري العراقي', 'read_at': '2026-12-09T17:34:00Z',
@@ -110,10 +110,11 @@ class Labels(unittest.TestCase):
         for token in TECHNICAL:
             self.assertNotIn(token, got)
 
-    def test_the_read_sentence_names_the_time_and_the_zone(self):
-        self.assertIn('%s', b.READ_NO_XI_AR)
+    def test_the_read_sentence_names_the_count_the_time_and_the_zone(self):
+        self.assertEqual(b.READ_NO_XI_AR.count('%s'), 2)
         self.assertIn('القاهرة', b.READ_NO_XI_AR)
-        self.assertIn('01:08', b.READ_NO_XI_AR % '10/12 الساعة 01:08')
+        self.assertIn('01:08', b.READ_NO_XI_AR % ('مرة واحدة', '10/12 الساعة 01:08'))
+        self.assertIn('3 مرات', b.READ_NO_XI_AR % ('3 مرات', '10/12 الساعة 01:08'))
 
     def test_the_no_time_sentence_has_no_time_in_it(self):
         self.assertNotIn('%s', b.NO_XI_AR)

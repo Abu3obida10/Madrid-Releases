@@ -128,10 +128,71 @@ class AcrossAReKey(unittest.TestCase):
 class TheServedFileToday(unittest.TestCase):
     """The guard reads the served file, so the file itself has to survive its own check."""
 
+    @staticmethod
+    def _in_scope(centre, table, fav):
+        """The keys the file is expected to cover: his 34 competitions, plus his three clubs anywhere.
+
+        Same rule the scope fence applies in scripts/build_match_scorers.py, written out here so the assertion cannot
+        drift from it. A copy of this lives in tests/test_centre_keeps_disallowed_goals.py for the coverage floor.
+        """
+        shown = {(e.get('centre_string') or '').strip() for e in table.get('entries') or []
+                 if e.get('render') == 'show'}
+        shown |= {(n or '').strip() for n in table.get('followed') or []}
+        keys = set()
+        for m in centre.get('matches') or []:
+            if (m.get('status') or '').lower() != 'finished':
+                continue
+            key = str(m.get('match_key') or '')
+            if (m.get('competition_ar') or '').strip() in shown or (fav & set(key.split('|'))):
+                keys.add(key)
+        return keys
+
     def test_the_published_file_keeps_its_chalked_off_goals(self):
+        """Every chalked-off goal the centre carries inside the 34 is still in the file.
+
+        the floor here was 39, measured on 2026-12-09 against a file that still carried 49
+        competitions outside the fence. The scope fence deleted those rows and the number fell to 33 while every
+        chalked-off goal inside the 34 competitions was still there. A count that out-of-scope rows can pad is not a
+        floor; this one is coverage of the centre's own rows, and it names the first match that went short.
+        """
         path = os.path.join(ROOT, 'match_scorers.json')
-        counts = P.chalked_off_counts(json.load(open(path, encoding='utf-8')))
-        self.assertGreaterEqual(sum(counts.values()), 39, 'the 39 chalked-off goals measured on 2026-12-09')
+        with open(path, encoding='utf-8') as fh:
+            served = json.load(fh)
+        counts = P.chalked_off_counts(served)
+        with open(os.path.join(ROOT, 'data', 'competition_alias_table.json'), encoding='utf-8') as fh:
+            table = json.load(fh) or {}
+        fav = set()
+        fav_path = os.path.join(ROOT, 'favorites_fixtures.json')
+        if os.path.exists(fav_path):
+            with open(fav_path, encoding='utf-8') as fh:
+                fav = {str(v) for v in ((json.load(fh) or {}).get('team_ids') or {}).values() if v}
+        centre_path = os.path.join(ROOT, 'match_center.json')
+        if not os.path.exists(centre_path):
+            self.skipTest('match_center.json is not in this checkout')
+        with open(centre_path, encoding='utf-8') as fh:
+            centre = json.load(fh) or {}
+        expected = {}
+        for m in centre.get('matches') or []:
+            key = str(m.get('match_key') or '')
+            if key not in self._in_scope(centre, table, fav):
+                continue
+            sc = m.get('scorers') or {}
+            n = 0
+            if isinstance(sc, dict):
+                for side in ('home', 'away'):
+                    n += sum(1 for e in (sc.get(side) or [])
+                             if isinstance(e, dict) and e.get('type') == 'disallowed')
+            else:
+                n += sum(1 for e in (sc or []) if isinstance(e, dict) and e.get('type') == 'disallowed')
+            if n:
+                expected[key] = n
+        short = {k: (n, counts.get(k, 0)) for k, n in expected.items() if counts.get(k, 0) < n}
+        self.assertEqual(
+            short, {},
+            'chalked-off goals in scope: %d over %d matches · in the file: %d · matches short: %d · first key: %s'
+            % (sum(expected.values()), len(expected),
+               sum(counts.get(k, 0) for k in expected), len(short),
+               (sorted(short)[0] if short else '-')))
         # and the guard, run against itself, finds nothing
         self.assertEqual(P.chalked_off_entries_dropped(counts, counts), [])
 

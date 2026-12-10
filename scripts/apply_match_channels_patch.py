@@ -183,6 +183,8 @@ def apply_patch(feed, patch):
         old['match_key'] = new_key
         old['rejected_legacy_keys'] = rejected
         old['rekeyed_from'] = old_key
+        # a record naming the key the row now carries is not a record of a key it left
+        match_identity.drop_self_keys(old)
         by_key.pop(old_key, None)
         by_key[new_key] = old
         retired.add(old_key)

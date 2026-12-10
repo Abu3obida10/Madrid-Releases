@@ -121,5 +121,54 @@ class OneKeyIsRecordedOnceAcrossShapes(unittest.TestCase):
         self.assertEqual(named.count(OWN), 1, 'the same key was recorded twice, once per shape')
 
 
+class TheRowIsNotItsOwnRetiredKey(unittest.TestCase):
+    """A key equal to the row's own match_key is the key, not a retired or a legacy alias of it."""
+
+    def test_the_helper_drops_it_from_both_lists_and_the_pointer(self):
+        row = {'match_key': OWN,
+               'rejected_legacy_keys': [{'key': OWN, 'why': 'x'}, RETIRED],
+               'legacy_keys': [OWN, RETIRED],
+               'rekeyed_from': OWN}
+        MI.drop_self_keys(row)
+        self.assertEqual([j.get('key') if isinstance(j, dict) else j for j in row['rejected_legacy_keys']],
+                         [RETIRED])
+        self.assertEqual(row['legacy_keys'], [RETIRED])
+        self.assertNotIn('rekeyed_from', row)
+
+    def test_a_row_whose_only_entry_is_itself_loses_the_field(self):
+        row = {'match_key': OWN, 'rejected_legacy_keys': [OWN], 'legacy_keys': [OWN]}
+        MI.drop_self_keys(row)
+        self.assertNotIn('rejected_legacy_keys', row)
+        self.assertNotIn('legacy_keys', row)
+
+    def test_a_clean_row_is_untouched_and_a_second_run_changes_nothing(self):
+        row = {'match_key': OWN, 'rejected_legacy_keys': [RETIRED], 'legacy_keys': [RETIRED],
+               'rekeyed_from': RETIRED}
+        before = dict(row)
+        MI.drop_self_keys(row)
+        self.assertEqual(row, before)
+        MI.drop_self_keys(row)
+        self.assertEqual(row, before)
+
+    def test_a_row_with_no_key_is_left_alone(self):
+        row = {'rejected_legacy_keys': [OWN]}
+        MI.drop_self_keys(row)
+        self.assertEqual(row['rejected_legacy_keys'], [OWN])
+
+    def test_the_applier_drops_a_record_naming_the_key_the_row_lands_on(self):
+        new = '2026-12-06|17:00|ys:3|ys:4'
+        feed = {'matches': [{'match_key': OWN, 'kickoff_utc': '2026-12-06T13:00:00Z',
+                             'rejected_legacy_keys': [{'key': new, 'why': 'x'}]}]}
+        patch = {'corrections': [{'retired_key': OWN, 'new_key': new,
+                                  'row': {'match_key': new, 'kickoff_utc': '2026-12-06T17:00:00Z'}}]}
+        out = P.apply_patch(feed, patch)
+        self.assertEqual(out['problems'], [])
+        self.assertEqual(out['rekeyed'], 1)
+        moved = feed['matches'][0]
+        named = [j.get('key') if isinstance(j, dict) else j for j in moved.get('rejected_legacy_keys') or []]
+        self.assertNotIn(new, named, 'the row landed on a key it had recorded as retired')
+        self.assertNotEqual(moved.get('rekeyed_from'), new)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -287,6 +287,9 @@ def merge(feed, layer):
                 old['rekeyed_from'] = retired
             else:
                 old.pop('rekeyed_from', None)
+            # the key the row ended on is not a retired or legacy alias of itself, whatever a correction
+            # written against an earlier key left behind
+            match_identity.drop_self_keys(old)
             have.add(k)
             have.discard(retired)
             by_pair[pair] = old

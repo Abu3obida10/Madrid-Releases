@@ -247,3 +247,30 @@ def rejected_keys(row):
         if k:
             out.append(k)
     return out
+
+
+def drop_self_keys(row):
+    """A key equal to the row's own match_key is the key, not a retired or a legacy alias of it.
+
+    2026-12-10: 26 published rows named their own match_key in `rejected_legacy_keys`, 21 listed it in
+    `legacy_keys`, and 3 carried it in `rekeyed_from`, so a row said its live key was dead while it sat on it. The
+    sequence that writes it: a correction moves A to B and records A as retired; a later correction moves B back to
+    A, or a builder re-aligns the key to the row's canon, and nothing removes the record naming the key the row
+    ended on. A record that says "this key is retired" while it is the key being served contradicts the row it sits
+    on. Called after match_key is final in every writer.
+    """
+    mk = (row or {}).get('match_key')
+    if not mk:
+        return row
+    for field in ('rejected_legacy_keys', 'legacy_keys'):
+        vals = row.get(field)
+        if not vals:
+            continue
+        kept = [j for j in vals if rejected_key(j) != mk]
+        if kept:
+            row[field] = kept
+        else:
+            row.pop(field, None)
+    if row.get('rekeyed_from') == mk:
+        row.pop('rekeyed_from', None)
+    return row

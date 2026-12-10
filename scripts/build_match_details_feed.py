@@ -2695,6 +2695,42 @@ def apply_ys_citation_reads(block, reads):
     return block, {'proven': proven, 'dropped': dropped}
 
 
+def commentators_block(rec):
+    """The commentator the centre states for this fixture, and the state that says what kind of answer it is.
+
+    The details feed published no commentator at all - the channel lane owns that half of the row, so this builder
+    left it out - and 271 fixtures whose centre row carries a name reached the screen with an empty cell. The name
+    is read from the centre row and published with the state the centre derived it from, because the two absences
+    are not one absence: `not_announced_yet` is the source answering "later", `not_listed` is a list that was read
+    and named nobody, and a card that draws both as a blank cell states neither. A name carrying `disputed` keeps
+    the name it carries and brings both readings with it, because neither is chosen and neither is dropped.
+
+    Nothing is invented and no state is inherited: a row with neither a name nor a state publishes no block, and
+    the sources entry names the page the value was read from, or says the centre does not record it.
+    """
+    name = str(rec.get('commentator_ar') or '').strip()
+    state = str(rec.get('commentator_state') or '').strip()
+    if not name and not state:
+        return None
+    prov = rec.get('commentator_provenance') or {}
+    evidence = rec.get('commentator_page_evidence') or {}
+    source = pv(str(prov.get('source_label') or prov.get('source') or S_CENTRE),
+                evidence.get('source_url') or prov.get('source_url'),
+                evidence.get('read_at_utc') or rec.get('commentator_read_at_utc'))
+    block = {}
+    if name:
+        block['name_ar'] = name
+        block['name_ar_source'] = 'source'
+        block['provenance'] = {'name_ar': dict(source)}
+    if state:
+        block['state'] = state
+    block['sources'] = [dict(source)]
+    dispute = rec.get('commentator_dispute')
+    if isinstance(dispute, dict) and dispute.get('values'):
+        block['dispute'] = {'rule': dispute.get('rule'), 'values': dispute.get('values')}
+    return block
+
+
 def form_absent_reason(home_id, away_id, team_blocks):
     """Why a fixture has no form, in whichever of the three states is true.
 
@@ -4762,6 +4798,11 @@ def main():
             if pb:
                 doc.setdefault('players', {})[side] = pb
 
+        # the commentator the centre states travels with the document, with the state that says which kind of
+        # answer it is; a row with neither a name nor a state publishes no block
+        _commentators = commentators_block(rec)
+        if _commentators:
+            doc['commentators'] = _commentators
         # ---- absence, with the reason the source that owns the field can give
         # One `probed` flag for the whole fixture let a row say a page had been read
         # when the page that states the field had never been fetched. Each field now answers for its own source.

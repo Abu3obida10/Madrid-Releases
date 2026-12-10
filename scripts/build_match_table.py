@@ -169,6 +169,49 @@ def pick(index, name):
     return None, None
 
 
+def identify_by_rows(table):
+    """(id, 365name, basis) for the 365 competition whose standings are the rows this table already publishes.
+
+    Why this exists (Pipeline parent 2026-12-11): nine published tables carry no `fetched_at`, no
+    `source_competition_id` and no Arabic label, so the name link can never reach them - the map's Arabic label for
+    the competition and 365's name for it are different words for the same league (365 calls the English
+    Championship "تشامبيونشيب", and the map calls it "دوري الدرجة الأولى الإنجليزي"), so pick() and search_id()
+    both come back empty and the table is carried again, undated, inside a file stamped today.
+
+    A name is not an identity, so this takes the identity from the content: a candidate is accepted only when most
+    of the rows this table already publishes are in its standings. A different competition cannot satisfy that, and
+    nothing here guesses which competition a set of clubs belongs to - it asks the source and compares.
+    """
+    rows = (table or {}).get('rows') or []
+    published = {ar.name_key(r.get('name_ar') or r.get('name_latin') or '') for r in rows}
+    published.discard('')
+    queries = [q for q in ((table or {}).get('league_name_latin'), (table or {}).get('league_name_ar')) if q]
+    if not published or not queries:
+        return None, None, 'no published rows or no name to search with'
+    for q in queries:
+        try:
+            found = get(SEARCH % urllib.parse.quote(q))
+        except Exception as e:
+            print('    identify by rows: search %r failed: %s' % (q, e))
+            continue
+        for c in found.get('competitions') or []:
+            if not c.get('hasStandings') or not c.get('id'):
+                continue
+            try:
+                d = get(STANDINGS % c.get('id'))
+            except Exception:
+                continue
+            time.sleep(1)
+            got = {ar.name_key((r.get('competitor') or {}).get('name') or '')
+                   for g in (d.get('standings') or []) for r in (g.get('rows') or [])}
+            got.discard('')
+            hit = len(published & got)
+            if hit and hit >= 0.75 * len(published):
+                return str(c.get('id')), c.get('name'), '%d of %d published rows are in its standings' % (
+                    hit, len(published))
+    return None, None, 'no candidate carried these rows'
+
+
 def coherence(new_rows, old_rows, feed_rows, dropped_no_arabic, state):
     """Is this table complete, using only what the table itself can prove?
 
@@ -438,6 +481,8 @@ def main():
     index = competition_index()
     print('365 index: %d named competitions with standings' % len(index))
     stats = {'linked': 0, 'unlinked': 0, 'updated': 0, 'added': 0, 'no_table': 0, 'rows': 0, 'refused': 0,
+             'tied_by_repo_catalogues': 0, 'tied_by_club_ties': 0, 'tied_by_competitors_read': 0,
+             'disagreed_left_as_was': 0,
              'carry_source_competitor_id': 0, 'carry_name_ar': 0, 'carry_ambiguous': 0, 'carry_missing': 0,
              'carry_filled': 0, 'carry_same_only': 0, 'carry_overwrote': 0}
     added_names = []
@@ -460,6 +505,17 @@ def main():
         if not cid:
             cid, cname = search_id(comp)
             time.sleep(1)
+        bound_by = 'name'
+        if not cid:
+            # A table already published for this league is its own evidence: the clubs it lists identify the
+            # competition, and the source is asked to confirm rather than asked to guess.
+            _carried = by_league.get(str(info.get('league_id') or ''))
+            if _carried:
+                cid, cname, _basis = identify_by_rows(_carried)
+                if cid:
+                    bound_by = 'rows'
+                    print('  %s: identified as 365 id %s (%s) by its own rows - %s'
+                          % (comp, cid, cname, _basis))
         if not cid:
             stats['no_table'] += 1
             print('  no 365 competition for %s (link resolved to league %s) - no table' % (comp, info.get('league_id')))
@@ -475,10 +531,13 @@ def main():
         # that is not the competition written on its label is worse than no table.
         season = season_name(d)
         named = ((d.get('competitions') or [{}])[0] or {}).get('name') or ''
-        if named and norm(named) != norm(comp):
+        if named and norm(named) != norm(comp) and bound_by != 'rows':
             stats['refused'] = stats.get('refused', 0) + 1
             print('  REFUSED %s: 365 id %s is %r - not this competition' % (comp, cid, named))
             continue
+        if named and norm(named) != norm(comp):
+            # the link is the rows, not the words: both names go on the table so the difference is visible
+            print('  %s is called %r by the source; linked by its rows, not by that name' % (comp, named))
         groups = d.get('standings') or []
         rows_src = []
         for g in groups:
@@ -558,6 +617,10 @@ def main():
                  'source': '365scores', 'source_competition_id': str(cid), 'fetched_at': stamp(),
                  'state': 'ok', 'team_count': len(new_rows), 'feed_rows': len(rows_src), 'rows': new_rows,
                  'coherence': coherence(new_rows, (old or {}).get('rows') or [], len(rows_src), dropped, 'ok')}
+        if bound_by != 'name':
+            table['bound_by'] = bound_by
+        if named and norm(named) != norm(comp):
+            table['source_competition_name'] = named
         if not table['coherence']['ok']:
             print('  COHERENCE %s: %s' % (comp, table['coherence']['reason']))
         if old:

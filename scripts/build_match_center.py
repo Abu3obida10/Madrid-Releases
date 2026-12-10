@@ -228,6 +228,12 @@ PLACEHOLDER_STATES = {'unknown', 'n/a', 'na', 'none', 'null', '-', 'غير مع�
 # beside a channel name.
 GAP_STATES = ('not_published_yet', 'no_broadcaster_named', 'box_overdue', 'lookup_failed', 'named_not_in_registry')
 
+# A channel the centre publishes because an earlier build read it, written into the channels file marked
+# `source: carried_forward` (channel_merge's `centre_carried`). The two files agree about the card and the row says
+# what the value is, so nobody reads it as a channel a source named this cycle.
+CARRIED_CHANNEL_STATE = 'carried_forward'
+CARRIED_CHANNEL_NOTE = 'القناة محمولة من قراءة أقدم ولا يذكرها مصدر حيّ في هذه الدورة، والملفان متطابقان عليها'
+
 
 ARABIC_RE = re.compile(r'[\u0600-\u06ff]')
 LATIN_RE = re.compile(r'[A-Za-z]')
@@ -5194,11 +5200,32 @@ def label_provenance(rec, lv, ch):
     def same(a, b):
         return a and b and norm_channel(a) == norm_channel(b)
 
+    def carried_entry(name):
+        """The channel-file entry that stated `name`, when that entry is a carried value rather than a fresh read.
+
+        Pipeline parent 2026-12-11 02:05: the centre carries a channel forward when no source names it this build.
+        Once that value is also written into match_channels (channel_merge's `centre_carried`), the row's channel
+        matches the file and would be labelled `match_channels` - a fresh read it never was. The entry carries
+        `source: carried_forward` so the label can follow it back, and the row keeps saying it is carried.
+        """
+        for b in (ch or {}).get('broadcasts') or []:
+            if b.get('channel') and same(b['channel'], name) and \
+                    str(b.get('source') or '') == CARRIED_CHANNEL_STATE:
+                return b
+        return None
+
     if rec.get('channel_ar') and not rec.get('channel_provenance'):
         if same(rec['channel_ar'], (lv or {}).get('channel_ar')):
             rec['channel_provenance'] = {'source': 'live_lane', 'source_label': 'match_live.json'}
         elif ch and any(same(rec['channel_ar'], x) for x in (channel_display(ch), registry_channel_name(channel_display(ch)))):
-            rec['channel_provenance'] = {'source': 'match_channels', 'source_label': 'match_channels.json'}
+            held = carried_entry(rec['channel_ar'])
+            if held is not None:
+                rec['channel_provenance'] = {'source': CARRIED_CHANNEL_STATE, 'source_label': 'match_channels.json',
+                                             'read_at': held.get('read_at')}
+                rec['channel_state'] = CARRIED_CHANNEL_STATE
+                rec['channel_state_note_ar'] = CARRIED_CHANNEL_NOTE
+            else:
+                rec['channel_provenance'] = {'source': 'match_channels', 'source_label': 'match_channels.json'}
         else:
             rec['channel_provenance'] = {'source': 'carried_forward', 'source_label': None}
     if rec.get('commentator_ar') and not rec.get('commentator_provenance'):
@@ -5289,6 +5316,15 @@ def channel_read_evidence(ch):
             'source_url': best[1] if best else None}
 
 
+def carried_statement(ch, value):
+    """The channel-file entry that states `value` when that entry is a carried value rather than a fresh read."""
+    for entry in (ch or {}).get('broadcasts') or []:
+        if entry.get('channel') and norm_channel(entry['channel']) == value and \
+                str(entry.get('source') or '') == CARRIED_CHANNEL_STATE:
+            return entry
+    return None
+
+
 def apply_channel_read(rec, ch):
     """Label the channel and the commentator with the channels row that states them, and stamp its read time.
 
@@ -5307,6 +5343,24 @@ def apply_channel_read(rec, ch):
              ('commentator_provenance', norm_channel(rec.get('commentator_ar') or ''), ev['commentators']))
     for field, value, stated in pairs:
         if not value or value not in stated:
+            continue
+        held = carried_statement(ch, value) if field == 'channel_provenance' else None
+        if held is not None:
+            # Pipeline parent 2026-12-11 02:05: the channels file states this channel because the centre carried it
+            # there, not because a lane read it. Upgrading the label here would turn a value no source named this
+            # cycle into one that was - the exact defect this function exists to stop, one step over. The label
+            # stays carried, the read time is the last real read or nothing at all, and the row says so on the card.
+            prov = dict(rec.get('channel_provenance') or {})
+            before = dict(prov)
+            prov['source'] = CARRIED_CHANNEL_STATE
+            if not prov.get('source_label'):
+                prov['source_label'] = 'match_channels.json'
+            prov['read_at'] = held.get('read_at')
+            if prov != before:
+                rec['channel_provenance'] = prov
+                changed += 1
+            rec['channel_state'] = CARRIED_CHANNEL_STATE
+            rec['channel_state_note_ar'] = CARRIED_CHANNEL_NOTE
             continue
         prov = dict(rec.get(field) or {})
         before = dict(prov)

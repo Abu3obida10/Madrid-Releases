@@ -70,16 +70,75 @@ CHANNELS_REMOVED = {
 }
 # Owner 2026-12-10 (parent): the channel words the sources print themselves. The alias table is keyed by
 # channel_id and does not carry «الوان» at all, so a line saying «الهلال × حوريا 10:00pm الوان4» could never
-# count - the rule needs a label and there was none. «الوان» is stored as the channel name it is on the card and
-# stays `unmapped` for a platform: an invented platform is worse than an empty one. The other three are the
-# spellings the owner unified on the same date, so a text that says «شاشا» or «stc tv» names the platform.
-TEXT_LABELS = {'الوان': 'الوان', 'شاهد': 'شاهد', 'stc tv': 'STC', 'شاشا': 'Shasha'}
+# count - the rule needs a label and there was none. The other three are the spellings the owner unified on the
+# same date, so a text that says «شاشا» or «stc tv» names the platform.
+#
+# Pipeline parent 2026-12-11: «الوان» left this table and became a platform label that is read with its number.
+# It sat here as a channel name because an invented platform is worse than an empty one - and this platform is
+# not invented: channels_frequencies.json lists «الوان» among the streaming platforms, with no satellite
+# frequency. The word the sources print is not the platform alone but the platform and one of its numbered
+# channels («الوان 3», «الوان4», «الوان ٣»), so matching the bare word answered «الوان» on all twelve lines,
+# dropped the number, and put a platform name in the channel field: two fields collapsed into one, with a
+# channel's own number lost. A platform label counts with its number, or not at all.
+TEXT_LABELS = {'شاهد': 'شاهد', 'stc tv': 'STC', 'شاشا': 'Shasha'}
+
+# folded platform label -> the platform as the card prints it. The number after it is the channel, and it is the
+# only part that tells two of the platform's channels apart.
+PLATFORM_NUMBERED = {'الوان': 'الوان'}
+
+# The digit sets a source may print, and the keycap mark a phone keyboard leaves after the digit.
+DIGITS = {chr(0x0660 + i): str(i) for i in range(10)}
+DIGITS.update({chr(0x06F0 + i): str(i) for i in range(10)})
+KEYCAP = '\u20e3'
+ALEF = {'ا': '[اأإآ]', 'ي': '[يى]', 'ة': '[ةه]'}
+DIGIT_CLASS = '0-9\u0660-\u0669\u06f0-\u06f9'
+
+
+def latin_digits(s):
+    """The same number in the digits a registry key is written with: ٣ and ۳ are 3."""
+    return ''.join(DIGITS.get(c, c) for c in str(s or ''))
+
+
+def _label_pattern(label):
+    """A platform label as a pattern: the fold that makes «الوان» and «ألوان» one word, applied to the pattern."""
+    return ''.join(ALEF.get(c, re.escape(c)) for c in label)
+
+
+def numbered_platform_hits(line):
+    """[(channel, platform, number)] for every platform label the line writes with a channel number.
+
+    «الوان 3», «الوان3», «الوان ٣» and «الوان 3⃣» are one channel of one platform, and the number is the part
+    the card was missing. The number is read from the line as it stands and never guessed; a label with no
+    number after it is not a channel at all, so it contributes nothing rather than the platform's own name.
+    """
+    out = []
+    for label, platform in PLATFORM_NUMBERED.items():
+        pat = re.compile('%s\\s*([%s])%s?' % (_label_pattern(label), DIGIT_CLASS, re.escape(KEYCAP)))
+        for m in pat.finditer(line):
+            n = int(latin_digits(m.group(1)))
+            out.append(('%s %d' % (platform, n), platform, n))
+    return out
 TRAINED = {'ara': 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ara.traineddata',
            'eng': 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata'}
 
 
 def norm(s):
     return ar.fold(s, form=None, keep=r'[^0-9a-z\u0600-\u06ff]+')
+
+
+def channel_record(channel, platform, number, source):
+    """One hit as the merge reads it: the name, the platform beside it, and the number it was written with.
+
+    The number is kept on the record rather than left inside the name, so the merge can say whether the registry
+    knows that numbered channel and, when it does not, publish the name and the platform with the number still
+    readable and the reason it claims no id (pipeline parent 2026-12-11).
+    """
+    rec = {'channel': channel, 'source': source}
+    if platform:
+        rec['platform'] = platform
+    if number is not None:
+        rec['channel_number'] = number
+    return rec
 
 
 def get(url, binary=False):
@@ -98,18 +157,28 @@ def ensure_tessdata():
 
 
 def label_list(alias_doc):
-    """Every channel word a line may name: the alias table's app names, then the sources' own spellings."""
-    labels = [a.get('app_name') for a in (alias_doc or {}).get('aliases') or [] if a.get('app_name')]
+    """Every channel word a line may name: the alias table's app names, then the sources' own spellings.
+
+    A platform label is not in this list. It is read with its number by numbered_platform_hits, because the word
+    alone names the platform and not a channel, and the alias table carries it as an unresolved name that would
+    otherwise match every line of its own schedule (pipeline parent 2026-12-11).
+    """
+    labels = [a.get('app_name') for a in (alias_doc or {}).get('aliases') or []
+              if a.get('app_name') and norm(a.get('app_name')) not in PLATFORM_NUMBERED]
     out = sorted({norm(l): l for l in labels if norm(l)}.items(), key=lambda kv: -len(kv[0]))
     extra = [(norm(k), v) for k, v in TEXT_LABELS.items() if norm(k)]
     return [v for _, v in out] + [v for _, v in extra]
 
 
 def lines_to_hits(lines, rows, labels):
-    """[(match_key, channel)] for every line that names both teams of exactly one fixture and a known channel.
+    """[(match_key, channel, platform, number)] for every line that names both teams of one fixture and a channel.
 
     The rule is the owner's and is unchanged by where the text came from: two names, one fixture, one label that
     is already written down. A guess never becomes a row.
+
+    Pipeline parent 2026-12-11: a platform label is read with its number, and that is the whole channel - «الوان
+    3» is channel 3 of the «الوان» platform, and the platform travels beside the name instead of being dropped
+    into the channel field. A line whose only channel word is a bare platform label contributes nothing.
     """
     hits = []
     normed = [(norm(l), l) for l in labels if norm(l)]
@@ -117,9 +186,12 @@ def lines_to_hits(lines, rows, labels):
         tn = norm(line)
         if len(tn) < 8:
             continue
-        hit = next((l for n, l in normed if n in tn), None)
-        if not hit:
-            continue
+        numbered = numbered_platform_hits(line)
+        hit = None
+        if not numbered:
+            hit = next((l for n, l in normed if n in tn), None)
+            if not hit:
+                continue
         cand = []
         for r in rows:
             a_, b_ = norm(r.get('home_name_ar')), norm(r.get('away_name_ar'))
@@ -127,7 +199,8 @@ def lines_to_hits(lines, rows, labels):
                 cand.append(r)
         if len(cand) != 1:
             continue
-        hits.append((cand[0]['match_key'], hit))
+        for ch, plat, num in (numbered or [(hit, None, None)]):
+            hits.append((cand[0]['match_key'], ch, plat, num))
     return hits
 
 
@@ -218,8 +291,9 @@ def main():
         texts = post_texts(html)
         h['text_read'] = len(texts)
         for text in texts:
-            for key, channel in lines_to_hits(text.split('\n'), rows, labels):
-                matches.setdefault(key, []).append({'channel': channel, 'source': 'telegram-text:%s' % name})
+            for key, channel, platform, number in lines_to_hits(text.split('\n'), rows, labels):
+                matches.setdefault(key, []).append(channel_record(channel, platform, number,
+                                                                  'telegram-text:%s' % name))
                 h['contributed'] += 1
                 h['contributed_text'] += 1
         if not photos:
@@ -237,8 +311,9 @@ def main():
         for text in texts:
             h['readable'] += 1
             h['image_read'] += 1
-            for key, hit in lines_to_hits(text.split('\n'), rows, labels):
-                matches.setdefault(key, []).append({'channel': hit, 'source': 'telegram-ocr:%s' % name})
+            for key, hit, platform, number in lines_to_hits(text.split('\n'), rows, labels):
+                matches.setdefault(key, []).append(channel_record(hit, platform, number,
+                                                                 'telegram-ocr:%s' % name))
                 h['contributed'] += 1
                 h['contributed_image'] += 1
         if h['readable'] and not h['contributed']:

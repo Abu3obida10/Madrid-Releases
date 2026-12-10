@@ -37,13 +37,15 @@ LIVE_CENTER = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/matc
 # Higher wins. ysscores is the owner's primary source; telegram and its OCR lane cover the long tables
 # ysscores does not. app_feed has no priority at all: owner 2026-12-07 put it on hold - it is read for the
 # health line only until it is proven that the feed is ours, so it never decides a row.
-PRIORITY = {'ysscores': 2, 'telegram': 1, 'telegram-ocr': 1}
+PRIORITY = {'ysscores': 2, 'telegram': 1, 'telegram-ocr': 1, 'early_page_read': 1}
+# `centre_carried` has no priority on purpose: it is the centre's own previous value coming back, so it must never
+# outrank a lane that read the fixture in this run. Left out of PRIORITY, which reads a missing source as 0.
 # 2026-12-10: `filgoal` was a name on this list with no reader, so the lane printed `not_built` on every run
 # while the page store already carried a channel for 163 fixtures. The name says which part of the source the
 # row came from, because filgoal's own match page and its weekly table are two different reads with two
 # different reach - the same naming the platform aliases use.
-SOURCES = ['ysscores', 'elgoal:weekly', 'filgoal:aux.channel', 'live-feed', 'goal.com', 'telegram',
-           'telegram-ocr', 'app_feed']
+SOURCES = ['ysscores', 'early_page_read', 'centre_carried', 'elgoal:weekly', 'filgoal:aux.channel', 'live-feed',
+           'goal.com', 'telegram', 'telegram-ocr', 'app_feed']
 
 
 def now():
@@ -87,6 +89,11 @@ def _rid(nm):
 PLATFORM_ONLY = {
     _rid('ثمانية'): 'thmanyah',
     _rid('ثمانية') + '!': '«ثمانية» alone names more than one channel (the app and the numbered channels), so no single id is claimed',
+    # Pipeline parent 2026-12-11: «الوان» is a platform label, and the source writes its channels with a number
+    # («الوان 3»). The bare word is not a channel, so it claims no id, and beside a numbered sibling it is the
+    # same broadcaster written twice.
+    _rid('الوان'): 'alwan',
+    _rid('الوان') + '!': '«الوان» alone names the platform and not one of its numbered channels, so no single id is claimed',
 }
 
 
@@ -388,15 +395,23 @@ def telegram_records(posts_by_channel, rows, labels):
     """
     out, contributed, used_posts = {}, 0, 0
     out, contributed, used_posts = {}, 0, 0
+    # Pipeline parent 2026-12-11: this lane carried the same defect as the OCR job - it matched a bare platform
+    # label and answered «الوان» for a line that wrote «الوان 3». One rule for both lanes: a platform label is
+    # read with its number, and the platform travels beside the name instead of taking the channel's place.
+    import telegram_ocr as _to  # noqa: PLC0415  (same directory; the label rule lives with the labels)
+    labels = [l for l in labels if norm(l) not in _to.PLATFORM_NUMBERED]
     for name, html_posts in posts_by_channel.items():
         for t in html_posts:
             for line in [t] + [l for l in t.split('\n') if l.strip() and l != t]:
                 tn = norm(line)
                 if not tn:
                     continue
-                hit = next((l for l in labels if norm(l) in tn), None)
-                if not hit:
-                    continue
+                numbered = _to.numbered_platform_hits(line)
+                hit = None
+                if not numbered:
+                    hit = next((l for l in labels if norm(l) in tn), None)
+                    if not hit:
+                        continue
                 cand = []
                 for r in rows:
                     h, a = norm(r.get('home_name_ar')), norm(r.get('away_name_ar'))
@@ -404,10 +419,11 @@ def telegram_records(posts_by_channel, rows, labels):
                         cand.append(r)
                 if len(cand) != 1:
                     continue  # names the fixture zero times or several times: not usable
-                out.setdefault(cand[0]['match_key'], []).append(
-                    {'platform': None, 'channel': hit, 'commentator': None})
-                contributed += 1
-                used_posts += 1
+                for ch, plat, num in (numbered or [(hit, None, None)]):
+                    out.setdefault(cand[0]['match_key'], []).append(
+                        {'platform': plat, 'channel': ch, 'channel_number': num, 'commentator': None})
+                    contributed += 1
+                    used_posts += 1
             continue
             out.setdefault(cand[0]['match_key'], []).append(
                 {'platform': None, 'channel': hit, 'commentator': None})
@@ -521,7 +537,12 @@ def read_app_feed(rows):
 
 
 def read_telegram_ocr(rows):
-    """Whatever the OCR job last produced. Its own cadence; this only reads the file."""
+    """Whatever the OCR job last produced. Its own cadence; this only reads the file.
+
+    Pipeline parent 2026-12-11: the record's own platform and channel number travel with it. This function used to
+    write `platform: None` on every record it read, so a lane that knew the platform («الوان» for «الوان 3») had
+    it thrown away here and the card showed a channel nobody could place.
+    """
     path = os.path.join(ROOT, 'pipeline', 'telegram_ocr.json')
     try:
         doc = json.load(open(path, encoding='utf-8'))
@@ -529,7 +550,8 @@ def read_telegram_ocr(rows):
         return {}, {'ok': False, 'error': 'no ocr output yet (%s)' % type(e).__name__}
     out = {}
     for k, recs in (doc.get('matches') or {}).items():
-        out[k] = [{'platform': None, 'channel': r.get('channel'), 'commentator': None} for r in recs]
+        out[k] = [{'platform': r.get('platform'), 'channel': r.get('channel'),
+                   'channel_number': r.get('channel_number'), 'commentator': None} for r in recs]
     return out, {'ok': True, 'run_at': doc.get('run_at'),
                  'matches': len(out), 'records': sum(len(v) for v in out.values()),
                  'readable': (doc.get('counts') or {}).get('readable'),
@@ -537,6 +559,128 @@ def read_telegram_ocr(rows):
 
 
 FILGOAL_PAGES = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
+
+
+EARLY_READS = os.path.join(ROOT, 'pipeline', 'channel_early_reads.json')
+
+
+def read_early_page_read(rows):
+    """The channel the fixture's own page printed, read early - written into the file that carries channels.
+
+    Pipeline parent 2026-12-11: the early page lane wrote its channel onto the centre and never into
+    match_channels, so 60 rows carried a channel on the card while the file that carries channels said the
+    fixture had none. One writer published half the fact. The read is a page read of the fixture itself, so it
+    belongs in broadcasts[] like every other read - and it is skipped when the row already carries that exact
+    channel, because one channel named twice is one channel, not two.
+    """
+    try:
+        doc = json.load(open(EARLY_READS, encoding='utf-8'))
+    except Exception as e:  # noqa: BLE001
+        return {}, {'ok': False, 'error': 'no early reads yet (%s)' % type(e).__name__}
+    by_key = {r.get('match_key'): r for r in rows or []}
+    # the card prints the registry's Arabic name for a channel it knows, so the row this writes carries that name
+    # rather than the label the page happened to print: otherwise the same channel arrives twice, once as
+    # «ستارزبلاي» from the centre and once as «StarzPlay» from here, and the primary line changes language.
+    known = {}
+    for c in registry_channels():
+        for s in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
+            if s:
+                known.setdefault(_rid(s), c.get('channel_ar') or s)
+    out, n, already, outside = {}, 0, 0, 0
+    for rec in doc.get('rows') or []:
+        k = rec.get('match_key')
+        ch = (rec.get('channel_ar') or '').strip()
+        if not k or not ch or str(rec.get('channel_state') or '') != 'named':
+            continue
+        ch = known.get(_rid(ch), ch)
+        row = by_key.get(k)
+        if row is None:
+            outside += 1          # a fixture this run does not carry: counted, never invented into a row
+            continue
+        if any(norm(b.get('channel')) == norm(ch) for b in row.get('broadcasts') or []):
+            already += 1
+            continue
+        out.setdefault(k, []).append({'platform': None, 'channel': ch, 'commentator': None})
+        n += 1
+    return out, {'ok': True, 'generated_utc': doc.get('generated_utc'), 'rows': len(doc.get('rows') or []),
+                 'records': n, 'already_carried': already, 'not_in_this_run': outside}
+
+
+CENTRE = os.path.join(ROOT, 'match_center.json')
+CARRIED = 'carried_forward'
+CARRIED_SRC = 'centre_carried'      # the source name that writes a carried value back into the file
+NO_READ_REASON = ('المركز يحمل هذه القناة من بناء أقدم ولا يحفظ وقت القراءة التي أنتجتها، '
+                  'فلا يُدّعى لها وقت قراءة')
+
+
+def read_centre_carried(rows):
+    """A channel the centre carries from an earlier build, written into the file that carries channels.
+
+    Pipeline parent 2026-12-11 02:05: two fixtures published a channel the centre had carried forward from a build
+    whose source no longer names it, and match_channels carried no entry for either, so the two files disagreed
+    about the same card. Deleting the channel would drop a fact the owner can see; leaving it centre-only keeps the
+    disagreement. So the value is written here as what it is - `source: carried_forward` - with the read time of
+    the read that produced it when the centre still holds one, and `read_at: null` beside the reason when it does
+    not. It is never presented as a fresh read: a lane that states the same channel in this run wins the slot and
+    the entry stops being carried.
+
+    Every channel the centre publishes for such a row is written, not only the first: a row that prints two
+    channels and backs one of them has moved the disagreement, not closed it.
+    """
+    try:
+        doc = json.load(open(CENTRE, encoding='utf-8'))
+    except Exception as e:  # noqa: BLE001
+        return {}, {'ok': False, 'error': 'no centre to read (%s)' % type(e).__name__}
+    by_key = {}
+    for r in rows or []:
+        if r.get('match_key'):
+            by_key.setdefault(('mk', r['match_key']), r)
+        ident = match_identity.identity_of(r)
+        if ident:
+            # the identity both files compute, so a row whose match_key is spelled differently on the two sides
+            # still takes the entry instead of being counted as a fixture this run does not carry
+            by_key.setdefault(('id', ident), r)
+    known = {}
+    for c in registry_channels():
+        for s in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
+            if s:
+                known.setdefault(_rid(s), c.get('channel_ar') or s)
+    out, n, already, outside, no_read = {}, 0, 0, 0, 0
+    for rec in doc.get('matches') or []:
+        if str((rec.get('channel_provenance') or {}).get('source') or '') != CARRIED:
+            continue
+        names = []
+        for name in [rec.get('channel_ar'), rec.get('channel_primary'), rec.get('channel_alt')] + \
+                list(rec.get('channel_others') or []):
+            name = (name or '').strip() if isinstance(name, str) else ''
+            if name and norm(name) not in [norm(x) for x in names]:
+                names.append(name)
+        if not names:
+            continue
+        row = by_key.get(('mk', rec.get('match_key'))) or by_key.get(('id', match_identity.identity_of(rec)))
+        if row is None:
+            outside += len(names)   # a fixture this run does not carry: counted, never invented into a row
+            continue
+        # the read that produced the value, when the centre still holds one. The row's own read_at_utc is the
+        # fixture page read, a different fact, so it is never used as the channel's read time.
+        read_at = rec.get('channel_read_at_utc') or None
+        reason = None
+        if not read_at:
+            no_read += 1
+            reason = NO_READ_REASON
+        for name in names:
+            name = known.get(_rid(name), name)
+            if any(norm(b.get('channel')) == norm(name) for b in row.get('broadcasts') or []):
+                already += 1
+                continue
+            entry = {'platform': None, 'channel': name, 'commentator': None, 'source': CARRIED,
+                     'read_at': read_at}
+            if reason:
+                entry['read_at_reason'] = reason
+            out.setdefault(row.get('match_key') or rec.get('match_key'), []).append(entry)
+            n += 1
+    return out, {'ok': True, 'centre_updated_at': doc.get('updated_at'), 'records': n,
+                 'already_carried': already, 'not_in_this_run': outside, 'no_read_time': no_read}
 
 
 def read_filgoal(rows):
@@ -841,7 +985,7 @@ def pick_platform(cid, channel, plats):
 # the merge's own fresh source wins. Without these two, five «تطبيق ثمانية» rows lost the record of how their id
 # was decided while the id itself stayed thmanyahapp (owner 2026-12-09).
 CARRY_FIELDS = ('platform', 'channel_kind', 'broadcast_scope', 'region',
-                'channel_id_source', 'channel_id_previous')
+                'channel_id_source', 'channel_id_previous', 'channel_number')
 
 
 def row_key(match_key, row):
@@ -865,9 +1009,15 @@ def merge_match(recs_by_source, ids):
     """(platform, channel_id) -> one row. Presence beats absence; two real values are both kept."""
     keyed = {}
     by_cid = {}
+    # A carried value is this file's own earlier value coming back, so a lane that states the same channel in this
+    # run owns the slot: the carried copy is dropped rather than published beside it as a second broadcaster.
+    stated = {norm(rec.get('channel')) for src, recs in recs_by_source.items() if src != CARRIED_SRC
+              for rec in recs if rec.get('channel')}
     for src, recs in recs_by_source.items():
         for rec in recs:
             ch, com = rec.get('channel'), rec.get('commentator')
+            if rec.get('source') == CARRIED and norm(ch) in stated:
+                continue
             cid = ids.get(norm(ch)) if ch else None
             plat = rec.get('platform')
             k = (norm(plat) or None, cid or norm(ch) or '')
@@ -881,14 +1031,21 @@ def merge_match(recs_by_source, ids):
                 by_cid.setdefault(cid, k)
             slot = keyed.setdefault(k, {'platform': plat, 'channel': None, 'channel_id': cid,
                                         'com': [], 'ch': [], 'auth': [],
-                                        'channel_kind': None, 'broadcast_scope': None, 'region': None})
+                                        'channel_kind': None, 'broadcast_scope': None, 'region': None,
+                                        'channel_number': None, 'carried': {}})
             for _k3 in ('channel_kind', 'broadcast_scope', 'region'):
                 if not slot[_k3] and rec.get(_k3):
                     slot[_k3] = rec.get(_k3)
+            if slot['channel_number'] is None and rec.get('channel_number') is not None:
+                slot['channel_number'] = rec.get('channel_number')
             if rec.get('authoritative'):
                 slot['auth'].append(src)
             if ch:
                 slot['ch'].append((src, ch))
+                if rec.get('source') == CARRIED:
+                    # the entry says which read produced it, and says nothing when the read time was never kept
+                    slot['carried'].setdefault(norm(ch), {'read_at': rec.get('read_at'),
+                                                          'reason': rec.get('read_at_reason')})
             if com:
                 slot['com'].append((src, com))
     out = []
@@ -936,8 +1093,9 @@ def merge_match(recs_by_source, ids):
         channel = pick(known_ch, True) or pick(ch_vals, True) or (
             next((v for v in cand if arabic(v)), max(ch_vals.values(), key=len)[0][1]) if cand else None)
         com = pick(com_vals) or (max(com_vals.values(), key=len)[0][1] if com_vals else None)
-        # an echo of our own published value is not a second source agreeing, so it never confirms.
-        agreeing = [x for x in slot['ch'] + slot['com'] if x[0] not in auth]
+        # an echo of our own published value is not a second source agreeing, so it never confirms - and a carried
+        # value is this file's own earlier value coming back, so it cannot confirm anything either.
+        agreeing = [x for x in slot['ch'] + slot['com'] if x[0] not in auth and x[0] != CARRIED_SRC]
         other_com = {v for src, v in sum(com_vals.values(), []) if v != com}
         row = {
             'platform': canon_platform(slot['platform']),
@@ -952,6 +1110,22 @@ def merge_match(recs_by_source, ids):
         }
         if other_com:
             row['commentator_variants'] = sorted({com} | other_com)
+        held = slot['carried'].get(norm(channel)) if channel else None
+        if held is not None:
+            # the channel is published because the centre carried it, not because anything read it this run
+            row['source'] = CARRIED
+            row['read_at'] = held.get('read_at')
+            if not held.get('read_at'):
+                row['read_at_reason'] = held.get('reason') or NO_READ_REASON
+        if slot.get('channel_number') is not None:
+            # Pipeline parent 2026-12-11: the number is the source's and the id is the registry's. When the
+            # registry carries no such numbered channel the row keeps the name and the platform it was given,
+            # keeps the number that was written, and says why it claims no id - it never drops back to a row
+            # with no channel, and it never borrows a sibling's id to look complete.
+            row['channel_number'] = slot['channel_number']
+            if not row['channel_id']:
+                row['channel_id_state'] = ('الرقم مذكور في المصدر ولا تقابله قناة في دفتر القنوات، '
+                                           'فالاسم والمنصة يبقيان ولا يُدّعى رقم محلول')
         row['_attr'] = {'channel': slot['ch'], 'commentator': slot['com'],
                         'sources': sorted({s for s, _ in slot['ch'] + slot['com']})}
         out.append(row)
@@ -1237,6 +1411,10 @@ def main():
             sources[name], health[name] = read_telegram_ocr(rows)
         elif name == 'filgoal:aux.channel':
             sources[name], health[name] = read_filgoal(rows)
+        elif name == 'early_page_read':
+            sources[name], health[name] = read_early_page_read(rows)
+        elif name == 'centre_carried':
+            sources[name], health[name] = read_centre_carried(rows)
         elif name == 'elgoal:weekly':
             sources[name], health[name] = read_elgoal(rows)
         elif name == 'app_feed':

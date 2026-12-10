@@ -168,7 +168,7 @@ jobs:
             # and state. A commit count is not a file-update count, and the subject must not make it look like one.
             changed=$(git diff --cached --name-only | tr '\n' ' ' | sed 's/ $//')
             git commit -qm "refresh-stats cycle $(date -u +%H:%MZ): $changed"
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_stats tests.test_workflow_build_once tests.test_page_cache tests.test_canon_unresolved_flag tests.test_stats_join_key' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files match_stats.json state.json match_events.json match_satellite_verified.json
               exit 0
             fi

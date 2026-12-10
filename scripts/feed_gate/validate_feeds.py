@@ -815,6 +815,11 @@ REPORTING_CHECKS = frozenset({
     # nothing. `floor_not_met` is that sentence. The two witness counters are the same kind of statement: a row that
     # says nothing witnessed its round is a fact the feed should keep publishing, not a placeholder to erase.
     "floor_not_met", "round_ar_without_a_witness", "referee_ar_without_a_witness",
+    # The fotmob column is a promise that the number is a match id. A number that is one
+    # of the fixture's own team ids breaks that promise on a row a reader trusts, so it is an error. An id that
+    # resolves to nothing is counted and named, not failed: ambiguity is not a lie. `input_missing` is a check that
+    # could not run because the file it compares against was not there - a state, said out loud.
+    "fotmob_match_id_resolves_to_a_team", "fotmob_id_unresolved", "input_missing",
     "channel_names_not_compared",     # the comparison never ran: said out loud rather than passed
     "channel_name_absent_from_centre",  # a channel fixture the centre has no row for: never compared, so not a pass
     # Owner 2026-12-08 (parent, 15:44 EET): "قاعدة الاسم مينفعش تقفل النشر قبل إن طبقة القنوات تنسخ الاسم ...
@@ -1410,6 +1415,94 @@ def centre_by_key(path):
             return {str(r.get('match_key')): r for r in (json.load(f).get('matches') or []) if r.get('match_key')}
     except (OSError, ValueError):
         return {}
+
+
+def _fotmob_proved_map():
+    """{fotmob match id: {match_key}} from data/fotmob_match_ids.json, or {} when it is not readable.
+
+    The map is the repo's own record of a FotMob page that was read and whose schema.org SportsEvent named both
+    teams, so an id in it is proved to be that fixture's page. Reading it here keeps the gate's rule and the
+    builder's rule the same rule.
+    """
+    try:
+        with open(os.path.join(_repo_root(), 'data', 'fotmob_match_ids.json'), encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for mk, entry in (doc.get('ids') or {}).items():
+        if not isinstance(entry, dict):
+            continue
+        for f in ('id', 'fotmob_id', 'match_id'):
+            if entry.get(f) not in (None, ''):
+                out.setdefault(str(entry[f]), set()).add(str(mk))
+    return out
+
+
+def _same_fixture_teams(a, b):
+    """Two keys name the same fixture when the date and both team ids agree, whatever the clock says.
+
+    The match_stats row `2027-01-03|15:15|ys:8633|ys:8305` (Real Madrid v Getafe) carries the
+    fotmob id the proved map holds for `2027-01-03|14:00|ys:8633|ys:8305`. Same teams, same day, kickoff moved. A
+    comparison on the whole key calls that a wrong id; the teams and the date say it is the same match, so any
+    matching here has to allow the time to differ.
+    """
+    pa, pb = str(a).split('|'), str(b).split('|')
+    return len(pa) == 4 and len(pb) == 4 and pa[0] == pb[0] and pa[2:] == pb[2:]
+
+
+def check_fotmob_id_space(res, rows, centre):
+    """A `fotmob_match_id` has to be a match id, and it has to be this match.
+
+    The field once held a team id - build_match_h2h.py:250 records 608449, which is
+    that fixture's own home team id - and a column named "match id" that sometimes carries a team id is a trap for
+    every reader after it. Measured on the served files at 2026-12-10T03:22Z: 417 rows carry the field, none holds
+    a team id, 386 resolve to their own fixture and 31 resolve to nothing this gate can check.
+
+    The rule, in the order it is applied:
+      a number that equals one of the fixture's OWN two fotmob team ids is an error: the field is pointing at a
+        club, and every reader that treats it as a match fetches the wrong page;
+      a number the proved map resolves to this fixture - by key, or by the same teams on the same date with a
+        different clock - or the id in this fixture's own ysscores source_url, resolves;
+      anything else is counted and named, not assumed. An id that resolves nowhere is ambiguous, and ambiguity is
+        not a lie.
+    A team id belonging to some OTHER club is deliberately not an error: the two id spaces can collide numerically,
+    so that match says nothing about this row.
+    """
+    if not centre:
+        # Silence here would read as "every id resolves", which is the one thing this check cannot know without
+        # the file it compares against.
+        add_warning(res, "input_missing", 1,
+                    "the fotmob id space was not checked: match_center.json is not readable beside this file", [])
+        return
+    proved = _fotmob_proved_map()
+    as_team, unresolved = [], []
+    resolved = 0
+    for key, r in rows:
+        fid = str(r.get('fotmob_match_id') or '')
+        if not fid:
+            continue
+        row_centre = centre.get(key) or {}
+        own = {str(row_centre.get(f)) for f in ('home_fotmob_id', 'away_fotmob_id') if row_centre.get(f)}
+        if fid in own:
+            as_team.append((key, fid))
+            continue
+        keys = proved.get(fid) or set()
+        if key in keys or any(_same_fixture_teams(key, mk) for mk in keys):
+            resolved += 1
+            continue
+        m = re.search(r'/match/(\d+)', str(row_centre.get('source_url') or ''))
+        if m and m.group(1) == fid:
+            resolved += 1
+            continue
+        unresolved.append((key, fid))
+    add_error(res, 'fotmob_match_id_resolves_to_a_team', len(as_team),
+              "fotmob_match_id equals one of the fixture's own team ids, so the field points at a club, not a match",
+              as_team)
+    add_warning(res, 'fotmob_id_unresolved', len(unresolved),
+                "%d row(s) carry a fotmob_match_id that resolves to no fixture this gate can check"
+                % len(unresolved), unresolved)
+    res['fotmob_id_resolved'] = resolved
 
 
 def check_kickoff_windows(res, rows):
@@ -3878,6 +3971,9 @@ def validate_file(name, path, spec, ctx):
     if name == "match_stats.json":
         if stats_centre:
             check_stats_follows_centre(res, all_rows, stats_centre)
+        # Every row, not the kickoff-passed population: an id that points at a club is wrong on a fixture that has
+        # not started, and the whole point of the column is that a reader trusts it before the match.
+        check_fotmob_id_space(res, all_rows, stats_centre or {})
     if spec.get("app_status"):
         check_status_vocabulary(res, all_rows)
     check_kickoffs(res, all_rows, spec, stamp)

@@ -736,6 +736,12 @@ POLICY_UNRECORDED = KIND_UNRECORDED
 CONTRACT_BLOCK = ('kickoff_policy', 'kickoff_state', 'kickoff_evidence', 'kickoff_reason_ar',
                   'kickoff_time_unknown', 'kickoff_source_kind', 'kickoff_slot_state')
 STATE_UNRECORDED = 'unrecorded'
+# 2026-12-10 (owner): `kickoff_state` was filled with STATE_UNRECORDED whenever a path left it blank, so the field
+# said "no read state was recorded for this row's time" on 694 of 699 served rows - while 371 of them carried a
+# kickoff_sources reading whose value_utc IS the time they publish. A reader that trusts the word (`if
+# kickoff_state == 'unrecorded': drop the time`) throws away the time on 371 rows that prove it. The row's own
+# record decides it now, and this is the value it gets when the record states the published time.
+STATE_RECORDED = 'recorded'
 
 
 DECIDED_SLOT_STATES = (SLOT_NOT_CHECKED_DECIDED, SLOT_NOT_CHECKED_PLAYED)
@@ -755,6 +761,22 @@ def records_a_decision(rec):
     return str(rec.get('kickoff_slot_state') or '').strip() in DECIDED_SLOT_STATES
 
 
+def reading_states_the_time(rec):
+    """True when the row lists a read whose value is the time it publishes.
+
+    The proof is on the row: a kickoff_sources entry with a url, the time it was read, and that time's value equal to
+    the published kickoff_utc. A reading of another time is not a reading of this one, and a source with no url is
+    not a reading anybody can follow.
+    """
+    ko = str(rec.get('kickoff_utc') or '')
+    if not ko:
+        return False
+    for s in rec.get('kickoff_sources') or []:
+        if isinstance(s, dict) and s.get('value_utc') == ko and s.get('url') and s.get('read_at_utc'):
+            return True
+    return False
+
+
 def finalise_row(rec):
     """The kickoff block, complete on every row, whichever path built it.
 
@@ -769,7 +791,8 @@ def finalise_row(rec):
 
       kickoff_policy      the row's own slot state when that state says a decision settled it, else `unrecorded` -
                           the time is published and nothing on the row says where it came from.
-      kickoff_state       `unrecorded` - no read state was recorded for this row's time.
+      kickoff_state       `recorded` when the row lists a read that states the time it publishes, else
+                          `unrecorded` - no read state was recorded for this row's time.
       kickoff_evidence    {'state': 'recorded', ...} from the row's own kickoff_sources, else {'state': 'unrecorded'}.
       kickoff_reason_ar   empty unless the row records a decision (a policy kind, a correction, a decided slot).
                           An empty display field is the answer "nothing to say"; a sentence on a row that knows
@@ -785,8 +808,13 @@ def finalise_row(rec):
         # table never rewrites the past - it is a slot state, not a policy, and 293 played rows carry it.
         _slot = str(rec.get('kickoff_slot_state') or '').strip()
         rec['kickoff_policy'] = _slot if _slot == SLOT_NOT_CHECKED_DECIDED else POLICY_UNRECORDED
-    if not str(rec.get('kickoff_state') or '').strip():
-        rec['kickoff_state'] = STATE_UNRECORDED
+    # The state is a claim about the row's own record, so the record sets it - including on a row that already
+    # carries `unrecorded` from an earlier build, because that is exactly the row the word is wrong about. Measured
+    # 2026-12-10: 371 of the 694 rows carrying `unrecorded` listed a reading that states the very time they publish.
+    # A state that names a decision (`not_announced`, `conflicted`) is somebody's answer and is left alone.
+    _state = str(rec.get('kickoff_state') or '').strip()
+    if not _state or _state == STATE_UNRECORDED:
+        rec['kickoff_state'] = STATE_RECORDED if reading_states_the_time(rec) else STATE_UNRECORDED
     srcs = rec.get('kickoff_sources')
     srcs = srcs if isinstance(srcs, list) else []
     ev = rec.get('kickoff_evidence')

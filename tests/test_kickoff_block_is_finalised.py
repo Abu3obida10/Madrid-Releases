@@ -149,5 +149,53 @@ class ThePublishedCentre(unittest.TestCase):
         self.assertEqual(missing, [])
 
 
+class TheStateIsTheRowsOwnRecord(unittest.TestCase):
+    """`kickoff_state` said "no read state was recorded" on rows that list the read it came from.
+
+    Measured 2026-12-10: 694 of 699 served rows carried `unrecorded`, and 371 of them carried a kickoff_sources
+    entry whose `value_utc` IS the time they publish. A reader that trusts the word - `if kickoff_state ==
+    'unrecorded': drop the time` - throws the time away on 371 rows that prove it. The field is a claim about the
+    row's own record, so the record sets it.
+    """
+
+    KO = '2026-12-11T17:00:00Z'
+
+    def reading(self, value=None, **over):
+        src = {'kind': 'own_read', 'url': 'https://www.ysscores.com/ar/match/1/x',
+               'read_at_utc': '2026-12-10T06:31:00Z', 'value_utc': value or self.KO, 'source': 'ysscores'}
+        src.update(over)
+        return src
+
+    def test_a_read_that_states_the_published_time_is_recorded(self):
+        row = K.finalise_row(centre_row(kickoff_sources=[self.reading()]))
+        self.assertEqual(row['kickoff_state'], 'recorded')
+
+    def test_a_read_of_another_time_does_not_state_this_one(self):
+        row = K.finalise_row(centre_row(kickoff_sources=[self.reading('2026-12-11T20:00:00Z')]))
+        self.assertEqual(row['kickoff_state'], 'unrecorded')
+
+    def test_a_read_with_no_url_or_no_read_time_is_not_a_reading(self):
+        for over in ({'url': None}, {'read_at_utc': None}):
+            row = K.finalise_row(centre_row(kickoff_sources=[self.reading(**over)]))
+            self.assertEqual(row['kickoff_state'], 'unrecorded', over)
+
+    def test_a_row_with_no_reads_says_unrecorded(self):
+        self.assertEqual(K.finalise_row(centre_row())['kickoff_state'], 'unrecorded')
+
+    def test_a_row_already_carrying_unrecorded_is_corrected(self):
+        # the served shape: the word was written by an earlier build and nothing looked at the row's reads again
+        row = K.finalise_row(centre_row(kickoff_state='unrecorded', kickoff_sources=[self.reading()]))
+        self.assertEqual(row['kickoff_state'], 'recorded')
+
+    def test_a_state_that_names_a_decision_is_not_overwritten(self):
+        for state in ('not_announced', 'conflicted'):
+            row = K.finalise_row(centre_row(kickoff_state=state, kickoff_sources=[self.reading()]))
+            self.assertEqual(row['kickoff_state'], state)
+
+    def test_the_settle_is_idempotent(self):
+        row = K.finalise_row(centre_row(kickoff_sources=[self.reading()]))
+        again = K.finalise_row(row)
+        self.assertEqual(again['kickoff_state'], 'recorded')
+
 if __name__ == '__main__':
     unittest.main()

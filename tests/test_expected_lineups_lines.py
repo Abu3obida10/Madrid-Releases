@@ -48,6 +48,11 @@ class ALineIsReadFromThePitch(unittest.TestCase):
         self.assertEqual(lines_of(side_of('4-1-4-1', ys5)), [0, 1, 1, 1, 1, 2, 3, 3, 3, 3, 4])
         self.assertEqual([int(y // 25) for y in ys5], [0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 3])
 
+    def test_a_line_that_arrives_a_few_units_apart_is_still_one_line(self):
+        # the published 2026-12-10|17:45|ys:480291|ys:8687 away side: 3-3-1-3 with its three midfielders on 50,60,60
+        ys = [0, 25, 25, 25, 50, 60, 60, 75, 100, 100, 100]
+        self.assertEqual(lines_of(side_of('3-3-1-3', ys)), [0, 1, 1, 1, 2, 2, 2, 3, 4, 4, 4])
+
     def test_bands_that_do_not_match_the_formation_get_no_line(self):
         # six players on one line behind the keeper: this is not a 4-2-3-1, whatever the formation string says
         ys = [0, 25, 25, 25, 25, 25, 50, 50, 75, 75, 100]

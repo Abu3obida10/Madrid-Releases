@@ -478,6 +478,38 @@ def _bucket(rows, field='reason'):
 
 LINE_FROM_Y = 'computed_y'
 LINE_FROM_SOURCE = 'source'
+def lines_by_formation(ys, want):
+    """The line each starter stands on, or None when the coordinates do not fit the formation they came with.
+
+    A line does not arrive as one number: the source places players on a pitch, so its y values differ by a few
+    units inside the same line. Read as exact values, one such line splits in two and the counts stop matching the
+    formation. Measured on the published file of 2026-12-10T22:33Z, two sides carried positions and no line for
+    exactly this: 2026-12-10|17:45|ys:480291|ys:8687 is a 3-3-1-3 whose three midfielders sit on 50, 60 and 60, and
+    2026-12-10|17:45|ys:8391|ys:7896 is a 3-1-4-2 with its four on 60, 60, 75 and 75.
+
+    So the formation decides the grouping instead of a tolerance deciding it: the sorted y values are cut into
+    [keeper] + the formation's own numbers, in order, and the cut is accepted only when every line's count matches
+    exactly. No gap constant can move a player into a line the formation did not ask for, and six players on one
+    line still do not become a 4-2-3-1.
+    """
+    if not want:
+        return None
+    order = sorted(set(ys))
+    counts = {y: ys.count(y) for y in order}
+    groups, i = [], 0
+    for size in [1] + list(want):
+        group, total = [], 0
+        while i < len(order) and total < size:
+            group.append(order[i])
+            total += counts[order[i]]
+            i += 1
+        if total != size:
+            return None
+        groups.append(group)
+    if i != len(order):
+        return None
+    rank = {y: gi for gi, group in enumerate(groups) for y in group}
+    return [rank[y] for y in ys]
 
 
 def lines_from_y(side):
@@ -503,12 +535,7 @@ def lines_from_y(side):
     ys = [p.get('y') for p in starters]
     if any(p.get('x') is None for p in starters) or any(y is None for y in ys):
         return None
-    bands = sorted(set(ys))
-    want = formation_pitch.rows_of(side.get('formation'))
-    if len(bands) < 2 or not want or [ys.count(y) for y in bands] != [1] + want:
-        return None
-    rank = {y: i for i, y in enumerate(bands)}
-    return [rank[y] for y in ys]
+    return lines_by_formation(ys, formation_pitch.rows_of(side.get('formation')))
 
 
 def place_overlay_sides(fixtures):
@@ -550,6 +577,15 @@ def attach_lines(fixtures):
             side = f.get(s) or {}
             starters = side.get('starters') or []
             if not starters:
+                continue
+            if len(starters) != 11:
+                # a line is written only for a complete eleven, so a partial side is neither one that has a line nor
+                # one that is missing it. Counted as missing, it made the counters disagree with the rule they
+                # measure: the published file of 2026-12-10T22:33Z carries one side with a single starter and
+                # `has_field_positions: true`, and that is a different defect - a partial side published as a sheet.
+                for p in starters:
+                    p['line'] = None
+                    p['line_source'] = None
                 continue
             lines = lines_from_y(side)
             for i, p in enumerate(starters):

@@ -1,17 +1,17 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-10T10:15:12Z",
- "generated_at": "2026-12-10T10:15:12Z",
- "centre_updated_at": "2026-12-10T10:07:20Z",
- "source_read_at": "2026-12-10T10:07:20Z",
+ "updated_at": "2026-12-10T10:48:52Z",
+ "generated_at": "2026-12-10T10:48:52Z",
+ "centre_updated_at": "2026-12-10T10:37:25Z",
+ "source_read_at": "2026-12-10T10:37:25Z",
  "source_stamps": {
-  "match_center.json": "2026-12-10T10:07:20Z",
+  "match_center.json": "2026-12-10T10:37:25Z",
   "ys_match_page.json": "2026-12-05T12:33:12Z",
   "fotmob_match_ids.json": "2026-12-10T06:33:47Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of four states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_probed (no page was read for this fixture, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the four up per field; only missing is a defect count.",
- "centre_age_min": 7,
+ "centre_age_min": 11,
  "coverage_counts": {
   "venue": {
    "present": 795,
@@ -1550,7 +1550,8 @@
     "venue.city": "not_probed",
     "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "the sources read this cycle (no source at all) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": false,
@@ -1571,12 +1572,14 @@
    "stopped": {
     "fields": [
      "h2h.no_meetings_ar",
-     "stats"
+     "stats",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "stats": "this build rebuilt stats and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "stats": "this build rebuilt stats and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
    "score": {
@@ -3813,7 +3816,8 @@
     "venue.city": "probed_empty",
     "coaches": "photo_without_a_name",
     "form.home": "no_team_page",
-    "form.away": "no_team_page"
+    "form.away": "no_team_page",
+    "stopped_removed.h2h.no_meetings_ar": "the sources read this cycle (365 page) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -3833,11 +3837,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
    },
    "score": {
@@ -4965,7 +4971,9 @@
     "venue.name_ar": "the page states the ground in Latin script only; no Arabic name is invented",
     "absent_dropped.coaches.away.name_ar": "the sources read this cycle (venue/ref page, 365 page) do not state absent_dropped at all",
     "absent_dropped.coaches.home.name_ar": "the sources read this cycle (venue/ref page, 365 page) do not state absent_dropped at all",
-    "absent_dropped.round": "the sources read this cycle (venue/ref page, 365 page) do not state absent_dropped at all"
+    "absent_dropped.round": "the sources read this cycle (venue/ref page, 365 page) do not state absent_dropped at all",
+    "stopped_removed.coaches.away.name_ar": "the sources read this cycle (venue/ref page, 365 page) do not state stopped_removed at all",
+    "stopped_removed.coaches.home.name_ar": "the sources read this cycle (venue/ref page, 365 page) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -4988,14 +4996,18 @@
      "coaches.away.name_ar",
      "coaches.home.name_ar",
      "round",
-     "stats"
+     "stats",
+     "stopped_removed.coaches.away.name_ar",
+     "stopped_removed.coaches.home.name_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "coaches.away.name_ar": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "coaches.home.name_ar": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "round": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
-     "stats": "this build rebuilt stats and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
+     "stats": "this build rebuilt stats and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "stopped_removed.coaches.away.name_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "stopped_removed.coaches.home.name_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
     }
    },
    "score": {
@@ -5675,7 +5687,8 @@
    },
    "has_city": false,
    "absent": {
-    "venue.city": "probed_empty"
+    "venue.city": "probed_empty",
+    "stopped_removed.h2h.no_meetings_ar": "the sources read this cycle (filgoal page, 365 page) do not state stopped_removed at all"
    },
    "conflicts": 2,
    "probed": true,
@@ -5695,11 +5708,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it"
     }
    },
    "score": {
@@ -5773,7 +5788,9 @@
     "players": true
    },
    "has_city": true,
-   "absent": {},
+   "absent": {
+    "stopped_removed.h2h.no_meetings_ar": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state stopped_removed at all"
+   },
    "conflicts": 1,
    "probed": true,
    "key_mismatch": [],
@@ -5792,11 +5809,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
     }
    },
    "score": {
@@ -6550,7 +6569,8 @@
    "absent": {
     "round": "removed_unwitnessed",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -6583,21 +6603,25 @@
     "fields": [
      "h2h.no_meetings_ar",
      "round",
+     "stopped_removed.h2h.no_meetings_ar",
      "venue.name_ar"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "round": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "round": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    }
   },
@@ -7191,7 +7215,8 @@
    "has_city": true,
    "absent": {
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -7221,11 +7246,13 @@
    "competition_full_ar": null,
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    }
   },
@@ -7333,12 +7360,16 @@
    "stopped": {
     "fields": [
      "shadowed_by",
-     "shadowed_reason"
+     "shadowed_reason",
+     "stopped_removed.shadowed_by",
+     "stopped_removed.shadowed_reason"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "shadowed_by": "this build rebuilt shadowed_by and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
-     "shadowed_reason": "this build rebuilt shadowed_reason and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
+     "shadowed_reason": "this build rebuilt shadowed_reason and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "stopped_removed.shadowed_by": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "stopped_removed.shadowed_reason": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
     }
    },
    "absent": {
@@ -8385,7 +8416,8 @@
    "absent": {
     "referee": "removed_unwitnessed",
     "stats": "not_played",
-    "goals": "not_played"
+    "goals": "not_played",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -8409,21 +8441,25 @@
     "fields": [
      "h2h.no_meetings_ar",
      "referee",
+     "stopped_removed.h2h.no_meetings_ar",
      "venue.name_ar"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
     }
    }
   },
@@ -9812,7 +9848,8 @@
    "absent": {
     "players": "removed_unwitnessed",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -9848,13 +9885,15 @@
      "goals_witness.state",
      "h2h.no_meetings_ar",
      "players",
+     "stopped_removed.h2h.no_meetings_ar",
      "venue.name_ar"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
@@ -9862,11 +9901,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    }
   },
@@ -9890,7 +9931,8 @@
    },
    "has_city": true,
    "absent": {
-    "players": "removed_unwitnessed"
+    "players": "removed_unwitnessed",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -9926,13 +9968,15 @@
      "goals_witness.state",
      "h2h.no_meetings_ar",
      "players",
+     "stopped_removed.h2h.no_meetings_ar",
      "venue.name_ar"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
@@ -9940,11 +9984,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
     }
    }
   },
@@ -9969,7 +10015,8 @@
    "has_city": true,
    "absent": {
     "players": "removed_unwitnessed",
-    "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 1,
    "probed": true,
@@ -10005,13 +10052,15 @@
      "goals_witness.state",
      "h2h.no_meetings_ar",
      "players",
+     "stopped_removed.h2h.no_meetings_ar",
      "venue.name_ar"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
@@ -10019,11 +10068,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
     }
    }
   },
@@ -10116,7 +10167,8 @@
    "absent": {
     "players": "removed_unwitnessed",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -10152,13 +10204,15 @@
      "goals_witness.state",
      "h2h.no_meetings_ar",
      "players",
+     "stopped_removed.h2h.no_meetings_ar",
      "venue.name_ar"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
@@ -10166,11 +10220,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    }
   },
@@ -11874,7 +11930,8 @@
    },
    "has_city": true,
    "absent": {
-    "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -11904,11 +11961,13 @@
    "competition_full_ar": null,
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
     }
    }
   },
@@ -12077,14 +12136,16 @@
     "goals": "no_goals_in_a_0_0",
     "players": "removed_unwitnessed",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
    "absent_reason": {
     "goals": "the score is 0-0, so there are no goals to list",
     "players": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "round": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "round": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "key_mismatch": [],
    "file": "match_details/2026_12_06_16_00_ys_822400_ys_165086.json",
@@ -12114,6 +12175,7 @@
      "h2h.no_meetings_ar",
      "players",
      "round",
+     "stopped_removed.h2h.no_meetings_ar",
      "venue.name_ar"
     ],
     "allowed": [],
@@ -12121,11 +12183,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    }
   },
@@ -12156,7 +12220,8 @@
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "form.home": "no_team_page",
-    "form.away": "no_team_page"
+    "form.away": "no_team_page",
+    "stopped_removed.h2h.no_meetings_ar": "the sources read this cycle (365 page, probe page) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -12186,11 +12251,13 @@
    "competition_full_ar": null,
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page, probe page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page, probe page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (365 page, probe page) do not state it"
     }
    }
   },
@@ -12216,7 +12283,8 @@
    "absent": {
     "round": "removed_unwitnessed",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -12250,6 +12318,7 @@
      "goals_witness.state",
      "h2h.no_meetings_ar",
      "round",
+     "stopped_removed.h2h.no_meetings_ar",
      "teams.away.next_match_absent",
      "venue.name_ar"
     ],
@@ -12258,7 +12327,8 @@
    },
    "absent_reason": {
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "round": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "round": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "h2h": "removed_unwitnessed",
@@ -12267,11 +12337,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    }
   },
@@ -12295,7 +12367,8 @@
    },
    "has_city": true,
    "absent": {
-    "players": "removed_unwitnessed"
+    "players": "removed_unwitnessed",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -12328,14 +12401,16 @@
      "goals_witness.rule",
      "goals_witness.state",
      "h2h.no_meetings_ar",
-     "players"
+     "players",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "h2h": "removed_unwitnessed",
@@ -12344,11 +12419,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
     }
    }
   },
@@ -12375,7 +12452,33 @@
     "round": "removed_unwitnessed",
     "players": "no_source",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.away": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.competition": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.date": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.home": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.is_home": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.match_url": "not_read_this_cycle",
+    "stopped_removed.teams.away.season_stats.clean_sheets": "not_read_this_cycle",
+    "stopped_removed.teams.away.season_stats.conceded_per_match": "not_read_this_cycle",
+    "stopped_removed.teams.away.season_stats.goals_per_match": "not_read_this_cycle",
+    "stopped_removed.teams.away.season_stats.red_cards": "not_read_this_cycle",
+    "stopped_removed.teams.away.squad.avg_age": "not_read_this_cycle",
+    "stopped_removed.teams.away.squad.count": "not_read_this_cycle",
+    "stopped_removed.teams.away.squad.market_value_total": "not_read_this_cycle",
+    "stopped_removed.teams.away.table.played": "not_read_this_cycle",
+    "stopped_removed.teams.away.table.points": "not_read_this_cycle",
+    "stopped_removed.teams.away.table.position": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.away": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.competition": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.date": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.home": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.match_url": "not_read_this_cycle",
+    "stopped_removed.teams.home.squad.avg_age": "not_read_this_cycle",
+    "stopped_removed.teams.home.squad.count": "not_read_this_cycle",
+    "stopped_removed.teams.home.table.played": "not_read_this_cycle",
+    "stopped_removed.teams.home.table.position": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -12397,6 +12500,32 @@
    "stopped": {
     "fields": [
      "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar",
+     "stopped_removed.teams.away.next_match.away",
+     "stopped_removed.teams.away.next_match.competition",
+     "stopped_removed.teams.away.next_match.date",
+     "stopped_removed.teams.away.next_match.home",
+     "stopped_removed.teams.away.next_match.is_home",
+     "stopped_removed.teams.away.next_match.match_url",
+     "stopped_removed.teams.away.season_stats.clean_sheets",
+     "stopped_removed.teams.away.season_stats.conceded_per_match",
+     "stopped_removed.teams.away.season_stats.goals_per_match",
+     "stopped_removed.teams.away.season_stats.red_cards",
+     "stopped_removed.teams.away.squad.avg_age",
+     "stopped_removed.teams.away.squad.count",
+     "stopped_removed.teams.away.squad.market_value_total",
+     "stopped_removed.teams.away.table.played",
+     "stopped_removed.teams.away.table.points",
+     "stopped_removed.teams.away.table.position",
+     "stopped_removed.teams.home.next_match.away",
+     "stopped_removed.teams.home.next_match.competition",
+     "stopped_removed.teams.home.next_match.date",
+     "stopped_removed.teams.home.next_match.home",
+     "stopped_removed.teams.home.next_match.match_url",
+     "stopped_removed.teams.home.squad.avg_age",
+     "stopped_removed.teams.home.squad.count",
+     "stopped_removed.teams.home.table.played",
+     "stopped_removed.teams.home.table.position",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
      "teams.away.next_match.date",
@@ -12428,6 +12557,32 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.away": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.competition": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.date": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.is_home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.match_url": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.season_stats.clean_sheets": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.season_stats.conceded_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.season_stats.goals_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.season_stats.red_cards": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.squad.avg_age": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.squad.count": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.squad.market_value_total": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.table.played": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.table.points": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.table.position": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.away": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.competition": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.date": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.match_url": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.squad.avg_age": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.squad.count": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.table.played": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.table.position": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
@@ -12472,6 +12627,32 @@
      "goals_witness.state",
      "h2h.no_meetings_ar",
      "round",
+     "stopped_removed.h2h.no_meetings_ar",
+     "stopped_removed.teams.away.next_match.away",
+     "stopped_removed.teams.away.next_match.competition",
+     "stopped_removed.teams.away.next_match.date",
+     "stopped_removed.teams.away.next_match.home",
+     "stopped_removed.teams.away.next_match.is_home",
+     "stopped_removed.teams.away.next_match.match_url",
+     "stopped_removed.teams.away.season_stats.clean_sheets",
+     "stopped_removed.teams.away.season_stats.conceded_per_match",
+     "stopped_removed.teams.away.season_stats.goals_per_match",
+     "stopped_removed.teams.away.season_stats.red_cards",
+     "stopped_removed.teams.away.squad.avg_age",
+     "stopped_removed.teams.away.squad.count",
+     "stopped_removed.teams.away.squad.market_value_total",
+     "stopped_removed.teams.away.table.played",
+     "stopped_removed.teams.away.table.points",
+     "stopped_removed.teams.away.table.position",
+     "stopped_removed.teams.home.next_match.away",
+     "stopped_removed.teams.home.next_match.competition",
+     "stopped_removed.teams.home.next_match.date",
+     "stopped_removed.teams.home.next_match.home",
+     "stopped_removed.teams.home.next_match.match_url",
+     "stopped_removed.teams.home.squad.avg_age",
+     "stopped_removed.teams.home.squad.count",
+     "stopped_removed.teams.home.table.played",
+     "stopped_removed.teams.home.table.position",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
      "teams.away.next_match.date",
@@ -12506,7 +12687,33 @@
    },
    "absent_reason": {
     "players": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "round": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "round": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.away": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.competition": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.date": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.home": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.is_home": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.match_url": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.season_stats.clean_sheets": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.season_stats.conceded_per_match": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.season_stats.goals_per_match": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.season_stats.red_cards": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.squad.avg_age": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.squad.count": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.squad.market_value_total": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.table.played": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.table.points": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.table.position": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.away": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.competition": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.date": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.home": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.match_url": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.squad.avg_age": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.squad.count": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.table.played": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.table.position": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
@@ -12534,7 +12741,34 @@
    "has_city": true,
    "absent": {
     "players": "not_read_this_cycle",
-    "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.next_match.away": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.next_match.competition": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.next_match.date": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.next_match.home": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.next_match.match_url": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.season_stats.clean_sheets": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.season_stats.conceded_per_match": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.season_stats.goals_per_match": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.season_stats.red_cards": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.squad.avg_age": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.squad.count": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.squad.market_value_total": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.table.played": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.table.points": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.table.position": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.city": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.next_match.away": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.next_match.competition": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.next_match.date": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.next_match.home": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.next_match.is_home": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.next_match.match_url": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.squad.avg_age": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.squad.count": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.table.played": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.table.position": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all"
    },
    "conflicts": 1,
    "probed": true,
@@ -12556,6 +12790,33 @@
    "stopped": {
     "fields": [
      "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar",
+     "stopped_removed.teams.away.next_match.away",
+     "stopped_removed.teams.away.next_match.competition",
+     "stopped_removed.teams.away.next_match.date",
+     "stopped_removed.teams.away.next_match.home",
+     "stopped_removed.teams.away.next_match.match_url",
+     "stopped_removed.teams.away.season_stats.clean_sheets",
+     "stopped_removed.teams.away.season_stats.conceded_per_match",
+     "stopped_removed.teams.away.season_stats.goals_per_match",
+     "stopped_removed.teams.away.season_stats.red_cards",
+     "stopped_removed.teams.away.squad.avg_age",
+     "stopped_removed.teams.away.squad.count",
+     "stopped_removed.teams.away.squad.market_value_total",
+     "stopped_removed.teams.away.table.played",
+     "stopped_removed.teams.away.table.points",
+     "stopped_removed.teams.away.table.position",
+     "stopped_removed.teams.home.city",
+     "stopped_removed.teams.home.next_match.away",
+     "stopped_removed.teams.home.next_match.competition",
+     "stopped_removed.teams.home.next_match.date",
+     "stopped_removed.teams.home.next_match.home",
+     "stopped_removed.teams.home.next_match.is_home",
+     "stopped_removed.teams.home.next_match.match_url",
+     "stopped_removed.teams.home.squad.avg_age",
+     "stopped_removed.teams.home.squad.count",
+     "stopped_removed.teams.home.table.played",
+     "stopped_removed.teams.home.table.position",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
      "teams.away.next_match.date",
@@ -12588,6 +12849,33 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.away": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.competition": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.date": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.match_url": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.season_stats.clean_sheets": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.season_stats.conceded_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.season_stats.goals_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.season_stats.red_cards": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.squad.avg_age": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.squad.count": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.squad.market_value_total": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.table.played": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.table.points": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.table.position": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.city": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.away": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.competition": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.date": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.is_home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.match_url": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.squad.avg_age": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.squad.count": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.table.played": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.table.position": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -12994,7 +13282,8 @@
     "round": "removed_unwitnessed",
     "players": "removed_unwitnessed",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -13016,12 +13305,14 @@
    "stopped": {
     "fields": [
      "goals",
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    },
    "score": {
@@ -13041,6 +13332,7 @@
      "h2h.no_meetings_ar",
      "players",
      "round",
+     "stopped_removed.h2h.no_meetings_ar",
      "venue.name_ar"
     ],
     "allowed": [],
@@ -13049,7 +13341,8 @@
    "absent_reason": {
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated",
     "players": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "round": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "round": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "h2h": "removed_unwitnessed",
@@ -13355,7 +13648,8 @@
    },
    "has_city": true,
    "absent": {
-    "players": "removed_unwitnessed"
+    "players": "removed_unwitnessed",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 1,
    "probed": true,
@@ -13390,14 +13684,16 @@
      "goals_witness.rule",
      "goals_witness.state",
      "h2h.no_meetings_ar",
-     "players"
+     "players",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "h2h": "removed_unwitnessed",
@@ -13407,11 +13703,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
     }
    }
   },
@@ -14064,13 +14362,15 @@
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "form.home": "no_team_page",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle",
     "form": "no_block_for_home_side"
    },
    "conflicts": 0,
    "probed": true,
    "absent_reason": {
     "goals": "the score is 0-0, so there are no goals to list",
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "key_mismatch": [],
    "file": "match_details/2026_11_29_16_00_ys_101668_ys_1111245.json",
@@ -14089,12 +14389,14 @@
    "stopped": {
     "fields": [
      "form",
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "form": "this build rebuilt form and had no value at this path; the sources read this cycle (365 page, probe page) do not state it",
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page, probe page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page, probe page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (365 page, probe page) do not state it"
     }
    },
    "score": {
@@ -14112,7 +14414,8 @@
    "dropped": {
     "fields": [
      "h2h.no_meetings_ar",
-     "players"
+     "players",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
@@ -14141,7 +14444,32 @@
    },
    "has_city": true,
    "absent": {
-    "players": "not_read_this_cycle"
+    "players": "not_read_this_cycle",
+    "stopped_removed.h2h.no_meetings_ar": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.next_match.away": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.next_match.competition": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.next_match.date": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.next_match.home": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.next_match.match_url": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.squad.avg_age": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.squad.count": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.table.played": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.away.table.position": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.next_match.away": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.next_match.competition": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.next_match.date": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.next_match.home": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.next_match.match_url": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.season_stats.clean_sheets": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.season_stats.conceded_per_match": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.season_stats.goals_per_match": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.season_stats.red_cards": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.squad.avg_age": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.squad.count": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.squad.market_value_total": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.table.played": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.table.points": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.teams.home.table.position": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -14163,6 +14491,31 @@
    "stopped": {
     "fields": [
      "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar",
+     "stopped_removed.teams.away.next_match.away",
+     "stopped_removed.teams.away.next_match.competition",
+     "stopped_removed.teams.away.next_match.date",
+     "stopped_removed.teams.away.next_match.home",
+     "stopped_removed.teams.away.next_match.match_url",
+     "stopped_removed.teams.away.squad.avg_age",
+     "stopped_removed.teams.away.squad.count",
+     "stopped_removed.teams.away.table.played",
+     "stopped_removed.teams.away.table.position",
+     "stopped_removed.teams.home.next_match.away",
+     "stopped_removed.teams.home.next_match.competition",
+     "stopped_removed.teams.home.next_match.date",
+     "stopped_removed.teams.home.next_match.home",
+     "stopped_removed.teams.home.next_match.match_url",
+     "stopped_removed.teams.home.season_stats.clean_sheets",
+     "stopped_removed.teams.home.season_stats.conceded_per_match",
+     "stopped_removed.teams.home.season_stats.goals_per_match",
+     "stopped_removed.teams.home.season_stats.red_cards",
+     "stopped_removed.teams.home.squad.avg_age",
+     "stopped_removed.teams.home.squad.count",
+     "stopped_removed.teams.home.squad.market_value_total",
+     "stopped_removed.teams.home.table.played",
+     "stopped_removed.teams.home.table.points",
+     "stopped_removed.teams.home.table.position",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
      "teams.away.next_match.date",
@@ -14194,6 +14547,31 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.away": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.competition": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.date": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.match_url": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.squad.avg_age": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.squad.count": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.table.played": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.table.position": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.away": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.competition": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.date": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.match_url": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.season_stats.clean_sheets": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.season_stats.conceded_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.season_stats.goals_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.season_stats.red_cards": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.squad.avg_age": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.squad.count": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.squad.market_value_total": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.table.played": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.table.points": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.table.position": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -14733,13 +15111,15 @@
     "goals": "no_goals_in_a_0_0",
     "players": "removed_unwitnessed",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
    "absent_reason": {
     "goals": "the score is 0-0, so there are no goals to list",
-    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "key_mismatch": [],
    "file": "match_details/2026_11_29_19_00_ys_102769_ys_164919.json",
@@ -14770,6 +15150,7 @@
     "fields": [
      "h2h.no_meetings_ar",
      "players",
+     "stopped_removed.h2h.no_meetings_ar",
      "venue.name_ar"
     ],
     "allowed": [],
@@ -14778,12 +15159,14 @@
    "stopped": {
     "fields": [
      "h2h.no_meetings_ar",
-     "round"
+     "round",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
-     "round": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "round": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    },
    "absent_dropped": {
@@ -14813,7 +15196,35 @@
     "round": "removed_unwitnessed",
     "players": "no_source",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle",
+    "stopped_removed.teams.away.city": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.away": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.competition": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.date": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.home": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.is_home": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.match_url": "not_read_this_cycle",
+    "stopped_removed.teams.away.squad.avg_age": "not_read_this_cycle",
+    "stopped_removed.teams.away.squad.count": "not_read_this_cycle",
+    "stopped_removed.teams.away.table.played": "not_read_this_cycle",
+    "stopped_removed.teams.away.table.position": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.away": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.competition": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.date": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.home": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.is_home": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.match_url": "not_read_this_cycle",
+    "stopped_removed.teams.home.season_stats.clean_sheets": "not_read_this_cycle",
+    "stopped_removed.teams.home.season_stats.conceded_per_match": "not_read_this_cycle",
+    "stopped_removed.teams.home.season_stats.goals_per_match": "not_read_this_cycle",
+    "stopped_removed.teams.home.season_stats.red_cards": "not_read_this_cycle",
+    "stopped_removed.teams.home.squad.avg_age": "not_read_this_cycle",
+    "stopped_removed.teams.home.squad.count": "not_read_this_cycle",
+    "stopped_removed.teams.home.squad.market_value_total": "not_read_this_cycle",
+    "stopped_removed.teams.home.table.played": "not_read_this_cycle",
+    "stopped_removed.teams.home.table.points": "not_read_this_cycle",
+    "stopped_removed.teams.home.table.position": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -14835,6 +15246,34 @@
    "stopped": {
     "fields": [
      "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar",
+     "stopped_removed.teams.away.city",
+     "stopped_removed.teams.away.next_match.away",
+     "stopped_removed.teams.away.next_match.competition",
+     "stopped_removed.teams.away.next_match.date",
+     "stopped_removed.teams.away.next_match.home",
+     "stopped_removed.teams.away.next_match.is_home",
+     "stopped_removed.teams.away.next_match.match_url",
+     "stopped_removed.teams.away.squad.avg_age",
+     "stopped_removed.teams.away.squad.count",
+     "stopped_removed.teams.away.table.played",
+     "stopped_removed.teams.away.table.position",
+     "stopped_removed.teams.home.next_match.away",
+     "stopped_removed.teams.home.next_match.competition",
+     "stopped_removed.teams.home.next_match.date",
+     "stopped_removed.teams.home.next_match.home",
+     "stopped_removed.teams.home.next_match.is_home",
+     "stopped_removed.teams.home.next_match.match_url",
+     "stopped_removed.teams.home.season_stats.clean_sheets",
+     "stopped_removed.teams.home.season_stats.conceded_per_match",
+     "stopped_removed.teams.home.season_stats.goals_per_match",
+     "stopped_removed.teams.home.season_stats.red_cards",
+     "stopped_removed.teams.home.squad.avg_age",
+     "stopped_removed.teams.home.squad.count",
+     "stopped_removed.teams.home.squad.market_value_total",
+     "stopped_removed.teams.home.table.played",
+     "stopped_removed.teams.home.table.points",
+     "stopped_removed.teams.home.table.position",
      "teams.away.city",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
@@ -14867,6 +15306,34 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.city": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.away": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.competition": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.date": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.is_home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.next_match.match_url": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.squad.avg_age": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.squad.count": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.table.played": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.away.table.position": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.away": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.competition": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.date": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.is_home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.next_match.match_url": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.season_stats.clean_sheets": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.season_stats.conceded_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.season_stats.goals_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.season_stats.red_cards": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.squad.avg_age": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.squad.count": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.squad.market_value_total": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.table.played": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.table.points": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.teams.home.table.position": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.city": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
@@ -14914,6 +15381,34 @@
      "goals_witness.state",
      "h2h.no_meetings_ar",
      "round",
+     "stopped_removed.h2h.no_meetings_ar",
+     "stopped_removed.teams.away.city",
+     "stopped_removed.teams.away.next_match.away",
+     "stopped_removed.teams.away.next_match.competition",
+     "stopped_removed.teams.away.next_match.date",
+     "stopped_removed.teams.away.next_match.home",
+     "stopped_removed.teams.away.next_match.is_home",
+     "stopped_removed.teams.away.next_match.match_url",
+     "stopped_removed.teams.away.squad.avg_age",
+     "stopped_removed.teams.away.squad.count",
+     "stopped_removed.teams.away.table.played",
+     "stopped_removed.teams.away.table.position",
+     "stopped_removed.teams.home.next_match.away",
+     "stopped_removed.teams.home.next_match.competition",
+     "stopped_removed.teams.home.next_match.date",
+     "stopped_removed.teams.home.next_match.home",
+     "stopped_removed.teams.home.next_match.is_home",
+     "stopped_removed.teams.home.next_match.match_url",
+     "stopped_removed.teams.home.season_stats.clean_sheets",
+     "stopped_removed.teams.home.season_stats.conceded_per_match",
+     "stopped_removed.teams.home.season_stats.goals_per_match",
+     "stopped_removed.teams.home.season_stats.red_cards",
+     "stopped_removed.teams.home.squad.avg_age",
+     "stopped_removed.teams.home.squad.count",
+     "stopped_removed.teams.home.squad.market_value_total",
+     "stopped_removed.teams.home.table.played",
+     "stopped_removed.teams.home.table.points",
+     "stopped_removed.teams.home.table.position",
      "teams.away.city",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
@@ -14950,7 +15445,35 @@
    "absent_reason": {
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated",
     "players": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "round": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "round": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.city": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.away": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.competition": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.date": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.home": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.is_home": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.match_url": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.squad.avg_age": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.squad.count": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.table.played": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.table.position": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.away": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.competition": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.date": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.home": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.is_home": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.match_url": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.season_stats.clean_sheets": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.season_stats.conceded_per_match": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.season_stats.goals_per_match": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.season_stats.red_cards": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.squad.avg_age": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.squad.count": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.squad.market_value_total": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.table.played": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.table.points": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.table.position": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "h2h": "removed_unwitnessed",
@@ -15269,7 +15792,8 @@
    "has_city": true,
    "absent": {
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
+    "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+    "stopped_removed.teams.away.city": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -15290,10 +15814,12 @@
    },
    "stopped": {
     "fields": [
+     "stopped_removed.teams.away.city",
      "teams.away.city"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "stopped_removed.teams.away.city": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.city": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
     }
    },
@@ -16049,7 +16575,8 @@
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
     "absent_dropped.referee.name_latin": "the previous build published this field and this cycle read no source that states it",
     "absent_dropped.status_365.status_id": "the previous build published this field and this cycle read no source that states it",
-    "absent_dropped.status_365.value": "the previous build published this field and this cycle read no source that states it"
+    "absent_dropped.status_365.value": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -16083,6 +16610,7 @@
      "stats",
      "status_365.status_id",
      "status_365.value",
+     "stopped_removed.h2h.no_meetings_ar",
      "teams.away.next_match_absent",
      "teams.home.next_match_absent"
     ],
@@ -16091,7 +16619,8 @@
    },
    "absent_reason": {
     "h2h": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "stats": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "stats": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "goals_witness": null,
    "absent_dropped": {
@@ -16102,11 +16631,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
     }
    }
   },
@@ -16135,7 +16666,8 @@
     "players": "no_source",
     "venue.city": "probed_empty",
     "form.home": "no_team_page",
-    "form.away": "no_team_page"
+    "form.away": "no_team_page",
+    "stopped_removed.referee.name_ar": "the sources read this cycle (filgoal page, lineup file) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -16179,11 +16711,13 @@
    },
    "stopped": {
     "fields": [
-     "referee.name_ar"
+     "referee.name_ar",
+     "stopped_removed.referee.name_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it"
+     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
+     "stopped_removed.referee.name_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it"
     }
    },
    "absent_dropped": {
@@ -16224,7 +16758,8 @@
     "stats_withheld.rule": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stats_withheld at all",
     "absent_dropped.referee.country": "the previous build published this field and this cycle read no source that states it",
     "absent_dropped.venue.city": "the previous build published this field and this cycle read no source that states it",
-    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented"
+    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
+    "stopped_removed.referee.country": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -16232,11 +16767,13 @@
    "file": "match_details/2026_12_07_16_00_ys_101919_ys_101904.json",
    "stopped": {
     "fields": [
-     "referee.country"
+     "referee.country",
+     "stopped_removed.referee.country"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.country": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+     "referee.country": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.referee.country": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
     }
    },
    "score": {
@@ -16252,6 +16789,7 @@
      "goals_witness.state",
      "referee.country",
      "stats",
+     "stopped_removed.referee.country",
      "teams.away.next_match_absent",
      "teams.home.next_match_absent",
      "venue.name_ar"
@@ -16261,7 +16799,8 @@
    },
    "absent_reason": {
     "venue.city": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "stats": "the previous build published this field and this build has no source that states it (cited_page_is_another_match)"
+    "stats": "the previous build published this field and this build has no source that states it (cited_page_is_another_match)",
+    "stopped_removed.referee.country": "the previous build published this field and this cycle read no source that states it"
    },
    "coverage": {
     "venue": "present",
@@ -16667,6 +17206,7 @@
    "has_city": true,
    "absent": {
     "absent_dropped.referee.country": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state absent_dropped at all",
+    "stopped_removed.referee.country": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
     "referee.country": "not_read_this_cycle"
    },
    "conflicts": 0,
@@ -16706,11 +17246,13 @@
    },
    "stopped": {
     "fields": [
-     "referee.country"
+     "referee.country",
+     "stopped_removed.referee.country"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.country": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+     "referee.country": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "stopped_removed.referee.country": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
     }
    }
   },
@@ -17248,7 +17790,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-10T10:07:18.622Z",
+    "as_of": "2026-12-10T10:37:24.136Z",
     "source": "live-lane/365scores"
    },
    "competition_full_ar": null,
@@ -19965,6 +20507,8 @@
    "has_city": false,
    "absent": {
     "venue.city": "probed_empty",
+    "stopped_removed.coaches.away.name_ar": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
+    "stopped_removed.coaches.home.name_ar": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
     "coaches.away.name_ar": "not_read_this_cycle",
     "coaches.home.name_ar": "not_read_this_cycle",
     "venue.name_ar": "not_read_this_cycle"
@@ -19988,12 +20532,16 @@
    "stopped": {
     "fields": [
      "coaches.away.name_ar",
-     "coaches.home.name_ar"
+     "coaches.home.name_ar",
+     "stopped_removed.coaches.away.name_ar",
+     "stopped_removed.coaches.home.name_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "coaches.away.name_ar": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
-     "coaches.home.name_ar": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "coaches.home.name_ar": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.coaches.away.name_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.coaches.home.name_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    },
    "score": {
@@ -20981,6 +21529,7 @@
     "venue_365": "the 365 game names الأهلي x شباب الاهلي, not this fixture",
     "absent_dropped.status_365.status_id": "the sources read this cycle (no source at all) do not state absent_dropped at all",
     "absent_dropped.status_365.value": "the sources read this cycle (no source at all) do not state absent_dropped at all",
+    "stopped_removed.referee.name_ar": "the sources read this cycle (lineup file) do not state stopped_removed at all",
     "referee.name_ar": "not_read_this_cycle",
     "status_365.status_id": "not_read_this_cycle",
     "status_365.value": "not_read_this_cycle"
@@ -21035,11 +21584,13 @@
    },
    "stopped": {
     "fields": [
-     "referee.name_ar"
+     "referee.name_ar",
+     "stopped_removed.referee.name_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file) do not state it"
+     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "stopped_removed.referee.name_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
    }
   },
@@ -21532,6 +22083,7 @@
     "venue.name_ar": "not_read_this_cycle",
     "form.home": "no_team_page",
     "form.away": "no_team_page",
+    "stopped_removed.referee.name_ar": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
     "referee.name_ar": "not_read_this_cycle",
     "status_365.status_id": "not_read_this_cycle",
     "status_365.value": "not_read_this_cycle",
@@ -21599,11 +22151,13 @@
    "goals_witness": null,
    "stopped": {
     "fields": [
-     "referee.name_ar"
+     "referee.name_ar",
+     "stopped_removed.referee.name_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.referee.name_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    }
   },
@@ -21635,7 +22189,8 @@
     "absent_dropped.referee": "the sources read this cycle (no source at all) do not state absent_dropped at all",
     "players": "no_source",
     "form.home": "no_team_page",
-    "form.away": "no_team_page"
+    "form.away": "no_team_page",
+    "stopped_removed.referee.name_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -21667,6 +22222,7 @@
      "coaches",
      "first_read.why",
      "referee.name_ar",
+     "stopped_removed.referee.name_ar",
      "venue.name_ar"
     ],
     "allowed": [],
@@ -21675,7 +22231,8 @@
    "absent_reason": {
     "coaches": "the previous build published this and no page read this cycle states it, so it is not restated",
     "goals": "the previous build published this field and this build has no source that states it (no_goals_in_a_0_0)",
-    "stats": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "stats": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.referee.name_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "absent_reason.goals": "the sources read this cycle (lineup file) do not state absent_reason at all",
@@ -21684,11 +22241,13 @@
    },
    "stopped": {
     "fields": [
-     "referee.name_ar"
+     "referee.name_ar",
+     "stopped_removed.referee.name_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.referee.name_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    }
   },
@@ -21725,6 +22284,7 @@
     "players": "no_source",
     "form.home": "no_team_page",
     "form.away": "no_team_page",
+    "stopped_removed.referee.name_ar": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
     "referee.name_ar": "not_read_this_cycle",
     "status_365.status_id": "not_read_this_cycle",
     "status_365.value": "not_read_this_cycle",
@@ -21749,11 +22309,13 @@
    },
    "stopped": {
     "fields": [
-     "referee.name_ar"
+     "referee.name_ar",
+     "stopped_removed.referee.name_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.referee.name_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    },
    "score": {
@@ -21912,7 +22474,8 @@
     "absent_dropped.referee": "the sources read this cycle (no source at all) do not state absent_dropped at all",
     "players": "no_source",
     "form.home": "no_team_page",
-    "form.away": "no_team_page"
+    "form.away": "no_team_page",
+    "stopped_removed.referee.name_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -21946,6 +22509,7 @@
      "referee.name_ar",
      "status_365.status_id",
      "status_365.value",
+     "stopped_removed.referee.name_ar",
      "venue.name_ar"
     ],
     "allowed": [],
@@ -21954,15 +22518,18 @@
    "absent_reason": {
     "coaches": "the previous build published this and no page read this cycle states it, so it is not restated",
     "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "stats": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "stats": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.referee.name_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "stopped": {
     "fields": [
-     "referee.name_ar"
+     "referee.name_ar",
+     "stopped_removed.referee.name_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.referee.name_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    },
    "absent_dropped": {
@@ -21999,7 +22566,8 @@
     "players": "no_source",
     "venue_365": "the 365 game names الوحدة x ناساف كارشي, not this fixture",
     "form.home": "no_team_page",
-    "form.away": "no_team_page"
+    "form.away": "no_team_page",
+    "stopped_removed.referee.name_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -22032,6 +22600,7 @@
      "first_read.why",
      "referee.name_ar",
      "round",
+     "stopped_removed.referee.name_ar",
      "venue.name_ar"
     ],
     "allowed": [],
@@ -22040,7 +22609,8 @@
    "absent_reason": {
     "coaches": "the previous build published this and no page read this cycle states it, so it is not restated",
     "stats": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "round": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "round": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.referee.name_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "goals_witness": null,
    "absent_dropped": {
@@ -22050,11 +22620,13 @@
    },
    "stopped": {
     "fields": [
-     "referee.name_ar"
+     "referee.name_ar",
+     "stopped_removed.referee.name_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "stopped_removed.referee.name_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    }
   },
@@ -22712,7 +23284,8 @@
     "venue.city": "probed_empty",
     "venue_365": "the 365 game names أولمبيك ليون x يونيون سانت جيلواز, not this fixture",
     "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented",
-    "form.away": "no_team_page"
+    "form.away": "no_team_page",
+    "stopped_removed.referee.name_latin": "the sources read this cycle (filgoal page) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": false,
@@ -22736,13 +23309,17 @@
     "fields": [
      "form",
      "no_read_reason_code",
-     "referee.name_latin"
+     "referee.name_latin",
+     "stopped_removed.no_read_reason_code",
+     "stopped_removed.referee.name_latin"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "form": "this build rebuilt form and had no value at this path; the sources read this cycle (filgoal page) do not state it",
      "no_read_reason_code": "this build rebuilt no_read_reason_code and had no value at this path; the sources read this cycle (filgoal page) do not state it",
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.no_read_reason_code": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.referee.name_latin": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it"
     }
    },
    "score": null,
@@ -23664,6 +24241,8 @@
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
     "form.away": "no_team_page",
+    "stopped_removed.coaches.away.name_latin": "the sources read this cycle (no source at all) do not state stopped_removed at all",
+    "stopped_removed.coaches.away.source_kind": "the sources read this cycle (no source at all) do not state stopped_removed at all",
     "coaches.away.name_latin": "not_read_this_cycle",
     "coaches.away.source_kind": "not_read_this_cycle",
     "status_365.status_id": "not_read_this_cycle",
@@ -23690,13 +24269,17 @@
     "fields": [
      "coaches.away.name_latin",
      "coaches.away.source_kind",
-     "form"
+     "form",
+     "stopped_removed.coaches.away.name_latin",
+     "stopped_removed.coaches.away.source_kind"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "coaches.away.source_kind": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "form": "this build rebuilt form and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "form": "this build rebuilt form and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "stopped_removed.coaches.away.name_latin": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "stopped_removed.coaches.away.source_kind": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
    "score": null,
@@ -24272,7 +24855,8 @@
     "goals": "not_played",
     "venue.city": "probed_empty",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (filgoal page) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (filgoal page) do not state first_read at all",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -24300,6 +24884,7 @@
      "referee",
      "status_365.status_id",
      "status_365.value",
+     "stopped_removed.h2h.no_meetings_ar",
      "venue.capacity",
      "venue.country_code"
     ],
@@ -24307,18 +24892,21 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "h2h": "not_read_this_cycle"
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it"
     }
    }
   },
@@ -24446,7 +25034,8 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name"
+    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
+    "stopped_removed.coaches.home.name_latin": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -24472,6 +25061,7 @@
      "referee",
      "status_365.status_id",
      "status_365.value",
+     "stopped_removed.coaches.home.name_latin",
      "teams.away.next_match_absent",
      "venue.capacity",
      "venue.country_code"
@@ -24480,18 +25070,21 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.coaches.home.name_latin": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "h2h": "not_read_this_cycle"
    },
    "stopped": {
     "fields": [
-     "coaches.home.name_latin"
+     "coaches.home.name_latin",
+     "stopped_removed.coaches.home.name_latin"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches.home.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+     "coaches.home.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.coaches.home.name_latin": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it"
     }
    }
   },
@@ -24650,6 +25243,7 @@
     "venue.city": "probed_empty",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
     "referee.name_ar": "the page gives the referee in Latin script only; no Arabic name is invented",
+    "stopped_removed.referee.name_latin": "the sources read this cycle (filgoal page) do not state stopped_removed at all",
     "status_365.status_id": "not_read_this_cycle",
     "status_365.value": "not_read_this_cycle"
    },
@@ -24686,11 +25280,13 @@
    },
    "stopped": {
     "fields": [
-     "referee.name_latin"
+     "referee.name_latin",
+     "stopped_removed.referee.name_latin"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+     "referee.name_latin": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.referee.name_latin": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it"
     }
    }
   },
@@ -26235,7 +26831,8 @@
     "players": "removed_unwitnessed",
     "venue.city": "probed_empty",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -26264,6 +26861,7 @@
      "referee",
      "status_365.status_id",
      "status_365.value",
+     "stopped_removed.h2h.no_meetings_ar",
      "venue.capacity"
     ],
     "allowed": [],
@@ -26271,7 +26869,8 @@
    },
    "absent_reason": {
     "players": "the previous build published this and no page read this cycle states it, so it is not restated",
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.h2h.no_meetings_ar": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "round": "not_read_this_cycle",
@@ -26281,11 +26880,13 @@
    },
    "stopped": {
     "fields": [
-     "h2h.no_meetings_ar"
+     "h2h.no_meetings_ar",
+     "stopped_removed.h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "stopped_removed.h2h.no_meetings_ar": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    }
   },
@@ -26626,11 +27227,13 @@
    },
    "stopped": {
     "fields": [
-     "no_read_reason_code"
+     "no_read_reason_code",
+     "stopped_removed.no_read_reason_code"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "no_read_reason_code": "this build rebuilt no_read_reason_code and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+     "no_read_reason_code": "this build rebuilt no_read_reason_code and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.no_read_reason_code": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it"
     }
    },
    "score": null,
@@ -27732,7 +28335,9 @@
     "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "stopped_removed.coaches.away.superseded.name_latin": "the sources read this cycle (no source at all) do not state stopped_removed at all",
+    "stopped_removed.coaches.away.superseded.source_kind": "the sources read this cycle (no source at all) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -27754,12 +28359,16 @@
    "stopped": {
     "fields": [
      "coaches.away.superseded.name_latin",
-     "coaches.away.superseded.source_kind"
+     "coaches.away.superseded.source_kind",
+     "stopped_removed.coaches.away.superseded.name_latin",
+     "stopped_removed.coaches.away.superseded.source_kind"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "coaches.away.superseded.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "coaches.away.superseded.source_kind": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "coaches.away.superseded.source_kind": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "stopped_removed.coaches.away.superseded.name_latin": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "stopped_removed.coaches.away.superseded.source_kind": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
    "score": null,
@@ -34030,7 +34639,8 @@
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name"
+    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
+    "stopped_removed.coaches.away.name_latin": "not_read_this_cycle"
    },
    "conflicts": 0,
    "probed": true,
@@ -34056,6 +34666,7 @@
      "referee",
      "status_365.status_id",
      "status_365.value",
+     "stopped_removed.coaches.away.name_latin",
      "venue.capacity",
      "venue.country_code"
     ],
@@ -34063,15 +34674,18 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.coaches.away.name_latin": "the previous build published this field and this cycle read no source that states it"
    },
    "stopped": {
     "fields": [
-     "coaches.away.name_latin"
+     "coaches.away.name_latin",
+     "stopped_removed.coaches.away.name_latin"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+     "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.coaches.away.name_latin": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it"
     }
    }
   },
@@ -34787,7 +35401,38 @@
     "goals": "not_played",
     "players": "no_source",
     "venue.city": "probed_empty",
-    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name"
+    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
+    "stopped_removed.teams.away.next_match.away": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.competition": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.date": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.home": "not_read_this_cycle",
+    "stopped_removed.teams.away.next_match.match_url": "not_read_this_cycle",
+    "stopped_removed.teams.away.season_stats.clean_sheets": "not_read_this_cycle",
+    "stopped_removed.teams.away.season_stats.conceded_per_match": "not_read_this_cycle",
+    "stopped_removed.teams.away.season_stats.goals_per_match": "not_read_this_cycle",
+    "stopped_removed.teams.away.season_stats.red_cards": "not_read_this_cycle",
+    "stopped_removed.teams.away.squad.avg_age": "not_read_this_cycle",
+    "stopped_removed.teams.away.squad.count": "not_read_this_cycle",
+    "stopped_removed.teams.away.squad.market_value_total": "not_read_this_cycle",
+    "stopped_removed.teams.away.table.played": "not_read_this_cycle",
+    "stopped_removed.teams.away.table.points": "not_read_this_cycle",
+    "stopped_removed.teams.away.table.position": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.away": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.competition": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.date": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.home": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.is_home": "not_read_this_cycle",
+    "stopped_removed.teams.home.next_match.match_url": "not_read_this_cycle",
+    "stopped_removed.teams.home.season_stats.clean_sheets": "not_read_this_cycle",
+    "stopped_removed.teams.home.season_stats.conceded_per_match": "not_read_this_cycle",
+    "stopped_removed.teams.home.season_stats.goals_per_match": "not_read_this_cycle",
+    "stopped_removed.teams.home.season_stats.red_cards": "not_read_this_cycle",
+    "stopped_removed.teams.home.squad.avg_age": "not_read_this_cycle",
+    "stopped_removed.teams.home.squad.count": "not_read_this_cycle",
+    "stopped_removed.teams.home.squad.market_value_total": "not_read_this_cycle",
+    "stopped_removed.teams.home.table.played": "not_read_this_cycle",
+    "stopped_removed.teams.home.table.points": "not_read_this_cycle",
+    "stopped_removed.teams.home.table.position": "not_read_this_cycle"
    },
    "conflicts": 1,
    "probed": true,
@@ -34807,6 +35452,37 @@
    },
    "stopped": {
     "fields": [
+     "stopped_removed.teams.away.next_match.away",
+     "stopped_removed.teams.away.next_match.competition",
+     "stopped_removed.teams.away.next_match.date",
+     "stopped_removed.teams.away.next_match.home",
+     "stopped_removed.teams.away.next_match.match_url",
+     "stopped_removed.teams.away.season_stats.clean_sheets",
+     "stopped_removed.teams.away.season_stats.conceded_per_match",
+     "stopped_removed.teams.away.season_stats.goals_per_match",
+     "stopped_removed.teams.away.season_stats.red_cards",
+     "stopped_removed.teams.away.squad.avg_age",
+     "stopped_removed.teams.away.squad.count",
+     "stopped_removed.teams.away.squad.market_value_total",
+     "stopped_removed.teams.away.table.played",
+     "stopped_removed.teams.away.table.points",
+     "stopped_removed.teams.away.table.position",
+     "stopped_removed.teams.home.next_match.away",
+     "stopped_removed.teams.home.next_match.competition",
+     "stopped_removed.teams.home.next_match.date",
+     "stopped_removed.teams.home.next_match.home",
+     "stopped_removed.teams.home.next_match.is_home",
+     "stopped_removed.teams.home.next_match.match_url",
+     "stopped_removed.teams.home.season_stats.clean_sheets",
+     "stopped_removed.teams.home.season_stats.conceded_per_match",
+     "stopped_removed.teams.home.season_stats.goals_per_match",
+     "stopped_removed.teams.home.season_stats.red_cards",
+     "stopped_removed.teams.home.squad.avg_age",
+     "stopped_removed.teams.home.squad.count",
+     "stopped_removed.teams.home.squad.market_value_total",
+     "stopped_removed.teams.home.table.played",
+     "stopped_removed.teams.home.table.points",
+     "stopped_removed.teams.home.table.position",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
      "teams.away.next_match.date",
@@ -34842,6 +35518,37 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "stopped_removed.teams.away.next_match.away": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.next_match.competition": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.next_match.date": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.next_match.home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.next_match.match_url": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.season_stats.clean_sheets": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.season_stats.conceded_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.season_stats.goals_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.season_stats.red_cards": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.squad.avg_age": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.squad.count": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.squad.market_value_total": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.table.played": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.table.points": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.away.table.position": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.next_match.away": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.next_match.competition": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.next_match.date": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.next_match.home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.next_match.is_home": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.next_match.match_url": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.season_stats.clean_sheets": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.season_stats.conceded_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.season_stats.goals_per_match": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.season_stats.red_cards": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.squad.avg_age": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.squad.count": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.squad.market_value_total": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.table.played": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.table.points": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
+     "stopped_removed.teams.home.table.position": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (filgoal page) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page) do not state it",
      "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page) do not state it",
      "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page) do not state it",
@@ -34883,6 +35590,37 @@
      "referee",
      "status_365.status_id",
      "status_365.value",
+     "stopped_removed.teams.away.next_match.away",
+     "stopped_removed.teams.away.next_match.competition",
+     "stopped_removed.teams.away.next_match.date",
+     "stopped_removed.teams.away.next_match.home",
+     "stopped_removed.teams.away.next_match.match_url",
+     "stopped_removed.teams.away.season_stats.clean_sheets",
+     "stopped_removed.teams.away.season_stats.conceded_per_match",
+     "stopped_removed.teams.away.season_stats.goals_per_match",
+     "stopped_removed.teams.away.season_stats.red_cards",
+     "stopped_removed.teams.away.squad.avg_age",
+     "stopped_removed.teams.away.squad.count",
+     "stopped_removed.teams.away.squad.market_value_total",
+     "stopped_removed.teams.away.table.played",
+     "stopped_removed.teams.away.table.points",
+     "stopped_removed.teams.away.table.position",
+     "stopped_removed.teams.home.next_match.away",
+     "stopped_removed.teams.home.next_match.competition",
+     "stopped_removed.teams.home.next_match.date",
+     "stopped_removed.teams.home.next_match.home",
+     "stopped_removed.teams.home.next_match.is_home",
+     "stopped_removed.teams.home.next_match.match_url",
+     "stopped_removed.teams.home.season_stats.clean_sheets",
+     "stopped_removed.teams.home.season_stats.conceded_per_match",
+     "stopped_removed.teams.home.season_stats.goals_per_match",
+     "stopped_removed.teams.home.season_stats.red_cards",
+     "stopped_removed.teams.home.squad.avg_age",
+     "stopped_removed.teams.home.squad.count",
+     "stopped_removed.teams.home.squad.market_value_total",
+     "stopped_removed.teams.home.table.played",
+     "stopped_removed.teams.home.table.points",
+     "stopped_removed.teams.home.table.position",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
      "teams.away.next_match.date",
@@ -34921,7 +35659,38 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "stopped_removed.teams.away.next_match.away": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.competition": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.date": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.home": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.next_match.match_url": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.season_stats.clean_sheets": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.season_stats.conceded_per_match": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.season_stats.goals_per_match": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.season_stats.red_cards": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.squad.avg_age": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.squad.count": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.squad.market_value_total": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.table.played": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.table.points": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.away.table.position": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.away": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.competition": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.date": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.home": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.is_home": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.next_match.match_url": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.season_stats.clean_sheets": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.season_stats.conceded_per_match": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.season_stats.goals_per_match": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.season_stats.red_cards": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.squad.avg_age": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.squad.count": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.squad.market_value_total": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.table.played": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.table.points": "the previous build published this field and this cycle read no source that states it",
+    "stopped_removed.teams.home.table.position": "the previous build published this field and this cycle read no source that states it"
    }
   },
   "2026-12-21|20:00|ys:8455|ys:10252": {
@@ -39963,7 +40732,9 @@
     "goals": "not_played",
     "venue.city": "probed_empty",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all"
+    "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+    "stopped_removed.coaches.away.name_latin": "the sources read this cycle (no source at all) do not state stopped_removed at all",
+    "stopped_removed.coaches.away.source_kind": "the sources read this cycle (no source at all) do not state stopped_removed at all"
    },
    "conflicts": 0,
    "probed": true,
@@ -39987,12 +40758,16 @@
    "stopped": {
     "fields": [
      "coaches.away.name_latin",
-     "coaches.away.source_kind"
+     "coaches.away.source_kind",
+     "stopped_removed.coaches.away.name_latin",
+     "stopped_removed.coaches.away.source_kind"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
-     "coaches.away.source_kind": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it"
+     "coaches.away.source_kind": "this build rebuilt coaches and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "stopped_removed.coaches.away.name_latin": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (no source at all) do not state it",
+     "stopped_removed.coaches.away.source_kind": "this build rebuilt stopped_removed and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    }
   },

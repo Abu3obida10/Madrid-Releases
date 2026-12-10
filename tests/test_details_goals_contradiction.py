@@ -84,5 +84,47 @@ class TheGuard(unittest.TestCase):
         self.assertNotIn('goals_stale_dropped', doc)
 
 
+class TheScoreTheListWasCheckedAgainst(unittest.TestCase):
+    """The number the guard compared travels with the list, so a later reader compares instead of guessing."""
+
+    def test_a_validated_list_carries_the_score_it_was_checked_against(self):
+        doc = bd.drop_goals_that_contradict_the_score(_doc(2, 1, [_goal(21, 'home', 'بنتيكي'),
+                                                                _goal(55, 'home', 'بنزيما'),
+                                                                _goal(70, 'away', 'إيسكو')]))
+        self.assertEqual(doc['score_at_validation'], '2-1')
+        self.assertIn('goals', doc)
+
+    def test_a_dropped_list_carries_no_validation_score(self):
+        doc = bd.drop_goals_that_contradict_the_score(_doc(2, 1, [_goal(21, 'home', 'بنتيكي')]))
+        self.assertNotIn('score_at_validation', doc)
+
+    def test_a_row_with_no_goal_list_carries_no_validation_score(self):
+        doc = bd.drop_goals_that_contradict_the_score(_doc(2, 1, [], score_at_validation='2-1'))
+        self.assertNotIn('score_at_validation', doc)
+
+    def test_the_validation_score_is_a_build_mark_not_a_page_value(self):
+        self.assertIn('score_at_validation', bd.BUILD_METADATA)
+        self.assertFalse(bd.is_loss('score_at_validation'))
+
+
+class AReasonForABuildMarkIsDropped(unittest.TestCase):
+    """A sentence about the build's own bookkeeping is not a reason a fixture lost a value."""
+
+    def test_a_stale_reason_for_a_build_mark_is_removed_and_recorded(self):
+        doc = {'absent_reason': {'value_changed_at': 'the previous build published this field and this cycle read '
+                                                    'no source that states it',
+                                 'goals_witness.rule': 'the previous build published this field',
+                                 'referee': 'no page read this cycle states a referee'},
+               'absent': {'goals_witness.state': 'not restated'}}
+        gone = bd.drop_build_mark_reasons(doc)
+        self.assertNotIn('value_changed_at', doc['absent_reason'])
+        self.assertNotIn('goals_witness.rule', doc['absent_reason'])
+        self.assertNotIn('goals_witness.state', doc['absent'])
+        # a page value's reason is not the build's bookkeeping and stays
+        self.assertIn('referee', doc['absent_reason'])
+        self.assertIn('absent_reason.value_changed_at', doc['absent_dropped'])
+        self.assertEqual(len(gone), 3)
+
+
 if __name__ == '__main__':
     unittest.main()

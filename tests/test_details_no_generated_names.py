@@ -93,5 +93,68 @@ class TheWithdrawalDoesNotFreezeTheRow(unittest.TestCase):
             'name_ar_generated': 'خالد غالال', 'name_latin': 'Khaled Galal'}}}))
 
 
+class TheCentreFallbackInheritsItsProvenance(unittest.TestCase):
+    """A lane that takes a name from the centre takes the centre's account of it too.
+
+    The details lane used to write `name_ar_source: 'source'` over a name the centre had built by rule, so 140
+    transliterations reached the screen as "a page said this". The centre records how it got the name; the
+    fallback reads that record instead of asserting the best case.
+    """
+
+    def test_a_centre_referee_built_by_rule_is_not_published(self):
+        rec = {'referee_ar': 'محمد علي موسى',
+               'referee_ar_provenance': {'name_source': 'generated'}}
+        r = b.build_referee(rec, {}, None, {}, {}, '', None)
+        self.assertNotIn('name_ar', r)
+        self.assertEqual(r['name_ar_absent'], 'not_published')
+
+    def test_a_centre_referee_a_page_stated_keeps_its_source(self):
+        rec = {'referee_ar': 'محمد علي موسى',
+               'referee_ar_provenance': {'name_source': 'source', 'source_url': 'u',
+                                         'read_at_utc': 't'}}
+        r = b.build_referee(rec, {}, None, {}, {}, '', None)
+        self.assertEqual(r['name_ar'], 'محمد علي موسى')
+        self.assertEqual(r['name_ar_source'], 'source')
+
+    def test_a_centre_stadium_built_by_rule_is_not_published(self):
+        rec = {'stadium_ar': 'ملعب إيل ماهالا',
+               'stadium_ar_provenance': {'name_source': 'generated'}}
+        v = b.build_venue(rec, {}, {}, {})
+        self.assertIsNone(v.get('name_ar'))
+        self.assertEqual(v['name_ar_absent'], 'not_published')
+
+    def test_a_centre_stadium_a_page_stated_keeps_its_source(self):
+        rec = {'stadium_ar': 'ملعب المحلة',
+               'stadium_ar_provenance': {'name_source': 'source', 'source_url': 'u',
+                                         'read_at_utc': 't'}}
+        v = b.build_venue(rec, {}, {}, {})
+        self.assertEqual(v['name_ar'], 'ملعب المحلة')
+        self.assertEqual(v['name_ar_source'], 'source')
+
+
+class AWithdrawnBlockDoesNotFreezeTheRow(unittest.TestCase):
+    """The row publishes with the withdrawal written down, instead of standing on its last copy."""
+
+    def test_a_withdrawn_referee_name_is_not_a_stop(self):
+        prev = {'referee': {'name_ar': 'محمد علي موسى', 'name_ar_source': 'source',
+                            'name_latin': 'Mohamed Ali Moussa'}}
+        doc = {'referee': {'name_latin': 'Mohamed Ali Moussa', 'name_ar_absent': 'not_published'}}
+        gone = b.note_nested(doc, prev, reads=['match page'])
+        self.assertIn('referee.name_ar', gone)
+        self.assertNotIn('stopped', doc)
+        self.assertIn('referee.name_ar', doc.get('absent') or {})
+
+    def test_a_withdrawn_venue_block_is_not_a_stop(self):
+        row = b.stopped_row({}, {'fields': ['venue'], 'reason': 'a published field could not be restated'},
+                            {'venue': 'not_published'})
+        self.assertNotIn('stopped', row)
+        self.assertEqual(row['absent']['venue'], 'not_published')
+
+    def test_a_venue_that_went_for_another_reason_still_stops(self):
+        row = b.stopped_row({}, {'fields': ['venue'], 'reason': 'a published field could not be restated'},
+                            {'venue': 'page_has_no_venue'})
+        self.assertEqual(row['stopped']['fields'], ['venue'])
+
+
 if __name__ == '__main__':
     unittest.main()

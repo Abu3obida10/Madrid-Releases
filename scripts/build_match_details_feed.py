@@ -823,7 +823,11 @@ def stopped_row(prev_row, stopped, absent, centre_facts=None, reads=None):
     # function from more than one producer and the guard found 466 rows still naming `written_at` after the first
     # filter. A build stamp is never a field a page states, whichever pass put it in the list.
     fields = [f for f in ((stopped or {}).get('fields') or [])
-              if f not in BUILD_METADATA and f not in NOT_A_LOSS_PATHS and is_loss(f)]
+              if f not in BUILD_METADATA and f not in NOT_A_LOSS_PATHS and is_loss(f)
+              # a field the build withdrew on purpose carries its state in `absent`; a stop on it would serve the
+              # withdrawn value from the last published copy, which is the opposite of what the withdrawal did
+              and str((absent or {}).get(f) or '') != 'not_published'
+              and str((absent or {}).get(f.split('.')[0]) or '') != 'not_published']
     row = dict(prev_row or {})
     # Owner 2026-12-08 (parent 09:11): a stop that names no field is not a stop. On the served file the stamp
     # filter took the stamp out of `fields` and left the block standing with an empty list on 414 of 468 rows,
@@ -978,6 +982,26 @@ def is_loss(path):
     return bool(p) and p.split('.')[0] not in NOT_A_LOSS_TOP and p.split('.')[0] not in BUILD_METADATA
 
 
+def states_not_published(doc, path):
+    """Whether this document states, at this path or on the block that owns it, that the value is not published.
+
+    A rule-built name is not published, and the build records that where the value used to be: `name_ar_absent`
+    on the block, or `absent.<field>` for a block that is gone. The path and the state are written in the same
+    cycle, so a path that went with that state written for it is a value this pipeline stopped publishing on
+    purpose, not a value that went missing. Freezing the row on the last copy would keep serving the name the
+    withdrawal exists to end, which is the defect it was withdrawn for.
+    """
+    p = str(path or '')
+    head, _, tail = p.partition('.')
+    absent = doc.get('absent') or {}
+    if str(absent.get(p) or '') == 'not_published' or str(absent.get(head) or '') == 'not_published':
+        return True
+    blk = doc.get(head)
+    if isinstance(blk, dict):
+        return str(blk.get((tail or 'name_ar') + '_absent') or '') == 'not_published'
+    return False
+
+
 def note_nested(doc, prev_doc, allow=(), reads=None):
     """A value the previous published file carried and this build cannot restate, at any depth.
 
@@ -1032,7 +1056,10 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
     # row whose only missing paths are marks publishes instead of standing on its last published version.
     stopped = doc.setdefault('stopped', {'fields': [], 'reason': NESTED_STOP_REASON})
     stopped['fields'] = sorted(set(stopped.get('fields') or [])
-                               | {f for f in gone if is_loss(f) and f not in NOT_A_LOSS_PATHS})
+                               | {f for f in gone if is_loss(f) and f not in NOT_A_LOSS_PATHS
+                                  # the path is still recorded in `dropped` and explained in `absent`; what it
+                                  # does not do is hold the row on the copy that carries the withdrawn value
+                                  and not states_not_published(doc, f)})
     if not stopped['fields']:
         doc.pop('stopped', None)
     return gone
@@ -1093,6 +1120,9 @@ def mismatch_keys(doc):
 # 466 false alarms buries the one that is real. The list is explicit so a new stamp has to be named here, and the
 # guard below refuses a write that lets one through.
 BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built_at_utc',
+                  # the score the goals list was checked against: derived from the row's own score, not stated by
+                  # any page, so it is a mark this build writes and never a value a page stopped stating
+                  'score_at_validation',
                   # Owner 2026-12-08 (parent 11:21): flags this build writes about its own work, not values a
                   # page states. `stats_corrected_on_stopped_row` was published inside `stopped.fields` as if it
                   # were a field name, and a stop that names a flag says nothing about the fixture.
@@ -1644,8 +1674,13 @@ def build_venue(rec, lu, vr, fg, pr=None):
         # the centre records the page behind a stadium it publishes. This lane used to take the name and say nothing
         # was recorded, which was true before the centre carried the page and is not true now.
         cp = rec.get('stadium_ar_provenance') or {}
-        v = {'name_ar': rec['stadium_ar'],
-             'name_ar_source': 'generated' if cp.get('name_source') == 'generated' else 'source'}
+        if cp.get('name_source') == 'generated':
+            # the centre built this spelling by rule: it is not a name a page stated, so it is not published.
+            # The Latin name and the state are what the row carries, same as a generated name from a page read.
+            v = {'name_ar_absent': 'not_published'}
+        else:
+            v = {'name_ar': rec['stadium_ar'],
+                 'name_ar_source': 'source'}
         prov['name_ar'] = pv(S_CENTRE, cp.get('source_url'), cp.get('read_at_utc'),
                              note=('the centre publishes this name with the page it was read off'
                                    if cp.get('source_url') else
@@ -2113,14 +2148,20 @@ def drop_goals_that_contradict_the_score(doc, rec=None, index_row=None):
     rows = doc.get('goals')
     if want is None or not rows:
         doc.pop('goals_stale_dropped', None)
+        doc.pop('score_at_validation', None)
         return doc
     got = goals_side_count(rows)
     if got == want:
         doc.pop('goals_stale_dropped', None)
+        # The score this list was checked against, written beside the list it belongs to. A score that moves after
+        # this write (the live lane owns it) leaves a list that can no longer be trusted against the score on the
+        # screen; whoever draws the list compares the two numbers instead of guessing which one is current.
+        doc['score_at_validation'] = '%d-%d' % (want[0], want[1])
         return doc
     doc.pop('goals', None)
     doc.pop('goals_witness', None)
     doc.pop('goals_merged', None)
+    doc.pop('score_at_validation', None)
     said = ('the goal list on this row says %d-%d and the score says %d-%d, so the list is dropped and the score '
             'stands; the fixture is read again next build' % (got[0], got[1], want[0], want[1]))
     token = 'goals_fewer_than_score' if sum(got) < sum(want) else 'goals_more_than_score'
@@ -2703,6 +2744,29 @@ def stale_absent_dropped(doc, absent):
     if gone:
         doc['absent_dropped'] = dict(doc.get('absent_dropped') or {}, **gone)
     return gone
+
+
+def drop_build_mark_reasons(doc):
+    """A reason written for a field this build writes about its own work is not a reason about the fixture.
+
+    `value_changed_at`, `goals_witness.rule` and the rest are marks the build puts on its own output. A sentence
+    saying such a field "was not restated this cycle" describes the build's bookkeeping, not a value a page
+    stopped stating, and it outlives the defect that wrote it: five index rows still carried one long after their
+    documents were clean, because a reason for a build mark is exactly what `stale_absent_dropped` leaves alone.
+    It is removed here, with the removal recorded in `absent_dropped` so nothing goes quietly.
+    """
+    marks = tuple(BUILD_METADATA) + ('goals_witness',)
+    dropped = {}
+    for key in ('absent', 'absent_reason', 'dropped_reason'):
+        m = doc.get(key)
+        if not isinstance(m, dict):
+            continue
+        for f in sorted(m):
+            if str(f).split('.')[0] in marks and str(m.get(f) or '').strip():
+                dropped['%s.%s' % (key, f)] = m.pop(f)
+    if dropped:
+        doc['absent_dropped'] = dict(doc.get('absent_dropped') or {}, **dropped)
+    return dropped
 
 
 def field_state(has_value, absent_state):
@@ -3751,6 +3815,11 @@ def main():
 
         # ---- venue
         venue = build_venue(rec, lu, vr, fg, pr)
+        if not venue and rec.get('stadium_ar_absent') == 'not_published' and (prev_row or {}).get('venue'):
+            # the centre withdrew a stadium name it had built by rule, and no source states a ground this cycle:
+            # there is no block to publish. The state is recorded at the block's own path so the row publishes
+            # instead of freezing on the copy that still carried the withdrawn name.
+            doc.setdefault('absent', {})['venue'] = 'not_published'
         if venue:
             doc['venue'] = venue
             fm_ar = (lu.get('venue') or vr or {}).get('name_ar') or (lu.get('venue') or vr or {}).get('stadium_ar')
@@ -3786,6 +3855,9 @@ def main():
 
         # ---- referee
         ref = build_referee(rec, lu, vr, fg, yp, ymid, ys_read_here)
+        if not ref and rec.get('referee_ar_absent') == 'not_published' and (prev_row or {}).get('referee'):
+            # same as the venue: the name was withdrawn and nothing states a referee this cycle
+            doc.setdefault('absent', {})['referee'] = 'not_published'
         if ref:
             doc['referee'] = ref
             _fm = referee_facts(lu, vr) or {}
@@ -4279,6 +4351,7 @@ def main():
         not_probed_on_probed += reconcile_probed_reasons(doc, probed)
         refuse_unwitnessed_return(doc, prev_row, published_doc(mk))
         stale_absent_dropped(doc, doc.get('absent'))
+        drop_build_mark_reasons(doc)
         doc['coverage'] = field_coverage(doc, _cov_sources, _cov_not_read)
         # Owner 2026-12-08 (parent): a proven id earns the row a read, but a read that comes back with nothing at
         # all does not put an entry in the index. The index's population is the fixtures something has been read
@@ -4387,6 +4460,8 @@ def main():
             # false while the file carried the ground this build read
             refuse_unwitnessed_return(_kept, prev_row, _base)
             stale_absent_dropped(_kept, _row.get('absent') or _absent_eff)
+            drop_build_mark_reasons(_kept)
+            drop_build_mark_reasons(_row)
             _row['has'] = {f: bool(_kept.get(f)) for f in HAS_FIELDS}
             _row['has_city'] = bool((_kept.get('venue') or {}).get('city'))
             index_rows[mk] = _row
@@ -4436,6 +4511,12 @@ def main():
         print('stopped %d of %d rows that lost a published field: %s'
               % (len(stopped_rows), len(index_rows), ', '.join(sorted(stopped_rows)[:5])))
     carried = carry_forward(prev_index, index_rows, _prev_index_doc.get('updated_at'))
+    # A reason written for a build mark is not a reason about a fixture, wherever the row came from. A carried row
+    # keeps the previous index entry, so scrubbing only the rows this cycle rebuilt left 152 of them on the index
+    # long after their documents were clean.
+    for _row in index_rows.values():
+        if isinstance(_row, dict):
+            drop_build_mark_reasons(_row)
     ghosts_dropped, ghosts_missing = settle_ghosts(rows, index_rows, carried)
     for mk in carried:
         if mk not in stats_id_flags:
@@ -4878,6 +4959,11 @@ def main():
                 'dropped': ghosts_dropped, 'centre_missing': ghosts_missing,
                 'rule': 'a carried row whose two teams the centre keys on another date is removed with its file; '
                         'a carried row whose two teams the centre does not carry at all is kept and marked'}
+        # last thing before the write: every row, rebuilt or carried, loses a reason that describes this build's
+        # own bookkeeping instead of a value a page stopped stating
+        for _mk, _row in (index.get('matches') or {}).items():
+            if isinstance(_row, dict):
+                drop_build_mark_reasons(_row)
         index['carried_no_read'] = carry_mark.no_read_block(index.get('matches') or {})
         index['carried_stale'] = carry_mark.stale_block(index.get('matches') or {})
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:

@@ -5943,6 +5943,63 @@ def apply_one_competition_name(rows, one_name=None):
     return named, to_his_list
 
 
+REF_READ_AGE_ABSENT = 'the reading behind this name carries no time, so its age is not stated'
+
+
+def _hours_between(stamp, read):
+    """Hours from `read` to `stamp`, both written as 'YYYY-mm-ddTHH:MM:SSZ'. None when either will not parse."""
+    try:
+        a = dt.datetime.strptime(str(read)[:19], '%Y-%m-%dT%H:%M:%S')
+        b = dt.datetime.strptime(str(stamp)[:19], '%Y-%m-%dT%H:%M:%S')
+    except (ValueError, TypeError):
+        return None
+    return (b - a).total_seconds() / 3600.0
+
+
+def settle_referee_reading(doc, stamp=None):
+    """The Arabic referee stays on the row and says how old its reading is (parent 2026-12-10, third patch).
+
+    The field was never wrong; publishing it with no age was. The app reads `referee_ar` from this file and no reader
+    reads the referee out of the details document yet, so the age travels to the place the reader is:
+    `referee_ar_stale_reading` is true when the read behind the name is older than this build,
+    `referee_ar_read_age_hours` says by how much, and a name whose provenance carries no time gets neither - it says
+    why in `referee_ar_read_age_absent`, because an invented age beside a real name is the defect this is closing.
+
+    The fields carry the referee prefix because a row holds several dated values (venue, round, channels); a bare
+    `read_age_hours` would not say which reading it describes.
+
+    Returns (rows read for this build, rows whose reading is older, rows with no read time).
+    """
+    fresh = stale = no_read = 0
+    for rec in doc.get('matches') or []:
+        if not (rec.get('referee_ar') or '').strip():
+            continue
+        prov = rec.get('referee_ar_provenance')
+        read = prov.get('read_at_utc') if isinstance(prov, dict) else None
+        if not read:
+            rec.pop('referee_ar_stale_reading', None)
+            rec.pop('referee_ar_read_age_hours', None)
+            rec['referee_ar_read_age_absent'] = REF_READ_AGE_ABSENT
+            no_read += 1
+            continue
+        rec.pop('referee_ar_read_age_absent', None)
+        age = _hours_between(stamp, read) if stamp else None
+        if age is None:
+            rec['referee_ar_stale_reading'] = True
+            rec.pop('referee_ar_read_age_hours', None)
+            stale += 1
+            continue
+        if age < 0:
+            age = 0.0
+        rec['referee_ar_stale_reading'] = age > 0
+        rec['referee_ar_read_age_hours'] = round(age, 1)
+        if age > 0:
+            stale += 1
+        else:
+            fresh += 1
+    return fresh, stale, no_read
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--no-network', action='store_true', help='use the repo copies only (tests, offline runs)')
@@ -6222,6 +6279,8 @@ def main(argv=None):
         import sys as _sys
         _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from feed_stamp import save_feed
+    fresh, stale, no_read = settle_referee_reading(doc, now_utc())
+    print('referee_ar: %d read for this build | %d older | %d with no read time' % (fresh, stale, no_read))
     changed, marker = save_feed(CENTER, doc)
     print('wrote match_center.json at %s (changed: %s)' % (marker, changed))
     return 0

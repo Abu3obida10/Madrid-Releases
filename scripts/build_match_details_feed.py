@@ -5328,6 +5328,62 @@ def players_block(side, tb, names):
             'read_at_utc': tb.get('read_at_utc')}
 
 
+REF_STALE_ABSENT = 'the reading behind this name carries no time, so its age is not stated'
+
+
+def _hours_between(stamp, read):
+    """Hours from `read` to `stamp`, both written as 'YYYY-mm-ddTHH:MM:SSZ'. None when either will not parse."""
+    try:
+        a = time.strptime(str(read)[:19], '%Y-%m-%dT%H:%M:%S')
+        b = time.strptime(str(stamp)[:19], '%Y-%m-%dT%H:%M:%S')
+    except (ValueError, TypeError):
+        return None
+    return (time.mktime(b) - time.mktime(a)) / 3600.0
+
+
+def settle_referee_reading(doc, stamp=None):
+    """A referee name read in an earlier cycle says how old its reading is (parent 2026-12-10).
+
+    The centre stopped carrying the Arabic referee, so this document is the only place a screen can read it. A name
+    carried from an earlier build must not arrive looking like a fact read for this one: `stale_reading` is true when
+    the read behind the name is older than this build, and `read_age_hours` is how much older, taken from
+    `provenance.name_ar.read_at_utc`. A name with no read time gets no age at all - the absence says why, because an
+    invented number beside a real name is the same defect in a different field.
+
+    Returns the state written: 'fresh', 'stale_reading', 'no_read_time' or 'no_name'.
+    """
+    blk = doc.get('referee')
+    if not isinstance(blk, dict) or not (blk.get('name_ar') or '').strip():
+        return 'no_name'
+    prov = blk.get('provenance') if isinstance(blk.get('provenance'), dict) else {}
+    entry = prov.get('name_ar') if isinstance(prov.get('name_ar'), dict) else {}
+    read = entry.get('read_at_utc')
+    if not read:
+        for src in (blk.get('sources') or []):
+            if isinstance(src, dict) and src.get('read_at_utc'):
+                read = src['read_at_utc']
+                break
+    absent = doc.get('absent') if isinstance(doc.get('absent'), dict) else None
+    if not read:
+        blk.pop('stale_reading', None)
+        blk.pop('read_age_hours', None)
+        if absent is not None:
+            absent['referee.read_age_hours'] = REF_STALE_ABSENT
+        return 'no_read_time'
+    if absent is not None:
+        absent.pop('referee.read_age_hours', None)
+    age = _hours_between(stamp, read) if stamp else None
+    if age is None:
+        blk['stale_reading'] = True
+        blk.pop('read_age_hours', None)
+        return 'stale_reading'
+    if age < 0:
+        age = 0.0
+    blk['stale_reading'] = age > 0
+    blk['read_age_hours'] = round(age, 1)
+    return 'stale_reading' if age > 0 else 'fresh'
+
+
 def main():
     write = '--write' in sys.argv
     limit = None
@@ -6789,6 +6845,9 @@ def main():
             # room, so the script rule has to reach it here as well as on a rebuilt row: the value moves to the
             # field for the script it is written in, or the field it should not be in is emptied with a reason.
             a_field_states_the_language_it_is_in(doc)
+            # The centre no longer carries the referee, so a name carried here from an earlier build must
+            # say how old its reading is rather than arrive looking read for this one.
+            settle_referee_reading(doc, _stamp)
             doc['h2h'] = h2h_block_stated(doc.get('h2h'))
             apply_form_absence(doc)
             # the same clock rule, on the document rather than on the build: a carried team block never passes

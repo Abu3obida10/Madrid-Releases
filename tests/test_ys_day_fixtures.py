@@ -683,3 +683,41 @@ class ATimeItsCompetitionNeverPlaysAt(unittest.TestCase):
 
     def test_an_unknown_competition_is_not_judged(self):
         self.assertIsNone(Y.implausible_reason("دوري مش معروف", self.ko(5, 30), self.HOURS))
+
+
+class TheZoneIsCheckedAgainstTheSameResponse(unittest.TestCase):
+    """2026-12-10 (parent): the day fragment states no zone - no settings block, no per-row timestamp - so a clock
+    and its zone can only be tied together by checking one against the other inside the same response. A page whose
+    known fixtures all land the same non-zero offset away was read in another zone, and none of its times is a
+    kickoff. The check can refuse a time; it never moves one.
+    """
+
+    DAY = dt.date(2026, 12, 12)
+
+    def rows(self, n):
+        return [{"ids": [str(100 + i), str(200 + i)], "clock": ("08", "30", "ص"), "comp": "الدوري الألماني"}
+                for i in range(n)]
+
+    def pairs(self, n, ko="2026-12-12T14:30:00Z"):
+        return {(str(100 + i), str(200 + i)): ko for i in range(n)}
+
+    def test_a_page_read_in_the_wrong_zone_is_caught(self):
+        gap, checked = Y.page_zone_check(self.rows(3), self.DAY, "Asia/Riyadh", self.pairs(3))
+        self.assertEqual(gap, 9, "08:30 in Riyadh is 05:30Z; the centre says 14:30Z - nine hours")
+        self.assertEqual(checked, 3)
+
+    def test_the_same_page_in_the_zone_its_clocks_are_printed_in_is_fine(self):
+        gap, checked = Y.page_zone_check(self.rows(3), self.DAY, "America/Chicago", self.pairs(3))
+        self.assertIsNone(gap)
+        self.assertEqual(checked, 3)
+
+    def test_one_known_fixture_is_not_a_check(self):
+        gap, checked = Y.page_zone_check(self.rows(3), self.DAY, "Asia/Riyadh", self.pairs(1))
+        self.assertIsNone(gap)
+        self.assertEqual(checked, 1)
+
+    def test_known_fixtures_that_disagree_among_themselves_are_not_a_single_zone(self):
+        pairs = self.pairs(3)
+        pairs[("100", "200")] = "2026-12-12T17:30:00Z"
+        gap, _ = Y.page_zone_check(self.rows(3), self.DAY, "Asia/Riyadh", pairs)
+        self.assertIsNone(gap, "not every known fixture lands the same offset away, so no zone is proved wrong")

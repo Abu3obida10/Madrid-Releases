@@ -418,6 +418,41 @@ def implausible_reason(comp, ko, hours):
             % (ko.strftime('%Y-%m-%dT%H:%M'), comp, len(known), near))
 
 
+def page_zone_check(parsed, day, zone, pairs):
+    """(offset_hours, n) when this page's clocks, read in `zone`, disagree with fixtures the centre already knows
+    on the same page; (None, n) when nothing on the page can check it.
+
+    2026-12-10 (parent): the day fragment states no zone at all - no settings block, no per-row timestamp, no
+    epoch - so a clock and its zone can only be tied together by checking one against the other inside the same
+    response. The page carries fixtures whose kickoff the centre already recorded; if every one of them lands the
+    same non-zero number of hours away, the page was rendered in a zone other than the one this read was told, and
+    every time on that page is refused. This can only refuse a time; it never moves one.
+    """
+    gaps = []
+    for r in parsed:
+        known = pairs.get(tuple(r['ids']))
+        clock = r.get('clock')
+        if not known or not isinstance(clock, (tuple, list)) or len(clock) != 3:
+            continue
+        try:
+            ko = kickoff_utc(day, clock, zone)
+        except Exception:
+            continue
+        gap = hours_apart(ko.strftime('%Y-%m-%dT%H:%M:%SZ'), known)
+        if gap is None:
+            continue
+        gaps.append(round(gap))
+    if len(gaps) < 2:
+        return None, len(gaps)
+    counts = {}
+    for g in gaps:
+        counts[g] = counts.get(g, 0) + 1
+    mode, n = max(counts.items(), key=lambda kv: kv[1])
+    if abs(mode) >= 3 and n == len(gaps):
+        return mode, len(gaps)
+    return None, len(gaps)
+
+
 def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corrections=None, shift=None,
           shift_why=None, slots=None, hours=None):
     """The layer document, its rows and every row it refused, with the reason."""
@@ -437,9 +472,17 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
         # its competition's recorded slots is built with no time, and says which read said what.
         default_clock = {} if zone_unknown else default_clock_strips(parsed, day, zone, slots=slots, comps=comps,
                                                                     aliases=aliases)
+        # the clock and the zone cannot be tied together from this response, so they are checked against each other
+        # here: a page whose known fixtures all land the same non-zero offset away is a page read in another zone,
+        # and none of its times is a kickoff.
+        zone_gap, zone_checked = ((None, 0) if (zone_unknown or shift)
+                                  else page_zone_check(parsed, day, zone, pairs))
         for r in parsed:
             pair = tuple(r['ids'])
             clock_reason = default_clock.get(pair)
+            if not clock_reason and zone_gap and pair not in pairs:
+                clock_reason = ('الصفحة اتقرت بزون يخالف %d ماتش معروف على نفس الصفحة بفرق %d ساعة — الوقت مش معلن'
+                                % (zone_checked, zone_gap))
             if not clock_reason and not zone_unknown and r.get('clock'):
                 # the clock and the zone came from different responses on 2026-12-10 and eight rows published a
                 # time nine hours out; a derived time its own competition has never played at is not a kickoff
@@ -572,6 +615,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 row['kickoff_time_unknown'] = True
                 row['kickoff_reason_ar'] = clock_reason
                 row['kickoff_source_kind'] = ('listing_default_clock' if 'طبعت الساعة' in clock_reason
+                                                else 'listing_zone_unverified' if 'بزون يخالف' in clock_reason
                                                 else 'listing_implausible_time')
                 row['source']['slot_state'] = 'not_announced'
             if zone_unknown:

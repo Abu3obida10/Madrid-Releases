@@ -44,8 +44,29 @@ def count(path, key):
     return len(value) if isinstance(value, list) else -1
 
 
+SCOPE_DROPPED = 'data/scope_dropped_channels.json'
+
+
+def _dropped_keys(path=SCOPE_DROPPED):
+    """The rows the centre's scope rule deleted on purpose, by match_key.
+
+    2026-12-10: the channels lane appended 225 day-layer fixtures and channel_merge.py deleted every one of
+    them as out of scope - a recorded decision ("outside his 34, with the centre's own exception and no second
+    rule") that writes each row it removes into data/scope_dropped_channels.json. The counter below only looked
+    in match_channels.json, so a row the scope decided against counted as a row a merge lost, and the lane went
+    red on the very runs that did their job. A row that says why it is not published is not a silent drop.
+    """
+    try:
+        with open(path, encoding='utf-8') as fh:
+            rows = json.load(fh).get('rows') or []
+    except Exception:
+        return set()
+    return {r.get('match_key') for r in rows if isinstance(r, dict) and r.get('match_key')}
+
+
 def merged(path=CHANNELS, layer=DAY_LAYER):
-    """(how many of the day layer's keys are in the channels file, how many the layer holds)."""
+    """(how many of the day layer's keys are in the channels file or were dropped by the scope rule, how many
+    the layer holds)."""
     try:
         with open(layer, encoding='utf-8') as fh:
             rows = json.load(fh).get('rows')
@@ -59,7 +80,8 @@ def merged(path=CHANNELS, layer=DAY_LAYER):
             have = {m.get('match_key') for m in json.load(fh).get('matches') or []}
     except Exception:
         return 0, len(keys)
-    return len([k for k in keys if k in have]), len(keys)
+    dropped = _dropped_keys()
+    return len([k for k in keys if k in have or k in dropped]), len(keys)
 
 
 def staged():

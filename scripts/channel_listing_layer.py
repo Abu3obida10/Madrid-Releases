@@ -884,14 +884,14 @@ def apply_layer(args=None):
                                       'published_source': inc_source, 'second': ch,
                                       'commentator': rec.get('commentator')})
             # the second value stays visible on the row as a later pair, never first and never as row['channel']
-            ids = {channel_key(p.get('channel')) for p in (row.get('pairs') or [])}
-            if channel_key(ch) not in ids:
+            pair_keys = {channel_key(p.get('channel')) for p in (row.get('pairs') or [])}
+            if channel_key(ch) not in pair_keys:
                 row.setdefault('pairs', []).append(pair)
                 changed = True
             continue
         # no channel on the row at all: this is the case the whole module exists for
-        ids = {channel_key(p.get('channel')) for p in (row.get('pairs') or [])}
-        if channel_key(ch) in ids:
+        pair_keys = {channel_key(p.get('channel')) for p in (row.get('pairs') or [])}
+        if channel_key(ch) in pair_keys:
             already += 1
             continue
         if rec.get('commentator'):

@@ -145,6 +145,9 @@ def team_comps():
     return comps
 
 
+_NAME_SOURCES = {}
+
+
 def rows_of(h2h, ar_names, comps=None, home_id=None, away_id=None):
     """The meetings this file can state, newest first, plus what was dropped and why."""
     rows, dropped = [], []
@@ -184,7 +187,9 @@ def rows_of(h2h, ar_names, comps=None, home_id=None, away_id=None):
             row['away_name'] = away.get('name')
             row['name_source'] = 'source_latin'
         else:
-            row['name_source'] = 'crests_by_id'
+            # which table each side's Arabic name came from: the curated table or the raw crest fallback
+            _srcs = {_NAME_SOURCES.get(str(home.get('id'))), _NAME_SOURCES.get(str(away.get('id')))}
+            row['name_source'] = 'team_crests' if 'team_crests' in _srcs else 'crests_by_id'
         if not league_ar:
             row['league_ar_source'] = 'absent_latin_only'
         else:
@@ -519,8 +524,24 @@ def main():
     idx = centre_indexes(centre, (load('match_stats.json') or {}).get('matches') or [])
     kept, h2h_key_map, h2h_rekey = rekey_fixtures(kept, idx)
     print('H2H_REKEY %s' % json.dumps(h2h_rekey, ensure_ascii=False))
-    ar_names = {str(t.get('ys_team_id')): t.get('name_ar')
-                for t in (load('crests_by_id.json') or {}).get('teams') or [] if t.get('name_ar')}
+    # `crests_by_id.json` is the curated table and `team_crests.json` the raw one. A team id in the raw table but
+    # not the curated one left a meeting with a blank side, which the screen printed as a date and a score beside
+    # two blanks. The raw name is a fallback here, not a write into the curated file: each table keeps its job.
+    # `name_source` says which table a name came from, because a reviewed name and a recovered one are different
+    # things and after a month nothing else would tell them apart.
+    ar_names = {}
+    ar_source = {}
+    for t in (load('crests_by_id.json') or {}).get('teams') or []:
+        if t.get('name_ar'):
+            ar_names[str(t.get('ys_team_id'))] = t.get('name_ar')
+            ar_source[str(t.get('ys_team_id'))] = 'crests_by_id'
+    for t in (load('team_crests.json') or {}).get('teams') or []:
+        tid = str(t.get('ys_team_id') or '')
+        if tid and t.get('name_ar') and tid not in ar_names:
+            ar_names[tid] = t.get('name_ar')
+            ar_source[tid] = 'team_crests'
+    global _NAME_SOURCES
+    _NAME_SOURCES = ar_source
     ids = fotmob_ids(centre)
     comps = team_comps()
     horizon = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + days * 86400))
@@ -688,6 +709,22 @@ def main():
                 # read before this builder existed still gets one
                 v['split'] = split_of(v['matches'], home_of.get(k, ''))
             fixtures.append(v)
+    # A meeting carried from an earlier file keeps the names it had, including the blanks. The names are re-resolved
+    # here for every row, from the id it already carries, so a team the curated table gained (or the raw table
+    # always had) fills the side it was missing instead of staying blank for as long as the row is carried.
+    _filled = 0
+    for v in fixtures:
+        for m in (v.get('matches') or []):
+            for side, name_key in (('home_id', 'home_ar'), ('away_id', 'away_ar')):
+                if str(m.get(name_key) or '').strip():
+                    continue
+                name = ar_names.get(str(m.get(side) or ''))
+                if name:
+                    m[name_key] = name
+                    m['name_source'] = ar_source.get(str(m.get(side) or ''), 'crests_by_id')
+                    _filled += 1
+    if _filled:
+        print('H2H_NAMES filled %d side(s) from the team tables' % _filled)
     fixtures = entries_say_how_many(fixtures)
     fixtures.sort(key=lambda v: (v.get('match_key') or ''))
     counts = file_counts(fixtures, unkeyed, counts)

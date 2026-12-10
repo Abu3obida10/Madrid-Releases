@@ -2796,7 +2796,28 @@ class BodyKindTest(unittest.TestCase):
         got = B.probe_publishers(c, fetch=fetch, now='2026-12-09T09:50:00Z')
         self.assertEqual(len(asked), len(B.PUBLISHER_PROBE))
         self.assertEqual(len(set(asked)), len(asked))
-        self.assertEqual(got['kooora'], {'code': 403, 'checked_at': '2026-12-09T09:50:00Z'})
+        self.assertEqual(got['kooora'], {'code': 403, 'checked_at': '2026-12-09T09:50:00Z',
+                                         'article_unreachable': True})
+
+    def test_a_probe_that_cannot_open_the_reader_page_says_so(self):
+        # measured 2026-12-10: yallakora's sitemap answered 200 while its front page and every article answered
+        # 403. A row that borrows that 200 vouches for a desk nothing can be read from.
+        c = {}
+        got = B.probe_publishers(c, fetch=lambda url: 403, now='2026-12-10T12:40:00Z')
+        for desk, row in got.items():
+            self.assertEqual(row['code'], 403)
+            self.assertIs(row['article_unreachable'], True)
+
+    def test_a_probe_that_opens_the_reader_page_carries_no_such_flag(self):
+        c = {}
+        got = B.probe_publishers(c, fetch=lambda url: 200, now='2026-12-10T12:40:00Z')
+        for desk, row in got.items():
+            self.assertNotIn('article_unreachable', row)
+
+    def test_no_probe_asks_a_sitemap(self):
+        # the sitemap lists urls; it is not a page, and its 200 says nothing about the pages it lists
+        for desk, url in B.PUBLISHER_PROBE.items():
+            self.assertNotIn('sitemap', url, '%s still probes a sitemap' % desk)
 
     def test_a_known_list_opens_only_when_the_network_answered(self):
         items = [{'url': 'https://news.google.com/rss/articles/x', 'source': 'elwatannews', 'body_ar': ''}]

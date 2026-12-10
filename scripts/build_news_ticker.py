@@ -1218,16 +1218,21 @@ NO_USABLE_LIST = {
 # another network in the same minute - which is a datacenter WAF, not a refusal - so nothing about them is written
 # down. The run asks, and the row carries the code it got and when it asked.
 PUBLISHER_PROBE = {
-    'elwatannews': 'https://www.elwatannews.com/news-sitemap.xml',
-    'kooora': 'https://www.kooora.com/sitemap/google-news.xml',
-    'yallakora': 'https://www.yallakora.com/feed/sitemap?type=egyptnews&count=200&page=1',
-    'btolat': 'https://www.btolat.com/rss',
+    # 2026-12-10: three of these asked a sitemap and reported its 200 as the desk's answer. Measured on the same
+    # network in the same minute: yallakora's sitemap answers 200 / 196500 bytes while its front page answers 403,
+    # its section page 403, and two of its article pages 403 - so the green number was for a page no reader opens,
+    # and the rows it vouched for could never be filled. A probe now asks the page a reader opens. When that page
+    # does not answer, the row says `article_unreachable` instead of borrowing a 200 from somewhere else.
+    'elwatannews': 'https://www.elwatannews.com/',      # 200 / 169857; article 200 / 120156, so the desk reads
+    'kooora': 'https://www.kooora.com/',                # 200 / 1211639; article 200 / 408135, so the desk reads
+    'yallakora': 'https://www.yallakora.com/',          # 403 here and on every article: unreachable, not empty
+    'btolat': 'https://www.btolat.com/rss',             # 403, as before: the desk refuses us outright
     # 2026-12-10: the sitemap is not the page a reader would read. Its 200 says nothing about section/index/8,
     # which is the address that lists articles with minute times (measured 10-12-2026 07:18 in a real browser,
     # and 403 to a plain GET from a second network). Asking the sitemap and reporting it as the desk's answer is a
     # green number for a page nothing reads, so this probe asks the page the reader would ask for.
     'almasryalyoum': 'https://www.almasryalyoum.com/section/index/8',
-    'alarabiya_sport': 'https://www.alarabiya.net/sport/sitemap.xml',
+    'alarabiya_sport': 'https://www.alarabiya.net/sport',   # 403 from here since 2026-12-08, measured again today
     'filgoal': 'https://www.filgoal.com/',
     'shorouknews': 'https://www.shorouknews.com/',
 }
@@ -1263,7 +1268,13 @@ def probe_publishers(articles=None, fetch=None, now=None):
         stamp = stamp.strftime('%Y-%m-%dT%H:%M:%SZ')
     got = c.setdefault('publisher_probe', {})
     for desk, url in PUBLISHER_PROBE.items():
-        got[desk] = {'code': fetch(url), 'checked_at': stamp}
+        code = fetch(url)
+        row = {'code': code, 'checked_at': stamp}
+        if code != 200:
+            # A desk we cannot open is a desk whose articles cannot be read, and the row says so in words rather
+            # than leaving a bare code to be read as "throttled" or "empty this minute".
+            row['article_unreachable'] = True
+        got[desk] = row
     return got
 
 

@@ -23,8 +23,12 @@ class OneKey(unittest.TestCase):
         self.assertEqual(B.map_cid('تشامبيون شيب'), 'c365:1')
 
     def test_a_name_bucket_gives_no_id(self):
-        # the friendly bucket is a name-keyed entry, not a competition, so a spelling only it lists resolves to nothing
-        self.assertIsNone(B.map_cid('الدوري البولندي الممتاز'))
+        # 2026-12-10: this read `map_cid('الدوري البولندي الممتاز') is None`, because the friendlies bucket was the
+        # only entry that listed that spelling and a name-keyed bucket carries no id. The bucket was listing twelve
+        # real competitions under one key; the spelling now belongs to the record that owns the competition, so the
+        # assertion moves to the label the bucket is actually for.
+        self.assertEqual(B.map_cid('الدوري البولندي الممتاز'), 'c365:153')
+        self.assertIsNone(B.map_cid('المباريات الودية للأندية'))
 
     def test_a_folded_table_is_counted_as_carried(self):
         table = {'name_ar': 'الدرجة الأولى', 'group_num': None, 'rows': [{'rank': 1, 'points': 3}]}

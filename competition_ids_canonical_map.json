@@ -1,874 +1,1625 @@
 {
-  "schema": "competition-ids-canonical/1",
-  "generated_at": "2026-12-08T08:41:09Z",
-  "purpose": "The stable key the per-competition screen should fetch by. One entry per competition: the 365 id when the competition has one, and name:<canonical Arabic name> for the three the source has no competition for. Every spelling that ever appeared for the same id is listed under spellings and none of them is a key - no name carries a pipe character, and a name is never the key when an id exists.",
-  "counts": {
-    "competitions": 64,
-    "with_table": 45,
-    "without_table": 19,
-    "in_his_list": 32
+ "schema": 2,
+ "generated_at": "2026-12-10T03:44:09Z",
+ "generator": "scripts/build_competition_ids_map.py",
+ "purpose": "One row per competition that a match or table row can name, so a consumer can turn a spelling into a stable key. Built from the registry plus the entries listed in the generator; never inherited from the previous map.",
+ "sources": [
+  "data/competition_canonical.json",
+  "competition_standings_dedup.json",
+  "match_channels.json",
+  "data/competition_alias_table.json"
+ ],
+ "counts": {
+  "competitions": 86,
+  "with_table": 55,
+  "without_table": 31,
+  "in_his_list": 34,
+  "by_kind": {
+   "registry": 71,
+   "table_only": 4,
+   "name_only": 9,
+   "unowned": 1,
+   "friendlies": 1
+  }
+ },
+ "competitions": [
+  {
+   "stable_key": "c365:557",
+   "competition_id": "557",
+   "name_ar": "البطولة المغربية الاحترافية إنوي",
+   "spellings": [
+    "البطولة المغربية الاحترافية إنوي",
+    "الدوري المغربي"
+   ],
+   "spelling_source": {
+    "البطولة المغربية الاحترافية إنوي": "registry",
+    "الدوري المغربي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 16,
+   "matches": 16,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
   },
-  "competitions": [
-    {
-      "stable_key": "c365:6071",
-      "competition_id": "6071",
-      "name_ar": "تصفيات أمم أوروبا",
-      "spellings": [
-        "تصفيات أمم أوروبا"
-      ],
-      "has_table": true,
-      "table_rows": 54,
-      "in_his_list": false,
-      "status": "groups",
-      "note": "verified 2026-12-06 via search"
-    },
-    {
-      "stable_key": "c365:7016",
-      "competition_id": "7016",
-      "name_ar": "دوري الأمم الأوروبية",
-      "spellings": [
-        "دوري الأمم الأوروبية",
-        "دوري الأمم الأوروبية - المستوى A",
-        "دوري الأمم الأوروبية - المستوى B",
-        "دوري الأمم الأوروبية - المستوى C",
-        "دوري الأمم الأوروبية - المستوى D"
-      ],
-      "has_table": true,
-      "table_rows": 54,
-      "in_his_list": true,
-      "status": "groups",
-      "note": "verified 2026-12-07: 54 rows in one stage, 14 groups (365 prints the groups as دوري ا - بيت 1 and so on); his list names it and the scorers file carried four name-only level keys (المستوى A-D) that were never linked to this id"
-    },
-    {
-      "stable_key": "c365:588",
-      "competition_id": "588",
-      "name_ar": "تصفيات كأس أمم أفريقيا",
-      "spellings": [
-        "تصفيات كأس أمم أفريقيا",
-        "تصفيات كأس الأمم الأفريقية"
-      ],
-      "has_table": true,
-      "table_rows": 48,
-      "in_his_list": true,
-      "status": "groups",
-      "note": "verified 2026-12-07: 54 rows, 12 groups; 365 spells it إفريقيا (hamza below) where his list has أفريقيا, which normalises to the same name, so the check passes on the normalised form only"
-    },
-    {
-      "stable_key": "c365:5930",
-      "competition_id": "5930",
-      "name_ar": "كأس العالم",
-      "spellings": [
-        "كأس العالم"
-      ],
-      "has_table": true,
-      "table_rows": 48,
-      "in_his_list": true,
-      "status": "groups",
-      "note": "verified: 12 groups x 4"
-    },
-    {
-      "stable_key": "c365:5582",
-      "competition_id": "5582",
-      "name_ar": "كأس العالم تحت 17",
-      "spellings": [
-        "كأس العالم تحت 17",
-        "كأس العالم تحت 17 سنة"
-      ],
-      "has_table": true,
-      "table_rows": 48,
-      "in_his_list": true,
-      "status": "groups",
-      "note": "same competition, the other spelling the feed uses"
-    },
-    {
-      "stable_key": "c365:573",
-      "competition_id": "573",
-      "name_ar": "الدوري الأوروبي",
-      "spellings": [
-        "الدوري الأوروبي"
-      ],
-      "has_table": true,
-      "table_rows": 36,
-      "in_his_list": true,
-      "status": "league",
-      "note": "verified: 36 rows, league phase"
-    },
-    {
-      "stable_key": "c365:572",
-      "competition_id": "572",
-      "name_ar": "دوري أبطال أوروبا",
-      "spellings": [
-        "دوري أبطال أوروبا"
-      ],
-      "has_table": true,
-      "table_rows": 36,
-      "in_his_list": true,
-      "status": "league",
-      "note": "verified: 36 rows, league phase"
-    },
-    {
-      "stable_key": "c365:7685",
-      "competition_id": "7685",
-      "name_ar": "دوري المؤتمر الأوروبي",
-      "spellings": [
-        "دوري المؤتمر الأوروبي"
-      ],
-      "has_table": true,
-      "table_rows": 36,
-      "in_his_list": true,
-      "status": "league",
-      "note": "verified: 36 rows, one league-phase table"
-    },
-    {
-      "stable_key": "c365:568",
-      "competition_id": "568",
-      "name_ar": "دوري أبطال آسيا 2",
-      "spellings": [
-        "دوري أبطال آسيا 2"
-      ],
-      "has_table": true,
-      "table_rows": 32,
-      "in_his_list": true,
-      "status": "groups",
-      "note": "verified: 8 groups x 4"
-    },
-    {
-      "stable_key": "c365:623",
-      "competition_id": "623",
-      "name_ar": "دوري أبطال آسيا للنخبة",
-      "spellings": [
-        "دوري أبطال آسيا للنخبة"
-      ],
-      "has_table": true,
-      "table_rows": 32,
-      "in_his_list": true,
-      "status": "groups",
-      "note": "verified: 2 zones x 16"
-    },
-    {
-      "stable_key": "c365:72",
-      "competition_id": "72",
-      "name_ar": "الدوري الأرجنتيني الممتاز",
-      "spellings": [
-        "الدوري الأرجنتيني الممتاز"
-      ],
-      "has_table": true,
-      "table_rows": 30,
-      "in_his_list": false,
-      "status": "groups",
-      "note": "verified: 365 answers الدوري الأرجنتيني الممتاز for id 72 (liga-profesional), its stage is الدوري الأرجنتيني الممتاز - Clausura with 2 groups of 15, 30 rows; the entry that carried 5078 is recorded under dropped"
-    },
-    {
-      "stable_key": "c365:104",
-      "competition_id": "104",
-      "name_ar": "الدوري الأمريكي لكرة القدم",
-      "spellings": [
-        "الدوري الأمريكي",
-        "الدوري الأمريكي لكرة القدم"
-      ],
-      "has_table": true,
-      "table_rows": 30,
-      "in_his_list": false,
-      "status": "groups",
-      "note": "verified: شرق/غرب 15+15"
-    },
-    {
-      "stable_key": "c365:1",
-      "competition_id": "1",
-      "name_ar": "دوري الدرجة الأولى الإنجليزي",
-      "spellings": [
-        "الدوري الإنجليزي | الدرجة الأولى",
-        "تشامبيون شيب",
-        "تشامبيونز شيب",
-        "دوري الدرجة الأولى الإنجليزي"
-      ],
-      "has_table": true,
-      "table_rows": 24,
-      "in_his_list": true,
-      "status": "league",
-      "note": "same competition, the spelling his favourites list uses"
-    },
-    {
-      "stable_key": "c365:6196",
-      "competition_id": "6196",
-      "name_ar": "كأس آسيا",
-      "spellings": [
-        "كأس آسيا"
-      ],
-      "has_table": true,
-      "table_rows": 24,
-      "in_his_list": true,
-      "status": "groups",
-      "note": "verified: 6 groups x 4"
-    },
-    {
-      "stable_key": "c365:6316",
-      "competition_id": "6316",
-      "name_ar": "كأس الأمم الأوروبية",
-      "spellings": [
-        "كأس الأمم الأوروبية"
-      ],
-      "has_table": true,
-      "table_rows": 24,
-      "in_his_list": false,
-      "status": "groups",
-      "note": "verified 2026-12-07: 24 rows (the finals groups); the search needs the short form أمم أوروبا, not كأس الأمم الأوروبية"
-    },
-    {
-      "stable_key": "c365:11",
-      "competition_id": "11",
-      "name_ar": "الدوري الإسباني",
-      "spellings": [
-        "الدوري الإسباني"
-      ],
-      "has_table": true,
-      "table_rows": 20,
-      "in_his_list": true,
-      "status": "league",
-      "note": "verified: 20 rows, برشلونة first"
-    },
-    {
-      "stable_key": "c365:7",
-      "competition_id": "7",
-      "name_ar": "الدوري الإنجليزي",
-      "spellings": [
-        "الدوري الإنجليزي"
-      ],
-      "has_table": true,
-      "table_rows": 20,
-      "in_his_list": true,
-      "status": "league",
-      "note": "verified 2026-12-06: 20 rows, أرسنال first"
-    },
-    {
-      "stable_key": "c365:17",
-      "competition_id": "17",
-      "name_ar": "الدوري الإيطالي",
-      "spellings": [
-        "الدوري الإيطالي"
-      ],
-      "has_table": true,
-      "table_rows": 20,
-      "in_his_list": true,
-      "status": "league",
-      "note": "verified: 20 rows"
-    },
-    {
-      "stable_key": "c365:113",
-      "competition_id": "113",
-      "name_ar": "الدوري البرازيلي",
-      "spellings": [
-        "الدوري البرازيلي"
-      ],
-      "has_table": true,
-      "table_rows": 20,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified 2026-12-06 via search"
-    },
-    {
-      "stable_key": "c365:6822",
-      "competition_id": "6822",
-      "name_ar": "الدوري العراقي",
-      "spellings": [
-        "الدوري العراقي"
-      ],
-      "has_table": true,
-      "table_rows": 20,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 20 rows"
-    },
-    {
-      "stable_key": "c365:552",
-      "competition_id": "552",
-      "name_ar": "الدوري المصري",
-      "spellings": [
-        "الدوري المصري",
-        "دوري ORA"
-      ],
-      "has_table": true,
-      "table_rows": 20,
-      "in_his_list": true,
-      "status": "league",
-      "note": "verified: 20 rows, بيراميدز first"
-    },
-    {
-      "stable_key": "c365:6994",
-      "competition_id": "6994",
-      "name_ar": "دوري الدرجة الثانية المصري",
-      "spellings": [
-        "دوري الدرجة الثانية المصري"
-      ],
-      "has_table": true,
-      "table_rows": 20,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified 2026-12-07: 20 rows; country 131 is Egypt and 365's slug is second-division, which is the second tier the feed names"
-    },
-    {
-      "stable_key": "c365:7808",
-      "competition_id": "7808",
-      "name_ar": "كأس الرابطة المصرية",
-      "spellings": [
-        "كأس الرابطة المصرية"
-      ],
-      "has_table": true,
-      "table_rows": 20,
-      "in_his_list": true,
-      "status": "groups",
-      "note": "verified: 4 groups x 5"
-    },
-    {
-      "stable_key": "c365:25",
-      "competition_id": "25",
-      "name_ar": "الدوري الألماني",
-      "spellings": [
-        "الدوري الألماني"
-      ],
-      "has_table": true,
-      "table_rows": 18,
-      "in_his_list": true,
-      "status": "league",
-      "note": "verified: 18 rows"
-    },
-    {
-      "stable_key": "c365:73",
-      "competition_id": "73",
-      "name_ar": "الدوري البرتغالي",
-      "spellings": [
-        "الدوري البرتغالي"
-      ],
-      "has_table": true,
-      "table_rows": 18,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 18 rows"
-    },
-    {
-      "stable_key": "c365:78",
-      "competition_id": "78",
-      "name_ar": "الدوري التركي",
-      "spellings": [
-        "الدوري التركي"
-      ],
-      "has_table": true,
-      "table_rows": 18,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 18 rows"
-    },
-    {
-      "stable_key": "c365:649",
-      "competition_id": "649",
-      "name_ar": "الدوري السعودي",
-      "spellings": [
-        "الدوري السعودي",
-        "دوري روشن السعودي"
-      ],
-      "has_table": true,
-      "table_rows": 18,
-      "in_his_list": true,
-      "status": "league",
-      "note": "verified 2026-12-06: 18 rows, الهلال 36 - NOT 5502, which is the First Division"
-    },
-    {
-      "stable_key": "c365:35",
-      "competition_id": "35",
-      "name_ar": "الدوري الفرنسي",
-      "spellings": [
-        "الدوري الفرنسي"
-      ],
-      "has_table": true,
-      "table_rows": 18,
-      "in_his_list": true,
-      "status": "league",
-      "note": "verified: 18 rows"
-    },
-    {
-      "stable_key": "c365:57",
-      "competition_id": "57",
-      "name_ar": "الدوري الهولندي",
-      "spellings": [
-        "الدوري الهولندي"
-      ],
-      "has_table": true,
-      "table_rows": 18,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 18 rows"
-    },
-    {
-      "stable_key": "c365:5502",
-      "competition_id": "5502",
-      "name_ar": "دوري الدرجة الأولى السعودي",
-      "spellings": [
-        "دوري الدرجة الأولى السعودي"
-      ],
-      "has_table": true,
-      "table_rows": 18,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 18 rows, the second tier"
-    },
-    {
-      "stable_key": "c365:557",
-      "competition_id": "557",
-      "name_ar": "البطولة المغربية الاحترافية إنوي",
-      "spellings": [
-        "البطولة المغربية الاحترافية إنوي"
-      ],
-      "has_table": true,
-      "table_rows": 16,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 16 rows"
-    },
-    {
-      "stable_key": "c365:131",
-      "competition_id": "131",
-      "name_ar": "الدوري النرويجي الممتاز",
-      "spellings": [
-        "الدوري النرويجي الممتاز"
-      ],
-      "has_table": true,
-      "table_rows": 16,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 16 rows"
-    },
-    {
-      "stable_key": "c365:554",
-      "competition_id": "554",
-      "name_ar": "الرابطة التونسية المحترفة",
-      "spellings": [
-        "الرابطة التونسية المحترفة"
-      ],
-      "has_table": true,
-      "table_rows": 16,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 16 rows"
-    },
-    {
-      "stable_key": "c365:560",
-      "competition_id": "560",
-      "name_ar": "الرابطة الجزائرية المحترفة لكرة القدم",
-      "spellings": [
-        "الرابطة الجزائرية المحترفة لكرة القدم"
-      ],
-      "has_table": true,
-      "table_rows": 16,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified 2026-12-07: 16 rows; country 139 is Algeria, slug ligue-1, and 365's Arabic name is the short form of the same competition"
-    },
-    {
-      "stable_key": "c365:624",
-      "competition_id": "624",
-      "name_ar": "دوري أبطال أفريقيا",
-      "spellings": [
-        "دوري أبطال أفريقيا",
-        "دوري أبطال إفريقيا"
-      ],
-      "has_table": true,
-      "table_rows": 16,
-      "in_his_list": true,
-      "status": "groups",
-      "note": "verified: 4 groups x 4"
-    },
-    {
-      "stable_key": "c365:414",
-      "competition_id": "414",
-      "name_ar": "دوري جنوب إفريقيا الممتاز",
-      "spellings": [
-        "دوري جنوب إفريقيا الممتاز"
-      ],
-      "has_table": true,
-      "table_rows": 16,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified 2026-12-07: 16 rows; country 134 is South Africa, which is what separates it from the other competitions 365 calls Premier League"
-    },
-    {
-      "stable_key": "c365:627",
-      "competition_id": "627",
-      "name_ar": "كأس الكونفدرالية الإفريقية",
-      "spellings": [
-        "CAF Confederation Cup",
-        "كأس الكونفدرالية",
-        "كأس الكونفدرالية الإفريقية",
-        "كأس الكونفيدرالية"
-      ],
-      "has_table": true,
-      "table_rows": 16,
-      "in_his_list": true,
-      "status": "groups",
-      "note": "the canonical spelling; 4 groups x 4, the same table the alternates carry"
-    },
-    {
-      "stable_key": "c365:549",
-      "competition_id": "549",
-      "name_ar": "الدوري الإماراتي",
-      "spellings": [
-        "الدوري الإماراتي"
-      ],
-      "has_table": true,
-      "table_rows": 14,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified 2026-12-07: 14 rows on 2026-12-07; the name 365 prints is the league's sponsor name, which is why a name search for الدوري الإماراتي found nothing"
-    },
-    {
-      "stable_key": "c365:84",
-      "competition_id": "84",
-      "name_ar": "الدوري اليوناني",
-      "spellings": [
-        "الدوري اليوناني"
-      ],
-      "has_table": true,
-      "table_rows": 14,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 14 rows"
-    },
-    {
-      "stable_key": "c365:61",
-      "competition_id": "61",
-      "name_ar": "الدوري الإسكتلندي الممتاز",
-      "spellings": [
-        "الدوري الإسكتلندي الممتاز"
-      ],
-      "has_table": true,
-      "table_rows": 12,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 12 rows"
-    },
-    {
-      "stable_key": "c365:5479",
-      "competition_id": "5479",
-      "name_ar": "الدوري البحريني",
-      "spellings": [
-        "الدوري البحريني"
-      ],
-      "has_table": true,
-      "table_rows": 12,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified 2026-12-07: 12 rows; country 116 is Bahrain"
-    },
-    {
-      "stable_key": "c365:95",
-      "competition_id": "95",
-      "name_ar": "الدوري السويسري",
-      "spellings": [
-        "الدوري السويسري"
-      ],
-      "has_table": true,
-      "table_rows": 12,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified 2026-12-06 via search"
-    },
-    {
-      "stable_key": "c365:408",
-      "competition_id": "408",
-      "name_ar": "الدوري القطري",
-      "spellings": [
-        "الدوري القطري"
-      ],
-      "has_table": true,
-      "table_rows": 12,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified 2026-12-07: id 8435 is sportId 8 (not football); 408 is the football league"
-    },
-    {
-      "stable_key": "c365:5473",
-      "competition_id": "5473",
-      "name_ar": "الدوري الكويتي",
-      "spellings": [
-        "الدوري الكويتي"
-      ],
-      "has_table": true,
-      "table_rows": 12,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 12 rows"
-    },
-    {
-      "stable_key": "c365:111",
-      "competition_id": "111",
-      "name_ar": "الدوري النمساوي",
-      "spellings": [
-        "الدوري النمساوي"
-      ],
-      "has_table": true,
-      "table_rows": 12,
-      "in_his_list": false,
-      "status": "league",
-      "note": "verified: 12 rows"
-    },
-    {
-      "stable_key": "name:المباريات الودية للأندية",
-      "competition_id": null,
-      "name_ar": "المباريات الودية للأندية",
-      "spellings": [
-        "الدوري البولندي الممتاز",
-        "الدوري التركي الممتاز",
-        "الدوري السوداني الممتاز",
-        "الدوري العراقي الدرجة الأولى",
-        "الدوري الكرواتي الممتاز",
-        "الدوري المغربي",
-        "الرابطة المحترفة الجزائرية الأولى",
-        "المباريات الودية للأندية",
-        "دوري أبطال الخليج",
-        "دوري السوبر الدنماركي",
-        "كأس الإنتركونتيننتال للأندية",
-        "كأس السوبر الإماراتي",
-        "كأس عاصمة مصر",
-        "مباراة ودية"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": true,
-      "status": "no_table",
-      "note": null
-    },
-    {
-      "stable_key": "c365:28",
-      "competition_id": "28",
-      "name_ar": "كأس ألمانيا",
-      "spellings": [
-        "كأس ألمانيا"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": true,
-      "status": "no_table",
-      "note": "verified 2026-12-07: the men's DFB-Pokal, which the earlier name search missed and so reported only the women's cup; a knockout with no standings table"
-    },
-    {
-      "stable_key": "c365:20",
-      "competition_id": "20",
-      "name_ar": "كأس إيطاليا",
-      "spellings": [
-        "كأس إيطاليا"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": true,
-      "status": "no_table",
-      "note": "knockout"
-    },
-    {
-      "stable_key": "c365:640",
-      "competition_id": "640",
-      "name_ar": "كأس الأرجنتين",
-      "spellings": [
-        "كأس الأرجنتين"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": false,
-      "status": "no_table",
-      "note": "verified 2026-12-07: 365's record says hasStandings true but its standings response returns no competition block and no table at all on 2026-12-07, so there is nothing to publish today"
-    },
-    {
-      "stable_key": "c365:8",
-      "competition_id": "8",
-      "name_ar": "كأس الاتحاد الإنجليزي",
-      "spellings": [
-        "كأس الاتحاد الإنجليزي"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": true,
-      "status": "no_table",
-      "note": "verified 2026-12-07: the FA Cup itself; a knockout with no standings table"
-    },
-    {
-      "stable_key": "c365:115",
-      "competition_id": "115",
-      "name_ar": "كأس البرازيل",
-      "spellings": [
-        "كأس البرازيل"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": false,
-      "status": "no_table",
-      "note": "verified 2026-12-07: a knockout cup with no standings table"
-    },
-    {
-      "stable_key": "c365:9",
-      "competition_id": "9",
-      "name_ar": "كأس الرابطة الإنجليزية",
-      "spellings": [
-        "كأس الرابطة الإنجليزية"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": true,
-      "status": "no_table",
-      "note": "verified 2026-12-07: a knockout cup: 365 carries the competition and its stats but no standings table"
-    },
-    {
-      "stable_key": "c365:5581",
-      "competition_id": "5581",
-      "name_ar": "كأس السوبر الأفريقي",
-      "spellings": [
-        "كأس السوبر الأفريقي"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": false,
-      "status": "no_table",
-      "note": "verified 2026-12-07: a single match, so no table exists"
-    },
-    {
-      "stable_key": "c365:32",
-      "competition_id": "32",
-      "name_ar": "كأس السوبر الألماني",
-      "spellings": [
-        "كأس السوبر الألماني"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": false,
-      "status": "no_table",
-      "note": "verified 2026-12-07: a single match, so no table exists"
-    },
-    {
-      "stable_key": "c365:472",
-      "competition_id": "472",
-      "name_ar": "كأس السوبر الأوروبي",
-      "spellings": [
-        "كأس السوبر الأوروبي"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": false,
-      "status": "no_table",
-      "note": "verified 2026-12-07: a single match, so no table exists"
-    },
-    {
-      "stable_key": "c365:15",
-      "competition_id": "15",
-      "name_ar": "كأس السوبر الإسباني",
-      "spellings": [
-        "كأس السوبر الإسباني"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": true,
-      "status": "no_table",
-      "note": "knockout"
-    },
-    {
-      "stable_key": "c365:10",
-      "competition_id": "10",
-      "name_ar": "كأس السوبر الإنجليزي",
-      "spellings": [
-        "كأس السوبر الإنجليزي"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": false,
-      "status": "no_table",
-      "note": "verified 2026-12-07: the Community Shield is what this fixture is; a single match, no table"
-    },
-    {
-      "stable_key": "c365:23",
-      "competition_id": "23",
-      "name_ar": "كأس السوبر الإيطالي",
-      "spellings": [
-        "كأس السوبر الإيطالي"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": true,
-      "status": "no_table",
-      "note": "verified 2026-12-07: a single match, so no table exists"
-    },
-    {
-      "stable_key": "c365:82",
-      "competition_id": "82",
-      "name_ar": "كأس السوبر التركي",
-      "spellings": [
-        "كأس السوبر التركي"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": false,
-      "status": "no_table",
-      "note": "verified 2026-12-07: Turkey's super cup (country 12); a single match, no table"
-    },
-    {
-      "stable_key": "c365:6164",
-      "competition_id": "6164",
-      "name_ar": "كأس السوبر السعودي",
-      "spellings": [
-        "كأس السوبر السعودي"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": true,
-      "status": "no_table",
-      "note": "knockout"
-    },
-    {
-      "stable_key": "c365:5595",
-      "competition_id": "5595",
-      "name_ar": "كأس السوبر المصري",
-      "spellings": [
-        "كأس السوبر المصري"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": false,
-      "status": "no_table",
-      "note": "verified 2026-12-06 via search"
-    },
-    {
-      "stable_key": "c365:5501",
-      "competition_id": "5501",
-      "name_ar": "كأس خادم الحرمين الشريفين",
-      "spellings": [
-        "كأس خادم الحرمين الشريفين"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": true,
-      "status": "no_table",
-      "note": "knockout; 365 names it كأس الملك"
-    },
-    {
-      "stable_key": "c365:553",
-      "competition_id": "553",
-      "name_ar": "كأس مصر",
-      "spellings": [
-        "كأس مصر"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": true,
-      "status": "no_table",
-      "note": "knockout"
-    },
-    {
-      "stable_key": "c365:13",
-      "competition_id": "13",
-      "name_ar": "كأس ملك إسبانيا",
-      "spellings": [
-        "كأس ملك إسبانيا"
-      ],
-      "has_table": false,
-      "table_rows": 0,
-      "in_his_list": true,
-      "status": "no_table",
-      "note": "knockout"
-    }
-  ]
+  {
+   "stable_key": "c365:565",
+   "competition_id": "565",
+   "name_ar": "الدوري الأردني للمحترفين",
+   "spellings": [
+    "الدوري الأردني للمحترفين"
+   ],
+   "spelling_source": {
+    "الدوري الأردني للمحترفين": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 5,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-10 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:25",
+   "competition_id": "25",
+   "name_ar": "الدوري الألماني",
+   "spellings": [
+    "الدوري الألماني"
+   ],
+   "spelling_source": {
+    "الدوري الألماني": "registry"
+   },
+   "has_table": true,
+   "table_rows": 18,
+   "matches": 30,
+   "in_his_list": true,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:104",
+   "competition_id": "104",
+   "name_ar": "الدوري الأمريكي لكرة القدم",
+   "spellings": [
+    "الدوري الأمريكي لكرة القدم",
+    "الدوري الأمريكي"
+   ],
+   "spelling_source": {
+    "الدوري الأمريكي لكرة القدم": "registry",
+    "الدوري الأمريكي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 30,
+   "matches": 5,
+   "in_his_list": false,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:573",
+   "competition_id": "573",
+   "name_ar": "الدوري الأوروبي",
+   "spellings": [
+    "الدوري الأوروبي"
+   ],
+   "spelling_source": {
+    "الدوري الأوروبي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 36,
+   "matches": 18,
+   "in_his_list": true,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:11",
+   "competition_id": "11",
+   "name_ar": "الدوري الإسباني",
+   "spellings": [
+    "الدوري الإسباني"
+   ],
+   "spelling_source": {
+    "الدوري الإسباني": "registry"
+   },
+   "has_table": true,
+   "table_rows": 20,
+   "matches": 51,
+   "in_his_list": true,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:61",
+   "competition_id": "61",
+   "name_ar": "الدوري الإسكتلندي الممتاز",
+   "spellings": [
+    "الدوري الإسكتلندي الممتاز"
+   ],
+   "spelling_source": {
+    "الدوري الإسكتلندي الممتاز": "registry"
+   },
+   "has_table": true,
+   "table_rows": 12,
+   "matches": 11,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:549",
+   "competition_id": "549",
+   "name_ar": "الدوري الإماراتي",
+   "spellings": [
+    "الدوري الإماراتي"
+   ],
+   "spelling_source": {
+    "الدوري الإماراتي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 14,
+   "matches": 9,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-07 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:7",
+   "competition_id": "7",
+   "name_ar": "الدوري الإنجليزي",
+   "spellings": [
+    "الدوري الإنجليزي"
+   ],
+   "spelling_source": {
+    "الدوري الإنجليزي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 20,
+   "matches": 87,
+   "in_his_list": true,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:561",
+   "competition_id": "561",
+   "name_ar": "الدوري الإيراني",
+   "spellings": [
+    "الدوري الإيراني"
+   ],
+   "spelling_source": {
+    "الدوري الإيراني": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 3,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-10 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:17",
+   "competition_id": "17",
+   "name_ar": "الدوري الإيطالي",
+   "spellings": [
+    "الدوري الإيطالي"
+   ],
+   "spelling_source": {
+    "الدوري الإيطالي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 20,
+   "matches": 54,
+   "in_his_list": true,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:5479",
+   "competition_id": "5479",
+   "name_ar": "الدوري البحريني",
+   "spellings": [
+    "الدوري البحريني"
+   ],
+   "spelling_source": {
+    "الدوري البحريني": "registry"
+   },
+   "has_table": true,
+   "table_rows": 12,
+   "matches": 2,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-07 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:113",
+   "competition_id": "113",
+   "name_ar": "الدوري البرازيلي",
+   "spellings": [
+    "الدوري البرازيلي"
+   ],
+   "spelling_source": {
+    "الدوري البرازيلي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 20,
+   "matches": 1,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:73",
+   "competition_id": "73",
+   "name_ar": "الدوري البرتغالي",
+   "spellings": [
+    "الدوري البرتغالي",
+    "الدوري البرتغالي الممتاز"
+   ],
+   "spelling_source": {
+    "الدوري البرتغالي": "registry",
+    "الدوري البرتغالي الممتاز": "registry"
+   },
+   "has_table": true,
+   "table_rows": 18,
+   "matches": 19,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:98",
+   "competition_id": "98",
+   "name_ar": "الدوري البلجيكي",
+   "spellings": [
+    "الدوري البلجيكي"
+   ],
+   "spelling_source": {
+    "الدوري البلجيكي": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 9,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-10 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:153",
+   "competition_id": "153",
+   "name_ar": "الدوري البولندي الممتاز",
+   "spellings": [
+    "الدوري البولندي الممتاز"
+   ],
+   "spelling_source": {
+    "الدوري البولندي الممتاز": "registry"
+   },
+   "has_table": true,
+   "table_rows": 18,
+   "matches": 10,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-08 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:78",
+   "competition_id": "78",
+   "name_ar": "الدوري التركي",
+   "spellings": [
+    "الدوري التركي",
+    "الدوري التركي الممتاز"
+   ],
+   "spelling_source": {
+    "الدوري التركي": "registry",
+    "الدوري التركي الممتاز": "registry"
+   },
+   "has_table": true,
+   "table_rows": 18,
+   "matches": 19,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:649",
+   "competition_id": "649",
+   "name_ar": "الدوري السعودي",
+   "spellings": [
+    "الدوري السعودي",
+    "دوري روشن السعودي"
+   ],
+   "spelling_source": {
+    "الدوري السعودي": "registry",
+    "دوري روشن السعودي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 36,
+   "matches": 39,
+   "in_his_list": true,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:5481",
+   "competition_id": "5481",
+   "name_ar": "الدوري السوداني الممتاز",
+   "spellings": [
+    "الدوري السوداني الممتاز",
+    "الدوري السوداني"
+   ],
+   "spelling_source": {
+    "الدوري السوداني الممتاز": "registry",
+    "الدوري السوداني": "registry"
+   },
+   "has_table": true,
+   "table_rows": 33,
+   "matches": 5,
+   "in_his_list": false,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-08 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:564",
+   "competition_id": "564",
+   "name_ar": "الدوري السوري الممتاز",
+   "spellings": [
+    "الدوري السوري الممتاز"
+   ],
+   "spelling_source": {
+    "الدوري السوري الممتاز": "registry"
+   },
+   "has_table": true,
+   "table_rows": 14,
+   "matches": 14,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-10 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:95",
+   "competition_id": "95",
+   "name_ar": "الدوري السويسري",
+   "spellings": [
+    "الدوري السويسري"
+   ],
+   "spelling_source": {
+    "الدوري السويسري": "registry"
+   },
+   "has_table": true,
+   "table_rows": 12,
+   "matches": 9,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:6822",
+   "competition_id": "6822",
+   "name_ar": "الدوري العراقي",
+   "spellings": [
+    "الدوري العراقي"
+   ],
+   "spelling_source": {
+    "الدوري العراقي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 20,
+   "matches": 18,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:35",
+   "competition_id": "35",
+   "name_ar": "الدوري الفرنسي",
+   "spellings": [
+    "الدوري الفرنسي"
+   ],
+   "spelling_source": {
+    "الدوري الفرنسي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 18,
+   "matches": 30,
+   "in_his_list": true,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:408",
+   "competition_id": "408",
+   "name_ar": "الدوري القطري",
+   "spellings": [
+    "الدوري القطري"
+   ],
+   "spelling_source": {
+    "الدوري القطري": "registry"
+   },
+   "has_table": true,
+   "table_rows": 12,
+   "matches": 5,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:158",
+   "competition_id": "158",
+   "name_ar": "الدوري الكرواتي الممتاز",
+   "spellings": [
+    "الدوري الكرواتي الممتاز",
+    "الدوري الكرواتي - الدرجة الأولى"
+   ],
+   "spelling_source": {
+    "الدوري الكرواتي الممتاز": "registry",
+    "الدوري الكرواتي - الدرجة الأولى": "registry"
+   },
+   "has_table": true,
+   "table_rows": 10,
+   "matches": 6,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-08 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:5473",
+   "competition_id": "5473",
+   "name_ar": "الدوري الكويتي",
+   "spellings": [
+    "الدوري الكويتي"
+   ],
+   "spelling_source": {
+    "الدوري الكويتي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 12,
+   "matches": 15,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:559",
+   "competition_id": "559",
+   "name_ar": "الدوري الليبي",
+   "spellings": [
+    "الدوري الليبي"
+   ],
+   "spelling_source": {
+    "الدوري الليبي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 28,
+   "matches": 14,
+   "in_his_list": false,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-10 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:552",
+   "competition_id": "552",
+   "name_ar": "الدوري المصري",
+   "spellings": [
+    "الدوري المصري",
+    "دوري ORA"
+   ],
+   "spelling_source": {
+    "الدوري المصري": "registry",
+    "دوري ORA": "carried"
+   },
+   "has_table": true,
+   "table_rows": 40,
+   "matches": 50,
+   "in_his_list": true,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:141",
+   "competition_id": "141",
+   "name_ar": "الدوري المكسيكي الممتاز",
+   "spellings": [
+    "الدوري المكسيكي الممتاز"
+   ],
+   "spelling_source": {
+    "الدوري المكسيكي الممتاز": "registry"
+   },
+   "has_table": true,
+   "table_rows": 18,
+   "matches": 2,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-10 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:131",
+   "competition_id": "131",
+   "name_ar": "الدوري النرويجي الممتاز",
+   "spellings": [
+    "الدوري النرويجي الممتاز"
+   ],
+   "spelling_source": {
+    "الدوري النرويجي الممتاز": "registry"
+   },
+   "has_table": true,
+   "table_rows": 16,
+   "matches": 10,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:111",
+   "competition_id": "111",
+   "name_ar": "الدوري النمساوي",
+   "spellings": [
+    "الدوري النمساوي"
+   ],
+   "spelling_source": {
+    "الدوري النمساوي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 12,
+   "matches": 12,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:57",
+   "competition_id": "57",
+   "name_ar": "الدوري الهولندي",
+   "spellings": [
+    "الدوري الهولندي"
+   ],
+   "spelling_source": {
+    "الدوري الهولندي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 18,
+   "matches": 22,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:147",
+   "competition_id": "147",
+   "name_ar": "الدوري الياباني الممتاز",
+   "spellings": [
+    "الدوري الياباني الممتاز"
+   ],
+   "spelling_source": {
+    "الدوري الياباني الممتاز": "registry"
+   },
+   "has_table": true,
+   "table_rows": 20,
+   "matches": 10,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-10 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:84",
+   "competition_id": "84",
+   "name_ar": "الدوري اليوناني",
+   "spellings": [
+    "الدوري اليوناني"
+   ],
+   "spelling_source": {
+    "الدوري اليوناني": "registry"
+   },
+   "has_table": true,
+   "table_rows": 14,
+   "matches": 10,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:554",
+   "competition_id": "554",
+   "name_ar": "الرابطة التونسية المحترفة",
+   "spellings": [
+    "الرابطة التونسية المحترفة"
+   ],
+   "spelling_source": {
+    "الرابطة التونسية المحترفة": "registry"
+   },
+   "has_table": true,
+   "table_rows": 16,
+   "matches": 9,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:560",
+   "competition_id": "560",
+   "name_ar": "الرابطة الجزائرية المحترفة لكرة القدم",
+   "spellings": [
+    "الرابطة الجزائرية المحترفة لكرة القدم",
+    "الرابطة المحترفة الجزائرية الأولى"
+   ],
+   "spelling_source": {
+    "الرابطة الجزائرية المحترفة لكرة القدم": "registry",
+    "الرابطة المحترفة الجزائرية الأولى": "registry"
+   },
+   "has_table": true,
+   "table_rows": 16,
+   "matches": 8,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-07 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:588",
+   "competition_id": "588",
+   "name_ar": "تصفيات كأس أمم أفريقيا",
+   "spellings": [
+    "تصفيات كأس أمم أفريقيا",
+    "تصفيات كأس الأمم الأفريقية"
+   ],
+   "spelling_source": {
+    "تصفيات كأس أمم أفريقيا": "registry",
+    "تصفيات كأس الأمم الأفريقية": "registry"
+   },
+   "has_table": true,
+   "table_rows": 48,
+   "matches": 0,
+   "in_his_list": true,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-07 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:568",
+   "competition_id": "568",
+   "name_ar": "دوري أبطال آسيا 2",
+   "spellings": [
+    "دوري أبطال آسيا 2"
+   ],
+   "spelling_source": {
+    "دوري أبطال آسيا 2": "registry"
+   },
+   "has_table": true,
+   "table_rows": 32,
+   "matches": 16,
+   "in_his_list": true,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:623",
+   "competition_id": "623",
+   "name_ar": "دوري أبطال آسيا للنخبة",
+   "spellings": [
+    "دوري أبطال آسيا للنخبة"
+   ],
+   "spelling_source": {
+    "دوري أبطال آسيا للنخبة": "registry"
+   },
+   "has_table": true,
+   "table_rows": 32,
+   "matches": 17,
+   "in_his_list": true,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:624",
+   "competition_id": "624",
+   "name_ar": "دوري أبطال أفريقيا",
+   "spellings": [
+    "دوري أبطال أفريقيا",
+    "دوري أبطال إفريقيا"
+   ],
+   "spelling_source": {
+    "دوري أبطال أفريقيا": "registry",
+    "دوري أبطال إفريقيا": "registry"
+   },
+   "has_table": true,
+   "table_rows": 16,
+   "matches": 19,
+   "in_his_list": true,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:572",
+   "competition_id": "572",
+   "name_ar": "دوري أبطال أوروبا",
+   "spellings": [
+    "دوري أبطال أوروبا"
+   ],
+   "spelling_source": {
+    "دوري أبطال أوروبا": "registry"
+   },
+   "has_table": true,
+   "table_rows": 36,
+   "matches": 21,
+   "in_his_list": true,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:8400",
+   "competition_id": "8400",
+   "name_ar": "دوري أبطال الخليج",
+   "spellings": [
+    "دوري أبطال الخليج",
+    "دوري أبطال الخليج للأندية"
+   ],
+   "spelling_source": {
+    "دوري أبطال الخليج": "registry",
+    "دوري أبطال الخليج للأندية": "registry"
+   },
+   "has_table": true,
+   "table_rows": 12,
+   "matches": 6,
+   "in_his_list": false,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-08 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:7016",
+   "competition_id": "7016",
+   "name_ar": "دوري الأمم الأوروبية",
+   "spellings": [
+    "دوري الأمم الأوروبية",
+    "دوري الأمم الأوروبية - المستوى A",
+    "دوري الأمم الأوروبية - المستوى B",
+    "دوري الأمم الأوروبية - المستوى C",
+    "دوري الأمم الأوروبية - المستوى D"
+   ],
+   "spelling_source": {
+    "دوري الأمم الأوروبية": "registry",
+    "دوري الأمم الأوروبية - المستوى A": "registry",
+    "دوري الأمم الأوروبية - المستوى B": "registry",
+    "دوري الأمم الأوروبية - المستوى C": "registry",
+    "دوري الأمم الأوروبية - المستوى D": "registry"
+   },
+   "has_table": true,
+   "table_rows": 54,
+   "matches": 0,
+   "in_his_list": true,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-07 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:72",
+   "competition_id": "72",
+   "name_ar": "دوري الدرجة الأولى الأرجنتيني",
+   "spellings": [
+    "دوري الدرجة الأولى الأرجنتيني",
+    "الدوري الأرجنتيني الممتاز"
+   ],
+   "spelling_source": {
+    "دوري الدرجة الأولى الأرجنتيني": "registry",
+    "الدوري الأرجنتيني الممتاز": "carried"
+   },
+   "has_table": true,
+   "table_rows": 30,
+   "matches": 1,
+   "in_his_list": false,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-10 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:1",
+   "competition_id": "1",
+   "name_ar": "دوري الدرجة الأولى الإنجليزي",
+   "spellings": [
+    "دوري الدرجة الأولى الإنجليزي",
+    "تشامبيونز شيب",
+    "الدوري الإنجليزي | الدرجة الأولى",
+    "تشامبيون شيب"
+   ],
+   "spelling_source": {
+    "دوري الدرجة الأولى الإنجليزي": "registry",
+    "تشامبيونز شيب": "registry",
+    "الدوري الإنجليزي | الدرجة الأولى": "registry",
+    "تشامبيون شيب": "carried"
+   },
+   "has_table": true,
+   "table_rows": 48,
+   "matches": 84,
+   "in_his_list": true,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:117",
+   "competition_id": "117",
+   "name_ar": "دوري الدرجة الأولى التشيكي",
+   "spellings": [
+    "دوري الدرجة الأولى التشيكي"
+   ],
+   "spelling_source": {
+    "دوري الدرجة الأولى التشيكي": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 8,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-10 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:5502",
+   "competition_id": "5502",
+   "name_ar": "دوري الدرجة الأولى السعودي",
+   "spellings": [
+    "دوري الدرجة الأولى السعودي"
+   ],
+   "spelling_source": {
+    "دوري الدرجة الأولى السعودي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 18,
+   "matches": 21,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:6994",
+   "competition_id": "6994",
+   "name_ar": "دوري الدرجة الثانية المصري",
+   "spellings": [
+    "دوري الدرجة الثانية المصري"
+   ],
+   "spelling_source": {
+    "دوري الدرجة الثانية المصري": "registry"
+   },
+   "has_table": true,
+   "table_rows": 20,
+   "matches": 20,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-07 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:119",
+   "competition_id": "119",
+   "name_ar": "دوري السوبر الدنماركي",
+   "spellings": [
+    "دوري السوبر الدنماركي",
+    "الدوري الدنماركي الممتاز"
+   ],
+   "spelling_source": {
+    "دوري السوبر الدنماركي": "registry",
+    "الدوري الدنماركي الممتاز": "registry"
+   },
+   "has_table": true,
+   "table_rows": 12,
+   "matches": 1,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-08 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:7685",
+   "competition_id": "7685",
+   "name_ar": "دوري المؤتمر الأوروبي",
+   "spellings": [
+    "دوري المؤتمر الأوروبي"
+   ],
+   "spelling_source": {
+    "دوري المؤتمر الأوروبي": "registry"
+   },
+   "has_table": true,
+   "table_rows": 36,
+   "matches": 36,
+   "in_his_list": true,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:5480",
+   "competition_id": "5480",
+   "name_ar": "دوري المحترفين العماني",
+   "spellings": [
+    "دوري المحترفين العماني"
+   ],
+   "spelling_source": {
+    "دوري المحترفين العماني": "registry"
+   },
+   "has_table": true,
+   "table_rows": 14,
+   "matches": 4,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-10 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:414",
+   "competition_id": "414",
+   "name_ar": "دوري جنوب إفريقيا الممتاز",
+   "spellings": [
+    "دوري جنوب إفريقيا الممتاز"
+   ],
+   "spelling_source": {
+    "دوري جنوب إفريقيا الممتاز": "registry"
+   },
+   "has_table": true,
+   "table_rows": 16,
+   "matches": 3,
+   "in_his_list": false,
+   "status": "league",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-07 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:28",
+   "competition_id": "28",
+   "name_ar": "كأس ألمانيا",
+   "spellings": [
+    "كأس ألمانيا"
+   ],
+   "spelling_source": {
+    "كأس ألمانيا": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 8,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-07 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:20",
+   "competition_id": "20",
+   "name_ar": "كأس إيطاليا",
+   "spellings": [
+    "كأس إيطاليا"
+   ],
+   "spelling_source": {
+    "كأس إيطاليا": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 5,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:640",
+   "competition_id": "640",
+   "name_ar": "كأس الأرجنتين",
+   "spellings": [
+    "كأس الأرجنتين"
+   ],
+   "spelling_source": {
+    "كأس الأرجنتين": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 1,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-07 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:8",
+   "competition_id": "8",
+   "name_ar": "كأس الاتحاد الإنجليزي",
+   "spellings": [
+    "كأس الاتحاد الإنجليزي"
+   ],
+   "spelling_source": {
+    "كأس الاتحاد الإنجليزي": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 20,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-07 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:115",
+   "competition_id": "115",
+   "name_ar": "كأس البرازيل",
+   "spellings": [
+    "كأس البرازيل"
+   ],
+   "spelling_source": {
+    "كأس البرازيل": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 1,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores id verified by hand 2026-12-07 against 365 own competition record"
+  },
+  {
+   "stable_key": "c365:9",
+   "competition_id": "9",
+   "name_ar": "كأس الرابطة الإنجليزية",
+   "spellings": [
+    "كأس الرابطة الإنجليزية"
+   ],
+   "spelling_source": {
+    "كأس الرابطة الإنجليزية": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 3,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:7808",
+   "competition_id": "7808",
+   "name_ar": "كأس الرابطة المصرية",
+   "spellings": [
+    "كأس الرابطة المصرية"
+   ],
+   "spelling_source": {
+    "كأس الرابطة المصرية": "registry"
+   },
+   "has_table": true,
+   "table_rows": 20,
+   "matches": 9,
+   "in_his_list": true,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:23",
+   "competition_id": "23",
+   "name_ar": "كأس السوبر الإيطالي",
+   "spellings": [
+    "كأس السوبر الإيطالي"
+   ],
+   "spelling_source": {
+    "كأس السوبر الإيطالي": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 1,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:6164",
+   "competition_id": "6164",
+   "name_ar": "كأس السوبر السعودي",
+   "spellings": [
+    "كأس السوبر السعودي"
+   ],
+   "spelling_source": {
+    "كأس السوبر السعودي": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 2,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:5582",
+   "competition_id": "5582",
+   "name_ar": "كأس العالم تحت 17",
+   "spellings": [
+    "كأس العالم تحت 17",
+    "كأس العالم تحت 17 سنة"
+   ],
+   "spelling_source": {
+    "كأس العالم تحت 17": "registry",
+    "كأس العالم تحت 17 سنة": "registry"
+   },
+   "has_table": true,
+   "table_rows": 96,
+   "matches": 30,
+   "in_his_list": true,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:627",
+   "competition_id": "627",
+   "name_ar": "كأس الكونفدرالية الإفريقية",
+   "spellings": [
+    "كأس الكونفدرالية الإفريقية",
+    "كأس الكونفدرالية",
+    "كأس الكونفيدرالية",
+    "CAF Confederation Cup"
+   ],
+   "spelling_source": {
+    "كأس الكونفدرالية الإفريقية": "registry",
+    "كأس الكونفدرالية": "registry",
+    "كأس الكونفيدرالية": "registry",
+    "CAF Confederation Cup": "registry"
+   },
+   "has_table": true,
+   "table_rows": 48,
+   "matches": 23,
+   "in_his_list": true,
+   "status": "groups",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "c365:13",
+   "competition_id": "13",
+   "name_ar": "كأس ملك إسبانيا",
+   "spellings": [
+    "كأس ملك إسبانيا"
+   ],
+   "spelling_source": {
+    "كأس ملك إسبانيا": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 44,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "365scores standings id"
+  },
+  {
+   "stable_key": "name:الدوري البحريني الممتاز",
+   "competition_id": null,
+   "name_ar": "الدوري البحريني الممتاز",
+   "spellings": [
+    "الدوري البحريني الممتاز"
+   ],
+   "spelling_source": {
+    "الدوري البحريني الممتاز": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 6,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "the Arabic name only: no standings table names it"
+  },
+  {
+   "stable_key": "name:الدوري العراقي الدرجة الأولى",
+   "competition_id": null,
+   "name_ar": "الدوري العراقي الدرجة الأولى",
+   "spellings": [
+    "الدوري العراقي الدرجة الأولى"
+   ],
+   "spelling_source": {
+    "الدوري العراقي الدرجة الأولى": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 10,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "the Arabic name only: no standings table names it"
+  },
+  {
+   "stable_key": "name:كأس الإنتركونتيننتال للأندية",
+   "competition_id": null,
+   "name_ar": "كأس الإنتركونتيننتال للأندية",
+   "spellings": [
+    "كأس الإنتركونتيننتال للأندية"
+   ],
+   "spelling_source": {
+    "كأس الإنتركونتيننتال للأندية": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 1,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "the Arabic name only: no standings table names it"
+  },
+  {
+   "stable_key": "name:كأس السوبر الإماراتي",
+   "competition_id": null,
+   "name_ar": "كأس السوبر الإماراتي",
+   "spellings": [
+    "كأس السوبر الإماراتي"
+   ],
+   "spelling_source": {
+    "كأس السوبر الإماراتي": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 1,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "the Arabic name only: no standings table names it"
+  },
+  {
+   "stable_key": "name:كأس السوبر العراقي",
+   "competition_id": null,
+   "name_ar": "كأس السوبر العراقي",
+   "spellings": [
+    "كأس السوبر العراقي"
+   ],
+   "spelling_source": {
+    "كأس السوبر العراقي": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 2,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "the Arabic name only: no standings table names it"
+  },
+  {
+   "stable_key": "name:كأس قطر",
+   "competition_id": null,
+   "name_ar": "كأس قطر",
+   "spellings": [
+    "كأس قطر"
+   ],
+   "spelling_source": {
+    "كأس قطر": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 1,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "the Arabic name only: no standings table names it"
+  },
+  {
+   "stable_key": "name:مباراة ودية",
+   "competition_id": null,
+   "name_ar": "مباراة ودية",
+   "spellings": [
+    "مباراة ودية"
+   ],
+   "spelling_source": {
+    "مباراة ودية": "registry"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 1,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "registry",
+   "note": "the Arabic name only: no standings table names it"
+  },
+  {
+   "stable_key": "name:تصفيات أمم أوروبا",
+   "competition_id": null,
+   "name_ar": "تصفيات أمم أوروبا",
+   "spellings": [
+    "تصفيات أمم أوروبا"
+   ],
+   "spelling_source": {
+    "تصفيات أمم أوروبا": "declared"
+   },
+   "has_table": true,
+   "table_rows": 54,
+   "matches": 0,
+   "in_his_list": false,
+   "status": "groups",
+   "kind": "table_only",
+   "note": "no registry record; carries a standings table"
+  },
+  {
+   "stable_key": "name:كأس العالم",
+   "competition_id": null,
+   "name_ar": "كأس العالم",
+   "spellings": [
+    "كأس العالم"
+   ],
+   "spelling_source": {
+    "كأس العالم": "declared"
+   },
+   "has_table": true,
+   "table_rows": 48,
+   "matches": 0,
+   "in_his_list": true,
+   "status": "groups",
+   "kind": "table_only",
+   "note": "no registry record; carries a standings table"
+  },
+  {
+   "stable_key": "name:كأس آسيا",
+   "competition_id": null,
+   "name_ar": "كأس آسيا",
+   "spellings": [
+    "كأس آسيا"
+   ],
+   "spelling_source": {
+    "كأس آسيا": "declared"
+   },
+   "has_table": true,
+   "table_rows": 24,
+   "matches": 0,
+   "in_his_list": true,
+   "status": "groups",
+   "kind": "table_only",
+   "note": "no registry record; carries a standings table"
+  },
+  {
+   "stable_key": "name:كأس الأمم الأوروبية",
+   "competition_id": null,
+   "name_ar": "كأس الأمم الأوروبية",
+   "spellings": [
+    "كأس الأمم الأوروبية"
+   ],
+   "spelling_source": {
+    "كأس الأمم الأوروبية": "declared"
+   },
+   "has_table": true,
+   "table_rows": 24,
+   "matches": 0,
+   "in_his_list": false,
+   "status": "groups",
+   "kind": "table_only",
+   "note": "no registry record; carries a standings table"
+  },
+  {
+   "stable_key": "name:كأس مصر",
+   "competition_id": null,
+   "name_ar": "كأس مصر",
+   "spellings": [
+    "كأس مصر"
+   ],
+   "spelling_source": {
+    "كأس مصر": "declared"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 0,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "name_only",
+   "note": "known competition, no table and no match row today"
+  },
+  {
+   "stable_key": "name:كأس السوبر المصري",
+   "competition_id": null,
+   "name_ar": "كأس السوبر المصري",
+   "spellings": [
+    "كأس السوبر المصري"
+   ],
+   "spelling_source": {
+    "كأس السوبر المصري": "declared"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 0,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "name_only",
+   "note": "known competition, no table and no match row today"
+  },
+  {
+   "stable_key": "name:كأس السوبر الإنجليزي",
+   "competition_id": null,
+   "name_ar": "كأس السوبر الإنجليزي",
+   "spellings": [
+    "كأس السوبر الإنجليزي"
+   ],
+   "spelling_source": {
+    "كأس السوبر الإنجليزي": "declared"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 0,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "name_only",
+   "note": "known competition, no table and no match row today"
+  },
+  {
+   "stable_key": "name:كأس السوبر الإسباني",
+   "competition_id": null,
+   "name_ar": "كأس السوبر الإسباني",
+   "spellings": [
+    "كأس السوبر الإسباني"
+   ],
+   "spelling_source": {
+    "كأس السوبر الإسباني": "declared"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 0,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "name_only",
+   "note": "known competition, no table and no match row today"
+  },
+  {
+   "stable_key": "name:كأس السوبر الألماني",
+   "competition_id": null,
+   "name_ar": "كأس السوبر الألماني",
+   "spellings": [
+    "كأس السوبر الألماني"
+   ],
+   "spelling_source": {
+    "كأس السوبر الألماني": "declared"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 0,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "name_only",
+   "note": "known competition, no table and no match row today"
+  },
+  {
+   "stable_key": "name:كأس السوبر التركي",
+   "competition_id": null,
+   "name_ar": "كأس السوبر التركي",
+   "spellings": [
+    "كأس السوبر التركي"
+   ],
+   "spelling_source": {
+    "كأس السوبر التركي": "declared"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 0,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "name_only",
+   "note": "known competition, no table and no match row today"
+  },
+  {
+   "stable_key": "name:كأس السوبر الأوروبي",
+   "competition_id": null,
+   "name_ar": "كأس السوبر الأوروبي",
+   "spellings": [
+    "كأس السوبر الأوروبي"
+   ],
+   "spelling_source": {
+    "كأس السوبر الأوروبي": "declared"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 0,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "name_only",
+   "note": "known competition, no table and no match row today"
+  },
+  {
+   "stable_key": "name:كأس السوبر الأفريقي",
+   "competition_id": null,
+   "name_ar": "كأس السوبر الأفريقي",
+   "spellings": [
+    "كأس السوبر الأفريقي"
+   ],
+   "spelling_source": {
+    "كأس السوبر الأفريقي": "declared"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 0,
+   "in_his_list": false,
+   "status": "no_table",
+   "kind": "name_only",
+   "note": "known competition, no table and no match row today"
+  },
+  {
+   "stable_key": "name:كأس خادم الحرمين الشريفين",
+   "competition_id": null,
+   "name_ar": "كأس خادم الحرمين الشريفين",
+   "spellings": [
+    "كأس خادم الحرمين الشريفين"
+   ],
+   "spelling_source": {
+    "كأس خادم الحرمين الشريفين": "declared"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 0,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "name_only",
+   "note": "known competition, no table and no match row today"
+  },
+  {
+   "stable_key": "name:كأس عاصمة مصر",
+   "competition_id": null,
+   "name_ar": "كأس عاصمة مصر",
+   "spellings": [
+    "كأس عاصمة مصر"
+   ],
+   "spelling_source": {
+    "كأس عاصمة مصر": "declared"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 0,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "unowned",
+   "note": "no verified id; 365 publishes its matches but no numeric competition id is recorded"
+  },
+  {
+   "stable_key": "name:المباريات الودية للأندية",
+   "competition_id": null,
+   "name_ar": "المباريات الودية للأندية",
+   "spellings": [
+    "المباريات الودية للأندية"
+   ],
+   "spelling_source": {
+    "المباريات الودية للأندية": "declared"
+   },
+   "has_table": false,
+   "table_rows": 0,
+   "matches": 0,
+   "in_his_list": true,
+   "status": "no_table",
+   "kind": "friendlies",
+   "note": "the friendlies label; its spellings are friendlies labels only"
+  }
+ ]
 }

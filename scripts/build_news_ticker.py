@@ -3773,6 +3773,56 @@ def get_x(url):
     return urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
 
 
+def publish_sources(per):
+    """(the rows the sources page publishes, the families it does not carry) from the per-source health map.
+
+    Two defects lived in one comprehension here (2026-12-10): it built `https://t.me/s/<name>` for every row, and it
+    labelled every row `telegram`, so the fifteen X profiles in `per` (names prefixed `x:`) went out as telegram
+    channels at an address that was never the source. The address now comes from the kind, and the X family is
+    counted instead of published: x.com refuses this runner and the public syndication endpoint answers 429 with no
+    post, so there is no route that is not a login or a bypass, and a list of addresses we cannot reach is the same
+    defect as fifteen dead channel rows.
+    """
+    rows = []
+    for n, v in sorted(per.items()):
+        kind = v.get('kind') or ('x' if str(n).startswith('x:') else 'telegram')
+        row = {'name': n, 'name_ar': v.get('name_ar') or n, 'url': source_url(n, kind), 'kind': kind,
+               # the row's verdict is the same one the counter states: a page that carried no post is not ok
+               'ok': bool(v.get('ok')) and v.get('posts') != 0,
+               'posts': v.get('posts'), 'items': v.get('items_kept'), 'newest': v.get('newest'),
+               'error': v.get('error')}
+        # a blocked source says so, with the attempts and the dates it was measured: a row that only says "not ok"
+        # cannot be told from a channel that went quiet
+        for k in ('state', 'reason', 'blocked', 'attempts', 'first_seen', 'last_seen', 'checked_at'):
+            if v.get(k) is not None:
+                row[k] = v[k]
+        rows.append(row)
+    sources = [r for r in rows if r['kind'] != 'x']
+    not_carried = {}
+    for r in rows:
+        if r['kind'] != 'x':
+            continue
+        nc = not_carried.setdefault('x', {'count': 0,
+                                          'why': 'x.com refuses this runner; the public syndication endpoint '
+                                                 'answers 429 with no post, so no route without a login',
+                                          'state': r.get('state'), 'attempts': r.get('attempts'),
+                                          'first_seen': r.get('first_seen'), 'last_seen': r.get('last_seen')})
+        nc['count'] += 1
+    return sources, not_carried
+
+
+def source_url(name, kind=None):
+    """The address a source row was actually read at.
+
+    An X profile is not a telegram channel. The sources block built `https://t.me/s/<name>` for every row in `per`,
+    and `per` holds the X profiles under names prefixed `x:` - so fifteen rows published an address that was never
+    the source, and every one of them read 403 to anyone who checked it (2026-12-10). The kind decides the address.
+    """
+    if (kind or ('x' if str(name).startswith('x:') else 'telegram')) == 'x':
+        return 'https://x.com/%s' % str(name)[2:]
+    return 'https://t.me/s/%s' % name
+
+
 def post_url(source, post):
     """The address of one post, from the source it came from.
 
@@ -5745,13 +5795,7 @@ def main(argv):
     feeds_failed = sorted(n for n, v in feed_health.items() if not v.get('ok'))
     throttled_feeds = sorted(n for n, v in feed_health.items() if v.get('throttled'))
     blocked_feeds = sorted(n for n, v in feed_health.items() if v.get('blocked'))
-    sources = [{'name': n, 'name_ar': v.get('name_ar') or n, 'url': 'https://t.me/s/%s' % n,
-                'kind': 'telegram',
-                # the row's verdict is the same one the counter states: a page that carried no post is not ok
-                'ok': bool(v.get('ok')) and v.get('posts') != 0,
-                'posts': v.get('posts'), 'items': v.get('items_kept'), 'newest': v.get('newest'),
-                'error': v.get('error')}
-               for n, v in sorted(per.items())]
+    sources, not_carried = publish_sources(per)
     sources += []  # feeds ride in their own list: the served 'sources' array stays one row per channel
     health_block = source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health,
                                        x_cache=x_cache_state)
@@ -5787,6 +5831,10 @@ def main(argv):
            'note': NOTE,
            'source_health': health_block,
            'sources': sources,
+           # how many sources this build actually reads, and what it does not carry. A count beside the list, so a
+           # reader can tell a short list from a filtered one.
+           'sources_read': len(sources),
+           'sources_not_carried': not_carried,
            'feed_sources': feed_sources,
            'items': items}
     log = {'run_at': doc['updated_at'], 'window_hours': WINDOW_H,

@@ -186,7 +186,7 @@ def is_a_zone_shift(gap_hours):
     return whole != 0 and abs(gap_hours - whole) < 1 / 60.0
 
 
-def previous_read(row):
+def previous_read(row, url=None):
     """The row's own last recorded read of a listing: the reading a new read has to be compared with.
 
     Pipeline parent 2026-12-10: `plan()` compared the new read with the row's published `kickoff_utc`, which is the
@@ -205,12 +205,33 @@ def previous_read(row):
             cands.append(s)
     best = None
     for c in cands:
+        if url is not None and c.get('url') != url:
+            continue
         if best is None or str(c.get('read_at_utc') or '') > str(best.get('read_at_utc') or ''):
             best = c
     return best
 
 
-def plan(rows, listings):
+def attach_source_history(rows, channels):
+    """Attach evidence only from a unique exact key and the same published kickoff, never a team-pair guess."""
+    keyed = {}
+    for published in channels.get('matches') or []:
+        key = published.get('match_key')
+        if key and (KEY.match(key) or NA_KEY.match(key)):
+            keyed[key] = published if key not in keyed else None
+    hydrated = []
+    for row in rows:
+        result = dict(row)
+        published = keyed.get(row.get('match_key'))
+        if published and published.get('kickoff_utc') == row.get('kickoff_utc'):
+            for field in ('fixture_layer_source', 'kickoff_sources', 'kickoff_source'):
+                if published.get(field):
+                    result[field] = published[field]
+        hydrated.append(result)
+    return hydrated
+
+
+def plan(rows, listings, competition_hours=None, pins=None):
     """What this run would do with each row, decided before anything is written.
 
     `listings` maps a date to {'rows', 'url', 'read_at_utc', 'zone'} for the day listing that was read. `zone` is
@@ -257,8 +278,14 @@ def plan(rows, listings):
         # Pipeline parent 2026-12-10: the guard above named two sizes of that trap and the trap came back at nine.
         # The comparison that shows it is the new read against the row's own previous reading of the same page, and
         # the rule is the shape of the gap: a whole number of hours between two reads of one url is a zone.
+        pin = next((p for p in (pins or {}).get('corrections', []) if kp._pin_matches(r, p)), None)
+        if pin and ko != pin.get('kickoff_utc'):
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+                                   'why': 'a single listing cannot replace the independently verified kickoff pin',
+                                   'entry': entry})
+            continue
         _gap = ydf.hours_apart(ko, r.get('kickoff_utc'))
-        _prev = previous_read(r)
+        _prev = previous_read(r, url=entry['url'])
         _read_gap = ydf.hours_apart(ko, _prev.get('value_utc')) if _prev else None
         if is_a_zone_shift(_read_gap):
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
@@ -304,6 +331,12 @@ def plan(rows, listings):
         # only when this op also carries a complete NEW source record - url, the moment it was read, and the value it
         # gave, equal to the new time. The defect it names was a time that moved while the recorded source still said
         # the old one, so the time and its evidence move together or neither moves.
+        reason = ydf.implausible_reason(r.get('competition_ar') or r.get('competition'),
+                                         dt.datetime.fromisoformat(ko[:-1]), competition_hours)
+        if not backed and reason:
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+                                   'why': reason, 'entry': entry})
+            continue
         complete = all(str(entry.get(f) or '').strip() for f in ('url', 'read_at_utc', 'value_utc'))
         if not backed and not complete:
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
@@ -603,7 +636,7 @@ def moved_over_six_hours(channels, now=None):
 ZONE_TRAP_WHY = 'the_display_zone_shifted_the_clock'
 
 
-def repair_zone_shifted(channels, now=None):
+def repair_zone_shifted(channels, now=None, pins=None):
     """Put back the time the trap replaced, out of the record the row already carries.
 
     Pipeline parent 2026-12-10 (0231): the twelve rows a Riyadh session wrote each carry three facts - the time they
@@ -625,14 +658,18 @@ def repair_zone_shifted(channels, now=None):
         ko = row.get('kickoff_utc')
         if not was or not ko or was == ko:
             continue
+        if any(kp._pin_matches(row, p) and p.get('kickoff_utc') == ko
+               for p in (pins or {}).get('corrections', [])):
+            continue
         gap = ydf.hours_apart(ko, was)
         if not is_a_zone_shift(gap):
             continue
-        newest = previous_read(row)
-        if not newest or not newest.get('clock_zone'):
-            continue
         served = row.get('fixture_layer_source')
-        served = served if isinstance(served, dict) else {}
+        if not isinstance(served, dict) or served.get('value_utc') != was or not served.get('url'):
+            continue
+        newest = previous_read(row, url=served['url'])
+        if not newest or newest.get('value_utc') != ko or not newest.get('clock_zone'):
+            continue
         if not served.get('clock_zone') or served.get('clock_zone') == newest.get('clock_zone'):
             continue
         home, away = pair_of(row.get('match_key'))
@@ -642,11 +679,7 @@ def repair_zone_shifted(channels, now=None):
         new_key = key_of(was, home, away)
         if new_key == retired:
             continue
-        entry = dict(served) if str(served.get('value_utc') or '') == was else {
-            'kind': 'restore', 'url': served.get('url') or row.get('kickoff_source') or '',
-            'read_at_utc': now_z(now), 'value_utc': was, 'clock_zone': served.get('clock_zone'),
-            'raw_clock': served.get('raw_clock')}
-        entry.setdefault('url', row.get('kickoff_source') or '')
+        entry = dict(served)
         p = correction_patch({'kickoff_utc': was, 'new_key': new_key, 'retired_key': retired, 'entry': entry,
                               'reason': kp.SLOT_RESTORED, 'gap_minutes': int(round(abs(gap) * 60)),
                               'row_sources': [dict(newest)]})
@@ -723,19 +756,18 @@ def main(argv=None):
         listings[day] = {'rows': ydf.parse_day(html), 'url': url, 'read_at_utc': read_at,
                          'zone': ydf.session_zone(html, session_page)}
 
-    plan_out = plan(rows, listings)
+    channels = json.load(open(os.path.join(a.root, CHANNELS), encoding='utf-8'))
+    pins = kp.load_pins(os.path.join(a.root, 'data', 'kickoff_pins.json'))
+    hours = ydf.centre_hours(os.path.join(a.root, 'match_center.json'))
+    repaired = repair_zone_shifted(channels, now=now, pins=pins)
+    plan_out = plan(attach_source_history(rows, channels), listings, competition_hours=hours, pins=pins)
     if a.dry_run:
         print(json.dumps({'rows': len(rows), 'due_total': due_total, 'days_read': len(listings),
                           'planned': {k: len(v) for k, v in plan_out.items()},
                           'refused': plan_out['refused'][:5]}, ensure_ascii=False, indent=1))
         return 0
 
-    channels = json.load(open(os.path.join(a.root, CHANNELS), encoding='utf-8'))
     layer = json.load(open(os.path.join(a.root, LAYER), encoding='utf-8'))
-    # Pipeline parent 2026-12-10 (0231): before the plan, put back any row a display zone moved - the guard in this
-    # lane refuses that move now, and this is the same refusal applied to the rows it already wrote. It runs first so
-    # the plan sees the row at the time it is about to be read against, and it is a no-op on a tree with no such row.
-    repaired = repair_zone_shifted(channels, now=now)
     counts, refusals, landed = apply_plan(plan_out, channels, layer, now=now)
     counts['repaired_zone_shifted'] = len(repaired)
     if repaired:

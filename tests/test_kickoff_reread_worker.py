@@ -137,6 +137,65 @@ class Decide(unittest.TestCase):
         self.assertEqual(out['refused'], [], 'a page that failed to load says nothing about the fixture')
 
 
+class ShiftReplay(unittest.TestCase):
+    url = w.ydf.DATE_URL + '?' + w.ydf.locale_date(dt.date(2026, 12, 12))
+    first = '2026-12-08T12:32:24Z'
+    second = '2026-12-10T16:18:34Z'
+    key = '2026-12-12|17:00|ys:9888|ys:7943'
+    ko = '2026-12-12T17:00:00Z'
+
+    def listing(self, hour='12', zone='Asia/Riyadh'):
+        return {'2026-12-12': {'rows': [{'ids': ['9888', '7943'], 'clock': (hour, '00', 'م')}],
+                              'url': self.url, 'zone': zone, 'read_at_utc': self.second}}
+
+    def test_thin_lecce_queue_uses_an_exact_published_fixture(self):
+        q = qrow(self.key, self.ko, 0)
+        src = w.read_entry(self.url, self.first, self.ko, 'America/Los_Angeles', '09:00 ص')
+        published = dict(q, fixture_layer_source=src)
+        unrelated = dict(published, match_key=self.key.replace('12-12', '12-19'))
+        self.assertNotIn('fixture_layer_source', w.attach_source_history([q], {'matches': [unrelated]})[0])
+        self.assertNotIn('fixture_layer_source', w.attach_source_history([q], {'matches': [published] * 2})[0])
+        # Actual input shape: the queued row alone allows the bad move. The exact row has the previous reading.
+        self.assertEqual('2026-12-12T09:00:00Z', w.plan([q], self.listing())['corrections'][0]['kickoff_utc'])
+        got = w.plan(w.attach_source_history([q], {'matches': [published, unrelated]}), self.listing())
+        self.assertEqual([], got['corrections'])
+        self.assertEqual(8, got['refused'][0]['zone_offset_hours'])
+
+    def test_repair_does_not_invent_a_read_for_either_correct_1730_row(self):
+        for ids in ('ys:8456|ys:8455', 'ys:9864|ys:8634'):
+            with self.subTest(ids=ids):
+                current = '2026-12-12T17:30:00Z'
+                old = '2026-12-12T09:30:00Z'
+                row = {'match_key': '2026-12-12|17:30|' + ids, 'kickoff_utc': current,
+                       'kickoff_corrected_from': old,
+                       'fixture_layer_source': w.read_entry(self.url, self.first, current, 'America/Los_Angeles'),
+                       'kickoff_sources': [w.read_entry(self.url, self.second, old, 'Asia/Riyadh')]}
+                self.assertEqual([], w.repair_zone_shifted({'matches': [row]}))
+                self.assertEqual(current, row['kickoff_utc'])
+
+    def test_an_implausible_replacement_is_refused(self):
+        q = dict(qrow(self.key, self.ko, 0), competition_ar='Serie A')
+        hours = {'Serie A': ['13:00', '14:00', '15:00', '17:00', '19:45']}
+        got = w.plan([q], self.listing(), competition_hours=hours)
+        self.assertEqual([], got['corrections'])
+        self.assertEqual('2026-12-12T09:00:00Z', got['refused'][0]['entry']['value_utc'])
+
+    def test_verified_reschedule_has_a_pin_path_even_on_a_whole_hour(self):
+        q = qrow(self.key, self.ko, 0)
+        src = w.read_entry(self.url, self.first, self.ko, 'America/Los_Angeles', '09:00 ص')
+        q['fixture_layer_source'] = src
+        new = '2026-12-12T18:00:00Z'
+        pin = {'home_team_id': 9888, 'away_team_id': 7943, 'date': '2026-12-12', 'kickoff_utc': new,
+               'evidence': {'source_url': 'https://league.example/dated-fixture', 'read_at_utc': self.second,
+                            'corroborated_by': ['https://club.example/dated-fixture']}}
+        pins = {'corrections': [pin]}
+        self.assertEqual(1, w.kp.apply([q], pins=pins)['corrected'])
+        self.assertEqual(new, q['kickoff_utc'])
+        got = w.plan([q], self.listing(hour='09', zone='America/Los_Angeles'), pins=pins)
+        self.assertEqual([], got['corrections'])
+        self.assertEqual(1, len(got['refused']))
+
+
 class TheWindowIsReadNotApplied(unittest.TestCase):
     """Pipeline parent 2026-12-10 (0227): the queue's floor used to stop the read as well as the write, so a match
     kicking off today was never read - and today's matches are the ones whose time moves most. Inside 48h the read is

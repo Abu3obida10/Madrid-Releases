@@ -249,6 +249,29 @@ def should_write(write, stats, named):
     return bool(named and named[2])
 
 
+def season_name(d):
+    """The season a 365 standings response belongs to, read from the same answer.
+
+    Every standings block carries `seasonNum`, and the competition block carries `seasons[]` where each entry has
+    `num` and a name ("2026/2027"). The name was in the answer all along and no writer read it, so every table we
+    published could not say which season it was (measured 2026-12-10 on competition 17: standings[0].seasonNum
+    125, competitions[0].seasons[{num: 125, name: "2026/2027"}]). Matched by number only: a name listed for a
+    different season number is not this table's season, and None is the honest answer when the number is not
+    there. build_competition_tables.py imports this function rather than keeping a second copy.
+    """
+    stages = d.get('standings') or []
+    stage = next((st for st in stages if st.get('isCurrentStage')), stages[0] if stages else {})
+    comps = d.get('competitions') or []
+    comp = comps[0] if comps and isinstance(comps[0], dict) else {}
+    num = stage.get('seasonNum')
+    if num is None:
+        num = comp.get('currentSeasonNum')
+    for st in (comp.get('seasons') or []):
+        if isinstance(st, dict) and st.get('num') == num and st.get('name'):
+            return st['name']
+    return None
+
+
 def main():
     write = '--write' in sys.argv
     only = []
@@ -311,6 +334,7 @@ def main():
         time.sleep(1)
         # Parent 2026-12-06: check the id against the name 365scores returns, not against our own string. A table
         # that is not the competition written on its label is worse than no table.
+        season = season_name(d)
         named = ((d.get('competitions') or [{}])[0] or {}).get('name') or ''
         if named and norm(named) != norm(comp):
             stats['refused'] = stats.get('refused', 0) + 1
@@ -361,7 +385,10 @@ def main():
             new_rows.append(row)
         new_rows.sort(key=lambda x: (x.get('rank') if isinstance(x.get('rank'), int) else 999))
         dropped = (old or {}).get('dropped_no_arabic') or 0
+        for _r in new_rows:
+            _r['season'] = season
         table = {'league_id': league_id,
+                 'season': season,
                  'league_name_latin': (old or {}).get('league_name_latin') or cname,
                  'league_name_ar': comp,
                  'source': '365scores', 'source_competition_id': str(cid), 'fetched_at': stamp(),

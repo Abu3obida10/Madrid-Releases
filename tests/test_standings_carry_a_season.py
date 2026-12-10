@@ -19,6 +19,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import build_competition_tables as tables_mod  # noqa: E402
+import build_match_table as table_mod  # noqa: E402
 
 
 def answer(season_num=125, seasons=((125, "2026/2027"),), current=125):
@@ -49,16 +50,20 @@ def answer(season_num=125, seasons=((125, "2026/2027"),), current=125):
 class TheSeasonIsOnTheRow(unittest.TestCase):
 
     def test_the_name_is_read_from_the_answer_that_carried_the_table(self):
-        self.assertEqual(tables_mod.season_name(answer()), "2026/2027")
+        self.assertEqual(table_mod.season_name(answer()), "2026/2027")
 
     def test_a_season_number_the_list_does_not_carry_is_not_guessed(self):
         # the number on the block is the only thing that binds a name to a table; without it there is no answer
-        self.assertIsNone(tables_mod.season_name(answer(season_num=999)))
+        self.assertIsNone(table_mod.season_name(answer(season_num=999)))
+
+    def test_the_two_writers_share_one_reader(self):
+        # build_match_table makes its own standings GET; a second copy of this rule is how the two files drift
+        self.assertIs(tables_mod.season_name, table_mod.season_name)
 
     def test_the_block_number_is_used_when_the_competition_block_is_missing(self):
         d = answer()
         d.pop("competitions")
-        self.assertIsNone(tables_mod.season_name(d),
+        self.assertIsNone(table_mod.season_name(d),
                           "with no seasons list there is no name to read, and None is the honest answer")
 
     def test_every_table_and_every_row_carries_it(self):

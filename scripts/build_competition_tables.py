@@ -40,7 +40,7 @@ import time
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_match_table import norm  # same normaliser the table lane uses
+from build_match_table import norm, season_name  # one season reader for both table writers
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -494,28 +494,6 @@ def _tables_of(d, crests):
                               'status': 'single_source', 'rows': [row_of(r, crests) for r in out]}]),
             'league', None, 0)
 
-
-
-def season_name(d):
-    """The season a 365 standings response belongs to, read from the same answer.
-
-    Every standings block carries `seasonNum`, and the competition block carries `seasons[]` where each entry has
-    `num` and a name ("2026/2027"). The name was in the answer all along and no writer read it, so every table we
-    published could not say which season it was (measured 2026-12-10 on competition 17: standings[0].seasonNum
-    125, competitions[0].seasons[{num: 125, name: "2026/2027"}]). Matched by number only: a name for a different
-    season number is not this table's season, and None is the honest answer when the number is not in the list.
-    """
-    stages = d.get('standings') or []
-    stage = next((s for s in stages if s.get('isCurrentStage')), stages[0] if stages else {})
-    comps = d.get('competitions') or []
-    comp = comps[0] if comps and isinstance(comps[0], dict) else {}
-    num = stage.get('seasonNum')
-    if num is None:
-        num = comp.get('currentSeasonNum')
-    for s in (comp.get('seasons') or []):
-        if isinstance(s, dict) and s.get('num') == num and s.get('name'):
-            return s['name']
-    return None
 
 
 def tables_of(d, crests):

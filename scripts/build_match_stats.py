@@ -1273,6 +1273,37 @@ def merge_h2h(built, previous, carried_from):
     return built + carried, len(carried)
 
 
+def apply_competition_labels(rows, centre):
+    """Give every stats row the competition the centre publishes for its key, and say where the label came from.
+
+    2026-12-10: `match_stats.json` carried no competition at all (not null on some rows - the field did not exist),
+    so the 27 World Cup under-17 rows printed a team with no context: "إيطاليا" alone does not say senior or youth.
+    The centre is the one place that decides a competition's canonical Arabic name, so this reads it by match_key -
+    the key this builder already rekeys onto - rather than deriving a second opinion here. A row the centre does
+    not carry records that fact instead of leaving a silent null, and a row carries the stamp of the centre it read.
+    """
+    by_key, stamp = {}, None
+    if isinstance(centre, dict):
+        stamp = centre.get('updated_at')
+        for r in centre.get('matches') or []:
+            k = str(r.get('match_key') or '')
+            label = (r.get('competition_ar') or '').strip()
+            if k and label:
+                by_key[k] = label
+    labelled = absent = 0
+    for m in rows:
+        want = by_key.get(str(m.get('match_key') or ''))
+        if want:
+            m['competition_ar'] = want
+            m['competition_source'] = 'match_center'
+            m['competition_source_updated_at'] = stamp
+            labelled += 1
+        else:
+            m['competition_absent'] = 'no match_center row for this key'
+            absent += 1
+    return labelled, absent
+
+
 def main():
     live_path = os.path.join(ROOT, 'match_live.json')
     out_path = os.path.join(ROOT, 'match_stats.json')
@@ -2026,6 +2057,13 @@ def main():
     print('JOIN_GAP %d row(s) the centre carries but cannot key (its kickoff is unknown): %s'
           % (_by_id['unkeyable'], ', '.join(sorted(_by_id['unkeyable_keys'])[:6]) or 'none'))
 
+    try:
+        _centre_doc = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))
+    except Exception as e:
+        _centre_doc = {}
+        print('WARN match_center.json unreadable (%s): no competition label is applied in this build' % e)
+    _labelled, _absent = apply_competition_labels(list(kept.values()), _centre_doc)
+    print('COMPETITION labels from the centre: %d | rows with no centre row: %d' % (_labelled, _absent))
     type_fixed = sum(1 for m in kept.values() if normalise_stat_types(m))
     print('STATS_TYPES rows normalised to one type per key: %d' % type_fixed)
 

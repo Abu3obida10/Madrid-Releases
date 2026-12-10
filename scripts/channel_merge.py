@@ -476,7 +476,12 @@ def read_telegram_ocr(rows):
 
 
 def read_not_implemented(name):
-    return {}, {'ok': False, 'error': 'reader not built yet (needs its page shape)'}
+    # `ok: False` is the answer to "we tried and it failed". A source with no reader has not failed - nothing was
+    # tried. 2026-12-10: elgoal, filgoal and live-feed sit on this path and printed `fail` on every run since the
+    # line was written, so the health line was red for a reason no run could clear and nobody could act on. The
+    # state is `not_built`, printed as its own word, and `ok` stays False so a reader that asks "did this source
+    # work" still gets the honest no - only the reason changed.
+    return {}, {'ok': False, 'not_built': True, 'error': 'reader not built yet (needs its page shape)'}
 
 
 # ------------------------------------------------------------------ merge
@@ -904,7 +909,8 @@ def main():
         elif r.get('broadcasts'):
             r['broadcasts'] = []
     print('merged rows %d | disputed rows %d | changes %d' % (merged_rows, len(disputed), len(changes)))
-    print('health: ' + ' '.join('%s=%s' % (k, 'ok' if v.get('ok') else 'fail') for k, v in health.items()))
+    print('health: ' + ' '.join('%s=%s' % (k, 'ok' if v.get('ok') else ('not_built' if v.get('not_built') else 'fail'))
+                                for k, v in health.items()))
     tg = health.get('telegram') or {}
     if tg.get('channels_read') is not None:
         print('telegram: read %d, failed %d %s | picture-only %s | truncated channels %s (%d posts) | posts mentioning a channel %d | rows contributed %d on %d matches'

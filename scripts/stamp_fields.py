@@ -26,7 +26,7 @@ MIRROR_FIELDS = ("generated_at",)
 #   age_s           the age that header measured, in seconds
 #   stale_ms        staleness of the row the header describes, in milliseconds
 #   lane_state      the lane's own state word at write time
-#   last_read_utc   when the source was last read for this write
+#   last_read_utc   the read clock, as the live lane's header carries it
 SERVE_FIELDS = ("served_at_utc", "age_s", "stale_ms", "lane_state", "last_read_utc")
 #   built_from_sha  the revision whose code produced these bytes
 WRITER_FIELDS = ("built_from_sha",)
@@ -36,15 +36,27 @@ GUARD_FIELDS = ("guard",)
 HEARTBEAT_FIELDS = ("heartbeat_at",)
 SERVICE_FIELDS = SERVE_FIELDS + WRITER_FIELDS + GUARD_FIELDS + HEARTBEAT_FIELDS
 
+# The read clock: when this file's sources were last read, whether or not they said anything new. It is not a write
+# stamp and it is not content - a cycle that reads and finds nothing new moves this and nothing else, which is how a
+# stalled lane stops looking like an unchanged file.
+#
+# One name going forward. Four names carry this fact in the tree today (`last_read_at`, `last_read_utc`, `read_at`,
+# `read_at_utc`), and a reader that knows only one of them reports a file as never read. `last_read_at` is the name
+# every writer moves to; the older names stay readable until the files that carry them are migrated.
+READ_CLOCK_FIELDS = ("last_read_at", "last_read_utc", "read_at", "read_at_utc")
+READ_CLOCK_FIELD = READ_CLOCK_FIELDS[0]
+
 # Source facts, not write stamps, and the opposite of one: they move because the source said something new, so
 # stripping them from a body would hide a real change. Kept in their own definition so the two can never be merged
 # by accident.
-#   read_at_utc      when the source was read and answered
-#   changed_at_utc   when the source says its own value changed
-#   score_as_of_utc  the instant the score it reports was true
-SOURCE_READ_FIELDS = ("read_at_utc", "changed_at_utc", "score_as_of_utc")
+#   the read clock    when the source was last read, whatever it answered
+#   changed_at_utc    when the source says its own value changed
+#   score_as_of_utc   the instant the score it reports was true
+SOURCE_READ_FIELDS = READ_CLOCK_FIELDS + ("changed_at_utc", "score_as_of_utc")
 
-# Everything a body comparison ignores: the write stamps plus the fields that describe the write.
+# Everything a body comparison ignores: the write stamps and the fields that describe the write. The read clock is
+# deliberately NOT here: a file whose only change is `last_read_at` is a file that must be committed, because that
+# commit is the only way a reader learns the lane is alive. `save_feed` leaves it out of its own change test instead.
 BODY_IGNORED_FIELDS = STAMP_FIELDS + SERVICE_FIELDS
 
 # Every field a file may carry that names an instant. A reader asking "what time does this file report for itself"

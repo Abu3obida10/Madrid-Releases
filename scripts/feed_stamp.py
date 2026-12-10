@@ -20,7 +20,8 @@ import subprocess
 # The marker pair this writer moves, and the groups a body comparison strips. All four come from the one
 # definition of a write stamp: the served header and the writing revision describe the write, not the rows, so a
 # re-stamp of them is not a content change and must not move updated_at.
-from stamp_fields import WRITE_STAMPS, MIRROR_FIELDS, SERVE_FIELDS, WRITER_FIELDS
+from stamp_fields import (WRITE_STAMPS, MIRROR_FIELDS, SERVE_FIELDS, WRITER_FIELDS, READ_CLOCK_FIELD,
+                          READ_CLOCK_FIELDS)
 
 STAMP_FIELDS = WRITE_STAMPS
 
@@ -30,11 +31,20 @@ def now_z():
     return dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _without_read_clock(doc):
+    """The document without its read clock. `save_feed` compares this, so a read that found nothing new does not move
+    the marker; `body()` keeps the clock, so a commit that moves only it is still a commit worth making."""
+    if not isinstance(doc, dict):
+        return doc
+    return {k: v for k, v in doc.items() if k not in READ_CLOCK_FIELDS}
+
+
 def body(doc):
     """The document without its version markers: what the marker is supposed to describe."""
     if not isinstance(doc, dict):
         return doc
-    return {k: v for k, v in doc.items() if k not in STAMP_FIELDS + MIRROR_FIELDS + SERVE_FIELDS + WRITER_FIELDS}
+    return {k: v for k, v in doc.items()
+            if k not in STAMP_FIELDS + MIRROR_FIELDS + SERVE_FIELDS + WRITER_FIELDS}
 
 
 def code_sha(directory=None):
@@ -61,7 +71,7 @@ def _load(path):
         return None
 
 
-def save_feed(path, doc, now=None, content=None, fields=None):
+def save_feed(path, doc, now=None, content=None, fields=None, read_at=None):
     """Write doc to path, moving the version marker if and only if the content changed.
 
     `content` narrows what counts as content: a callable applied to the body of both documents before they are
@@ -74,8 +84,17 @@ def save_feed(path, doc, now=None, content=None, fields=None):
     and one for the mirror, so the file ended up naming two different instants for one write and a reader could
     not tell which one described the bytes. One call, one clock read, every name the file has for the instant.
 
+    `read_at` is the read clock: the instant this write read its sources, whether or not they said anything new. A
+    lane that reads a source passes it and the file then carries both instants - `last_read_at` for "we looked" and
+    the marker for "the rows moved". Without it a cycle that found nothing and a lane that died publish the same
+    bytes, and a reader cannot tell them apart. It is written on every call and is not part of the body, so it
+    never moves the marker.
+
     Returns (changed, stamp)."""
     now = now or dt.datetime.utcnow()
+    if read_at is not None:
+        doc[READ_CLOCK_FIELD] = (read_at if isinstance(read_at, str)
+                                 else (read_at or now).strftime("%Y-%m-%dT%H:%M:%SZ"))
     stamp_fields = tuple(fields or STAMP_FIELDS)
     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     sha = code_sha(os.path.dirname(os.path.abspath(path)))
@@ -85,7 +104,8 @@ def save_feed(path, doc, now=None, content=None, fields=None):
         doc.pop("built_from_sha", None)
     before = _load(path)
     narrow = content or (lambda d: d)
-    changed = before is None or narrow(body(before)) != narrow(body(doc))
+    changed = before is None or (narrow(_without_read_clock(body(before)))
+                                 != narrow(_without_read_clock(body(doc))))
     if changed:
         # owner 2026-12-07: the marker is one-second resolution, so a body written twice inside the same second
         # would carry the same stamp as the body it replaced. In that collision only, the marker names the body

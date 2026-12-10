@@ -3731,3 +3731,34 @@ class TheBodyIsTheRestOfThePost(unittest.TestCase):
         self.assertIn('body_ar', items[0], 'the post carries a body: it is longer than its title')
         self.assertFalse(items[0]['body_ar'].startswith(items[0]['title_ar']))
         self.assertIn('فاز كلاهما', items[0]['body_ar'])
+
+
+class TheCountersAndTheCarriedRows(unittest.TestCase):
+    """Two ways the same number stayed invisible after the fix that was meant to publish it.
+
+    2026-12-10: body_counts reached the served file with every value null (the counters live on the article cache
+    and the health block reads `stats`), and 2 of 114 rows still began their body with their own title because a
+    carried row is never re-parsed.
+    """
+
+    def test_the_body_counters_reach_the_dict_the_health_block_reads(self):
+        articles = {'no_body_posts': 14, 'no_body_articles': 13, 'body_ratio': 76.4}
+        stats = {}
+        B.body_counts_for_health(articles, stats)
+        self.assertEqual(stats['no_body_posts'], 14)
+        self.assertEqual(stats['no_body_articles'], 13)
+        self.assertEqual(stats['body_ratio'], 76.4)
+
+    def test_a_carried_row_loses_the_repeat_too(self):
+        title = 'تشكيلة المنتخب الاسباني تحت 17 سنة لمواجهة السنغال.'
+        items = [{'id': 'x', 'title_ar': title, 'carried_at': '2026-12-10T13:56:21Z',
+                  'body_ar': title + ' مباراة اسبانيا والسنغال في الساعة 4:00.'}]
+        B.trim_repeated_titles(items)
+        self.assertTrue(items[0]['body_ar'].startswith('مباراة اسبانيا'))
+        self.assertFalse(items[0]['body_ar'].startswith(title))
+
+    def test_a_carried_row_whose_remainder_is_too_short_loses_its_body(self):
+        title = 'خبر طويل بما يكفي ليكون عنوانًا كاملًا على الشريط'
+        items = [{'id': 'y', 'title_ar': title, 'body_ar': title + ' تم.'}]
+        B.trim_repeated_titles(items)
+        self.assertNotIn('body_ar', items[0])

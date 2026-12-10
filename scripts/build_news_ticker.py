@@ -1133,6 +1133,42 @@ BODY_MAX = 600
 BODY_AFTER_TITLE_MIN = 20
 
 
+BODY_COUNTERS = ('no_body_posts', 'no_body_articles', 'no_body_unreachable', 'articles_with_body', 'body_summary',
+                 'body_ratio', 'body_ratio_base')
+
+
+def body_counts_for_health(articles, stats):
+    """Copy the body counters onto the dict the health block reads.
+
+    2026-12-10: `label_body_kind` keeps its counters on the article cache and `source_health_block` reads `stats`, so
+    the served file carried `body_counts` with every value null. A counter published empty is a counter nobody can
+    read, which is what this one was added to end.
+    """
+    for key in BODY_COUNTERS:
+        if key in (articles or {}):
+            stats[key] = articles[key]
+    return stats
+
+
+def trim_repeated_titles(items):
+    """Cut a title off the front of its own body on every row, carried or freshly built.
+
+    2026-12-10: a row carried from the previous file keeps the body it was published with, so the trim inside build()
+    never runs on it (2 of 114 rows at 13:56Z). A remainder that cannot stand alone leaves the row with no body
+    rather than a fragment under its own headline.
+    """
+    for it in items or []:
+        body = (it.get('body_ar') or '').strip()
+        title = (it.get('title_ar') or '').strip()
+        if not body or not title or not body.startswith(title):
+            continue
+        rest = body_after_title(title, body)
+        if rest:
+            it['body_ar'] = rest
+        else:
+            it.pop('body_ar', None)
+
+
 def body_after_title(title, body):
     """The post's text without the headline it repeats, or '' when what is left cannot stand on its own.
 
@@ -5644,9 +5680,17 @@ def main(argv):
     # reader will actually be able to open.
     backfill_bodies(items, articles)
     probe_publishers(articles, now=now)
+    # 2026-12-10: build() trims the body it stores, but a carried row is never re-parsed, so the repeat it was
+    # published with rode along - measured at 13:56Z, 2 of 114 rows still began their body with their own title and
+    # both were carried. One pass over the whole window, whatever path wrote the body.
+    trim_repeated_titles(items)
     label_body_kind(items, articles)
     sitemap_body(items, articles)
     label_body_kind(items, articles)
+    # 2026-12-10: the counters live on the article cache and the health block reads `stats`, so the served file
+    # carried body_counts with every value null - published and empty is the same as not published, which is the
+    # exact defect this counter was added to end.
+    body_counts_for_health(articles, stats)
     for name in per:
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
         per[name]['clips_dropped'] = clips.get(name, 0)

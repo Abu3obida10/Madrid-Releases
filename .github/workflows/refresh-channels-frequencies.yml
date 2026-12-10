@@ -33,6 +33,10 @@ jobs:
           # satellite - so after a write it would turn a legitimate new transponder into a red lane. Before the
           # write it does the job a guard should: a broken builder never reaches a commit.
           # Named modules only, so the whole-suite temp-dir ceiling is not part of a lane run.
+          # tests.test_channel_names_one_key is NOT here: it reads channels_frequencies.json, and before the write
+          # that file is the one it is about to fix. Placed here it would refuse the run that repairs it and the
+          # lane would be red forever with nothing saying why. It runs in SUITE_CMD, after the write, where it
+          # judges the output instead of the input.
           python3 scripts/run_tests.py tests.test_build_kingofsat_channels tests.test_channels_frequencies_schema
       - name: Rebuild the frequencies ledger and commit it only if it changed
         run: |
@@ -41,6 +45,11 @@ jobs:
           git config user.email "bot@madrid.local"
           for attempt in 1 2 3 4 5; do
             python3 scripts/build_kingofsat_channels.py --write
+            # 2026-12-10 (parent): 46 spellings of one channel were 46 keys. The rule lives in
+            # scripts/channel_name_key.py and this runs it on the file the builder just wrote, in the same lane,
+            # so the next hourly write cannot undo it. It refuses (exit 2) rather than merging two channels into
+            # one key, and prints what it changed - a lane that silently reshapes names is the thing this is for.
+            python3 scripts/normalize_channel_names.py --write
             if git diff --quiet -- channels_frequencies.json pipeline/kingofsat_channels.json; then
               echo "no change since the last run; nothing to commit"
               exit 0
@@ -55,7 +64,7 @@ jobs:
             # 2026-12-10: `git push` with no refspec pushes to whatever upstream the checkout has. The run at
             # 15:12Z printed the proof: upstream origin/main, origin/main c6234d43 before the push and 0eb9dbaa
             # after it. The refspec is written out here so the destination is a decision, not a checkout default.
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_kingofsat_channels tests.test_channels_frequencies_schema' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_kingofsat_channels tests.test_channels_frequencies_schema tests.test_channel_names_one_key' bash scripts/push.sh; then
               echo "pushed the refreshed ledger on attempt $attempt"
               echo "origin/main after push: $(git ls-remote origin main 2>&1 | head -1)"
               exit 0

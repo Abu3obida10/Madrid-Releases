@@ -20,7 +20,7 @@ import unicodedata
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feed_stamp  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ar_text as ar  # noqa: E402  the one Arabic fold
+import channel_name_key as nk  # noqa: E402  one key for a channel name
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REG = os.path.join(ROOT, 'channels_frequencies.json')
@@ -30,7 +30,8 @@ _DIACRITICS = dict.fromkeys(range(0x064B, 0x0653))
 
 
 def norm(s):
-    return ar.fold(s, letters=ar.LETTERS_WIDE, keep=r'[^0-9a-z\u0600-\u06ff]+')
+    """The one channel-name key, from channel_name_key: the registry and this resolver never fold differently."""
+    return nk.key(s)
 
 
 def index_registry(path=REG):

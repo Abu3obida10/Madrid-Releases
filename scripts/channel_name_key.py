@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""One key for a channel name, and one index of the names the registry publishes.
+
+Owner 2026-12-10 (parent): the same channel is written more than one way - «BEIN SPORTS XTRA 1»,
+«beIN SPORTS XTRA 1» and the row's own `beinsportsxtra1` are one channel - and every consumer that
+compares names by hand makes its own decision about which spellings are one name. Two spellings that
+differ only in case, spacing or punctuation were reaching the screen as separate channels.
+
+The rule is the repo's own fold, `ar_text.fold` with the wide letter map: no spaces, no punctuation, and the
+hamza carriers folded (`الجزائرية` and `الجزايرية` are one name - measured: the resolver's index and this key
+agree on all 197 keys the registry publishes today). This module does not add a second rule; it says where a
+channel name is read from (the display name, the ledger name, the aliases) and what key each of them has, so
+the registry, the resolver and the guard all answer "which channel is this name" the same way.
+
+`index()` is the shape a consumer wants: normalised name -> channel_id, and the keys two rows both claim.
+A key two rows claim is never resolved here - it is returned as a conflict, because a name that could be
+two channels is exactly the case that must not be guessed at.
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one fold
+
+# The fields a registry row publishes a spelling of its channel in. `channel_ar` is the display name, the
+# one the card prints; `ledger_name` and `aliases_ar` are other spellings of the same channel.
+DISPLAY_FIELD = 'channel_ar'
+NAME_FIELDS = ('channel_ar', 'ledger_name')
+
+
+def key(name):
+    """The comparison form of a channel name: the repo's fold, no spaces, no punctuation."""
+    return ar.fold(name or '', letters=ar.LETTERS_WIDE)
+
+
+def published_names(row):
+    """Every spelling this row publishes for its channel, as (field, name), display name first."""
+    out = []
+    for field in NAME_FIELDS:
+        value = row.get(field)
+        if isinstance(value, str) and value.strip():
+            out.append((field, value))
+    for i, alias in enumerate(row.get('aliases_ar') or []):
+        if isinstance(alias, str) and alias.strip():
+            out.append(('aliases_ar[%d]' % i, alias))
+    return out
+
+
+def index(rows):
+    """(key -> channel_id, {key: [channel_ids]} for the keys two rows both claim)."""
+    by_key, conflicts = {}, {}
+    for row in rows:
+        cid = row.get('channel_id')
+        for _, name in published_names(row):
+            k = key(name)
+            if not k:
+                continue
+            if k in by_key and by_key[k] != cid:
+                conflicts.setdefault(k, sorted({by_key[k], cid}))
+            else:
+                by_key[k] = cid
+    return by_key, conflicts
+
+
+def resolve(name, by_key):
+    """The channel a name names, or None when the index does not hold it."""
+    return by_key.get(key(name))

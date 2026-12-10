@@ -115,7 +115,9 @@ async function teamInfo(name) {
   const r = await get('/api/v1/search/teams?q=' + encodeURIComponent(name)); await sleep(180);
   const ts = ((r.j || {}).results || []).filter(x => x.type === 'team').map(x => x.entity);
   const kept = [], refused = [];
-  for (const t of ts) { const g = guard(name, t); (g.ok ? kept : refused).push({id: t.id, name: t.name, ar: g.ar, why: g.why}); }
+  for (const t of ts) { const g = guard(name, t);
+    (g.ok ? kept : refused).push({id: t.id, name: t.name, ar: g.ar, why: g.why,
+      sport: ((t.sport || {}).name || null), gender: (t.gender || null)}); }
   const aliasIds = ALIAS[name] || [];
   // Two different clubs answering to our name is an ambiguity to record, not a choice to make: the resolver used
   // to take the first two ids it kept, and «ليون» kept Olympique Lyonnais and Club León. The map decides, and the
@@ -123,8 +125,10 @@ async function teamInfo(name) {
   const clubs = kept.map(t => gclub(t.name)).filter((v, i, a) => a.indexOf(v) === i);
   const ids = clubs.length > 1 ? [] : kept.map(t => t.id);
   for (const a of aliasIds) if (ids.indexOf(a) < 0) ids.push(a);
+  // The ambiguity is carried on the row the same way a refusal is, so the map can be grown from evidence.
   teamCache[name] = {ids: ids, names: kept.map(t => t.name), refused: refused, searched: r.s === 200,
-                     ambiguous: clubs.length > 1 ? clubs : null};
+                     ambiguous: clubs.length > 1 ? clubs : null,
+                     ambig: clubs.length > 1 ? kept : []};
   return teamCache[name];
 }
 
@@ -178,6 +182,7 @@ for (const c of C) {
   else if (timeHits.length === 1) { row.how = 'time-only-refused'; row.time_only_ev = timeHits[0].id; }
   else { row.how = (H.ambiguous || A.ambiguous) ? 'two_candidates' : ((H.refused.length || A.refused.length) ? 'name-went-to-another-club' : 'searched-and-absent'); }
   row.refused_h = H.refused; row.refused_a = A.refused; row.searched = {h: H.searched, a: A.searched};
+  row.ambig_h = H.ambig || []; row.ambig_a = A.ambig || [];
   row.refused_comps = compRefused[c.comp] || [];
   if (pick) {
     row.ev = pick.id; row.evname = pick.home + ' - ' + pick.away;

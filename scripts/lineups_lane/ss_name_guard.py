@@ -233,6 +233,26 @@ def _club_key(name):
     return ' '.join(words)
 
 
+def level_verdict(our_name, entity):
+    """The level, gender and sport of a candidate, or (None, '') when they are ours.
+
+    This is the part of the guard that a map entry may NOT overrule: an entry says two names are one club, it does
+    not say a futsal side is the football club or a reserve side is the first team.
+    """
+    ours_level = level_of(our_name)
+    theirs_level = level_of((entity or {}).get('name')) or level_of(arabic_name(entity))
+    if ours_level != theirs_level:
+        return LEVEL_MISMATCH, ('a different level: ours is %s, the source calls it %r (%s)'
+                                % (ours_level or 'senior', (entity or {}).get('name'),
+                                   theirs_level or 'senior'))
+    if entity_gender(entity) == 'F' and ours_level != 'women':
+        return LEVEL_MISMATCH, 'the source marks this team female: %r' % (entity or {}).get('name')
+    sport = entity_sport(entity)
+    if sport and sport != 'football' and sport_of(our_name) in (None, 'football'):
+        return LEVEL_MISMATCH, 'a different sport: the source says %r is %s' % ((entity or {}).get('name'), sport)
+    return None, ''
+
+
 def arabic_name(entity):
     """The source's own Arabic for this team, or None. Never a transliteration of ours."""
     tr = ((entity or {}).get('fieldTranslations') or {}).get('nameTranslation') or {}
@@ -250,21 +270,10 @@ def judge(our_name, entity):
     verdict['id'] = entity.get('id')
     verdict['candidate_en'] = entity.get('name')
     verdict['candidate_ar'] = arabic_name(entity)
-    ours_level = level_of(our_name)
-    theirs_level = level_of(entity.get('name')) or level_of(verdict['candidate_ar'])
-    if ours_level != theirs_level:
-        verdict['decision'] = LEVEL_MISMATCH
-        verdict['why'] = ('a different level: ours is %s, the source calls it %r (%s)'
-                          % (ours_level or 'senior', entity.get('name'), theirs_level or 'senior'))
-        return verdict
-    if entity_gender(entity) == 'F' and ours_level != 'women':
-        verdict['decision'] = LEVEL_MISMATCH
-        verdict['why'] = 'the source marks this team female: %r' % entity.get('name')
-        return verdict
-    sport = entity_sport(entity)
-    if sport and sport != 'football' and sport_of(our_name) in (None, 'football'):
-        verdict['decision'] = LEVEL_MISMATCH
-        verdict['why'] = 'a different sport: the source says %r is %s' % (entity.get('name'), sport)
+    level, why = level_verdict(our_name, entity)
+    if level:
+        verdict['decision'] = level
+        verdict['why'] = why
         return verdict
     ours = normalise(our_name)
     if not verdict['candidate_ar']:

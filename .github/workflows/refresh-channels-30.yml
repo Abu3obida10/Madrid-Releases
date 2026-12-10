@@ -218,7 +218,7 @@ jobs:
             python3 scripts/lane_counters.py
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "channels: 30-minute channels/commentators refresh"
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files match_channels.json state.json
               exit 0
             fi

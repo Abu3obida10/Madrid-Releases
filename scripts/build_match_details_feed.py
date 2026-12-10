@@ -1509,6 +1509,51 @@ def keep_stop_on_corrected_doc(fixed, kept):
     return fixed
 
 
+def strip_generated_names(doc):
+    """No Arabic name a rule built ships: not on the ground, not on a person.
+
+    The rule that turned a Latin spelling into Arabic was closed on 2026-12-10 after it answered 3 of 165 grounds
+    and wrote «ملعب إيل ماهالا» for El Mahalla Stadium. `build_venue` stopped writing one, and the close still did
+    not reach the screen: a document this build does not rebuild keeps the block the last build published, and a
+    stopped row is carried whole (`stopped_row`), so the rule's output was served again on 363 rows. This runs on
+    the document that ships, after every carry, so a generated name cannot ride in on a previous file.
+
+    The Latin name stays and the block says why the Arabic is not there - the same contract as the referee and the
+    coach. `name_ar_generated` is deleted outright: a wrong name parked beside a null `name_ar` is one fallback away
+    from being drawn, and a name waiting to be shown wrong is the same defect as one shown wrong.
+
+    Records of a comparison (`renderings`, `conflicts`) keep their entries: they carry `value`, not `name_ar`, and
+    they are the written account of what was refused, not a name to draw.
+    """
+    counts = {'venue': 0, 'city': 0, 'parked': 0}
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get('name_ar_source') == 'generated' and node.get('name_ar'):
+                node.pop('name_ar', None)
+                node.pop('name_ar_source', None)
+                node['name_ar_absent'] = 'not_published'
+                counts['venue' if any(k in node for k in ('name_latin', 'city', 'capacity')) else 'person'] += 1
+            if node.get('city_ar_source') == 'generated' and node.get('city_ar'):
+                node.pop('city_ar', None)
+                node.pop('city_ar_source', None)
+                node['city_ar_absent'] = 'not_published'
+                counts['city'] += 1
+            if 'name_ar_generated' in node:
+                node.pop('name_ar_generated', None)
+                counts['parked'] += 1
+                if not node.get('name_ar') and not node.get('name_ar_absent'):
+                    node['name_ar_absent'] = 'not_published'
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(doc)
+    return counts
+
+
 def carry_forward(prev_index, index_rows, prev_updated_at=None):
     """No entry that already exists is removed by a rebuild.
 
@@ -3552,6 +3597,32 @@ def drop_past_next_match_in_carried(carried, docs, load_doc, now=None):
         if not isinstance(doc, dict):
             continue
         if not drop_past_next_match(doc, now=now):
+            continue
+        docs[mk] = doc
+        wrote.append(mk)
+    return wrote
+
+
+def strip_generated_in_carried(carried, docs, load_doc):
+    """The close reaches a carried document too, because the close is about the file that ships.
+
+    `strip_generated_names` runs in the write loop, and the write loop only visits the documents in `docs` - the
+    ones this cycle built. A row the cycle did not rebuild keeps the file the last build wrote, so 641 of the 1,056
+    served files would have gone on publishing a rule-built Arabic name after the rule was closed, and nothing in
+    the build would ever have touched them. Loading the carried document and handing it to the same pass puts it
+    through the rule once; a second run over a document the pass already shaped changes nothing, which is what
+    makes it safe to run on every cycle. Same shape as `drop_past_next_match_in_carried`, for the same reason.
+
+    Returns the keys it changed.
+    """
+    wrote = []
+    for mk in carried:
+        if mk in docs:
+            continue
+        doc = load_doc(mk)
+        if not isinstance(doc, dict):
+            continue
+        if not any(strip_generated_names(doc).values()):
             continue
         docs[mk] = doc
         wrote.append(mk)
@@ -6733,6 +6804,12 @@ def main():
             for _f in (fixed.get('stats_flagged_fields_dropped') or []):
                 index_rows[mk].setdefault('has', {})[_f] = False
     carried_next_match_dropped = drop_past_next_match_in_carried(carried, docs, published_doc)
+    _carried_stripped = strip_generated_in_carried(carried, docs, published_doc)
+    # Printed on every cycle, including the one that strips nothing: the line is how a reader tells that this pass
+    # is in the build at all. A first cycle after the close names the documents it found and rewrote; every cycle
+    # after it prints 0.
+    print('generated names: %d carried document(s) still published a rule-built Arabic name'
+          % len(_carried_stripped))
     if carried_next_match_dropped:
         print('next_match: %d carried document(s) named a kickoff that has passed; the block is dropped and the team '
               'says why' % len(carried_next_match_dropped))
@@ -7019,6 +7096,7 @@ def main():
         # comes to look fresh. A doc this cycle built is written now, so its stamp is now.
         _stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
         _wrote = set()
+        _strip_total = {'venue': 0, 'city': 0, 'parked': 0}
         _refused = []
         for mk, doc in docs.items():
             # A document whose key states one kickoff and whose own kickoff_utc
@@ -7040,6 +7118,9 @@ def main():
             # was last seen, and it moves on every read. `value_changed_at` says when what the page states became
             # this, and it moves only when the values actually change - a row read five times with the same lineup
             # has been seen five times and has changed none.
+            _strip = strip_generated_names(doc)
+            for _k in _strip:
+                _strip_total[_k] += _strip[_k]
             _prior_doc = published_doc(mk)
             _now_values = published_values(doc)
             _was_values = published_values(_prior_doc)
@@ -7228,6 +7309,8 @@ def main():
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:
             json.dump(index, f, ensure_ascii=False, indent=1)
         print('wrote %d match files + %s' % (len(docs), INDEX))
+        print('generated names: stripped this cycle: ground %d | city %d | parked value %d'
+              % (_strip_total['venue'], _strip_total['city'], _strip_total['parked']))
         _stall = freshness.stalled_before_write(INDEX, _prev_read)
         if _stall:
             # Pipeline parent 2026-12-10: an annotation, not a print. A 6000-line log swallows a plain line; the

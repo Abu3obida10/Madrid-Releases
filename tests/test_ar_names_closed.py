@@ -112,5 +112,74 @@ class AStatedNameBeatsARuleBuiltOne(unittest.TestCase):
         self.assertEqual(v['name_latin'], 'El Mahalla Stadium')
 
 
+class NothingGeneratedShips(unittest.TestCase):
+    """The close reaches the file that ships, not only the builder that writes it.
+
+    `build_venue` stopped writing a rule-built Arabic name on 2026-12-10, and the served file still carried 363
+    rows with `name_ar_source: "generated"`: a document this build did not rebuild keeps the block the last build
+    published, and a stopped row is carried whole. `strip_generated_names` runs on the document that ships.
+    """
+
+    def test_a_carried_ground_loses_the_rule_built_name_and_keeps_the_latin(self):
+        doc = {'venue': {'name_latin': 'El Mahalla Stadium', 'name_ar': 'ملعب إيل ماهالا',
+                         'name_ar_source': 'generated', 'city': 'El-Mahalla El-Kubra', 'capacity': 29000}}
+        counts = F.strip_generated_names(doc)
+        self.assertEqual(counts['venue'], 1)
+        self.assertNotIn('name_ar', doc['venue'])
+        self.assertNotIn('name_ar_source', doc['venue'])
+        self.assertEqual(doc['venue']['name_ar_absent'], 'not_published')
+        self.assertEqual(doc['venue']['name_latin'], 'El Mahalla Stadium')
+
+    def test_a_rule_built_city_goes_the_same_way(self):
+        doc = {'venue': {'name_latin': 'X', 'city': 'Sinsheim', 'city_ar': 'زينسهايم',
+                         'city_ar_source': 'generated'}}
+        counts = F.strip_generated_names(doc)
+        self.assertEqual(counts['city'], 1)
+        self.assertNotIn('city_ar', doc['venue'])
+        self.assertEqual(doc['venue']['city_ar_absent'], 'not_published')
+
+    def test_the_parked_person_name_is_deleted_not_left_beside_a_null(self):
+        doc = {'players': {'home': {'stars': [{'name_latin': 'Marwan Attia',
+                                               'name_ar_generated': 'ماروان أتيا',
+                                               'name_ar_absent': 'not_published'}]}}}
+        counts = F.strip_generated_names(doc)
+        self.assertEqual(counts['parked'], 1)
+        entry = doc['players']['home']['stars'][0]
+        self.assertNotIn('name_ar_generated', entry)
+        self.assertEqual(entry['name_ar_absent'], 'not_published')
+        self.assertEqual(entry['name_latin'], 'Marwan Attia')
+
+    def test_a_name_a_source_states_is_not_touched(self):
+        doc = {'venue': {'name_latin': 'Villa Park', 'name_ar': 'فيلا بارك', 'name_ar_source': 'source'}}
+        counts = F.strip_generated_names(doc)
+        self.assertEqual(sum(counts.values()), 0)
+        self.assertEqual(doc['venue']['name_ar'], 'فيلا بارك')
+        self.assertEqual(doc['venue']['name_ar_source'], 'source')
+
+    def test_the_record_of_a_refused_name_is_kept(self):
+        doc = {'renderings': [{'field': 'venue.name_ar',
+                               'values': [{'value': 'ملعب إيل ماهالا', 'name_ar_source': 'generated'}]}]}
+        F.strip_generated_names(doc)
+        self.assertEqual(doc['renderings'][0]['values'][0]['value'], 'ملعب إيل ماهالا')
+
+    def test_a_carried_document_is_rewritten_so_the_close_reaches_it(self):
+        """A file the cycle does not rebuild is not in `docs`, so the write loop never sees it."""
+        carried = ['a', 'b', 'c']
+        store = {
+            'a': {'venue': {'name_latin': 'El Mahalla Stadium', 'name_ar': 'ملعب إيل ماهالا',
+                            'name_ar_source': 'generated'}},
+            'b': {'venue': {'name_latin': 'Villa Park', 'name_ar': 'فيلا بارك', 'name_ar_source': 'source'}},
+            'c': {'players': {'home': {'stars': [{'name_latin': 'X', 'name_ar_generated': 'إكس'}]}}},
+        }
+        docs = {'a': {'venue': {'name_latin': 'rebuilt this cycle'}}}
+        wrote = F.strip_generated_in_carried(carried, docs, lambda mk: store.get(mk))
+        self.assertEqual(wrote, ['c'])
+        self.assertIn('c', docs)
+        self.assertNotIn('name_ar_generated', docs['c']['players']['home']['stars'][0])
+        self.assertNotIn('b', docs, 'a document with nothing generated is not rewritten')
+        self.assertEqual(docs['a']['venue']['name_latin'], 'rebuilt this cycle',
+                         'a row the cycle built keeps its built document')
+
+
 if __name__ == '__main__':
     unittest.main()

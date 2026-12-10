@@ -12,8 +12,10 @@ Two rules follow, and this file holds them: a round is written in one shape and 
 stadium name built by rule comes off the card with `stadium_ar_absent: "not_published"` standing where it was, because
 a blank reads "this match has no stadium" when the truth is "no page stated one".
 """
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
@@ -287,3 +289,103 @@ class TheRoundCellShowsOnlyARoundAPageStated(unittest.TestCase):
                'round_ar_provenance': {'source': 'ys_match_page', 'source_url': 'https://x'}}
         self.assertEqual(B.settle_round_line(rec), B.ROUND_ABSENT_REMOVED)
         self.assertIsNone(rec['round_ar'])
+
+
+class TheRoundComesFromAPageAndNeverFromTheRow(unittest.TestCase):
+    """2026-12-10, measured on the served centre at tip 69416483: `round_ar` named a round on 69 of 699 rows while the
+    filgoal match pages held a stage for 264 of them and the ysscores pages stated an Arabic round on 35 rows that drew
+    nothing. The fill takes both, each with its page and the moment it was read, and it may write over a round the cell
+    was about to drop for having no page - repair before removal. A round is never derived from row order or the match
+    date: an invented round number is worse than no round at all."""
+
+    def test_the_stage_is_separated_from_the_competition_before_it_is_written(self):
+        self.assertEqual(B.split_filgoal_stage('الدوري السعودي للمحترفين - الأسبوع 14'), 'الأسبوع 14')
+        self.assertEqual(B.split_filgoal_stage('كأس ملك إسبانيا - دور الـ 32'), 'دور الـ 32')
+
+    def test_a_header_with_no_dash_is_not_a_stage(self):
+        self.assertIsNone(B.split_filgoal_stage('دوري أبطال أوروبا'))
+
+    def test_a_header_whose_stage_holds_another_dash_is_left_blank(self):
+        self.assertIsNone(B.split_filgoal_stage('كأس العالم - دور الـ 16 - مباراة فاصلة'))
+
+    def test_a_filgoal_stage_fills_an_empty_round_with_its_page_and_read_time(self):
+        rec = {'match_key': 'k'}
+        n = B.apply_filgoal_round(rec, {'stage': 'الأسبوع 14', 'as_listed': 'الدوري السعودي للمحترفين - الأسبوع 14',
+                                        'source_url': 'https://www.filgoal.com/matches/380363',
+                                        'read_at_utc': '2026-12-10T08:50:46Z',
+                                        'source_label': 'data/filgoal_match_pages.json#380363'})
+        self.assertEqual(n, 1)
+        self.assertEqual(rec['round_ar'], 'الأسبوع 14')
+        prov = rec['round_ar_provenance']
+        self.assertEqual(prov['source'], 'filgoal_match_page')
+        self.assertEqual(prov['source_url'], 'https://www.filgoal.com/matches/380363')
+        self.assertEqual(prov['read_at_utc'], '2026-12-10T08:50:46Z')
+        self.assertEqual(prov['as_listed'], 'الدوري السعودي للمحترفين - الأسبوع 14')
+        self.assertTrue(B.round_witnessed(rec))
+
+    def test_a_filgoal_stage_never_replaces_a_round_a_page_stated(self):
+        rec = {'match_key': 'k', 'round_ar': 'الجولة 12',
+               'round_ar_provenance': {'source': 'ys_match_page', 'source_url': 'https://x', 'read_at_utc': 't'}}
+        self.assertEqual(B.apply_filgoal_round(rec, {'stage': 'الأسبوع 14', 'source_url': 'u', 'read_at_utc': 't',
+                                                     'source_label': 'x', 'as_listed': 'x - الأسبوع 14'}), 0)
+        self.assertEqual(rec['round_ar'], 'الجولة 12')
+
+    def test_a_filgoal_stage_repairs_a_round_the_cell_was_about_to_drop(self):
+        rec = {'match_key': 'k', 'round_ar': 'الجولة 6',
+               'round_ar_provenance': {'source': 'unrecorded', 'source_label': 'match_center.json',
+                                       'witness': 'none'}}
+        n = B.apply_filgoal_round(rec, {'stage': 'مرحلة الدوري', 'as_listed': 'دوري أبطال أوروبا - مرحلة الدوري',
+                                        'source_url': 'https://www.filgoal.com/matches/1',
+                                        'read_at_utc': '2026-12-10T08:50:46Z', 'source_label': 'x'})
+        self.assertEqual(n, 1)
+        self.assertEqual(rec['round_ar'], 'مرحلة الدوري')
+        self.assertEqual(rec['round_ar_previous'], 'الجولة 6')
+        self.assertIn('with no page behind it', rec['round_note'])
+        self.assertEqual(B.settle_round_line(rec), B.ROUND_NAMED)
+
+    def test_the_ysscores_page_fills_a_round_the_row_does_not_draw(self):
+        rec = {'match_key': 'k', 'round_ar_absent': 'not_read'}
+        page = {'page_id': '5795551', 'round': 'الجولة 14 - مباراة الذهاب',
+                'source_url': 'https://www.ysscores.com/ar/match/5795551/x',
+                'read_at_utc': '2026-12-06T01:11:48Z'}
+        self.assertEqual(B.apply_ys_page_round(rec, page), 1)
+        self.assertEqual(rec['round_ar'], 'الجولة 14 (مباراة الذهاب)')
+        self.assertNotIn('round_ar_absent', rec)
+        prov = rec['round_ar_provenance']
+        self.assertEqual(prov['source'], 'ys_match_page')
+        self.assertEqual(prov['source_label'], 'ys_match_page.json#5795551')
+        self.assertEqual(prov['as_listed'], 'الجولة 14 - مباراة الذهاب')
+
+    def test_a_page_with_no_read_time_fills_nothing(self):
+        rec = {'match_key': 'k'}
+        self.assertEqual(B.apply_ys_page_round(rec, {'page_id': '1', 'round': 'الجولة 3'}), 0)
+        self.assertNotIn('round_ar', rec)
+
+    def test_the_loader_counts_a_header_it_could_not_split(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, 'fg.json')
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump({'matches': {
+                    'a': {'competition_round_ar': 'الدوري السعودي للمحترفين - الأسبوع 14',
+                          'source_url': 'https://www.filgoal.com/matches/1', 'read_at_utc': 't',
+                          'filgoal_match_id': '1'},
+                    'b': {'competition_round_ar': 'كأس العالم - دور الـ 16 - مباراة',
+                          'source_url': 'https://www.filgoal.com/matches/2', 'read_at_utc': 't'},
+                    'c': {'competition_round_ar': 'دوري أبطال أوروبا',
+                          'source_url': 'https://www.filgoal.com/matches/3', 'read_at_utc': 't'},
+                }}, f, ensure_ascii=False)
+            old = B.FILGOAL_PAGES
+            B.FILGOAL_PAGES = path
+            try:
+                rounds, ambiguous = B.load_filgoal_rounds()
+            finally:
+                B.FILGOAL_PAGES = old
+        self.assertEqual(sorted(rounds), ['a'])
+        self.assertEqual(rounds['a']['stage'], 'الأسبوع 14')
+        self.assertEqual(ambiguous, 2)
+
+    def test_the_absent_map_is_not_used_by_the_fill(self):
+        rec = {'match_key': 'k', 'absent': {'home': 'not_probed'}}
+        B.apply_filgoal_round(rec, {'stage': 'الأسبوع 14', 'as_listed': 'x - الأسبوع 14', 'source_url': 'u',
+                                    'read_at_utc': 't', 'source_label': 'x'})
+        self.assertEqual(rec['absent'], {'home': 'not_probed'})

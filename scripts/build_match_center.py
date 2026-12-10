@@ -70,6 +70,7 @@ SCORERS = os.path.join(ROOT, 'match_scorers.json')
 YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 YS_MATCH_PAGE = os.path.join(ROOT, 'ys_match_page.json')
 MATCH_DETAILS_DIR = os.path.join(ROOT, 'match_details')
+FILGOAL_PAGES = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
 SCORE_BACKFILL = os.path.join(ROOT, 'data', 'score_backfill.json')
 SCORE_CORRECTIONS = os.path.join(ROOT, 'data', 'score_corrections.json')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -490,6 +491,9 @@ def apply_channels(rec, ch):
     if not rec.get('competition_full_ar'):
         rec['competition_full_ar'] = ch.get('competition_full_ar')
     if not rec.get('round_ar'):
+        # A round comes from a page that states it. Never from where the row sits in the file, and never from the
+        # match date: an invented round number is worse than no round at all. A row whose round nobody can point at
+        # is drawn with no round header and says why in `round_ar_absent`.
         rec['round_ar'] = ch.get('round_ar')
     if not rec.get('canon'):
         rec['canon'] = canon_for(rec.get('kickoff_utc'), ch.get('canon'))
@@ -3901,6 +3905,108 @@ def settle_coach_line(rec, dc):
         rec[field + '_absent'] = state
         states[side] = state
     return states
+def split_filgoal_stage(header):
+    """The stage out of a filgoal page header: 'الدوري السعودي للمحترفين - الأسبوع 14' -> 'الأسبوع 14'.
+
+    2026-12-10: the header names the competition and the stage in one string, and the row already carries the
+    competition, so a header written whole would read «الدوري السعودي للمحترفين - الأسبوع 14» above a row that says the
+    same competition. The stage is what follows the first ' - '. A header whose stage holds another ' - ' is not split
+    at all: where the dash belongs is then a guess, and a guessed header is worse than no header.
+    """
+    parts = [p.strip() for p in (header or '').split(' - ')]
+    if len(parts) < 2:
+        return None
+    stage = ' - '.join(parts[1:])
+    if ' - ' in stage:
+        return None
+    return stage or None
+
+
+def load_filgoal_rounds():
+    """match_key -> the stage the filgoal match page named, with the page and the moment it was read.
+
+    2026-12-10: measured on the served centre at tip 69416483 (699 rows), `round_ar` named a round on 69 rows and the
+    filgoal match pages held a stage for 264 rows, 244 of them on rows that drew no round at all - including 10 of the
+    36 Conference League fixtures and 8 of the 18 Europa League ones, where the channel lane has no round and the
+    ysscores page is not read. The page, its URL and the read time travel with the stage, so a filled row can be
+    re-checked exactly like a row the channel lane gave the round to.
+
+    Returns (rounds, ambiguous): `ambiguous` counts headers whose stage could not be separated from the competition.
+    """
+    try:
+        with open(FILGOAL_PAGES, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}, 0
+    out, ambiguous = {}, 0
+    for k, p in (doc.get('matches') or {}).items():
+        if not isinstance(p, dict):
+            continue
+        header = (p.get('competition_round_ar') or '').strip()
+        if not header:
+            continue
+        stage = split_filgoal_stage(header)
+        if not stage or not ARABIC_RE.search(stage):
+            ambiguous += 1
+            continue
+        if not (p.get('source_url') and p.get('read_at_utc')):
+            continue
+        out[str(k)] = {'stage': stage, 'as_listed': header, 'source_url': p.get('source_url'),
+                       'read_at_utc': p.get('read_at_utc'),
+                       'source_label': 'data/filgoal_match_pages.json#%s' % (p.get('filgoal_match_id') or k)}
+    return out, ambiguous
+
+
+def apply_ys_page_round(rec, page):
+    """The round the ysscores page states, where the row has none of its own.
+
+    The page and the run stamp travel with the round exactly as `settle_round` writes them for a row that already held
+    it, so a filled row is held to the same rule as any other: a reader can open the page and re-check the words.
+    """
+    if not isinstance(page, dict):
+        return 0
+    cur = (rec.get('round_ar') or '').strip()
+    if cur and round_witnessed(rec):
+        return 0
+    listed = (page.get('round') or '').strip()
+    if not listed or not ARABIC_RE.search(listed):
+        return 0
+    if not (page.get('source_url') and page.get('read_at_utc')):
+        return 0
+    if cur:
+        # the row carried a round with no page behind it: the page states one, so the page's words replace it and the
+        # words it replaced stay on the row. Repair before removal - a round the cell was about to drop is the one
+        # case where a fill may write over a value.
+        rec['round_ar_previous'] = cur
+        rec['round_note'] = 'the row carried "%s" with no page behind it; the page states this one' % cur
+    rec['round_ar'] = shape_round(listed) or listed
+    rec['round_ar_provenance'] = {'source': 'ys_match_page',
+                                  'source_label': 'ys_match_page.json#%s' % page.get('page_id'),
+                                  'source_url': page.get('source_url'),
+                                  'read_at_utc': page.get('read_at_utc'), 'as_listed': listed}
+    rec.pop('round_ar_absent', None)
+    return 1
+
+
+def apply_filgoal_round(rec, fr):
+    """The stage the filgoal page named, where the row still has no round.
+
+    Fills an empty field and never replaces a round the centre already publishes.
+    """
+    if not fr:
+        return 0
+    cur = (rec.get('round_ar') or '').strip()
+    if cur and round_witnessed(rec):
+        return 0
+    if cur:
+        rec['round_ar_previous'] = cur
+        rec['round_note'] = 'the row carried "%s" with no page behind it; the page states this one' % cur
+    rec['round_ar'] = shape_round(fr['stage']) or fr['stage']
+    rec['round_ar_provenance'] = {'source': 'filgoal_match_page', 'source_label': fr['source_label'],
+                                  'source_url': fr['source_url'], 'read_at_utc': fr['read_at_utc'],
+                                  'as_listed': fr['as_listed']}
+    rec.pop('round_ar_absent', None)
+    return 1
 
 
 def stadium_latin_alternative(rec, dv=None):
@@ -5077,6 +5183,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         return None
 
     _rnd, _rnd_line, _stad, _comp = {}, {}, {}, {}
+    _fg_rounds, _fg_ambiguous = load_filgoal_rounds()
+    _fill_ys = _fill_fg = _rnd_alt = 0
     _dv_by_key = load_match_details_venues()
     _dc_by_key = load_match_details_coaches()
 
@@ -5092,6 +5200,18 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _from_details += apply_details_venue(rec, dv_of(rec))
         _s = settle_round(rec, _page)
         _rnd[_s] = _rnd.get(_s, 0) + 1
+        # The round the lanes already hold and the row does not draw: the ysscores page first, because it is the page
+        # this build already read and the one every other round on the file is shaped to, then the filgoal page.
+        _fill_ys += apply_ys_page_round(rec, _page)
+        _fill_fg += apply_filgoal_round(rec, _fg_rounds.get(rec.get('match_key')))
+        _fg_here = _fg_rounds.get(rec.get('match_key'))
+        if _fg_here and (rec.get('round_ar') or '').strip() and round_witnessed(rec) \
+                and not same_round(_fg_here['stage'], rec['round_ar']):
+            # two dated sources naming the stage differently is recorded, not resolved in silence: the page's round
+            # stays on the row because it is the one the file shapes every round to, and the other is kept.
+            rec['round_alt'] = {'value': _fg_here['stage'], 'source': 'filgoal_match_page',
+                                'source_url': _fg_here['source_url'], 'read_at_utc': _fg_here['read_at_utc']}
+            _rnd_alt += 1
         _s = settle_round_line(rec)
         _rnd_line[_s] = _rnd_line.get(_s, 0) + 1
         _s = settle_stadium(rec, [p for p in (vr_of(rec), ys_of(rec), lv_of(rec), _page) if isinstance(p, dict)],
@@ -5106,6 +5226,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
           % (_rnd.get('named', 0),
              sum(1 for rec in out if ((rec.get('round_ar_provenance') or {}).get('source_url'))),
              _rnd.get(ROUND_NOT_READ, 0), _rnd.get(ROUND_PAGE_HAS_NONE, 0), _rnd.get(LATIN_ONLY, 0)))
+    print('round fill (candidate rows): ysscores page %d | filgoal page %d | two sources naming the stage differently %d '
+          '(the page kept, the other in round_alt) | filgoal headers not split as ambiguous %d'
+          % (_fill_ys, _fill_fg, _rnd_alt, _fg_ambiguous))
     print('round cell: named %d | removed_unwitnessed %d | not_read %d | page_has_no_round %d | '
           'named_in_latin_only %d' % (_rnd_line.get(ROUND_NAMED, 0), _rnd_line.get(ROUND_ABSENT_REMOVED, 0),
                                       _rnd_line.get(ROUND_NOT_READ, 0), _rnd_line.get(ROUND_PAGE_HAS_NONE, 0),
@@ -5283,6 +5406,17 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
           'not_published %d | missing %d | not_read %d'
           % (_cpub.get('named', 0), _cfill, _cpub.get(REFEREE_ABSENT_REMOVED, 0),
              _cpub.get('not_published', 0), _cpub.get('missing', 0), _cpub.get('not_read', 0)))
+    # the round line a reader compares to the file: the rounds drawn, and why the rest have none. The counters above
+    # run over every candidate the lanes offered; a row that loses its place before the file is written would
+    # otherwise be counted in a figure taken for the served centre.
+    _rp = {}
+    for _rec in out:
+        _st = ROUND_NAMED if (_rec.get('round_ar') or '').strip() else (_rec.get('round_ar_absent') or ROUND_NOT_READ)
+        _rp[_st] = _rp.get(_st, 0) + 1
+    print('round on the published rows: drawn %d | removed_unwitnessed %d | not_read %d | page_has_no_round %d | '
+          'two sources named it differently %d'
+          % (_rp.get(ROUND_NAMED, 0), _rp.get(ROUND_ABSENT_REMOVED, 0), _rp.get(ROUND_NOT_READ, 0),
+             _rp.get(ROUND_PAGE_HAS_NONE, 0), sum(1 for _rec in out if _rec.get('round_alt'))))
     _carried = carry_published_read(out, prev_rows)
     doc['carried_no_read'] = carry_mark.no_read_block(out)
     doc['carried_stale'] = carry_mark.stale_block(out)

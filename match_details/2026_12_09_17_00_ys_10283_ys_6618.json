@@ -22,7 +22,8 @@
   "first_read.why": "the sources read this cycle (lineup file, probe page) do not state first_read at all",
   "absent_dropped.coaches": "the sources read this cycle (no source at all) do not state absent_dropped at all",
   "absent_dropped.referee": "the sources read this cycle (no source at all) do not state absent_dropped at all",
-  "form": "no_block_for_away_side"
+  "form": "no_block_for_away_side",
+  "goals": "goals_fewer_than_score: the goal list on this row says 1-1 and the score says 2-1, so the list is dropped and the score stands; the fixture is read again next build"
  },
  "first_read": {
   "reads": [
@@ -151,7 +152,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-09T22:57:18Z",
+ "written_at": "2026-12-10T10:53:48Z",
  "referee": {
   "name_ar": "ماوريتسيو مارياني",
   "name_ar_source": "source",
@@ -212,14 +213,6 @@
     "avg_age": 24.2,
     "market_value_total": 224192702
    },
-   "next_match": {
-    "date": "2026-12-09T17:00:00.000Z",
-    "competition": "FIFA Intercontinental Cup",
-    "home": "Palmeiras",
-    "away": "Toluca",
-    "is_home": true,
-    "match_url": "https://www.fotmob.com/matches/toluca-vs-palmeiras/2d1hpl#6834163"
-   },
    "crest": "https://images.fotmob.com/image_resources/logo/teamlogo/10283.png",
    "provenance": {
     "name_latin": {
@@ -267,17 +260,13 @@
      "source_url": "https://www.fotmob.com/teams/10283/overview",
      "read_at_utc": "2026-12-09T10:20:43Z"
     },
-    "next_match": {
-     "source": "team_blocks/<team id>.json (FotMob team page)",
-     "source_url": "https://www.fotmob.com/teams/10283/overview",
-     "read_at_utc": "2026-12-09T10:20:43Z"
-    },
     "crest": {
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
     }
-   }
+   },
+   "next_match_absent": "kickoff_passed"
   },
   "away": {
    "name_latin": "Toluca",
@@ -461,33 +450,18 @@
   }
  },
  "absent_reason": {
-  "goals": "the score says 2-1 and the goal list read here names 2 goal(s), so the block is not published and the gap is ours"
+  "goals": "the goal list on this row says 1-1 and the score says 2-1, so the list is dropped and the score stands; the fixture is read again next build"
  },
- "goals": [
-  {
-   "minute": 13,
-   "team": "home",
-   "player_ar": "خوسيه لوبيز",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v25/Athletes/87121",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
+ "value_changed_at": "2026-12-10T10:53:48Z",
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 2,
+   "away": 1
   },
-  {
-   "minute": 18,
-   "team": "away",
-   "player_ar": "نيكولاس كاسترو",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v20/Athletes/74365",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
-  }
- ],
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
- },
- "value_changed_at": "2026-12-10T01:06:05Z"
+  "found": {
+   "home": 1,
+   "away": 1
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
+ }
 }

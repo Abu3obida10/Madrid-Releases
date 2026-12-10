@@ -131,4 +131,39 @@ if [ -z "$PUSH_CMD" ]; then
   echo "checks passed; PUSH_CMD is empty so nothing was pushed" >&2
   exit 0
 fi
-bash -c "$PUSH_CMD"
+
+# 2026-12-10 (parent): the checks above run between the commit and the push, and they take minutes. main took 58
+# commits in one hour today, so by the time this line was reached the base had moved and the push was rejected -
+# refresh-competition-tables lost five attempts in a row at 15:35Z with "the remote contains work that you do not
+# have locally", rebuilt on a fresh base each time, because the window it could not close was the one the suite and
+# the gate spend inside this script. The retry belongs here, around the push, not only in each lane: rebase onto the
+# newest main immediately before pushing, and on a rejection do it again with a growing wait. A lane's own loop
+# still works - it just stops being the only thing standing between a built file and main.
+ATTEMPTS=${PUSH_ATTEMPTS:-10}
+attempt=1
+while : ; do
+  if git fetch -q origin main 2>/dev/null; then
+    if ! git rebase -q origin/main 2>/tmp/push-rebase.err; then
+      git rebase --abort 2>/dev/null || true
+      echo "refusing to push: rebasing this commit onto origin/main failed, so the tree was left as it was" >&2
+      sed 's/^/  rebase: /' /tmp/push-rebase.err >&2 || true
+      exit 3
+    fi
+  fi
+  if bash -c "$PUSH_CMD"; then
+    exit 0
+  fi
+  behind=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo '?')
+  if [ "$attempt" -ge "$ATTEMPTS" ]; then
+    echo "refusing to push: rejected $attempt time(s); origin/main is $behind commit(s) ahead of this one" >&2
+    exit 1
+  fi
+  # 2s, 4s, 8s, 16s, then 30s: a one-second wait keeps landing in the same window, and a fixed wait makes every
+  # lane retry in step with every other one.
+  wait_s=$(( 2 ** attempt ))
+  [ "$wait_s" -gt 30 ] && wait_s=30
+  wait_s=$(( wait_s + (RANDOM % 3) ))
+  echo "push rejected (attempt $attempt of $ATTEMPTS); origin/main is $behind ahead; retrying in ${wait_s}s" >&2
+  sleep "$wait_s"
+  attempt=$(( attempt + 1 ))
+done

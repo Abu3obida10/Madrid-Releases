@@ -3031,30 +3031,41 @@ def load_commentator_page_index():
     read time in a committed file - `pipeline/channel_evidence.json`, `data/channel_fill.json`,
     `channel_ys_layer.json` - and the centre carried none of it. Those pages were read; joining them is not a new
     read, it is the hop the row was missing. Only a page whose own record carries the same name counts.
+
+    Each entry also says which question its page was fetched to answer (`page_kind`): `commentator` or `channel`.
+    The channel files hold both - a broadcaster page and an article that names the commentator - and an empty
+    name reads the same for either, which is how a channel page came to be reported as a commentator page that
+    was read and printed nobody.
     """
     out = {}
 
-    def put(mk, name, page, when, label, kind='source'):
+    def put(mk, name, page, when, label, kind='source', page_kind='commentator'):
         name = (name or '').strip() if isinstance(name, str) else ''
         page = (page or '').strip() if isinstance(page, str) else ''
         when = (when or '').strip() if isinstance(when, str) else ''
         if not (mk and page and when):
             return
+        # `page_kind` says which question the page was fetched to answer, because the same store holds both and
+        # an empty name does not tell them apart. A channel file is read for the channel question, so its entries
+        # are channel pages - unless the entry carries the name, because then that page did print a commentator
+        # and it answers this question too.
+        if page_kind == 'channel' and name:
+            page_kind = 'commentator'
         # an empty name is kept, as the record that a check happened and printed nobody - never as a page for a name
-        out.setdefault(mk, []).append((fold_person_name(name) if name else '', page, when, label, kind))
+        out.setdefault(mk, []).append((fold_person_name(name) if name else '', page, when, label, kind, page_kind))
 
     for r in (load(EVIDENCE_FILE).get('channels') or []):
         if isinstance(r, dict):
             put(r.get('match_key'), r.get('commentator_ar'), r.get('source_url'), r.get('read_at_utc'),
-                'pipeline/channel_evidence.json')
+                'pipeline/channel_evidence.json', page_kind='channel')
     for r in (load(CHANNEL_FILL_FILE).get('rows') or []):
         if isinstance(r, dict):
             put(r.get('match_key'), r.get('commentator_ar'), r.get('source_url'), r.get('checked_at'),
-                'data/channel_fill.json')
+                'data/channel_fill.json', page_kind='channel')
     for r in (load(YS_LAYER).get('matches') or []):
         if isinstance(r, dict):
             put(r.get('match_key'), r.get('commentator') or r.get('commentator_ar'), r.get('url'),
-                r.get('fetched_at'), 'channel_ys_layer.json')
+                r.get('fetched_at'), 'channel_ys_layer.json', page_kind='channel')
     # filgoal pages are read only for what they did NOT print here: a filgoal page that prints the same name is a
     # confirmation, and a confirmation is not the page the name came from.
     # Joining it as `source_url` would answer "who said this" with "someone else also says it".
@@ -3166,7 +3177,8 @@ def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
             # happened and came back empty, and the page, its read time and the file that holds it go on the row.
             # only a page whose own record carries no name is a check that printed nobody; a page that printed a
             # name carries that name in the index and is not this
-            empty = next((c for c in (page_index or {}).get(rec.get('match_key') or '', []) if c[0] == ''), None)
+            empty = next((c for c in (page_index or {}).get(rec.get('match_key') or '', [])
+                          if c[0] == '' and (c[5] if len(c) > 5 else 'commentator') == 'commentator'), None)
             if empty:
                 block = {'source_url': empty[1], 'read_at_utc': empty[2], 'read_from': empty[3]}
                 if prov.get('name_checked_no_name') != block:
@@ -3253,6 +3265,24 @@ COMMENTATOR_PAGE_STATES = (
 )
 
 
+def _held_commentator_page(page_index, keys):
+    """The first committed page for this fixture that is evidence about a commentator.
+
+    A page fetched to answer the channel question (`page_kind` = `channel`) says nothing about a commentator: its
+    empty name is not a page that printed nobody, and it may not leave a row saying a page sits in the store
+    unattached. Skipping it leaves the row in the state it would have had if that page had never been fetched.
+    An entry with no name is not a page for a name either - `page_in_store_not_attached` means the store holds
+    the page for this fixture AND this name, and a nameless entry does not say which name it printed.
+    """
+    for k in keys:
+        for cand in (page_index or {}).get(k) or []:
+            kind = cand[5] if len(cand) > 5 else 'commentator'
+            if kind != 'commentator' or not cand[0]:
+                continue
+            return cand
+    return None
+
+
 def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_reads=None):
     """Say which of the eight things is true about the page behind a name, and keep the page that says it.
 
@@ -3295,12 +3325,7 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
     # difference decides the state, because one of them says the source printed nobody and the other says
     # we never got the page.
     read = page if (page and (page.get('read_at_utc') or '').strip() and not page.get('error')) else None
-    held = None
-    for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
-        cands = (page_index or {}).get(k) or []
-        if cands:
-            held = cands[0]
-            break
+    held = _held_commentator_page(page_index, [rec.get('match_key')] + list(rec.get('legacy_keys') or []))
     if page and page.get('name_ar'):
         if fold_person_name(page['name_ar']) == want:
             state = 'page_printed_the_name'

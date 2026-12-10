@@ -73,9 +73,11 @@ class TheEightStates(unittest.TestCase):
 
     def test_a_page_in_a_store_that_could_not_be_attached_is_not_a_missing_page(self):
         rec = row(source_url='')
-        B.settle_commentator_page_state(rec, {KEY: [('', 'https://x/1', WHEN, 'channel_ys_layer.json', 'checked')]}, {})
+        B.settle_commentator_page_state(
+            rec, {KEY: [(B.fold_person_name(NAME), 'https://x/1', WHEN, 'pipeline/channel_evidence.json',
+                         'source', 'commentator')]}, {})
         self.assertEqual(rec['commentator_page_state'], 'page_in_store_not_attached')
-        self.assertEqual(rec['commentator_page_evidence']['read_from'], 'channel_ys_layer.json')
+        self.assertEqual(rec['commentator_page_evidence']['read_from'], 'pipeline/channel_evidence.json')
 
     def test_a_source_that_publishes_no_commentator_for_a_finished_match_says_that(self):
         rec = row()
@@ -151,7 +153,8 @@ class NoReadTimeWithoutTheStoreItCameFrom(unittest.TestCase):
             (row(), {}, {KEY: page()}),
             (row(source_url='https://www.kooora.com/?m=1'), {}, {KEY: page(error='HTTP 503')}),
             (row(source_url=''),
-             {KEY: [('', 'https://x/1', WHEN, 'channel_ys_layer.json', 'checked')]}, {}),
+             {KEY: [(B.fold_person_name(NAME), 'https://x/1', WHEN, 'pipeline/channel_evidence.json', 'source',
+                     'commentator')]}, {}),
             (row(), {}, {KEY: {'source_url': '', 'read_at_utc': '', 'error': 'no_candidate_page_verified',
                                'read_from': 'data/filgoal_match_pages.json'}}),
             (row(), {}, {}),
@@ -299,6 +302,72 @@ class AnEntryThatOnlySaysErrorIsNotAResult(unittest.TestCase):
                                                                  error='HTTP 503')})
         self.assertEqual(rec['commentator_page_state'], 'page_read_failed')
         self.assertEqual(rec['commentator_page_evidence']['error'], 'HTTP 503')
+
+
+class AChannelPageIsNotEvidenceAboutACommentator(unittest.TestCase):
+    """A page fetched to answer the channel question may not answer the commentator one."""
+
+    CHANNEL = ('', 'https://www.flysat.com/channel/28154', WHEN, 'data/channel_fill.json', 'source', 'channel')
+    PRINTED = (B.fold_person_name(NAME), 'https://www.filgoal.com/matches/375623', WHEN,
+               'data/filgoal_match_pages.json', 'source', 'commentator')
+
+    def test_a_channel_page_alone_does_not_say_a_commentator_page_sits_in_the_store(self):
+        rec = row()
+        B.settle_commentator_page_state(rec, {KEY: [self.CHANNEL]}, {})
+        self.assertNotEqual(rec['commentator_page_state'], 'page_in_store_not_attached')
+        self.assertEqual(rec['commentator_page_state'], 'source_publishes_no_commentator')
+        self.assertNotIn('name_in_store', rec['commentator_page_evidence'])
+
+    def test_a_channel_page_alone_is_not_a_page_read_that_printed_nobody(self):
+        rec = row(source_url='')
+        B.settle_commentator_page_state(rec, {KEY: [self.CHANNEL]}, {})
+        self.assertNotEqual(rec['commentator_page_state'], 'page_read_no_name')
+        self.assertEqual(rec['commentator_page_state'], 'no_link')
+
+    def test_a_row_holding_a_channel_page_and_a_commentator_page_takes_the_commentator(self):
+        rec = row(source_url='')
+        B.settle_commentator_page_state(rec, {KEY: [self.CHANNEL, self.PRINTED]}, {})
+        self.assertEqual(rec['commentator_page_state'], 'page_in_store_not_attached')
+        self.assertEqual(rec['commentator_page_evidence']['read_from'], 'data/filgoal_match_pages.json')
+        self.assertEqual(rec['commentator_page_evidence']['source_url'], self.PRINTED[1])
+
+    def test_a_page_we_read_outranks_a_channel_page_in_the_store(self):
+        rec = row()
+        B.settle_commentator_page_state(rec, {KEY: [self.CHANNEL]}, {KEY: page(name_ar=NAME)})
+        self.assertEqual(rec['commentator_page_state'], 'page_printed_the_name')
+        self.assertEqual(rec['commentator_page_evidence']['read_from'], 'data/filgoal_match_pages.json')
+
+    def test_the_provenance_line_does_not_read_a_channel_page_as_a_check_that_printed_nobody(self):
+        rec = row(source_url='')
+        B.settle_commentator_provenance(rec, {'pairs': []}, {KEY: [self.CHANNEL]})
+        self.assertNotIn('name_checked_no_name', rec['commentator_provenance'])
+
+
+class TheIndexSaysWhichQuestionEachPageAnswered(unittest.TestCase):
+    """`page_kind` comes from the file and from whether the entry carries the name."""
+
+    def build(self, files):
+        real = B.load
+        B.load = lambda p: files.get(os.path.basename(p), {})
+        try:
+            return B.load_commentator_page_index()
+        finally:
+            B.load = real
+
+    def test_a_channel_file_entry_without_a_name_is_a_channel_page(self):
+        idx = self.build({'channel_fill.json': {'rows': [{'match_key': KEY, 'commentator_ar': '',
+                                                          'source_url': 'https://x/1', 'checked_at': WHEN}]}})
+        self.assertEqual(idx[KEY][0][5], 'channel')
+
+    def test_a_channel_file_entry_that_carries_the_name_is_a_commentator_page(self):
+        idx = self.build({'channel_fill.json': {'rows': [{'match_key': KEY, 'commentator_ar': NAME,
+                                                          'source_url': 'https://x/1', 'checked_at': WHEN}]}})
+        self.assertEqual(idx[KEY][0][5], 'commentator')
+
+    def test_a_filgoal_page_that_printed_nobody_is_still_a_commentator_page(self):
+        idx = self.build({'filgoal_match_pages.json': {'matches': {KEY: {
+            'source_url': 'https://www.filgoal.com/matches/1', 'read_at_utc': WHEN, 'aux': {}}}}})
+        self.assertEqual(idx[KEY][0][5], 'commentator')
 
 
 if __name__ == '__main__':

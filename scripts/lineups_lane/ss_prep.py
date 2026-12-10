@@ -75,6 +75,7 @@ const gwords = s => { const o = []; for (const w of gnorm(s)) if (w !== 'ممت�
 const gsub = (a, b) => { if (!a.length || !b.length) return false; for (const w of a) if (b.indexOf(w) < 0) return false; return true; };
 // The same name, end to end. Containment accepted Lajee Celtic for «سيلتك» and Sfk Prenaks Jablonec for
 // «يابلونك»; a name that carries a word the source does not write is a map entry, not a rule.
+const gclub = s => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w && GDROP.indexOf(w) < 0).join(' ');
 const gnames = (a, b) => { const A = gwords(a), B = gwords(b);
   return A.length > 0 && A.length === B.length && gsub(A, B) && gsub(B, A); };
 // Age and level are part of which team this is. Measured 2026-12-10 on the 82 clubs searched that day: four of
@@ -116,9 +117,14 @@ async function teamInfo(name) {
   const kept = [], refused = [];
   for (const t of ts) { const g = guard(name, t); (g.ok ? kept : refused).push({id: t.id, name: t.name, ar: g.ar, why: g.why}); }
   const aliasIds = ALIAS[name] || [];
-  const ids = kept.map(t => t.id);
+  // Two different clubs answering to our name is an ambiguity to record, not a choice to make: the resolver used
+  // to take the first two ids it kept, and «ليون» kept Olympique Lyonnais and Club León. The map decides, and the
+  // witness for an entry is the fixture's own 365 page.
+  const clubs = kept.map(t => gclub(t.name)).filter((v, i, a) => a.indexOf(v) === i);
+  const ids = clubs.length > 1 ? [] : kept.map(t => t.id);
   for (const a of aliasIds) if (ids.indexOf(a) < 0) ids.push(a);
-  teamCache[name] = {ids: ids, names: kept.map(t => t.name), refused: refused, searched: r.s === 200};
+  teamCache[name] = {ids: ids, names: kept.map(t => t.name), refused: refused, searched: r.s === 200,
+                     ambiguous: clubs.length > 1 ? clubs : null};
   return teamCache[name];
 }
 
@@ -170,7 +176,7 @@ for (const c of C) {
   else if (byName.length === 1) { pick = byName[0]; row.how = 'time+name'; }
   else if (byName.length > 1) { row.how = 'ambiguous-name:' + byName.length; }
   else if (timeHits.length === 1) { row.how = 'time-only-refused'; row.time_only_ev = timeHits[0].id; }
-  else { row.how = (H.refused.length || A.refused.length) ? 'name-went-to-another-club' : 'searched-and-absent'; }
+  else { row.how = (H.ambiguous || A.ambiguous) ? 'two_candidates' : ((H.refused.length || A.refused.length) ? 'name-went-to-another-club' : 'searched-and-absent'); }
   row.refused_h = H.refused; row.refused_a = A.refused; row.searched = {h: H.searched, a: A.searched};
   row.refused_comps = compRefused[c.comp] || [];
   if (pick) {

@@ -302,6 +302,22 @@ def judge(our_name, entity):
     return verdict
 
 
+def pick_accepted(our_name, entities):
+    """The ids one name may use, and the clubs it could not choose between.
+
+    Two different clubs answering to our name is an ambiguity to record, not a choice to make: the resolver used
+    to take the first two ids it kept, and on the 2026-12-10 run «ليون» kept Olympique Lyonnais and Club León.
+    Measured that day over the 82 clubs searched: 11 names keep more than one club and the right one is among
+    them for 10, so each of those is a map entry whose witness is the fixture's own 365 page - not a pick by
+    order, and not a pick by which name looks closer.
+    """
+    kept = [v for v in (judge(our_name, e) for e in (entities or [])) if v['decision'] == ACCEPT]
+    clubs = sorted({_club_key(v['candidate_en']) for v in kept})
+    if len(clubs) > 1:
+        return [], clubs
+    return [v['id'] for v in kept], []
+
+
 def classify_miss(searched, candidates):
     """Two empty results, two different facts. `candidates` are the teams the search returned before the guard.
 

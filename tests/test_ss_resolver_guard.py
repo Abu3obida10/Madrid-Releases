@@ -24,6 +24,9 @@ const TEAMS = [
    fieldTranslations: {nameTranslation: {ar: 'البنك الأهلي'}}}}]}],
  [ENC('أندرلخت'), {results: [{type: 'team', entity: {id: 90144, name: 'Anderlecht U19',
    fieldTranslations: {nameTranslation: {ar: 'أندرلخت تحت 19'}}}}]}],
+ [ENC('ليون'), {results: [
+   {type: 'team', entity: {id: 1649, name: 'Olympique Lyonnais', fieldTranslations: {nameTranslation: {ar: 'ليون'}}}},
+   {type: 'team', entity: {id: 36534, name: 'Club León', fieldTranslations: {nameTranslation: {ar: 'ليون'}}}}]}],
 ];
 const TOURS = [
  [ENC('الدوري العراقي'), {results: [
@@ -59,6 +62,8 @@ SUDAN = {'k': '2026-12-10|13:00|ys:95923155|ys:6863488', 'h': 'كوبر', 'a': '
          'comp': 'الدوري السوداني الممتاز', 'ko': 1796908800}
 ANDERLECHT = {'k': '2026-12-10|18:00|ys:9001|ys:101745', 'h': 'أندرلخت', 'a': 'غزل المحلة',
               'comp': 'الدوري المصري', 'ko': 1796925600}
+LYON = {'k': '2026-12-10|18:00|ys:9002|ys:101745', 'h': 'ليون', 'a': 'غزل المحلة',
+        'comp': 'الدوري المصري', 'ko': 1796925600}
 
 
 def _js_source(cands):
@@ -108,6 +113,13 @@ class TheGuardInsideTheResolver(unittest.TestCase):
         row = _run([ANDERLECHT])['rows'][0]
         self.assertEqual([r['id'] for r in row['refused_h']], [90144])
         self.assertEqual(row['how'], 'name-went-to-another-club')
+
+    def test_two_clubs_answering_to_one_name_take_no_id(self):
+        """«ليون» is Olympique Lyonnais and Club León in the source's own Arabic. The row records the ambiguity
+        instead of taking the first two ids it kept."""
+        row = _run([LYON])['rows'][0]
+        self.assertEqual(row['how'], 'two_candidates')
+        self.assertIsNone(row.get('ev'))
 
     def test_a_word_moved_is_still_the_same_competition(self):
         """«الدوري العراقي» against «الدوري الممتاز العراقي»: one word moved, one default qualifier added. The

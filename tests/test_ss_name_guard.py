@@ -205,6 +205,43 @@ class ANameInsideANameIsNotTheSameName(unittest.TestCase):
         self.assertEqual(alias.get('ليفسكي'), [3273])
 
 
+class TwoClubsAnsweringToOneName(unittest.TestCase):
+    """Measured 2026-12-10: 11 of the 82 names keep more than one club, and the right one is among them for 10.
+    The resolver used to take the first two ids it kept; now the ambiguity is recorded and the map decides."""
+
+    LYON = team(1649, 'Olympique Lyonnais', 'ليون')
+    LEON = team(36534, 'Club León', 'ليون')
+    BOURNEMOUTH_A = team(60, 'Bournemouth', 'بورنموث')
+    BOURNEMOUTH_B = team(57911, 'Bournemouth', 'بورنموث')
+
+    def test_two_clubs_are_recorded_not_chosen(self):
+        ids, clubs = guard.pick_accepted('ليون', [self.LYON, self.LEON])
+        self.assertEqual(ids, [])
+        self.assertEqual(len(clubs), 2)
+
+    def test_one_club_listed_twice_is_one_answer(self):
+        ids, clubs = guard.pick_accepted('بورنموث', [self.BOURNEMOUTH_A, self.BOURNEMOUTH_B])
+        self.assertEqual(sorted(ids), [60, 57911])
+        self.assertEqual(clubs, [])
+
+    def test_the_map_carries_the_eight_the_fixture_pages_name(self):
+        import json
+        with open(os.path.join(HERE, '..', 'data', 'ss_aliases.json'), encoding='utf-8') as fh:
+            alias = json.load(fh)
+        for name, tid in (('إيبيريا', 116312), ('باناثينايكوس', 3248), ('بوراك', 5235), ('بورنموث', 60),
+                          ('ليون', 1649), ('موناكو', 1653), ('ميلان', 2692), ('يوفنتوس', 2687)):
+            self.assertEqual(alias.get(name), [tid], name)
+
+    def test_the_two_with_no_page_are_left_empty(self):
+        """بئر السبع and بافوس have no 365 page in our own data, so nothing names which of the two clubs it is.
+        Empty and recorded beats a pick by order."""
+        import json
+        with open(os.path.join(HERE, '..', 'data', 'ss_aliases.json'), encoding='utf-8') as fh:
+            alias = json.load(fh)
+        self.assertNotIn('بئر السبع', alias)
+        self.assertNotIn('بافوس', alias)
+
+
 class Normalisation(unittest.TestCase):
     def test_articles_and_diacritics_go(self):
         self.assertEqual(guard.normalise('الأَهْلِي'), guard.normalise('الاهلي'))

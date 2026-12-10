@@ -764,6 +764,9 @@ REPORTING_CHECKS = frozenset({
     # reason to stop the feed people are using. Named here because a check in neither set is the gate's own defect,
     # and this lane put these two in without a classification - caught by EveryCheckIsClassified, not by a run.
     "stats_withheld_unproved_id", "empty_stats_block_present",
+    # Same owner decision, one commit later: the row that left the centre's coverage is counted by name, beside the
+    # three buckets it is outside of. It reports, like the rest of this family.
+    "stats_left_coverage",
     "shard_behind_index", "shard_counts", "shard_date", "shard_dead_key", "shard_state",
     "shard_window_missing", "stale", "stamp_ahead", "stamp_frozen", "stamp_no_digest",
     # Owner 2026-12-09 (parent): a frozen stamp on a file this repo has no writer for is a hand/patch edit, not a
@@ -1746,6 +1749,9 @@ STATS_FOTMOB_STATES = ("fotmob_unreadable", "no_fotmob_id")
 MATCH_STATS_ROW_STATES = frozenset({
     "finished", "live", "ht", "not_started", "not_read", "ys_only", "id_unverified", "not_played",
     "no_fotmob_id", "no_stats_on_page", "fotmob_unreadable", "outside_read_window",
+    # 2026-12-10 (owner): a row the centre no longer keys and that holds no numbers is not waiting for a read. It
+    # left the centre's coverage, no lane will read it again, and the row says so in `state` and in `reason`.
+    "left_centre_coverage",
 })
 
 
@@ -1788,6 +1794,14 @@ def check_match_stats(res, rows, ctx):
     add_metric(res, "stats_waiting_fotmob", len(fotmob), len(rows),
                "row has no stats[] and its own state names FotMob as the reason: the size of that dependency",
                fotmob)
+    # 2026-12-10 (owner): a row the centre dropped and that holds no numbers is in none of the three buckets above,
+    # because none of them is true of it: it is not a gap with a reader, it is not unplayed, and it is not waiting on
+    # FotMob - no lane will read it again. It stays inside `empty_stats_section` and gets its own name, so the total
+    # never hides rows that no bucket explains.
+    left = [(k, st) for k, st in empty if str(st) == "left_centre_coverage"]
+    add_metric(res, "stats_left_coverage", len(left), len(rows),
+               "row has no stats[] because the centre no longer keys the fixture: nothing will read it again, and "
+               "the row says so in state and reason", left)
     # A stat key that is an int in one row and a string in another breaks the screen's parser.
     kinds = {}
     for _k, r in rows:

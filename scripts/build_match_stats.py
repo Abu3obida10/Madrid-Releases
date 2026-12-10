@@ -1093,6 +1093,77 @@ def mark_withheld_unproved_id(rows, quiet=False):
     return out
 
 
+LEFT_COVERAGE_STATE = 'left_centre_coverage'
+LEFT_COVERAGE_REASON_AR = (
+    'الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. '
+    'الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.')
+
+
+def _holds_numbers(m):
+    # A row with `stats: []` can still hold numbers it may not serve: `stats_unverified` and
+    # `stats_withheld_unproved_id` are where those live. A row that holds a number is not a row that left coverage -
+    # it was read, the number is real, and the state that says so has to survive.
+    return bool(m.get('stats')) or bool(m.get('stats_unverified')) or bool(m.get('stats_withheld_unproved_id'))
+
+
+def _serves_fotmob(m):
+    return any('FotMob' in {(s.get('source') or '') for s in (f.get('sources') or [])}
+               for f in (m.get('stats') or []) if isinstance(f, dict))
+
+
+def settle_row_states(rows, centre_keys, quiet=False):
+    """The row's state is read off the row at the end, not inherited from the file it replaces.
+
+    2026-12-10 (owner): `entry['state'] = old.get('state') or 'not_read'` carried the previous build's word onto a
+    row whose fields had moved on. Two served rows said `no_fotmob_id` while carrying a `fotmob_match_id` - one of
+    them a verified id serving numbers - because the id was supplied by a fix or by the resolver after the state was
+    written, and the read loop never reached a point that rewrote it. A state that can be computed from the row must
+    be computed from the row.
+
+    Two things are settled here, and the boundary is written down because it is the whole argument:
+
+    - a row the centre no longer keys and that holds no numbers says `left_centre_coverage`, in a state and in an
+      Arabic sentence. Eleven of the twelve rows with no id and nothing served are in that position: the centre
+      dropped them when the 34-competition fence landed, so no lane will ever read them again and a state that reads
+      like a pending read is a promise nobody keeps.
+    - a row whose state claims it has no FotMob id while it carries one is recomputed from its own fields: a row
+      that serves numbers is `finished` when FotMob is one of the sources and `ys_only` when it is not, and a row
+      with no numbers is `not_started` when its kickoff is still ahead and `not_read` otherwise.
+
+    Everything else keeps its state. `not_read`, `fotmob_unreadable`, `no_stats_on_page`, `outside_read_window` and
+    `id_unverified` record what a read did, and a row's fields cannot reconstruct an event: recomputing those would
+    replace a record of an attempt with a guess, which is the defect this function exists to remove, not to repeat.
+    """
+    out = {'left_coverage': 0, 'recomputed': 0}
+    for m in rows:
+        was = str(m.get('state') or '')
+        has_id = bool(str(m.get('fotmob_match_id') or '').strip())
+        served = bool(m.get('stats'))
+        new = None
+        if m.get('match_key') not in centre_keys and not _holds_numbers(m):
+            new = LEFT_COVERAGE_STATE
+        elif was == 'no_fotmob_id' and has_id:
+            if served:
+                new = 'finished' if _serves_fotmob(m) else 'ys_only'
+            else:
+                ko = parse_kickoff(m.get('kickoff_utc'))
+                new = 'not_started' if (ko is not None and ko > NOW_DT) else 'not_read'
+        if new is None or new == was:
+            continue
+        if was:
+            m['state_was'] = was
+            m['state_since_utc'] = NOW
+        m['state'] = new
+        if new == LEFT_COVERAGE_STATE:
+            m['reason'] = LEFT_COVERAGE_REASON_AR
+            out['left_coverage'] += 1
+        else:
+            out['recomputed'] += 1
+    if not quiet:
+        print('STATS_STATE_SETTLED left_coverage %(left_coverage)d | recomputed %(recomputed)d' % out)
+    return out
+
+
 def main():
     live_path = os.path.join(ROOT, 'match_live.json')
     out_path = os.path.join(ROOT, 'match_stats.json')
@@ -2009,6 +2080,15 @@ def main():
     _wh = mark_withheld_unproved_id(doc['matches'])
     doc['counts'].update({'stats_withheld_unproved_id_rows': _wh['rows'],
                           'stats_withheld_unproved_id_fields': _wh['fields']})
+    # 2026-12-10 (owner): last, on the rows that ship, because a state is a reading of the row and every field it
+    # reads has to be final by then.
+    _centre_keys = {c.get('match_key') for c in (_centre_rows or []) if c.get('match_key')}
+    if not _centre_keys:
+        _centre_keys = set(channels or {})
+        print('WARN match_center.json gave no keys: out-of-coverage is measured against match_channels.json this run')
+    _settled = settle_row_states(doc['matches'], _centre_keys, quiet=True)
+    doc['counts'].update({'stats_state_left_coverage': _settled['left_coverage'],
+                          'stats_state_recomputed': _settled['recomputed']})
     # the marker describes the content. This writer used to stamp its own clock, so five body
     # changes today went out under an unchanged stamp (d3386c4, 42bea8e, 712a037, d980172, d5313d4).
     try:

@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-10T21:57:44Z",
- "commit": "fcf7d562da3d14936d8ef51c948dd775483c3063",
+ "generated_at": "2026-12-10T22:01:16Z",
+ "commit": "9c696ccef13e743deb2f334b283b146bfdce5231",
  "ref": "main",
  "ok": false,
  "summary": {
@@ -11,10 +11,10 @@
   "files_absent": 0,
   "errors": 55,
   "warnings": 42,
-  "regressions": 14,
+  "regressions": 15,
   "reports": 66,
   "blocking": 233,
-  "reporting": 5343,
+  "reporting": 5344,
   "unclassified": []
  },
  "reasons": [
@@ -32,7 +32,7 @@
   "match_stats.json: empty_stats_block_present - 4 (row carries `stats: []`: the block is present and empty, so the screen opens a card with nothing in it. An absent block draws nothing and is a different fact)",
   "match_satellite_verified.json: frequency_channel_unknown - 12 (broadcast channel_id does not resolve in channels_frequencies.json)",
   "live_ticks.json: finished_but_not_over - 2 (2 row(s) say FT while their status text says the match did not end, all older than 6h (reported, not blocking): 2026-12-06|11:15|ys:10228|ys:7788, 2026-12-06|13:30|ys:6433|ys:8611)",
-  "live_ticks.json: live_score_centre_unverified - 2 (2 row(s) disagree with a centre score that carries no verified read, so which side is wrong is not established here: 2026-12-08|20:00|ys:10252|ys:9847 (live 3-2, centre 1-1, centre source live-lane/unstated); 2026-12-10|20:00|ys:9860|ys:10116 (live 1-0, centre 0-0, centre source live-lane/365scores))",
+  "live_ticks.json: live_score_centre_unverified - 2 (2 row(s) disagree with a centre score that carries no verified read, so which side is wrong is not established here: 2026-12-08|20:00|ys:10252|ys:9847 (live 3-2, centre 1-1, centre source live-lane/unstated); 2026-12-10|20:00|ys:8178|ys:10188 (live 2-0, centre 3-0, centre source live-lane/365scores))",
   "news.json: placeholder - 15 (placeholder string where a value belongs)",
   "news.json: dash - 11 (em/en dash used as a value in a rendered field)",
   "news.json: news_health_block_disagrees - 8 (8 disagreement(s) between the news block and its own counters (recorded 0 on 2026-12-09T07:30Z): the block is read as health it does not have)",
@@ -42,7 +42,7 @@
   "match_details/index.json: per_match_state_contradiction - 132 (a block is explained as absent while the same file carries data for it (132 file-level finding(s) across 132 match(es)))",
   "match_details/index.json: detail_state_contradiction - 41 (has.X is true while absent still explains X as missing)",
   "match_details/index.json: shadowed_but_served - 12 (file(s) carry shadowed_by and their own key is still one the app can reach: the losing key is being served while the file says it lost)",
-  "match_details/index.json: details_index_behind_centre - 1 (the details index says 2026-12-10T21:03:23Z and match_center.json says 2026-12-10T21:56:07Z, so the index is 53 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it)",
+  "match_details/index.json: details_index_behind_centre - 1 (the details index says 2026-12-10T21:03:23Z and match_center.json says 2026-12-10T21:59:49Z, so the index is 56 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it)",
   "competition_standings.json: points_arithmetic - 4 (points != 3*won + drawn and no deduction field explains it)",
   "match_scorers.json: scorers_empty_no_reason - 19 (a published empty scorer list carries no reason for being empty: the row has to say what the source said (a note, or not_parsed), so an empty list is never read as 'nobody looked')",
   "channel_sat_map.json: empty_string - 78 (empty string instead of null)",
@@ -78,6 +78,7 @@
   "match_center.json: REGRESSION metric_worse - past_match_without_channel 26.2% -> 14.5% (baseline 26.2%) over 413 -> 338 rows measured (fine 305 -> 289): the count of records without the defect fell; records carrying it: 2026-12-01|18:30|ys:96925|ys:7732, 2026-12-01|19:00|ys:8393|ys:8306, 2026-12-01|19:00|ys:8005|ys:494050, 2026-12-02|17:30|ys:357259|ys:8385, 2026-12-02|19:00|ys:8288|ys:9867",
   "match_center.json: REGRESSION metric_worse - score_read_before_end 0.0% -> 0.0% (baseline 0.0%) over 333 rows measured now (the baseline carries no denominator for this metric): the count of records without the defect fell",
   "match_stats.json: REGRESSION field_lost_records - fotmob_match_id carried by 435 -> 417: 19 row(s) are still in the file and no longer carry it: 2026-11-29|12:30|ys:582823|ys:67810243, 2026-11-29|14:50|ys:59613672|ys:463259, 2026-11-29|15:45|ys:102117|ys:102119, 2026-11-29|16:00|ys:101668|ys:1111245, 2026-11-29|16:30|ys:101650|ys:165214, 2026-11-29|16:30|ys:191820|ys:101655 (+13 more) (records 443 -> 444)",
+  "live_ticks.json: REGRESSION metric_worse - finished_without_clock 0.0% -> 0.0% (baseline 0.0%) over an unrecorded number of rows measured: the count of records without the defect fell",
   "live_ticks.json: REGRESSION metric_above_target - live_score_vs_centre 1 -> 2: a defect counter rose above the accepted number 1 and its target is zero - a fall lowers the reference, a rise never raises it",
   "channels_frequencies.json: REGRESSION field_lost_records - aliases_ar carried by 43 -> 34: 14 row(s) are still in the file and no longer carry it: alkassfour, alkasstwo, bein4k, beinsportsfta, mbcaction, onsport (+8 more) (records 70 -> 75)",
   "match_details/index.json: REGRESSION metric_worse - venue_subfield_missing 29.2% -> 31.9% over 935 -> 1056 rows measured: 19 record(s) that were present and fine are defective now: 2026-12-10|17:45|ys:1693|ys:10144, 2026-12-10|17:45|ys:545012|ys:8113, 2026-12-10|17:45|ys:624924|ys:8524, 2026-12-10|17:45|ys:8044|ys:9925, 2026-12-10|17:45|ys:8305|ys:10050, 2026-12-10|17:45|ys:8391|ys:7896 (+13 more)",
@@ -209,8 +210,8 @@
    "check": "live_score_centre_unverified",
    "count": 2,
    "blocking": false,
-   "detail": "2 row(s) disagree with a centre score that carries no verified read, so which side is wrong is not established here: 2026-12-08|20:00|ys:10252|ys:9847 (live 3-2, centre 1-1, centre source live-lane/unstated); 2026-12-10|20:00|ys:9860|ys:10116 (live 1-0, centre 0-0, centre source live-lane/365scores)",
-   "text": "live_ticks.json: live_score_centre_unverified - 2 (2 row(s) disagree with a centre score that carries no verified read, so which side is wrong is not established here: 2026-12-08|20:00|ys:10252|ys:9847 (live 3-2, centre 1-1, centre source live-lane/unstated); 2026-12-10|20:00|ys:9860|ys:10116 (live 1-0, centre 0-0, centre source live-lane/365scores))"
+   "detail": "2 row(s) disagree with a centre score that carries no verified read, so which side is wrong is not established here: 2026-12-08|20:00|ys:10252|ys:9847 (live 3-2, centre 1-1, centre source live-lane/unstated); 2026-12-10|20:00|ys:8178|ys:10188 (live 2-0, centre 3-0, centre source live-lane/365scores)",
+   "text": "live_ticks.json: live_score_centre_unverified - 2 (2 row(s) disagree with a centre score that carries no verified read, so which side is wrong is not established here: 2026-12-08|20:00|ys:10252|ys:9847 (live 3-2, centre 1-1, centre source live-lane/unstated); 2026-12-10|20:00|ys:8178|ys:10188 (live 2-0, centre 3-0, centre source live-lane/365scores))"
   },
   {
    "file": "news.json",
@@ -289,8 +290,8 @@
    "check": "details_index_behind_centre",
    "count": 1,
    "blocking": false,
-   "detail": "the details index says 2026-12-10T21:03:23Z and match_center.json says 2026-12-10T21:56:07Z, so the index is 53 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it",
-   "text": "match_details/index.json: details_index_behind_centre - 1 (the details index says 2026-12-10T21:03:23Z and match_center.json says 2026-12-10T21:56:07Z, so the index is 53 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it)"
+   "detail": "the details index says 2026-12-10T21:03:23Z and match_center.json says 2026-12-10T21:59:49Z, so the index is 56 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it",
+   "text": "match_details/index.json: details_index_behind_centre - 1 (the details index says 2026-12-10T21:03:23Z and match_center.json says 2026-12-10T21:59:49Z, so the index is 56 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it)"
   },
   {
    "file": "competition_standings.json",
@@ -574,6 +575,14 @@
   },
   {
    "file": "live_ticks.json",
+   "check": "REGRESSION metric_worse",
+   "count": 0,
+   "blocking": false,
+   "detail": "finished_without_clock 0.0% -> 0.0% (baseline 0.0%) over an unrecorded number of rows measured: the count of records without the defect fell",
+   "text": "live_ticks.json: REGRESSION metric_worse - finished_without_clock 0.0% -> 0.0% (baseline 0.0%) over an unrecorded number of rows measured: the count of records without the defect fell"
+  },
+  {
+   "file": "live_ticks.json",
    "check": "REGRESSION metric_above_target",
    "count": 0,
    "blocking": false,
@@ -696,6 +705,11 @@
    "file": "match_stats.json"
   },
   {
+   "check": "metric_worse",
+   "detail": "finished_without_clock 0.0% -> 0.0% (baseline 0.0%) over an unrecorded number of rows measured: the count of records without the defect fell",
+   "file": "live_ticks.json"
+  },
+  {
    "check": "metric_above_target",
    "detail": "live_score_vs_centre 1 -> 2: a defect counter rose above the accepted number 1 and its target is zero - a fall lowers the reference, a rise never raises it",
    "file": "live_ticks.json"
@@ -759,7 +773,7 @@
   },
   {
    "check": "field_unjudged",
-   "detail": "scorers carried by 408 -> 320 while records went 436 -> 343: the baseline carries no row list, so the fields cannot be judged row by row - reported, not failed",
+   "detail": "scorers carried by 408 -> 329 while records went 436 -> 343: the baseline carries no row list, so the fields cannot be judged row by row - reported, not failed",
    "file": "match_center.json"
   },
   {
@@ -854,22 +868,22 @@
   },
   {
    "check": "clock_field_out_of_play",
-   "detail": "minute carried by 87 -> 86 of the rows with content; this field is a clock, so the count that fails is the rows in play: 2 of 2 carry it. Finished rows: 84 carry it, 183 carry none (records 217 -> 269)",
+   "detail": "minute carried by 87 -> 85 of the rows with content; this field is a clock, so the count that fails is the rows in play: 2 of 2 carry it. Finished rows: 83 carry it, 184 carry none (records 217 -> 269)",
    "file": "live_ticks.json"
   },
   {
    "check": "records_moved_in_window",
-   "detail": "records 240 -> 171 (baseline 240): the rows are a rolling window, so the count is read by its window, its floor and its change between builds",
+   "detail": "records 240 -> 176 (baseline 240): the rows are a rolling window, so the count is read by its window, its floor and its change between builds",
    "file": "news.json"
   },
   {
    "check": "field_lost_by_departed_rows",
-   "detail": "title_ar carried by 240 -> 171 while records went 240 -> 171: every row that carried it and no longer does has left the file",
+   "detail": "title_ar carried by 240 -> 176 while records went 240 -> 176: every row that carried it and no longer does has left the file",
    "file": "news.json"
   },
   {
    "check": "field_lost_by_departed_rows",
-   "detail": "published_at carried by 240 -> 171 while records went 240 -> 171: every row that carried it and no longer does has left the file",
+   "detail": "published_at carried by 240 -> 176 while records went 240 -> 176: every row that carried it and no longer does has left the file",
    "file": "news.json"
   },
   {
@@ -929,17 +943,17 @@
   },
   {
    "check": "records_merged",
-   "detail": "records 429 -> 343 (baseline 429): the 86 row(s) that left are still reachable - 224 key(s) that no longer carry their own row are named in another row's legacy_keys",
+   "detail": "records 429 -> 358 (baseline 429): the 71 row(s) that left are still reachable - 223 key(s) that no longer carry their own row are named in another row's legacy_keys",
    "file": "match_scorers.json"
   },
   {
    "check": "field_lost_by_departed_rows",
-   "detail": "scorers carried by 363 -> 282 while records went 429 -> 343: every row that carried it and no longer does has left the file",
+   "detail": "scorers carried by 363 -> 303 while records went 429 -> 358: every row that carried it and no longer does has left the file",
    "file": "match_scorers.json"
   },
   {
    "check": "field_lost_by_departed_rows",
-   "detail": "final_score carried by 400 -> 317 while records went 429 -> 343: every row that carried it and no longer does has left the file",
+   "detail": "final_score carried by 400 -> 332 while records went 429 -> 358: every row that carried it and no longer does has left the file",
    "file": "match_scorers.json"
   },
   {
@@ -30172,7 +30186,7 @@
   "ok": true,
   "ran_at": "2026-12-10T21:03:06Z",
   "fixes_updated_at": "2026-12-10T21:03:06Z",
-  "fixes_age_hours": 0.9,
+  "fixes_age_hours": 1.0,
   "fixes_matches": 350,
   "log_tail": [
    "budget 700s of this run, read 300, deferred 0, reason: the queue finished",
@@ -30210,8 +30224,8 @@
      "ratio": 0.9708
     },
     "scorers": {
-     "present": 320,
-     "ratio": 0.9329
+     "present": 329,
+     "ratio": 0.9592
     }
    },
    "metrics": {
@@ -30690,11 +30704,11 @@
      ]
     }
    ],
-   "bytes": 5621895,
-   "sha256": "95410d780a50f7c079dd16677de320294244691931cbd74c500b2f24d55e0f0c",
-   "canon": "5a918212bd37f61ca613443bb8e86593c6705cc755b07195374fda7ffe22ca85",
-   "substantive": "66b8f99b3123e741d8650474baf533fb6d4bd3ae6d2f8a0809de0c8c2345a1e3",
-   "source_stamp": "2026-12-10T21:56:07Z",
+   "bytes": 5628822,
+   "sha256": "ef2ef927b2e24173a0cfad22d256b58c171bc656e91c7cca31fa294f79103f5e",
+   "canon": "9c0171bb7e06e5d36f928ed9e3afb72d2b18e0d6a2c59e99e64e30d91b184002",
+   "substantive": "b7ee67bfbd562f2f4faee994f27dceaf78cd0ba63409eb46d55da69f898658aa",
+   "source_stamp": "2026-12-10T21:59:49Z",
    "merged_keys": 363,
    "population": {
     "rule": "kickoff_passed",
@@ -30703,22 +30717,22 @@
     "field_checks_over": 799
    },
    "stamps": {
-    "updated_at": "2026-12-10T21:56:07Z"
+    "updated_at": "2026-12-10T21:59:49Z"
    },
-   "content": "80df05d6f39e70affc25b007b7799b1dd1cca26ab9dca7798745dde304757088",
-   "stamp": "2026-12-10T21:56:07Z",
+   "content": "8b0465029bdf5a45a5012972fee3a8a8f9a28f55173c2afa5f0da1fa449c24fd",
+   "stamp": "2026-12-10T21:59:49Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1.5,
+   "age_minutes": 1.3,
    "coverage_records": 343,
    "content_records": 343,
    "content_fields": {
     "channel_ar": 290,
     "score_home": 333,
-    "scorers": 320
+    "scorers": 329
    },
    "complete_ratio": 0.9708,
    "photos": {
-    "checked": 978,
+    "checked": 1007,
     "invalid": 0,
     "placeholder": 0
    },
@@ -31133,8 +31147,8 @@
    "content": "22df85841a14eb94c3243999bae603c57d00c712d783e8bb861a9954cc182475",
    "stamp": "2026-12-10T09:36:39Z",
    "stamp_field": "updated_at",
-   "age_minutes": 740.9,
-   "age_unproven": 741,
+   "age_minutes": 744.5,
+   "age_unproven": 744,
    "coverage_records": 444,
    "content_records": 444,
    "content_fields": {
@@ -31290,7 +31304,7 @@
    "content": "5c78469dc530942bc9cf00d29bdc330591fe3d6bc768a26ee0816002b438ae4d",
    "stamp": "2026-12-10T20:27:31+00:00",
    "stamp_field": "generated_at",
-   "age_minutes": 90.1,
+   "age_minutes": 93.6,
    "coverage_records": 296,
    "content_records": 296,
    "content_fields": {
@@ -31349,8 +31363,8 @@
    "content": "a9219b2f3733244ce23f7d2c6d44cee38f8778861ea30dd67a66f18b21026c70",
    "stamp": "2026-12-07T09:23:34Z",
    "stamp_field": "checked_at",
-   "age_minutes": 5074.0,
-   "age_unproven": 5074,
+   "age_minutes": 5077.6,
+   "age_unproven": 5078,
    "coverage_records": 495,
    "content_records": 495,
    "content_fields": {
@@ -31405,7 +31419,7 @@
    "content": "93d6e796a6b7d5b1577f8b857670b509606760cfaadbb34c76ef8a0db678af61",
    "stamp": "2026-12-09T04:10:55Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2506.7,
+   "age_minutes": 2510.2,
    "coverage_records": 758,
    "content_records": 758,
    "content_fields": {
@@ -31434,8 +31448,8 @@
    "empty": 0,
    "fields": {
     "minute": {
-     "present": 86,
-     "ratio": 0.3197
+     "present": 85,
+     "ratio": 0.316
     },
     "score_365_folded": {
      "present": 267,
@@ -31454,10 +31468,10 @@
      "count": 2
     },
     "finished_with_clock": {
-     "count": 84
+     "count": 83
     },
     "finished_without_clock": {
-     "count": 183
+     "count": 184
     },
     "finished_but_not_over": {
      "count": 2,
@@ -31503,33 +31517,33 @@
     {
      "check": "live_score_centre_unverified",
      "count": 2,
-     "detail": "2 row(s) disagree with a centre score that carries no verified read, so which side is wrong is not established here: 2026-12-08|20:00|ys:10252|ys:9847 (live 3-2, centre 1-1, centre source live-lane/unstated); 2026-12-10|20:00|ys:9860|ys:10116 (live 1-0, centre 0-0, centre source live-lane/365scores)",
+     "detail": "2 row(s) disagree with a centre score that carries no verified read, so which side is wrong is not established here: 2026-12-08|20:00|ys:10252|ys:9847 (live 3-2, centre 1-1, centre source live-lane/unstated); 2026-12-10|20:00|ys:8178|ys:10188 (live 2-0, centre 3-0, centre source live-lane/365scores)",
      "sample": [
       "2026-12-08|20:00|ys:10252|ys:9847 (live 3-2, centre 1-1, centre source live-lane/unstated)",
-      "2026-12-10|20:00|ys:9860|ys:10116 (live 1-0, centre 0-0, centre source live-lane/365scores)"
+      "2026-12-10|20:00|ys:8178|ys:10188 (live 2-0, centre 3-0, centre source live-lane/365scores)"
      ],
      "blocking": false
     }
    ],
    "warnings": [],
-   "bytes": 2056397,
-   "sha256": "74d407d514fa555d082973add27660016f78650da42ffc9ed6d871630d9c7da3",
-   "canon": "26c54a32d3bf993638806d2cca2656f5b39b6c74356d4fc004d3cecc3a3dcf51",
-   "substantive": "fff286026606543c023c37f7e6fdb6a8013a75213683ecdfe31ca940322f5f50",
-   "source_stamp": "2026-12-10T21:55:47Z",
+   "bytes": 2056419,
+   "sha256": "ea2ee1c65ef0bf1ca4a33892e3e531e8776807e18ec1a4b632eb03f9f766a3d1",
+   "canon": "c40cd9b234c29b49ca97a2dfade77261e428c62d8bb236f979fa2a9341bb73f4",
+   "substantive": "581bf5cb1ca25de752419a985e4a7653a561b9075589eec7cf44ba2ea0f94642",
+   "source_stamp": "2026-12-10T21:58:35Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-10T21:55:47Z",
-    "generated_utc": "2026-12-10T21:55:18.085Z"
+    "updated_at": "2026-12-10T21:58:35Z",
+    "generated_utc": "2026-12-10T21:58:08.028Z"
    },
-   "content": "5023822fe21e7ca87ef7dfd5065f9a4529bd2849e2aa51ee6688688aa7f74bff",
-   "stamp": "2026-12-10T21:55:47Z",
+   "content": "c7b17034973a1abf5b190778e2d7d6c6abe1016e3cf963112980fe62dfb898b4",
+   "stamp": "2026-12-10T21:58:35Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1.8,
+   "age_minutes": 2.6,
    "coverage_records": 269,
    "content_records": 267,
    "content_fields": {
-    "minute": 86,
+    "minute": 85,
     "score_365_folded": 267,
     "events": 253
    },
@@ -31550,25 +31564,25 @@
   "news.json": {
    "file": "news.json",
    "status": "fail",
-   "records": 171,
-   "complete": 171,
+   "records": 176,
+   "complete": 176,
    "partial": 0,
    "empty": 0,
    "fields": {
     "title_ar": {
-     "present": 171,
+     "present": 176,
      "ratio": 1.0
     },
     "published_at": {
-     "present": 171,
+     "present": 176,
      "ratio": 1.0
     }
    },
    "metrics": {
     "title_truncated": {
      "count": 12,
-     "total": 171,
-     "ratio": 0.0702,
+     "total": 176,
+     "ratio": 0.0682,
      "detail": "ticker line ends mid-sentence with an ellipsis",
      "rows": [
       "622a1d1ab5f1",
@@ -31586,6 +31600,11 @@
      "detail": "em/en dash used as a value in a rendered field",
      "sample": [
       [
+       "c90ed9ad4558",
+       "lineup_absent",
+       "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة"
+      ],
+      [
        "55ba45055477",
        "lineup_absent",
        "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة"
@@ -31602,11 +31621,6 @@
       ],
       [
        "91dcb8c3004e",
-       "lineup_absent",
-       "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة"
-      ],
-      [
-       "4627f026c842",
        "lineup_absent",
        "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة"
       ]
@@ -31664,6 +31678,11 @@
      "detail": "em/en dash inside a prose field",
      "sample": [
       [
+       "c90ed9ad4558",
+       "body_ar",
+       "رودرا (ESPN): داخل ريال مدريد، يرون أن التشكيلة التي واجهت أرسنال هي التشكيلة ال"
+      ],
+      [
        "55ba45055477",
        "body_ar",
        "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة"
@@ -31680,11 +31699,6 @@
       ],
       [
        "91dcb8c3004e",
-       "body_ar",
-       "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة"
-      ],
-      [
-       "4627f026c842",
        "body_ar",
        "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة"
       ]
@@ -31718,26 +31732,26 @@
      ]
     }
    ],
-   "bytes": 224643,
-   "sha256": "c7def2d667fac1ed8102f19ec4a8bea70df81226a1c2ecc39774a4acb3b01bf9",
-   "canon": "daca9022a5bdff32104729edc7deaa8b6456e3aa3fe5abb520f68be73a35f56f",
-   "substantive": "f2a5afcf3bf8b7e2c208cecbeb7770bdf4dd6337bca6d55f6ebc44ada7c686c5",
-   "source_stamp": "2026-12-10T21:54:23Z",
+   "bytes": 226543,
+   "sha256": "2942fb27e6e064c7f7435f3e2620d4f62c84ebf9dbd282870e3fc45e8752c0b0",
+   "canon": "107327519592e88fca5139e8868178fbadaa5ed966566c64fd46f5a4168c03be",
+   "substantive": "a7933880668b09f94b5ce9cdfe6321c9e4597968724400020a4ade6ff39e178f",
+   "source_stamp": "2026-12-10T21:56:35Z",
    "merged_keys": 0,
    "window_measured": true,
    "stamps": {
-    "updated_at": "2026-12-10T21:54:23Z",
-    "refreshed_at": "2026-12-10T21:54:23Z"
+    "updated_at": "2026-12-10T21:56:35Z",
+    "refreshed_at": "2026-12-10T21:56:35Z"
    },
-   "content": "00fe7d55df907a4f2c5a893a8a83577af089ac4fa4e7ea44d50f477d294150e8",
-   "stamp": "2026-12-10T21:54:23Z",
+   "content": "0d9f548b9a99fd7ceb67c2eae72db98ca2f427e75af5ebe8a68f1682972eb36e",
+   "stamp": "2026-12-10T21:56:35Z",
    "stamp_field": "updated_at",
-   "age_minutes": 3.2,
-   "coverage_records": 171,
-   "content_records": 171,
+   "age_minutes": 4.6,
+   "coverage_records": 176,
+   "content_records": 176,
    "content_fields": {
-    "title_ar": 171,
-    "published_at": 171
+    "title_ar": 176,
+    "published_at": 176
    },
    "complete_ratio": 1.0,
    "photos": {
@@ -31750,7 +31764,7 @@
     "ok": 0,
     "note": "skipped"
    },
-   "coverage_rows": 171
+   "coverage_rows": 176
   },
   "player_names_ar.json": {
    "file": "player_names_ar.json",
@@ -31788,7 +31802,7 @@
    "content": "379400de9aa41247627ca35f321b74f0582788c127bfa175bbcc4a2a61ffc239",
    "stamp": "2026-12-10T21:43:23Z",
    "stamp_field": "updated_at",
-   "age_minutes": 14.2,
+   "age_minutes": 17.8,
    "coverage_records": 3921,
    "content_records": 3921,
    "content_fields": {
@@ -31846,7 +31860,7 @@
    "content": "e8d65cfeda8ebef05381a8d59650a1b3d104a5d729adc7ee53859e105a8c0458",
    "stamp": "2026-12-10T18:47:41Z",
    "stamp_field": "updated_at",
-   "age_minutes": 189.9,
+   "age_minutes": 193.5,
    "coverage_records": 75,
    "content_records": 71,
    "content_fields": {
@@ -31928,19 +31942,19 @@
    ],
    "warnings": [],
    "bytes": 2235815,
-   "sha256": "47de285898d158edca64a8c1b12a9fe233c673f3d69d6083c47ef497b3515647",
-   "canon": "a2294df2b0e43c00153ece7e9de3bf350d2119457c8172ce221cd2a271eab1d8",
-   "substantive": "538f9f741bee561b614fdbf16791382465c1a704a168cb3e92a52d8f1cff9460",
-   "source_stamp": "2026-12-10T21:47:35Z",
+   "sha256": "f6c449070000bba40bc9473b32149fc9f0be4fb9b39e25cd02f68b7ce0694059",
+   "canon": "3a0160edff64ffa6a546472a4a1e2b481c3f4cc273b8b8452640495524972c44",
+   "substantive": "67b7cb4a882e02616352e7c8ae32eb069575869667b26ad2319657291c3af22f",
+   "source_stamp": "2026-12-10T21:56:42Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-10T21:47:35Z",
-    "generated_at": "2026-12-10T21:45:16.407491+00:00"
+    "updated_at": "2026-12-10T21:56:42Z",
+    "generated_at": "2026-12-10T21:54:21.245760+00:00"
    },
-   "content": "da9c2dab2dcdd80d117efb55256b0557fd970a82a8ce1a6b187cb3dadcaa3eb5",
-   "stamp": "2026-12-10T21:47:35Z",
+   "content": "991ebea42b96fab5295f76f7183372984bb05cadeb9760ce235248d3a489b72a",
+   "stamp": "2026-12-10T21:56:42Z",
    "stamp_field": "updated_at",
-   "age_minutes": 10.0,
+   "age_minutes": 4.4,
    "coverage_records": 111,
    "content_records": 106,
    "content_fields": {
@@ -32142,10 +32156,10 @@
     {
      "check": "details_index_behind_centre",
      "count": 1,
-     "detail": "the details index says 2026-12-10T21:03:23Z and match_center.json says 2026-12-10T21:56:07Z, so the index is 53 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it",
+     "detail": "the details index says 2026-12-10T21:03:23Z and match_center.json says 2026-12-10T21:59:49Z, so the index is 56 minutes behind the file it is built from (allowance 30): nothing is rebuilding it, and the app draws its details from it",
      "sample": [
       "2026-12-10T21:03:23Z",
-      "2026-12-10T21:56:07Z"
+      "2026-12-10T21:59:49Z"
      ]
     },
     {
@@ -32398,7 +32412,7 @@
    "content": "85226f853095d90b21036adf923052cdf21c88dfde987e6dc6a13b8a763786a6",
    "stamp": "2026-12-10T21:03:23Z",
    "stamp_field": "updated_at",
-   "age_minutes": 54.2,
+   "age_minutes": 57.8,
    "coverage_records": 1056,
    "content_records": 1056,
    "content_fields": {
@@ -32517,7 +32531,7 @@
    "content": "4083b6d4c49736a5b7f0729f77b8cba848a110cd472e6a37cfc8e1410246d572",
    "stamp": "2026-12-10T18:57:58Z",
    "stamp_field": "updated_at",
-   "age_minutes": 179.6,
+   "age_minutes": 183.2,
    "coverage_records": 85,
    "content_records": 56,
    "content_fields": {
@@ -32601,8 +32615,8 @@
    "content": "294a12901f57ed8f16a77db228b5a09a26fc0809a58704367b30ac721374b089",
    "stamp": "2026-12-10T15:46:20Z",
    "stamp_field": "updated_at",
-   "age_minutes": 371.2,
-   "age_unproven": 371,
+   "age_minutes": 374.8,
+   "age_unproven": 375,
    "coverage_records": 40,
    "content_records": 38,
    "content_fields": {
@@ -32660,7 +32674,7 @@
    "content": "818ce2224b123a5e4a80838eaef632ad2470ed483c0df9f17c5b0608e1fda08f",
    "stamp": "2026-12-10T04:22:04Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1055.5,
+   "age_minutes": 1059.1,
    "coverage_records": 35,
    "content_records": 35,
    "content_fields": {
@@ -32684,23 +32698,23 @@
   "match_scorers.json": {
    "file": "match_scorers.json",
    "status": "fail",
-   "records": 343,
-   "complete": 337,
+   "records": 358,
+   "complete": 352,
    "partial": 6,
    "empty": 0,
    "fields": {
     "scorers": {
-     "present": 282,
-     "ratio": 0.8222
+     "present": 303,
+     "ratio": 0.8464
     },
     "final_score": {
-     "present": 317,
-     "ratio": 0.9242
+     "present": 332,
+     "ratio": 0.9274
     }
    },
    "metrics": {
     "scorer_name_unknown": {
-     "count": 18,
+     "count": 19,
      "total": null,
      "ratio": 0.0,
      "detail": "goals whose source did not name the scorer (null, not a placeholder)",
@@ -32713,9 +32727,9 @@
      ]
     },
     "scorers_awaiting_parse": {
-     "count": 23,
-     "total": 343,
-     "ratio": 0.0671,
+     "count": 17,
+     "total": 358,
+     "ratio": 0.0475,
      "detail": "rows whose scorer list is empty because no source has parsed them yet (scorers_state not_parsed)",
      "rows": [
       "2026-12-07|15:00|ys:685307|ys:1068865",
@@ -32726,9 +32740,9 @@
      ]
     },
     "scorer_name_ar_missing": {
-     "count": 18,
-     "total": 906,
-     "ratio": 0.0199,
+     "count": 19,
+     "total": 971,
+     "ratio": 0.0196,
      "detail": "goals whose scorer carries no Arabic name, so the screen has nothing to draw",
      "rows": [
       "2026-12-02|19:00|ys:4032|ys:7854",
@@ -32740,15 +32754,15 @@
     },
     "final_score_missing": {
      "count": 0,
-     "total": 317,
+     "total": 332,
      "ratio": 0.0,
      "detail": "kickoff has passed and the row carries no final score",
      "rows": []
     },
     "final_score_missing_before_kickoff": {
      "count": 26,
-     "total": 343,
-     "ratio": 0.0758,
+     "total": 358,
+     "ratio": 0.0726,
      "detail": "no final score yet because the kickoff is still ahead - expected, not a defect",
      "rows": [
       "2026-12-10|NA|ys:101752|ys:101745",
@@ -32811,7 +32825,7 @@
     },
     {
      "check": "scorer_name_unknown",
-     "count": 18,
+     "count": 19,
      "detail": "goals whose source did not name the scorer (null, not a placeholder)",
      "sample": [
       [
@@ -32838,7 +32852,7 @@
     },
     {
      "check": "scorers_awaiting_parse",
-     "count": 23,
+     "count": 17,
      "detail": "rows whose scorer list is empty because no source has parsed them yet (scorers_state not_parsed)",
      "sample": [
       "2026-12-07|15:00|ys:685307|ys:1068865",
@@ -32850,7 +32864,7 @@
     },
     {
      "check": "scorer_name_ar_missing",
-     "count": 18,
+     "count": 19,
      "detail": "goals whose scorer carries no Arabic name, so the screen has nothing to draw",
      "sample": [
       [
@@ -32888,28 +32902,28 @@
      ]
     }
    ],
-   "bytes": 720402,
-   "sha256": "a6df45899ab106b5bc39dfe422e7b78f610af35857ab2a464c3b3a822a5c0a42",
-   "canon": "cfe9f98219621b9f92b041322b46fc2ed22d8635427f829c1317e007c51f6864",
-   "substantive": "adb25c95a095c15b6656c0e9cc33c18e46e1aa6f685a3962fc2bf00e8d2b4220",
-   "source_stamp": "2026-12-10T20:09:07Z",
-   "merged_keys": 224,
+   "bytes": 759389,
+   "sha256": "28e72d22c8ed7dfd5cf13b3f957c80dfd2f92181c7415276c3a19e4a0b4048b2",
+   "canon": "6c64fa2fc7c1bf947320b417ba94cb04f7af7dcb9d2c248e0f0c7a268109adf2",
+   "substantive": "0757964a40bf050d195b6cba24358f04015810b08d714fda6a015b6cb76f0798",
+   "source_stamp": "2026-12-10T21:59:36Z",
+   "merged_keys": 223,
    "stamps": {
-    "updated_at": "2026-12-10T20:09:07Z"
+    "updated_at": "2026-12-10T21:59:36Z"
    },
-   "content": "23e12de57f2d6a1039d3fc9d727ccfc2e0355f5e4c27b9912911124473d22473",
-   "stamp": "2026-12-10T20:09:07Z",
+   "content": "d292e4b6b4306c703f25000c16acf94b109a43f7ce0d3f33b030a523ed7d2fc0",
+   "stamp": "2026-12-10T21:59:36Z",
    "stamp_field": "updated_at",
-   "age_minutes": 108.5,
-   "coverage_records": 343,
-   "content_records": 319,
+   "age_minutes": 1.5,
+   "coverage_records": 358,
+   "content_records": 334,
    "content_fields": {
-    "scorers": 282,
-    "final_score": 317
+    "scorers": 303,
+    "final_score": 332
    },
-   "complete_ratio": 0.9825,
+   "complete_ratio": 0.9832,
    "photos": {
-    "checked": 913,
+    "checked": 979,
     "invalid": 0,
     "placeholder": 0
    },
@@ -32918,7 +32932,7 @@
     "ok": 0,
     "note": "skipped"
    },
-   "coverage_rows": 343
+   "coverage_rows": 358
   },
   "channel_alias_ar.json": {
    "file": "channel_alias_ar.json",
@@ -32943,7 +32957,7 @@
    "content": "ea67f0867a60e193cf973980f1839d0e4268b788848f15438eafc0639236ab41",
    "stamp": "2026-12-10T21:26:19Z",
    "stamp_field": "generated_at",
-   "age_minutes": 31.3,
+   "age_minutes": 34.8,
    "coverage_records": 94,
    "content_records": 0,
    "content_fields": {},
@@ -33011,7 +33025,7 @@
    "content": "3f112b72db93e11aff04b27c856067c4f4d335ba5415d312daabfad72965d95d",
    "stamp": "2026-12-10T04:22:04Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1055.5,
+   "age_minutes": 1059.1,
    "coverage_records": 693,
    "content_records": 0,
    "content_fields": {},
@@ -33116,7 +33130,7 @@
    "content": "264ab5f99bfe5079154240f248996d1b6b37c653bef90b11b764be39b313ff46",
    "stamp": "2026-12-07T17:43:30+02:00",
    "stamp_field": "generated_at",
-   "age_minutes": 4694.1,
+   "age_minutes": 4697.6,
    "coverage_records": 495,
    "content_records": 0,
    "content_fields": {},
@@ -33156,7 +33170,7 @@
    "content": "d19b8f99c3ac695dc9e2c9c2b6a1d2f8757fb659766cdce129a1af071bc02079",
    "stamp": "2026-12-07T05:58:00Z",
    "stamp_field": "generated_at",
-   "age_minutes": 5279.6,
+   "age_minutes": 5283.1,
    "coverage_records": 83,
    "content_records": 0,
    "content_fields": {},
@@ -33196,7 +33210,7 @@
    "content": "beb0f935c55923a81a1f2be0676c0558c66953237b6e73067b631517d2e416bd",
    "stamp": "2026-12-10T14:46:51Z",
    "stamp_field": "generated_at",
-   "age_minutes": 430.7,
+   "age_minutes": 434.3,
    "coverage_records": 84,
    "content_records": 0,
    "content_fields": {},
@@ -33335,7 +33349,7 @@
    "content": "df9b3315787196b7366759fb4ad9a6513645ecea2230dfb38e1b6920d034519a",
    "stamp": "2026-12-10T21:51:32Z",
    "stamp_field": "generated_at",
-   "age_minutes": 6.0,
+   "age_minutes": 9.6,
    "coverage_records": 92,
    "content_records": 0,
    "content_fields": {},
@@ -33387,7 +33401,7 @@
    "content": "7f4bb13eab13493b0b176dae119a54300712844d84c6d77449d1f4aec4c2860b",
    "stamp": "2026-12-08T06:19:00Z",
    "stamp_field": "updated_at",
-   "age_minutes": 3818.6,
+   "age_minutes": 3822.1,
    "coverage_records": 13,
    "content_records": 0,
    "content_fields": {},
@@ -33460,7 +33474,7 @@
    "content": "8136be64b2163fd31a017f4fb8f13365b6dbb30937565577e13429bf64a069c2",
    "stamp": "2026-12-10T16:16:30Z",
    "stamp_field": "generated_at",
-   "age_minutes": 341.1,
+   "age_minutes": 344.6,
    "coverage_records": 13,
    "content_records": 0,
    "content_fields": {},
@@ -33500,7 +33514,7 @@
    "content": "a91c64a5381ffba37a6ceb7a988b37c84a33af1b5728e618c2e684bede8dd4f8",
    "stamp": "2026-12-10T16:49:37Z",
    "stamp_field": "cycle_at",
-   "age_minutes": 308.0,
+   "age_minutes": 311.5,
    "coverage_records": 5,
    "content_records": 0,
    "content_fields": {},
@@ -33573,7 +33587,7 @@
    "content": "ab80df307eff816775c2e4a91c6584a15a05d5ccc7db46e0c5227eda6bd52f83",
    "stamp": "2026-11-28T12:55:52Z",
    "stamp_field": "generated_at",
-   "age_minutes": 17821.7,
+   "age_minutes": 17825.3,
    "coverage_records": 14,
    "content_records": 0,
    "content_fields": {},
@@ -33613,7 +33627,7 @@
    "content": "31c5b7dd4c476aa6e37e6872bf4ff82c619f771066c560f0dca720a9a8d00c48",
    "stamp": "2026-12-07T17:43:30+02:00",
    "stamp_field": "generated_at",
-   "age_minutes": 4694.1,
+   "age_minutes": 4697.6,
    "coverage_records": 1,
    "content_records": 0,
    "content_fields": {},
@@ -33686,7 +33700,7 @@
    "content": "4c5694b0edb20d1350e22a5ecaa47a92ba18738f2acfc3c84047c6380fbd9ed4",
    "stamp": "2026-12-10T19:53:57.412959Z",
    "stamp_field": "generated_at",
-   "age_minutes": 123.6,
+   "age_minutes": 127.2,
    "coverage_records": 8,
    "content_records": 0,
    "content_fields": {},
@@ -33726,7 +33740,7 @@
    "content": "2fe08702123a65ebde0509efe6edf3fb3198c64f30aad42e16a088e610e1f048",
    "stamp": "2026-12-10T21:22:30Z",
    "stamp_field": "generated_at",
-   "age_minutes": 35.1,
+   "age_minutes": 38.6,
    "coverage_records": 232,
    "content_records": 0,
    "content_fields": {},
@@ -33795,7 +33809,7 @@
    "content": "c3b775f0bab70e20677f80d0d66cbe3040964505ebd68e480ad2d86608d2497f",
    "stamp": "2026-12-10T13:01:59.058025Z",
    "stamp_field": "updated_at",
-   "age_minutes": 535.6,
+   "age_minutes": 539.2,
    "coverage_records": 286,
    "content_records": 0,
    "content_fields": {},
@@ -33835,7 +33849,7 @@
    "content": "568de392f777542782d4b2f8021d4da4db477ccc8f030d1c8ed662f202ed6cf0",
    "stamp": "2026-12-10T20:59:14Z",
    "stamp_field": "updated_at",
-   "age_minutes": 58.3,
+   "age_minutes": 61.9,
    "coverage_records": 22,
    "content_records": 0,
    "content_fields": {},
@@ -33864,18 +33878,18 @@
    "errors": [],
    "warnings": [],
    "bytes": 10345,
-   "sha256": "e434b31346bf2910da7afc1c8cab48d5f79e7092eca629a259175eabf49f376b",
-   "canon": "74298058f9e414365de8e6ba26cb286d634983e0f66344d713ea21498f41dada",
+   "sha256": "319e2a41112957984a43ee1ee4d082bb67434d7f5f19aca110bd2ff35141038e",
+   "canon": "1581ebef69be7d79e7e6b48a511110b753fc32dcd8dcbf925c24285b393d8dff",
    "substantive": "013915e65a435ab410300f4d65b38ee41c35a6d3e18d307630e65bf991a4b0fb",
-   "source_stamp": "2026-12-10T21:40:47Z",
+   "source_stamp": "2026-12-10T21:58:50Z",
    "merged_keys": 0,
    "stamps": {
-    "generated_at": "2026-12-10T21:40:47Z"
+    "generated_at": "2026-12-10T21:58:50Z"
    },
    "content": "013915e65a435ab410300f4d65b38ee41c35a6d3e18d307630e65bf991a4b0fb",
-   "stamp": "2026-12-10T21:40:47Z",
+   "stamp": "2026-12-10T21:58:50Z",
    "stamp_field": "generated_at",
-   "age_minutes": 16.8,
+   "age_minutes": 2.3,
    "coverage_records": 27,
    "content_records": 0,
    "content_fields": {},
@@ -33937,18 +33951,18 @@
    ],
    "warnings": [],
    "bytes": 219562,
-   "sha256": "eca28a9e14e39a609e41c981c04512d76df2a63cc8d7e5a6a8c58597127574a3",
-   "canon": "a042ffb1a4926e970ba74bcb1d7670c8dc42e2b030ba45344bac49bd2dc4be48",
-   "substantive": "056a0fa27e23f620d50a366afa054bfbd90e2e3fd8066a98a57db1abf7369981",
-   "source_stamp": "2026-12-10T21:47:43Z",
+   "sha256": "febacb887c2e022d00ceb0d257fadc7973e16b2c4008de8043b047f23ab6d881",
+   "canon": "b3cf541bc1f579c57267cd22f84258a0760ff1052a47f9c17b9a032b5617b275",
+   "substantive": "185353b015432443dd079ea1f8f492fb02fe0285a89cffaee83f5da4677e8366",
+   "source_stamp": "2026-12-10T21:56:51Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-10T21:47:43Z"
+    "updated_at": "2026-12-10T21:56:51Z"
    },
-   "content": "7b3e257c39111fc7c05e1be9a0d1bc69d872162760816018e3e9d1bfbcdb1abe",
-   "stamp": "2026-12-10T21:47:43Z",
+   "content": "3141b4b4e1e2b28935aba351e8224c43121410758151607673da0ae76945958b",
+   "stamp": "2026-12-10T21:56:51Z",
    "stamp_field": "updated_at",
-   "age_minutes": 9.9,
+   "age_minutes": 4.3,
    "coverage_records": 686,
    "content_records": 0,
    "content_fields": {},
@@ -33989,7 +34003,7 @@
    "content": "33e2604d6b54bdd3d6226c42913a9c92741a5b4992d62654471f1829727a1a2d",
    "stamp": "2026-12-06T15:47:41Z",
    "stamp_field": "generated_utc",
-   "age_minutes": 6129.9,
+   "age_minutes": 6133.5,
    "coverage_records": 38,
    "content_records": 0,
    "content_fields": {},
@@ -34030,7 +34044,7 @@
    "content": "6405845ef4e8abc062593d4efa172267f4b882c69fe5571f97c83a3559336bb5",
    "stamp": "2026-12-10T20:56:43.775Z",
    "stamp_field": "updated_at",
-   "age_minutes": 60.8,
+   "age_minutes": 64.4,
    "coverage_records": 50,
    "content_records": 0,
    "content_fields": {},
@@ -34284,7 +34298,7 @@
    "content": "919f398c62e5d15bdcfb416ffe8cd04783e143a31815a8bc0bf79df617063754",
    "stamp": "2026-12-10T21:26:51Z",
    "stamp_field": "updated_at",
-   "age_minutes": 30.7,
+   "age_minutes": 34.3,
    "coverage_records": 1015,
    "content_records": 0,
    "content_fields": {},
@@ -34357,7 +34371,7 @@
    "content": "b0a5fcff06a112b5611349c330816a0ba3365cc9232ba052a754c6b9d6b23021",
    "stamp": "2026-12-10T20:18:28Z",
    "stamp_field": "updated_at",
-   "age_minutes": 99.1,
+   "age_minutes": 102.7,
    "coverage_records": 295,
    "content_records": 0,
    "content_fields": {},
@@ -34430,7 +34444,7 @@
    "content": "7b865a3b9339751b722feb85368bfa3571d06c857468d537707608624b966548",
    "stamp": "2026-12-10T20:59:57Z",
    "stamp_field": "updated_at",
-   "age_minutes": 57.6,
+   "age_minutes": 61.2,
    "coverage_records": 367,
    "content_records": 0,
    "content_fields": {},
@@ -34555,19 +34569,19 @@
     }
    ],
    "warnings": [],
-   "bytes": 668278,
-   "sha256": "3359f86797088e32de7b80ffe03e9a72962db115ff5342419349bc6af2578d6c",
-   "canon": "ae210741d02f38fd2b3bbc99207285b1d0c863e3368d9652baa78ca96aa3a943",
-   "substantive": "f0f7a2753e128939d5cf947decad90227260fec846d3165f22b730e596978161",
-   "source_stamp": "2026-12-10T21:55:47Z",
+   "bytes": 668281,
+   "sha256": "a009522affa4c81fbeed3cbf66ad8ded793c55bc3912ad2f6553a4c323b2579c",
+   "canon": "11ffcf8b3b9f9449dedd2633e0e76830750e3d9fef80f07350052ac9521d4526",
+   "substantive": "79760dd51c916ecc74cf6717c3958c58b3ee7d820f39ff4fbec60d71af62db4a",
+   "source_stamp": "2026-12-10T21:58:35Z",
    "merged_keys": 0,
    "stamps": {
-    "updated_at": "2026-12-10T21:55:47Z"
+    "updated_at": "2026-12-10T21:58:35Z"
    },
-   "content": "d00e23d726b2a81c159bf03860d62510a003f6b1d381bd796fcd24f93aae5e5e",
-   "stamp": "2026-12-10T21:55:47Z",
+   "content": "6d64d00e64a568f8443c8c4a242009e78004b1b8dd8f15354e4b820c6a9ddac6",
+   "stamp": "2026-12-10T21:58:35Z",
    "stamp_field": "updated_at",
-   "age_minutes": 1.8,
+   "age_minutes": 2.6,
    "coverage_records": 423,
    "content_records": 0,
    "content_fields": {},
@@ -34609,7 +34623,7 @@
    "content": "c72d7bc6b61fe1fd2195704fdf0852240fc2a4372a3bc6cc2341ee3d7272f97d",
    "stamp": "2026-12-10T12:01:03Z",
    "stamp_field": "updated_at",
-   "age_minutes": 596.5,
+   "age_minutes": 600.1,
    "coverage_records": 28,
    "content_records": 0,
    "content_fields": {},
@@ -34681,7 +34695,7 @@
    "content": "0ebbeb156cf642eeb95ff98577e5a8176f40d82c9f093b409835c73582235d0d",
    "stamp": "2026-12-10T21:39:25Z",
    "stamp_field": "updated_at",
-   "age_minutes": 18.2,
+   "age_minutes": 21.7,
    "coverage_records": 799,
    "content_records": 0,
    "content_fields": {},
@@ -34721,7 +34735,7 @@
    "content": "b4148d39889e4277313f9b044298766cc7b9aac62626492f69cb1f0f2567be29",
    "stamp": "2026-12-06",
    "stamp_field": "generated_at",
-   "age_minutes": 7077.6,
+   "age_minutes": 7081.1,
    "coverage_records": 7,
    "content_records": 0,
    "content_fields": {},
@@ -34826,7 +34840,7 @@
    "content": "73d04a49422bf0758e8a4a5e568a278393da970938ce72a9adc4a919c94eeaae",
    "stamp": "2026-12-10T04:22:04Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1055.5,
+   "age_minutes": 1059.1,
    "coverage_records": 283,
    "content_records": 0,
    "content_fields": {},
@@ -34918,7 +34932,7 @@
    "content": "3864cf3da21fe8183c322f0ddb166aa70ef5c67e738e7f8a7fdd8993df94ba1b",
    "stamp": "2026-12-04T04:31:41.831919Z",
    "stamp_field": "generated_at",
-   "age_minutes": 9685.9,
+   "age_minutes": 9689.4,
    "coverage_records": 171,
    "content_records": 0,
    "content_fields": {},
@@ -34979,19 +34993,19 @@
     }
    ],
    "warnings": [],
-   "bytes": 8397,
-   "sha256": "2e9cb20d01949252c9bd17b8fbb1207bd3ce6b41a16670438fe3fd38dd9a402b",
-   "canon": "bcf56f4668e9cfab16d53246098214da84ba167e670741d539a933ce58440206",
-   "substantive": "fbaf1b89f26f9d0ef1766ce4b82eeb468e3e85aec3e915f0d2a210a98aa906c2",
-   "source_stamp": "2026-12-10T21:56:14Z",
+   "bytes": 8395,
+   "sha256": "00e12fcbe42fc7b99305f56ef7263da82bd3a245f549f46e4d0a7416c69aa20f",
+   "canon": "0bdfbb973d0197171689294e8069255ef64e5f9bc4b4f7342ff90747c8c7d5ae",
+   "substantive": "25ab89005e1dd6e29e9fd4aec3a3650bee759455e1b61c8f353fa781a7349f3f",
+   "source_stamp": "2026-12-10T21:59:55Z",
    "merged_keys": 0,
    "stamps": {
-    "generated_at": "2026-12-10T21:56:14Z"
+    "generated_at": "2026-12-10T21:59:55Z"
    },
-   "content": "b83991f188db603598a3130f2e56e5a21933b0e545c48e2103f46763feab881c",
-   "stamp": "2026-12-10T21:56:14Z",
+   "content": "4294541cd110541f69d43a4d9a731df248efa7ae99b5c46443128ffca86cbba3",
+   "stamp": "2026-12-10T21:59:55Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1.3,
+   "age_minutes": 1.2,
    "coverage_records": 18,
    "content_records": 0,
    "content_fields": {},
@@ -35019,19 +35033,19 @@
    "metrics": {},
    "errors": [],
    "warnings": [],
-   "bytes": 12117,
-   "sha256": "8afa2600098f695ed88af6ac44c36506ba6e0b7f8f52c350b93b888c99a13c97",
-   "canon": "6c5718a6159c3088982d5635b4eaad300d160eaa8d55abe2f9f8d1243fe66549",
-   "substantive": "825e5ee941ee7b6e09f6c0353223ab518d2b731543a5455aa2293ac70b64c1db",
-   "source_stamp": "2026-12-10T21:56:14Z",
+   "bytes": 12076,
+   "sha256": "7111f7975f443c8e5a0947e570c1e8d6e70e26ac5097524c6fef1ea8eccfe908",
+   "canon": "332b1f4b6546bc578e9cd88614087e125ae08b10e86e047d3f0a3445110991e8",
+   "substantive": "4a2c9bec6dbf1054092eded0f96c14af8961c7b062876e9490426301e7cfe5d6",
+   "source_stamp": "2026-12-10T21:59:56Z",
    "merged_keys": 0,
    "stamps": {
-    "generated_at": "2026-12-10T21:56:14Z"
+    "generated_at": "2026-12-10T21:59:56Z"
    },
-   "content": "825e5ee941ee7b6e09f6c0353223ab518d2b731543a5455aa2293ac70b64c1db",
-   "stamp": "2026-12-10T21:56:14Z",
+   "content": "4a2c9bec6dbf1054092eded0f96c14af8961c7b062876e9490426301e7cfe5d6",
+   "stamp": "2026-12-10T21:59:56Z",
    "stamp_field": "generated_at",
-   "age_minutes": 1.3,
+   "age_minutes": 1.2,
    "coverage_records": 62,
    "content_records": 0,
    "content_fields": {},
@@ -35071,7 +35085,7 @@
    "content": "f8b67c344f47673c32c1dfe389cdefb210f9e46241a10aabc29d9c2170079ea0",
    "stamp": "2026-12-09T10:29:17Z",
    "stamp_field": "updated_at",
-   "age_minutes": 2128.3,
+   "age_minutes": 2131.9,
    "coverage_records": 410,
    "content_records": 0,
    "content_fields": {},
@@ -35111,7 +35125,7 @@
    "content": "a3901f4bde18a9ef8bd48f21456de1a1e7526cc7c8fe9115e4c461d6c37cc6fa",
    "stamp": "2026-12-07T09:53:41Z",
    "stamp_field": "generated_at",
-   "age_minutes": 5043.9,
+   "age_minutes": 5047.5,
    "coverage_records": 784,
    "content_records": 0,
    "content_fields": {},
@@ -35151,7 +35165,7 @@
    "content": "c610702a762c03f9c43efe9be956a739162d7aee4b520705f21ddc90c09f5036",
    "stamp": "2026-12-07T05:58:32Z",
    "stamp_field": "generated_at",
-   "age_minutes": 5279.0,
+   "age_minutes": 5282.6,
    "coverage_records": 828,
    "content_records": 0,
    "content_fields": {},
@@ -35180,18 +35194,18 @@
    "errors": [],
    "warnings": [],
    "bytes": 47268,
-   "sha256": "6171d601bee194e787604c97f3ea2d2abb95294edbf70b0ad258d7520cca526e",
-   "canon": "9e2ad33ffb7ffea2431c52e33d780842b3e770e18d67dbfc826e78674a93c380",
+   "sha256": "ed5e0dfafa3be3f757440442730ded54b3c0228c770c04adbbc14a9ae4ac158c",
+   "canon": "f19d3e6e1d5e19d73bdd9fadfeebadc7a76efc796c3ee05063e2349838d7a543",
    "substantive": "3993b4fe533cd4dd11829c278fe4283b1402c84a84ab2a4341d9144e474786ad",
-   "source_stamp": "2026-12-10T21:40:47Z",
+   "source_stamp": "2026-12-10T21:58:50Z",
    "merged_keys": 0,
    "stamps": {
-    "generated_at": "2026-12-10T21:40:47Z"
+    "generated_at": "2026-12-10T21:58:50Z"
    },
    "content": "3993b4fe533cd4dd11829c278fe4283b1402c84a84ab2a4341d9144e474786ad",
-   "stamp": "2026-12-10T21:40:47Z",
+   "stamp": "2026-12-10T21:58:50Z",
    "stamp_field": "generated_at",
-   "age_minutes": 16.8,
+   "age_minutes": 2.3,
    "coverage_records": 103,
    "content_records": 0,
    "content_fields": {},
@@ -35231,7 +35245,7 @@
    "content": "536aac5cddc4892fe4c8fd5e5a93a55e40b64728607f830c49ccb9e2af0ebe89",
    "stamp": "2026-12-06T01:16:35Z",
    "stamp_field": "updated_at",
-   "age_minutes": 7001.0,
+   "age_minutes": 7004.6,
    "coverage_records": 98,
    "content_records": 0,
    "content_fields": {},
@@ -35271,7 +35285,7 @@
    "content": "3b47c3ae67f1702356d163726148fcaa34813dff7261701f832aab17b4c9fd7b",
    "stamp": "2026-12-07T19:10:25Z",
    "stamp_field": "generated_at",
-   "age_minutes": 4487.2,
+   "age_minutes": 4490.7,
    "coverage_records": 392,
    "content_records": 0,
    "content_fields": {},
@@ -35311,7 +35325,7 @@
    "content": "2059c69835876f664555d48cbcba31390d267a8b930b086de6a6b2308ae597ea",
    "stamp": "2026-12-08T22:17:12Z",
    "stamp_field": "generated_at",
-   "age_minutes": 2860.4,
+   "age_minutes": 2863.9,
    "coverage_records": 469,
    "content_records": 0,
    "content_fields": {},
@@ -35351,7 +35365,7 @@
    "content": "7b9bcc01c352670506e14d2397c90921650a27712d77882a9b8259dbf134a64e",
    "stamp": "2026-12-05T23:53:00.890Z",
    "stamp_field": "generated_at",
-   "age_minutes": 7084.6,
+   "age_minutes": 7088.1,
    "coverage_records": 268,
    "content_records": 0,
    "content_fields": {},
@@ -35424,7 +35438,7 @@
    "content": "25635a6c222bc6c70ac9ebaaed47ca2a100bf111b2078a44ad38703de0d40777",
    "stamp": "2026-12-10T13:11:16Z",
    "stamp_field": "generated_at",
-   "age_minutes": 526.3,
+   "age_minutes": 529.9,
    "coverage_records": 222,
    "content_records": 0,
    "content_fields": {},
@@ -35605,21 +35619,5 @@
    "match_channels_entries"
   ]
  },
- "history_kept": 50,
- "commentator_reads": {
-  "generated_at": "2026-12-10T21:59:55Z",
-  "reason_rows_without_in_window_read": 522,
-  "reference": 71,
-  "in_window_share": 0.0,
-  "reads": 234,
-  "reads_in_window": 0,
-  "unsupported_by_reason": {
-   "not_published": 190,
-   "not_read_in_window": 150,
-   "read_no_commentator_field": 45,
-   "page_has_no_broadcast_block": 124,
-   "channel_listed_commentator_not_listed": 12,
-   "read_not_delivered": 1
-  }
- }
+ "history_kept": 50
 }

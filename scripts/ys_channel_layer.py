@@ -428,6 +428,22 @@ def write(path, obj):
     os.replace(tmp, path)
 
 
+def recount(layer):
+    """The counts describe the rows this file holds, not the rows an earlier pass held.
+
+    2026-12-10: the published channel_ys_layer.json said `counts.rows: 60` over a list of 58, and 48 with a
+    channel over 46. The fetch pass computes the counts from the list it is about to write, but `--apply`
+    collapses two rows for one ysscores page, dedupes them by key after a key migration and drops rows whose
+    kickoff is older than STALE_H - and then wrote the file with the counts the fetch pass had left there. A
+    count that is carried instead of derived is a count that lies the moment the list changes under it.
+    """
+    rows = layer.get('matches') or []
+    layer['counts'] = {'rows': len(rows),
+                       'with_channel': sum(1 for r in rows if r.get('channel')),
+                       'with_commentator': sum(1 for r in rows if r.get('commentator'))}
+    return layer['counts']
+
+
 def followed_keys():
     """The fixture keys the feed follows, read from the centre.
 
@@ -622,9 +638,7 @@ def fetch(args):
     layer['note'] = ('Channel/commentator layer for match_channels.json. One GET per match page, 62 s apart. '
                      'A row carries only what the page named; placeholders became null. Applied into '
                      'match_channels.json by this script --apply, never by the Action that fills it.')
-    layer['counts'] = {'rows': len(layer['matches']),
-                       'with_channel': sum(1 for r in layer['matches'] if r.get('channel')),
-                       'with_commentator': sum(1 for r in layer['matches'] if r.get('commentator'))}
+    recount(layer)
     write(LAYER, layer)
     print('layer written: %d rows, %d with a channel, %d with a commentator' % (
         layer['counts']['rows'], layer['counts']['with_channel'], layer['counts']['with_commentator']))
@@ -1101,6 +1115,7 @@ def apply_layer(args):
     if len(dedup) != len(layer['matches']):
         print('layer rows deduped by key: %d -> %d' % (len(layer['matches']), len(dedup)))
         layer['matches'] = sorted(dedup.values(), key=lambda r: (r.get('kickoff_utc') or '', r.get('match_key') or ''))
+        collapsed = True
     # a fixture that kicked off more than a day ago is no longer something the layer can usefully apply (the
     # published row already carries whatever it learned), so the unmatched count does not grow with old rows
     cutoff = (now() - dt.timedelta(hours=STALE_H)).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -1153,6 +1168,7 @@ def apply_layer(args):
     write(CHANNELS, pub)
     if migrated or collapsed or _additions:
         layer['updated'] = stamp()
+        recount(layer)
         write(LAYER, layer)
     print('applied: %d rows, %d channel pairs, %d commentators, %d pairs scoped, %d keys migrated, %d headings purged' % (
         added, pairs_added, comm_added, scoped, migrated, purged))

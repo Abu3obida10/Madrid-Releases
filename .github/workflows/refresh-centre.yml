@@ -178,7 +178,7 @@ jobs:
             # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a
             # 165-row match_center.json. A generated file has no merge, so a lost race now discards the commit and
             # the outer loop rebuilds from the new base instead.
-            if PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores tests.test_center_channel_shape tests.test_center_status_vocabulary' bash scripts/push.sh; then
               cat /tmp/push.out
               python3 scripts/push_verify.py --files match_center.json state.json data/score_backfill.json
               exit 0

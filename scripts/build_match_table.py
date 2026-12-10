@@ -29,6 +29,7 @@ from net_url import quote_url  # a url that carries text is quoted before it rea
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import prev_row  # noqa: E402  one lookup for "the row this one replaces", shared by every builder
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, 'match_table.json')
@@ -57,6 +58,12 @@ def get(url):
 def norm(s):
     return ar.fold(s, letters=ar.LETTERS_WIDE,
                    strip_after=r'\b(الدوري|دوري|كأس|بطولة|المحترفين|المحترفة|الممتاز|الممتازة)\b')
+
+
+# The fields 365scores does not publish and this build must not lose: they are carried out of the file it replaces.
+CARRY_FIELDS = ('ys_team_id', 'crest', 'home_points', 'home_won', 'home_drawn', 'home_lost',
+                'home_goals_for', 'home_goals_against', 'away_points', 'away_won',
+                'away_drawn', 'away_lost', 'away_goals_for', 'away_goals_against')
 
 
 def num(v):
@@ -226,7 +233,8 @@ def main():
 
     index = competition_index()
     print('365 index: %d named competitions with standings' % len(index))
-    stats = {'linked': 0, 'unlinked': 0, 'updated': 0, 'added': 0, 'no_table': 0, 'rows': 0, 'refused': 0}
+    stats = {'linked': 0, 'unlinked': 0, 'updated': 0, 'added': 0, 'no_table': 0, 'rows': 0, 'refused': 0,
+             'carry_source_competitor_id': 0, 'carry_name_ar': 0, 'carry_ambiguous': 0, 'carry_missing': 0}
     added_names = []
     for comp, info in (lmap.get('competitions') or {}).items():
         if only and comp not in only:
@@ -285,14 +293,11 @@ def main():
                    'played': num(r.get('gamePlayed')), 'source': '365scores',
                    'source_competitor_id': str(comp_obj.get('id'))}
             if old:
-                prev = next((x for x in old.get('rows') or [] if norm(x.get('name_ar')) == norm(nm)), None)
-                if prev:
-                    # carry the fields 365scores does not publish, so a refresh never thins the file
-                    for k in ('ys_team_id', 'crest', 'home_points', 'home_won', 'home_drawn', 'home_lost',
-                              'home_goals_for', 'home_goals_against', 'away_points', 'away_won',
-                              'away_drawn', 'away_lost', 'away_goals_for', 'away_goals_against'):
-                        if prev.get(k) is not None:
-                            row[k] = prev[k]
+                # carry the fields 365scores does not publish, so a refresh never thins the file. The lookup is
+                # the shared one: the source id decides, the folded name is the fallback (2026-12-10 - the name
+                # alone lost three rows and 13 values when the source rewrote a word).
+                _row, basis = prev_row.carry(row, old.get('rows') or [], CARRY_FIELDS)
+                stats['carry_' + (basis or 'missing')] = stats.get('carry_' + (basis or 'missing'), 0) + 1
             want = decided.get(str(row.get('ys_team_id') or ''))
             if want and want != row.get('name_ar'):
                 row['name_ar_from_source'] = row.get('name_ar')
@@ -320,6 +325,10 @@ def main():
         stats['rows'] += len(new_rows)
 
     print('linked=%(linked)d unlinked=%(unlinked)d no_table=%(no_table)d refused=%(refused)d updated=%(updated)d added=%(added)d rows=%(rows)d' % stats)
+    # A carry that fell back to the name is worth counting: it is the case that breaks when the source rewrites a
+    # word, and carry_missing is the case that already broke. Both are printed so neither can go quiet.
+    print('carry: by source id %(carry_source_competitor_id)d, by folded name %(carry_name_ar)d, '
+          'ambiguous %(carry_ambiguous)d, missing %(carry_missing)d' % stats)
     for a in added_names:
         print('  ADDED', a)
     # local safety net for the publisher's regression guard: a rebuild must never carry fewer

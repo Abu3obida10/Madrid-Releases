@@ -51,7 +51,10 @@ class Fold(unittest.TestCase):
 class Dispute(unittest.TestCase):
     def test_both_names_are_kept_and_neither_is_chosen(self):
         r = rec()
-        self.assertEqual(B.apply_commentator_dispute(r, FG), 1)
+        # two changes now: the dispute block and the state it sets on the row (2026-12-10 04:24: a dispute
+        # nobody reads is the same as no dispute, so `commentator_state` says `disputed` and the card keeps its name)
+        self.assertEqual(B.apply_commentator_dispute(r, FG), 2)
+        self.assertEqual(r['commentator_state'], 'disputed')
         self.assertEqual(r['commentator_ar'], 'عامر عبدالله', 'the card name was overwritten')
         d = r['commentator_dispute']
         self.assertEqual(d['status'], 'both kept: two sources name two people')

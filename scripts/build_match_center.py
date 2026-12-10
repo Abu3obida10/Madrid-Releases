@@ -2807,6 +2807,19 @@ def load_filgoal_commentators():
             continue
         out[mk] = {'name_ar': name, 'source': 'filgoal_match_page', 'source_label': 'data/filgoal_match_pages.json',
                    'source_url': e.get('source_url'), 'read_at_utc': e.get('read_at_utc')}
+    # 2026-12-10 04:24: a filgoal page is filed under the key the lane had when it read it, and the
+    # centre's key for that fixture has moved since. Measured on the served centre: 47 rows have a filgoal page
+    # that prints their name, and the dispute rule could only see 11 of them because the other 36 sat under a
+    # legacy key. The bridge is the row's own `legacy_keys`, so no key is guessed and no name is matched across
+    # fixtures.
+    for row in (load(CHANNELS).get('matches') or []):
+        mk = row.get('match_key')
+        if not mk or mk in out:
+            continue
+        for legacy in row.get('legacy_keys') or []:
+            if legacy in out:
+                out[mk] = dict(out[legacy], read_from_legacy_key=legacy)
+                break
     return out
 
 
@@ -2831,6 +2844,9 @@ def apply_commentator_dispute(rec, fg):
             if k in rec:
                 rec.pop(k, None)
                 changed += 1
+        if rec.get('commentator_state') == 'disputed':
+            rec['commentator_state'] = rec.pop('commentator_state_before_dispute', None)
+            changed += 1
         return changed
     if fold_person_name(cur) == fold_person_name(other):
         variant = {'kept': cur, 'other': other, 'source': fg.get('source'),
@@ -2853,10 +2869,173 @@ def apply_commentator_dispute(rec, fg):
     if rec.get('commentator_dispute') != dispute:
         rec['commentator_dispute'] = dispute
         changed += 1
+    # 2026-12-10 04:24: "the five that differ get `disputed`, not `confirmed`, and the card keeps
+    # the name it carries". A dispute block nobody reads is the same as no dispute, so the row's own state says it.
+    if rec.get('commentator_state') != 'disputed':
+        if rec.get('commentator_state'):
+            rec['commentator_state_before_dispute'] = rec['commentator_state']
+        rec['commentator_state'] = 'disputed'
+        changed += 1
     if 'commentator_name_variant' in rec:
         rec.pop('commentator_name_variant', None)
         changed += 1
     return changed
+
+
+COMMENTATOR_SAID_BY_ABSENT = 'pair_carries_no_commentator_source'
+
+
+def commentator_said_by(pair):
+    """(the source that said this pair's name, why it cannot be named) - read from the pair, nothing else.
+
+    2026-12-10 04:24: ten names on the card were traced to the file that carried them and stopped
+    there - `match_channels.json` says which lane copied the pair, not who said the name. The pair itself records
+    that in `commentator_source` (written by all four pair writers: `channel_listing_layer`, `ys_channel_layer`,
+    `merge_channel_fill`, `commentator_lane`), and `build_broadcasts.commentator_source_of` derives it from
+    `commentator_sources`/`commentator_evidence` when only those exist. The centre never read it, so the row could
+    not answer the one question a wrong name raises. `sources`/`source_label` are deliberately not read here: they
+    name where the row's CHANNEL came from, and on rows that carry both they name a different source than the
+    name's own record does.
+    """
+    if not isinstance(pair, dict):
+        return None, 'no_pair'
+    one = str(pair.get('commentator_source') or '').strip()
+    if one:
+        return one, None
+    seen = pair.get('commentator_sources')
+    if isinstance(seen, str):
+        seen = [seen]
+    seen = [x.strip() for x in (seen or []) if isinstance(x, str) and x.strip()]
+    if len(seen) == 1:
+        return seen[0], None
+    if len(seen) > 1:
+        return None, 'several_sources_named'
+    ev = pair.get('commentator_evidence')
+    if isinstance(ev, dict) and len(ev) == 1:
+        only = next(iter(ev))
+        entry = ev[only] if isinstance(ev[only], dict) else {}
+        shown = (entry.get('name') or '').strip()
+        # a source whose evidence carries a different name did not supply this one
+        if only and (not shown or fold_person_name(shown) == fold_person_name(pair.get('commentator'))):
+            return only.strip(), None
+    return None, COMMENTATOR_SAID_BY_ABSENT
+
+
+EVIDENCE_FILE = os.path.join(ROOT, 'pipeline', 'channel_evidence.json')
+CHANNEL_FILL_FILE = os.path.join(ROOT, 'data', 'channel_fill.json')
+
+
+def load_commentator_page_index():
+    """match_key -> [(folded name, page, read time, the file that holds them)] for pages already read.
+
+    2026-12-10 04:24: 35 of the 225 names on the card had the fixture, the name, the page and the
+    read time in a committed file - `pipeline/channel_evidence.json`, `data/channel_fill.json`,
+    `channel_ys_layer.json` - and the centre carried none of it. Those pages were read; joining them is not a new
+    read, it is the hop the row was missing. Only a page whose own record carries the same name counts.
+    """
+    out = {}
+
+    def put(mk, name, page, when, label):
+        name = (name or '').strip() if isinstance(name, str) else ''
+        page = (page or '').strip() if isinstance(page, str) else ''
+        when = (when or '').strip() if isinstance(when, str) else ''
+        if not (mk and name and page and when):
+            return
+        out.setdefault(mk, []).append((fold_person_name(name), page, when, label))
+
+    for r in (load(EVIDENCE_FILE).get('channels') or []):
+        if isinstance(r, dict):
+            put(r.get('match_key'), r.get('commentator_ar'), r.get('source_url'), r.get('read_at_utc'),
+                'pipeline/channel_evidence.json')
+    for r in (load(CHANNEL_FILL_FILE).get('rows') or []):
+        if isinstance(r, dict):
+            put(r.get('match_key'), r.get('commentator_ar'), r.get('source_url'), r.get('checked_at'),
+                'data/channel_fill.json')
+    for r in (load(YS_LAYER).get('matches') or []):
+        if isinstance(r, dict):
+            put(r.get('match_key'), r.get('commentator') or r.get('commentator_ar'), r.get('url'),
+                r.get('fetched_at'), 'channel_ys_layer.json')
+    return out
+
+
+def settle_commentator_provenance(rec, ch, page_index=None):
+    """Say who said the name, and put the page behind it when a committed file already holds that page.
+
+    2026-12-10 04:24, two orders in one pass:
+      * the source of a name goes on the row as `said_by`; when the pair names none, the row says so in
+        `said_by_absent` instead of leaving a field that reads like provenance and is not. `source` stays the
+        LANE key (it drives COMMENTATOR_RANK and six tests assert it) and `source_label`/`read_from` stay the file
+        that lane read - neither of them ever claimed to be the source of the name.
+      * a page a committed file already holds for this fixture and this name is joined onto the row, marked with
+        the file it came from, and never over a page the row already carries.
+    """
+    name = (rec.get('commentator_ar') or '').strip()
+    if not name:
+        return 0
+    prov = rec.get('commentator_provenance')
+    if not isinstance(prov, dict):
+        prov = {}
+    want = fold_person_name(name)
+    pair = None
+    for p in ((ch or {}).get('pairs') or []):
+        if isinstance(p, dict) and fold_person_name(p.get('commentator')) == want:
+            pair = p
+            break
+    changed = 0
+    said, absent = commentator_said_by(pair)
+    if said:
+        if prov.get('said_by') != said:
+            prov['said_by'] = said
+            changed += 1
+        if 'said_by_absent' in prov:
+            prov.pop('said_by_absent', None)
+            changed += 1
+    else:
+        if prov.get('said_by_absent') != absent:
+            prov['said_by_absent'] = absent
+            changed += 1
+        if 'said_by' in prov:
+            prov.pop('said_by', None)
+            changed += 1
+    if not (prov.get('source_url') and prov.get('read_at_utc')):
+        page = None
+        ev = (pair or {}).get('commentator_evidence')
+        if isinstance(ev, dict):
+            for src, entry in ev.items():
+                if not isinstance(entry, dict):
+                    continue
+                shown = (entry.get('name') or '').strip()
+                url, when = (entry.get('url') or '').strip(), (entry.get('read_at') or '').strip()
+                if shown and url and when and fold_person_name(shown) == want:
+                    page = (url, when, 'pairs[].commentator_evidence.' + str(src))
+                    break
+        if page is None:
+            for cand in (page_index or {}).get(rec.get('match_key') or '', []):
+                if cand[0] == want:
+                    page = (cand[1], cand[2], cand[3])
+                    break
+        if page:
+            prov['source_url'], prov['read_at_utc'] = page[0], page[1]
+            prov['read_at_source'] = 'joined_from_' + page[2]
+            prov['page_joined_from'] = page[2]
+            prov.pop('page_not_recorded', None)
+            changed += 1
+    if changed or rec.get('commentator_provenance') is not prov:
+        rec['commentator_provenance'] = prov
+    return changed
+
+
+def fg_record_for(fg_map, rec):
+    """The filgoal record for this row, under the row's own key and then under the keys it used to have."""
+    if not fg_map:
+        return None
+    hit = fg_map.get(rec.get('match_key'))
+    if hit:
+        return hit
+    for legacy in rec.get('legacy_keys') or []:
+        if legacy in fg_map:
+            return fg_map[legacy]
+    return None
 
 
 def mark_commentator_page_not_recorded(rec):
@@ -3935,6 +4114,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     rf_by_key = load_referee_fill()
     ca_by_key = load_commentator_absent()
     fg_commentators = load_filgoal_commentators()
+    page_index = load_commentator_page_index()
 
     ch_for = {}
     added_from_channels = []
@@ -4049,7 +4229,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
-        apply_commentator_dispute(rec, fg_commentators.get(rec.get('match_key')))
+        apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
+        settle_commentator_provenance(rec, ch, page_index)
         mark_commentator_page_not_recorded(rec)
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
@@ -4105,7 +4286,8 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
-        apply_commentator_dispute(rec, fg_commentators.get(rec.get('match_key')))
+        apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
+        settle_commentator_provenance(rec, ch, page_index)
         mark_commentator_page_not_recorded(rec)
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))

@@ -549,35 +549,29 @@ def label_competition(rows, centre_rows):
     it from the centre's `competition_ar` on the rows it builds, and a carried row keeps its bytes, so a row
     written before that line existed never got one. 163 of the 191 have a centre row by `match_key`.
 
-    The other 28 are left as they are: the centre does not carry their key, so it said nothing about them, and
-    `competition_absent` would claim it said "no competition". That note is for a key the centre carries with no
-    competition, and nothing else.
+    The other 28 are left as they are: the centre does not carry their key, so it said nothing about them, and a
+    note saying they have no competition would claim it did. A centre row that publishes no competition is a gap
+    in the centre and is counted in `feed_gate` (`centre_competition_blank`), not written onto every reader's row.
     """
-    by_key, blank = {}, set()
+    by_key = {}
     for r in centre_rows or []:
         k = str(r.get('match_key') or '')
-        if not k:
-            continue
         label = (r.get('competition_ar') or '').strip()
-        if label:
+        if k and label:
             by_key[k] = label
-        else:
-            blank.add(k)
-    labelled = absent = untouched = 0
+    labelled = untouched = 0
     for m in rows:
-        k = str(m.get('match_key') or '')
-        if k in by_key:
-            m['competition'] = by_key[k]
-            m['competition_ar'] = by_key[k]
-            m.pop('competition_absent', None)
+        want = by_key.get(str(m.get('match_key') or ''))
+        if want:
+            m['competition'] = want
+            m['competition_ar'] = want
             labelled += 1
-        elif k in blank:
-            m['competition_absent'] = 'the centre carries this key with no competition'
-            absent += 1
         else:
-            m.pop('competition_absent', None)
             untouched += 1
-    return {'labelled': labelled, 'absent': absent, 'untouched': untouched}
+        # this builder does not write `competition_absent`, so a row that still carries it from an older file
+        # does not keep it through a build.
+        m.pop('competition_absent', None)
+    return {'labelled': labelled, 'untouched': untouched}
 
 
 def backfill_kickoffs(rows, centre_rows):
@@ -734,8 +728,8 @@ def main(argv=None):
         if _r.get('match_key') not in _built_keys:
             _r['carried'] = True
     _comp = label_competition(doc['matches'], center.get('matches') or [])
-    print('COMPETITION from the centre: %d | centre carries the key with no competition: %d | rows the centre '
-          'does not carry: %d' % (_comp['labelled'], _comp['absent'], _comp['untouched']))
+    print('COMPETITION from the centre: %d | rows the centre does not carry, left as they are: %d'
+          % (_comp['labelled'], _comp['untouched']))
     backfilled, no_kickoff = backfill_kickoffs(doc['matches'], center.get('matches') or [])
     # A `confirmed` goal with no page behind it is the value the card refuses. The
     # events this run built already name their page; the carried ones get theirs back from the game id and the read
@@ -748,7 +742,6 @@ def main(argv=None):
     _pages = normalise_event_pages(doc['matches'])
     _no_page = mark_events_without_a_page(doc['matches'])
     doc['counts'] = dict(doc.get('counts') or {}, competition_labelled=_comp['labelled'],
-                         competition_absent_rows=_comp['absent'],
                          competition_no_centre_row=_comp['untouched'], source_urls_backfilled=_witnessed,
                          source_urls_no_page=_no_page['no_page_in_this_read'],
                          source_urls_not_recorded=_no_page['not_recorded_by_the_builder'],

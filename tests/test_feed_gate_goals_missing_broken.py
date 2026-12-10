@@ -22,7 +22,9 @@ class TheBrokenLine(unittest.TestCase):
         self.assertEqual(V.goals_missing_broken_at(900), 90)
 
     def test_the_tolerance_and_the_outage_are_not_the_same_number(self):
-        self.assertEqual(V.GOALS_MISSING_CEILING, 2)
+        # 2026-12-10: the tolerance is 0 - the served file carried no finished row with a result and no goal list,
+        # so the ceiling is the rule "no such row", not a budget. The outage floor is unchanged.
+        self.assertEqual(V.GOALS_MISSING_CEILING, 0)
         self.assertEqual(V.GOALS_MISSING_BROKEN_ROWS, 20)
         self.assertEqual(V.GOALS_MISSING_BROKEN_SHARE, 0.10)
 

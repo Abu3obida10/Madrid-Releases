@@ -959,6 +959,11 @@ STATS_CONFLICT_CEILING = 5
 # The file carried 0 rows at fault on 552b08a while the ceiling recorded 4, so the
 # gate read a gap of 4 and stopped the publish over a number nobody was at fault for. The ceiling comes down to
 # the number the file carries, in the commit that publishes it: zero, and every early read is a decision again.
+# 2026-12-10: a ceiling fixed in code above a state that is computed is a guard that closes in silence - the
+# published file carried 5 disagreeing stat fields under a ceiling of 60, and the finished-rows baseline that sat
+# at 364 skipped two checks on every run without printing a line. A ceiling is measured on the file it guards.
+# At 0 there is no tolerance, so there is nothing to be "stale" against: the stale direction of both ceilings
+# below is gone, not muted, and the up direction is the whole check.
 SCORE_READ_BEFORE_END_CEILING = 0
 
 # A score's read time is measured from the kickoff, so a kickoff this feed cannot
@@ -988,7 +993,9 @@ def kickoff_verified(row):
 # an hour late on a busy day would otherwise stop the whole feed publish over three missing goal lists, and the app
 # would show no scores at all. The block for a real outage is `goals_missing_broken` (missing greater than max(20
 # rows, 10% of finished rows)), added by patch 0017 - not this pair. Measured 0 at 2026-12-08T22:20Z.
-GOALS_MISSING_CEILING = 2
+# 0 at 2026-12-10T03:57:17Z: the served file carried no finished row with a result, no goal list and no reason.
+# A ceiling of 0 is a rule ("no such row"), not a tolerance, and it cannot go stale.
+GOALS_MISSING_CEILING = 0
 # Where the tolerance above stops being a late source and becomes an outage. A share alone is wrong in both
 # directions - 10% of a quiet three-row day is nothing, and 20 rows on a 900-row Saturday is noise - so the floor is
 # the larger of the two, and both numbers are named here so the next reader moves one on purpose.
@@ -2065,15 +2072,6 @@ def check_score_read(res, rows, ctx):
                   "now): the score is a mid-match read, re-read the page or correct it in "
                   "data/score_corrections.json" % (SCORE_READ_FLOOR_MIN_GATE, SCORE_READ_BEFORE_END_CEILING,
                                                    len(early)), early)
-    elif len(early) < SCORE_READ_BEFORE_END_CEILING:
-        # The same rule as the goals ceiling: the number printed next to a check must be
-        # the rows at fault, and the ceiling is named as a ceiling.
-        add_error(res, "score_read_before_end_ceiling_stale",
-                  SCORE_READ_BEFORE_END_CEILING - len(early),
-                  "rows at fault: %d; recorded ceiling: %d; gap: %d - lower SCORE_READ_BEFORE_END_CEILING to %d in "
-                  "this commit, or it stops measuring anything"
-                  % (len(early), SCORE_READ_BEFORE_END_CEILING, SCORE_READ_BEFORE_END_CEILING - len(early),
-                     len(early)))
     else:
         add_metric(res, "score_read_before_end", len(early), len(finished),
                    "finished rows whose score was read before minute %d: the read is kept and flagged, unchanged "
@@ -2097,13 +2095,6 @@ def check_score_read(res, rows, ctx):
                   "finished rows with a result, no goal list and no reason rose above the recorded ceiling of %d "
                   "(%d now): an absence nobody wrote reads as 'there were no goals'" % (GOALS_MISSING_CEILING,
                                                                                        len(missing)), missing)
-    elif len(missing) < GOALS_MISSING_CEILING:
-        # "الرقم اللي بيطبع هو السقف مش عدد الصفوف... يطبع الصفوف (٠) والسقف في نفس
-        # السطر، وبطريقة تفرّق بينهم." The count is the gap, and the line names the rows at fault and the ceiling
-        # apart from it, so nobody reads the ceiling as a number of broken rows again.
-        add_error(res, "goals_missing_ceiling_stale", GOALS_MISSING_CEILING - len(missing),
-                  "rows at fault: %d; recorded ceiling: %d; gap: %d - lower GOALS_MISSING_CEILING to %d in this "
-                  "commit" % (len(missing), GOALS_MISSING_CEILING, GOALS_MISSING_CEILING - len(missing), len(missing)))
     else:
         add_metric(res, "goals_state", len(finished), len(rows),
                    "finished rows carrying a result and a goals_state, with the missing count unchanged against the "

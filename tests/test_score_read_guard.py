@@ -15,7 +15,6 @@ import json
 import os
 import sys
 import unittest
-from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -214,52 +213,32 @@ class TheGateFailsBothWays(unittest.TestCase):
         C.annotate_goals_state(rows)
         return rows
 
-    def test_one_fewer_than_the_ceiling_fails_as_stale(self):
-        # The shipped ceiling is 0, so the stale direction is exercised against a ceiling the file can be short of:
-        # the branch still has to work the day a tolerance comes back.
-        with mock.patch.object(V, 'SCORE_READ_BEFORE_END_CEILING', 4):
-            rows = self._full_feed(3, V.GOALS_MISSING_CEILING)
-            checks = {e['check'] for e in self._run(rows)['errors']}
-        self.assertIn('score_read_before_end_ceiling_stale', checks)
+    def test_there_is_no_stale_direction_left_to_fire(self):
+        # 2026-12-10: the stale branch was len(early) < 0 with a ceiling of 0 - a condition that cannot be true.
+        # A guard that cannot fire is not a guard, so it is gone rather than muted, and a file with no early read
+        # produces no ceiling line at all.
+        rows = self._full_feed(0, 0)
+        checks = {e['check'] for e in self._run(rows)['errors']}
+        self.assertNotIn('score_read_before_end_ceiling_stale', checks)
+        self.assertNotIn('goals_missing_ceiling_stale', checks)
 
     def test_a_small_document_is_judged_too(self):
-        """2026-12-10: the finished-rows baseline that used to skip this on a small document is gone. It sat at 364
-        while the centre carried 293 finished rows, so it skipped the check on every run and nothing said so. The
-        stale line now fires on any document, and it names the rows at fault apart from the ceiling - a small
-        document reads "rows at fault: 0; recorded ceiling: 2", not "two broken rows"."""
-        rows = [row(scorers={'home': [{'player': 'a'}], 'away': [{'player': 'b'}]})]
+        """2026-12-10: the finished-rows baseline that used to skip the ceiling checks on a small document is gone.
+        It sat at 364 while the centre carried 293 finished rows, so it skipped them on every run and nothing said
+        so. The up direction now runs on any document, and the ceiling it names is the one the file is held to."""
+        rows = [row(home=2, away=1, scorers={'home': [], 'away': []})]
         C.annotate_score_read(rows)
         C.annotate_goals_state(rows)
         res = self._run(rows)
-        checks = {e['check'] for e in res['errors']}
-        self.assertIn('goals_missing_ceiling_stale', checks)
-        stale = [e for e in res['errors'] if e['check'] == 'goals_missing_ceiling_stale'][0]
-        self.assertIn('rows at fault: 0', stale['detail'])
-        # the score-read ceiling is 0, so its stale direction (len(early) < 0) is unreachable by construction
-        self.assertNotIn('score_read_before_end_ceiling_stale', checks)
+        up = [e for e in res['errors'] if e['check'] == 'goals_missing_up']
+        self.assertEqual(len(up), 1)
+        self.assertIn('recorded ceiling of 0', up[0]['detail'])
+        self.assertIn('(1 now)', up[0]['detail'])
 
-    def test_the_stale_line_names_the_rows_and_the_ceiling_apart(self):
-        # Owner 2026-12-09 (parent): the number printed used to be the ceiling, so "2" read as two broken rows when
-        # the file carried one. The line now names the rows at fault and the ceiling separately.
-        rows = self._full_feed(V.SCORE_READ_BEFORE_END_CEILING, V.GOALS_MISSING_CEILING - 1)
-        res = self._run(rows)
-        stale = [e for e in res['errors'] if e['check'] == 'goals_missing_ceiling_stale']
-        self.assertEqual(len(stale), 1)
-        self.assertIn('rows at fault: 1', stale[0]['detail'])
-        self.assertIn('recorded ceiling: 2', stale[0]['detail'])
-
-    def test_the_stale_score_read_line_names_the_rows_and_the_ceiling_apart(self):
-        # Owner 2026-12-09 (parent): the same rule as the goals ceiling. The count is the gap, and the line names the
-        # rows at fault and the ceiling apart from it, so "3" cannot read as a ceiling or "4" as broken rows.
-        with mock.patch.object(V, 'SCORE_READ_BEFORE_END_CEILING', 4):
-            rows = self._full_feed(3, V.GOALS_MISSING_CEILING)
-            res = self._run(rows)
-        stale = [e for e in res['errors'] if e['check'] == 'score_read_before_end_ceiling_stale']
-        self.assertEqual(len(stale), 1)
-        self.assertEqual(stale[0]['count'], 1)
-        self.assertIn('rows at fault: 3', stale[0]['detail'])
-        self.assertIn('recorded ceiling: 4', stale[0]['detail'])
-        self.assertIn('gap: 1', stale[0]['detail'])
+    def test_the_goals_ceiling_is_the_number_the_file_carries(self):
+        # 0 at 2026-12-10T03:57:17Z: no finished row with a result and no goal list. A rule, not a tolerance, so
+        # it cannot go stale and there is no stale line to fire.
+        self.assertEqual(V.GOALS_MISSING_CEILING, 0)
 
     def test_the_shipped_ceiling_is_zero(self):
         # Owner 2026-12-09 (parent): measured 0 rows at fault on 552b08a while the recorded ceiling was 4, so the gate

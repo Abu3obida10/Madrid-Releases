@@ -204,19 +204,18 @@ class TickerTests(unittest.TestCase):
             ('2026-12-06T13:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا مساء اليوم'),
             ('2026-12-06T22:30:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري مساء اليوم')), NOW, stats=stats)
         win = stats['window']['minutes']
-        # 2026-12-10 (later the same day): a thin strip that reads as broken is worse than an old line, so when
-        # even the widest ladder tier holds fewer lines than the gate's floor the window opens to the build window
-        # and the old line says how old it is. What did not change: the line is never served silently as a fresh
-        # one, and the ladder's own tiers still stop at the guard.
+        # 2026-12-10 (later the same day): a thin strip that reads as broken is worse than an older line, so when
+        # even the widest ladder tier holds fewer lines than the gate's floor the window opens to six hours and an
+        # older line on it says how old it is. Six hours is the cap: the ten-hour line here is outside it and is
+        # not served at all, which is the difference between a full strip and an archive.
         self.assertEqual(win, B.DISPLAY_WINDOW_EMPTY)
+        self.assertEqual(B.DISPLAY_WINDOW_EMPTY, 360)
         self.assertEqual(B.doc_window(stats), win)
         for it in items:
             self.assertLessEqual(B.age_minutes(it['published_at'], NOW), win)
         self.assertIn('الأهلي', ' '.join(i['title_ar'] for i in items))
-        old = [i for i in items if 'إشبيلية' in i['title_ar']]
-        self.assertEqual(len(old), 1, 'the empty-window fallback serves the older line rather than a blank strip')
-        self.assertTrue(old[0].get('outside_fresh_window'))
-        self.assertEqual(old[0].get('age_minutes'), 510)
+        self.assertFalse([i for i in items if 'إشبيلية' in i['title_ar']],
+                         'a line past the six-hour cap is not served, however empty the strip is')
         fresh = [i for i in items if 'الأهلي' in i['title_ar']][0]
         self.assertFalse(fresh.get('outside_fresh_window'))
         self.assertNotIn('age_minutes', fresh)
@@ -1859,8 +1858,13 @@ class AMirrorOnlyDeskIsExcludedNotStopped(unittest.TestCase):
         self.assertEqual([r['name'] for r in block['not_read']], [])
         self.assertEqual(block['mirror_only_note'], '1 ديسكات مصدرها مرايا بس — مستثناة')
         self.assertTrue(block['ok'], 'an excluded desk is accounted for, not a fault')
-        self.assertEqual(block['degraded_counts']['mirror_only'], 1)
-        self.assertEqual(B.STATE_AR['mirror_only'], 'كل صفوفه مرايا جوجل — مستثنى من النشر')
+        # accounted for is not the same as healthy: the block says degraded, and the desk is named as unable to
+        # publish with the reason on it
+        self.assertTrue(block['degraded'])
+        self.assertEqual(block['degraded_counts']['not_publishable'], 1)
+        self.assertEqual(block['mirror_only'][0]['state'], 'not_publishable')
+        self.assertTrue(block['mirror_only'][0]['reason'])
+        self.assertEqual(B.STATE_AR['not_publishable'], B.NOT_PUBLISHABLE_AR)
 
     def test_a_desk_with_a_published_row_is_not_mirror_only(self):
         block = self.block('filgoal', {'ok': True, 'items_kept': 3, 'items_display': 1, 'mirror_only': 2})
@@ -2607,9 +2611,11 @@ class TheWindowIsFixedTest(unittest.TestCase):
         # the ladder is the only thing that widens it, and it says which tier it used
         self.assertEqual(B.DISPLAY_TIERS, (120, B.DISPLAY_MINUTES_MAX))
         self.assertEqual(B.doc_window({'window': {'minutes': B.DISPLAY_MINUTES_MAX}}), B.DISPLAY_MINUTES_MAX)
-        # a file written by the older ladder declared 360; the guard is the ladder's ceiling now, so that tier is
-        # not one this build can name and the file's own number falls back to the narrow window
-        self.assertEqual(B.doc_window({'window': {'minutes': 360}}), B.DISPLAY_MINUTES)
+        # the ladder's ceiling is the guard, and the one window above it is the empty-window fallback. A file
+        # naming that window is readable; a file naming any other number above the guard is not, and falls back.
+        self.assertEqual(B.doc_window({'window': {'minutes': 360}}), B.DISPLAY_WINDOW_EMPTY)
+        self.assertEqual(B.doc_window({'window': {'minutes': 720}}), B.DISPLAY_MINUTES)
+        self.assertEqual(B.doc_window({'window': {'minutes': 1440}}), B.DISPLAY_MINUTES)
 
     def test_the_guard_covers_every_tier_the_ladder_can_pick(self):
         """A guard that checks the first tier only is not a guard.
@@ -3254,10 +3260,24 @@ class AFeedRowCarriesTheSameVerdictAsSourceHealth(unittest.TestCase):
     def test_a_mirror_only_desk_says_mirror_only_in_feed_sources_too(self):
         block, rows = self.rows('filgoal', {'ok': True, 'items_kept': 0, 'items_display': 0, 'mirror_only': 30})
         self.assertEqual([r['name'] for r in block['mirror_only']], ['filgoal'])
-        self.assertEqual(rows['filgoal']['state'], 'mirror_only')
+        self.assertEqual(rows['filgoal']['state'], 'not_publishable')
         self.assertEqual(rows['filgoal']['mirror_rows'], 30)
-        self.assertEqual(rows['filgoal']['state_ar'], B.STATE_AR['mirror_only'])
+        self.assertEqual(rows['filgoal']['state_ar'], B.STATE_AR['not_publishable'])
         self.assertEqual(rows['filgoal']['since'], block['mirror_only'][0]['since'])
+        # the row answered and published nothing, so it does not read as ok however it is accounted for
+        self.assertFalse(rows['filgoal']['ok'])
+        self.assertTrue(rows['filgoal']['degraded'])
+        self.assertTrue(rows['filgoal']['reason'])
+
+    def test_a_desk_that_read_rows_and_published_nothing_is_not_ok(self):
+        # measured 2026-12-10 11:33Z: alarabiya_sport read 30 rows and published 0, and its row said ok because
+        # `ok` was copied from "the page answered". The page answering is not the desk publishing.
+        block, rows = self.rows('filgoal', {'ok': True, 'items_kept': 0, 'items_display': 0})
+        self.assertFalse(rows['filgoal']['ok'])
+        self.assertTrue(rows['filgoal']['degraded'])
+        block, rows = self.rows('filgoal', {'ok': True, 'items_kept': 2, 'items_display': 2})
+        self.assertTrue(rows['filgoal']['ok'])
+        self.assertNotIn('degraded', rows['filgoal'])
 
     def test_a_desk_that_published_a_row_is_not_relabelled(self):
         block, rows = self.rows('filgoal', {'ok': True, 'items_kept': 3, 'items_display': 1, 'mirror_only': 2})
@@ -3277,7 +3297,7 @@ class AFeedRowCarriesTheSameVerdictAsSourceHealth(unittest.TestCase):
         block, rows = self.rows('yallakora', {'ok': True, 'items_kept': 0, 'items_display': 9,
                                             'mirror_only': 30, 'newest_display': '2026-12-09T21:04:59Z'})
         self.assertEqual([r['name'] for r in block['mirror_only']], ['yallakora'])
-        self.assertEqual(rows['yallakora']['state'], 'mirror_only')
+        self.assertEqual(rows['yallakora']['state'], 'not_publishable')
         self.assertEqual(rows['yallakora']['state_ar'], B.MIRROR_ONLY_WITH_CARRIED_AR)
         self.assertEqual(rows['yallakora']['items_display'], 9)
 

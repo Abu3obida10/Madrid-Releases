@@ -571,6 +571,16 @@ REFUSED_KNOWN = tuple((f['name'], f.get('reason') or '', f.get('decided') or '',
                       for f in FEEDS if f.get('off_reason') == 'source_refuses_access')
 REFUSED_KNOWN_NAMES = tuple(r[0] for r in REFUSED_KNOWN)
 REFUSED_KNOWN_REASON = {r[0]: r[1] for r in REFUSED_KNOWN}
+# A desk whose rows are read and can never be published: the state is `not_publishable`, and this is the reason
+# written down once instead of rediscovered every build. Measured 2026-12-10 11:33Z on alarabiya_sport: 30 rows,
+# all 30 Google News mirrors, no `list_url`, and sitemap.xml / ar-news-sitemap.xml / /sport / /ar/sport all 403
+# to both the bot and a browser user-agent. The redirect does not decode either: the base64 payload carries no
+# URL in any of the 30, the decode endpoint answers error 3, and following the redirect returns to Google and
+# then 429. Four read paths, all measured, all closed.
+NOT_PUBLISHABLE_REASON = {
+    'alarabiya_sport': 'no list_url, mirror-only, 4 read paths 403, redirect decode 0/30',
+}
+NOT_PUBLISHABLE_AR = 'كل صفوفه مرايا — مقروء ومش بينشر'
 REFUSED_KNOWN_SINCE = {r[0]: r[2] for r in REFUSED_KNOWN}
 REFUSED_KNOWN_URL = {r[0]: r[3] for r in REFUSED_KNOWN}
 
@@ -641,17 +651,18 @@ assert max(DISPLAY_TIERS) <= DISPLAY_MINUTES_MAX
 # The ladder above widens a busy screen; it cannot fill an empty one. Measured 2026-12-10 11:33Z on a full build
 # with the publisher-list road on, counting the accepted lines in a window ending at each hour (Cairo):
 # 04:00 Cairo 11 at the 120 tier and 113 at 240; 05:00 Cairo 4 and 45; 07:00 Cairo 4 and 8. So the ladder fills
-# the strip on its own at 04:00 and 05:00, and at 07:00 it does not: four lines at 120, eight at 240, against 419
-# in the build window - and eight lines is not a thin strip, it reads as broken. The alternative to an older
-# line there is not a fresher one; it is no line at all.
+# the strip on its own at 04:00 and 05:00, and at 07:00 it does not: four lines at 120 and eight at 240, and
+# eight lines is not a thin strip, it reads as broken. The alternative to an older line there is not a fresher
+# one; it is no line at all.
 # So there is one window above the ladder that is not part of it: when the widest ladder tier still holds fewer
-# lines than the gate's floor, the window opens to the build window itself and every line outside the fresh
-# window says so on itself (`outside_fresh_window` and `age_minutes`), so the screen prints an age instead of
-# claiming the strip is two hours old. The order stays newest first, and the ceiling is the build window because
-# a source carries nothing older than that - asking for more would be asking a page for what it does not have.
-# What that costs at 07:00 Cairo, same build: 240 lines served (MAX_ITEMS), 233 of them outside the fresh window,
-# the oldest 876 minutes old.
-DISPLAY_WINDOW_EMPTY = 1440
+# lines than the gate's floor, the window opens to six hours, and every line outside the fresh window says so on
+# itself (`outside_fresh_window` and `age_minutes`), so the screen prints an age instead of claiming the strip is
+# two hours old. The order stays newest first.
+# Six hours and not the whole build window: measured on the same build, the build window served 240 lines at
+# 07:00 Cairo with 233 of them older than four hours and the oldest 876 minutes old, which is an archive rather
+# than a strip. At six hours the same build held 41 lines with the oldest at 360 minutes - a full strip that
+# still reads as today's news at seven in the morning, which is what a sport ticker at that hour is for.
+DISPLAY_WINDOW_EMPTY = 360
 # The boundary the flag is drawn at: a line older than this is outside the fresh window whatever the ladder did.
 FRESH_WINDOW_MINUTES = 240
 assert DISPLAY_WINDOW_EMPTY >= max(DISPLAY_TIERS)
@@ -1204,13 +1215,16 @@ ARTICLE_MAX_PER_BUILD = 10    # a cap so the first build after this lands cannot
 # for `min(items in the window whose desk has a container, ARTICLE_BUDGET_CEILING)`. Twenty-four costs 14 extra
 # requests on a build that already makes about 56 (+25%) and is the ceiling, not the target: a quiet window with
 # eight candidates spends eight.
-ARTICLE_BUDGET_CEILING = 34
+ARTICLE_BUDGET_CEILING = 40
 # Measured 2026-12-10 11:24Z on a full build with the publisher-list road on: 34 items inside the window carried a
 # container marker and only 24 were attempted, so ten readable stories were left behind by the number and not by
 # the work - and every one of the 24 attempts came back with a body (`attempted 24 = with_body 24`). Measured
 # again at 11:33Z with the ceiling at 34: 37 in the window, 34 attempted, 34 with a body, 8.7 seconds of fetching
 # in the build; the ten requests above the old ceiling cost 2.7 of those seconds and every one of them came back
-# with a body, so the raise buys ten lines of text on the strip, not ten attempts.
+# with a body, so the raise buys ten lines of text on the strip, not ten attempts. At 40 the same build attempts
+# all 37 that are in the window and all 37 come back with a body, for 3 more requests and 1.04 more seconds than
+# 34 - so the ceiling sits above the window instead of cutting the tail off it, and a busy hour is bounded by the
+# work in front of it.
 ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
 # The backfill gets its own budget. Sharing ARTICLE_MAX_PER_BUILD would starve it on
 # every ordinary build - a morning build takes more than ten new lines, so the first pass would spend the whole
@@ -3719,7 +3733,7 @@ MIRROR_ONLY_WITH_CARRIED_AR = 'الفيد بقى مرايا جوجل — الل�
 STATE_AR = {'stale': 'الديسك ده وقف',
             'quiet_on_display': 'المصدر بينشر، ومفيش منّه سطر جوّه نافذة العرض',
             'cadence_unknown': 'مفيش تاريخ كفاية نحكم بيه على إيقاع المصدر',
-            'mirror_only': 'كل صفوفه مرايا جوجل — مستثنى من النشر',
+            'not_publishable': NOT_PUBLISHABLE_AR,
             'channel_silent': 'القناة ساكتة من ٦ ساعات أو أكتر',
             'paused': 'القناة ساكتة ٤٨ ساعة — متوقفة لحد أول بوست جديد',
             'preview_off': 'القناة قافلة المعاينة',
@@ -3813,8 +3827,19 @@ def feed_source_row(src, h, stats=None, known_row=None):
     # after every way `state` can be set, including the known row's, so the sentence always matches the word
     if 'state_ar' not in row and row.get('state') in STATE_AR:
         row['state_ar'] = STATE_AR[row['state']]
-    if row.get('state') == 'mirror_only' and row.get('items_display'):
+    if row.get('state') == 'not_publishable' and row.get('items_display'):
         row['state_ar'] = MIRROR_ONLY_WITH_CARRIED_AR
+    # `ok` on a feed row means "answered and published", and the two were the same thing until a desk whose rows
+    # were all Google mirrors kept `ok: true` while nothing of it could be published. Measured 2026-12-10 11:33Z:
+    # alarabiya_sport read 30 rows, published 0, and its row said ok. A desk that read rows and put nothing on
+    # the strip is degraded whatever its state word calls it, and it says why on the same row.
+    if h and h.get('ok') and not h.get('items_kept'):
+        row['ok'] = False
+        row['degraded'] = True
+    if row.get('state') == 'not_publishable':
+        row['ok'] = False
+        row['degraded'] = True
+        row['reason'] = NOT_PUBLISHABLE_REASON.get(src['name']) or NOT_PUBLISHABLE_AR
     # set only when the desk needed the retry, so a normal row keeps its shape
     if h.get('retried'):
         row['retried'] = True
@@ -4697,9 +4722,10 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # Every row this desk sent was a Google News mirror, and a mirror is not published: the desk is not
             # quiet, not stopped and not failing - it is excluded. Naming that in one list keeps eight desks from
             # reading as eight deaths, and keeps the size of the loss visible where a reader can count it.
-            mirror_only_rows.append({'name': name, 'kind': 'feed', 'state': 'mirror_only',
+            mirror_only_rows.append({'name': name, 'kind': 'feed', 'state': 'not_publishable',
+                                     'reason': NOT_PUBLISHABLE_REASON.get(name) or NOT_PUBLISHABLE_AR,
                                      'mirror_rows': row.get('mirror_only'),
-                                     'since': _since(name, 'mirror_only')})
+                                     'since': _since(name, 'not_publishable')})
             continue
         if row.get('items_display'):
             read_rows.append(name)
@@ -4938,7 +4964,8 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             'ok': _accounted,
             # A source that is declared and not working, with its reason written down,
             # is a degraded feed rather than a red gate. This says so without moving `ok`.
-            'degraded': (_refused_known + _empty + _stale + _blocked + len(preview_off_rows)) > 0,
+            'degraded': (_refused_known + _empty + _stale + _blocked + len(preview_off_rows)
+                         + len(mirror_only_rows)) > 0,
             # `degraded: true` alone does not say whether that is a desk asleep
             # or a desk that has refused us for a month. One explicit counter per state, beside the verdict.
             'degraded_counts': {'refused_known': _refused_known, 'empty': _empty, 'stale': _stale,
@@ -4948,7 +4975,7 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                                 'preview_off': len(preview_off_rows),
                                 # a desk whose only rows were mirrors is excluded, not quiet: its own count so
                                 # the size of the exclusion never hides inside another number
-                                'mirror_only': len(mirror_only_rows),
+                                'not_publishable': len(mirror_only_rows),
                                 'channel_silent': len(channel_silent_rows),
                                 'paused': len(paused_rows)},
             # The numbers `stale` is judged against, so a reader can redo the

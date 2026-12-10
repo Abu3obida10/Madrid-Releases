@@ -58,7 +58,7 @@ jobs:
             git add -A
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "live: commentator_ar refresh"
-            if PUSH_CMD="git push origin $B" bash scripts/push.sh; then
+            if PUSH_CMD="git push origin $B" SUITE_CMD='python3 scripts/run_tests.py tests.test_commentator_job' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files state.json
               exit 0
             fi

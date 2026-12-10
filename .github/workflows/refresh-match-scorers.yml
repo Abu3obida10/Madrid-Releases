@@ -68,7 +68,7 @@ jobs:
             done
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "match_scorers: goals parsed from the ysscores match pages"
-            PUSH_CMD="git push origin HEAD:$B" bash scripts/push.sh && exit 0
+            PUSH_CMD="git push origin HEAD:$B" SUITE_CMD='python3 scripts/run_tests.py tests.test_match_scorers' bash scripts/push.sh && exit 0
             echo "push raced, retrying on top of the new tip"
             sleep 5
           done

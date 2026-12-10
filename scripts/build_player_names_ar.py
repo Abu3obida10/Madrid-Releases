@@ -114,6 +114,9 @@ def norm_ar(s):
     of one player. No string rule separates those, so the fold does not touch the article at all: two spellings of
     one name still meet, and no name loses a letter.
     """
+    # measured 2026-12-10: 116 of 4007 Arabic names lost their first segment while this strip
+    # ran, because أ/إ/آ all fold to ا first. It is not coming back. No text rule separates
+    # البرازيل (article) from البيرتو مورينو (first name).
     return ar.fold(s or '', marks=ar.MARKS_WIDE, letters=ar.LETTERS_WIDE)
 
 

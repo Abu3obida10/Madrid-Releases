@@ -69,6 +69,10 @@ VERDICT_TTL_H = 6
 
 def norm(s):
     s = ar.fold(s, form='NFKD', marks=ar.MARKS + '\u0670', letters=ar.LETTERS_WIDE, keep='all')
+    # measured 2026-12-10 on the 494 resolved fixtures: zero pairs differ by a leading ال, so this
+    # strip changes nothing today. It stays because club names are not person names: on clubs the
+    # ال is the article. Do not remove it to "unify" with the player-name rule - that rule had to
+    # drop its own strip for the opposite reason.
     s = re.sub(r'(?<![\w\u0600-\u06ff])ال', '', s)
     s = re.sub(r'(?i)(?<!\w)(fc|sc|cf|ac|club)(?!\w)', ' ', s)
     s = re.sub(r'(?i)(تحت|u)\s*-?\s*(1[5-9]|2[0-3])(?![0-9])', ' ', s)

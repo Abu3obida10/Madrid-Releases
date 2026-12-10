@@ -259,7 +259,7 @@ def collapse_one_row_per_channel(doc, registry=None):
                 # so the merge fills it rather than leaving the card with a row nobody can place.
                 if (r.get('channel_kind') in ('app', 'platform') and not (r.get('platform') or '').strip()
                         and (mt.get('platform') or '').strip()):
-                    r['platform'] = mt['platform']
+                    r['platform'] = canon_platform(mt['platform'])
                     r['platform_source'] = 'channel_merge.py: registry platform for the channel id'
                     st['platform_filled'] = st.get('platform_filled', 0) + 1
                     touched = True
@@ -279,7 +279,7 @@ def read_ysscores(rows, ids):
             ch, com = p.get('channel'), p.get('commentator')
             if not ch and not com:
                 continue
-            recs.append({'platform': p.get('platform'), 'channel': ch, 'commentator': com,
+            recs.append({'platform': canon_platform(p.get('platform')), 'channel': ch, 'commentator': com,
                          'channel_kind': p.get('channel_kind'),
                          'broadcast_scope': p.get('broadcast_scope'),
                          'region': p.get('region')})
@@ -558,7 +558,41 @@ def platform_names():
 PLATFORM_ALIASES_ADDED = {
     'On Sport': ['on sport', 'أون سبورت', 'on sport max', 'on sport plus'],
     'الكأس': ['الكأس', 'alkass', 'al kass'],
+    # Owner 2026-12-10 (parent): the spellings he uses himself. «star player» and «stars player hd» are Starz Play,
+    # «stc tv» is STC, «شاشا» is Shasha - one platform written two ways, so one label on the card.
+    'Starz Play': ['star player', 'stars player hd', 'starzplay', 'ستارز بلاي'],
+    'STC': ['stc', 'stc tv', 'اس تي سي', 'إس تي سي'],
+    'Shasha': ['shasha', 'شاشا'],
+    # And «شاهد» is a platform of its own, never MBC's. Owner 2026-12-10: شاهد is the online route and MBC is the
+    # satellite route, so a row that says شاهد is telling him where to watch, and folding it into MBC would send him
+    # to a satellite he does not have. Listed here so the table can name it: a table that cannot spell a platform
+    # leaves the next person to fold it into its network by hand.
+    'شاهد': ['شاهد', 'shahid'],
 }
+
+
+# One platform, one label. «stc tv» and «STC» are the same platform spelled twice, and so are «شاشا» and «Shasha»
+# (owner 2026-12-10), so a label a source wrote its own way is printed as the platform's own name. «شاهد» is
+# deliberately absent: it is a different platform, not another spelling of MBC.
+PLATFORM_LABEL_CANON = {'stc tv': 'STC', 'شاشا': 'Shasha'}
+_LABEL_UNIFIED = {'count': 0}
+
+
+def canon_platform(label):
+    """The label the card prints, when the sources write one platform more than one way."""
+    if not label:
+        return label
+    key = str(label).strip()
+    canon = PLATFORM_LABEL_CANON.get(key) or PLATFORM_LABEL_CANON.get(key.lower())
+    if canon and canon != key:
+        _LABEL_UNIFIED['count'] += 1
+        return canon
+    return label
+
+
+def platform_label_unified():
+    """How many labels this run rewrote, so the unification is a number and not a claim."""
+    return _LABEL_UNIFIED['count']
 
 
 def platform_from_table(channel, idx, exact):
@@ -751,7 +785,7 @@ def merge_match(recs_by_source, ids):
         agreeing = [x for x in slot['ch'] + slot['com'] if x[0] not in auth]
         other_com = {v for src, v in sum(com_vals.values(), []) if v != com}
         row = {
-            'platform': slot['platform'],
+            'platform': canon_platform(slot['platform']),
             'channel': channel,
             'channel_id': slot['channel_id'],
             'commentator_ar': com,

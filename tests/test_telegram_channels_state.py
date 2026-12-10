@@ -90,23 +90,24 @@ class TheFetchListDropsOnlyThroughARecord(unittest.TestCase):
 
 
 class TheOwnerSpellsAPlatformMoreThanOneWay(unittest.TestCase):
-    def setUp(self):
-        self.idx = B.build_platform_index({'Starz Play': ['starzplay'], 'MBC': ['mbc'],
-                                           'Shasha': ['شاشا'], 'STC': ['stc']},
-                                          {'Thmanyah': ['ثمانية']})
+    """The spellings he named are resolved where the file is written, not by the bare index.
 
-    def test_the_spellings_he_named_resolve_to_the_platform(self):
-        self.assertEqual(B.platform_of('star player', self.idx), 'Starz Play')
-        self.assertEqual(B.platform_of('stars player hd', self.idx), 'Starz Play')
-        self.assertEqual(B.platform_of('MBC شاهد | رياضة', self.idx), 'MBC')
+    Owner 2026-12-10 (parent): a test ships with the patch that makes it true. These three assertions were written
+    against `build_platform_index` alone, which no table fills, so they asserted a value the code never produced and
+    the suite went red on main the moment this file landed. The spellings are now in `channel_merge.
+    PLATFORM_ALIASES_ADDED` and are asserted through the fill in tests/test_platform_spellings_unified.py.
+    """
 
-    def test_a_numbered_tv_channel_is_not_claimed_by_its_networks_platform(self):
-        # Thmanyah is exact-only: «ثمانية 1» is a channel of its own and carries no platform
-        self.assertIsNone(B.platform_of('ثمانية 1', self.idx))
-
-    def test_the_extra_spellings_never_add_a_platform_the_table_does_not_have(self):
+    def test_the_index_invents_no_platform_of_its_own(self):
+        # an empty table names nothing: every spelling of a platform has to be written down, never inferred
         idx = B.build_platform_index({}, {})
         self.assertIsNone(B.platform_of('star player', idx))
+
+    def test_a_numbered_tv_channel_is_not_claimed_by_its_networks_platform(self):
+        # Thmanyah is exact-only, so the bare token cannot claim «ثمانية 1»; the row is named through the table's
+        # own whole-name entry with the trailing number dropped, which is a different question from this one.
+        idx = B.build_platform_index({'Thmanyah': ['ثمانية']}, {'Thmanyah': ['ثمانية']})
+        self.assertIsNone(B.platform_of('ثمانية 1', idx))
 
 
 if __name__ == '__main__':

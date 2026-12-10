@@ -75,7 +75,14 @@ SPEC = [
     ('expected_lineups', 'التشكيلات المتوقعة', 'expected_lineups.json', ('updated_at',), False, 'fixtures', 720),
     ('news', 'الأخبار', 'news.json', ('refreshed_at', 'updated_at'), False, 'items', 60),
     ('team_crests', 'شعارات الفرق', 'team_crests.json', ('checked_at',), True, 'teams', 10080),
-    ('logos', 'اللوجوهات', 'crests_by_id.json', ('generated_at', 'updated_at'), False, None, 10080),
+    # 2026-12-10 (parent): the crests the screen draws are read from logos/provenance.json; this row
+    # named crests_by_id.json, so the sources page described a file that is not the source of the logos.
+    ('logos', 'اللوجوهات', 'logos/provenance.json', ('generated_at', 'updated_at'), False, 'channels', 10080),
+    # 2026-12-10 (parent): three files the app reads had no row at all, so if one of them fell over the
+    # sources page would not say. A row per file, in the shape the rest of this table uses.
+    ('live_ticks', 'التحديثات الحية', 'live_ticks.json', ('updated_at',), False, 'matches', 30),
+    ('player_names_ar', 'أسماء اللاعبين', 'player_names_ar.json', ('updated_at',), False, 'names', 720),
+    ('update', 'تحديث البرنامج', 'update.json', ('updated_at', 'built_at'), False, None, 10080),
     ('channels_frequencies', 'ترددات القنوات', 'channels_frequencies.json', ('updated_at',), False, 'channels', 1440),
 ]
 NO_FILE = [('quran', 'القرآن', 'ملف القرآن مش في الريبو ده ومفيش وقت قراية مسجَّل هنا'),

@@ -557,7 +557,7 @@ WINDOW_H = 24
 # a four-hour-old headline on it reads as a slow app. Measured on the served file at 14:48Z: 43 of its 240
 # lines were inside 60 minutes, 118 inside 120, 189 inside 180. A quiet hour showing 43 lines is a strip that
 # scrolls, not a strip that ran out; widening to fill it would trade freshness for length, which is the wrong
-# trade on this screen. Nothing widens it: the only cap left is MAX_ITEMS above.
+# trade on this screen. The ladder below is the one thing that moves it, and only inside DISPLAY_MINUTES_MAX.
 DISPLAY_MINUTES = 120
 # a guard, not a dial: nothing may raise the window past this without saying so out loud
 DISPLAY_MINUTES_MAX = 240
@@ -569,10 +569,14 @@ assert DISPLAY_MINUTES <= DISPLAY_MINUTES_MAX
 # number the gate uses to decide the strip is not being fed. It is read from there instead of written here:
 # measured 2026-12-10 04:07Z, the two disagreed on the same build - the ladder stopped at the first tier holding
 # five lines and called the strip filled while the gate called those five lines empty - and a strip cannot be both.
-DISPLAY_TIERS = (120, 360, 1440)
-assert DISPLAY_TIERS[0] == DISPLAY_MINUTES
+# 2026-12-10: the ladder stops at the guard. Measured 05:55Z the day the floor went in: the narrow tier could not
+# hold CONTENT_FLOOR_ITEMS, so the ladder reached 360 and the strip carried 45 lines with 32 of them older than
+# two hours - a six-hour-old headline beside a live score reads as news now, and it is not. The tiers above the
+# guard stay written down and are never in the ladder, so a wider one cannot come back by editing this line alone.
+DISPLAY_TIERS = tuple(t for t in (120, 240, 360, 1440) if t <= DISPLAY_MINUTES_MAX)
+assert DISPLAY_TIERS and DISPLAY_TIERS[0] == DISPLAY_MINUTES
 assert list(DISPLAY_TIERS) == sorted(DISPLAY_TIERS)
-assert DISPLAY_TIERS[0] <= DISPLAY_MINUTES_MAX
+assert max(DISPLAY_TIERS) <= DISPLAY_MINUTES_MAX
 
 
 # DISPLAY_MINUTES describes the screen. It never decides what to read. Two places used it to decide reads (4646,
@@ -4961,10 +4965,10 @@ def main(argv):
            # newest line hides a strip that is entirely old.
            'oldest_item_at': oldest,
            'oldest_item_age_minutes': (round(age_minutes(oldest, now), 1) if oldest else None),
-           # and the guard on the window itself: lines that are on the strip and past max_age_minutes. It reads
-           # zero on a healthy build; anything else says the window and the items disagree.
-           # lines on the strip past the FIRST window - the ladder reached for them on purpose, so the number
-           # says how much older the strip is than two hours, and window_used_minutes says which tier did it
+           # lines on the strip past the FIRST window, not past the window this build used: the ladder may reach
+           # into a wider tier on purpose, so the number says how much of the strip is older than two hours, and
+           # window_used_minutes says which tier did it. It is zero on a two-hour strip and it is not a fault
+           # above that - the window it is compared with is DISPLAY_MINUTES, and that never moves.
            'displayed_past_window': sum(1 for i in items
                                         if i.get('age_minutes') is not None
                                         and i['age_minutes'] > DISPLAY_MINUTES),

@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "block": "match_stats",
- "updated_at": "2026-12-10T05:17:19Z",
+ "updated_at": "2026-12-10T05:33:05Z",
  "note": "Per-match team stats. home/away follow the fixture (home first). Values are as the source reports them: no derived values, no units added. A stat absent from every source has no row (never zero). status: verified = two independent sources agree; single-source = one source; conflict = sources disagree: home/away carry the FotMob value (primary source, two sources tie), disagreement is true and both source values stay in sources[]. xG and pass_accuracy: FotMob string values; pass_accuracy is the percentage FotMob prints beside accurate passes, YSscores prints it as its own row. FotMob read from the public match page data; no key. state: finished / live = the page carried stats and the match is in that phase; ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did YSscores; not_started = not played yet; not_read = outside the read window of this run. A row is rewritten only when it needs a read: a finished match is read once and kept. id_check says what is known about a row's fotmob_match_id, from the page's own schema.org SportsEvent block compared with the ids the fixture is keyed by: verified = the page is this fixture; stale_team_id = the page is this fixture and one team id on the key is stale (its numbers are this fixture's, the note names the side); unchecked = no FotMob page at that number, so nothing could be compared; no_fixture_ids = the key carries no team ids. A row whose page is another match is not in matches at all: it is listed in id_unverified with the page it landed on, its team ids and its date, and counted in counts.id_unverified. counts carries the whole accounting for the file. fotmob_id_source names where the id came from and how far it is proved: ys_number_page_verified = the number arrived in the live feed as ys_match_id and the FotMob page itself proved it is this fixture; ys_only = there is no page at that number, so the row has no fotmob_match_id and its numbers are YSscores'; ys_number_unverified = the number arrived in the live feed and no run has checked it. A row whose id is unproved keeps the numbers it was read with under stats_unverified, with stats_state unverified_id and a reason, and serves the fields two independent sources carry the same number for, with stats_source: two_sources and their keys in stats_fields_present; every field carries the status of its evidence - `verified` when two independent sources print the same number, `single-source` when one does - and a field the two sources disagree on is absent from stats, with both readings and the pages they came from kept under stats_conflicts - never null and never zero - until a read proves or refutes the id.",
  "sources": {
   "FotMob": "https://www.fotmob.com/match/{fotmob_match_id} (page data stats.Periods.All)",
@@ -1660,7 +1660,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإيطالي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|12:00|ys:8668|ys:8650",
@@ -2081,7 +2084,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإنجليزي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|12:30|ys:582823|ys:67810243",
@@ -2981,7 +2987,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإسباني",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|13:00|ys:164856|ys:1171766",
@@ -3304,7 +3313,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "كأس الكونفيدرالية",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|13:00|ys:165086|ys:7866",
@@ -3647,7 +3659,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "دوري أبطال أفريقيا",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|13:30|ys:10235|ys:8593",
@@ -4884,7 +4899,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإيطالي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|14:00|ys:8583|ys:8592",
@@ -5298,7 +5316,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الفرنسي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|14:05|ys:10204|ys:10261",
@@ -5726,7 +5747,10 @@
      "value_from": "FotMob",
      "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
     }
-   ]
+   ],
+   "competition_ar": "الدوري الإنجليزي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|14:05|ys:8472|ys:8586",
@@ -6119,7 +6143,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإنجليزي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|14:05|ys:9826|ys:8667",
@@ -6533,7 +6560,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإنجليزي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|14:05|ys:9879|ys:8678",
@@ -6926,7 +6956,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإنجليزي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|14:20|ys:479157|ys:150412",
@@ -7397,7 +7430,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الألماني",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|14:50|ys:59613672|ys:463259",
@@ -8339,7 +8375,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإسباني",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|15:30|ys:101900|ys:568590",
@@ -9303,7 +9342,10 @@
     "shots",
     "fouls",
     "offsides"
-   ]
+   ],
+   "competition_ar": "دوري أبطال أفريقيا",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|16:00|ys:101745|ys:101667",
@@ -9656,7 +9698,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "كأس الكونفيدرالية",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|16:00|ys:8695|ys:281467",
@@ -10442,7 +10487,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الفرنسي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|16:30|ys:101650|ys:165214",
@@ -11012,7 +11060,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الألماني",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|16:30|ys:9825|ys:8456",
@@ -11426,7 +11477,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإنجليزي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|16:35|ys:101710|ys:101712",
@@ -11921,7 +11975,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإيطالي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|17:30|ys:9910|ys:10205",
@@ -12335,7 +12392,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإسباني",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|18:30|ys:9789|ys:8178",
@@ -12732,7 +12792,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الألماني",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|19:00|ys:101628|ys:1426272",
@@ -13061,7 +13124,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "كأس الكونفيدرالية",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|19:00|ys:102769|ys:164919",
@@ -13387,7 +13453,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "دوري أبطال أفريقيا",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|19:00|ys:8464|ys:8611",
@@ -14190,7 +14259,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإيطالي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|19:45|ys:9748|ys:9829",
@@ -14604,7 +14676,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الفرنسي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|20:00|ys:8560|ys:8302",
@@ -14997,7 +15072,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإسباني",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-29|20:30|ys:9773|ys:9768",
@@ -15811,7 +15889,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-30|12:30|ys:5941|ys:5796",
@@ -16138,7 +16219,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-30|12:35|ys:582759|ys:272869",
@@ -16541,7 +16625,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-30|13:30|ys:6589|ys:7795",
@@ -16868,7 +16955,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-30|14:20|ys:178837|ys:101714",
@@ -17269,7 +17359,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-30|15:00|ys:6710|ys:78789",
@@ -17608,7 +17701,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-30|15:15|ys:6354|ys:1523707",
@@ -18019,7 +18115,10 @@
      "FotMob"
     ],
     "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
-   }
+   },
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-30|15:30|ys:6585|ys:8700",
@@ -18358,7 +18457,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-30|16:00|ys:1925|ys:9752",
@@ -19267,7 +19369,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإيطالي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-30|18:00|ys:10188|ys:8637",
@@ -20081,7 +20186,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإيطالي",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-30|20:00|ys:8558|ys:8305",
@@ -20502,7 +20610,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "الدوري الإسباني",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-11-30|20:15|ys:212821|ys:10264",
@@ -21666,7 +21777,7 @@
       "homeGoals": 3,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -28279,7 +28390,7 @@
       "homeGoals": 0,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -29549,7 +29660,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2022-11-05T14:30:00.000Z",
@@ -29559,7 +29670,7 @@
       "homeGoals": 2,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2022-01-23T16:30:00.000Z",
@@ -29569,7 +29680,7 @@
       "homeGoals": 1,
       "awayGoals": 4,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2021-08-28T16:30:00.000Z",
@@ -29579,7 +29690,7 @@
       "homeGoals": 5,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2021-02-05T19:00:00.000Z",
@@ -29589,7 +29700,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2020-10-04T16:00:00.000Z",
@@ -29599,7 +29710,7 @@
       "homeGoals": 4,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -31018,7 +31129,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2013-08-07T18:30:00.000Z",
@@ -31028,7 +31139,7 @@
       "homeGoals": 0,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2011-07-27T18:30:00.000Z",
@@ -31038,7 +31149,7 @@
       "homeGoals": 0,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -32400,7 +32511,7 @@
       "homeGoals": 0,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-12-06T15:00:00.000Z",
@@ -32410,7 +32521,7 @@
       "homeGoals": 3,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-02-08T15:00:00.000Z",
@@ -32420,7 +32531,7 @@
       "homeGoals": 1,
       "awayGoals": 4,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-04-30T19:00:00.000Z",
@@ -32430,7 +32541,7 @@
       "homeGoals": 1,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2023-12-02T15:00:00.000Z",
@@ -32440,7 +32551,7 @@
       "homeGoals": 2,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2020-03-07T15:00:00.000Z",
@@ -32450,7 +32561,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -34214,7 +34325,7 @@
       "homeGoals": 3,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2026-01-12T15:00:00.000Z",
@@ -34224,7 +34335,7 @@
       "homeGoals": 1,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-03-22T19:30:00.000Z",
@@ -34234,7 +34345,7 @@
       "homeGoals": 3,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-01-26T17:00:00.000Z",
@@ -34244,7 +34355,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2023-05-14T17:00:00.000Z",
@@ -34254,7 +34365,7 @@
       "homeGoals": 0,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2023-01-03T12:45:00.000Z",
@@ -34264,7 +34375,7 @@
       "homeGoals": 0,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -34715,7 +34826,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2026-05-02T16:30:00.000Z",
@@ -34725,7 +34836,7 @@
       "homeGoals": 4,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-12-20T17:30:00.000Z",
@@ -34735,7 +34846,7 @@
       "homeGoals": 1,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-01-25T14:30:00.000Z",
@@ -34745,7 +34856,7 @@
       "homeGoals": 2,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-08-31T16:30:00.000Z",
@@ -34755,7 +34866,7 @@
       "homeGoals": 2,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-01-20T17:30:00.000Z",
@@ -34765,7 +34876,7 @@
       "homeGoals": 2,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -35230,7 +35341,7 @@
       "homeGoals": 2,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2022-07-31T13:31:00.000Z",
@@ -35240,7 +35351,7 @@
       "homeGoals": 1,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2018-01-07T12:15:00.000Z",
@@ -35250,7 +35361,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2016-02-27T12:00:00.000Z",
@@ -35260,7 +35371,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2015-09-11T16:30:00.000Z",
@@ -35270,7 +35381,7 @@
       "homeGoals": 0,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2014-09-05T15:20:00.000Z",
@@ -35280,7 +35391,7 @@
       "homeGoals": 0,
       "awayGoals": 4,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -39871,7 +39982,6 @@
     ]
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -40316,7 +40426,6 @@
     ]
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -40766,7 +40875,7 @@
       "homeGoals": 1,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2026-05-08T18:30:00.000Z",
@@ -40776,7 +40885,7 @@
       "homeGoals": 3,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2026-01-09T19:30:00.000Z",
@@ -40786,7 +40895,7 @@
       "homeGoals": 3,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-10-28T17:30:00.000Z",
@@ -40796,7 +40905,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-01-17T19:30:00.000Z",
@@ -40806,7 +40915,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-08-24T16:30:00.000Z",
@@ -40816,7 +40925,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -44712,7 +44821,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -45398,7 +45506,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -48901,7 +49008,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -49000,7 +49106,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots"
@@ -49085,7 +49190,7 @@
       "homeGoals": 0,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2026-01-22T15:00:00.000Z",
@@ -49095,7 +49200,7 @@
       "homeGoals": 1,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2026-01-04T15:00:00.000Z",
@@ -49105,7 +49210,7 @@
       "homeGoals": 3,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -49239,7 +49344,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots"
@@ -49507,7 +49611,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots"
@@ -54338,7 +54441,7 @@
       "homeGoals": 0,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2026-05-13T17:00:00.000Z",
@@ -54348,7 +54451,7 @@
       "homeGoals": 1,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2026-02-06T18:00:00.000Z",
@@ -54358,7 +54461,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-04-28T17:00:00.000Z",
@@ -54368,7 +54471,7 @@
       "homeGoals": 1,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-11-30T18:00:00.000Z",
@@ -54378,7 +54481,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-07-04T16:00:00.000Z",
@@ -54388,7 +54491,7 @@
       "homeGoals": 0,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -59380,7 +59483,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots"
@@ -59483,7 +59585,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots"
@@ -59570,7 +59671,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots"
@@ -59690,7 +59790,6 @@
     }
    ],
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -59787,7 +59886,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2017-12-23T12:45:00.000Z",
@@ -59797,7 +59896,7 @@
       "homeGoals": 1,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2017-07-05T18:05:00.000Z",
@@ -59807,7 +59906,7 @@
       "homeGoals": 1,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2016-12-28T12:30:00.000Z",
@@ -59817,7 +59916,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -59889,7 +59988,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots"
@@ -60026,7 +60124,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -62632,8 +62729,7 @@
       "awayGoals": 1
      }
     ]
-   },
-   "competition_absent": "no match_center row for this key"
+   }
   },
   {
    "match_key": "2026-12-04|14:00|ys:201142|ys:1068865",
@@ -63179,7 +63275,10 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "competition_ar": "كأس العالم تحت 17 سنة",
+   "competition_source": "match_center",
+   "competition_source_updated_at": "2026-12-10T04:46:16Z"
   },
   {
    "match_key": "2026-12-04|15:00|ys:101599|ys:105952",
@@ -65493,8 +65592,7 @@
    "backfill_gap": "backfill window closed with no read: finished 2026-12-04 15:30Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028639 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
    "state_was": "no_stats_on_page",
    "state_since_utc": "2026-12-10T01:15:28Z",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-04|16:00|ys:149599|ys:165091",
@@ -67651,7 +67749,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -69055,7 +69152,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -69823,7 +69919,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -72680,7 +72775,7 @@
       "homeGoals": 3,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-08-30T19:05:00.000Z",
@@ -72690,7 +72785,7 @@
       "homeGoals": 3,
       "awayGoals": 6,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-02-15T20:05:00.000Z",
@@ -72700,7 +72795,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-11-22T20:00:00.000Z",
@@ -72710,7 +72805,7 @@
       "homeGoals": 3,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-05-12T19:00:00.000Z",
@@ -72720,7 +72815,7 @@
       "homeGoals": 1,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-01-03T19:45:00.000Z",
@@ -72730,7 +72825,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -81347,7 +81442,7 @@
       "homeGoals": 1,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-09-13T13:30:00.000Z",
@@ -81357,7 +81452,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-03-01T14:30:00.000Z",
@@ -81367,7 +81462,7 @@
       "homeGoals": 1,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-10-19T13:30:00.000Z",
@@ -81377,7 +81472,7 @@
       "homeGoals": 0,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-03-30T14:30:00.000Z",
@@ -81387,7 +81482,7 @@
       "homeGoals": 0,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2023-11-04T14:30:00.000Z",
@@ -81397,7 +81492,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -83544,7 +83639,7 @@
       "homeGoals": 3,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-09-28T13:30:00.000Z",
@@ -83554,7 +83649,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-04-19T13:30:00.000Z",
@@ -83564,7 +83659,7 @@
       "homeGoals": 3,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-12-08T16:30:00.000Z",
@@ -83574,7 +83669,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-01-20T14:30:00.000Z",
@@ -83584,7 +83679,7 @@
       "homeGoals": 3,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2023-08-19T13:30:00.000Z",
@@ -83594,7 +83689,7 @@
       "homeGoals": 1,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -84728,7 +84823,7 @@
       "homeGoals": 2,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-12-29T17:30:00.000Z",
@@ -84738,7 +84833,7 @@
       "homeGoals": 1,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-05-18T16:20:00.000Z",
@@ -84748,7 +84843,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2023-11-30T15:00:00.000Z",
@@ -84758,7 +84853,7 @@
       "homeGoals": 0,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -87236,7 +87331,7 @@
       "homeGoals": 3,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -89299,7 +89394,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -94818,7 +94912,7 @@
       "homeGoals": 3,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2026-01-04T15:00:00.000Z",
@@ -94828,7 +94922,7 @@
       "homeGoals": 1,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-09-27T14:00:00.000Z",
@@ -94838,7 +94932,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-01-18T15:00:00.000Z",
@@ -94848,7 +94942,7 @@
       "homeGoals": 1,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-10-29T19:45:00.000Z",
@@ -94858,7 +94952,7 @@
       "homeGoals": 4,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -98216,7 +98310,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -99671,7 +99764,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -100397,7 +100489,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -101099,7 +101190,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -102519,7 +102609,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -106492,7 +106581,7 @@
       "homeGoals": 3,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-08-23T13:30:00.000Z",
@@ -106502,7 +106591,7 @@
       "homeGoals": 4,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-04-05T16:30:00.000Z",
@@ -106512,7 +106601,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-11-23T17:30:00.000Z",
@@ -106522,7 +106611,7 @@
       "homeGoals": 1,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-04-05T18:30:00.000Z",
@@ -106532,7 +106621,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2023-11-12T16:30:00.000Z",
@@ -106542,7 +106631,7 @@
       "homeGoals": 2,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -107281,7 +107370,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-11-29T20:00:00.000Z",
@@ -107291,7 +107380,7 @@
       "homeGoals": 3,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-04-06T12:30:00.000Z",
@@ -107301,7 +107390,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-12-15T13:30:00.000Z",
@@ -107311,7 +107400,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-02-24T20:00:00.000Z",
@@ -107321,7 +107410,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2023-09-01T18:00:00.000Z",
@@ -107331,7 +107420,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -107588,7 +107677,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -108314,7 +108402,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -108975,7 +109062,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots_on_target",
@@ -110301,7 +110387,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots_off_target",
@@ -114928,7 +115013,6 @@
     }
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -116842,7 +116926,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -117322,7 +117405,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -117943,7 +118025,6 @@
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 80064834, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
    "fotmob_id_rejected": "80064834",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -118867,7 +118948,6 @@
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 19378686, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
    "fotmob_id_rejected": "19378686",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -118991,7 +119071,6 @@
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 38624170, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
    "fotmob_id_rejected": "38624170",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -119382,7 +119461,6 @@
     "fotmob_block": true
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -119573,8 +119651,7 @@
       "awayGoals": 0
      }
     ]
-   },
-   "competition_absent": "no match_center row for this key"
+   }
   },
   {
    "match_key": "2026-12-06|13:00|ys:102109|ys:102105",
@@ -119677,8 +119754,7 @@
       "awayGoals": 0
      }
     ]
-   },
-   "competition_absent": "no match_center row for this key"
+   }
   },
   {
    "match_key": "2026-12-06|13:00|ys:1379116|ys:101628",
@@ -119927,8 +120003,7 @@
       "awayGoals": 1
      }
     ]
-   },
-   "competition_absent": "no match_center row for this key"
+   }
   },
   {
    "match_key": "2026-12-06|13:00|ys:7800|ys:4681",
@@ -120362,7 +120437,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -121298,7 +121372,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -121694,7 +121767,6 @@
     "fotmob_block": true
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -122193,7 +122265,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "shots_on_target",
     "blocked_shots",
@@ -122222,9 +122293,8 @@
    "fotmob_id_source": null,
    "state": "left_centre_coverage",
    "state_was": "no_fotmob_id",
-   "state_since_utc": "2026-12-10T05:15:29Z",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "state_since_utc": "2026-12-10T05:31:20Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-06|13:30|ys:6433|ys:8611",
@@ -122600,7 +122670,6 @@
     "fotmob_block": true
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -123164,7 +123233,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -123196,9 +123264,8 @@
    "fotmob_id_source": null,
    "state": "left_centre_coverage",
    "state_was": "no_fotmob_id",
-   "state_since_utc": "2026-12-10T05:15:29Z",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "state_since_utc": "2026-12-10T05:31:20Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-06|14:00|ys:10242|ys:9748",
@@ -126449,7 +126516,7 @@
       "homeGoals": 4,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-12-03T18:00:00.000Z",
@@ -126459,7 +126526,7 @@
       "homeGoals": 0,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-04-20T19:00:00.000Z",
@@ -126469,7 +126536,7 @@
       "homeGoals": 1,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-12-04T20:00:00.000Z",
@@ -126479,7 +126546,7 @@
       "homeGoals": 2,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-03-31T19:00:00.000Z",
@@ -126489,7 +126556,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2023-08-12T19:30:00.000Z",
@@ -126499,7 +126566,7 @@
       "homeGoals": 0,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -127361,7 +127428,6 @@
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 40765499, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
    "fotmob_id_rejected": "40765499",
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -127796,7 +127862,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -127828,9 +127893,8 @@
    "fotmob_id_source": null,
    "state": "left_centre_coverage",
    "state_was": "no_fotmob_id",
-   "state_since_utc": "2026-12-10T05:15:29Z",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "state_since_utc": "2026-12-10T05:31:20Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-06|15:30|ys:7730|ys:10179",
@@ -128205,7 +128269,6 @@
     "ysscores": "fetch",
     "fotmob_block": true
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -128584,7 +128647,6 @@
     "fotmob_block": true
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -128701,8 +128763,7 @@
    "id_check": "verified",
    "state_was": "not_started",
    "state_since_utc": "2026-12-10T01:15:28Z",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-06|16:00|ys:10014|ys:10011",
@@ -129078,7 +129139,6 @@
     "fotmob_block": true
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -130174,8 +130234,7 @@
       "awayGoals": 1
      }
     ]
-   },
-   "competition_absent": "no match_center row for this key"
+   }
   },
   {
    "match_key": "2026-12-06|16:00|ys:950070|ys:102050",
@@ -130346,7 +130405,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -130728,7 +130786,6 @@
     "fotmob_block": true
    },
    "id_check": "verified",
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -132508,7 +132565,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -134027,7 +134083,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -134124,7 +134179,6 @@
     "ysscores": "http 404",
     "fotmob_block": true
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -134512,7 +134566,6 @@
     "ysscores": "fetch",
     "fotmob_block": true
    },
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -134962,7 +135015,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -136115,7 +136167,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -137308,7 +137359,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -137343,10 +137393,9 @@
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 4795531, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
    "state_was": "fotmob_unreadable",
-   "state_since_utc": "2026-12-10T05:15:29Z",
-   "retry_after_utc": "2026-12-10T11:15:29Z",
-   "fotmob_id_rejected": "4795531",
-   "competition_absent": "no match_center row for this key"
+   "state_since_utc": "2026-12-10T05:31:20Z",
+   "retry_after_utc": "2026-12-10T11:31:20Z",
+   "fotmob_id_rejected": "4795531"
   },
   {
    "match_key": "2026-12-07|13:00|ys:56022114|ys:28835706",
@@ -137358,9 +137407,8 @@
    "fotmob_id_source": null,
    "state": "left_centre_coverage",
    "state_was": "no_fotmob_id",
-   "state_since_utc": "2026-12-10T05:15:29Z",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "state_since_utc": "2026-12-10T05:31:20Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-07|13:00|ys:78792|ys:74659",
@@ -138487,10 +138535,9 @@
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 4795529, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
    "state_was": "fotmob_unreadable",
-   "state_since_utc": "2026-12-10T05:15:29Z",
-   "retry_after_utc": "2026-12-10T11:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
+   "retry_after_utc": "2026-12-10T11:31:20Z",
    "fotmob_id_rejected": "4795529",
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -138558,10 +138605,9 @@
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 4731408, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
    "state_was": "fotmob_unreadable",
-   "state_since_utc": "2026-12-10T05:15:29Z",
-   "retry_after_utc": "2026-12-10T11:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
+   "retry_after_utc": "2026-12-10T11:31:20Z",
    "fotmob_id_rejected": "4731408",
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -139020,7 +139066,6 @@
     "ysscores": "fetch",
     "fotmob_block": true
    },
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -139559,7 +139604,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "shots",
     "shots_on_target",
@@ -139986,7 +140030,7 @@
       "homeGoals": 1,
       "awayGoals": 4,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2021-10-23T16:00:00.000Z",
@@ -139996,7 +140040,7 @@
       "homeGoals": 3,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -140651,7 +140695,6 @@
     "ysscores": "fetch",
     "fotmob_block": true
    },
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -141130,7 +141173,6 @@
     "ysscores": "fetch",
     "fotmob_block": true
    },
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -142014,7 +142056,7 @@
       "homeGoals": 2,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -143099,7 +143141,7 @@
       "homeGoals": 3,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -143820,7 +143862,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_fields_present": [
     "possession",
     "shots",
@@ -144264,7 +144305,7 @@
       "homeGoals": 0,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -144919,7 +144960,6 @@
     "ysscores": "fetch",
     "fotmob_block": true
    },
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -144971,10 +145011,9 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "left_centre_coverage",
    "state_was": "not_read",
-   "state_since_utc": "2026-12-10T05:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
    "state_corrected_from": "not_started",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-08|11:00|ys:1087313|ys:41311812",
@@ -144986,10 +145025,9 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "left_centre_coverage",
    "state_was": "not_read",
-   "state_since_utc": "2026-12-10T05:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
    "state_corrected_from": "not_started",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-08|11:00|ys:165215|ys:4654618",
@@ -145001,10 +145039,9 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "left_centre_coverage",
    "state_was": "not_read",
-   "state_since_utc": "2026-12-10T05:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
    "state_corrected_from": "not_started",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-08|11:00|ys:3694617|ys:7423661",
@@ -145016,10 +145053,9 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "left_centre_coverage",
    "state_was": "not_read",
-   "state_since_utc": "2026-12-10T05:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
    "state_corrected_from": "not_started",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-08|11:00|ys:63827033|ys:101643",
@@ -145031,10 +145067,9 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "left_centre_coverage",
    "state_was": "not_read",
-   "state_since_utc": "2026-12-10T05:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
    "state_corrected_from": "not_started",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-08|12:15|ys:150413|ys:1017726",
@@ -145046,7 +145081,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T05:15:46Z",
+   "read_at_utc": "2026-12-10T05:31:36Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -145064,7 +145099,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "55%",
        "away": "45%"
       }
@@ -145081,7 +145116,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 8,
        "away": 13
       }
@@ -145098,7 +145133,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 5,
        "away": 4
       }
@@ -145115,7 +145150,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 5
       }
@@ -145132,7 +145167,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 1,
        "away": 3
       }
@@ -145149,7 +145184,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 2,
        "away": 2
       }
@@ -145158,7 +145193,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 6,
     "sources": [
@@ -145177,7 +145211,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T05:15:51Z",
+   "read_at_utc": "2026-12-10T05:31:41Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -145195,7 +145229,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "48%",
        "away": "52%"
       }
@@ -145212,7 +145246,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 9,
        "away": 14
       }
@@ -145229,7 +145263,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 5
       }
@@ -145246,7 +145280,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 4
       }
@@ -145263,7 +145297,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 3
       }
@@ -145280,7 +145314,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 0
       }
@@ -145289,7 +145323,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 6,
     "sources": [
@@ -145308,7 +145341,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T05:15:56Z",
+   "read_at_utc": "2026-12-10T05:31:45Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -145326,7 +145359,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "45%",
        "away": "55%"
       }
@@ -145343,7 +145376,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 9,
        "away": 8
       }
@@ -145360,7 +145393,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 5
       }
@@ -145377,7 +145410,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 5,
        "away": 3
       }
@@ -145394,7 +145427,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 2
       }
@@ -145411,7 +145444,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 6,
        "away": 0
       }
@@ -145428,7 +145461,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 2
       }
@@ -145437,7 +145470,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 7,
     "sources": [
@@ -145456,7 +145488,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T05:16:00Z",
+   "read_at_utc": "2026-12-10T05:31:50Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -145474,7 +145506,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "47%",
        "away": "53%"
       }
@@ -145491,7 +145523,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 12,
        "away": 13
       }
@@ -145508,7 +145540,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 7,
        "away": 4
       }
@@ -145525,7 +145557,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 5
       }
@@ -145542,7 +145574,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 5,
        "away": 0
       }
@@ -145559,7 +145591,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 2,
        "away": 3
       }
@@ -145568,7 +145600,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 6,
     "sources": [
@@ -146132,7 +146163,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T05:16:06Z",
+   "read_at_utc": "2026-12-10T05:31:55Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -146150,7 +146181,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "61%",
        "away": "39%"
       }
@@ -146167,7 +146198,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 9,
        "away": 8
       }
@@ -146184,7 +146215,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 1,
        "away": 5
       }
@@ -146201,7 +146232,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 8,
        "away": 3
       }
@@ -146218,7 +146249,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 6,
        "away": 4
       }
@@ -146235,7 +146266,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 0,
        "away": 4
       }
@@ -146252,7 +146283,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 2
       }
@@ -146269,7 +146300,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 0,
        "away": 1
       }
@@ -146286,7 +146317,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 1
       }
@@ -146295,7 +146326,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 9,
     "sources": [
@@ -146314,7 +146344,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T05:16:11Z",
+   "read_at_utc": "2026-12-10T05:32:00Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -146332,7 +146362,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "41%",
        "away": "59%"
       }
@@ -146349,7 +146379,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 12,
        "away": 11
       }
@@ -146366,7 +146396,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 5
       }
@@ -146383,7 +146413,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 8,
        "away": 6
       }
@@ -146400,7 +146430,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 5
       }
@@ -146417,7 +146447,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 2,
        "away": 0
       }
@@ -146434,7 +146464,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 0,
        "away": 2
       }
@@ -146451,7 +146481,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 1,
        "away": 1
       }
@@ -146460,7 +146490,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 8,
     "sources": [
@@ -149942,7 +149971,7 @@
       "homeGoals": 3,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2020-10-28T20:00:00.000Z",
@@ -149952,7 +149981,7 @@
       "homeGoals": 5,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -151590,10 +151619,9 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "left_centre_coverage",
    "state_was": "fotmob_unreadable",
-   "state_since_utc": "2026-12-10T05:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
    "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "retry_after_utc": "2026-12-10T11:15:29Z",
-   "competition_absent": "no match_center row for this key"
+   "retry_after_utc": "2026-12-10T11:31:20Z"
   },
   {
    "match_key": "2026-12-09|11:00|ys:580993|ys:2694636",
@@ -151605,10 +151633,9 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "left_centre_coverage",
    "state_was": "fotmob_unreadable",
-   "state_since_utc": "2026-12-10T05:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
    "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "retry_after_utc": "2026-12-10T11:15:29Z",
-   "competition_absent": "no match_center row for this key"
+   "retry_after_utc": "2026-12-10T11:31:20Z"
   },
   {
    "match_key": "2026-12-09|11:00|ys:6642709|ys:7024620",
@@ -151620,10 +151647,9 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "left_centre_coverage",
    "state_was": "fotmob_unreadable",
-   "state_since_utc": "2026-12-10T05:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
    "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "retry_after_utc": "2026-12-10T11:15:29Z",
-   "competition_absent": "no match_center row for this key"
+   "retry_after_utc": "2026-12-10T11:31:20Z"
   },
   {
    "match_key": "2026-12-09|11:00|ys:86530865|ys:30630659",
@@ -151635,10 +151661,9 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "left_centre_coverage",
    "state_was": "fotmob_unreadable",
-   "state_since_utc": "2026-12-10T05:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
    "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "retry_after_utc": "2026-12-10T11:15:29Z",
-   "competition_absent": "no match_center row for this key"
+   "retry_after_utc": "2026-12-10T11:31:20Z"
   },
   {
    "match_key": "2026-12-09|11:00|ys:9664637|ys:2004619",
@@ -151650,10 +151675,9 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "left_centre_coverage",
    "state_was": "fotmob_unreadable",
-   "state_since_utc": "2026-12-10T05:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
    "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "retry_after_utc": "2026-12-10T11:15:29Z",
-   "competition_absent": "no match_center row for this key"
+   "retry_after_utc": "2026-12-10T11:31:20Z"
   },
   {
    "match_key": "2026-12-09|13:00|ys:6366|ys:102102",
@@ -151664,7 +151688,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T05:16:15Z",
+   "read_at_utc": "2026-12-10T05:32:04Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -151682,7 +151706,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "53%",
        "away": "47%"
       }
@@ -151699,7 +151723,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 6,
        "away": 5
       }
@@ -151716,7 +151740,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 3
       }
@@ -151733,7 +151757,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 2
       }
@@ -151750,7 +151774,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 3
       }
@@ -151767,7 +151791,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 1,
        "away": 1
       }
@@ -151784,7 +151808,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 2
       }
@@ -151801,7 +151825,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 0,
        "away": 1
       }
@@ -151818,7 +151842,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 2,
        "away": 2
       }
@@ -151827,7 +151851,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "h2h": {
     "meetings": [
      {
@@ -151929,7 +151952,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T05:16:21Z",
+   "read_at_utc": "2026-12-10T05:32:09Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -151947,7 +151970,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "76%",
        "away": "24%"
       }
@@ -151964,7 +151987,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 12,
        "away": 8
       }
@@ -151981,7 +152004,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 5
       }
@@ -151998,7 +152021,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 9,
        "away": 3
       }
@@ -152015,7 +152038,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 10,
        "away": 4
       }
@@ -152032,7 +152055,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 2,
        "away": 0
       }
@@ -152049,7 +152072,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 1,
        "away": 5
       }
@@ -152066,7 +152089,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 2,
        "away": 1
       }
@@ -152075,7 +152098,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 8,
     "sources": [
@@ -152467,7 +152489,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T05:16:25Z",
+   "read_at_utc": "2026-12-10T05:32:14Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -152485,7 +152507,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "51%",
        "away": "49%"
       }
@@ -152502,7 +152524,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 9,
        "away": 10
       }
@@ -152519,7 +152541,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 8
       }
@@ -152536,7 +152558,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 5,
        "away": 2
       }
@@ -152553,7 +152575,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 5,
        "away": 7
       }
@@ -152570,7 +152592,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 1,
        "away": 1
       }
@@ -152587,7 +152609,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 5,
        "away": 0
       }
@@ -152596,7 +152618,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 7,
     "sources": [
@@ -152615,10 +152636,9 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "left_centre_coverage",
    "state_was": "fotmob_unreadable",
-   "state_since_utc": "2026-12-10T05:15:29Z",
+   "state_since_utc": "2026-12-10T05:31:20Z",
    "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "retry_after_utc": "2026-12-10T11:15:29Z",
-   "competition_absent": "no match_center row for this key"
+   "retry_after_utc": "2026-12-10T11:31:20Z"
   },
   {
    "match_key": "2026-12-09|15:30|ys:20327645|ys:1699505",
@@ -152629,7 +152649,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T05:16:35Z",
+   "read_at_utc": "2026-12-10T05:32:23Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -152647,7 +152667,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "39%",
        "away": "61%"
       }
@@ -152664,7 +152684,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 1,
        "away": 8
       }
@@ -152681,7 +152701,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 1,
        "away": 3
       }
@@ -152698,7 +152718,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 0,
        "away": 5
       }
@@ -152715,7 +152735,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 5
       }
@@ -152732,7 +152752,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 1,
        "away": 4
       }
@@ -152749,7 +152769,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 1,
        "away": 1
       }
@@ -152758,7 +152778,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 7,
     "sources": [
@@ -153557,7 +153576,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T05:16:40Z",
+   "read_at_utc": "2026-12-10T05:32:28Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -153575,7 +153594,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "48%",
        "away": "52%"
       }
@@ -153592,7 +153611,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 15,
        "away": 11
       }
@@ -153609,7 +153628,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 4
       }
@@ -153626,7 +153645,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 8,
        "away": 5
       }
@@ -153643,7 +153662,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 1,
        "away": 2
       }
@@ -153660,7 +153679,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 5,
        "away": 2
       }
@@ -153669,7 +153688,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 6,
     "sources": [
@@ -153687,7 +153705,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T05:16:45Z",
+   "read_at_utc": "2026-12-10T05:32:33Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -153705,7 +153723,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "64%",
        "away": "36%"
       }
@@ -153722,7 +153740,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 6,
        "away": 5
       }
@@ -153739,7 +153757,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 2,
        "away": 3
       }
@@ -153756,7 +153774,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 4,
        "away": 2
       }
@@ -153773,7 +153791,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 10,
        "away": 4
       }
@@ -153790,7 +153808,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 2,
        "away": 2
       }
@@ -153807,7 +153825,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 0,
        "away": 1
       }
@@ -153824,7 +153842,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 0,
        "away": 1
       }
@@ -153841,7 +153859,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 2,
        "away": 3
       }
@@ -153850,7 +153868,6 @@
    ],
    "stats_state": "unverified_id",
    "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 9,
     "sources": [
@@ -155646,7 +155663,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T05:16:50Z",
+   "read_at_utc": "2026-12-10T05:32:38Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -155664,7 +155681,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": "46%",
        "away": "54%"
       }
@@ -155681,7 +155698,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 10,
        "away": 5
       }
@@ -155698,7 +155715,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 6,
        "away": 3
       }
@@ -155715,7 +155732,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 2
       }
@@ -155732,7 +155749,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 3,
        "away": 5
       }
@@ -155749,7 +155766,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 2,
        "away": 2
       }
@@ -155766,7 +155783,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T05:15:29Z",
+       "read_at_utc": "2026-12-10T05:31:20Z",
        "home": 0,
        "away": 7
       }
@@ -155859,7 +155876,6 @@
      }
     ]
    },
-   "competition_absent": "no match_center row for this key",
    "stats_withheld_unproved_id": {
     "fields": 7,
     "sources": [
@@ -159108,7 +159124,7 @@
    "kickoff_utc": "2026-12-17T20:00:00Z",
    "home_name_ar": "ريال أفيلا",
    "away_name_ar": "ريال مدريد",
-   "fotmob_match_id": "6844006",
+   "fotmob_match_id": "1000025098",
    "coverage_window": "future",
    "fotmob_id_source": "verified_fix",
    "state": "not_started",
@@ -159122,7 +159138,7 @@
    "kickoff_utc": "2026-12-20T16:00:00Z",
    "home_name_ar": "الأهلي",
    "away_name_ar": "الرجاء الرياضي",
-   "fotmob_match_id": "60028314",
+   "fotmob_match_id": "1000022869",
    "coverage_window": "future",
    "fotmob_id_source": "verified_fix",
    "state": "not_read",
@@ -160227,8 +160243,7 @@
    "id_check": "verified",
    "state_was": "not_started",
    "state_since_utc": "2026-12-10T01:15:28Z",
-   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
-   "competition_absent": "no match_center row for this key"
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-24|18:00|ys:608449|ys:101745",
@@ -160329,7 +160344,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-12-19T18:00:00.000Z",
@@ -160339,7 +160354,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-11-06T15:00:00.000Z",
@@ -160349,7 +160364,7 @@
       "homeGoals": 2,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-09-19T17:00:00.000Z",
@@ -160359,7 +160374,7 @@
       "homeGoals": 1,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-05-13T14:00:00.000Z",
@@ -160369,7 +160384,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-11-02T18:00:00.000Z",
@@ -160379,7 +160394,7 @@
       "homeGoals": 5,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -161091,7 +161106,7 @@
       "homeGoals": 2,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-11-22T18:00:00.000Z",
@@ -161101,7 +161116,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-06-18T16:00:00.000Z",
@@ -161111,7 +161126,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-05-07T16:00:00.000Z",
@@ -161121,7 +161136,7 @@
       "homeGoals": 4,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2023-07-08T16:00:00.000Z",
@@ -161131,7 +161146,7 @@
       "homeGoals": 0,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2022-12-12T17:00:00.000Z",
@@ -161141,7 +161156,7 @@
       "homeGoals": 3,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -162910,7 +162925,7 @@
       "homeGoals": 2,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-12-26T20:00:00.000Z",
@@ -162920,7 +162935,7 @@
       "homeGoals": 1,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-04-13T15:30:00.000Z",
@@ -162930,7 +162945,7 @@
       "homeGoals": 4,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-12-30T20:00:00.000Z",
@@ -162940,7 +162955,7 @@
       "homeGoals": 0,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-05-15T19:00:00.000Z",
@@ -162950,7 +162965,7 @@
       "homeGoals": 3,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2023-12-02T20:00:00.000Z",
@@ -162960,7 +162975,7 @@
       "homeGoals": 1,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -162989,7 +163004,7 @@
       "homeGoals": 3,
       "awayGoals": 2,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2026-05-05T17:00:00.000Z",
@@ -162999,7 +163014,7 @@
       "homeGoals": 3,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-12-12T18:00:00.000Z",
@@ -163009,7 +163024,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-09-14T17:00:00.000Z",
@@ -163019,7 +163034,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2025-03-20T19:30:00.000Z",
@@ -163029,7 +163044,7 @@
       "homeGoals": 0,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2024-12-30T15:00:00.000Z",
@@ -163039,7 +163054,7 @@
       "homeGoals": 0,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -164250,7 +164265,7 @@
       "homeGoals": 1,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2022-10-05T19:00:00.000Z",
@@ -164260,7 +164275,7 @@
       "homeGoals": 2,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2021-11-03T17:45:00.000Z",
@@ -164270,7 +164285,7 @@
       "homeGoals": 2,
       "awayGoals": 1,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2021-10-19T19:00:00.000Z",
@@ -164280,7 +164295,7 @@
       "homeGoals": 0,
       "awayGoals": 5,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2020-12-01T17:55:00.000Z",
@@ -164290,7 +164305,7 @@
       "homeGoals": 2,
       "awayGoals": 0,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      },
      {
       "dateUtc": "2020-10-21T16:55:00.000Z",
@@ -164300,7 +164315,7 @@
       "homeGoals": 2,
       "awayGoals": 3,
       "carried": true,
-      "carried_from": "match_stats.json@2026-12-10T05:02:22Z"
+      "carried_from": "match_stats.json@2026-12-10T05:17:19Z"
      }
     ]
    },
@@ -164570,6 +164585,8 @@
   "ys_only": 19,
   "ys_number_unverified": 71,
   "stats_unverified_id": 59,
+  "competition_labelled": 309,
+  "competition_no_centre_row": 135,
   "stats_two_source_rows": 45,
   "stats_two_source_fields": 256,
   "stats_fields_withheld": 0,
@@ -164584,7 +164601,7 @@
   "h2h_meeting_rows_carried": 137,
   "cache_hits": 24,
   "cache_misses": 25,
-  "cache_oldest_hours": 39.11,
+  "cache_oldest_hours": 39.37,
   "cache_no_expiry": false
  },
  "dropped": {
@@ -165127,7 +165144,7 @@
   "2026-12-07|17:00|xc7ac5d|xcdc176 (no_candidate)",
   "2026-12-07|18:15|xf02653|x802c5a (no_candidate)"
  ],
- "last_read_at": "2026-12-10T05:17:19Z",
- "built_from_sha": "3193664b81b41a4346060178419bd793b1bdaf10",
- "updated": "2026-12-10T05:17:19Z"
+ "last_read_at": "2026-12-10T05:33:05Z",
+ "built_from_sha": "8fbc5db99a2a8f0e29e359b7edb774a1da433db9",
+ "updated": "2026-12-10T05:33:05Z"
 }

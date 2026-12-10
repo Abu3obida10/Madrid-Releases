@@ -1,30 +1,35 @@
 {
   "schema": 1,
-  "apk_file": "arda-v0.1.111-211-2422e77.apk",
-  "version_name": "0.1.111",
-  "version_code": 211,
+  "apk_file": "arda-v0.1.112-212-5ede928.apk",
+  "version_name": "0.1.112",
+  "version_code": 212,
   "application_id": "com.uobidah.madridlauncher",
   "source_repo": "Abu3obida10/Real-TV",
-  "source_ref": "trial-1882",
-  "build_commit": "2422e77c0a5da35e0a711e65233742988c53afe7",
-  "code_commit": "2422e77c0a5da35e0a711e65233742988c53afe7",
-  "parent_commit": "3bfbc30ada6d4e26f04eb7dff657a7a660df5876",
+  "source_ref": "qr-transfer-2422e77",
+  "build_commit": "5ede9283df1591482363a707b2ed0cbdd3c7d22b",
+  "code_commit": "5ede9283df1591482363a707b2ed0cbdd3c7d22b",
+  "parent_commit": "2422e77",
   "signed": {
-    "sha256": "55d699548e841862f9bf30bd5cdbf3a12514a727326e138136c4f682fcaa7ab7",
-    "byte_size": 5040989
+    "sha256": "0d437a071441bfe093f28c1b70fa4b4d15b9e6bdbe9c31205c21edb8842b2f9a",
+    "byte_size": 5057425
   },
   "signer_sha256": "a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a",
   "signer_dn": "CN=Arda Launcher, OU=Launcher, O=Mostafa Hassan, L=Alexandria, C=EG",
-  "built_at_utc": "2026-12-10T05:02:28Z",
+  "built_at_utc": "2026-12-10T06:10:27Z",
   "changes": [
-    "match card: the bottom strip (commentator left, channel right) takes the body's own horizontal frame, padX = 26dp * sx, instead of a fixed 18dp, so its first and last glyph are inside the card (measured on the 212 render: ink x 1..1917 of 1920; on this build: 67..1850)"
+    "sources screen: the ten source cards fill their box (Arrangement.SpaceBetween), name 26sp, description 19sp, source line 17sp; the author measured the dead space down from 127px to 36px",
+    "favourites: the team name is no longer multiplied by the card scale s, so it draws at the design size on a 621px-wide card instead of 25.9px",
+    "favourites: the name row is 44dp fixed, name_gap 20->22, body_height 419->420; crest_height stays 89",
+    "drawer: the settings entry no longer draws a second title and a second back button under the drawer header",
+    "page scaffold: a panel owns its own back level (p10_v3 + p9_v3)",
+    "test sources: PageHeaderMeasureTest imports androidx.compose.ui.test.getBoundsInRoot, so the unit-test source set compiles again"
   ],
   "verification": {
-    "dex": "classes.dex sha256 16cd43991d31d79899e0c965f5daaa00dd667d9a3f5dd79743cdeb9484a05ac3, differs from 212's 7cf91dce11c627bf5442aedaf9ca7ade6316211fc4a031d39513e6800ac7903e",
-    "badging": "versionCode 211, versionName 0.1.111, minSdk 24, targetSdk 30",
-    "signer": "apksigner verify ok, certificate a848150a",
+    "dex": "classes.dex sha256 e17c028f93bf23bda4a7fa424fd5387e45c08e3d5ba4ca66f97c2fee87794324",
+    "badging": "versionCode 212, versionName 0.1.112",
+    "signer": "apkverify pending",
     "installed_on_device": false,
-    "render_1920x1080": true
+    "render_1920x1080": false
   },
-  "notes": "Byte size equals 212's 5040989 exactly; the dex hash differs. CardStripEdgeTest renders the card at 1920 and at 951, finds the strip's own ink and fails if the first column is under 24 or the last over 1920-25; it passes at both widths. The card is drawn 1.02x by its focus scale (Focusables.kt focusedScale), so every measurement on a forceFocused card carries that 1%, and the strip sits at 67..1850 of 1920. No emulator or device exists here, so the APK was never installed or launched on Android."
+  "notes": "Not installed or launched on any Android device or emulator - no device exists in this environment. No 1920x1080 render was taken from this build. The sources-grid and favourites numbers above are the patch authors' measurements, not re-measured here. Tests that ran on this tree: QrEncodeTest 4/4 and TransferServerTest 2/2 (the tree carries the older transfer tests; the 5/5 set lives in patches that did not apply). Not in this build: the all-matches rows-fill page (p11_v2/p12), p13-p16 (sources/radio/mushaf/iptv on the scaffold), the settings scroll (s1b/s24/s3), qr_pair_transfer v2-v4, and the two ibtihalat patches (they edit a composable with no call sites)."
 }

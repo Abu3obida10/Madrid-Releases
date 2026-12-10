@@ -2750,16 +2750,74 @@ def set_form_side(doc, rec, side, team_blocks):
     return True
 
 
-def record_form_absence(doc, home_id, away_id, team_blocks):
-    """Write the per-side form reasons into the document's own `absent` map, and say how many were written."""
+UNREAD_FILE = 'data/team_blocks_unread.json'
+
+
+def team_blocks_map(index, read=None):
+    """The team blocks the index names, and the ones it names that could not be read.
+
+    The map was built with `if b:` and nothing else. A block the index named that failed to load in a cycle
+    disappeared from the map, the form loop found no block for that side, and no line anywhere said a page had been
+    named and not read - the hole was silent, which is worse than a named failure. The blocks that could not be read
+    are returned instead of dropped, and the cycle writes them down.
+    """
+    read = read or load
+    blocks, unread = {}, []
+    for tid, meta in ((index or {}).get('teams') or {}).items():
+        path = (meta or {}).get('file') or os.path.join('team_blocks', '%s.json' % tid)
+        b = read(path)
+        if isinstance(b, dict) and b:
+            blocks[str(tid)] = b
+        else:
+            unread.append({'team_id': str(tid), 'file': path,
+                           'why': 'the index names this block and it could not be read in this cycle'})
+    return blocks, unread
+
+
+def write_team_blocks_unread(unread, path=None):
+    """Write the blocks this cycle could not read, and remove the record when there were none.
+
+    A record left behind by an old run reads as a failure that is still happening, so the file goes when the
+    condition does. A file that is written and never committed says nothing to the next reader, so the lane's commit
+    step stages it - and stages the removal, because a record on main that nothing clears reads as permanent.
+    """
+    path = path or os.path.join(ROOT, UNREAD_FILE)
+    if not unread:
+        if os.path.exists(path):
+            os.remove(path)
+        return 0
+    doc = {'schema': 'team-blocks-unread/1',
+           'written_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+           'count': len(unread), 'blocks': unread}
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+    return len(unread)
+
+
+def record_form_absence(doc, home_id, away_id, team_blocks, unread=None, row_built_at=None):
+    """Write the per-side form reasons into the document's own `absent` map, and say how many were written.
+
+    A side left blank by a block the cycle could not read also says when the row a reader is looking at was built.
+    `needs a rebuild` with no date reads the same whether the row is an hour old or two days old. The date goes
+    inside `absent` and not on a key of its own: `absent` is the map a row carries with it when the published file
+    is taken from the previous build, and a new top-level key does not travel with it - which loses the date on
+    exactly the rows that need it.
+    """
     written = 0
-    for key, why in form_absent_by_side(doc, home_id, away_id, team_blocks).items():
+    unread = set(str(t) for t in (unread or ()))
+    for key, why in form_absent_by_side(doc, home_id, away_id, team_blocks, unread).items():
         doc.setdefault('absent', {})[key] = why
         written += 1
+        side = key.split('.', 1)[1]
+        tid = str(home_id if side == 'home' else away_id or '')
+        if tid and tid in unread:
+            doc['absent']['form.%s_block' % side] = tid
+            doc['absent']['form.%s_built_at' % side] = str(row_built_at or '')
     return written
 
 
-def form_absent_by_side(doc, home_id, away_id, team_blocks):
+def form_absent_by_side(doc, home_id, away_id, team_blocks, unread=None):
     """Why each side of the form is blank, told per side instead of for the whole field.
 
     `absent['form']` answers for the field, so a fixture that published one team's last five counted as present
@@ -2768,6 +2826,7 @@ def form_absent_by_side(doc, home_id, away_id, team_blocks):
     blank, in the same three states `form_absent_reason` already tells apart.
     """
     have = doc.get('form') or {}
+    unread = set(str(t) for t in (unread or ()))
     out = {}
     for side, tid in (('home', home_id), ('away', away_id)):
         if have.get(side):
@@ -2775,6 +2834,9 @@ def form_absent_by_side(doc, home_id, away_id, team_blocks):
         tid = str(tid) if tid else ''
         if not tid:
             out['form.%s' % side] = 'no_fotmob_team_id'
+            continue
+        if tid in unread:
+            out['form.%s' % side] = 'team_page_unread_this_cycle'
             continue
         tb = team_blocks.get(tid)
         if not isinstance(tb, dict):
@@ -4208,11 +4270,13 @@ def main():
     # computes. It used to be reversed here because the centre's key was the target; it is not any more.
     stats_key_map = dict((load('match_stats.json') or {}).get('key_map') or {})
     coach_photos = (load('data/coach_photos.json') or {}).get('teams') or {}
-    team_blocks = {}
-    for tid, meta in ((load('team_blocks_index.json') or {}).get('teams') or {}).items():
-        b = load(meta.get('file') or os.path.join('team_blocks', '%s.json' % tid))
-        if b:
-            team_blocks[str(tid)] = b
+    team_blocks, team_blocks_unread = team_blocks_map(load('team_blocks_index.json'))
+    if team_blocks_unread:
+        print('%d team block(s) the index names could not be read this cycle: %s'
+              % (len(team_blocks_unread), ', '.join(u['team_id'] for u in team_blocks_unread[:10])))
+    if write:
+        # the record belongs to a run that writes; a dry run must not leave one behind
+        write_team_blocks_unread(team_blocks_unread)
     club_profile = (load('club_profile/index.json') or {}).get('teams') or {}
     team_crests = {}
     for _c in (load('team_crests.json') or {}).get('teams') or []:
@@ -4673,7 +4737,9 @@ def main():
         }
         # A field with one side in it counted as present, so the blank side carried no reason at all. The record
         # answers per side now, and a missing side says which state left it blank.
-        record_form_absence(doc, _hid, _aid, team_blocks)
+        record_form_absence(doc, _hid, _aid, team_blocks,
+                            [u['team_id'] for u in team_blocks_unread],
+                            row_built_at=(published_doc(mk) or {}).get('written_at'))
         _tid_h, _tid_a = str(rec.get('home_team_id') or ''), str(rec.get('away_team_id') or '')
         _cp_h, _cp_a = bool(club_profile.get(_tid_h)), bool(club_profile.get(_tid_a))
         _tp_h = team_page_for(_tid_h, club_profile, team_blocks)

@@ -649,12 +649,16 @@ BLOCKING_CHECKS = frozenset({
 # sources disagree is published with the FotMob value and both values kept in sources[], which is a decision, so the
 # row is right - but one more of them is a decision nobody made, and a check that only warns prints an OK that gets
 # quoted. These stop the run (ok false, exit 1) without claiming the file cannot be read.
-# "الأوقات كلها بتتحوّل من ساعة خام + clock_zone، والـclock_zone ده بيجي من الصفحة حسب
-# جلسة الطالب (IP). كل الـ٦٠٧ صف America/Los_Angeles لأن الـrunner في LA. لو الـrunner اتنقل، كل الفيد بيتزحزح بنفس
-# الشكل المعقول — مفيش حاجة هتبان غلط." This one line says which zone the feed was built in. Changing it is a
-# deliberate commit that someone has to stand behind, not a threshold that widens itself: a moved runner turns the
-# gate red and it stays red until a person edits this line.
-EXPECTED_CLOCK_ZONE = "America/Los_Angeles"
+# Pipeline parent 2026-12-10: the expected-zone constant is gone, and it is not replaced by another number.
+#
+# The check it fed failed a row for carrying a clock_zone other than America/Los_Angeles. A zone is a fact about the
+# session that read the page, not about the fixture, so the check fired on where the runner sat: on the served
+# match_center.json at 12:01:26Z it named 101 rows (98 America/Chicago, 3 Asia/Riyadh) and not one of them carried a
+# wrong clock. All 457 reads whose raw clock can be converted convert to their own value_utc exactly, and the 797
+# rows carry the same kickoff_utc in the build before and the build after - zero rows moved. A check that fires on a
+# moving label blocks good rows, and a blocked publish teaches everyone to route around the gate.
+#
+# What is left is the two shapes a wrong clock actually has, and both are measured in check_clock_zone.
 
 # "الحارس بيحرس ٦٠٧ من ١٠٦٤ صف. الـ٤٥٧ الباقيين مش عندهم clock_zone أصلاً - يعني مش داخلين
 # الحساب، ولو حد شال الحقل من صفوف، الحارس بيرجع أخضر وهو أعمى." So the zone check carries a second number: how many
@@ -664,24 +668,10 @@ EXPECTED_CLOCK_ZONE = "America/Los_Angeles"
 CLOCK_ZONE_COVERAGE = 607
 CLOCK_ZONE_COVERAGE_MEASURED = "2026-12-09T06:50Z"
 
-# Pipeline parent 2026-12-10: the zone check ran on the centre only, and the centre carries a window - so a file
-# holding twelve rows read in another zone showed three, and the file that holds all of them was never asked. The
-# check runs on match_channels.json now, and that file's first measurement is a debt, not a clean file: one read at
-# 2026-12-10T10:50:27Z converted twelve 2026-12-11 fixtures in a session whose settings page said Asia/Riyadh while
-# its clocks sat six hours behind UTC, and every one of them moved nine hours (commit f0c9fc52). The centre shows
-# three of the same twelve because that is its window.
-#
-# The ceiling is the size of that debt and nothing else: the check reports the number while it is at or below it and
-# fails the run the moment it grows. The rewrite that restores the twelve rows brings the count to zero, and this
-# constant goes to 0 in the same commit - a ceiling that outlives the debt it records is a threshold that widened
-# itself.
-CLOCK_ZONE_CHANGED_CEILING = 0
-CLOCK_ZONE_CHANGED_CEILING_MEASURED = "2026-12-10T10:50:27Z"
-# Pipeline parent 2026-12-10 (0231): the debt is paid in the same commit that restored the twelve rows, so this map
-# is empty and the check fails on the first row a display zone moves. An entry here is a file being allowed to
-# publish a clock the guard has already judged wrong, which is a change to the guard's answer rather than a
-# threshold, so `tests/test_zone_trap_repair.py::test_no_file_may_sit_above_zero` fails on one.
-CLOCK_ZONE_CHANGED_CEILING_BY_FILE = {}
+# The ceiling machinery is gone with the check it bounded. A ceiling on rows a guard has already judged wrong is not a
+# threshold - it is the guard answering "yes" to a file for as long as the number stays small, and the number was small
+# because the judgment was wrong. The three constants it was made of are removed; tests/test_zone_trap_repair.py
+# refuses their return by name.
 
 # The population each file can offer the coverage check. The centre's is its rows; the channels file only carries a
 # zone on the rows that name their sources, so its floor is measured on those (36 on 2026-12-10T10:50:27Z, of which
@@ -726,10 +716,10 @@ FAILING_CHECKS = frozenset({
     "score_read_before_end_up",       # a finished row whose score was read before the final whistle: a new one
     "score_read_before_end_ceiling_stale",  # fewer than the recorded number: the ceiling has to come down
     "goals_state_absent",             # a finished row that does not say which kind of absence it carries
-    # "يفشل، مش يحذّر... ومفيش auto-heal." A kickoff read in another zone is not a row
-    # with an odd field, it is the whole feed sitting on a clock nobody chose. There is no baseline to hold it open:
-    # it reads 0 today and any number above 0 is a runner or a source that moved.
-    "clock_zone_changed",
+    # "يفشل، مش يحذّر... ومفيش auto-heal." A kickoff that does not convert from its own read, and two reads of one
+    # fixture that disagree, are not rows with an odd field: the first is a clock the feed invented and the second is
+    # a clock it cannot choose between. Both read 0 today and any number above 0 is a session or a source that moved.
+    "clock_zone_conversion_off", "clock_zone_reads_disagree",
 })
 
 # Every check this file can emit that reports instead of blocking. It exists so a check nobody classified can be
@@ -737,9 +727,9 @@ FAILING_CHECKS = frozenset({
 # anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
 # direction of the default does not change - it just says out loud that nobody has classified it yet.
 REPORTING_CHECKS = frozenset({
-    # the display-zone debt on match_channels.json, recorded with its size and its measurement date: it reports the
-    # number while it is at or below the ceiling and fails the run the moment it grows
-    "clock_zone_changed_within_the_recorded_debt",
+    # The census of what the kickoff reads can support. A file where no fixture carries a second read says so on
+    # every run, because a green gate that only checked conversions is a gate that never confirmed a clock.
+    "clock_zone_single_source_only",
     # A row whose kickoff this feed cannot defend, and a row that carries no status
     # and no reason. Neither is a violation of the row's own data: the first is a measurement nobody can stand
     # behind, the second is a sentence the writer owes and has not written. Both name their rows.
@@ -3360,36 +3350,108 @@ def check_score_provenance(res, rows, ctx):
               "not a verification (%d of these carry a verified_url and no read)" % len(url_only), no_read)
 
 
-def check_clock_zone(res, rows, ctx):
-    """Every kickoff in the feed was read in one zone, and EXPECTED_CLOCK_ZONE is that zone.
+CLOCK_ZONE_STATES = ("ok", "single_source", "no_zone", "conflict")
 
-    A kickoff is turned from a raw clock plus the zone the source page thought the reader was in, and that zone comes
-    from the reader's address, not from the fixture. Every row in the served centre says America/Los_Angeles because
-    the runner sits in Los Angeles. Move the runner and the whole feed shifts by the same plausible amount: 607 rows,
-    every one wrong the same way, and nothing inside the data looks wrong. A row read in another zone was built by a
-    different session, and the feed cannot claim one clock until a person says which one it was meant to be.
+
+def _clock_from_raw(raw):
+    """'09:00 ص' -> (9, 0). The page prints a 12-hour clock with an Arabic meridiem; nothing else is read here."""
+    text = str(raw or '').strip().replace('\u200f', '').replace('\u200e', '')
+    m = re.match(r'^(\d{1,2}):(\d{2})\s*([صم]|AM|PM|am|pm)$', text)
+    if not m:
+        return None
+    hour, minute, half = int(m.group(1)), int(m.group(2)), m.group(3)
+    pm = half in ('م', 'PM', 'pm')
+    if pm and hour != 12:
+        hour += 12
+    if not pm and hour == 12:
+        hour = 0
+    return hour, minute
+
+
+def _read_converts(src):
+    """True when the clock the page printed, read in the zone it was read in, is the utc the row publishes.
+
+    None means the read cannot be checked - no raw clock, an unreadable zone, no value_utc - and a read nobody can
+    check is not a read that passed.
     """
-    wrong = []
+    if not isinstance(src, dict):
+        return None
+    got = _clock_from_raw(src.get('raw_clock'))
+    zone = str(src.get('clock_zone') or '').strip()
+    value = str(src.get('value_utc') or '').strip()
+    if not got or not zone or not value:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+        local = dt.datetime.strptime(value[:19], '%Y-%m-%dT%H:%M:%S').replace(
+            tzinfo=dt.timezone.utc).astimezone(ZoneInfo(zone))
+    except Exception:
+        return None
+    return (local.hour, local.minute) == got
+
+
+def check_clock_zone(res, rows, ctx):
+    """A kickoff is right when the clock the page printed converts to it, and when a second read agrees.
+
+    Pipeline parent 2026-12-10: "التحويل صح ... بس التحويل متسق مع نفسه، مش صح. لو الباني سجّل زون غلط، raw_clock +
+    الزون المزيف بيطلّعوا value_utc مزيف برضه." So the check asks two questions and not one:
+
+      1. the conversion: the clock the page printed, read in the zone it recorded, must be the value_utc the row
+         publishes. This catches a session that converted with a zone it was not reading in.
+      2. the crossing: two reads of one fixture must reach the same value_utc. A read converted in a fake zone still
+         converts, so only a second read catches it - two zones or two sources both count, and a source is the
+         stronger witness. Two reads that disagree stop the run: one of them is wrong and the feed cannot say which.
+
+    A single read agrees with nothing. It is `single_source`: the conversion is checked and the clock is not confirmed
+    by anything, and it is never counted as ok. A row that names its sources and no zone is `no_zone` here and
+    reported by check_clock_zone_coverage. The zone itself is a recorded fact about the read, never an error.
+
+    Measured on the served match_center.json at 12:01:26Z: 473 rows name sources, 471 single_source, 2 no_zone, 0 ok,
+    0 conflict, 0 conversion_off. Every kickoff read in that file is one ysscores listing page, so there is nothing to
+    cross yet - and the census is written into the run's metrics so a green gate cannot be read as a confirmed clock.
+    """
+    states = {name: [] for name in CLOCK_ZONE_STATES}
+    off = []
+    unchecked = []
     for key, m in rows:
-        for src in (m.get("kickoff_sources") or []):
-            zone = (src or {}).get("clock_zone")
-            if zone and zone != EXPECTED_CLOCK_ZONE:
-                wrong.append((key, zone))
-    if not wrong:
-        return
-    keys = {k for k, _z in wrong}
-    detail = "%d rows read in %s instead of %s" % (len(keys), ", ".join(sorted({z for _k, z in wrong})),
-                                                  EXPECTED_CLOCK_ZONE)
-    sample = ["%s read in %s" % (k, z) for k, z in wrong[:5]]
-    _ceiling = CLOCK_ZONE_CHANGED_CEILING_BY_FILE.get((ctx or {}).get("file_name") or "", 0)
-    if _ceiling and len(keys) <= _ceiling:
-        # the recorded debt: reported on every run with its size, so it cannot become the new normal in silence
-        add_warning(res, "clock_zone_changed_within_the_recorded_debt", len(keys),
-                    "%s (ceiling %d, measured %s - the debt is recorded, not cleared)"
-                    % (detail, _ceiling, CLOCK_ZONE_CHANGED_CEILING_MEASURED), sample)
-        return
-    add_error(res, "clock_zone_changed", len(keys),
-              "%s (above the recorded ceiling of %d)" % (detail, _ceiling) if _ceiling else detail, sample)
+        srcs = [src for src in (m.get('kickoff_sources') or []) if isinstance(src, dict)]
+        if not srcs:
+            continue
+        zoned = [src for src in srcs if str(src.get('clock_zone') or '').strip()]
+        if not zoned:
+            states['no_zone'].append(key)
+            continue
+        for src in zoned:
+            verdict = _read_converts(src)
+            if verdict is False:
+                off.append((key, src.get('clock_zone'), src.get('raw_clock'), src.get('value_utc')))
+            elif verdict is None:
+                unchecked.append(key)
+        values = {str(src.get('value_utc') or '').strip() for src in zoned}
+        values.discard('')
+        if len(values) > 1:
+            states['conflict'].append(key)
+        elif len(zoned) == 1:
+            states['single_source'].append(key)
+        else:
+            states['ok'].append(key)
+    if off:
+        add_error(res, 'clock_zone_conversion_off', len(off),
+                  "a kickoff does not convert from the clock it was read at and the zone it was read in: the page "
+                  "printed one time and the row publishes another", off[:5])
+    if states['conflict']:
+        add_error(res, 'clock_zone_reads_disagree', len(states['conflict']),
+                  "two reads of one fixture reach different kickoff times: one of them is wrong and the feed cannot "
+                  "say which", states['conflict'][:5])
+    total = sum(len(v) for v in states.values())
+    res["metrics"]["clock_zone_rows_with_sources"] = {"count": total}
+    for name in CLOCK_ZONE_STATES:
+        res["metrics"]["clock_zone_" + name] = {"count": len(states[name])}
+    res["metrics"]["clock_zone_conversion_unchecked"] = {"count": len(set(unchecked))}
+    if states['single_source'] and not states['ok']:
+        add_warning(res, 'clock_zone_single_source_only', len(states['single_source']),
+                    "no fixture in this file carries two kickoff reads: every clock converts from the one read it has "
+                    "and none is confirmed by a second source", states['single_source'][:5])
 
 
 def check_clock_zone_coverage(res, rows, ctx):

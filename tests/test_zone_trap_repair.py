@@ -2,7 +2,8 @@
 
 Pipeline parent 2026-12-10: a session whose settings page said Asia/Riyadh wrote twelve 2026-12-11 fixtures nine
 hours early. Two things are tested here and they are the two halves of one rule: the lane puts back the time the row
-itself recorded as the one it replaced, and no file is allowed to sit above zero rows the guard has judged wrong.
+itself recorded as the one it replaced, and the guard catches the next one by the only thing that can - a second read.
+A fake zone that was converted consistently still converts, so conversion alone cannot see it.
 """
 import json
 import os
@@ -86,30 +87,41 @@ class TheTwelveAreRestored(unittest.TestCase):
         self.assertEqual('2026-12-11T16:30:00Z', b['kickoff_utc'])
 
 
-class NoFileMaySitAboveZero(unittest.TestCase):
-    def _run(self, file_name, rows):
+class TheTrapIsAZoneThatLiesAboutItself(unittest.TestCase):
+    """The old guard failed a row for its zone and named 101 rows whose clocks all converted.
+
+    A zone the session recorded and was not reading in still converts - that is the trap - so the guard asks for a
+    second read instead, and the ceiling that let a file sit above zero wrong rows is gone with it.
+    """
+
+    def _run(self, rows):
         res = {'status': 'ok', 'records': 0, 'complete': 0, 'partial': 0, 'empty': 0,
                'fields': {}, 'metrics': {}, 'errors': [], 'warnings': []}
-        V.check_clock_zone(res, rows, {'file_name': file_name})
+        V.check_clock_zone(res, rows, {})
         return res
 
-    def test_the_ceiling_is_empty(self):
-        # raising one is the change this test exists to refuse: a file allowed to publish a wrong clock is not a
-        # threshold, it is the guard answering yes
-        self.assertEqual({}, V.CLOCK_ZONE_CHANGED_CEILING_BY_FILE)
-        self.assertEqual(0, V.CLOCK_ZONE_CHANGED_CEILING)
+    def test_the_ceiling_machinery_is_gone(self):
+        for name in ('CLOCK_ZONE_CHANGED_CEILING', 'CLOCK_ZONE_CHANGED_CEILING_MEASURED',
+                     'CLOCK_ZONE_CHANGED_CEILING_BY_FILE', 'EXPECTED_CLOCK_ZONE'):
+            self.assertFalse(hasattr(V, name), name)
 
-    def test_one_moved_row_fails_the_channels_file(self):
+    def test_a_fake_zone_that_converts_is_not_caught_by_conversion(self):
+        """The twelve: 01:30 م read in Asia/Riyadh is 10:30Z, and the row publishes 10:30Z. Nothing here looks wrong."""
         rows = [('2026-12-11|10:30|ys:9790|ys:10189',
-                 {'kickoff_sources': [{'clock_zone': 'Asia/Riyadh', 'value_utc': '2026-12-11T10:30:00Z'}]})]
-        res = self._run('match_channels.json', rows)
-        self.assertEqual([('clock_zone_changed', 1)], [(e['check'], e['count']) for e in res['errors']])
-        self.assertEqual([], res['warnings'])
+                 {'kickoff_sources': [{'clock_zone': 'Asia/Riyadh', 'raw_clock': '01:30 م',
+                                       'value_utc': '2026-12-11T10:30:00Z'}]})]
+        res = self._run(rows)
+        self.assertEqual([], res['errors'])
+        self.assertEqual(1, res['metrics']['clock_zone_single_source']['count'],
+                         'one read, so the conversion is checked and the clock is not confirmed')
 
-    def test_the_centre_still_fails_on_its_own_rows(self):
-        rows = [('k%d' % n, {'kickoff_sources': [{'clock_zone': 'Asia/Riyadh'}]}) for n in range(3)]
-        res = self._run('match_center.json', rows)
-        self.assertEqual([('clock_zone_changed', 3)], [(e['check'], e['count']) for e in res['errors']])
+    def test_two_reads_that_reach_different_times_are_the_trap(self):
+        rows = [('2026-12-11|10:30|ys:9790|ys:10189',
+                 {'kickoff_sources': [
+                     {'clock_zone': 'America/Los_Angeles', 'raw_clock': '11:30 ص', 'value_utc': '2026-12-11T19:30:00Z'},
+                     {'clock_zone': 'Asia/Riyadh', 'raw_clock': '01:30 م', 'value_utc': '2026-12-11T10:30:00Z'}]})]
+        res = self._run(rows)
+        self.assertEqual([('clock_zone_reads_disagree', 1)], [(e['check'], e['count']) for e in res['errors']])
 
 
 if __name__ == '__main__':

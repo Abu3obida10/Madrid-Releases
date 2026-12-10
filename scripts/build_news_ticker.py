@@ -562,6 +562,11 @@ assert list(DISPLAY_TIERS) == sorted(DISPLAY_TIERS)
 assert DISPLAY_TIERS[0] <= DISPLAY_MINUTES_MAX
 
 
+# DISPLAY_MINUTES describes the screen. It never decides what to read. Two places used it to decide reads (4646,
+# 3069) and both cost a desk its whole feed: the gate on the publisher's list and the switch to a desk's alternate
+# address. Both read WINDOW_H now - list_serves and feed_content_is_stale - because the screen window says what
+# shows and the build window says what is read. The next line that reads this number to choose an address is the
+# same bug a third time.
 def display_minutes(stats=None):
     """The display window this build used: the first tier that could fill the strip, or the narrow one."""
     minutes = ((stats or {}).get('window') or {}).get('minutes')
@@ -3086,7 +3091,7 @@ def fetch_feed(src, now=None, diag=None):
 
 
 def feed_content_is_stale(rows, now):
-    """Whether a desk that answered has nothing newer than the screen window.
+    """Whether a desk that answered has nothing publishable in the build window.
 
     A feed that answers 200 is not a feed that is alive. Measured on alarabiya_sport
     at 04:01Z: ok true, 30 rows, 22 kept in 24h, and its newest row 2026-12-08T21:58Z - six hours old, nothing
@@ -4696,8 +4701,8 @@ def main(argv):
             # newest row is under 360 minutes old is not stale by the absolute test and still leaves the screen
             # hours short. The list is read each build for the desks that have one (one request each) and kept
             # only when its newest row is at least LIST_AHEAD_MIN minutes newer than the mirror's and it has rows
-            # inside the screen window. Measured 2026-12-09 11:40Z: aljazeera_sport mirror newest 07:40Z, list
-            # 11:31Z, 3h51 apart while the mirror was 237 minutes old and passed the absolute test.
+            # inside the build window (WINDOW_H). Measured 2026-12-09 11:40Z: aljazeera_sport mirror newest 07:40Z,
+            # its list 11:31Z, 3h51 apart while the mirror was 237 minutes old and passed the absolute test.
             if src.get('list_url') and src.get('list_news', True):
                 ldiag = {}
                 try:
@@ -4735,7 +4740,7 @@ def main(argv):
                 time.sleep(0.6)
             continue
         # The switch is automatic. A desk whose own address answered but whose
-        # newest row is older than the screen window is moved to its declared alternate in the same run, and the
+        # newest row is older than the build window is moved to its declared alternate in the same run, and the
         # health row names which address served it. Nothing here runs for a desk that declared no alternate.
         alt_served, alt_tries = None, []
         if src.get('alternates'):

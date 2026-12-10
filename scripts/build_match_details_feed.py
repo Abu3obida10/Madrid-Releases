@@ -2337,7 +2337,11 @@ def h2h_block(h):
     # is the source's count of finished meetings and `shown` is how many rows this block prints. When a meeting
     # is withheld, the number the screen reads says what is printed and the source's own count is kept beside it
     # as `finished_matches_source`, so a tab can never print a total over an empty list.
-    out = {'matches': rows, 'shown': len(rows), 'finished_matches': h.get('finished_matches'), 'source': S_H2H}
+    # The fixture entry this block was built from states when its meetings were read, and the block is the only
+    # thing a screen sees: without the stamp here, 483 published blocks said where their rows came from and not
+    # when, which is the one question a reader asks of a head-to-head list.
+    out = {'matches': rows, 'shown': len(rows), 'finished_matches': h.get('finished_matches'), 'source': S_H2H,
+           'source_url': h.get('source_url'), 'read_at_utc': h.get('read_at_utc')}
     if unreadable:
         out['finished_matches_source'] = h.get('finished_matches')
         out['finished_matches'] = len(rows)
@@ -5389,6 +5393,69 @@ def rederive_carried_reasons(doc):
     return touched
 
 
+DATA_AS_OF_FIELDS = ('score', 'status_365', 'venue', 'referee', 'round', 'coaches', 'form', 'h2h',
+                     'stats', 'goals', 'lineups', 'player_stats', 'channel')
+DATA_AS_OF_KEYS = ('read_at_utc', 'as_of', 'built_at', 'checked_at_utc', 'generated_at')
+
+
+def _newest_stamp_in(block):
+    """The newest read time stated anywhere inside one block, and whether a read time was declared and left null.
+
+    The two are different facts about the block: one says it never states a time, the other says it has a field for
+    the time and the field was written empty. Both leave the age unknown, and the reason a field cannot say is
+    named rather than collapsed.
+    """
+    newest = None
+    saw_null = False
+    stack = [block]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key in DATA_AS_OF_KEYS:
+                    if isinstance(value, str) and len(value) >= 19:
+                        if newest is None or value > newest:
+                            newest = value
+                    elif value is None:
+                        saw_null = True
+                elif isinstance(value, (dict, list)):
+                    stack.append(value)
+        elif isinstance(node, list):
+            stack.extend(item for item in node if isinstance(item, (dict, list)))
+    return newest, saw_null
+
+
+def stamp_data_as_of(doc):
+    """When the oldest thing this document serves was read, and which fields cannot say.
+
+    `written_at` is when the file was written, and a reader takes it for the age of what is inside it. On a row the
+    centre holds, the values are the ones an earlier build read - the oldest read behind a published field was six
+    days older than the file - so the document states the age of its own content, from the stamps the values
+    already carry. Nothing is read to compute it.
+
+    A field that carries a value and no stamp is named in `data_as_of_absent` with the reason it cannot say, never
+    skipped: a skipped field makes the oldest real read look newer than it is, and a number that understates the
+    age of the data is worse than no number at all.
+    """
+    oldest = None
+    unstamped = {}
+    for field in DATA_AS_OF_FIELDS:
+        block = doc.get(field)
+        if block is None or block == '' or block == [] or block == {}:
+            continue
+        stamp, saw_null = _newest_stamp_in(block)
+        if not stamp:
+            unstamped[field] = ('read_time_is_null: the block carries a value and a read time that was declared and '
+                                'left empty' if saw_null else
+                                'states_no_read_time: the block carries a value and states no read time at all')
+            continue
+        if oldest is None or stamp < oldest:
+            oldest = stamp
+    doc['data_as_of'] = oldest
+    doc['data_as_of_absent'] = unstamped
+    return oldest, unstamped
+
+
 def players_block(side, tb, names):
     """The team page's own stars, with the numbers that page states for each of them.
 
@@ -6934,6 +7001,9 @@ def main():
             # A sentence an earlier build wrote describes a check this build did not run, so it is restated from
             # the facts on the row or it goes - a stale reason is not a reason this build can stand behind.
             rederive_carried_reasons(doc)
+            # Last, so it sees the document that ships: the oldest read behind anything on this row, and the fields
+            # that carry a value without saying when it was read.
+            stamp_data_as_of(doc)
             doc['written_at'] = _stamp
             _name = slug(mk) + '.json'
             _wrote.add(_name)
@@ -7033,6 +7103,12 @@ def main():
             if decode_entities_once(_d):
                 _changed = True
             if rederive_carried_reasons(_d):
+                _changed = True
+            _age_before = json.dumps([_d.get('data_as_of'), _d.get('data_as_of_absent')], sort_keys=True,
+                                     ensure_ascii=False)
+            stamp_data_as_of(_d)
+            if json.dumps([_d.get('data_as_of'), _d.get('data_as_of_absent')], sort_keys=True,
+                          ensure_ascii=False) != _age_before:
                 _changed = True
             if _changed:
                 with open(_p, 'w', encoding='utf-8') as f:

@@ -41,6 +41,7 @@ A satellite row is never published from a line with no recorded source.
 import argparse
 import hashlib
 import json
+import os
 import sys
 from datetime import datetime, timezone
 
@@ -55,6 +56,36 @@ from freq_sources import measured_sources, source_names
 # five leaves room for a genuine fixture to leave the window while still catching a layer that came back empty or
 # half-built. A drop larger than this writes nothing and exits 3 with the counts on stderr.
 GUARD_SLACK = 5
+
+# The count this layer is expected to carry, recorded in a file beside this script so that a fall the inputs explain
+# is a commit someone reads rather than a flag someone passes. A build at or above the recorded count publishes; a
+# build below it refuses with both numbers. Without a recorded count the guard measures the published file it
+# replaces, as it always has. The file is never written by this script: the number moves only when a person commits
+# a new one with the reason beside it, so a legitimate shrink is stated once, in public, instead of being waived.
+BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "match_satellite_baseline.json")
+
+
+def baseline_floor():
+    """(count, reason) recorded beside this script, or (None, None) when nobody has recorded one.
+
+    A recorded count that cannot be read is not a pass and not a refusal: it is named on stderr and the guard falls
+    back to the published file, because a baseline nobody can parse must not silently become either.
+    """
+    try:
+        with open(BASELINE, encoding="utf-8") as f:
+            doc = json.load(f) or {}
+    except FileNotFoundError:
+        return None, None
+    except (OSError, ValueError) as e:
+        sys.stderr.write("note: %s could not be read (%s), so the guard measures the published file instead\n"
+                         % (BASELINE, e))
+        return None, None
+    count = doc.get("matches")
+    if not isinstance(count, int) or count <= 0:
+        sys.stderr.write("note: %s carries no usable 'matches' count, so the guard measures the published file "
+                         "instead\n" % BASELINE)
+        return None, None
+    return count, (doc.get("reason") or "").strip()
 
 
 def content_stamp(cf):
@@ -677,7 +708,23 @@ def main():
                          "checked against a published file (pass --previous <published file> to measure one)\n"
                          % prev_path)
     new_count = len(doc.get("matches") or [])
-    if prev_count is not None and new_count < prev_count - guard_slack:
+    # the baseline describes the published layer, so it is consulted by a run that is publishing one: either it was
+    # told which published file it replaces, or it is writing that file in place. A build into a scratch path with
+    # neither is a probe (a test, a dry run) and is measured against the published file as before, because a probe
+    # carrying three fixtures is not a layer that lost 292 matches.
+    publishing = bool(args.previous) or os.path.abspath(args.out).startswith(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep)
+    floor, floor_reason = baseline_floor()
+    if not publishing:
+        floor = None
+    if floor is not None and new_count < floor:
+        sys.stderr.write("refusing to write %s: %d matches, below the recorded baseline of %d in %s%s. The baseline "
+                         "moves only by committing a new count to that file with the reason beside it, so a fall it "
+                         "does not explain is not published.\n"
+                         % (args.out, new_count, floor, BASELINE,
+                            (" (%s)" % floor_reason) if floor_reason else ""))
+        return 3
+    if floor is None and prev_count is not None and new_count < prev_count - guard_slack:
         sys.stderr.write("refusing to write %s: %d matches against the %d in %s, a fall of %d (the guard "
                          "allows %d). A rebuild that loses this many matches is a bug in the inputs or a second "
                          "writer on this path, not a result to publish.\n"

@@ -187,10 +187,17 @@ def parse_team_page(html, team_id):
 
 
 def team_ids():
-    """Every team the app can put on a details screen: both sides of every fixture the centre serves."""
+    """Every team the app can put on a details screen: both sides of every fixture the centre serves.
+
+    Returns the page id for each team, and the set of teams whose page id came off a FotMob field. A team
+    outside that set has no FotMob id in any file this builder reads: the id it carries is the one the
+    fixture keys on, and asking fotmob.com for it asks for a team that id does not name. The caller says
+    which of the two happened instead of leaving one word for both.
+    """
     with open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8') as f:
         centre = json.load(f)
     ids = {}
+    from_fotmob = set()
     # The lineup index covers fixtures the centre has already dropped (the window runs ahead of it), so
     # a club that only ever appears there would otherwise have no profile while its XI renders fine.
     try:
@@ -212,10 +219,21 @@ def team_ids():
             # so far, and where it differs the FotMob id is the one the page answers on.
             page_id = int(fid) if str(fid or '').isdigit() else int(tid)
             ids[int(tid)] = page_id
-    return ids
+            if str(fid or '').isdigit():
+                from_fotmob.add(int(tid))
+    return ids, from_fotmob
 
 
-def build_one(team_id, page_id, refresh=False):
+def build_one(team_id, page_id, refresh=False, from_fotmob=True):
+    """Read one club's page. `from_fotmob` says whether the page id is a FotMob team id or the fixture's own.
+
+    A page that carries no team is not the same failure as a page that carries a team and no profile. The
+    first means the address was wrong - fotmob.com answers 200 with its own shell for an id that names no
+    team - and the second means the source has nothing for this club. Both leave the team out of the file,
+    and `counts.errors` counts them together, but the reason has to say which one happened or the next
+    person reads the wrong one: `no_fotmob_id` sends them to fix the address, `page_carried_nothing` sends
+    them to the source.
+    """
     url = 'https://www.fotmob.com/teams/%d/overview' % page_id
     read_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     try:
@@ -229,7 +247,7 @@ def build_one(team_id, page_id, refresh=False):
         with open(os.path.join(CACHE, 'team-%d.json' % page_id), 'w', encoding='utf-8') as f:
             json.dump({'parsed': parsed, 'read_at_utc': read_at}, f, ensure_ascii=False)
     if not parsed:
-        return team_id, None, 'page_carried_nothing'
+        return team_id, None, ('page_carried_nothing' if from_fotmob else 'no_fotmob_id')
     entry = {'team_id': team_id}
     if page_id != team_id:
         entry['fotmob_id'] = page_id
@@ -255,7 +273,7 @@ def main():
             skip = int(sys.argv[i + 1])
         if a == '--workers':
             workers = int(sys.argv[i + 1])
-    ids = team_ids()
+    ids, from_fotmob = team_ids()
     pairs = sorted(ids.items())
     if only is not None:
         pairs = [(t, p) for t, p in pairs if t == only]
@@ -265,7 +283,7 @@ def main():
 
     teams, errors = {}, {}
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futs = [pool.submit(build_one, t, p, refresh) for t, p in pairs]
+        futs = [pool.submit(build_one, t, p, refresh, t in from_fotmob) for t, p in pairs]
         for fut in futs:
             tid, entry, err = fut.result()
             if entry:

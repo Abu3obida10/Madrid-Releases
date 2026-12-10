@@ -232,7 +232,7 @@ jobs:
             git add -A
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "tables: competition standings (groups kept) and scorers/assists per competition"
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_competition_tables_guard tests.test_build_cup_panels' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files competition_standings.json competition_standings_dedup.json competition_scorers.json league_scorers.json league_scorers_ar.json league_scorers_eg.json league_table_map.json player_names_ar.json $CUP_FILE state.json
               exit 0
             fi

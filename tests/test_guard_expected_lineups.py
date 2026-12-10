@@ -50,6 +50,77 @@ class Guard(unittest.TestCase):
         self.assertTrue(G.judge(doc(fx('a', '2026-12-08T17:45:00+00:00')), {}, NOW)[0])
 
 
+class Record(unittest.TestCase):
+    """A refusal has to leave a fact behind: the counts, and the fixtures the build lost."""
+
+    def guard(self, built, published, *extra):
+        import json
+        import subprocess
+        import tempfile
+        d = tempfile.mkdtemp()
+        b, p, r = (os.path.join(d, n) for n in ('built.json', 'pub.json', 'rec.json'))
+        with open(b, 'w', encoding='utf-8') as f:
+            json.dump(built, f)
+        with open(p, 'w', encoding='utf-8') as f:
+            json.dump(published, f)
+        proc = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'guard_expected_lineups.py'),
+                               '--built', b, '--published', p, '--record', r,
+                               '--now', '2026-12-08T12:00:00+00:00'], capture_output=True, text=True)
+        with open(r, encoding='utf-8') as f:
+            return proc.returncode, json.load(f)
+
+    def test_a_refusal_names_what_the_build_kept_and_what_it_lost(self):
+        pub = doc(fx('a', '2026-12-08T17:45:00+00:00'), fx('b', '2026-12-08T18:00:00+00:00'))
+        built = doc(fx('a', '2026-12-08T17:45:00+00:00'), fx('b', '2026-12-08T18:00:00+00:00', False))
+        code, rec = self.guard(built, pub)
+        self.assertEqual(code, 1)
+        self.assertFalse(rec['ok'])
+        self.assertEqual(rec['kept'], 1)
+        self.assertEqual(rec['expected'], 2)
+        self.assertEqual([x['match_key'] for x in rec['lost']], ['b'])
+        self.assertEqual(rec['lost'][0]['why'], 'lost_from_source')
+        self.assertEqual(rec['lost_by_cause'], {'source_has_no_xi': 1})
+        self.assertEqual(rec['at'], '2026-12-08T12:00:00Z')
+        self.assertTrue(rec['reasons'])
+
+    def test_a_fixture_the_build_never_read_is_not_reported_as_a_source_that_gave_nothing(self):
+        # 2026-12-10: build_expected_lineups.py writes state=not_read past --limit with home and away set to None.
+        # That row is a build out of budget, not a source with no XI, and the two need different fixes.
+        pub = doc(fx('a', '2026-12-08T17:45:00+00:00'), fx('b', '2026-12-08T18:00:00+00:00'))
+        not_read = {'match_key': 'b', 'kickoff_utc': '2026-12-08T18:00:00+00:00', 'state': 'not_read',
+                    'home': None, 'away': None}
+        code, rec = self.guard(doc(fx('a', '2026-12-08T17:45:00+00:00'), not_read), pub)
+        self.assertEqual(code, 1)
+        self.assertEqual(rec['lost_by_cause'], {'not_read_this_cycle': 1})
+        self.assertEqual(rec['lost'][0]['state'], 'not_read')
+        self.assertEqual(rec['lost'][0]['cause'], 'not_read_this_cycle')
+
+    def test_a_pass_says_so_and_names_nothing_lost(self):
+        pub = doc(fx('a', '2026-12-08T17:45:00+00:00'))
+        built = doc(fx('a', '2026-12-08T17:45:00+00:00'))
+        code, rec = self.guard(built, pub)
+        self.assertEqual(code, 0)
+        self.assertTrue(rec['ok'])
+        self.assertEqual(rec['kept'], 1)
+        self.assertEqual(rec['lost'], [])
+        self.assertEqual(rec['reasons'], [])
+
+    def test_an_unreadable_build_still_writes_a_verdict(self):
+        import json
+        import subprocess
+        import tempfile
+        d = tempfile.mkdtemp()
+        r = os.path.join(d, 'rec.json')
+        proc = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'guard_expected_lineups.py'),
+                               '--built', os.path.join(d, 'missing.json'), '--published', os.path.join(d, 'nope.json'),
+                               '--record', r], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 1)
+        with open(r, encoding='utf-8') as f:
+            rec = json.load(f)
+        self.assertFalse(rec['ok'])
+        self.assertIn('unreadable', rec['reasons'][0])
+
+
 class Workflow(unittest.TestCase):
     def test_the_commit_names_the_file_and_a_refusal_keeps_the_published_one(self):
         s = open(os.path.join(ROOT, '.github', 'workflows', 'refresh-lineups.yml'), encoding='utf-8').read()
@@ -65,6 +136,17 @@ class Workflow(unittest.TestCase):
         self.assertIn('git checkout -q -- expected_lineups.json', s)
         keep = [ln for ln in s.splitlines() if ln.strip().startswith('KEEP=')][0]
         self.assertNotIn('expected_lineups', keep)
+
+    def test_a_refusal_is_visible_in_the_file_and_in_the_run(self):
+        # 2026-12-10: twenty-three refusals in six hours, every run green, the served file frozen and
+        # nobody knew. The revert stays (it protects the good file) but it is no longer the whole story: the
+        # verdict is stamped into expected_lineups.json and the run ends red.
+        s = open(os.path.join(ROOT, '.github', 'workflows', 'refresh-lineups.yml'), encoding='utf-8').read()
+        self.assertIn('--record /tmp/guard_record.json', s)
+        self.assertIn('stamp_build_refusal.py --file expected_lineups.json --record /tmp/guard_record.json', s)
+        self.assertIn('/tmp/expected_refused.json', s)
+        self.assertIn('GUARD_REFUSED', s)
+        self.assertIn('::error::', s)
 
 
 if __name__ == '__main__':

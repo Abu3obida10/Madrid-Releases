@@ -205,11 +205,19 @@ jobs:
           # shards below read a good file and the run stays green. It is not in KEEP: this run's own accepted copy
           # is held apart and put back on a retry, never a copy from an older base.
           git show HEAD:expected_lineups.json > /tmp/expected_published.json 2>/dev/null || echo '{}' > /tmp/expected_published.json
-          rm -f /tmp/expected_ok.json
-          if python3 scripts/guard_expected_lineups.py --built expected_lineups.json --published /tmp/expected_published.json; then
+          rm -f /tmp/expected_ok.json /tmp/expected_refused.json
+          GUARD_REFUSED=0
+          if python3 scripts/guard_expected_lineups.py --built expected_lineups.json --published /tmp/expected_published.json --record /tmp/guard_record.json; then
             cp expected_lineups.json /tmp/expected_ok.json
+            python3 scripts/stamp_build_refusal.py --file expected_lineups.json --record /tmp/guard_record.json
           else
             git checkout -q -- expected_lineups.json
+            # 2026-12-10: this revert used to be the whole refusal, so twenty-three refusals in six hours
+            # left the served file frozen and every run green. The verdict now goes into the file a reader opens,
+            # and the run ends red below, because a freeze that looks like a success is how this went unseen.
+            GUARD_REFUSED=1
+            python3 scripts/stamp_build_refusal.py --file expected_lineups.json --record /tmp/guard_record.json
+            cp expected_lineups.json /tmp/expected_refused.json
           fi
           python3 scripts/index_lineups_window.py --write $IDX
 
@@ -237,6 +245,7 @@ jobs:
               git reset -q --hard FETCH_HEAD
               cp -r /tmp/keep/lineups /tmp/keep/team_blocks /tmp/keep/data . 2>/dev/null || true
               [ -f /tmp/expected_ok.json ] && cp /tmp/expected_ok.json expected_lineups.json
+              [ -f /tmp/expected_refused.json ] && cp /tmp/expected_refused.json expected_lineups.json
               # nothing generated is copied back: the index and the shards are rebuilt on this base, so the
               # publisher's entries, its aggregate fields and its checked_at values survive this lane's push
               python3 scripts/index_lineups_window.py --write $IDX
@@ -251,6 +260,10 @@ jobs:
             git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
             if git push origin HEAD:main; then
               python3 scripts/push_verify.py --files lineups_index.json state.json
+              if [ "${GUARD_REFUSED:-0}" = "1" ]; then
+                echo "::error::expected_lineups.json build REFUSED, the served file is frozen: $(python3 -c 'import json; r = json.load(open("/tmp/guard_record.json")); print("kept %s of %s, lost %s since %s" % (r["kept"], r["expected"], len(r["lost"]), r["at"]))')"
+                exit 1
+              fi
               exit 0
             fi
             echo "push raced; keeping the built shards and putting them on the new base"

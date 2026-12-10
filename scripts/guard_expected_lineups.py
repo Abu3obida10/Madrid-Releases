@@ -85,8 +85,41 @@ def classify(x, built_by_key, built_xi_rows, built_sources):
     return 'lost_from_source'
 
 
-def judge(built, published, now):
-    """(ok, reasons). Both arguments are the parsed documents.
+def lost_cause(row):
+    """Why the build has no XI for a published fixture that had one.
+
+    "The source gave nothing" and "this build never asked" look identical in the comparison - both are a row with
+    no starters - and they have different fixes: the first is a source that changed, the second is a reader that ran
+    out of budget (build_expected_lineups.py writes `state: not_read` past --limit with home and away set to None).
+    The built row's own state is the only thing that tells them apart, so the verdict carries it.
+    """
+    if row is None:
+        return 'no_row_in_build'
+    state = str(row.get('state') or '')
+    if state == 'not_read':
+        return 'not_read_this_cycle'
+    if state == 'read_error':
+        return 'read_failed'
+    if state == 'not_mapped':
+        return 'never_resolved'
+    return 'source_has_no_xi'
+
+
+RECORD_SCHEMA = 'lineup-build-verdict/1'
+
+
+def stamp(now):
+    """A UTC stamp the published file can carry: seconds, no microseconds, Z."""
+    return now.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def write_record(path, record):
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(record, f, ensure_ascii=False, indent=1)
+
+
+def judge_detail(built, published, now):
+    """(ok, reasons, detail). Both arguments are the parsed documents.
 
     Published in-window XIs are sorted into classes; legacy_duplicate_key and source_kind_differs leave the
     comparison and are reported, everything else must still have its XI. The count and the per-fixture rule are
@@ -119,7 +152,26 @@ def judge(built, published, now):
             reasons.append('lost_from_source: %s had an XI and the build has none' % k)
     for k, cls in excluded:
         print('guard: not compared, %s: %s' % (cls, k))
-    return (not reasons), reasons
+    lost = []
+    for x in comparable:
+        k = x.get('match_key')
+        if k in b and has_xi(b[k]):
+            continue
+        row = b.get(k)
+        lost.append({'match_key': k, 'why': classify(x, b, built_xi_rows, built_sources),
+                     'state': (row or {}).get('state'), 'cause': lost_cause(row)})
+    by_cause = {}
+    for x in lost:
+        by_cause[x['cause']] = by_cause.get(x['cause'], 0) + 1
+    detail = {'kept': kept, 'expected': len(comparable), 'lost': lost, 'lost_by_cause': by_cause,
+              'excluded': [{'match_key': k, 'why': cls} for k, cls in excluded]}
+    return (not reasons), reasons, detail
+
+
+def judge(built, published, now):
+    """(ok, reasons): the verdict the callers read; the counts behind it are in judge_detail."""
+    ok, reasons, _ = judge_detail(built, published, now)
+    return ok, reasons
 
 
 def main():
@@ -127,21 +179,32 @@ def main():
     ap.add_argument('--built', required=True)
     ap.add_argument('--published', required=True)
     ap.add_argument('--now')
+    ap.add_argument('--record', help='write the verdict here as JSON: the counts and the fixtures it lost, so a '
+                                     'refusal is a fact a reader of the file can see, not a line in a run log')
     a = ap.parse_args()
     now = parse(a.now) if a.now else datetime.now(timezone.utc)
     try:
         built = json.load(open(a.built, encoding='utf-8'))
     except (OSError, ValueError) as e:
         print('guard: built file unreadable (%s)' % e)
+        if a.record:
+            write_record(a.record, {'schema': RECORD_SCHEMA, 'ok': False, 'at': stamp(now), 'kept': 0,
+                                    'expected': 0, 'lost': [], 'lost_by_cause': {}, 'excluded': [],
+                                    'reasons': ['built file unreadable: %s' % e]})
         return 1
     try:
         published = json.load(open(a.published, encoding='utf-8'))
     except (OSError, ValueError):
         published = {}  # nothing published yet: nothing to protect
-    ok, reasons = judge(built, published, now)
+    ok, reasons, detail = judge_detail(built, published, now)
     for r in reasons[:10]:
         print('guard: ' + r)
     print('guard: expected_lineups %s' % ('passes' if ok else 'REFUSED, the published file stays'))
+    if a.record:
+        write_record(a.record, {'schema': RECORD_SCHEMA, 'ok': ok, 'at': stamp(now), 'kept': detail['kept'],
+                                'expected': detail['expected'], 'lost': detail['lost'],
+                                'lost_by_cause': detail['lost_by_cause'],
+                                'excluded': detail['excluded'], 'reasons': reasons})
     return 0 if ok else 1
 
 

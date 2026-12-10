@@ -186,18 +186,20 @@ class ArticleInTheBuildTest(unittest.TestCase):
         self.assertEqual(len(items), 1)
         self.assertNotIn('body_ar', items[0])
 
-    def test_the_cap_stops_the_eleventh_fetch(self):
+    def test_the_cap_stops_the_fetch_past_the_ceiling(self):
+        # 2026-12-10: the budget is the work in the window capped at ARTICLE_BUDGET_CEILING, not a flat ten. The
+        # rule this test pins is unchanged - a build never fetches past the cap - and the cap moved to 24.
         at = '2026-12-08T10:30:00Z'
         rows = [(at, '%s %d' % (TITLE, i), 'https://www.youm7.com/story/2026/12/8/x/%d' % i, False)
-                for i in range(B.ARTICLE_MAX_PER_BUILD + 3)]
+                for i in range(B.ARTICLE_BUDGET_CEILING + 3)]
         articles = {}
         cands = []
         items, _ = B.build({}, self.NOW, feeds=[{'name': 'youm7_sport', 'publish': True,
                                                 'filter_sport': False, 'rows': rows}], articles=articles,
                            body_candidates=cands)
-        B.fill_bodies_newest_first(cands, articles)
-        self.assertEqual(articles.get('attempted'), B.ARTICLE_MAX_PER_BUILD)
-        self.assertEqual(sum(1 for it in items if it.get('body_ar')), B.ARTICLE_MAX_PER_BUILD)
+        B.fill_bodies_newest_first(cands, articles, in_window=items)
+        self.assertEqual(articles.get('attempted'), B.ARTICLE_BUDGET_CEILING)
+        self.assertEqual(sum(1 for it in items if it.get('body_ar')), B.ARTICLE_BUDGET_CEILING)
 
 
 class ArticlesAreReportedTest(unittest.TestCase):

@@ -3467,6 +3467,42 @@ class TheBodyCountDoesNotDouble(unittest.TestCase):
         self.assertEqual(c['body_ratio_base'], 0)
         self.assertIsNone(c['body_ratio'])
 
+class TheBodyBudgetFollowsTheWork(unittest.TestCase):
+    """Owner 2026-12-10: «١٠ مش سقف، ١٠ رقم اتكتب مرة». The build spent ten requests, all ten gave a body, and
+    fourteen items in the window with a container marker still had no page read."""
+
+    def _cands(self, n, host='https://www.kooora.com'):
+        return [({'published_at': '2026-12-10T%02d:00:00Z' % (23 - i), 'title_ar': 'خبر %d' % i,
+                  'url': '%s/%d' % (host, i)}, '%s/%d' % (host, i)) for i in range(n)]
+
+    def test_a_quiet_window_spends_only_what_it_has(self):
+        cands = self._cands(8)
+        c = {}
+        B.fill_bodies_newest_first(cands, c, fetch=lambda u, t, cc: 'متن', in_window=[p[0] for p in cands])
+        self.assertEqual(c['in_window_with_container'], 8)
+        self.assertEqual(c['attempted'], 8)
+
+    def test_a_busy_window_stops_at_the_ceiling(self):
+        cands = self._cands(40)
+        c = {}
+        B.fill_bodies_newest_first(cands, c, fetch=lambda u, t, cc: 'متن', in_window=[p[0] for p in cands])
+        self.assertEqual(c['in_window_with_container'], 40)
+        self.assertEqual(c['attempted'], B.ARTICLE_BUDGET_CEILING)
+
+    def test_only_the_window_is_counted(self):
+        cands = self._cands(5)
+        c = {}
+        B.fill_bodies_newest_first(cands, c, fetch=lambda u, t, cc: 'متن', in_window=[cands[0][0]])
+        self.assertEqual(c['in_window_with_container'], 1)
+        self.assertEqual(c['attempted'], 1)
+
+    def test_a_desk_with_no_container_is_not_work(self):
+        cands = self._cands(3, host='https://t.me/chan')
+        c = {}
+        B.fill_bodies_newest_first(cands, c, fetch=lambda u, t, cc: 'متن', in_window=[p[0] for p in cands])
+        self.assertEqual(c['in_window_with_container'], 0)
+        self.assertEqual(c.get('attempted', 0), 0)
+
 class BodyHaveSaysWhatWeHold(unittest.TestCase):
     """`body_kind` is the source's word; `body_have` is what this build actually holds.
 

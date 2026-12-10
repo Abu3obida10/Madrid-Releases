@@ -1107,6 +1107,13 @@ ARTICLE_CONTAINERS = (
     # container again: 'class="wysiwyg wysiwyg--all-content"', 9 paragraphs measured 2026-12-09.
 )
 ARTICLE_MAX_PER_BUILD = 10    # a cap so the first build after this lands cannot stall; the carry keeps what it got
+# 2026-12-10: ten was not a cap, it was a number written once. The build attempted 10, every one of them gave a
+# body, and 14 items inside the window still had a container marker and no page read - so the number, not the
+# work, was what kept the strip short of text. The budget is now the work in front of it, capped: the build asks
+# for `min(items in the window whose desk has a container, ARTICLE_BUDGET_CEILING)`. Twenty-four costs 14 extra
+# requests on a build that already makes about 56 (+25%) and is the ceiling, not the target: a quiet window with
+# eight candidates spends eight.
+ARTICLE_BUDGET_CEILING = 24
 ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
 # The backfill gets its own budget. Sharing ARTICLE_MAX_PER_BUILD would starve it on
 # every ordinary build - a morning build takes more than ten new lines, so the first pass would spend the whole
@@ -1425,7 +1432,7 @@ def sitemap_body(items, articles, fetch_list=None, fetch_body=None, limit=None):
     return c
 
 
-def fill_bodies_newest_first(candidates, articles, fetch=None, limit=None):
+def fill_bodies_newest_first(candidates, articles, fetch=None, limit=None, in_window=None):
     """Spend the article budget on the newest stories in the whole build.
 
     The cap is one number for the build, but it used to be spent inside the loop that turns each feed's rows into
@@ -1435,10 +1442,16 @@ def fill_bodies_newest_first(candidates, articles, fetch=None, limit=None):
     alone: the count of those is `no_container_desk`, taken in build().
     """
     c = articles if articles is not None else {}
-    budget = ARTICLE_MAX_PER_BUILD if limit is None else limit
     fetch = fetch or article_body
-    ordered = sorted((pair for pair in candidates or [] if (pair[0].get('body_from') or '') != 'page'),
-                     key=lambda pair: pair[0].get('published_at') or '', reverse=True)
+    # The work the budget is for: a line that will be on the strip, whose desk has a container marker, and that
+    # still has no page behind it. Counted here so the log carries the number the next build can be read against,
+    # instead of a total nobody can act on.
+    pool = [pair for pair in candidates or []
+            if (pair[0].get('body_from') or '') != 'page' and article_container(pair[1])
+            and (in_window is None or any(pair[0] is it for it in in_window))]
+    c['in_window_with_container'] = len(pool)
+    budget = min(len(pool), ARTICLE_BUDGET_CEILING) if limit is None else limit
+    ordered = sorted(pool, key=lambda pair: pair[0].get('published_at') or '', reverse=True)
     for item, url in ordered:
         if c.get('attempted', 0) >= budget:
             break
@@ -5073,7 +5086,7 @@ def main(argv):
                              clips=clips, videos=videos, stats=stats, graphic=graphic, names_ar=names_ar,
                              articles=articles, prev_window_minutes=prev_window,
                              body_candidates=body_candidates)
-    fill_bodies_newest_first(body_candidates, articles)
+    fill_bodies_newest_first(body_candidates, articles, in_window=items)
     # The list that ships is the one worth spending the body budget on. build() stays
     # pure - it fetches nothing - so the backfill sits here, after the window and the cap have decided what the
     # reader will actually be able to open.

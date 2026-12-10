@@ -37,7 +37,12 @@ ARCHIVED = {
     'team_country.json': ('none', 'no write site in the repo.'),
     'team_stats.json': ('none', 'no write site in the repo: build_player_stats.py names it in a docstring and never writes it.'),
     'ys_lineups_history.json': ('none', 'no write site in the repo.'),
-    'ys_match_page.json': ('none', 'no write site in the repo.'),
+    # 2026-12-11 (parent): `ys_match_page.json` used to be recorded here as `none` - no write site in the repo -
+    # and the writer landed on 2026-12-10 in `d2c0f4e93`: `.github/workflows/read-ys-match-pages.yml` runs
+    # `scripts/read_ys_match_pages.py` every 12 hours, 2.5 seconds between pages, and stops on 403 or 429. The
+    # table holds files with no writer that runs, so the file is no longer one of them and the record leaves with
+    # it. It mattered: `file_manifest_guard` and `publish_integrity` read this table, so a stale `none` here
+    # reported a live lane as a file nothing writes.
     'ys_names.json': ('none', 'no write site in the repo: it is read remotely from raw.githubusercontent, not rebuilt here.'),
     # 2026-12-10: the file moved to data/combined_match_table.json; the record keeps the name it was archived
     # under, because a record is history, not a current path.

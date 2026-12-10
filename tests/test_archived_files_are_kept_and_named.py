@@ -1,4 +1,4 @@
-"""The 27 published files with no writer that runs are recorded, not removed.
+"""The published files with no writer that runs are recorded, not removed.
 
 manifest.json is rebuilt from `ls -1 *.json` on every commit by refresh-stats.yml, so it cannot carry the record:
 an annotation there is erased by the next commit, and its readers expect a list of names. The record lives in
@@ -23,8 +23,11 @@ import file_manifest_guard as G  # noqa: E402
 
 
 class TheArchivedFiles(unittest.TestCase):
-    def test_the_table_is_the_27_and_each_one_states_why(self):
-        assert len(A.ARCHIVED) == 27, len(A.ARCHIVED)
+    def test_the_table_is_the_26_and_each_one_states_why(self):
+        # 2026-12-11 (parent): 27 -> 26. `ys_match_page.json` left the table because a workflow writes it now
+        # (`read-ys-match-pages.yml`, since d2c0f4e93 on 2026-12-10), and this table is files with no writer that
+        # runs. The count is asserted so a file cannot be quietly dropped from the record.
+        assert len(A.ARCHIVED) == 26, len(A.ARCHIVED)
         for name, (state, why) in A.ARCHIVED.items():
             assert state in ('none', 'manual', 'not-run'), (name, state)
             assert why and len(why) > 20, (name, why)

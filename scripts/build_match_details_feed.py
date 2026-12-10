@@ -1153,6 +1153,13 @@ NOT_A_LOSS_TOP = ('goals_witness', 'first_read', 'status_365')
 # screen does draw (the venue itself, the referee, the round) stop the row exactly as before.
 NOT_A_LOSS_PATHS = ('venue.capacity', 'venue.country_code', 'venue.name_latin', 'venue.source_kind',
                     'venue.city_ar',
+                    # 2026-12-11 (parent): `read_age_hours` and `stale_reading` are written by this build from the
+                    # row's own stamps (`settle_referee_reading`), not stated by any page, and the stop comparison
+                    # runs before that function does. A row whose referee gains a name this cycle therefore looked
+                    # like a row that lost them: measured on the local build, 38 rows stopped on these two paths
+                    # alone the moment the ys page started filling an Arabic referee. Same defect as `data_as_of`:
+                    # a mark this build writes is never a value a page stopped stating.
+                    'referee.read_age_hours', 'referee.stale_reading',
                     # the Arabic venue name is published only when a source states it. A rule-built spelling is
                     # withdrawn, the Latin name is what the screen draws, and the withdrawal is recorded in
                     # `absent` at its own path. Freezing the row instead would keep the bad name on the screen,
@@ -2155,11 +2162,18 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read, layer=None):
         prov['name_ar'] = pv(S_YS, layer.get('url'), layer.get('fetched_at'))
         sources.append({'source': S_YS, 'source_url': layer.get('url'),
                         'read_at_utc': layer.get('fetched_at')})
-    if not r.get('name_ar') and yp.get('referee'):
+    # 2026-12-11 (parent): the page's Arabic name fills a gap AND replaces a spelling built by rule. It used to fill
+    # only when `name_ar` was empty, and a rule-built spelling is not empty - so on 126 documents the page's stated
+    # Arabic lost to a transliteration that the naming rule then withdrew at the end of this function, and the row
+    # published with no Arabic referee at all. The curated table below already replaces a generated spelling; the
+    # page that states the name is at least as good a witness as the table.
+    if (not r.get('name_ar') or r.get('name_ar_source') == 'generated') and yp.get('referee'):
         r['name_ar'] = yp['referee']
         r['name_ar_source'] = 'source'
-        prov['name_ar'] = pv(S_YS, 'https://www.ysscores.com/ar/match/%s/x' % ymid, ys_read)
-        sources.append({'source': S_YS, 'read_at_utc': ys_read})
+        prov['name_ar'] = pv(S_YS, yp.get('read_url') or ('https://www.ysscores.com/ar/match/%s/x' % ymid),
+                             ys_read)
+        sources.append({'source': S_YS, 'source_url': yp.get('read_url') or ('https://www.ysscores.com/ar/match/%s/x' % ymid),
+                        'read_at_utc': ys_read})
     tab = ref_ar_lookup(r.get('name_latin')) if r else None
     if tab and (not r.get('name_ar') or r.get('name_ar_source') == 'generated'):
         # the rule-built spelling the table replaces is dropped, not carried: the table states the name, and a
@@ -5817,7 +5831,10 @@ def main():
     cited_audit = (load('data/fotmob_cited_ids.json') or {}).get('fixtures') or {}
     ys_doc = load('ys_match_page.json') or {}
     ys_pages = ys_doc.get('pages') or {}
-    ys_read = ys_doc.get('ingested_at')
+    # 2026-12-11 (parent): the file's own age, for `source_stamps` and nothing else. `ingested_at` still says
+    # 2026-12-05 while every page in the file was read on 2026-12-10, so it is not the time anything inside it
+    # was read. Each page carries the `read_at_utc` the lane wrote when it opened it, and that is the witness.
+    ys_generated_at = ys_doc.get('generated_at')
     # The channel lane GETs the same match page every cycle and keeps what it read, with the page's url and the
     # read time on the row. ys_match_page.json is derived from that lane once and stops at the day it was built,
     # so a page the lane opened this morning is not in it. A row is a read, not a summary of one: it can fill a
@@ -5928,7 +5945,11 @@ def main():
             ymid = ymid or str(pr.get('ys_match_id') or '')
             yp = {'venue': pr.get('venue_ar'), 'referee': pr.get('referee_ar'),
                   'round': pr.get('round_ar')}
-        ys_read_here = (pr.get('read_at_utc') if pr else None) or yp.get('read_at_utc') or ys_read
+        # The witness is the page's own read time, and there is no fallback to the file's header: a value stamped
+        # with the day the file was built says it was read on a day nobody read it. A page that states no read
+        # time publishes its value with no time, and `data_as_of_absent` names the block rather than this build
+        # borrowing a date for it.
+        ys_read_here = (pr.get('read_at_utc') if pr else None) or yp.get('read_at_utc') or None
         # `probed` is a fact about the fixture, not about this cycle. Reading it from
         # this cycle's fetches alone made a row flip to not_probed when a page simply was not re-read, and it labelled
         # absent fields not_probed on rows that carried data from the centre row and the team pages, none of which
@@ -7070,7 +7091,7 @@ def main():
         'block': 'match_details',
         **index_stamps(center.get('updated_at')),
         'source_stamps': {'match_center.json': center.get('updated_at'),
-                          'ys_match_page.json': ys_read,
+                          'ys_match_page.json': ys_generated_at,
                           'fotmob_match_ids.json': (fotmob_map_doc or {}).get('generated_at')},
         'note': 'One file per match under match_details/. Every value carries its own source, source_url '
                 'and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no '

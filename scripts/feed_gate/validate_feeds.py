@@ -1189,7 +1189,8 @@ STOPPED_STATE = "stopped_unproven"
 # new stamp has to be named here rather than guessed.
 BUILD_METADATA_FIELDS = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built_at_utc',
                          'stats_corrected_on_stopped_row', 'stats_flagged_fields_dropped',
-                         'name_language_fixes', 'name_language_conflicts')
+                         'name_language_fixes', 'name_language_conflicts',
+                         'entities_decoded')
 
 # Where a written reason can live on a row. It travels into the failure text, so a reader of a red run can tell an
 # absent reason from a key this file does not know - which is the difference between a real loss and a blind spot.

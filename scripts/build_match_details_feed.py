@@ -32,6 +32,7 @@ import difflib
 import calendar
 import datetime
 import json
+import html
 import os
 import re
 import sys
@@ -920,7 +921,12 @@ def stop_names_a_field_the_document_publishes(doc):
 
 
 def is_a_build_stamp(field):
-    """True when the path names something this build wrote, not something a page states."""
+    """True when the path names something a build wrote about itself, not something a page states.
+
+    Pipeline parent 2026-12-10: the three index keys `shadowed_by`, `shadowed_reason` and
+    `no_read_reason_code` are names the row writes about its own work, and they were being counted as stopped
+    fields. A stop that names a mark says nothing about the fixture, exactly like the flags already listed.
+    """
     return field.split('.')[0] in BUILD_METADATA
 
 
@@ -1319,6 +1325,14 @@ BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built
                   # stop rule reads that as a field the page stopped stating, and the row freezes on the cycle
                   # that should unfreeze it.
                   'name_language_fixes', 'name_language_conflicts',
+                  # The key `decode_entities_once` writes about its own work. A document with no entity left to
+                  # fix loses it on the next cycle, and the stop rule would read that as a field the page stopped
+                  # stating - the row would freeze on the cycle that cleaned it.
+                  'entities_decoded',
+                  # Keys the index row writes about itself, not values a page states. They were counted as
+                  # stopped fields (4 mentions of 554 on the 10:53 build, out of 106 distinct names), so the
+                  # number of fields a build could not restate was four higher than the number of fields.
+                  'shadowed_by', 'shadowed_reason', 'no_read_reason_code',
                   'index_only')
 
 
@@ -3594,6 +3608,67 @@ def a_field_states_the_language_it_is_in(doc):
     if conflicts:
         doc['name_language_conflicts'] = conflicts
     return {'moved': moved, 'removed': removed, 'conflicts': conflicts}
+
+
+ENTITY_TEXT = re.compile(r'&(?:[a-zA-Z][a-zA-Z0-9]{1,10}|#[0-9]{1,6}|#x[0-9a-fA-F]{1,6});')
+# A source that escaped its text twice hands over `&amp;quot;`, and one unescape leaves `&quot;` - still an
+# entity on the screen, which is the whole thing this pass exists to stop. So the value is unescaped until it
+# holds no entity pattern at all. A name with a literal ampersand ("أحمد & علي") has no pattern and stops at once,
+# and the bound stops a page that hands over something pathological from looping.
+ENTITY_PASSES = 5
+
+
+def unescape_until_plain(value):
+    """The value with every layer of escaping undone, or the value unchanged if there was nothing to undo."""
+    out = value
+    for _ in range(ENTITY_PASSES):
+        if not ENTITY_TEXT.search(out):
+            break
+        nxt = html.unescape(out)
+        if nxt == out:
+            break
+        out = nxt
+    return out
+
+
+def decode_entities_once(doc):
+    """A page's HTML escaping is undone once before a name is published.
+
+    A source hands its text over escaped, so a ground arrived as `استاد الملك عبد الله &quot;الإنماء&quot;` and the
+    screen drew the entity itself. The value is unescaped once, in place, and the fields it changed are named on
+    the row. Once only: a name that legitimately contains an ampersand must not be read as an entity twice.
+    """
+    fixed = []
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            for k in list(node):
+                sub = '%s.%s' % (path, k) if path else str(k)
+                child = node[k]
+                if isinstance(child, str):
+                    if ENTITY_TEXT.search(child):
+                        new = unescape_until_plain(child)
+                        if new != child:
+                            node[k] = new
+                            fixed.append(sub)
+                else:
+                    walk(child, sub)
+        elif isinstance(node, list):
+            for i, child in enumerate(node):
+                sub = '%s[%d]' % (path, i)
+                if isinstance(child, str):
+                    if ENTITY_TEXT.search(child):
+                        new = unescape_until_plain(child)
+                        if new != child:
+                            node[i] = new
+                            fixed.append(sub)
+                else:
+                    walk(child, sub)
+
+    walk(doc, '')
+    if fixed:
+        doc['entities_decoded'] = fixed
+    return fixed
 
 
 def drop_build_mark_reasons(doc):
@@ -5922,6 +5997,7 @@ def main():
             # the same clock rule, on the document rather than on the build: a carried team block never passes
             # through team_info_block again, so the block it carries is the one that would ship
             drop_past_next_match(doc)
+            decode_entities_once(doc)
             doc['written_at'] = _stamp
             _name = slug(mk) + '.json'
             _wrote.add(_name)
@@ -6018,6 +6094,8 @@ def main():
                 _d['h2h'] = h2h_block_stated(_d['h2h'])
                 if json.dumps(_d['h2h'], sort_keys=True, ensure_ascii=False) != _h2h_before:
                     _changed = True
+            if decode_entities_once(_d):
+                _changed = True
             if _changed:
                 with open(_p, 'w', encoding='utf-8') as f:
                     json.dump(_d, f, ensure_ascii=False, indent=1)

@@ -38,6 +38,7 @@ import sys
 import time
 import urllib.request
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+from archived_files import ARCHIVED as ARCHIVED_FILES  # the files that have no writer a workflow runs
 
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 ROW_KEYS = ('matches', 'rows', 'items', 'files', 'events', 'data', 'competitions', 'teams', 'fixtures')
@@ -45,6 +46,18 @@ ROW_KEYS = ('matches', 'rows', 'items', 'files', 'events', 'data', 'competitions
 # The manifest's own words for a file the worker reads off the committed tree on every request. Those bytes are the
 # checkout in front of us, so this lane never has to ask the worker for them.
 REPO_SERVED = ('repo', 'repo-fresh', 'repo-passthrough')
+
+# 2026-12-10: a file whose bytes never change is the shape this checker could not see. Every verdict above asks
+# whether a file is valid and whether it lost rows; a lane that runs green and writes nothing, or a file with no
+# writer at all, passes all of them. The proof a writer is alive is the file's own last change, so each run records
+# when the bytes last moved (compared against the hash the previous run stored) and reports a file that has not
+# moved in STALL_HOURS. Nothing here reads a workflow: a workflow is how a script gets scheduled, not what makes it
+# a writer, and the cadence a file has actually kept is the only cadence worth measuring it against.
+#
+# This is reported, not failed. A finished season and a static map are legitimately frozen, and a lane that stops
+# on them stops for a fact that is not a defect. The 27 served files with no writer that runs are recorded with
+# their reasons in scripts/archived_files.py and are not measured here: they are the answer, not the question.
+STALL_HOURS = 24.0
 
 # files whose rows state a kickoff that also lives inside their own match_key. Measured on the served files: all
 # three contradictions are in match_channels.json and none in match_center.json, so a rule on the centre alone
@@ -274,6 +287,36 @@ def write_state(path, doc, failed):
     return out
 
 
+def stalled_files(now):
+    """[(file, hours)] for served files whose bytes have not moved in longer than STALL_HOURS, longest first.
+
+    Archived files are left out: their reason for not moving is already recorded, and reporting it every run would
+    bury the one file whose writer broke today. A file with no readable moved_at is left out too - this reports
+    what it measured, and an unreadable stamp is not a measurement.
+    """
+    out = []
+    for name, rec in (now or {}).items():
+        if name in ARCHIVED_FILES:
+            continue
+        age = age_hours((rec or {}).get('moved_at'))
+        if age is not None and age > STALL_HOURS:
+            out.append((name, age))
+    return sorted(out, key=lambda pair: -pair[1])
+
+
+def moved_at(known, sha, stamp):
+    """When this file's bytes last changed, as far as this checker can see.
+
+    The previous run stored the sha256 it read. Same hash now means the bytes did not move, so the stored
+    moved_at stands; a different hash means they moved this run, so it is now. A file seen for the first time has
+    no comparison behind it, and claiming it moved today would be a claim this run cannot support.
+    """
+    was = known.get('sha256')
+    if not was or was != sha:
+        return stamp
+    return known.get('moved_at') or stamp
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', default=DEFAULT_BASE)
@@ -342,7 +385,8 @@ def main():
             now[name] = {'rows': None, 'bytes': len(raw), 'sha256': sha}
             continue
         rows = rows_of(doc)
-        now[name] = {'rows': rows, 'bytes': len(raw), 'sha256': sha}
+        now[name] = {'rows': rows, 'bytes': len(raw), 'sha256': sha,
+                        'moved_at': moved_at(known, sha, stamp)}
         if name in KEY_TIME_FILES:
             key_time.extend((name,) + p for p in key_time_problems(doc))
         if name in MISSING_NAME_FILES:
@@ -368,6 +412,8 @@ def main():
             if was_chalked:
                 chalked.extend((name,) + p
                                for p in chalked_off_entries_dropped(was_chalked, counts, held_keys(doc, index)))
+    stalled = stalled_files(now)
+
     for name in prev:
         if name not in now:
             gone.append(name)
@@ -390,6 +436,12 @@ def main():
         print('  ROWS FELL %-28s %d -> %d rows (re-keyed or aged out, not a loss on its own)' % (name, old, new))
     for name in gone:
         print('  GONE     %-28s served yesterday, not today' % name)
+    for name, age in stalled:
+        print('  STALLED  %-28s bytes unchanged for %.1fh (limit %gh) - the writer is not running, or there is none'
+              % (name, age, STALL_HOURS))
+    if ARCHIVED_FILES:
+        print('  NO WRITER %-27s %d served file(s) have no writer that runs; each is recorded with its reason in '
+              'scripts/archived_files.py' % ('', len(ARCHIVED_FILES)))
     for name, key, ko, home, away in key_time:
         print('  KICKOFF  %-28s %s says %s, its own key says %s (%s - %s)'
               % (name, key, ko or 'none', '|'.join(key.split('|')[:2]), home, away))
@@ -407,7 +459,8 @@ def main():
     failed = file_problems or stale is not None
     if not a.no_write:
         written = write_state(a.state,
-                              {'checked_at': stamp, 'base': a.base, 'max_drop': a.max_drop, 'files': now},
+                              {'checked_at': stamp, 'base': a.base, 'max_drop': a.max_drop, 'files': now,
+                               'writer_stalled': [{'file': n, 'hours': round(h, 1)} for n, h in stalled]},
                               file_problems)
         if file_problems:
             note = (' - this run found a problem in the files, so the reference it compares against is still the '

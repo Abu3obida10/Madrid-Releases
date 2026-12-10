@@ -1,0 +1,66 @@
+"""Published files that stay in the tree with no writer that runs, and why.
+
+2026-12-10: 27 of the 71 files in manifest.json have no writer a workflow runs. They are kept, not removed: the
+worker still serves them and no build reads them, so removing one is a separate decision with its own evidence.
+What was missing was the record, and manifest.json cannot hold it - refresh-stats.yml rebuilds that file from
+`ls -1 *.json` at commit time as a flat list of names, so any annotation written there is gone on the next commit
+and any reader that expects a list of strings breaks on an object.
+
+Three states, and they are not the same state:
+  none     no write site in the repo at all. A stale copy of something written elsewhere, or an input.
+  manual   a write site exists in a manual script and no workflow runs that script.
+  not-run  the builder is in the repo and no workflow runs it.
+
+This table is read, not regenerated. file_manifest_guard.py uses it so that a worker which stops serving one of
+these cannot fail a lane that protects nothing; publish_integrity.py uses it so a file with no writer is reported
+as a fact about the tree rather than as a stalled lane.
+"""
+
+# file -> (state, why). The reason is written for the next reader, not for a log line.
+ARCHIVED = {
+    'combined_table_supplement.json': ('none', 'no write site in the repo: nothing opens it for writing. Read as an input by combined_table_build.py.'),
+    'competition_country.json': ('none', 'no write site in the repo. Read by build_match_h2h_ar.py and the competition tables build.'),
+    'crests_extra.json': ('none', 'no write site in the repo. Read by add_crests_to_channels.py.'),
+    'cup_panels.json': ('none', 'no write site in the repo: it is an input to build_cup_panels.py, whose output is cup_panels_rendered.json.'),
+    'cycle_decisions.json': ('none', 'written outside the repo: pub_api.py uploads /downloads/cycle_decisions.json from the publishing box.'),
+    'ds_cards.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-11-28.'),
+    'ds_history.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-11-28.'),
+    'ds_tables.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-11-28.'),
+    'family_only_rows.json': ('none', 'no write site for the root file. data/family_only_rows.json is the input other scripts read.'),
+    'leagues.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-11-30.'),
+    'mobile_channels.json': ('none', 'curated by hand: build_sat_data.py says so at the top of the file, and no code writes it.'),
+    'pair_overlay.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-12-04.'),
+    'pair_overlay_v10_sources.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-12-03.'),
+    'pair_overlay_v4_delta.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-12-03.'),
+    'pair_overlay_v6_state.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-12-03.'),
+    'schedule_merge_dec4_7.json': ('none', 'no write site for the root file: pipeline/build_merge.py writes into out/, not here.'),
+    'team_country.json': ('none', 'no write site in the repo.'),
+    'team_stats.json': ('none', 'no write site in the repo: build_player_stats.py names it in a docstring and never writes it.'),
+    'ys_lineups_history.json': ('none', 'no write site in the repo.'),
+    'ys_match_page.json': ('none', 'no write site in the repo.'),
+    'ys_names.json': ('none', 'no write site in the repo: it is read remotely from raw.githubusercontent, not rebuilt here.'),
+    'combined_match_table.json': ('manual', 'only writer is the manual script combined_table_build.py, and no workflow runs it.'),
+    'competition_ids_canonical_map.json': ('manual', 'only writer is the manual script build_competition_ids_map.py, and no workflow runs it.'),
+    'crests_by_id.json': ('manual', 'only writer is the manual script apply_alias_ids.py, and no workflow runs it.'),
+    'frequencies.json': ('manual', 'only writer is the manual script fix_frequencies_from_verified.py, and no workflow runs it. publish_integrity.py documents the same gap.'),
+    'team_canon.json': ('manual', 'only writer is the manual script build_canon.py, and no workflow runs it.'),
+    'ys_365_crosswalk.json': ('not-run', 'the builder build_ys_365_crosswalk.py exists in the repo and no workflow runs it.'),
+}
+
+
+def is_archived(name):
+    return name in ARCHIVED
+
+
+def state(name):
+    return ARCHIVED.get(name, (None, None))[0]
+
+
+def reason(name):
+    return ARCHIVED.get(name, (None, None))[1]
+
+
+def split(missing):
+    """(archived, live) - both sorted. `missing` is repo files the worker does not serve."""
+    missing = sorted(missing)
+    return ([f for f in missing if f in ARCHIVED], [f for f in missing if f not in ARCHIVED])

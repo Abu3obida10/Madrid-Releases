@@ -95,6 +95,28 @@ def _short_queries(name):
     return uniq[:6]
 
 
+# The 365 id of a competition is carried under two names in league_scorers_ar.json: competition_id_365 on the four
+# entries that were given an id by hand, and source_365_competition_id on the eighteen that record where the rows
+# came from. Only the first was read, so fifteen entries held their id and searched by name on every run - the
+# name path is what produced the "الأهلي" collision in the first place, and a path that stays open for no reason is
+# the defect. Both are read here, and which one answered is printed: a fetch that returns an odd shape has to be
+# traceable to the field it came from.
+ID_FIELDS = ('competition_id_365', 'source_365_competition_id')
+
+
+def given_id(comp):
+    """(id, field) from the entry itself, or (None, None) when it carries no id under either name.
+
+    competition_id_365 wins when both are present: it is the field the hand-verified entries use, so a disagreement
+    is settled by the one a person wrote.
+    """
+    for field in ID_FIELDS:
+        value = comp.get(field)
+        if value:
+            return str(value), field
+    return None, None
+
+
 def resolve(name, index):
     k = norm(name)
     if not k:
@@ -239,11 +261,15 @@ def main():
         name = comp.get('competition_ar')
         if only and name not in only:
             continue
-        # Owner 2026-12-08 (parent): four competitions he gave an id to are spelled differently by 365 (السوداني,
-        # الكرواتي - الدرجة الأولى, الدنماركي الممتاز), so a name search would carry them empty forever. When the
-        # entry carries the id that was verified by hand, the id wins and no search runs.
-        given = str(comp.get('competition_id_365') or '')
-        cid, cname = (given, comp.get('competition_ar')) if given else resolve(name, idx)
+        # 2026-12-08: four competitions are spelled differently by 365 (السوداني, الكرواتي - الدرجة الأولى,
+        # الدنماركي الممتاز), so a name search would carry them empty forever. When the entry carries an id, the id
+        # wins and no search runs. 2026-12-10: "carries an id" now means either field - see given_id above.
+        given, id_field = given_id(comp)
+        if given:
+            cid, cname = given, comp.get('competition_ar')
+            print('  id   %s: %s from %s' % (name, given, id_field))
+        else:
+            cid, cname = resolve(name, idx)
         if not cid:
             stats['carried'] += 1
             print('  no 365 competition for %s - carried as it is' % name)

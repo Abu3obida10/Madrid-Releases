@@ -31,6 +31,7 @@ import sys
 import urllib.error
 import urllib.request
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+from archived_files import ARCHIVED, split as split_archived  # files kept with no writer that runs
 
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 DEFAULT_REPO = 'Abu3obida10/Madrid-Releases'
@@ -147,7 +148,14 @@ def main():
     if isinstance(seen, int) and seen != len(repo_files):
         print('  NOTE: the worker\'s repo listing and the repo disagree (%s vs %d) - the verdict below may be'
               ' about the worker\'s older list, not about the repo' % (seen, len(repo_files)))
-    if missing:
+    archived_missing, live_missing = split_archived(missing)
+    if archived_missing:
+        # 2026-12-10: these carry no writer a workflow runs, and scripts/archived_files.py records each one with its
+        # reason. A worker that stops serving one of them protects nothing by failing the lane, so they are named
+        # here and the verdict is left to the files something actually writes.
+        print('  NOTE not served, archived (no writer runs): %s' % ', '.join(archived_missing))
+    if live_missing:
+        missing = live_missing
         # 2026-12-08 (parent): a count with no list cannot be checked, and this guard told the reader to "add to
         # __LV_FILES" two files that had been in it for hours - the worker's own list was stale, not the repo
         # (run 47988421290, cycle_decisions.json and ys_lineups.json, 04:41Z; both served again by 06:10Z with no
@@ -160,7 +168,11 @@ def main():
                                 if f in rm else 'the worker does not name it at all'))
         print('  verdict: %s - a repo data file the worker does not serve' % VERDICT_MISMATCH)
         return 1
-    print('  OK: every repo data file is served (%d repo files, the worker sees %s)' % (len(repo_files), seen_txt))
+    if archived_missing:
+        print('  OK: every repo data file a lane writes is served (%d repo files, the worker sees %s; %d archived)'
+              % (len(repo_files), seen_txt, len(archived_missing)))
+    else:
+        print('  OK: every repo data file is served (%d repo files, the worker sees %s)' % (len(repo_files), seen_txt))
     print('  verdict: %s' % VERDICT_OK)
     return 0
 

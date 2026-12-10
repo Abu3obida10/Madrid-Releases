@@ -26,11 +26,18 @@ league_names_ar.json), so losing those two inputs no longer blocks the build.
 Usage: build_league_scorers.py [--write]   (default: report only)
 Env: FOTMOB_PACE (seconds between requests), LS_BUDGET (seconds of fetching per run)
 """
-import json, re, gzip, time, subprocess, datetime, os, sys
+import json, re, gzip, time, subprocess, datetime, os, sys, tempfile
 UA = 'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0'
-DL = '/downloads/'
-OUT = DL + 'league_scorers.json'
-CK = DL + 'league_scorers_cache.json'
+# 2026-12-10: the paths were a sandbox's. `/downloads/` only exists on the machine this was recovered from, so no
+# workflow could run it and the file it owns was written by hand whenever someone remembered. The inputs now live in
+# the checkout it runs in: league_map2.json and league_names_ar.json are committed beside it, team_crests.json is
+# already published here, and the output is the served file. LEAGUE_SCORERS_ROOT points a run at a copy.
+ROOT = os.environ.get('LEAGUE_SCORERS_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DL = ROOT + os.sep
+OUT = os.path.join(ROOT, 'league_scorers.json')
+# the resume cache is scratch, not a published file: it lives outside the tree so a run never commits it, and a
+# run that starts without it simply refetches what its budget allows and carries the rest from the published file.
+CK = os.environ.get('LEAGUE_SCORERS_CACHE') or os.path.join(tempfile.gettempdir(), 'league_scorers_cache.json')
 PACE = float(os.environ.get('FOTMOB_PACE', '62'))          # fotmob.com HTML pages
 CDN_PACE = float(os.environ.get('FOTMOB_CDN_PACE', '5'))   # data.fotmob.com static json
 BUDGET = float(os.environ.get('LS_BUDGET', '300'))
@@ -54,6 +61,33 @@ try:
     prev = {c.get('fotmob_league_id'): c for c in prev_doc.get('competitions') or []}
 except Exception:
     prev_doc, prev = {}, {}
+
+
+def age_minutes(stamp, now=None):
+    """How long ago the file says it was written, or None when it does not say. Unknown never skips a run."""
+    try:
+        then = datetime.datetime.strptime(stamp, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    return int(((now or datetime.datetime.now(datetime.timezone.utc)) - then).total_seconds() // 60)
+
+
+def dropped_competitions(prev_doc, res):
+    """The competitions the previous file carried that this build would not publish. Must be empty."""
+    before = {c.get('fotmob_league_id') for c in prev_doc.get('competitions') or []}
+    after = {r.get('fotmob_league_id') for r in res}
+    return sorted(x for x in before - after if x is not None)
+
+
+# 2026-12-10: a lane runs this every hour and FotMob is paced, so a run whose own file is hours old is the only run
+# worth making. Without this the hourly cron would refetch 38 competitions every hour for no new rows.
+MAX_AGE = int(os.environ.get('LS_MAX_AGE_MINUTES', '360'))
+if '--force' not in sys.argv and prev_doc.get('updated'):
+    _age = age_minutes(prev_doc['updated'])
+    if _age is not None and _age < MAX_AGE:
+        print('skip: %s was written %d minute(s) ago (limit %d, LS_MAX_AGE_MINUTES); --force fetches anyway'
+              % (os.path.relpath(OUT, ROOT), _age, MAX_AGE))
+        sys.exit(0)
 tn = {}
 for t in json.load(open(DL + 'team_crests.json'))['teams']:
     if t.get('ys_team_id') and t.get('name_ar'):
@@ -240,10 +274,19 @@ doc = {'schema': 1, 'updated': nows,
                'guessed). Refreshed daily; a competition this run could not reach keeps its previous row and says so '
                'in refresh_note.',
        'competitions': res}
+dropped = dropped_competitions(prev_doc, res)
+if dropped and '--allow-shrink' not in sys.argv:
+    print('REFUSED: this build would drop %d competition(s) the published file carries: %s'
+          % (len(dropped), ', '.join(str(x) for x in dropped)))
+    print('the file on disk is unchanged; --allow-shrink publishes the smaller file on purpose')
+    sys.exit(1)
 if WRITE:
-    json.dump(doc, open(OUT, 'w'), ensure_ascii=False, indent=1)
+    # 2026-12-10: the write was a bare json.dump, so `updated` moved with the clock instead of with the rows and the
+    # file named a fresh instant over three-day-old content. save_feed moves the stamps only when the body moved.
+    from feed_stamp import save_feed
+    changed, stamp = save_feed(OUT, doc)
     json.dump(cache, open(CK, 'w'), ensure_ascii=False, indent=1)
-    print('written', OUT)
+    print('written', OUT, '(changed)' if changed else '(unchanged)', stamp)
 from collections import Counter
 print('STATUS', dict(Counter(r['status'] for r in res)), '| requests', STATS['requests'],
       '| budget_stop', STATS['budget_stop'], '| stopped', stop,

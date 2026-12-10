@@ -18,6 +18,7 @@ Usage: apply_frequencies_patch.py --patch <patch.json> [--file channels_frequenc
 """
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import sys
@@ -141,6 +142,38 @@ def recount(doc, dropped_total=0, dropped_names=()):
     return counts
 
 
+def fingerprint(doc):
+    """The instant a document names for its own write, and a hash of the body that write produced.
+
+    Two processes write channels_frequencies.json and neither locks: the hourly lane
+    (build_kingofsat_channels.py, cron 23 * * * *) and this patch. The stamp alone cannot say whether the bytes
+    moved - a lane that re-annotates the same rows rewrites the file with a new instant and an identical body -
+    so the read records both and the write compares both. A stamp compared on its own answers a question about
+    the clock; this answers the question the write needs answered.
+    """
+    body = json.dumps(feed_stamp.body(doc), sort_keys=True, ensure_ascii=False).encode('utf-8')
+    return doc.get('updated_at'), hashlib.sha256(body).hexdigest()
+
+
+def moved_since(path, read_body):
+    """None when the file on disk is still the one this run read; otherwise the instant it now carries.
+
+    2026-12-10: the patch is a read-modify-write over the whole document, so a lane write landing
+    between the read and the write is lost in full - every source_count the lane derived reverts to the value in
+    this run's snapshot, and nothing anywhere reports it. The check is here, at the last moment before the write,
+    because that is the only place the answer is still true.
+    """
+    try:
+        with open(path, encoding='utf-8') as fh:
+            now = json.load(fh)
+    except (OSError, ValueError):
+        return {'updated_at': None, 'unreadable': True}
+    stamp, body = fingerprint(now)
+    if body == read_body:
+        return None
+    return {'updated_at': stamp, 'unreadable': False}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--patch', required=True)
@@ -150,6 +183,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     doc = json.load(open(a.file, encoding='utf-8'))
+    # read before anything below mutates doc: this is the file as it stands when the patch is decided
+    read_stamp, read_body = fingerprint(doc)
     patch = json.load(open(a.patch, encoding='utf-8'))
     by_id = {c.get('channel_id'): c for c in doc.get('channels') or []}
     notes, dropped_all, missing = [], [], []
@@ -212,6 +247,25 @@ def main(argv=None):
         if os.path.exists(a.file):
             with open(a.file, encoding='utf-8') as fh:
                 prev = json.load(fh)
+        raced = moved_since(a.file, read_body)
+        if raced is not None:
+            out['refused'] = {
+                'file': a.file,
+                'read_at': read_stamp,
+                'now_at': raced.get('updated_at'),
+                'winner': 'another writer',
+                'written': False,
+                'why': ('the file changed between this run reading it and writing it, so writing now would put '
+                        'this patch on top of a snapshot that no longer exists and silently revert whatever the '
+                        'other writer derived. The hourly lane (build_kingofsat_channels.py, cron 23 * * * *) is '
+                        'the other writer of this file. Nothing was written; re-run the patch.'),
+            }
+            if a.json:
+                print(json.dumps(out, ensure_ascii=False, indent=1))
+            else:
+                print('REFUSED: %s' % out['refused']['why'])
+                print('read at %s, the file now carries %s - nothing written' % (read_stamp, raced.get('updated_at')))
+            return 2
         changed, stamp = feed_stamp.save_feed(
             a.file, doc, content=_content,
             fields=feed_stamp.STAMP_FIELDS + feed_stamp.MIRROR_FIELDS)
@@ -219,7 +273,8 @@ def main(argv=None):
             # nothing moved, so the record of when the content last moved stays where it was
             doc['patch_applied'] = prev['patch_applied']
             feed_stamp.save_feed(a.file, doc, content=_content)
-        out['written'] = {'changed': changed, 'stamp': stamp}
+        out['written'] = {'changed': changed, 'stamp': stamp, 'winner': 'apply_frequencies_patch.py',
+                          'read_at': read_stamp}
     if a.json:
         print(json.dumps(out, ensure_ascii=False, indent=1))
     else:

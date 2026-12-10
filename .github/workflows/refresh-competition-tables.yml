@@ -94,6 +94,25 @@ jobs:
       - name: Build the player name map
         if: steps.fresh.outputs.skip != '1'
         run: python3 scripts/build_player_names_ar.py --write
+      # 2026-12-10: league_scorers.json is one of the three inputs the scorers build merges, and no workflow ran
+      # its writer - the script read and wrote under /downloads/, a sandbox path that exists on one machine. So the
+      # lane rebuilt competition_scorers.json every hour from a file last written on 2026-12-07, and three
+      # competitions (English League One, the German Cup, the U17 World Cup) were published with rows last read on
+      # 2026-12-05 under an updated_at from today. The fetch is paced and budgeted and resumes from the published
+      # file, so a run that reaches five competitions still publishes all 38; it runs before the tables build so a
+      # refreshed row is used in the same cycle, and it skips itself when its own file is younger than six hours.
+      - name: Refresh the FotMob scorer lists
+        if: steps.fresh.outputs.skip != '1'
+        env:
+          LS_BUDGET: '840'
+        run: |
+          set +e
+          python3 scripts/build_league_scorers.py --write
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::the FotMob scorer refresh refused (exit $rc); the scorers build still runs on the published file"
+          fi
+          exit 0
       - name: Build the two competition files
         # Owner 2026-12-07 (parent): one refused file must not take the other one down with it. The builder writes
         # each output on its own and exits 1 when it refused any of them - here that means the standings are

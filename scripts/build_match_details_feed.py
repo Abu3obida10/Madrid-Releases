@@ -811,6 +811,78 @@ def strip_build_stamps(doc):
 
 
 
+def stale_stop_names(doc):
+    """The names in a document's `stopped.fields` that this build would not stop the row for.
+
+    A stopped row publishes the last published document, so the block that says why it stopped is the block the
+    build that stopped it wrote. `is_loss` has since learned that a build mark is not a value a page states - but the
+    documents that stopped for them keep the old list, because a carried document never passes a build again.
+    Measured on the documents committed at 98e92d8b: one stopped document still names `first_read.why` and
+    `status_365.*`, written on 2026-12-09, and the row has been frozen on that copy ever since.
+
+    Returns the names, in the order the document lists them. Nothing is changed here.
+    """
+    st = (doc or {}).get('stopped')
+    if not isinstance(st, dict):
+        return []
+    return [f for f in (st.get('fields') or []) if not is_loss(f)]
+
+
+def stop_names_only_losses(doc):
+    """Take out of a document's stop every name this build would not stop the row for, and say which went.
+
+    The names are kept in `stopped_removed` with the reason, so the removal is written down where a reader of the
+    file can find it: a stop that silently shrinks is the same defect as a stop that silently names nothing. A stop
+    left with no name is not a stop, and the block goes with its last field.
+    """
+    gone = stale_stop_names(doc)
+    if not gone:
+        return []
+    st = doc['stopped']
+    keep = [f for f in st.get('fields') or [] if f not in gone]
+    if keep:
+        st['fields'] = keep
+        if isinstance(st.get('reasons'), dict):
+            st['reasons'] = {k: v for k, v in st['reasons'].items() if k in keep}
+    else:
+        doc.pop('stopped', None)
+    doc['stopped_removed'] = dict(doc.get('stopped_removed') or {},
+                                  **{f: 'not_a_loss_this_build_stops_for' for f in gone})
+    return gone
+
+
+def stop_reasons_explain_its_fields(doc):
+    """Take out of a document's stop every reason whose field the stop does not name.
+
+    `stopped.reasons` is built from `stopped.fields` in one line of `stopped_row`, so the two can only disagree on a
+    document that stopped in an earlier build and kept its block. Measured on the documents committed at 98e92d8b:
+    230 of the 269 stopped documents carry a reason for a path their stop does not name - `status_365` on 232
+    reasons, `venue` on 221, `goals_witness` on 124, `first_read` on 95. The field was taken out of the stop and its
+    sentence stayed, so the file explains a field it does not hold, and a reader counting reasons counts a stop that
+    is not there.
+
+    The removals go in `stopped_removed` beside the fields taken out for not being losses, so one map answers for
+    both and nothing disappears without a line. A stop whose reasons all go keeps its fields and its own reason
+    sentence: the fields are the stop, the sentences are the explanation of them.
+    """
+    st = (doc or {}).get('stopped')
+    if not isinstance(st, dict):
+        return []
+    reasons = st.get('reasons')
+    if not isinstance(reasons, dict) or not reasons:
+        return []
+    named = set(st.get('fields') or [])
+    gone = sorted(k for k in reasons if k not in named)
+    if not gone:
+        return []
+    st['reasons'] = {k: v for k, v in reasons.items() if k in named}
+    if not st['reasons']:
+        st.pop('reasons', None)
+    doc['stopped_removed'] = dict(doc.get('stopped_removed') or {},
+                                  **{f: 'reason_for_a_field_the_stop_does_not_name' for f in gone})
+    return gone
+
+
 def stop_names_a_field_the_document_publishes(doc):
     """Take out of a document's stop every name the document itself publishes a value for, and say which went.
 
@@ -5657,6 +5729,8 @@ def main():
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         strip_build_stamps(_doc)
         cleared = len(stop_names_a_field_the_document_publishes(_doc))
+        cleared += len(stop_names_only_losses(_doc))
+        cleared += len(stop_reasons_explain_its_fields(_doc))
         rejected = len(reject_non_field_names(_doc, published_doc(_mk)))
         stale_absent_dropped(_doc, _doc.get('absent'))
         return cleared, rejected

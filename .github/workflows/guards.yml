@@ -121,6 +121,11 @@ jobs:
         # verdict ("there is one" / "there is none") with no read inside the window, and that is the only thing
         # --drop-unsupported takes off the row. Here it is a red light only: --warn-over 0 never stops a publish.
         scripts/check_read_windows.py --absent pipeline/commentator_absent.json --centre match_center.json --warn-over 0
+        # 2026-12-10 (parent): `scripts/lineup_alias_evidence.json` is read in production (unmapped_coverage, the
+        # lineups builder) and NOTHING in this repo writes it - the pairs were copied in by hand, so its age is the
+        # only thing that says whether it is still true. This reads the dates the file already carries and fails
+        # when the newest one is older than the limit, so a file nobody refreshes turns red instead of staying green.
+        scripts/lineup_alias_evidence_guard.py
         scripts/publish_guard.py
       # The guards that cannot run bare, each with the reason. A line here without a reason fails guard_callers,
       # and every line is printed at the top of the run so the log says what did not run, not only what did.

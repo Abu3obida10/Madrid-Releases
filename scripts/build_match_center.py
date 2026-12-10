@@ -3678,6 +3678,17 @@ def settle_referee(rec, pages=()):
     return state
 
 
+# The pipeline rule for a name the Arabic record does not hold, and it is one rule for the stadium and the referee
+# (parent 2026-12-10, 13:30, after the referee count showed 151 fixtures with a page-witnessed name and no Arabic one):
+#   1. the Arabic name is always drawn first when the row has it;
+#   2. a name we hold only in Latin goes in its own field (`<field>_latin`) with the page and the read time beside it,
+#      so the screen draws it as Latin and nobody mistakes it for an Arabic name;
+#   3. a row with neither says which empty it is in its own `<field>_absent` word, never a blank cell - a blank on the
+#      television reads "this match has no referee", and the truth is that we do not have the Arabic one.
+# The alternative to a Latin name is not a better Arabic name; it is an empty cell. Deciding this once, here, is the
+# point: two fields that answer the same question the same way should not be decided twice.
+LATIN_FALLBACK_FIELDS = ('stadium', 'referee')
+
 # The three states an empty stadium or round can be in, in the same words the referee uses, plus the one the owner
 # named for a name that came off the card. A blank reads as "this match has no stadium"; the truth is one of these.
 STADIUM_REMOVED = 'generated_name_not_published'
@@ -4326,6 +4337,60 @@ def apply_details_referee(rec, dr):
                                    'name_source': 'source'})
 
 
+def apply_details_referee_latin(rec, dr):
+    """The Latin spelling of the referee, where the row has no Arabic name and no Latin one of its own.
+
+    The rule is LATIN_FALLBACK_FIELDS above: the Arabic first, the Latin in its own field with the page behind it, and
+    a row with neither says so. This carries only the middle case - a row that already shows an Arabic referee needs
+    nothing from here, and a Latin name the row already holds is the row's own, so it is never replaced.
+    """
+    if not dr:
+        return 0
+    if (rec.get('referee_ar') or '').strip():
+        return 0
+    if (rec.get('referee_latin') or '').strip():
+        return 0
+    latin = (dr.get('name_latin') or '').strip()
+    if not latin or not (dr.get('source_url') and dr.get('read_at_utc')):
+        return 0
+    rec['referee_latin'] = latin
+    rec['referee_latin_provenance'] = {'source': 'match_details', 'source_label': dr.get('source_label'),
+                                       'source_url': dr.get('source_url'), 'read_at_utc': dr.get('read_at_utc')}
+    return 1
+
+
+def load_match_details_referee_latin():
+    """match_key -> the Latin referee a page stated, with the page and the read time behind it.
+
+    Separate from load_match_details_referees, which carries only a source-stated Arabic name: the Latin spelling is
+    not a substitute for the Arabic one, it is the other half of LATIN_FALLBACK_FIELDS.
+    """
+    out = {}
+    try:
+        names = sorted(os.listdir(MATCH_DETAILS_DIR))
+    except OSError:
+        return out
+    for fn in names:
+        if not fn.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(MATCH_DETAILS_DIR, fn), encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        k = d.get('match_key')
+        r = d.get('referee') or {}
+        if not k or not isinstance(r, dict):
+            continue
+        latin = (r.get('name_latin') or '').strip()
+        pv = (r.get('provenance') or {}).get('name_latin') or {}
+        if not latin or not (pv.get('source_url') and pv.get('read_at_utc')):
+            continue
+        out[k] = {'name_latin': latin, 'source_url': pv.get('source_url'), 'read_at_utc': pv.get('read_at_utc'),
+                  'source_label': 'match_details/%s' % fn}
+    return out
+
+
 def annotate_competition_provenance(rec, ch=None, page=None):
     """Where the competition name on the row came from, so the label is not a value with no owner.
 
@@ -4445,6 +4510,11 @@ def settle_referee_line(rec):
         rec['referee_dropped'] = kept
     rec['referee_ar'] = None
     rec.pop('referee_ar_provenance', None)
+    # the Latin spelling is not the name that came off: when the row holds one with a page behind it, the cell says
+    # so (`named_in_latin_only`) and the screen draws it, instead of a state that reads "a name was taken off here"
+    # while a witnessed one is still on the row. Rule 2 and 3 of LATIN_FALLBACK_FIELDS.
+    if (rec.get('referee_latin') or '').strip() and ((rec.get('referee_latin_provenance') or {}).get('source_url')):
+        reason = REFEREE_LATIN_ONLY
     rec['referee_ar_absent'] = reason
     return reason
 
@@ -5438,9 +5508,43 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # drop and after every guard that can take a name off a row, on the final row set, so the counts are the served
     # file's own and a name a guard removed cannot reappear here.
     _pub = {}
+    _ref_repaired = 0
+    _ref_latin = 0
+    _drl_by_key = load_match_details_referee_latin()
     for rec in out:
+        # the repair is decided on the row as it arrives, not on the state the settle returns: a row that also holds a
+        # witnessed Latin name comes back as `named_in_latin_only`, and reading that as "nothing to repair" would
+        # leave the Arabic name the details lane holds unused.
+        _had_unwitnessed = bool((rec.get('referee_ar') or '').strip()) and not referee_witnessed(rec)
         _st = settle_referee_line(rec)
+        if _had_unwitnessed:
+            # a name the row carried with no page behind it comes off the cell. When the details lane holds this
+            # fixture's referee with the page and the read time, the cell is repaired instead of left empty: the fill
+            # above runs before the settle, so it saw the field occupied and skipped it, and the page-stated name
+            # would otherwise never reach the row. What came off stays on the row in referee_dropped, so the repair
+            # is visible next to the value it replaced.
+            _dr = _dr_by_key.get(rec.get('match_key'))
+            if _dr and apply_details_referee(rec, _dr):
+                _ref_repaired += 1
+                _st = settle_referee_line(rec)
+        if not (rec.get('referee_ar') or '').strip():
+            if apply_details_referee_latin(rec, _drl_by_key.get(rec.get('match_key'))):
+                _ref_latin += 1
+                _st = settle_referee_line(rec)
+            # the state follows the names on the row, not the page that was read last: a row that holds a Latin name
+            # with a page behind it says `named_in_latin_only`, whatever an earlier read of another page said. Rule 2
+            # and 3 of LATIN_FALLBACK_FIELDS - the cell is not blank, and it is not "nobody knows" either.
+            if (rec.get('referee_latin') or '').strip() and \
+                    ((rec.get('referee_latin_provenance') or {}).get('source_url')):
+                rec['referee_ar_absent'] = REFEREE_LATIN_ONLY
+                _st = REFEREE_LATIN_ONLY
         _pub[_st] = _pub.get(_st, 0) + 1
+    if _ref_repaired:
+        print('referee cell: %d row(s) repaired from match_details after an unwitnessed name came off the cell'
+              % _ref_repaired)
+    if _ref_latin:
+        print('referee cell: %d Latin name(s) carried from match_details for a row with no Arabic name, each with the '
+              'page and the read time behind it' % _ref_latin)
     print('referee cell: named %d | removed_unwitnessed %d | removed_generated %d | not_read %d | '
           'page_has_no_referee %d | named_in_latin_only %d | not_published %d' % (
               _pub.get(REFEREE_NAMED, 0), _pub.get(REFEREE_ABSENT_REMOVED, 0), _pub.get(REFEREE_ABSENT_GENERATED, 0),

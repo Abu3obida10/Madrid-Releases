@@ -331,3 +331,127 @@ class TheDetailsLaneFillsARefereeOnlyWithThePageBehindIt(unittest.TestCase):
         self.assertEqual(rec['referee_ar'], 'ديفيد ماسا')
         self.assertEqual(rec['referee_ar_provenance']['source'], '365scores')
 
+
+
+class TheCellIsRepairedAfterAnUnwitnessedNameComesOff(unittest.TestCase):
+    """The details fill runs before the settle, so it saw the field occupied and skipped it; the page-stated name
+    then had nowhere to land and the row served `removed_unwitnessed` for a fixture whose page named the referee.
+
+    Measured on the served centre at tip 153a33a1 (699 rows): 27 rows carried `removed_unwitnessed` and 9 of them had
+    a source-stated Arabic referee in match_details with the page and the read time behind it. The repair is the same
+    one the round cell takes: the page's name goes on the cell, and what came off stays on the row.
+    """
+
+    def test_the_page_stated_name_lands_and_what_came_off_stays(self):
+        rec = {'match_key': 'k', 'referee_ar': 'دافيدي ماسا',
+               'referee_ar_provenance': {'source': 'channel_ys_layer', 'source_label': 'channel_ys_layer.json'}}
+        self.assertEqual(B.settle_referee_line(rec), B.REFEREE_ABSENT_REMOVED)
+        dr = {'referee_ar': 'ديفيد ماسا', 'source_url': PAGE['source_url'], 'read_at_utc': PAGE['read_at_utc'],
+              'source_label': 'match_details/x.json'}
+        self.assertEqual(B.apply_details_referee(rec, dr), 1)
+        self.assertEqual(B.settle_referee_line(rec), B.REFEREE_NAMED)
+        self.assertEqual(rec['referee_ar'], 'ديفيد ماسا')
+        self.assertEqual(rec['referee_dropped']['value'], 'دافيدي ماسا')
+        self.assertEqual(rec['referee_ar_provenance']['source_url'], PAGE['source_url'])
+        self.assertEqual(rec['referee_ar_provenance']['read_at_utc'], PAGE['read_at_utc'])
+
+    def test_the_loader_never_offers_a_details_name_with_no_page(self):
+        # the repair can only put a name on the cell when the details row records the page it was read off: the
+        # loader drops every other shape, so a name with no page never reaches the row at all.
+        with tempfile.TemporaryDirectory() as td:
+            with open(os.path.join(td, 'a.json'), 'w', encoding='utf-8') as f:
+                json.dump({'match_key': 'k1', 'referee': {'name_ar': 'ديفيد ماسا', 'name_ar_source': 'source',
+                                                          'provenance': {'name_ar': {'source': 'filgoal match page',
+                                                                                     'source_url': None,
+                                                                                     'read_at_utc': None}}}}, f,
+                          ensure_ascii=False)
+            with open(os.path.join(td, 'b.json'), 'w', encoding='utf-8') as f:
+                json.dump({'match_key': 'k2', 'referee': {'name_ar': 'ديفيد ماسا', 'name_ar_source': 'source',
+                                                          'provenance': {'name_ar': dict(
+                                                              {'source': 'filgoal match page'}, **PAGE)}}}, f,
+                          ensure_ascii=False)
+            old_dir = B.MATCH_DETAILS_DIR
+            B.MATCH_DETAILS_DIR = td
+            try:
+                got = B.load_match_details_referees()
+            finally:
+                B.MATCH_DETAILS_DIR = old_dir
+        self.assertNotIn('k1', got)
+        self.assertEqual(got['k2']['referee_ar'], 'ديفيد ماسا')
+        self.assertEqual(got['k2']['source_url'], PAGE['source_url'])
+
+
+class TheLatinNameDrawsWhenTheArabicIsNotThere(unittest.TestCase):
+    """One rule for the stadium and the referee (LATIN_FALLBACK_FIELDS): Arabic first, the Latin in its own field with
+    the page behind it, and a row with neither says which empty it is.
+
+    Measured on the served centre at tip 153a33a1 (699 rows): 131 rows drew a Latin referee and 337 said `not_read`,
+    while match_details held a page-witnessed Latin name for 24 of those and 22 rows that had lost their Arabic name
+    still carried the Latin one.
+    """
+
+    def test_a_latin_name_lands_in_its_own_field_with_its_page(self):
+        rec = {'match_key': 'k'}
+        dr = {'name_latin': 'Simon Hooper', 'source_url': PAGE['source_url'], 'read_at_utc': PAGE['read_at_utc'],
+              'source_label': 'match_details/x.json'}
+        self.assertEqual(B.apply_details_referee_latin(rec, dr), 1)
+        self.assertEqual(rec['referee_latin'], 'Simon Hooper')
+        self.assertEqual(rec['referee_latin_provenance']['source_url'], PAGE['source_url'])
+        self.assertNotIn('referee_ar', rec)
+
+    def test_the_arabic_name_is_never_replaced_by_the_latin_one(self):
+        rec = {'match_key': 'k', 'referee_ar': 'سيمون هوبر',
+               'referee_ar_provenance': {'source': 'venue_ref', 'source_url': PAGE['source_url'],
+                                         'read_at_utc': PAGE['read_at_utc']}}
+        dr = {'name_latin': 'Simon Hooper', 'source_url': PAGE['source_url'], 'read_at_utc': PAGE['read_at_utc']}
+        self.assertEqual(B.apply_details_referee_latin(rec, dr), 0)
+        self.assertEqual(rec['referee_ar'], 'سيمون هوبر')
+        self.assertNotIn('referee_latin', rec)
+
+    def test_a_latin_name_the_row_already_holds_is_not_replaced(self):
+        rec = {'match_key': 'k', 'referee_latin': 'S. Hooper',
+               'referee_latin_provenance': {'source': 'venue_ref', 'source_url': 'https://x/1',
+                                            'read_at_utc': '2026-12-08T00:00:00Z'}}
+        self.assertEqual(B.apply_details_referee_latin(rec, {'name_latin': 'Simon Hooper',
+                                                             'source_url': PAGE['source_url'],
+                                                             'read_at_utc': PAGE['read_at_utc']}), 0)
+        self.assertEqual(rec['referee_latin'], 'S. Hooper')
+
+    def test_a_latin_name_with_no_page_is_not_carried(self):
+        self.assertEqual(B.apply_details_referee_latin({'match_key': 'k'}, {'name_latin': 'Simon Hooper',
+                                                                           'source_label': 'match_details/x.json'}), 0)
+
+    def test_a_name_that_comes_off_leaves_the_latin_one_drawing(self):
+        rec = {'match_key': 'k', 'referee_ar': 'سيمون هوبر',
+               'referee_ar_provenance': {'source': 'channel_ys_layer', 'source_label': 'channel_ys_layer.json'},
+               'referee_latin': 'Simon Hooper',
+               'referee_latin_provenance': {'source': 'venue_ref', 'source_url': PAGE['source_url'],
+                                            'read_at_utc': PAGE['read_at_utc']}}
+        self.assertEqual(B.settle_referee_line(rec), B.REFEREE_LATIN_ONLY)
+        self.assertEqual(rec['referee_dropped']['value'], 'سيمون هوبر')
+        self.assertIsNone(rec['referee_ar'])
+        self.assertEqual(rec['referee_latin'], 'Simon Hooper')
+
+    def test_a_row_with_neither_name_says_which_empty_it_is(self):
+        rec = {'match_key': 'k'}
+        B.settle_referee_line(rec)
+        self.assertEqual(rec['referee_ar_absent'], B.REFEREE_NOT_READ)
+        self.assertNotIn('referee_ar', rec)
+
+    def test_the_loader_drops_a_latin_name_with_no_page(self):
+        with tempfile.TemporaryDirectory() as td:
+            with open(os.path.join(td, 'a.json'), 'w', encoding='utf-8') as f:
+                json.dump({'match_key': 'k1', 'referee': {'name_latin': 'Simon Hooper',
+                                                          'provenance': {'name_latin': {'source': 'FotMob'}}}}, f)
+            with open(os.path.join(td, 'b.json'), 'w', encoding='utf-8') as f:
+                json.dump({'match_key': 'k2', 'referee': {'name_latin': 'Simon Hooper',
+                                                          'provenance': {'name_latin': dict(
+                                                              {'source': 'FotMob match page'}, **PAGE)}}}, f)
+            old_dir = B.MATCH_DETAILS_DIR
+            B.MATCH_DETAILS_DIR = td
+            try:
+                got = B.load_match_details_referee_latin()
+            finally:
+                B.MATCH_DETAILS_DIR = old_dir
+        self.assertNotIn('k1', got)
+        self.assertEqual(got['k2']['name_latin'], 'Simon Hooper')

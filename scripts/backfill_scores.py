@@ -235,14 +235,23 @@ class FetchFailed(Exception):
         self.url = url
 
 
-def get(url, key, refresh=False):
+def fetch(url, key, refresh=False):
+    """`(body, read_at)` - the bytes, and the moment they came off the network.
+
+    `read_at` is None when the body came from the local page cache. A cached page was read at some earlier moment
+    this function cannot name, so a caller may not borrow the moment it was replayed: the cache is not a read.
+
+    2026-12-10: `read_at_utc` was stamped when the body was parsed, so two reads that happened in different
+    moments carried the same time and a cache replay carried a read time it never earned - a field named "read at"
+    that recorded "parsed at". The read time is taken here, where the network call returns, and nowhere else.
+    """
     os.makedirs(CACHE, exist_ok=True)
     p = os.path.join(CACHE, key)
     err = p + '.err'
     if not refresh:
         if os.path.exists(p):
             with open(p, encoding='utf-8') as f:
-                return f.read()
+                return f.read(), None
         if os.path.exists(err):
             with open(err, encoding='utf-8') as f:
                 raise FetchFailed(int((f.read() or '0').strip() or 0), url)
@@ -251,17 +260,49 @@ def get(url, key, refresh=False):
         with urllib.request.urlopen(req, timeout=30) as r:
             body = r.read().decode('utf-8', 'ignore')
     except urllib.error.HTTPError as e:
+        # a failed fetch has no read time: the field is not written at all
         with open(err, 'w', encoding='utf-8') as f:
             f.write(str(e.code))
         raise FetchFailed(e.code, url)
+    read_at = iso(now_utc())
     with open(p, 'w', encoding='utf-8') as f:
         f.write(body)
     time.sleep(DELAY)
-    return body
+    return body, read_at
+
+
+def fetch_json(url, key, refresh=False):
+    body, read_at = fetch(url, key, refresh)
+    return json.loads(body), read_at
+
+
+def get(url, key, refresh=False):
+    """The body alone, for the callers that record no read time (`build_expected_lineups`, `lineup_post_whistle`).
+
+    They keep the signature they had. A caller that needs the moment of the read calls `fetch` instead; the cache
+    rule is the same for both, and the wrapper cannot hand out a moment it does not have.
+    """
+    return fetch(url, key, refresh)[0]
 
 
 def get_json(url, key, refresh=False):
-    return json.loads(get(url, key, refresh))
+    return fetch_json(url, key, refresh)[0]
+
+
+def stamp_read(read, read_at, from_listing=False):
+    """Put the read time on a read, or say it was a cache replay. Never invent a moment.
+
+    A page served from `.score_cache` was not read now. It carries `cache_hit` and the moment it was replayed,
+    and no `read_at_utc` - the two moments are different facts and must not share one field.
+    """
+    if read_at:
+        read['read_at_utc'] = read_at
+        if from_listing:
+            read['read_from'] = 'day_listing'
+    else:
+        read['cache_hit'] = True
+        read['served_from_cache_at'] = iso(now_utc())
+    return read
 
 
 # ------------------------------------------------------------------ reading a page
@@ -287,13 +328,13 @@ def as_goals(v):
     return n if n >= 0 else None
 
 
-def parse_filgoal(body, fid):
+def parse_filgoal(body, fid, read_at=None):
     """The two score blocks, the status span and the two team names the page prints beside them.
 
     filgoal prints the goals inside <b class=home-score>, and the names in the two team blocks (div.f /
     div.s), which is what lets a page be read the right way round when it lists the fixture the other way.
     """
-    out = {'source': 'filgoal', 'url': FG_MATCH % fid, 'read_at_utc': iso(now_utc()), 'names': [None, None]}
+    out = {'source': 'filgoal', 'url': FG_MATCH % fid, 'names': [None, None]}
     for side in ('home', 'away'):
         m = re.search(r'<b class="%s-score"[^>]*>(.*?)</b>' % side, body, re.S)
         out['home' if side == 'home' else 'away'] = as_goals(strip_tags(m.group(1))) if m else None
@@ -308,7 +349,7 @@ def parse_filgoal(body, fid):
         # a goal the page cannot place on a side is not a list to publish
         out['goals'] = None
         out['goals_note'] = 'the page states goals but its team ids do not resolve them to a side'
-    return out
+    return stamp_read(out, read_at)
 
 
 YS_GOAL_STATUS = {'1': 'normal', '4': 'own', '5': 'penalty'}
@@ -465,7 +506,7 @@ def goals_block(goals, home, away, url, read_at, disallowed=None):
     return out
 
 
-def parse_ysscores(body, mid):
+def parse_ysscores(body, mid, read_at=None):
     """The ysscores match page.
 
     The page's own title is the one place that carries both team names and the result together:
@@ -473,7 +514,7 @@ def parse_ysscores(body, mid):
     on these pages any more (0 of 65 pages read on 2026-12-07 carried one), so the title is read first and the
     id-keyed elements stay as the fallback.
     """
-    out = {'source': 'ysscores', 'url': YS_MATCH % mid, 'read_at_utc': iso(now_utc()), 'names': [None, None]}
+    out = {'source': 'ysscores', 'url': YS_MATCH % mid, 'names': [None, None]}
     t = re.search(r'<title>(.*?)</title>', body, re.S)
     title = strip_tags(t.group(1)) if t else ''
     m = re.search(r'نتيجة مباراة\s+(.+?)\s+و\s*(.+?)\s+(\d+)\s*-\s*(\d+)', title)
@@ -493,24 +534,25 @@ def parse_ysscores(body, mid):
         out['live_hint'] = True
     out['goals'] = goals_of_ys(body)
     out['disallowed'] = disallowed_of_ys(body)
-    return out
+    return stamp_read(out, read_at)
 
 
-def parse_365(g):
+def parse_365(g, read_at=None):
     """One game row out of the day listing. statusGroup 4 is the listing's own 'ended'."""
     h = g.get('homeCompetitor') or {}
     a = g.get('awayCompetitor') or {}
-    return {'source': '365scores',
-            'url': 'https://webws.365scores.com/web/game/?gameId=%s' % g.get('id'),
-            'read_at_utc': iso(now_utc()),
-            'home': as_goals(h.get('score')),
-            'away': as_goals(a.get('score')),
-            'status_text': g.get('statusText'),
-            'status_group': g.get('statusGroup'),
-            'game_id': g.get('id'),
-            'names': [h.get('name'), a.get('name')],
-            'competition': g.get('competitionDisplayName'),
-            'start_utc': g.get('startTime')}
+    # the read time belongs to the day listing this game came out of, not to the game: one request served every
+    # fixture of that date, so the moment is shared on purpose and `read_from` says why it is shared.
+    return stamp_read({'source': '365scores',
+                       'url': 'https://webws.365scores.com/web/game/?gameId=%s' % g.get('id'),
+                       'home': as_goals(h.get('score')),
+                       'away': as_goals(a.get('score')),
+                       'status_text': g.get('statusText'),
+                       'status_group': g.get('statusGroup'),
+                       'game_id': g.get('id'),
+                       'names': [h.get('name'), a.get('name')],
+                       'competition': g.get('competitionDisplayName'),
+                       'start_utc': g.get('startTime')}, read_at, from_listing=True)
 
 
 def read_status(read):
@@ -712,7 +754,7 @@ def load_centre(src, refresh=False):
     """The published centre. A URL is read live and falls back to the repo copy; a path is read as a file."""
     if re.match(r'https?://', src or ''):
         try:
-            body = get(src, 'centre.json', refresh)
+            body, _centre_read_at = fetch(src, 'centre.json', refresh)
             doc = json.loads(body)
             return doc, src
         except Exception as e:  # noqa: BLE001 - the repo copy is the same file, one cycle behind
@@ -770,6 +812,8 @@ def main(argv=None):
         print('crosswalk: %s' % e)
 
     days = {}
+    day_read_at = {}    # cairo date -> the moment its 365 day listing came off the network (None = cache replay)
+    cache_replays = 0
     pages = 0
     filled, open_rows = {}, []
     notes = {}          # match_key -> reasons gathered on the way, emitted only if the fixture stays open
@@ -786,7 +830,10 @@ def main(argv=None):
         fid = filgoal_id(row, fg_pages)
         if fid and pages < a.max_pages and 'filgoal' not in stopped:
             try:
-                reads.append(parse_filgoal(get(FG_MATCH % fid, 'fg_%s.html' % fid, a.refresh), fid))
+                _body, _at = fetch(FG_MATCH % fid, 'fg_%s.html' % fid, a.refresh)
+                if not _at:
+                    cache_replays += 1
+                reads.append(parse_filgoal(_body, fid, _at))
                 pages += 1
             except FetchFailed as e:
                 if e.code in (403, 429):
@@ -798,7 +845,10 @@ def main(argv=None):
         mid = ys_match_id(row, stats_ids)
         if mid and pages < a.max_pages and 'ysscores' not in stopped:
             try:
-                reads.append(parse_ysscores(get(YS_MATCH % mid, 'ys_%s.html' % mid, a.refresh), mid))
+                _body, _at = fetch(YS_MATCH % mid, 'ys_%s.html' % mid, a.refresh)
+                if not _at:
+                    cache_replays += 1
+                reads.append(parse_ysscores(_body, mid, _at))
                 pages += 1
             except FetchFailed as e:
                 if e.code in (403, 429):
@@ -811,7 +861,11 @@ def main(argv=None):
         ds = '%s/%s/%s' % (d, m, y)
         if cairo not in days and '365scores' not in stopped:
             try:
-                days[cairo] = get_json(ALLSCORES % (ds, ds), 'day_%s.json' % cairo, a.refresh).get('games') or []
+                _listing, _at = fetch_json(ALLSCORES % (ds, ds), 'day_%s.json' % cairo, a.refresh)
+                days[cairo] = _listing.get('games') or []
+                day_read_at[cairo] = _at
+                if not _at:
+                    cache_replays += 1
             except FetchFailed as e:
                 days[cairo] = []
                 if e.code in (403, 429):
@@ -819,9 +873,10 @@ def main(argv=None):
                 print('365 %s: %s' % (cairo, e))
         elif cairo not in days:
             days[cairo] = []
+            day_read_at[cairo] = None
         g, why, ev = pick_game(row, days.get(cairo) or [], crosswalk)
         if g:
-            r365 = parse_365(g)
+            r365 = parse_365(g, day_read_at.get(cairo))
             r365['match_evidence'] = ev or why
             r365['match_evidence']['listing'] = ALLSCORES % (ds, ds)
             reads.append(r365)
@@ -854,25 +909,32 @@ def main(argv=None):
             continue
         home, away = pairs.pop()
         primary = ended[0]
+        if not primary.get('read_at_utc'):
+            # the page came out of the local cache. It was read at a moment this run cannot name, so the fixture is
+            # not filled from it: a replay is not a read, and a row that says "read" must have been read.
+            note(row, '%s came from the page cache, which is not a read' % primary['source'])
+            continue
         rec = {'home': home, 'away': away,
                'source': primary['source'],
                'state': 'two_source_agree' if len(ended) > 1 else 'single_source_%s' % primary['source'],
                'source_url': primary['url'],
                'read_at_utc': primary['read_at_utc'],
                'status': 'finished',
-               'sources': [{'source': r['source'], 'url': r['url'], 'read_at_utc': r['read_at_utc'],
+               'sources': [{'source': r['source'], 'url': r['url'], 'read_at_utc': r.get('read_at_utc'),
+                            'cache_hit': r.get('cache_hit'), 'read_from': r.get('read_from'),
                             'score': list(score_pair(r)), 'status_text': r.get('status_text'),
                             'side_order': r.get('side_order'), 'competition': r.get('competition'),
                             'match_evidence': r.get('match_evidence')}
                            for r in ended]}
-        if len(ended) > 1:
+        if len(ended) > 1 and ended[1].get('read_at_utc'):
+            # the second source is only a witness if it was read. A cache replay is a comparison with an older read.
             rec['verified_url'] = ended[1]['url']
             rec['verified_at'] = ended[1]['read_at_utc']
         # 2026-12-08 (parent): the page this pass already opened for the score also carries the goals. Carry
         # them, but only when they add up: a 2-2 printed with three goals is worse than an empty list, because
         # an empty list says 'not known' and a short list says 'this is what happened'. A page that disagrees
         # with its own score is recorded as incomplete and its list is not written.
-        goal_read = next((r for r in ended if r.get('goals') is not None), None)
+        goal_read = next((r for r in ended if r.get('goals') is not None and r.get('read_at_utc')), None)
         if goal_read is not None:
             rec.update(goals_block(goal_read['goals'], home, away, goal_read['url'],
                                    goal_read['read_at_utc'], goal_read.get('disallowed')))
@@ -905,13 +967,17 @@ def main(argv=None):
            'open': open_rows,
            'competitions': table,
            'counts': {'candidates': len(cands), 'filled': len(filled), 'open': len(open_rows),
-                      'skipped': len(skipped), 'pages_read': pages, 'days_read': len(days)},
+                      'skipped': len(skipped), 'pages_read': pages, 'days_read': len(days),
+                      'cache_replays': cache_replays},
            'stopped_sources': stopped}
     with open(a.out, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
         f.write('\n')
     print('wrote %s: filled %d of %d, %d open, %d pages read'
           % (a.out, len(filled), len(cands), len(open_rows), pages))
+    if cache_replays:
+        # a replay is not a read, so it fills nothing and the number is printed rather than left in the file
+        print('pages served from the local cache (not reads, filled nothing): %d' % cache_replays)
 
     if a.report:
         with open(a.report, 'w', encoding='utf-8') as f:

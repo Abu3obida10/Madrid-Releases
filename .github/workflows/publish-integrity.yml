@@ -18,6 +18,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Tests, before the comparison runs
+        # This lane reads every served file and writes health/publish_integrity.json, the page that says whether a
+        # file vanished or a key changed its time. A guard on the guard: if publish_integrity.py miscounts, the health
+        # page reports a quiet night that never happened. Named modules only, so no whole-suite temp ceiling here.
+        run: |
+          set -euo pipefail
+          python3 scripts/run_tests.py \
+            tests.test_publish_integrity_state \
+            tests.test_publish_integrity_chalked_off \
+            tests.test_publish_integrity_key_time \
+            tests.test_publish_integrity_vanished \
+            tests.test_push_verify_directory
       - name: Read every served file and compare with yesterday
         run: |
           set -euo pipefail

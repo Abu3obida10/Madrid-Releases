@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build match_events.json from 365scores, one game per followed fixture.
 
-Owner 2026-12-07 (parent): match_events.json had no writer at all - no workflow and no script named it,
+2026-12-07: match_events.json had no writer at all - no workflow and no script named it,
 so the file stopped the day the agent who hand-wrote it stopped. Cards and substitutions are a thing the
 user asked for by name, so this builder reads them from 365scores, which prints them with Arabic names.
 
@@ -351,7 +351,7 @@ def build_row(match, game):
     events = unique
     for i, r in enumerate(events):
         r['seq'] = i + 1
-    # Owner 2026-12-09 (parent): a goal row with no page behind it is refused by the details builder as an
+    # 2026-12-09: a goal row with no page behind it is refused by the details builder as an
     # unwitnessed return (`refuse_unwitnessed_return` -> `block_witness`), so 17 finished fixtures published
     # their score with no goal list while this file carried the goals. Every event now names the page it was
     # read from and the time it was read - the witness the consumer requires - instead of only the row.
@@ -426,10 +426,42 @@ def backfill_event_source_urls(rows):
     return filled
 
 
+def mark_events_without_a_page(rows):
+    """An event with no page says on itself why it has none, instead of carrying a bare empty list.
+
+    2026-12-10: 451 events in the served file carry `source_urls: []` and nothing else - 189 goals,
+    175 substitutions and 87 cards - and every one of them came from the live-ticks detail feed. An empty list is
+    read by the next person as "missing source" and gets worked on again; the truth is that this read has no page,
+    which is a fact about the read and not a hole in the row.
+
+    The 365scores match page is deliberately NOT lent to these events. `backfill_event_source_urls` above refuses
+    it for the same reason: a goal read off the live ticks was never on that page, and a page that did not print
+    the value does not become its source because it is about the same match. The live feed also carries no
+    per-event link of its own, so there is nothing to name - and the row says exactly that.
+
+    What is written: `source_urls_state` on every event that has no page, and `source_urls_reason` beside it when
+    the reason is known. An event that carries a page is not touched.
+    """
+    counts = {'no_page_in_this_read': 0, 'not_recorded_by_the_builder': 0}
+    for row in rows or []:
+        for ev in row.get('events') or []:
+            if ev.get('source_urls'):
+                continue
+            if str(ev.get('state') or '') == 'live_ticks_365':
+                ev['source_urls_state'] = 'no_page_in_this_read'
+                ev['source_urls_reason'] = 'live_ticks_detail_feed_carries_no_page'
+                counts['no_page_in_this_read'] += 1
+            else:
+                # not a statement about the source: our own builder produced an event and named no page for it
+                ev['source_urls_state'] = 'not_recorded_by_the_builder'
+                counts['not_recorded_by_the_builder'] += 1
+    return counts
+
+
 def backfill_kickoffs(rows, centre_rows):
     """Give a carried row the kickoff the centre records, or mark it `no_kickoff`.
 
-    Owner 2026-12-09 (parent): a row with no `kickoff_utc` cannot be re-read and cannot enter a window, so it
+    2026-12-09: a row with no `kickoff_utc` cannot be re-read and cannot enter a window, so it
     froze on the day it was read while the screen showed it as the match's current state - a score and a goal
     list from 3 December presented as today. The centre carries a kickoff for every fixture it lists, so the
     row takes its kickoff from the centre by the match identity the centre itself uses: the row's own key
@@ -573,7 +605,7 @@ def main(argv=None):
     import centre_legacy_map as clm
     doc['matches'], doc['rekey'], doc['key_map'] = clm.apply_to_doc(
         doc['matches'], center.get('matches') or [], id_fields=('ys_match_id', 'fg_match_id'))
-    # Owner 2026-12-09 (parent): a carried row keeps its bytes but may not keep a missing kickoff, and a row
+    # 2026-12-09: a carried row keeps its bytes but may not keep a missing kickoff, and a row
     # that was not read this run is marked as carried so the screen can show it as old instead of as current.
     _built_keys = {r.get('match_key') for r in built}
     for _r in doc['matches']:
@@ -584,8 +616,14 @@ def main(argv=None):
     # events this run built already name their page; the carried ones get theirs back from the game id and the read
     # time they arrived with, and the count travels with the file so a reader can see how many were filled.
     _witnessed = backfill_event_source_urls(doc['matches'])
-    doc['counts'] = dict(doc.get('counts') or {}, source_urls_backfilled=_witnessed)
-    print('event witnesses backfilled: %d' % _witnessed)
+    # 2026-12-10: the empty list says why it is empty. The two counts travel with the file so a
+    # reader can tell "this read has no page" apart from "our builder forgot one" without opening 451 events.
+    _no_page = mark_events_without_a_page(doc['matches'])
+    doc['counts'] = dict(doc.get('counts') or {}, source_urls_backfilled=_witnessed,
+                         source_urls_no_page=_no_page['no_page_in_this_read'],
+                         source_urls_not_recorded=_no_page['not_recorded_by_the_builder'])
+    print('event witnesses backfilled: %d | no page in the read: %d | not recorded by the builder: %d'
+          % (_witnessed, _no_page['no_page_in_this_read'], _no_page['not_recorded_by_the_builder']))
     report_backfill = {'backfilled': backfilled, 'no_kickoff': len(no_kickoff), 'no_kickoff_keys': no_kickoff[:20]}
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, 'w', encoding='utf8') as f:

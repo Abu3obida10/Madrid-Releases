@@ -42,6 +42,9 @@ from net_url import quote_url  # a url that carries text is quoted before it rea
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'player_names_ar.json')
+# 2026-12-10 (parent): a warning that only reaches stdout reaches nobody - the CI log needs a token to read, and a
+# failure nobody can read is close to one that never happened. This file carries the two numbers on every run.
+HEALTH = os.path.join(ROOT, 'health', 'player_names_ar.json')
 FEED = os.environ.get('FEED_URL') or 'https://madrid-live.mostafahassan1582000.workers.dev/match_center.json'
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 P = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
@@ -300,6 +303,45 @@ def write_guarded(doc, names, path, fresh=0, carried=0, unresolved=0, feed_updat
     return 0
 
 
+def write_health(warning, names, fresh, carried, unresolved, published, feed_updated, why=None, path=None):
+    """Write health/player_names_ar.json: what this run would publish, and what the published file holds.
+
+    Owner 2026-12-10 (parent): `fresh_drop_warning` stays a warning and not a refusal, because a real source outage
+    should not stop the hourly job - that decision is above it and it is unchanged. But the warning has to be
+    readable from the repository, with both numbers: the run that derives three names for itself while the
+    published file carries thousands looks exactly like a healthy run in every count the file itself prints, so
+    the comparison is what says otherwise. Written on every run, ok or warn, so its age is measurable.
+    """
+    pub = published if isinstance(published, dict) else None
+    kept = len(pub.get('names') or {}) if isinstance(pub, dict) else 0
+    doc = {
+        'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        'block': 'player_names_ar',
+        'state': 'refused' if why else ('warn' if warning else 'ok'),
+        'warning': warning,
+        'refused': why,
+        'would_write': {'names': len(names), 'fresh': fresh, 'carried': carried, 'unresolved': unresolved},
+        'published': {'names': kept,
+                      'shape': ('player_names_ar' if pub is not None and pub.get('block') == 'player_names_ar'
+                                and isinstance(pub.get('names'), dict) else
+                                ('missing' if pub is None else 'not this builder\'s document'))},
+        'fresh_drop_tolerance': FRESH_DROP_TOLERANCE,
+        'name_drop_tolerance': NAME_DROP_TOLERANCE,
+        'feed_updated_at': feed_updated,
+    }
+    target = path or HEALTH
+    try:
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        tmp = target + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, target)
+    except Exception as exc:
+        print('health not written: %s' % exc)
+        return None
+    return doc
+
+
 def main():
     write = '--write' in sys.argv
     latin, arabic, src, feed_updated = feed_names()
@@ -440,6 +482,14 @@ def main():
     if not write:
         print('report only (pass --write to publish)')
         return 0
+    published_doc = None
+    if os.path.exists(OUT):
+        try:
+            published_doc = json.load(open(OUT, encoding='utf-8'))
+        except Exception:
+            published_doc = None
+    write_health(warning, names, fresh, carried, len(unresolved), published_doc, feed_updated,
+                 why=refusal(names, published_doc) if published_doc is not None else None)
     return write_guarded(doc, names, OUT, fresh=fresh, carried=carried,
                          unresolved=len(unresolved), feed_updated=feed_updated)
 

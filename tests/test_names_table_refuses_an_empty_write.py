@@ -89,6 +89,30 @@ class TheWriteRefusesWhatItCannotStand(unittest.TestCase):
         self.assertEqual(B.write_guarded(doc, doc['names'], self.path), 0)
         self.assertEqual(sorted(self._read()['names']), ['A'])
 
+    def test_a_fresh_drop_is_written_to_health_with_both_numbers(self):
+        """The warning stays a warning, but it has to be readable from the repo, not only from a log."""
+        published = _doc({str(i): {'ar': 'أ'} for i in range(3921)})
+        doc = B.write_health('WARNING: derived 3, previous 3921', {'A': {'ar': 'أ'}}, 3, 0, 2,
+                             published, '2026-12-10T13:00:00Z', path=self.path)
+        self.assertEqual(doc['state'], 'warn')
+        self.assertEqual(doc['would_write']['fresh'], 3)
+        self.assertEqual(doc['published']['names'], 3921)
+        self.assertEqual(doc['published']['shape'], 'player_names_ar')
+        self.assertEqual(self._read()['state'], 'warn')
+
+    def test_a_refusal_says_the_published_file_is_not_this_builders_document(self):
+        doc = B.write_health(None, {}, 0, 0, 0, {'rows': [], 'built': 'player_names_ar.json'}, None,
+                             why='the published file is not this builder\'s document', path=self.path)
+        self.assertEqual(doc['state'], 'refused')
+        self.assertEqual(doc['published']['shape'], "not this builder's document")
+        self.assertIn('not this builder', doc['refused'])
+
+    def test_a_quiet_run_writes_ok_so_the_file_has_an_age(self):
+        doc = B.write_health(None, {'A': {'ar': 'أ'}}, 1, 0, 0, _doc({'A': {'ar': 'أ'}}), None, path=self.path)
+        self.assertEqual(doc['state'], 'ok')
+        self.assertIsNone(doc['warning'])
+
+
     def test_main_writes_through_the_guard(self):
         """The guard is not a helper nobody calls: main's publish step is this function."""
         src = io.open(os.path.join(ROOT, 'scripts', 'build_player_names_ar.py'), encoding='utf-8').read()

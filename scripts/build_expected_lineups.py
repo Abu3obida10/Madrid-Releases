@@ -21,6 +21,7 @@ first_seen_utc is carried from the previous file for a side that was already the
 time it was first seen instead of looking new on every build.
 """
 import argparse
+import copy
 import datetime as dt
 import json
 import os
@@ -71,6 +72,17 @@ XI_READ_ZERO = 'read_zero'
 XI_PARSED = 'parsed'
 READ_ZERO_AR = ('قُرئت صفحة المصدر وفيها لاعبون معلَنون كأساسيين ولم يُستخرج منهم ولا لاعب: '
                 'ده خلل في القراءة عندنا، مش غياب تشكيلة')
+
+# 2026-12-10: one row must not freeze the whole file. A fixture whose page this cycle could not read keeps the XI
+# the published file already carries, so a single read_error does not stand the whole document still - on 2026-12-10
+# one such row froze the served file for 5.9 hours. The numbers are the centre quarantine's, two rows and six hours:
+# past either the row is left as this cycle built it and the guard refuses the build, so a source that is wrong
+# everywhere still stops the lane.
+CARRY_MAX_ROWS = 2
+CARRY_MAX_HOURS = 6
+CARRY_AR = 'التشكيلة من قراءة أقدم · اتشيك %s (القاهرة) · تعذرت قراءتها هذه الدورة'
+# what this cycle carried, so the run can say it and the budget is counted over one build
+CARRY = {'rows': []}
 def page_cache(gid):
     """The cached game page for one game id."""
     return os.path.join(b365.CACHE, 'game_%s.json' % gid)
@@ -759,6 +771,48 @@ def xi_row_state(h, aw, how_h, how_aw):
     return 'none', NO_XI_AR
 
 
+def carry_from_prev(base, prev_row, prev_doc, now):
+    """Keep the XI the published file already carries when this cycle could not read one.
+
+    Returns the number of sides carried. The row keeps three fields so a consumer can tell an older read from a
+    fresh one without guessing: `carried_from` is the published document this XI came from, `carried_read_at` is
+    when that XI was actually read, and `carry_cause` is why this cycle has no read of its own. `checked_at` is left
+    as this cycle wrote it - the row did not read its page, and saying it did is the defect this field exists to
+    prevent.
+
+    The budget is two rows and six hours. A row past either is not carried: it stays as this cycle built it, the
+    reason is printed, and the guard refuses the build the way it did before.
+    """
+    if not prev_row:
+        return 0
+    if any((base.get(s) or {}).get('starters') for s in ('home', 'away')):
+        return 0                     # this row has an XI of its own; there is nothing to carry
+    sides = [s for s in ('home', 'away') if (prev_row.get(s) or {}).get('starters')]
+    if not sides:
+        return 0
+    read_at = b365.parse_iso(prev_row.get('checked_at'))
+    if read_at is None or (now - read_at) > dt.timedelta(hours=CARRY_MAX_HOURS):
+        print('::error::lineups carry refused: %s was read %s, past the %d-hour budget; the row stays as built'
+              % (base.get('match_key'), prev_row.get('checked_at'), CARRY_MAX_HOURS))
+        return 0
+    if len(CARRY['rows']) >= CARRY_MAX_ROWS:
+        print('::error::lineups carry refused: %s would be row %d, past the %d-row budget; the row stays as built'
+              % (base.get('match_key'), len(CARRY['rows']) + 1, CARRY_MAX_ROWS))
+        return 0
+    cause = base.get('state')
+    for s in sides:
+        base[s] = copy.deepcopy(prev_row[s])
+    base['state'] = 'both' if all((base.get(s) or {}).get('starters') for s in ('home', 'away')) else 'one_side'
+    base['carried_from'] = (prev_doc or {}).get('generated_at')
+    base['carried_read_at'] = prev_row.get('checked_at')
+    base['carry_cause'] = cause
+    base['reason_ar'] = CARRY_AR % read_at.astimezone(CAIRO).strftime('%d/%m الساعة %H:%M')
+    CARRY['rows'].append(base.get('match_key'))
+    print('::error::lineups carry: %s shows the XI read at %s (%s); %d of %d rows used'
+          % (base.get('match_key'), prev_row.get('checked_at'), cause, len(CARRY['rows']), CARRY_MAX_ROWS))
+    return len(sides)
+
+
 def measured_competitions(path=COVERAGE_PATH):
     """The competitions whose own listing was read and counted, with the read recorded on the row.
 
@@ -1065,6 +1119,9 @@ def main():
                          'source_has_lineups': None,
                          'reason_ar': 'تعذر قراءة صفحة المصدر', 'error': str(e)[:200],
                          'home': None, 'away': None})
+            # 2026-12-10: a page that would not open is the case that froze the file - one row, 5.9 hours. The
+            # published XI is kept, marked as an older read, while the budget allows it.
+            carry_from_prev(base, prev.get(key), prev_doc, now)
             fixtures.append(base)
             continue
         if read_mode == 'live':
@@ -1088,6 +1145,8 @@ def main():
                      'xi_state': {'home': how_h, 'away': how_aw},
                      'reason_ar': reason_ar,
                      'home': h, 'away': aw})
+        # the page opened and carried no XI this time: keep the one that was published, marked as an older read
+        carry_from_prev(base, p, prev_doc, now)
         fixtures.append(base)
 
     # the SofaScore pass fills a side only where 365 published no XI, and the
@@ -1108,6 +1167,9 @@ def main():
     # the row structure a screen draws, from the same `line`: after attach_lines, so the two can never disagree
     _with_rows, _without_rows = attach_rows(fixtures)
     print('rows: %d sides with rows, %d sides with an eleven and none' % (_with_rows, _without_rows))
+    if CARRY['rows']:
+        print('::error::lineups carried %d row(s) from the published file: %s (budget %d rows / %d hours)'
+              % (len(CARRY['rows']), ', '.join(CARRY['rows']), CARRY_MAX_ROWS, CARRY_MAX_HOURS))
     waiting_counts = mark_waiting(fixtures, now, measured_competitions())
     sides = [s for f in fixtures for s in (f.get('home'), f.get('away')) if s]
     starters = [p for s in sides for p in s.get('starters') or []]

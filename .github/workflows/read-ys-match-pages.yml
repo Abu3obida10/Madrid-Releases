@@ -25,6 +25,11 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Unit tests
+        # 2026-12-10 (parent): the lane had no tests. These pin the summary block being counted rather than carried
+        # (the 15:23 defect: 222 pages and 129 stadiums claimed over pages carrying 219 and 154), the order pages
+        # are read in, and that a field the page does not state is absent rather than empty.
+        run: python3 scripts/run_tests.py tests.test_read_ys_match_pages
       - name: Read the stale pages, one at a time, 2.5 seconds apart
         id: read
         continue-on-error: true
@@ -42,7 +47,7 @@ jobs:
           git add ys_match_page.json
           if git diff --cached --quiet; then echo "nothing read this run"; exit 0; fi
           git commit -qm "ys match pages: $(date -u +%H:%MZ) pages carrying their own read time"
-          PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh
+          PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_read_ys_match_pages' bash scripts/push.sh
       - name: A blocked read is reported, not retried
         if: steps.read.outputs.exit != '0' && steps.read.outputs.exit != '2'
         run: |

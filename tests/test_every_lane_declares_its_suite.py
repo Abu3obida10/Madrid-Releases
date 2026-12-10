@@ -26,8 +26,7 @@ WORKFLOWS = os.path.join(ROOT, '.github', 'workflows')
 
 # Lanes that still publish through push.sh without declaring a suite. Remove a name when the lane declares one;
 # the test fails if a name here has started declaring.
-NOT_YET_DECLARED = {
-    'read-ys-match-pages.yml', 'refresh-league-scorers-ar.yml',
+NOT_YET_DECLARED = { 'refresh-league-scorers-ar.yml',
     'refresh-match-table.yml', 'refresh-player-stats.yml', 'refresh-satellite.yml',
     'refresh-team-crests.yml', 'stamp-full-audit.yml',
     'telegram-ocr.yml', 'ys-backfill.yml',

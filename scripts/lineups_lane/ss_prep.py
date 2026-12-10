@@ -71,8 +71,24 @@ const gsport = s => { for (const w of gnorm(s)) for (const [n, t] of GSPORT) if 
 const gwords = s => { const o = []; for (const w of gnorm(s)) if (w !== 'ممتاز' && o.indexOf(w) < 0) o.push(w); return o; };
 const gsub = (a, b) => { if (!a.length || !b.length) return false; for (const w of a) if (b.indexOf(w) < 0) return false; return true; };
 const gnames = (a, b) => { const A = gwords(a), B = gwords(b); return gsub(A, B) || gsub(B, A); };
+// Age and level are part of which team this is. Measured 2026-12-10 on the 82 clubs searched that day: four of
+// them keep a youth, reserve or women's side of the right club, and «ألكمار» kept VV Alkmaar (female), Jong AZ
+// and AZ U20 while the senior AZ Alkmaar never appeared in the search at all. «شباب» and «ناشئين» are not
+// markers: الشباب and شباب الأردن are senior clubs.
+const GLEVEL = [[/تحت\s*-?\s*(\d{2})/, m => 'u' + m[1]], [/سيدات|نسائي|نساء/, () => 'women'],
+  [/رديف/, () => 'reserve'], [/\bu\s*-?\s*(1[3-9]|2[0-3])\b/i, m => 'u' + m[1]],
+  [/\b(women'?s?|ladies)\b/i, () => 'women'], [/\b(jong|reserves?)\b/i, () => 'reserve'],
+  [/\b(youth|academy)\b/i, () => 'youth'], [/\bII\b/, () => 'reserve'], [/\sB\s*$/, () => 'reserve'],
+  [/\s(?:[2-9]|C|III)\s*$/, () => 'reserve'], [/\bXI\b/i, () => 'reserve']];
+const glevel = s => { const t = String(s || ''); for (const [rx, tag] of GLEVEL) { const m = t.match(rx); if (m) return tag(m); } return null; };
 const guard = (ourName, team) => {
   const tr = (((team || {}).fieldTranslations || {}).nameTranslation || {}).ar || '';
+  const tl = glevel((team || {}).name) || glevel(tr);
+  const ol = glevel(ourName);
+  if (ol !== tl) return {ok: false, why: 'a different level: ours is ' + (ol || 'senior') + ', the source calls it ' + ((team || {}).name || '') + ' (' + (tl || 'senior') + ')', ar: tr || null};
+  if (((team || {}).gender || '').toUpperCase() === 'F' && ol !== 'women') return {ok: false, why: 'the source marks this team female: ' + ((team || {}).name || ''), ar: tr || null};
+  const tsport = (((team || {}).sport || {}).name || '').toLowerCase();
+  if (tsport && tsport !== 'football' && (gsport(ourName) === null || gsport(ourName) === 'football')) return {ok: false, why: 'a different sport: the source says ' + ((team || {}).name || '') + ' is ' + tsport, ar: tr || null};
   if (!tr.trim()) return {ok: false, why: 'no arabic from the source', ar: null};
   const merged = gnorm(tr).map(w => gnearest(w, gnorm(ourName))).join(' ');
   if (gnames(ourName, merged)) {
@@ -130,7 +146,7 @@ for (const c of C) {
   const all = [];
   for (const p of ps) for (const e of p.evs) all.push(e);
   // the team route catches competitions whose Arabic name does not resolve to the right tournament
-  for (const id of H.ids.slice(0, 2).concat(A.ids.slice(0, 2))) {
+  for (const id of H.ids.concat(A.ids)) {
     const n = await get('/api/v1/team/' + id + '/events/next/0'); await sleep(140);
     for (const e of ((n.j || {}).events || [])) all.push({id: e.id, start: e.startTimestamp, home: e.homeTeam.name, away: e.awayTeam.name, hid: e.homeTeam.id, aid: e.awayTeam.id});
   }

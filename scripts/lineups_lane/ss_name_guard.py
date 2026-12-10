@@ -24,9 +24,12 @@ build_competition_tables.py) already refuse a candidate unless its own fixtures 
 (sim >= 0.82) and the competitions we know (comp_sim >= 0.6). So this is a SofaScore-resolver defect only.
 """
 
+import re
+
 ACCEPT = 'accept'
 NEEDS_MAP = 'needs_map'
 NO_CANDIDATE = 'no_candidate'
+LEVEL_MISMATCH = 'level_mismatch'   # the right name on a different side: a youth, reserve or women's team
 
 # The two ways a search can come back empty. Both are empty; they are not the same fact, and only one of them is
 # allowed to reach a user as "the source does not have it".
@@ -166,6 +169,54 @@ def _nearest(word, ours, floor=0.8):
     return best if score >= floor else word
 
 
+# Age and level are part of which team this is, and a name cannot say them. Measured 2026-12-10 on the 82 clubs
+# the resolver searched that day: four of them keep a youth, reserve or women's side of the right club, and the
+# senior side of AZ Alkmaar never appeared in the search at all. «ألكمار» kept VV Alkmaar (female), Jong AZ and
+# AZ U20. A sheet from one of those is another team's players on a senior men's card.
+#
+# The markers below are the ones a team name states. «شباب» and «ناشئين» are NOT markers: الشباب and شباب الأردن
+# are senior clubs, and a marker that fires on a healthy name is worse than no marker.
+_LEVEL_MARKERS = (
+    (re.compile(r'تحت\s*-?\s*(\d{2})'), lambda m: 'u' + m.group(1)),
+    (re.compile(r'سيدات|نسائي|نساء'), lambda m: 'women'),
+    (re.compile(r'رديف'), lambda m: 'reserve'),
+    (re.compile(r'(?i)\bu\s*-?\s*(1[3-9]|2[0-3])\b'), lambda m: 'u' + m.group(1)),
+    (re.compile(r"(?i)\b(women'?s?|ladies)\b"), lambda m: 'women'),
+    (re.compile(r'(?i)\b(jong|reserves?)\b'), lambda m: 'reserve'),
+    (re.compile(r'(?i)\b(youth|academy)\b'), lambda m: 'youth'),
+    (re.compile(r'\bII\b'), lambda m: 'reserve'),
+    (re.compile(r'\sB\s*$'), lambda m: 'reserve'),
+    (re.compile(r'\s(?:[2-9]|C|III)\s*$'), lambda m: 'reserve'),
+    (re.compile(r'(?i)\bXI\b'), lambda m: 'reserve'),
+)
+
+
+def level_of(text):
+    """The age or level a name states, or None for a senior side."""
+    t = str(text or '')
+    for rx, tag in _LEVEL_MARKERS:
+        m = rx.search(t)
+        if m:
+            return tag(m)
+    return None
+
+
+def entity_sport(entity):
+    """The sport the source states for this team, or None when it does not say."""
+    return (((entity or {}).get('sport') or {}).get('name') or '').strip().lower() or None
+
+
+def entity_gender(entity):
+    """The gender the source states for this team, or None when it does not say."""
+    return (((entity or {}).get('gender') or '').strip().upper() or None)
+
+
+def _club_key(name):
+    """The English name with its club words gone, so «Abha» and «Abha Club» are one club."""
+    words = [w for w in re.split(r'[^a-z0-9]+', str(name or '').lower()) if w and w not in _DROP]
+    return ' '.join(words)
+
+
 def arabic_name(entity):
     """The source's own Arabic for this team, or None. Never a transliteration of ours."""
     tr = ((entity or {}).get('fieldTranslations') or {}).get('nameTranslation') or {}
@@ -183,6 +234,22 @@ def judge(our_name, entity):
     verdict['id'] = entity.get('id')
     verdict['candidate_en'] = entity.get('name')
     verdict['candidate_ar'] = arabic_name(entity)
+    ours_level = level_of(our_name)
+    theirs_level = level_of(entity.get('name')) or level_of(verdict['candidate_ar'])
+    if ours_level != theirs_level:
+        verdict['decision'] = LEVEL_MISMATCH
+        verdict['why'] = ('a different level: ours is %s, the source calls it %r (%s)'
+                          % (ours_level or 'senior', entity.get('name'), theirs_level or 'senior'))
+        return verdict
+    if entity_gender(entity) == 'F' and ours_level != 'women':
+        verdict['decision'] = LEVEL_MISMATCH
+        verdict['why'] = 'the source marks this team female: %r' % entity.get('name')
+        return verdict
+    sport = entity_sport(entity)
+    if sport and sport != 'football' and sport_of(our_name) in (None, 'football'):
+        verdict['decision'] = LEVEL_MISMATCH
+        verdict['why'] = 'a different sport: the source says %r is %s' % (entity.get('name'), sport)
+        return verdict
     ours = normalise(our_name)
     if not verdict['candidate_ar']:
         verdict['why'] = 'the source gave no Arabic for this candidate, so there is nothing to compare it to'

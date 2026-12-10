@@ -22,6 +22,8 @@ const TEAMS = [
    fieldTranslations: {nameTranslation: {ar: 'غزل المحلة'}}}}]}],
  [ENC('الأهلي المصري'), {results: [{type: 'team', entity: {id: 266626, name: 'National Bank of Egypt',
    fieldTranslations: {nameTranslation: {ar: 'البنك الأهلي'}}}}]}],
+ [ENC('أندرلخت'), {results: [{type: 'team', entity: {id: 90144, name: 'Anderlecht U19',
+   fieldTranslations: {nameTranslation: {ar: 'أندرلخت تحت 19'}}}}]}],
 ];
 const TOURS = [
  [ENC('الدوري العراقي'), {results: [
@@ -55,6 +57,8 @@ EGYPT = {'k': '2026-12-10|18:00|ys:101752|ys:101745', 'h': 'غزل المحلة'
          'comp': 'الدوري المصري', 'ko': 1796925600}
 SUDAN = {'k': '2026-12-10|13:00|ys:95923155|ys:6863488', 'h': 'كوبر', 'a': 'حي الوادي نيالا',
          'comp': 'الدوري السوداني الممتاز', 'ko': 1796908800}
+ANDERLECHT = {'k': '2026-12-10|18:00|ys:9001|ys:101745', 'h': 'أندرلخت', 'a': 'غزل المحلة',
+              'comp': 'الدوري المصري', 'ko': 1796925600}
 
 
 def _js_source(cands):
@@ -97,6 +101,13 @@ class TheGuardInsideTheResolver(unittest.TestCase):
         self.assertEqual(sorted(c['id'] for c in row['refused_comps']), [152, 185])
         self.assertIsNone(row.get('ev'))
         self.assertEqual(row['how'], 'searched-and-absent')
+
+    def test_a_youth_side_is_refused_where_the_search_runs(self):
+        """The level rule lives twice, so it is checked where the resolver runs it: a name whose only hit is
+        the U19 side of the right club keeps no id and the row says why."""
+        row = _run([ANDERLECHT])['rows'][0]
+        self.assertEqual([r['id'] for r in row['refused_h']], [90144])
+        self.assertEqual(row['how'], 'name-went-to-another-club')
 
     def test_a_word_moved_is_still_the_same_competition(self):
         """«الدوري العراقي» against «الدوري الممتاز العراقي»: one word moved, one default qualifier added. The

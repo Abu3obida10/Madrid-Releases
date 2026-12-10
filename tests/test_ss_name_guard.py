@@ -114,6 +114,70 @@ class TheDivisionQualifier(unittest.TestCase):
         self.assertIn('division', v['why'])
 
 
+def levelled(tid, en, ar, gender=None, sport='Football'):
+    e = team(tid, en, ar)
+    if gender:
+        e['gender'] = gender
+    if sport:
+        e['sport'] = {'name': sport}
+    return e
+
+
+class LevelIsPartOfWhichTeamThisIs(unittest.TestCase):
+    """Measured 2026-12-10 over the 82 clubs the resolver searched: the guard kept a youth, reserve or women's
+    side of the right club for 61 of them, and the resolver then read the next fixtures of the first two ids.
+    A sheet from one of those is another team's players on a senior men's card."""
+
+    def test_a_youth_side_of_the_right_club_is_refused(self):
+        v = guard.judge('ألكمار', levelled(490270, 'AZ Alkmaar U20 .', 'إيه زد ألكمار تحت 20'))
+        self.assertEqual(v['decision'], guard.LEVEL_MISMATCH)
+
+    def test_a_reserve_side_is_refused(self):
+        v = guard.judge('ديسكالديز', levelled(299420, "Inter Club d'Escaldes B", 'إنتر ديسكالديز ب'))
+        self.assertEqual(v['decision'], guard.LEVEL_MISMATCH)
+
+    def test_a_womens_side_is_refused_by_the_gender_the_source_states(self):
+        """VV Alkmaar's name carries no marker at all; the source's own gender field is the only thing that
+        separates it from the men's club."""
+        v = guard.judge('ألكمار', levelled(264288, 'VV Alkmaar', 'ألكمار', gender='F'))
+        self.assertEqual(v['decision'], guard.LEVEL_MISMATCH)
+        self.assertIn('female', v['why'])
+
+    def test_another_sport_is_refused(self):
+        v = guard.judge('اوروس', levelled(199220, 'Team Eurosped', 'تيم اوروسبيد', gender='F',
+                                          sport='Volleyball'))
+        self.assertEqual(v['decision'], guard.LEVEL_MISMATCH)
+
+    def test_our_youth_team_does_not_take_the_senior_one(self):
+        """The reverse direction: a fixture of إسبانيا تحت 17 must not take the senior Spain."""
+        v = guard.judge('إسبانيا تحت 17', levelled(22479, 'Spain', 'إسبانيا'))
+        self.assertEqual(v['decision'], guard.LEVEL_MISMATCH)
+
+    def test_a_senior_club_called_shabab_is_not_a_youth_marker(self):
+        """«شباب» and «ناشئين» are club names in Arabic, not level markers: الشباب and شباب الأردن are senior
+        sides. A marker that fires on a healthy name is worse than no marker."""
+        self.assertIsNone(guard.level_of('الشباب'))
+        self.assertIsNone(guard.level_of('شباب الأردن'))
+        self.assertEqual(guard.level_of('الأهلي تحت 19'), 'u19')
+
+    def test_the_senior_side_still_passes(self):
+        self.assertEqual(guard.judge('أتالانتا', levelled(2686, 'Atalanta', 'أتالانتا'))['decision'],
+                         guard.ACCEPT)
+
+
+class TheTwoClubsTheSearchCouldNotName(unittest.TestCase):
+    """ألكمار and نيقوسيا came back with a women's side and two city rivals and never with the men's club the
+    fixture is about. Both ids were read from the source on 2026-12-10 and the map carries them."""
+
+    def test_the_map_carries_the_senior_ids(self):
+        import json
+        path = os.path.join(HERE, '..', 'data', 'ss_aliases.json')
+        with open(path, encoding='utf-8') as fh:
+            alias = json.load(fh)
+        self.assertEqual(alias.get('ألكمار'), [2950])
+        self.assertEqual(alias.get('نيقوسيا'), [3395])
+
+
 class Normalisation(unittest.TestCase):
     def test_articles_and_diacritics_go(self):
         self.assertEqual(guard.normalise('الأَهْلِي'), guard.normalise('الاهلي'))

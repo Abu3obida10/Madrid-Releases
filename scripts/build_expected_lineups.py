@@ -1098,7 +1098,13 @@ def main():
                 row_out['resolved_by'] = carried_rule(_prev)
                 row_out['game_id_source'] = 'previous_build'
                 fixtures.append(row_out)
-            continue
+                continue
+            # a fixture that kicked off before this lane published a row has nothing to carry, and dropping it
+            # published nothing at all about a match the reader can open. Measured on the file of 2026-12-10T22:33Z:
+            # 2026-12-10|14:45|ys:205687|ys:550433 (Saudi, finished 3-1) had no row because it entered the centre
+            # after its kickoff. It is read now, inside the same keep window that would have carried it.
+            print('::error::lineups late row: %s kicked off %s with no published row; reading it'
+                  % (key, row.get('kickoff_utc')))
         day = cairo_day(row.get('kickoff_utc'))
         if day not in days:
             ds = '%s/%s/%s' % (day[8:10], day[5:7], day[0:4])

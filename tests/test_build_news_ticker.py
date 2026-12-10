@@ -2413,6 +2413,19 @@ class FeedDateFormats(unittest.TestCase):
         # desk with nine fresh sport items built zero rows and reported itself as an empty feed.
         self.assertEqual(B._parse_pubdate('2026-12-08T05:50:00+02:00'), self.SAME_INSTANT)
 
+    def test_the_month_first_twelve_hour_date_masrawy_sends_is_read(self):
+        # the exact shape its feed sent on 2026-12-10, when all ten items were dropped as undated and the desk
+        # built zero rows while answering 200. Month first: read day-first the newest item lands two months back,
+        # and a wrong order here publishes an old story as current instead of failing.
+        self.assertEqual(B._parse_pubdate('12/08/2026 05:50:00 AM'), self.SAME_INSTANT)
+        self.assertEqual(B._parse_pubdate('12/08/2026 05:50:00 PM'),
+                         B.dt.datetime(2026, 12, 8, 15, 50, tzinfo=B.dt.timezone.utc))
+
+    def test_the_month_comes_before_the_day_on_that_shape(self):
+        # 12/10 is the tenth of December, not the twelfth of October
+        self.assertEqual(B._parse_pubdate('12/10/2026 12:30:31 PM'),
+                         B.dt.datetime(2026, 12, 10, 10, 30, 31, tzinfo=B.dt.timezone.utc))
+
     def test_an_iso_date_in_utc_with_a_z_is_read(self):
         self.assertEqual(B._parse_pubdate('2026-12-08T03:50:00Z'), self.SAME_INSTANT)
 

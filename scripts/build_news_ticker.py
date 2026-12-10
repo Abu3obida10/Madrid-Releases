@@ -2880,6 +2880,24 @@ def _parse_pubdate(pub):
             if when.tzinfo is None:
                 when = when.replace(tzinfo=dt.timezone.utc)
             return when.astimezone(dt.timezone.utc)
+    # 2026-12-10: masrawy dates its feed "12/10/2026 12:30:31 PM" - a twelve-hour clock with an English meridiem,
+    # and the month before the day. None of the branches above read it, so the desk answered 200 with ten items,
+    # built zero rows, and its own feed row said "none had a readable date".
+    # The order is measured, not assumed: read day-first, the newest of those ten items lands on 2026-10-12, two
+    # months old, and the whole feed is a quiet October; read month-first it lands on the day it was fetched, and
+    # every item falls inside the hour before the build. A wrong order here does not fail - it publishes an old
+    # story as current - so the reading that puts the feed on the clock is the one written down.
+    m = re.match(r'^(\d{1,2})/(\d{1,2})/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])$', pub)
+    if m:
+        hour = int(m.group(4)) % 12
+        if m.group(7).upper() == 'PM':
+            hour += 12
+        try:
+            local = dt.datetime(int(m.group(3)), int(m.group(1)), int(m.group(2)), hour,
+                                int(m.group(5)), int(m.group(6) or 0))
+        except ValueError:
+            return None
+        return local.replace(tzinfo=dt.timezone(dt.timedelta(hours=2))).astimezone(dt.timezone.utc)
     m = re.search(r'(\d{1,2})\s+(\S+)\s+(\d{4})\s+(\d{1,2}):(\d{2})\s*([\u0645\u0635])?', pub)
     if not m:
         return None

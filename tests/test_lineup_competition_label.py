@@ -97,10 +97,18 @@ class Labels(unittest.TestCase):
                 self.assertNotIn(token, s, (token, s))
 
     def test_a_fixture_with_no_page_gets_one_sentence_whatever_the_class(self):
-        for reason in (None, 'unclassified', 'source_does_not_cover', 'name_variant_in_listing',
+        for reason in (None, 'unclassified', 'name_variant_in_listing',
                        'names_disagree_at_kickoff', 'kickoff_disagrees_with_listing', 'no_game_near_kickoff',
                        'two_candidates', 'competition_differs'):
             self.assertEqual(b.not_mapped_reason_ar(reason), b.NO_PAGE_AR, reason)
+
+    def test_a_competition_the_source_does_not_carry_is_not_a_page_we_failed_to_reach(self):
+        got = b.not_mapped_reason_ar('source_does_not_cover')
+        self.assertEqual(got, b.SOURCE_NOT_COVERED_AR)
+        self.assertNotEqual(got, b.not_mapped_reason_ar('name_variant_in_listing'))
+        self.assertNotIn('نوصل', got)
+        for token in TECHNICAL:
+            self.assertNotIn(token, got)
 
     def test_the_read_sentence_names_the_time_and_the_zone(self):
         self.assertIn('%s', b.READ_NO_XI_AR)

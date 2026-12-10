@@ -54,6 +54,7 @@ PHOTO = 'https://imagecache.365scores.com/image/upload/v%s/Athletes/%s'
 # here names the source or a competition: a match row can evidence its own page and nothing else.
 NO_XI_AR = 'التشكيلة ما اتنشرتش لسه'            # this fixture's page was never read: no time to print
 NO_PAGE_AR = 'مش قادرين نوصل لصفحة الماتش'       # no source page for this fixture at all
+SOURCE_NOT_COVERED_AR = 'المصدر مش شايل الماتش ده'   # the source carries no page for this match at all
 COVERAGE_PATH = os.path.join(ROOT, 'data', 'lineup_competition_coverage.json')
 # A row that was checked and carries no XI has to say WHEN it was checked. `checked_at` is the page's own read time,
 # printed in Cairo so a reader can tell a read from a memory.
@@ -439,7 +440,13 @@ def not_mapped_reason_ar(reason):
     from the day listing. A match row cannot speak for a competition, and the reader wants one thing from it:
     whether there is a sheet. The class is still computed and still published in `unmapped[].reason`, for whoever
     repairs the mapping; the sentence the screen draws no longer changes with it.
+
+    One class is not a failure to reach a page: a competition the source does not carry has no page to reach,
+    and a row that says we could not reach it reports a failure at something that was never there. That class
+    draws its own sentence; every other class keeps the single one, so the reader is never shown the seven.
     """
+    if str(reason or '') == 'source_does_not_cover':
+        return SOURCE_NOT_COVERED_AR
     return NO_PAGE_AR
 
 

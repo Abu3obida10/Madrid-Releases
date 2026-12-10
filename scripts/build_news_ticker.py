@@ -1456,16 +1456,27 @@ def label_body_kind(items, articles=None):
         elif src in PUBLISHER_PROBE:
             it['publisher_list'] = None      # asked, and no list we can vouch for: unknown, not closed
             c['publisher_list_unprobed'][src] = c['publisher_list_unprobed'].get(src, 0) + 1
-        if post_path(it.get('url') or ''):
-            it['body_kind'] = 'post'
-            if not (it.get('body_ar') or '').strip():
-                c['no_body_posts'] += 1
-        elif (it.get('body_ar') or '').strip():
+        # 2026-12-10: this read the url first, so a t.me row was called a post whether or not it carried any text,
+        # and 14 rows on the served file at 13:43Z said `post` with no `body_ar` key at all. Measured, not assumed:
+        # every one of the 14 was opened on t.me, and all 14 are a single sentence - the channel published a
+        # headline and there was no body to lose. The label was the only thing wrong. A label that promises a body
+        # it does not have is the defect itself: the question is now "does this row carry text", and where it came
+        # from only refines the answer. A post with text is still a post; a post without one is `none`.
+        row_body = (it.get('body_ar') or '').strip()
+        from_post = bool(post_path(it.get('url') or ''))
+        if row_body:
             # a lead the outlet put in its feed is a summary, not the article; a page we read is the article
-            it['body_kind'] = 'summary' if it.get('body_from') == 'feed_summary' else 'article'
-            c['articles_with_body'] += 1
+            it['body_kind'] = ('summary' if it.get('body_from') == 'feed_summary'
+                               else ('post' if from_post else 'article'))
+            # the ratio counts articles: a post that carries text was never in it and stays out, so the number
+            # keeps meaning what it meant before this change
+            if not from_post:
+                c['articles_with_body'] += 1
             if it['body_kind'] == 'summary':
                 c['body_summary'] += 1
+        elif from_post:
+            it['body_kind'] = 'none'
+            c['no_body_posts'] += 1
         elif probe.get('article_unreachable'):
             # the desk's own page did not answer this build, so this row cannot be filled by us at all. It stays
             # on the strip as a headline and it leaves the body ratio, which measures what a fix could move.
@@ -5086,6 +5097,15 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                                 'not_publishable': len(mirror_only_rows),
                                 'channel_silent': len(channel_silent_rows),
                                 'paused': len(paused_rows)},
+            # 2026-12-10: the builder counted the bodyless rows and kept the numbers in memory only, so every
+            # reader of the file had to recount them by hand - twice in one day, once by the person who asked for
+            # this counter. A number that is computed and never written down does not exist for a reader.
+            'body_counts': {'no_body_posts': stats.get('no_body_posts'),
+                            'no_body_articles': stats.get('no_body_articles'),
+                            'no_body_unreachable': stats.get('no_body_unreachable'),
+                            'articles_with_body': stats.get('articles_with_body'),
+                            'body_summary': stats.get('body_summary'),
+                            'body_ratio': stats.get('body_ratio')},
             # The numbers `stale` is judged against, so a reader can redo the
             # arithmetic instead of trusting a colour.
             'content': {'items_in_window': _in_window,

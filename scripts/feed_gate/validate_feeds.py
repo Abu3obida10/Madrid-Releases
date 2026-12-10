@@ -233,7 +233,8 @@ SPECS = {
         "free_text": ["title_ar", "body_ar"],
         # body_kind is the vocabulary the news lane writes about the item's own body, three words:
         #   article - the source gave a body for this item
-        #   post    - the item is a short post, not an article
+        #   post    - the item is a short post that carries text, not an article. A post with no text is `none`:
+        #             measured 2026-12-10, 14 rows on the served file said `post` and carried no `body_ar` at all
         #   none    - the source was read and had no body for it
         # `none` is one of the three words, not a value somebody forgot to fill. Counted as a placeholder it put 59
         # errors on news.json at 08:44Z on 2026-12-09 (62 in the file itself) while the real placeholder count in

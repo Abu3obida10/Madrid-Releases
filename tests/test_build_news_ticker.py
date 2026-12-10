@@ -2830,13 +2830,35 @@ class BodyKindTest(unittest.TestCase):
     """«رقم بيقيس حاجة مش المفروض تتقاس بيفضل يبان عطل». Measured on the served file at
     09:34Z: 135 of 201 rows had no body and 27 of those were t.me posts with no page to read at all."""
 
-    def test_a_channel_post_is_a_post_not_a_missing_article(self):
+    def test_a_channel_post_with_no_text_is_not_called_a_post(self):
+        # 2026-12-10: this test used to pin the opposite, because a t.me url was enough to write `post`. Measured on
+        # the served file at 13:43Z: 14 rows said `post` and carried no `body_ar` key at all, and all 14 opened on
+        # t.me are a single sentence - the channel published a headline, nothing was lost, and the label was the
+        # only thing wrong. The label now answers "does this row carry text".
         items = [{'url': 'https://t.me/mercato077/165091', 'source': 'mercato077', 'title_ar': 'خبر'}]
         c = {}
         B.label_body_kind(items, c)
-        self.assertEqual(items[0]['body_kind'], 'post')
+        self.assertEqual(items[0]['body_kind'], 'none')
         self.assertEqual(c['no_body_posts'], 1)
         self.assertEqual(c['no_body_articles'], 0)
+
+    def test_a_channel_post_that_carries_text_is_still_a_post(self):
+        items = [{'url': 'https://t.me/mercato077/165091', 'source': 'mercato077',
+                  'title_ar': 'خبر', 'body_ar': 'نص أطول من العنوان بكثير' }]
+        c = {}
+        B.label_body_kind(items, c)
+        self.assertEqual(items[0]['body_kind'], 'post')
+        self.assertEqual(c['no_body_posts'], 0)
+        self.assertEqual(c['articles_with_body'], 0, 'a post is not an article and stays out of the article ratio')
+
+    def test_the_body_counts_reach_the_served_health_block(self):
+        # 2026-12-10: the builder counted these rows and kept the numbers in memory, so a reader of news.json had to
+        # recount them by hand. Twice in one day, once by the person who asked for the counter.
+        import datetime as dt
+        h = B.source_health_block(dt.datetime(2026, 12, 10, 13, 0), {}, {}, [], {}, {},
+                                  {'no_body_posts': 14, 'no_body_articles': 13})
+        self.assertEqual(h['body_counts']['no_body_posts'], 14)
+        self.assertEqual(h['body_counts']['no_body_articles'], 13)
 
     def test_an_article_with_a_body_says_so(self):
         items = [{'url': 'https://www.youm7.com/story/1', 'source': 'youm7_sport', 'body_ar': 'نص'}]
@@ -3613,9 +3635,11 @@ class BodyHaveSaysWhatWeHold(unittest.TestCase):
         self.assertFalse(B.post_has_photo('<div class="tgme_widget_message_text">خبر</div>'))
 
     def test_a_post_with_no_words_and_a_picture_says_image(self):
+        # 2026-12-10: the kind describes the text and `body_have` describes what we hold, so a wordless post is
+        # `none` with `body_have: image` - the picture is still named, and nothing claims a body it does not have.
         items = [{'id': 'a', 'url': 'https://t.me/c/1', 'has_image': True}]
         B.label_body_kind(items, {})
-        self.assertEqual(items[0]['body_kind'], 'post')
+        self.assertEqual(items[0]['body_kind'], 'none')
         self.assertEqual(items[0]['body_have'], 'image')
 
     def test_a_post_with_no_words_and_no_picture_says_none(self):

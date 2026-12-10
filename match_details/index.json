@@ -1,17 +1,17 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-10T09:54:14Z",
- "generated_at": "2026-12-10T09:54:14Z",
- "centre_updated_at": "2026-12-10T09:43:22Z",
- "source_read_at": "2026-12-10T09:43:22Z",
+ "updated_at": "2026-12-10T10:15:12Z",
+ "generated_at": "2026-12-10T10:15:12Z",
+ "centre_updated_at": "2026-12-10T10:07:20Z",
+ "source_read_at": "2026-12-10T10:07:20Z",
  "source_stamps": {
-  "match_center.json": "2026-12-10T09:43:22Z",
+  "match_center.json": "2026-12-10T10:07:20Z",
   "ys_match_page.json": "2026-12-05T12:33:12Z",
   "fotmob_match_ids.json": "2026-12-10T06:33:47Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of four states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_probed (no page was read for this fixture, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the four up per field; only missing is a defect count.",
- "centre_age_min": 10,
+ "centre_age_min": 7,
  "coverage_counts": {
   "venue": {
    "present": 795,
@@ -20,8 +20,8 @@
    "missing": 0
   },
   "referee": {
-   "present": 472,
-   "checked_absent": 338,
+   "present": 473,
+   "checked_absent": 337,
    "not_probed": 141,
    "missing": 0
   },
@@ -68,8 +68,8 @@
    "no_source": 10
   },
   "referee": {
-   "removed_unwitnessed": 197,
    "probed_empty": 7,
+   "removed_unwitnessed": 196,
    "not_read_this_cycle": 94,
    "no_source": 40
   },
@@ -132,7 +132,7 @@
  },
  "counts": {
   "venue": 795,
-  "referee": 472,
+  "referee": 473,
   "round": 736,
   "coaches": 725,
   "form": 636,
@@ -1189,7 +1189,7 @@
    },
    "referee": {
     "fixtures": 32,
-    "with_field": 9,
+    "with_field": 10,
     "state": "published"
    },
    "round": {
@@ -7342,9 +7342,11 @@
     }
    },
    "absent": {
-    "referee": "removed_unwitnessed",
     "stats": "not_played",
-    "goals": "not_played"
+    "goals": "not_played",
+    "shadowed_by": "not_read_this_cycle",
+    "shadowed_reason": "not_read_this_cycle",
+    "venue.name_ar": "not_read_this_cycle"
    },
    "status": "not_started",
    "score": {},
@@ -7356,7 +7358,7 @@
    "file": "match_details/2026_12_10_18_00_ys_101752_ys_101745.json",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": true,
     "coaches": true,
     "form": true,
@@ -7370,7 +7372,7 @@
    "key_mismatch": null,
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "present",
     "coaches": "present",
     "form": "present",
@@ -7382,7 +7384,6 @@
    },
    "dropped": {
     "fields": [
-     "referee",
      "shadowed_by",
      "shadowed_reason",
      "venue.name_ar"
@@ -7391,7 +7392,10 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "shadowed_by": "the previous build published this field and this cycle read no source that states it",
+    "shadowed_reason": "the previous build published this field and this cycle read no source that states it",
+    "venue.name_ar": "the previous build published this field and this cycle read no source that states it"
    }
   },
   "2026-12-13|19:00|ys:9826|ys:10260": {
@@ -16754,16 +16758,7 @@
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
-   "competition_full_ar": null,
-   "stopped": {
-    "fields": [
-     "referee.country"
-    ],
-    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-    "reasons": {
-     "referee.country": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
-    }
-   }
+   "competition_full_ar": null
   },
   "2026-12-07|20:00|ys:8302|ys:9864": {
    "competition_ar": "الدوري الإسباني",
@@ -16809,18 +16804,7 @@
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
-   "competition_full_ar": null,
-   "stopped": {
-    "fields": [
-     "coaches.away.name_latin",
-     "referee.country"
-    ],
-    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-    "reasons": {
-     "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
-     "referee.country": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
-    }
-   }
+   "competition_full_ar": null
   },
   "2026-12-08|15:00|ys:101747|ys:205190": {
    "competition_ar": "الدوري المصري",
@@ -17264,7 +17248,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-10T09:43:20.061Z",
+    "as_of": "2026-12-10T10:07:18.622Z",
     "source": "live-lane/365scores"
    },
    "competition_full_ar": null,

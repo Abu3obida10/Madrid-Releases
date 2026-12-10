@@ -31,6 +31,7 @@ Rules this builder keeps (parent, 2026-12-06):
 Usage: build_competition_tables.py [--write] [--only NAME ...]   (default: report only)
 """
 import json
+import ar_text as ar  # the one Arabic fold: a comparison key and nothing else
 import competition_display  # one name per competition, one owner for the rule
 import declared_drops  # a shrink is allowed only where the manifest names every leaf it removes
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for every lane
@@ -1253,10 +1254,26 @@ def build_scorers(only):
                             'not row by row, because there is no player crosswalk between the sources'}
         # a second Arabic source agreeing on the same player and value makes the row verified
         if '365' in src and 'ys' in src:
-            other = {r.get('player_ar'): r.get('value') for r in (src['ys'][1].get('scorers') or [])}
+            ys_rows = src['ys'][1].get('scorers') or []
+            # 2026-12-11 (parent): this compared the printed names as raw strings, so «أشرف بن شرقي» and
+            # «أشرف بنشرقي» were two different people, the row stayed single_source, and nothing said a comparison
+            # had been tried and missed. The key is the folded name (ar_text.key drops the space, the tashkeel and
+            # the hamza forms), and a row that still finds no counterpart is written down instead of vanishing.
+            other = {}
+            for y in ys_rows:
+                if y.get('player_ar'):
+                    other[ar.name_key(y['player_ar'])] = y.get('value')
+            ys_keys = set(other)
             for r in rec['scorers']:
-                if r.get('player_ar') in other and other[r['player_ar']] == r.get('value'):
+                k = ar.name_key(r.get('player_ar') or '')
+                if k and k in other and other[k] == r.get('value'):
                     r['status'] = 'verified'
+            unmatched = [{'source_name': None, 'our_name_guess': r.get('player_ar'), 'competition': feed}
+                         for r in rec['scorers']
+                         if ar.name_key(r.get('player_ar') or '') not in ys_keys]
+            if unmatched:
+                rec['unmatched_players'] = unmatched
+                print('  %-32s %d row(s) with no counterpart in the second Arabic source' % (feed, len(unmatched)))
         apply_name_map(rec, NMAP)
         rec['scorers'] = rank_rows(rec['scorers'])
         rec['assists'] = rank_rows(rec['assists'])
@@ -1273,7 +1290,61 @@ def build_scorers(only):
     direct_365(doc, NMAP)
     for rec in doc['competitions'].values():
         mark_missing_teams(rec)
+    _unified = unify_player_names(doc)
+    if _unified:
+        print('names: %d athlete(s) printed one way across competitions' % _unified)
     return doc
+
+
+def athlete_id_of(row):
+    """The 365 athlete id a scorer row carries: the pipeline row holds it, a published row carries it in its photo."""
+    pid = row.get('player_365_id')
+    if pid:
+        return str(pid)
+    m = re.search(r'/Athletes/(\d+)', row.get('photo') or '')
+    return m.group(1) if m else ''
+
+
+def unify_player_names(doc):
+    """One displayed name per athlete id, across every competition. Returns how many were unified.
+
+    Owner 2026-12-11 (parent): athlete 52811 printed «أشرف بن شرقي» in دوري ORA and «أشرف بنشرقي» in كأس الرابطة
+    المصرية, so the same person read as two people on two screens. The rule is the one the channel lane used: one
+    name per id, the recorded spelling wins when there is one (player_names_ar.json is that record), and the count
+    only decides between spellings that carry no difference in meaning. The variants and the rule are written on
+    the document, so a name that moved can be seen rather than inferred.
+    """
+    groups = {}
+    for rec in (doc.get('competitions') or {}).values():
+        for key in ('scorers', 'assists'):
+            for r in rec.get(key) or []:
+                aid = athlete_id_of(r)
+                if aid:
+                    groups.setdefault(aid, []).append(r)
+    recorded = {ar.name_key(v['ar']) for v in (NMAP or {}).values() if isinstance(v, dict) and v.get('ar')}
+    unified = []
+    for aid, rows in groups.items():
+        names = [r.get('player_ar') for r in rows if r.get('player_ar')]
+        if len(set(names)) <= 1:
+            continue
+        counts = {}
+        for n in names:
+            counts[n] = counts.get(n, 0) + 1
+        official = [n for n in counts if ar.name_key(n) in recorded]
+        if len(official) == 1:
+            chosen, rule = official[0], 'the recorded spelling in player_names_ar.json'
+        else:
+            best = max(counts.values())
+            top = [n for n in counts if counts[n] == best]
+            chosen = sorted(top)[0]
+            rule = ('the most printed spelling' if len(top) == 1 else
+                    'a tie between spellings that carry no difference in meaning, broken in a fixed order')
+        for r in rows:
+            r['player_ar'] = chosen
+        unified.append({'player_365_id': aid, 'chosen': chosen, 'rule': rule, 'variants': counts})
+    if unified:
+        doc['names_unified'] = unified
+    return len(unified)
 
 
 CONFLICT_365 = {'كأس مصر': '553'}

@@ -20,6 +20,7 @@ import datetime as dt
 import json
 import feed_stamp
 import match_identity
+import merge_log_identity
 import os
 import re
 import sys
@@ -1382,6 +1383,10 @@ def main():
     refusal = platform_refusal(entries, value, null, floor)
     if refusal:
         print(refusal)
+        # Parent 2026-12-11: a run that refuses records the attempt, so a log with no identity can be read as "ran
+        # and refused, here is why" instead of "never ran". Nothing is measured, so nothing is stamped.
+        if write:
+            merge_log_identity.note_attempt(LOG, 'refused', refusal)
         return 1
     print('platform filled from the alias table: %d (%d from platform_aliases) | platform would go empty on %d rows: recorded on %d TV rows, '
           'still blocking %d' % (filled, alias_filled, len(recorded) + len(blocking), len(recorded), len(blocking)))
@@ -1391,6 +1396,11 @@ def main():
         for k2 in blocking[:5]:
             print('REFUSED', k2['match_key'], k2['channel'], k2['platform'], k2['channel_kind'])
         print('REFUSED to publish: a platform that was filled would become empty. Fix the build instead.')
+        if write:
+            merge_log_identity.note_attempt(
+                LOG, 'refused',
+                'a platform that was filled would become empty on %d row(s): %s'
+                % (len(blocking), ', '.join('%s/%s' % (k2.get('match_key'), k2.get('channel')) for k2 in blocking[:3])))
         return 1
     unmapped = platform_unmapped(rows)
     if unmapped:
@@ -1414,9 +1424,14 @@ def main():
     if write:
         changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',
                                                                      'dropped': _scope_hidden})
+        # Parent 2026-12-11: the log names the file it measured, and it is stamped in the same step that writes the
+        # file. The log used to carry only run_at, so a reader could not tell a log that described the served file
+        # from one written two hours before another lane rewrote it.
+        merge_log_identity.stamp(log, MC)
         json.dump(log, open(LOG, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         print('written', MC, '(version marker %s, %s) and' % (stamp, 'moved' if changed else 'unchanged'),
               LOG)
+        print(merge_log_identity.verdict(log, MC)[1])
     return 0
 
 

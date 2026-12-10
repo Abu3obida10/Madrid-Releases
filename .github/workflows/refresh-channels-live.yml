@@ -106,6 +106,10 @@ jobs:
           python3 scripts/apply_kickoff_contract.py --write
           python3 scripts/channel_layer_guard.py --warn-hours 4 --max-hours 12
           echo "CHANNELS LANE: guard passed at $(date -u +%H:%M:%SZ)"
+          # Parent 2026-12-11: say which match_channels.json channel_merge_log.json measured. A report, not a gate:
+          # this lane writes the served file without running the merge, so a log that has moved past it is a line to
+          # read, not a reason to hold back correct channels. --report always exits 0 for that reason.
+          python3 scripts/merge_log_identity.py --report
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"

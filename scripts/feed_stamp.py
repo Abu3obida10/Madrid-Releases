@@ -13,6 +13,7 @@ and the feed gate refuses a commit where the content moved and the marker did no
 import datetime as dt
 import hashlib
 import io
+import merge_log_identity
 import json
 import os
 import subprocess
@@ -288,6 +289,17 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
     os.replace(tmp, path)
     if pair:
         _declare_scope(os.path.dirname(os.path.abspath(str(path))), pair, scope, stamp)
+    if os.path.basename(str(path)) == 'match_channels.json':
+        # Parent 2026-12-11: every writer of the served file comes through this function, and only one of them runs
+        # the merge. A write here that is not the merge moves the file past the version channel_merge_log.json
+        # measured, so the log records the move in the same step and stops reading as current beside a file it
+        # never saw. A log that cannot be written does not undo the publish, so it prints and carries on.
+        try:
+            merge_log_identity.note_move(os.path.join(os.path.dirname(os.path.abspath(str(path))),
+                                                      'channel_merge_log.json'),
+                                         str(path), by=(scope or {}).get('by'), at=stamp)
+        except Exception as e:  # noqa: BLE001
+            print('  merge log: could not record that the served file moved (%s)' % e)
     return changed, stamp
 
 

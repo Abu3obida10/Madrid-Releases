@@ -15,12 +15,19 @@
 set -euo pipefail
 
 # 2026-12-10 (parent 15:23, urgent): these two defaults ran the whole suite and the gate on every lane push. The
-# suite is red on main (test_beinsports1turkey_settled, test_stats_join_key, test_competition_ids_map_is_built_not_edited)
-# and the gate is red as well (دوري روشن السعودي, 39 rows, undeclared competition), so all 46 lanes refused to push and
-# the served bar froze at 13:02:16Z. A guard nobody can pass is a guard that stops the product. Until a lane declares
-# its own narrow suite in its own workflow file, the default runs nothing: `PUSH_CMD=... bash scripts/push.sh` behaves
-# exactly like the `git push` it replaced. A lane that sets SUITE_CMD/GATE_CMD gets them, and a red one stops that
-# lane only - which is the whole point of the receipt below.
+# suite is red on main and the gate is red as well (دوري روشن السعودي, 39 rows, undeclared competition), so all 46
+# lanes refused to push and the served bar froze at 13:02:16Z. A guard nobody can pass is a guard that stops the
+# product. Until a lane declares its own narrow suite in its own workflow file, the default runs nothing:
+# `PUSH_CMD=... bash scripts/push.sh` behaves exactly like the `git push` it replaced. A lane that sets
+# SUITE_CMD/GATE_CMD gets them, and a red one stops that lane only - which is the whole point of the receipt below.
+#
+# 2026-12-11 (parent): the paragraph above used to name three tests as the red ones. Re-measured on 57b00624,
+# tests.test_beinsports1turkey_settled passes (3) and so does tests.test_stats_join_key (4); one test still fails -
+# tests.test_competition_ids_map_is_built_not_edited, MapFollowsTheRegistry.test_the_file_equals_what_the_builder_produces:
+# the committed data/competition_ids_canonical_map.json is not what its builder writes (a count of 0 where the builder
+# says 8). That is a real break for the lane that owns the map, and it is not in scripts/known_failures.txt, so a full
+# suite run reports it as new rather than known. A comment that names a test has to name one the tree holds:
+# tests/test_every_test_a_lane_names_is_a_real_test.py checks every test name a workflow or a script mentions.
 SUITE_CMD=${SUITE_CMD:-}
 GATE_CMD=${GATE_CMD:-python3 scripts/team_country_gate.py --centre match_center.json --strict --baseline team_country_gate.baseline}
 FULL_SUITE_CMD=${FULL_SUITE_CMD:-python3 -m unittest discover -s tests}

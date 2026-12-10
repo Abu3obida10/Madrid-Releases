@@ -47,7 +47,7 @@ jobs:
             fi
             git add channels_frequencies.json pipeline/kingofsat_channels.json
             git commit -q -m "channels_frequencies: hourly refresh of the kingofsat directory" || true
-            if PUSH_CMD='git push' bash scripts/push.sh; then
+            if PUSH_CMD='git push' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_kingofsat_channels tests.test_channels_frequencies_schema' bash scripts/push.sh; then
               echo "pushed the refreshed ledger on attempt $attempt"
               exit 0
             fi

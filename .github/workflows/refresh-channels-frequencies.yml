@@ -22,6 +22,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Tests, before anything is written
+        run: |
+          set -euo pipefail
+          # A lane that runs code and writes a published file with no test step is how channels_frequencies.json
+          # sat stale from 2026-12-06 without anyone noticing (0114 measured 16 of 36 writing lanes like this).
+          # Run before the write, not after: test_channels_frequencies_schema.py loads the committed
+          # channels_frequencies.json and pins its shape - the kinds, the seven positions, one spelling per
+          # satellite - so after a write it would turn a legitimate new transponder into a red lane. Before the
+          # write it does the job a guard should: a broken builder never reaches a commit.
+          # Named modules only, so the whole-suite temp-dir ceiling is not part of a lane run.
+          python3 scripts/run_tests.py tests.test_build_kingofsat_channels tests.test_channels_frequencies_schema
       - name: Rebuild the frequencies ledger and commit it only if it changed
         run: |
           set -euo pipefail

@@ -55,6 +55,19 @@ NAME_ONLY_WHY = ('no standings table names it, so its id is its own Arabic name 
                  'verified')
 NAME_ONLY_SOURCE = 'the Arabic name only: no standings table names it'
 
+# A name-only entry whose reason is specific to it. NAME_ONLY_WHY says the identity is unconfirmed; this says what was
+# checked and why no id exists, so the next reader does not repeat the search. Only a name that is still name-only in
+# the built file belongs here: a reason kept after the entry gets an id describes a state that ended.
+NAME_ONLY_REASONS = {
+    'الدوري العراقي الدرجة الأولى': (
+        '365 does not carry this competition at all, measured 2026-12-10: its Iraq catalogue (countries=114) holds '
+        'three competitions and none of them is a first division - 6822 الدوري العراقي is the top flight, 7181 is '
+        'كأس العراق and 7270 is كأس السوبر العراقي - and none of the 20 clubs in the ten rows filed under this name '
+        'plays in the 18-club table 6822 answers. Three Arabic searches returned no competition (الدوري العراقي '
+        'الدرجة الأولى, الدوري العراقي, الدرجة الأولى العراقي), and the club search نفط البصرة returned competitor '
+        '11675 with one game in 2025 and mainCompetitionId 7181, the cup'),
+}
+
 # Variants settled on 2026-12-07 ("الدوري البرتغالي and الدوري البرتغالي الممتاز are two
 # rows for one competition"). The unification patch lists البرتغالي الممتاز as missing from standings, not as a
 # duplicate, so the merge is recorded here with its reason rather than inferred from the strings.
@@ -103,6 +116,25 @@ OWNER_VARIANTS = [
      'why': ('one competition under two names, both on the followed list: 365 answers id 7808 as كأس الرابطة '
              'المصرية, and its game list carries the same kickoff minute for all eleven fixtures '
              'data/filgoal_match_pages.json files under كأس عاصمة مصر')},
+    # 2026-12-10: two more names on the followed list are competitions 365 answers under a spelling of its own. Each
+    # has two witnesses that are not the name: 365's game list carries the same kickoff minute for the fixture the feed
+    # files under the second spelling, and a second record in this repo names the same 365 competition. The Arabic name
+    # on the list stays canonical in both, because it is the name a screen shows and the id already published under it,
+    # and this file refuses to retire an entry the centre still serves.
+    {'keys': ['كأس السوبر الإماراتي', 'كأس سوبر إعمار'], 'canonical': 'كأس السوبر الإماراتي',
+     'why': ('one competition under two names, two witnesses: 365 answers id 5447 as كأس سوبر إعمار (nameForURL '
+             'emaar-super-cup, country 124 الإمارات) and its game list carries العين × شباب الاهلي at '
+             '2026-11-29T17:45+02:00, the same kickoff minute as the fixture the feed files under كأس السوبر '
+             'الإماراتي (2026-11-29T15:45:00Z); and ys_365_crosswalk.json pairs[85] and [86] already record '
+             'c365_competition 5447 for that same match key 2026-11-29|15:45|ys:102117|ys:102119')},
+    {'keys': ['كأس الإنتركونتيننتال للأندية', 'كأس إنتركونتيننتال'], 'canonical': 'كأس الإنتركونتيننتال للأندية',
+     'why': ('one competition under two names, two witnesses: 365 answers id 8268 as كأس إنتركونتيننتال with '
+             'nameForURL fifa-intercontinental-cup (country 54, دولي) and its game list carries بالميراس × تولوكا at '
+             '2026-12-09T19:00+02:00, the same kickoff minute as the fixture the feed files under كأس '
+             'الإنتركونتيننتال للأندية (2026-12-09T17:00:00Z); and the rest of that game list is the FIFA '
+             'Intercontinental Cup own set - Cruz Azul/Flamengo, Flamengo/Pyramids, the Paris/Flamengo final on '
+             '2025-12-17, Al Ahly/Auckland, Sundowns/Al Ahly and Palmeiras/Sundowns on 2026-12-12 - which no other '
+             'competition 365 carries has')},
     # 2026-12-10: the Egyptian league is published as الدوري المصري by the centre and carried as دوري ORA on the
     # followed list, and the scorers and the standings file both key on the second spelling. Without a record here
     # that link lived only in data/competition_alias_table.json and in the canonical map's carried spellings.
@@ -250,6 +282,18 @@ def build():
         for k in group_keys.get(target['name_ar'], []):
             if k != target['name_ar'] and k not in target['aliases']:
                 target['aliases'].append(k)
+    # 2026-12-10: that loop reaches an entry only through a centre string, so a competition the centre serves under
+    # neither spelling kept the spellings the registry declares for it only by luck - كأس السوبر الإماراتي and
+    # كأس الإنتركونتيننتال للأندية carry fixtures in match_channels and no competition_ar in the centre, and their
+    # declared second spellings were dropped. The decision stands on its own: a declared spelling is an alias whether
+    # or not the centre happens to carry a fixture for it today.
+    for _canon, _keys in group_keys.items():
+        _target = comps.get(_canon)
+        if _target is None:
+            continue
+        for _k in _keys:
+            if _k != _canon and _k not in _target['aliases']:
+                _target['aliases'].append(_k)
     # a competition he follows can be absent from the centre entirely. The centre-string
     # loop above cannot create it, so a spelling the scorers lane serves would resolve to nothing. Pinned entries are
     # merged here, before the id assignment, so their ids still come from the verified file and nothing is guessed.
@@ -342,7 +386,8 @@ def build():
         retired.append({'id': e['id'], 'name_ar': e['name_ar'], 'aliases': e['aliases'],
                         'reason': reason, 'at': at, 'state': 'removed'})
 
-    unresolved = [{'string': e['name_ar'], 'id': e['id'], 'why': NAME_ONLY_WHY}
+    unresolved = [{'string': e['name_ar'], 'id': e['id'],
+                   'why': ' '.join(x for x in (NAME_ONLY_WHY, NAME_ONLY_REASONS.get(e['name_ar'])) if x)}
                   for e in comps.values() if not e.get('c365_id')]
     entries = sorted(comps.values(), key=lambda e: (e['id'].startswith('name:'), e['name_ar']))
     return {'schema': SCHEMA,

@@ -30,8 +30,17 @@ NEW_KEYS = {
     "الدوري الكرواتي الممتاز": "c365:158",
     "دوري السوبر الدنماركي": "c365:119",
 }
-# the three he left alone: the Iraqi First Division needs its own id, and the other two are names 365 does not carry
-LEFT_ALONE = ["الدوري العراقي الدرجة الأولى", "كأس الإنتركونتيننتال للأندية", "كأس السوبر الإماراتي"]
+# The names he left alone on 2026-12-08, minus the two that were left alone for a reason that stopped being true.
+# The comment that stood here said "the other two are names 365 does not carry" - measured on 2026-12-10, 365 does
+# carry both: it answers id 5447 as كأس سوبر إعمار (country 124, الإمارات) and id 8268 as كأس إنتركونتيننتال
+# (nameForURL fifa-intercontinental-cup, country 54). Each was matched to the fixture the feed files under his name by
+# kickoff minute, and each has a second witness in this repo (ys_365_crosswalk.json for the super cup, the game list of
+# the Intercontinental Cup itself for the other). So they moved out of this list with their ids, and the reason that
+# put them here is kept in the sentence above rather than deleted.
+# The Iraqi First Division stays: its reason was that it needs its own id, and the search of 2026-12-10 found none to
+# give it - 365's Iraq catalogue holds three competitions and no first division, and none of the 20 clubs in the ten
+# rows filed under that name plays in 6822's table.
+LEFT_ALONE = ["الدوري العراقي الدرجة الأولى"]
 
 
 class Decisions(unittest.TestCase):

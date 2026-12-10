@@ -145,9 +145,44 @@ def ocr(path):
     return r.stdout.decode('utf-8', 'replace'), None
 
 
+def select_readable(name, photos, per=2, max_photos=6, fetch=None, ocr_fn=None, min_chars=40):
+    """The pictures worth reading, from the newest backwards, and what each attempt returned.
+
+    Owner 2026-12-10 (parent 15:00): the lane read the last `per` pictures and nothing else, so on a channel
+    whose newest pictures carry no text it read the emptiest two and reported `read 0 characters` while a table
+    sat four pictures back. Measured on t.me/s/infosat44, 22 pictures on the page: the last three read 0
+    characters and picture 0 carries the day's fixture card. So the walk goes backwards over at most
+    `max_photos` pictures and stops once `per` of them read: a channel is judged on the pictures that carry
+    something, and `unreadable` counts the ones that carried nothing on the way.
+    """
+    fetch = fetch or (lambda url: get(url, binary=True))
+    ocr_fn = ocr_fn or ocr
+    readable, tried, last_error = [], 0, None
+    for i, url in enumerate(reversed(list(photos))):
+        if i >= max_photos or len(readable) >= per:
+            break
+        tried += 1
+        path = '/tmp/tg_ocr_%s_%d.jpg' % (name, i)
+        try:
+            with open(path, 'wb') as f:
+                f.write(fetch(url))
+        except Exception as e:  # noqa: BLE001
+            last_error = '%s: %s' % (type(e).__name__, str(e)[:60])
+            continue
+        text, err = ocr_fn(path)
+        if err or len(norm(text)) < min_chars:
+            last_error = err or 'read %d characters: too little to be a schedule' % len(norm(text))
+            continue
+        readable.append(text)
+    return readable, tried, last_error
+
+
 def main():
     write = '--write' in sys.argv
     per = int(sys.argv[sys.argv.index('--per-channel') + 1]) if '--per-channel' in sys.argv else 2
+    # how many pictures to walk backwards through looking for `per` that read: the newest picture on a channel
+    # is often an advert, and the lane used to stop there.
+    max_photos = int(sys.argv[sys.argv.index('--max-photos') + 1]) if '--max-photos' in sys.argv else 6
     try:
         ensure_tessdata()
     except Exception as e:  # noqa: BLE001
@@ -184,20 +219,12 @@ def main():
                 h['reason'] = 'text read: %d line(s) named a fixture and a channel' % h['contributed_text']
             health[name] = h
             continue
-        for i, url in enumerate(photos):
-            path = '/tmp/tg_ocr_%s_%d.jpg' % (name, i)
-            try:
-                with open(path, 'wb') as f:
-                    f.write(get(url, binary=True))
-            except Exception as e:  # noqa: BLE001
-                h['unreadable'] += 1
-                h['last_error'] = '%s: %s' % (type(e).__name__, str(e)[:60])
-                continue
-            text, err = ocr(path)
-            if err or len(norm(text)) < 40:
-                h['unreadable'] += 1
-                h['last_error'] = err or 'read %d characters: too little to be a schedule' % len(norm(text))
-                continue
+        texts, tried, last_error = select_readable(name, photos, per=per, max_photos=max_photos)
+        h['photos_tried'] = tried
+        h['unreadable'] = max(0, tried - len(texts))
+        if last_error:
+            h['last_error'] = last_error
+        for text in texts:
             h['readable'] += 1
             h['image_read'] += 1
             for key, hit in lines_to_hits(text.split('\n'), rows, labels):

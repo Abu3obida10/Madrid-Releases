@@ -15,7 +15,12 @@ concurrency:
   # rebuilds cannot be in flight at once. The group is per published file, not global: a single group
   # for every lane cancelled queued runs outright (feed-gate and cycle-stamp within a minute).
   group: match-channels
-  cancel-in-progress: true
+  # Pipeline parent 2026-12-10: back to `false`. This lane shares the match-channels group with
+  # refresh-channels-30, and GitHub decides cancellation on the run that is starting: a member with `true` cancels
+  # the running cycle of the member that set `false`, so the group's recorded decision (Owner 2026-12-09 12:09Z:
+  # queue, do not cancel - the cycle takes ~26 minutes and is entered every ~25) only holds when every member says
+  # `false`. One member with `true` is the whole decision undone.
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:

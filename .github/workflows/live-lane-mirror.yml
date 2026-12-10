@@ -18,7 +18,12 @@ concurrency:
   # `git add -A` this lane would commit whatever else happened to be in the tree, including another workflow's
   # half-written match_channels.json. The group and the named files below are one change; either alone is worse.
   group: live-mirror
-  cancel-in-progress: true
+  # Pipeline parent 2026-12-10: back to `false`, because the decision above it was recorded in another file
+  # (refresh-channels-30.yml, Owner 2026-12-07 21:10Z): "NOT applied to match-center or live-mirror: those lanes
+  # must never be cut mid-write". A sweep that gave 33 workflows `true` (bdc2c60c1c86) read the value and not the
+  # decision. A lane that publishes one file atomically may cancel a superseded run; a lane cut mid-write leaves a
+  # half-written file on the screen, which is worse than a queue.
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:

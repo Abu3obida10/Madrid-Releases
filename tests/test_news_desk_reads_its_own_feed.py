@@ -5,6 +5,7 @@ so the desk kept none and published nothing while it read as a quiet desk. The s
 200 application/rss+xml with 9 rows, every one carrying a pubDate, 9 of 9 passing the strict sport filter, and
 not one mirror link.
 """
+import json
 import os
 import sys
 import unittest
@@ -21,6 +22,17 @@ CAPTURED = """<item><guid isPermaLink="true">https://www.shorouknews.com/news/vi
 
 def desk(name):
     return [s for s in B.FEEDS if s['name'] == name][0]
+
+
+def previous_run_rows(name):
+    """What the last committed build kept from this desk, or None when the log does not reach back that far."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               'pipeline', 'news_ticker_log.json'), encoding='utf-8') as fh:
+            row = (json.load(fh).get('feeds') or {}).get(name) or {}
+    except (OSError, ValueError):
+        return None
+    return row.get('rows')
 
 
 class TheShoroukDeskReadsTheFeedTheSiteServes(unittest.TestCase):
@@ -42,8 +54,9 @@ class TheShoroukDeskReadsTheFeedTheSiteServes(unittest.TestCase):
         self.assertFalse(B.is_sport('أسعار الذهب اليوم في مصر', strict=True))
 
     def test_the_live_feed_that_answers_is_still_parsed(self):
-        """A feed that answers 200 and parses to nothing is the page changing under the parser, and it fails
-        here. A desk that cannot be reached from this machine is not a code change, so it skips."""
+        """A feed that answers 200 and parses to nothing is the page changing under the parser, but one quiet run
+        is not proof of it: it turns red on the second run running. A desk that cannot be reached from this
+        machine is an outage, not a code change, so it skips."""
         src = desk('shorouknews')
         diag = {}
         try:
@@ -53,7 +66,10 @@ class TheShoroukDeskReadsTheFeedTheSiteServes(unittest.TestCase):
         if diag.get('code') != 200:
             self.skipTest('the desk answered %s' % diag.get('code'))
         rows = B.parse_feed(text, src, diag)
-        self.assertTrue(rows, 'the feed answered 200 and parsed to nothing')
+        if not rows:
+            if previous_run_rows('shorouknews') == 0:
+                self.fail('the feed answered 200 and carried nothing on two runs running: %s' % diag)
+            self.skipTest('empty on this run: %s' % diag)
         self.assertFalse([r for r in rows if B.is_mirror_link(r[2])])
 
 

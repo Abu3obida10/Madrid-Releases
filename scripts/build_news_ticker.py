@@ -50,6 +50,7 @@ from feed_stamp import code_sha  # noqa: E402  (one definition of which code wro
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+import news_desk_pages as desk_pages  # a desk whose own page lists its articles, read from that page
 OUT = os.path.join(ROOT, 'news.json')
 REPORT = os.environ.get('NEWS_RUN_REPORT') or '/tmp/news_run_report.json'
 LOG = os.path.join(ROOT, 'pipeline', 'news_ticker_log.json')
@@ -315,9 +316,15 @@ FEEDS = [
      # its list carries Cairo wall-clock time labelled +00:00 (see parse_publisher_list)
      'list_local_offset_hours': 2,
      'lang': 'ar', 'publish': True, 'host': 'yallakora.com', 'strip_suffix': True},
-    {'name': 'filgoal', 'name_ar': 'في الجول',
-     'url': 'https://news.google.com/rss/search?q=site:filgoal.com&hl=ar&gl=EG&ceid=EG:ar',
-     'lang': 'ar', 'publish': True, 'host': 'filgoal.com', 'strip_suffix': True},
+    # 2026-12-10: the front page is the live list and the mirror is no road at all - measured 05:24Z, the
+    # mirror answered 30 rows and all 30 were news.google.com/rss/articles, so the desk kept none and published
+    # nothing. Its sitemap is not a road either: every section ends at 2025-12-30 while the front page carried
+    # article 543777 from that morning. The reader opens the articles the page lists, up to MAX_ARTICLES, and
+    # takes each row's time from the article's own datePublished - measured the same minute, 27 links on the page
+    # and 12 articles inside the build window. A row whose page carries no datePublished is left out, not guessed.
+    {'name': 'filgoal', 'name_ar': 'في الجول', 'page_kind': 'filgoal',
+     'url': 'https://www.filgoal.com/',
+     'lang': 'ar', 'publish': True, 'host': 'filgoal.com'},
     {'name': 'kooora', 'name_ar': 'كووورة',
      'url': 'https://news.google.com/rss/search?q=site:kooora.com&hl=ar&gl=EG&ceid=EG:ar',
      'list_url': 'https://www.kooora.com/sitemap/google-news.xml',
@@ -4733,11 +4740,27 @@ def main(argv):
         started = time.time()
         retried = False
         diag = {}
+        page_fetch = None
         try:
-            text, retried = fetch_feed(src, now)
-            rows = parse_feed(text, src, diag)
-            mirror_rows = sum(1 for r in rows if is_mirror_link(r[2] if len(r) > 2 else None))
-            served_by = 'mirror'
+            if src.get('page_kind'):
+                # A desk whose own site lists its articles is read there, and only there: its Google mirror
+                # answers with nothing but mirror links, so the mirror is not a fallback here - it is the road
+                # that kept the desk at zero. A page that will not load leaves the desk empty and named.
+                rows = desk_pages.read_desk(src, now, diag)
+                retried = False
+                mirror_rows = sum(1 for r in rows if is_mirror_link(r[2] if len(r) > 2 else None))
+                served_by = 'site'
+                # the same two facts a list carries, for the same reason: a page that answered with nothing and
+                # a page that never answered must not read the same from outside. `links` is what the page listed
+                # and `opened` how many articles the reader opened, so a cap or a date-less page is visible.
+                page_fetch = {'code': diag.get('code'), 'checked_at': diag.get('checked_at'),
+                              'links': diag.get('items'), 'opened': diag.get('opened'),
+                              'undated': diag.get('undated', 0), 'error': diag.get('error')}
+            else:
+                text, retried = fetch_feed(src, now)
+                rows = parse_feed(text, src, diag)
+                mirror_rows = sum(1 for r in rows if is_mirror_link(r[2] if len(r) > 2 else None))
+                served_by = 'mirror'
             list_in_window = None
             list_fetch = None
             # The list is opened when it is AHEAD of the mirror, not when the mirror is
@@ -4796,6 +4819,8 @@ def main(argv):
             # the shape, because "no items" is what a format change looks like from here.
             feed_health[src['name']] = {'ok': False, 'rows': 0, 'ms': int((time.time() - started) * 1000),
                                         'error': feed_empty_reason(diag)}
+            if page_fetch:
+                feed_health[src['name']]['page_fetch'] = page_fetch
             if diag.get('shapes'):
                 feed_health[src['name']]['date_shapes'] = diag['shapes'][:3]
             continue
@@ -4820,6 +4845,8 @@ def main(argv):
                 row['policy'] = 'blocked by robots policy, 0 by design'
                 row['error'] += '; blocked by robots policy, 0 by design'
         feed_health[src['name']] = row
+        if page_fetch:
+            feed_health[src['name']]['page_fetch'] = page_fetch
         if list_in_window is not None:
             # the desk had a list and the row says what it held inside the window, whether it served or not: a
             # fallback can never be read as a desk that never had a list at all, and a list that served can be

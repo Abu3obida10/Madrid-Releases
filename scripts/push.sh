@@ -24,7 +24,7 @@ if ! sha=$(git rev-parse HEAD 2>/dev/null); then
   echo "refusing to push: not a git tree" >&2
   exit 1
 fi
-if [ -n "$(git status --porcelain)" ]; then
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "refusing to push: the working tree has uncommitted changes, so no sha describes what would be pushed" >&2
   exit 1
 fi

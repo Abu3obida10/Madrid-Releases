@@ -93,9 +93,22 @@ class PushGuard(unittest.TestCase):
         self.run_script(**env)
         self.assertEqual(self.runs(), 2, 'a receipt from another tree was reused')
 
+    def test_an_untracked_file_does_not_block_the_push(self):
+        """A build artifact that is not in the commit does not change what the sha names."""
+        with open(os.path.join(self.repo, 'built.json'), 'w') as fh:
+            fh.write('{}\n')
+        r = self.run_script(SUITE_CMD='true', GATE_CMD='true', PUSH_CMD='touch %s' % self.marker)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(os.path.exists(self.marker))
+
     def test_an_uncommitted_change_is_refused(self):
-        with open(os.path.join(self.repo, 'x.txt'), 'w') as fh:
+        path = os.path.join(self.repo, 'x.txt')
+        with open(path, 'w') as fh:
             fh.write('x\n')
+        self.git('add', 'x.txt')
+        self.git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'x')
+        with open(path, 'w') as fh:
+            fh.write('changed after the commit\n')
         r = self.run_script(SUITE_CMD='true', GATE_CMD='true', PUSH_CMD='touch %s' % self.marker)
         self.assertNotEqual(r.returncode, 0)
         self.assertFalse(os.path.exists(self.marker))

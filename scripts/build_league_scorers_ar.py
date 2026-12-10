@@ -59,6 +59,29 @@ def loose(s):
     return ar.fold(s, marks=ar.MARKS_WIDE, letters=ar.LETTERS_WASLA)
 
 
+def spelling_only(a, b):
+    """Two club names that fold to the same string are one club printed two ways.
+
+    2026-12-10: `team_ar_previous` is a change notice - it says the club on screen is not the club the
+    last build published - so a spelling-only difference must not raise it. «الإتحاد» and «الاتحاد» are
+    the same club, and a row that moves between those two spellings has not changed club. Measured on
+    the file of 2026-12-10: 0 of 838 rows carry `team_ar_previous`, and the player->club cache holds
+    exactly one pair that folds equal, out of 280 entries. So this is a guard for a build that has not
+    happened yet, not a fix for a row on screen today."""
+    return bool(a) and bool(b) and loose(a) == loose(b)
+
+
+def note_previous_club(row, old):
+    """Record the club the previous build published, when the club really changed.
+
+    Same rule as `spelling_only`: a moved space, a hamza form or a ta marbuta is the same club, and the
+    screen is not told the club changed."""
+    old = old or {}
+    if row.get('team_ar') and old.get('team_ar') and old['team_ar'] != row['team_ar'] \
+            and not spelling_only(old['team_ar'], row['team_ar']):
+        row['team_ar_previous'] = old['team_ar']
+
+
 def load_teams():
     """Player -> Arabic club, by normalised name. The 365scores stats feed names a club for most rows but leaves
     cup rows without a competitor; this cache (built from the ysscores player pages) fills those. A row that stays
@@ -205,7 +228,7 @@ def refill_club(row, cache):
     t = cache.get(norm(row.get('player_ar')))
     if not t or t == row.get('team_ar'):
         return False
-    if row.get('team_ar'):
+    if row.get('team_ar') and not spelling_only(row['team_ar'], t):
         row['team_ar_previous'] = row['team_ar']
     row['team_ar'] = t
     row['team_ar_source'] = 'teams_cache'
@@ -238,8 +261,7 @@ def resolve_club(row, old, cache):
         row['team_ar_source'] = 'carried_forward'
         return
     if refill_club(row, cache):
-        if old.get('team_ar') and old['team_ar'] != row['team_ar']:
-            row['team_ar_previous'] = old['team_ar']
+        note_previous_club(row, old)
         return
     if old.get('team_ar'):
         row['team_ar'] = old['team_ar']
@@ -313,8 +335,7 @@ def main():
         filled = 0
         for row in sc + asst:
             old = prev_by_id.get(str(row.get('player_365_id'))) or prev_rows.get(norm(row.get('player_ar')))
-            if row.get('team_ar') and old and old.get('team_ar') and old['team_ar'] != row['team_ar']:
-                row['team_ar_previous'] = old['team_ar']
+            note_previous_club(row, old)
             resolve_club(row, old, teams_cache)
             if row.get('team_ar_source') == 'teams_cache':
                 filled += 1

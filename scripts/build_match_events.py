@@ -279,6 +279,34 @@ def find_game(match, cache):
     return None, None, 'no 365 game matched date+score+opponent'
 
 
+def scorer_list(events):
+    """The two-column scorer list, rebuilt from the goal events.
+
+    2026-12-10: one match's goals are read off more than one page, and two pages spell a player's name
+    two ways - «محمود عبدالعاطي» on the ysscores page and «محمود عبد العاطي» on the filgoal one - so an
+    exact compare published the same scorer twice in one match's list. Measured on the file of
+    2026-12-10: 763 goal groups over the 282 rows, 762 once the name is folded, one row merged
+    (2026-12-04|12:30|ys:101751|ys:178270). The comparison is the shared key form, which keeps no
+    spaces: a space that moved inside a name is the same name. The team is compared exactly, because a
+    side is a side, and a goal with no minute is not a scorer.
+    """
+    rows, by_key = [], {}
+    for r in events:
+        if r['type'] != 'goal' or r.get('minute') is None:
+            continue
+        k = (r['team'], ar.key(r.get('player_ar') or ''))
+        s = by_key.get(k)
+        if s is not None:
+            s['minutes'].append(r['minute'])
+            continue
+        s = {'team': r['team'], 'player_ar': r.get('player_ar'),
+             'name_state': r.get('name_state'), 'player_photo': r.get('player_photo'),
+             'minutes': [r['minute']]}
+        by_key[k] = s
+        rows.append(s)
+    return rows
+
+
 def build_row(match, game):
     g = game.get('game') or {}
     members = {}
@@ -361,18 +389,7 @@ def build_row(match, game):
         r['source_urls'] = [{'url': _page_url, 'read_at_utc': _read_at, 'source': '365scores'}]
     # the same two-column scorer list the older rows carry as ft_scorers, rebuilt from the goal events so a
     # consumer does not have to know which row shape it is reading
-    ft_scorers = []
-    for r in events:
-        if r['type'] != 'goal' or r.get('minute') is None:
-            continue
-        for s in ft_scorers:
-            if s['team'] == r['team'] and s['player_ar'] == r.get('player_ar'):
-                s['minutes'].append(r['minute'])
-                break
-        else:
-            ft_scorers.append({'team': r['team'], 'player_ar': r.get('player_ar'),
-                               'name_state': r.get('name_state'), 'player_photo': r.get('player_photo'),
-                               'minutes': [r['minute']]})
+    ft_scorers = scorer_list(events)
     scorers = {'home': [s for s in ft_scorers if s['team'] == 'home'],
                'away': [s for s in ft_scorers if s['team'] == 'away']}
     return {

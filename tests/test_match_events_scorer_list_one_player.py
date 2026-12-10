@@ -1,0 +1,68 @@
+"""One player is one row in a match's scorer list, however the page spelled him.
+
+2026-12-10: `match_events.json` (282 rows) rebuilt its `ft_scorers` column from the goal events with an
+exact name compare, and one match's goals are read off three pages that spell the same player two ways.
+Match `2026-12-04|12:30|ys:101751|ys:178270` published him twice: «محمود عبدالعاطي» with minute 51 off
+the ysscores page, and «محمود عبد العاطي» with minute 53 off the filgoal one. Over the whole file the
+rebuild made 763 goal groups and 762 once the name is folded, so the defect is one row - small, and the
+same split the todo names for «جاكومو/جياكومو».
+"""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+
+def goal(team, minute, name, photo=None):
+    return {'type': 'goal', 'team': team, 'minute': minute, 'player_ar': name,
+            'player_photo': photo, 'name_state': None}
+
+
+class OnePlayerIsOneScorerRow(unittest.TestCase):
+
+    def test_a_space_that_moved_inside_the_name_is_the_same_player(self):
+        import build_match_events as E
+        evs = [goal('home', 51, 'محمود عبدالعاطي', 'https://imgs.ysscores.com/player/48/1.png'),
+               goal('home', 52, 'محمود عبد العاطي'),
+               goal('home', 53, 'محمود عبد العاطي', 'https://semedia.filgoal.com/Photos/Person/Medium/2.png')]
+        rows = E.scorer_list(evs)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['minutes'], [51, 52, 53])
+        self.assertEqual(rows[0]['team'], 'home')
+        # the first row read keeps its name and its photo: the fold decides which rows are one row,
+        # never which spelling is right
+        self.assertEqual(rows[0]['player_ar'], 'محمود عبدالعاطي')
+        self.assertEqual(rows[0]['player_photo'], 'https://imgs.ysscores.com/player/48/1.png')
+
+    def test_the_hamza_forms_of_one_name_are_one_row(self):
+        import build_match_events as E
+        rows = E.scorer_list([goal('away', 12, 'إيفان توني'), goal('away', 40, 'ايفان توني')])
+        self.assertEqual([r['minutes'] for r in rows], [[12, 40]])
+
+    def test_two_players_with_two_names_stay_two_rows(self):
+        import build_match_events as E
+        rows = E.scorer_list([goal('home', 10, 'محمد صلاح'), goal('home', 20, 'محمد النني')])
+        self.assertEqual([(r['player_ar'], r['minutes']) for r in rows],
+                         [('محمد صلاح', [10]), ('محمد النني', [20])])
+
+    def test_the_same_name_on_the_two_sides_stays_two_rows(self):
+        import build_match_events as E
+        rows = E.scorer_list([goal('home', 10, 'محمد علي'), goal('away', 55, 'محمد علي')])
+        self.assertEqual([r['team'] for r in rows], ['home', 'away'])
+
+    def test_a_goal_with_no_minute_is_not_a_scorer(self):
+        import build_match_events as E
+        rows = E.scorer_list([goal('home', None, 'محمد صلاح'), goal('home', 7, 'محمد صلاح')])
+        self.assertEqual([r['minutes'] for r in rows], [[7]])
+
+    def test_a_non_goal_event_is_not_a_scorer(self):
+        import build_match_events as E
+        evs = [goal('home', 30, 'محمد صلاح'), dict(goal('home', 44, 'محمد صلاح'), type='yellow_card')]
+        self.assertEqual([r['minutes'] for r in E.scorer_list(evs)], [[30]])
+
+
+if __name__ == '__main__':
+    unittest.main()

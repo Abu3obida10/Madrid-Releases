@@ -6,17 +6,16 @@
  "competition_full_ar": null,
  "home_ar": "مارسيليا",
  "away_ar": "سيلتا فيغو",
- "status": "live",
+ "status": "finished",
  "score": {
-  "home": 0,
-  "away": 0,
-  "as_of": "2026-12-10T18:03:05.763Z",
+  "home": 1,
+  "away": 1,
+  "as_of": "2026-12-10T19:21:28.725Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
  "absent": {
   "stats": "removed_unwitnessed",
-  "goals": "no_goals_in_a_0_0",
   "venue.city": "the source gives a country id and code, not the city",
   "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
   "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
@@ -31,13 +30,24 @@
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "h2h": "no_meetings",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
-  "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle"
+  "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
+  "stopped_removed.teams.away.next_match.away": "not_read_this_cycle",
+  "stopped_removed.teams.away.next_match.competition": "not_read_this_cycle",
+  "stopped_removed.teams.away.next_match.date": "not_read_this_cycle",
+  "stopped_removed.teams.away.next_match.home": "not_read_this_cycle",
+  "stopped_removed.teams.away.next_match.match_url": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.away": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.competition": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.date": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.home": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.is_home": "not_read_this_cycle",
+  "stopped_removed.teams.home.next_match.match_url": "not_read_this_cycle"
  },
  "conflicts": [],
  "renderings": [],
  "probed": false,
  "index_only": true,
- "written_at": "2026-12-10T18:17:06Z",
+ "written_at": "2026-12-10T19:37:31Z",
  "venue": {
   "name_latin": "CEPAC Vélodrome",
   "name_ar": null,
@@ -564,7 +574,7 @@
    "state": "checked_absent"
   },
   "goals": {
-   "state": "checked_absent"
+   "state": "present"
   },
   "teams": {
    "state": "present"
@@ -594,7 +604,8 @@
   "teams.home.next_match.date": "the sources read this cycle (lineup file, probe page) state teams but not this value, so the block is published without it",
   "teams.home.next_match.home": "the sources read this cycle (lineup file, probe page) state teams but not this value, so the block is published without it",
   "teams.home.next_match.is_home": "the sources read this cycle (lineup file, probe page) state teams but not this value, so the block is published without it",
-  "teams.home.next_match.match_url": "the sources read this cycle (lineup file, probe page) state teams but not this value, so the block is published without it"
+  "teams.home.next_match.match_url": "the sources read this cycle (lineup file, probe page) state teams but not this value, so the block is published without it",
+  "goals": "no_goals_in_a_0_0"
  },
  "h2h": null,
  "referee": {
@@ -620,10 +631,10 @@
   "value": "الجولة 6",
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828668",
-  "read_at_utc": "2026-12-10T18:16:03Z",
+  "read_at_utc": "2026-12-10T19:36:44Z",
   "note": "composed from the source's roundName and roundNum"
  },
- "value_changed_at": "2026-12-10T18:17:06Z",
+ "value_changed_at": "2026-12-10T19:37:31Z",
  "lineups": {
   "home": {
    "team_ar": "أولمبيك مارسيليا",
@@ -839,6 +850,7 @@
  },
  "data_as_of": "2026-12-08T19:01:12.253557+00:00",
  "data_as_of_absent": {
+  "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
  "stopped_removed": {
@@ -859,7 +871,18 @@
  },
  "rejected_stop_names": [
   "stopped_removed.data_as_of_absent.channel",
-  "stopped_removed.stopped_removed.data_as_of"
+  "stopped_removed.stopped_removed.data_as_of",
+  "stopped_removed.teams.away.next_match.away",
+  "stopped_removed.teams.away.next_match.competition",
+  "stopped_removed.teams.away.next_match.date",
+  "stopped_removed.teams.away.next_match.home",
+  "stopped_removed.teams.away.next_match.match_url",
+  "stopped_removed.teams.home.next_match.away",
+  "stopped_removed.teams.home.next_match.competition",
+  "stopped_removed.teams.home.next_match.date",
+  "stopped_removed.teams.home.next_match.home",
+  "stopped_removed.teams.home.next_match.is_home",
+  "stopped_removed.teams.home.next_match.match_url"
  ],
  "player_stats": {
   "source": "365scores game endpoint",
@@ -1184,16 +1207,32 @@
    ]
   }
  },
- "stopped": {
-  "fields": [
-   "teams.away.next_match.is_home"
-  ],
-  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
-  "reasons": {
-   "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, probe page) do not state it"
+ "absent_reason": {},
+ "goals": [
+  {
+   "minute": 74,
+   "team": "home",
+   "player_ar": "إيغور بايكساو",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v41/Athletes/64525",
+   "type": "goal",
+   "assist_ar": null,
+   "state": null,
+   "source_urls": []
+  },
+  {
+   "minute": 70,
+   "team": "away",
+   "player_ar": "هوغو ألفاريز",
+   "player_photo": "https://imagecache.365scores.com/image/upload/v22/Athletes/104752",
+   "type": "goal",
+   "assist_ar": null,
+   "state": null,
+   "source_urls": []
   }
+ ],
+ "goals_witness": {
+  "state": "none",
+  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "absent_reason": {
-  "goals": "the score is 0-0, so there are no goals to list"
- }
+ "score_at_validation": "1-1"
 }

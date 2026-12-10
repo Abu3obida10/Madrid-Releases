@@ -16,7 +16,7 @@
   "events": "no_events_row_for_this_fixture",
   "stats": "not_played",
   "goals": "not_played",
-  "venue.city": "the source gives a country id and code, not the city",
+  "venue.city": "not_probed",
   "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
   "referee.name_latin": "the source states the referee in Arabic only; no Latin spelling is invented",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
@@ -29,7 +29,7 @@
  "index_only": true,
  "no_read_reason_code": "no_page_for_fixture",
  "no_read_reason": "the source publishes no page for this fixture: no page on its own day list names either club",
- "value_changed_at": "2026-12-10T18:17:06Z",
+ "value_changed_at": "2026-12-10T19:37:31Z",
  "h2h": {
   "matches": [
    {
@@ -117,11 +117,11 @@
   "finished_matches": 35,
   "source": "match_h2h.json",
   "source_url": "https://www.fotmob.com/match/5881251",
-  "read_at_utc": "2026-12-10T18:06:57Z"
+  "read_at_utc": "2026-12-10T19:28:21Z"
  },
  "data_as_of": "2026-12-09T22:14:25Z",
  "data_as_of_absent": {},
- "written_at": "2026-12-10T18:17:06Z",
+ "written_at": "2026-12-10T19:37:31Z",
  "venue": {
   "name_latin": null,
   "name_ar": "بروسيا بارك",
@@ -174,13 +174,13 @@
    }
   },
   "stale_reading": true,
-  "read_age_hours": 0.0
+  "read_age_hours": 1.4
  },
  "round": {
   "value": "الجولة 13",
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4755313",
-  "read_at_utc": "2026-12-10T18:16:15Z",
+  "read_at_utc": "2026-12-10T19:36:53Z",
   "note": "composed from the source's roundName and roundNum"
  },
  "coaches": {
@@ -1234,6 +1234,22 @@
   }
  },
  "absent_dropped": {
-  "no_read_reason": "the sources read this cycle (first read (attempt)) do not state no_read_reason at all"
+  "no_read_reason": "the sources read this cycle (no source at all) do not state no_read_reason at all",
+  "referee.read_age_hours": "the sources read this cycle (no source at all) state referee but not this value, so the block is published without it",
+  "referee.stale_reading": "the sources read this cycle (no source at all) state referee but not this value, so the block is published without it",
+  "venue.capacity": "the sources read this cycle (no source at all) state venue but not this value, so the block is published without it",
+  "venue.country_code": "the sources read this cycle (no source at all) state venue but not this value, so the block is published without it"
+ },
+ "stopped": {
+  "fields": [
+   "referee.read_age_hours"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "referee.read_age_hours": "this build rebuilt referee and had no value at this path; the sources read this cycle (no source at all) do not state it"
+  }
+ },
+ "stopped_removed": {
+  "referee.stale_reading": "the_document_publishes_a_value_at_this_path"
  }
 }

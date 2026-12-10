@@ -1953,7 +1953,23 @@ def ref_ar_lookup(name_latin):
     return e
 
 
-def build_referee(rec, lu, vr, fg, yp, ymid, ys_read):
+LAYER_MATCH_SCORE_EXACT = 2.0
+
+
+def layer_names_the_referee(row):
+    """True when the channel lane's row for this fixture is a page read that names the referee.
+
+    `match_score` says how well the lane matched the page to the fixture: 2.0 is both team names matched, and
+    anything under it is a page that might be a different fixture. The referee is a person's name, so a close
+    match is refused rather than published: a wrong name here is worse than no name.
+    """
+    if not isinstance(row, dict):
+        return False
+    score = row.get('match_score')
+    return bool(row.get('referee')) and score is not None and score >= LAYER_MATCH_SCORE_EXACT
+
+
+def build_referee(rec, lu, vr, fg, yp, ymid, ys_read, layer=None):
     r, prov, sources = {}, {}, []
     fm = referee_facts(lu, vr)
     if fm:
@@ -1976,6 +1992,18 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read):
             prov['name_ar'] = pv(S_FILGOAL, fg.get('source_url'), fg.get('read_at_utc'))
         sources.append({'source': S_FILGOAL, 'source_url': fg.get('source_url'),
                         'read_at_utc': fg.get('read_at_utc')})
+    if (not r.get('name_ar') and layer_names_the_referee(layer)
+            and not rec.get('referee_ar') and not ref_ar_lookup(r.get('name_latin'))):
+        # the lane read this page itself, so the citation is the row's own url and read time - a url rebuilt from
+        # the id is not what was read. It is tried before the file built from the same lane, because the file is
+        # that lane's output on the day it was built and the row is what it read this cycle. It fills a gap and
+        # nothing else: a name the centre already publishes, or a spelling the curated table states, stands.
+        r['name_ar'] = layer['referee']
+        r['name_ar_source'] = 'source'
+        r['name_ar_via'] = 'channel_ys_layer.json'
+        prov['name_ar'] = pv(S_YS, layer.get('url'), layer.get('fetched_at'))
+        sources.append({'source': S_YS, 'source_url': layer.get('url'),
+                        'read_at_utc': layer.get('fetched_at')})
     if not r.get('name_ar') and yp.get('referee'):
         r['name_ar'] = yp['referee']
         r['name_ar_source'] = 'source'
@@ -3940,6 +3968,32 @@ def unread_reason_code(fg):
     return 'page_for_the_same_two_clubs' if fg.get('slug_both') else 'page_found_for_other_fixture'
 
 
+def fill_referee_from_the_live_layer(doc, row):
+    """Write the referee the lane read onto a row this build read nothing for, and write nothing else.
+
+    A followed fixture nothing has been read for is in the index with every block absent `not_probed` and
+    `probed` false, because this build did not open a page for it. The channel lane did open one, and that page
+    names the referee. The field is published with the row's own url and read time; every other block keeps the
+    state the unread row gave it, and the row still says it was not probed - one page read by another lane does
+    not make the rest of the document read.
+    """
+    if not isinstance(doc, dict) or not layer_names_the_referee(row):
+        return False
+    if not row.get('url') or not row.get('fetched_at'):
+        return False
+    doc['referee'] = {'name_ar': row['referee'],
+                      'name_ar_source': 'source',
+                      'name_ar_via': 'channel_ys_layer.json',
+                      'provenance': {'name_ar': pv(S_YS, row.get('url'), row.get('fetched_at'))},
+                      'sources': [{'source': S_YS, 'source_url': row.get('url'),
+                                   'read_at_utc': row.get('fetched_at')}]}
+    absent = doc.get('absent')
+    if isinstance(absent, dict):
+        absent.pop('referee', None)
+        absent.pop('referee.name_ar', None)
+    return True
+
+
 def unread_followed_row(rec, comp, fg=None):
     """The document and the index row for a followed fixture nothing has been read for.
 
@@ -4542,6 +4596,12 @@ def main():
     ys_doc = load('ys_match_page.json') or {}
     ys_pages = ys_doc.get('pages') or {}
     ys_read = ys_doc.get('ingested_at')
+    # The channel lane GETs the same match page every cycle and keeps what it read, with the page's url and the
+    # read time on the row. ys_match_page.json is derived from that lane once and stops at the day it was built,
+    # so a page the lane opened this morning is not in it. A row is a read, not a summary of one: it can fill a
+    # referee the frozen file has never seen.
+    ys_layer = {r['match_key']: r for r in ((load('channel_ys_layer.json') or {}).get('matches') or [])
+                if r.get('match_key')}
     probe_pages = (load('data/ys_probe_pages.json') or {}).get('pages') or {}
     live = {r['match_key']: r for r in (load('match_live.json') or {}).get('rows') or [] if r.get('match_key')}
     # 2026-12-07 03:53Z: key_map is alias -> the row's current key, and the current key is the one the app
@@ -4708,6 +4768,11 @@ def main():
                     postponed_indexed += 1
                 elif rec.get('followed'):
                     _nd, _nr = unread_followed_row(rec, comp, fg_reason)
+                    if fill_referee_from_the_live_layer(_nd, ys_layer.get(mk)):
+                        # the index says the same thing the document does: the field is there, so it is not
+                        # also listed as a block nothing was probed for
+                        _nr['has']['referee'] = True
+                        (_nr.get('absent') or {}).pop('referee', None)
                     docs[mk] = _nd
                     index_rows[mk] = _nr
                     unread_indexed += 1
@@ -4802,7 +4867,7 @@ def main():
                             'read_at_utc': (pr or {}).get('read_at_utc')}])
 
         # ---- referee
-        ref = build_referee(rec, lu, vr, fg, yp, ymid, ys_read_here)
+        ref = build_referee(rec, lu, vr, fg, yp, ymid, ys_read_here, layer=ys_layer.get(mk))
         if not ref and rec.get('referee_ar_absent') in ('not_published', 'removed_generated') \
                 and (prev_row or {}).get('referee'):
             # same as the venue: the name was withdrawn and nothing states a referee this cycle

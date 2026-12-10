@@ -24,6 +24,25 @@ OUT = os.path.join(ROOT, 'health', 'news_status.json')
 DEFAULT_REPORT = os.environ.get('NEWS_RUN_REPORT') or '/tmp/news_run_report.json'
 
 
+def status_reason(ok, report, tests_outcome):
+    """The one sentence the diagnostics screen shows, and it has to name the state that actually happened.
+
+    2026-12-10: every failure was written as "the build did not report an outcome", including the runs where the
+    build never started because the test step above it failed. Two faults, two owners, one sentence: a frozen strip
+    sat for 40 minutes while the reader looked at the build and the cause was a test. The test step's outcome is the
+    only thing that can tell the two apart, so the workflow passes it in and the file names one of three states:
+      build_ok                    the build ran and finished
+      tests_failed_build_skipped  the test step failed, so the build step never ran (no report exists)
+      build_started_no_outcome    the build ran and died before it could report anything (no report exists)
+    A build that did report its own failure keeps its own sentence: that is the most specific one there is.
+    """
+    if ok:
+        return 'build_ok'
+    if report is None:
+        return 'tests_failed_build_skipped' if (tests_outcome or '') == 'failure' else 'build_started_no_outcome'
+    return report.get('reason') or 'build_started_no_outcome'
+
+
 def main(argv):
     write = '--write' in argv
     report_path = DEFAULT_REPORT
@@ -39,9 +58,18 @@ def main(argv):
             previous = {}
     try:
         report = json.load(open(report_path, encoding='utf-8'))
+        if not isinstance(report, dict):
+            report = None
     except (IOError, OSError, ValueError):
-        report = {'attempt_utc': now, 'ok': False, 'reason': 'the build did not report an outcome',
-                  'channels_read': None, 'channels_failed': None, 'items': None}
+        report = None
+    # 2026-12-10: every failure used to be written with one sentence, "the build did not report an outcome",
+    # including the runs where the build never started because the test step above it failed. Two different
+    # faults with two different owners shared one sentence, so a reader was sent to the build while the tests
+    # were the cause - 40 minutes of a frozen strip were spent on it. The test step's own outcome is the only
+    # thing that can tell the two apart, so the workflow passes it in.
+    tests_outcome = (os.environ.get('NEWS_TESTS_OUTCOME') or '').strip()
+    had_report = report is not None
+    report = report or {}
     ok = bool(report.get('ok'))
     doc = {
         'schema': 'news-status/1',
@@ -53,7 +81,7 @@ def main(argv):
         # when the data was built, and the two are only seconds apart until a slow step makes them minutes apart
         'last_success_utc': (report.get('attempt_utc') or now) if ok else (previous.get('last_success_utc') or None),
         'ok': ok,
-        'reason': report.get('reason') or '',
+        'reason': status_reason(ok, report if had_report else None, tests_outcome),
         'channels_read': report.get('channels_read'),
         'channels_failed': report.get('channels_failed'),
         # owner 2026-12-07 (parent): the ticker reads a second layer of outlet RSS desks, and a diagnostics

@@ -54,7 +54,45 @@ jobs:
           sudo apt-get install -y tesseract-ocr tesseract-ocr-ara
           pip install pillow
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes
+        id: unit_tests
+        # 2026-12-10: the output is kept as well as printed, because a failing step here skips the build below and
+        # the reason has to be readable from the repo (see the step after this one). pipefail so the step's exit
+        # status is the suite's, not tee's.
+        run: |
+          set -o pipefail
+          python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes 2>&1 | tee /tmp/news_tests.log
+      - name: Record the test failure in the repo
+        # 2026-12-10: the run that went red at 13:02Z said why in the Actions log, and that log needs a token this
+        # lane does not have, so the reason stayed invisible from the repo for 40 minutes while the strip aged.
+        # The tail is committed under health/ with the run and the sha, so the next reader - a person or an agent -
+        # reads it without a credential.
+        if: failure() && steps.unit_tests.outcome == 'failure'
+        run: |
+          tail -n 120 /tmp/news_tests.log > /tmp/news_tests_tail.txt 2>/dev/null || echo "the test step wrote no log" > /tmp/news_tests_tail.txt
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          write_log() {
+            {
+              echo "run: $GITHUB_RUN_ID"
+              echo "sha: $(git rev-parse HEAD)"
+              echo "attempt_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo "--- the tail of the test step ---"
+              cat /tmp/news_tests_tail.txt
+            } > health/news_tests_failed.txt
+            git add health/news_tests_failed.txt
+          }
+          write_log
+          if git diff --cached --quiet; then echo "no test log to publish"; exit 0; fi
+          git commit -qm "health: the tail of the failing test step [skip ci]"
+          for i in 1 2 3; do
+            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "test log pushed"; exit 0; fi
+            sleep $((i*5))
+            git fetch -q origin main && git reset -q --hard origin/main
+            write_log
+            if git diff --cached --quiet; then echo "no test log to publish"; exit 0; fi
+            git commit -qm "health: the tail of the failing test step [skip ci]"
+          done
+          echo "::warning::the test log could not be pushed"
       - name: Publisher reachability
         # Owner 2026-12-09 (parent): «انت اختبرت من الصندوق اللي انت فيه». btolat, almasryalyoum and alarabiya
         # answer 403 from the lane's own sandbox and 200 with real content from another network the same minute,
@@ -90,6 +128,10 @@ jobs:
         # Owner 2026-12-07: the scheduler stopped firing this workflow and nothing said so. This file is what the
         # diagnostics screen reads, so a failed or missing run shows up as an old last_success_utc.
         if: always()
+        env:
+          # 2026-12-10: without this the writer cannot tell a build that never started (the tests step failed and
+          # skipped it) from one that started and died before reporting. Both used to read the same sentence.
+          NEWS_TESTS_OUTCOME: ${{ steps.unit_tests.outcome }}
         run: python3 scripts/write_news_status.py --write
       - name: State, check, commit, push
         if: always()
@@ -202,7 +244,7 @@ jobs:
             if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "status pushed"; exit 0; fi
             sleep $((i*5))
             git fetch -q origin main && git reset -q --hard origin/main
-            python3 scripts/write_news_status.py --write
+            NEWS_TESTS_OUTCOME='${{ steps.unit_tests.outcome }}' python3 scripts/write_news_status.py --write
             git add health/news_status.json
             if git diff --cached --quiet; then echo "no status change to push"; exit 0; fi
             git commit -qm "news: status only, the ticker run failed [skip ci]"

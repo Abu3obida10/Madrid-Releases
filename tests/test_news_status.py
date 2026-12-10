@@ -20,7 +20,7 @@ import workflow_steps as W  # noqa: E402
 SCRIPT = os.path.join(ROOT, "scripts", "write_news_status.py")
 
 
-def run(report_doc, existing=None):
+def run(report_doc, existing=None, tests_outcome=None):
     tmp = tempfile.mkdtemp()
     out = os.path.join(tmp, "health", "news_status.json")
     os.makedirs(os.path.dirname(out))
@@ -32,6 +32,8 @@ def run(report_doc, existing=None):
         with open(rp, "w", encoding="utf-8") as f:
             json.dump(report_doc, f)
     env = dict(os.environ, MR_ROOT=tmp, NEWS_RUN_REPORT=rp)
+    if tests_outcome is not None:
+        env['NEWS_TESTS_OUTCOME'] = tests_outcome
     r = subprocess.run([sys.executable, SCRIPT, "--write"], capture_output=True, text=True, env=env)
     doc = json.load(open(out, encoding="utf-8")) if os.path.exists(out) else None
     return r, doc
@@ -102,8 +104,31 @@ class NewsStatus(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertFalse(doc["ok"])
         self.assertEqual(doc["last_success_utc"], "2026-12-07T06:52:41Z")
-        self.assertIn("did not report", doc["reason"])
+        # 2026-12-10: this used to read "did not report an outcome" for every failure, including the runs where the
+        # build never started because the test step failed. The two are named apart now.
+        self.assertEqual(doc["reason"], "build_started_no_outcome")
         self.assertIsNone(doc["items"])
+
+    def test_a_run_whose_tests_failed_says_the_build_never_started(self):
+        r, doc = run(None, existing={"last_success_utc": "2026-12-07T06:52:41Z", "ok": True},
+                     tests_outcome="failure")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(doc["ok"])
+        self.assertEqual(doc["reason"], "tests_failed_build_skipped")
+        self.assertEqual(doc["last_success_utc"], "2026-12-07T06:52:41Z")
+
+    def test_a_finished_build_says_build_ok(self):
+        r, doc = run({"attempt_utc": "2026-12-07T09:15:00Z", "ok": True, "items": 40, "reason": ""})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(doc["ok"])
+        self.assertEqual(doc["reason"], "build_ok")
+
+    def test_the_three_states_are_three_different_sentences(self):
+        words = {}
+        words['ok'] = run({"attempt_utc": "2026-12-07T09:15:00Z", "ok": True})[1]["reason"]
+        words['skipped'] = run(None, tests_outcome="failure")[1]["reason"]
+        words['died'] = run(None)[1]["reason"]
+        self.assertEqual(len(set(words.values())), 3, words)
 
     def test_it_lives_under_health_not_at_the_repo_root(self):
         src = open(SCRIPT, encoding="utf-8").read()

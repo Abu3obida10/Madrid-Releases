@@ -675,12 +675,13 @@ CLOCK_ZONE_COVERAGE_MEASURED = "2026-12-09T06:50Z"
 # fails the run the moment it grows. The rewrite that restores the twelve rows brings the count to zero, and this
 # constant goes to 0 in the same commit - a ceiling that outlives the debt it records is a threshold that widened
 # itself.
-CLOCK_ZONE_CHANGED_CEILING = 12
+CLOCK_ZONE_CHANGED_CEILING = 0
 CLOCK_ZONE_CHANGED_CEILING_MEASURED = "2026-12-10T10:50:27Z"
-# The ceiling belongs to the file the debt was measured on and nowhere else. The centre keeps failing on the three
-# rows inside its window exactly as it did before this check reached the channels file, so nothing here turns a red
-# run green: the number the centre shows is the same number, and the rewrite clears both.
-CLOCK_ZONE_CHANGED_CEILING_BY_FILE = {"match_channels.json": CLOCK_ZONE_CHANGED_CEILING}
+# Pipeline parent 2026-12-10 (0231): the debt is paid in the same commit that restored the twelve rows, so this map
+# is empty and the check fails on the first row a display zone moves. An entry here is a file being allowed to
+# publish a clock the guard has already judged wrong, which is a change to the guard's answer rather than a
+# threshold, so `tests/test_zone_trap_repair.py::test_no_file_may_sit_above_zero` fails on one.
+CLOCK_ZONE_CHANGED_CEILING_BY_FILE = {}
 
 # The population each file can offer the coverage check. The centre's is its rows; the channels file only carries a
 # zone on the rows that name their sources, so its floor is measured on those (36 on 2026-12-10T10:50:27Z, of which
@@ -3375,7 +3376,7 @@ def check_clock_zone(res, rows, ctx):
                                                   EXPECTED_CLOCK_ZONE)
     sample = ["%s read in %s" % (k, z) for k, z in wrong[:5]]
     _ceiling = CLOCK_ZONE_CHANGED_CEILING_BY_FILE.get((ctx or {}).get("file_name") or "", 0)
-    if len(keys) <= _ceiling:
+    if _ceiling and len(keys) <= _ceiling:
         # the recorded debt: reported on every run with its size, so it cannot become the new normal in silence
         add_warning(res, "clock_zone_changed_within_the_recorded_debt", len(keys),
                     "%s (ceiling %d, measured %s - the debt is recorded, not cleared)"

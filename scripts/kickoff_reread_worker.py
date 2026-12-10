@@ -600,6 +600,77 @@ def moved_over_six_hours(channels, now=None):
     return n, sample
 
 
+ZONE_TRAP_WHY = 'the_display_zone_shifted_the_clock'
+
+
+def repair_zone_shifted(channels, now=None):
+    """Put back the time the trap replaced, out of the record the row already carries.
+
+    Pipeline parent 2026-12-10 (0231): the twelve rows a Riyadh session wrote each carry three facts - the time they
+    replaced (`kickoff_corrected_from`), the read that replaced it, and the layer's earlier reading of the same
+    fixture in the zone its listing was served in (`fixture_layer_source`). The move is a whole number of hours, the
+    two readings name different zones, and the value restored is the one the row itself recorded as the time it
+    replaced, so this decides nothing that is not already written on the row. The reading that replaced it stays on
+    the row as a refused reading with its clock and its zone: the next reader sees what happened instead of a row
+    that quietly changed back.
+
+    A move that is not a whole number of hours, or one whose two readings are in the same zone, is a reschedule and
+    is left alone - only a conversion has this signature.
+    """
+    now = now or dt.datetime.utcnow()
+    by_key = {m.get('match_key'): m for m in channels.get('matches') or []}
+    patches = []
+    for row in channels.get('matches') or []:
+        was = row.get('kickoff_corrected_from')
+        ko = row.get('kickoff_utc')
+        if not was or not ko or was == ko:
+            continue
+        gap = ydf.hours_apart(ko, was)
+        if not is_a_zone_shift(gap):
+            continue
+        newest = previous_read(row)
+        if not newest or not newest.get('clock_zone'):
+            continue
+        served = row.get('fixture_layer_source')
+        served = served if isinstance(served, dict) else {}
+        if not served.get('clock_zone') or served.get('clock_zone') == newest.get('clock_zone'):
+            continue
+        home, away = pair_of(row.get('match_key'))
+        if not home or not away:
+            continue
+        retired = row.get('match_key')
+        new_key = key_of(was, home, away)
+        if new_key == retired:
+            continue
+        entry = dict(served) if str(served.get('value_utc') or '') == was else {
+            'kind': 'restore', 'url': served.get('url') or row.get('kickoff_source') or '',
+            'read_at_utc': now_z(now), 'value_utc': was, 'clock_zone': served.get('clock_zone'),
+            'raw_clock': served.get('raw_clock')}
+        entry.setdefault('url', row.get('kickoff_source') or '')
+        p = correction_patch({'kickoff_utc': was, 'new_key': new_key, 'retired_key': retired, 'entry': entry,
+                              'reason': kp.SLOT_RESTORED, 'gap_minutes': int(round(abs(gap) * 60)),
+                              'row_sources': [dict(newest)]})
+        rec = p['corrections'][0]['row']
+        prev = row.get('kickoff_refused_reads')
+        prev = prev if isinstance(prev, dict) else {}
+        recent = [x for x in (prev.get('recent') or []) if isinstance(x, dict)][-3:]
+        if not recent or recent[-1].get('why') != ZONE_TRAP_WHY:
+            recent = (recent + [{'why': ZONE_TRAP_WHY, 'rejected_reading': dict(newest),
+                                 'kept_time_utc': was, 'restored_at_utc': now_z(now)}])[-3:]
+        rec['kickoff_refused_reads'] = {'count': int(prev.get('count') or 0) + 1, 'recent': recent}
+        legacy = [k for k in (row.get('legacy_keys') or []) if k]
+        if retired not in legacy:
+            legacy.append(retired)
+        rec['legacy_keys'] = legacy[-6:]
+        row.update(rec)               # the row keeps every field the patch does not name
+        row.pop('kickoff_conflict', None)
+        kp.finalise_row(row)
+        by_key.pop(retired, None)
+        by_key[new_key] = row
+        patches.append(p)
+    return patches
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--root', default=ROOT)
@@ -661,8 +732,16 @@ def main(argv=None):
 
     channels = json.load(open(os.path.join(a.root, CHANNELS), encoding='utf-8'))
     layer = json.load(open(os.path.join(a.root, LAYER), encoding='utf-8'))
+    # Pipeline parent 2026-12-10 (0231): before the plan, put back any row a display zone moved - the guard in this
+    # lane refuses that move now, and this is the same refusal applied to the rows it already wrote. It runs first so
+    # the plan sees the row at the time it is about to be read against, and it is a no-op on a tree with no such row.
+    repaired = repair_zone_shifted(channels, now=now)
     counts, refusals, landed = apply_plan(plan_out, channels, layer, now=now)
-    counts['moved_downstream'] = move_downstream(a.root, landed, now=now)
+    counts['repaired_zone_shifted'] = len(repaired)
+    if repaired:
+        print('restored %d rows a display zone had moved (%s)'
+              % (len(repaired), ', '.join(p['corrections'][0]['new_key'] for p in repaired[:5])), file=sys.stderr)
+    counts['moved_downstream'] = move_downstream(a.root, repaired + landed, now=now)
     # Pipeline parent 2026-12-10: the number that says the trap is closed, printed every run. A row that moved more
     # than six hours on a read from the last day is a conversion that got through, not a reschedule.
     _moved, _moved_sample = moved_over_six_hours(channels, now)

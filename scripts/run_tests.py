@@ -161,8 +161,7 @@ def main(argv):
     if temp_before is not None:
         leaked = sorted(_temp_dirs() - temp_before)
         ceiling = temp_ceiling() if judge_temp else None
-        print('temp dirs left behind: %d (ceiling %s, e.g. %s)'
-              % (len(leaked), 'none recorded' if ceiling is None else ceiling, ', '.join(leaked[:5]) or 'none'))
+        print('temp dirs created by this run: %d' % len(leaked))
         # Pipeline parent 2026-12-10: the count was measured and then left on the machine, so every run added to a
         # pile that reached 31,129 and once killed a run at 70,650 with OSError: Too many links. Counting a leak is
         # not cleaning it. The dirs this run created are removed here; the ceiling below still judges what the run
@@ -174,6 +173,13 @@ def main(argv):
             except OSError:
                 pass
         print('temp dirs removed after the run: %d of %d' % (len(removed), len(leaked)))
+        # Pipeline parent 2026-12-10: this line used to print the count the run CREATED while calling it "left
+        # behind", so after the removal above it still read 400 against a ceiling of 284 on a run that left none.
+        # A counter named for what remains counts what remains: zero is the healthy figure, and any figure above
+        # zero is a directory the cleanup could not remove.
+        left = sorted(_temp_dirs() - temp_before)
+        print('temp dirs left behind: %d (ceiling %s, e.g. %s)'
+              % (len(left), 'none recorded' if ceiling is None else ceiling, ', '.join(left[:5]) or 'none'))
     for name in empty:
         print('  empty  %s (0 tests collected: a module that runs nothing is not a pass)' % name)
     if empty:
@@ -182,9 +188,9 @@ def main(argv):
     if new:
         print('FAILED: %d failure(s) not in scripts/known_failures.txt' % len(new))
         return 1
-    if ceiling is not None and len(leaked) > ceiling:
+    if ceiling is not None and len(left) > ceiling:
         print('FAILED: %d temp dir(s) left behind, above the recorded %d - a test that makes one has to remove it'
-              % (len(leaked), ceiling))
+              % (len(left), ceiling))
         return 1
     return 0
 

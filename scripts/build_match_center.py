@@ -2661,6 +2661,7 @@ def set_commentator(rec, value, source, source_label, witness=None):
 
 
 VENUE_RANK = {'name_correction': 5, 'live_lane': 4, 'match_channels': 3, 'ysscores_ref': 3, 'match_details': 3,
+              'ysscores_page': 3,
               'venue_ref': 1}
 VENUE_RANK_UNKNOWN = 2
 
@@ -3539,6 +3540,44 @@ def apply_ys_ref(rec, ys_ref):
                           witness={'source_url': ys_ref.get('url'), 'read_at_utc': ys_ref.get('fetched_at')})
 
 
+def apply_ys_page_stadium(rec, page):
+    """The stadium the fixture's own ysscores page prints, written with that page and its read time behind it.
+
+    2026-12-10 (parent): the centre classified the blank and never filled it, so a row could say
+    `stadium_ar_absent: not_read` while the page this same build had read for that fixture printed the name in
+    Arabic. A row that says nothing is better than one that says the name was not read when it was.
+
+    Two refusals, both the parent's: a name a page stated (`name_source: source`) is never overwritten by this one,
+    and when this page and the venue pin name two different stadiums both are kept and `stadium_ar_disagreement`
+    says so. The file records the disagreement instead of picking the name it prefers. A generated transliteration
+    is the one thing the page does outrank, which is the rule the referee field already follows.
+    """
+    if not isinstance(page, dict):
+        return 0
+    name = not_a_placeholder(page.get('stadium_ar') or page.get('stadium') or '')
+    if not name or not ARABIC_RE.search(name):
+        return 0
+    witness = {'source_url': page.get('read_url'), 'read_at_utc': page.get('read_at_utc')}
+    held = (rec.get('stadium_ar') or '').strip()
+    prov = rec.get('stadium_ar_provenance') or {}
+    if held and held != name:
+        if prov.get('name_source') != 'generated':
+            rec['stadium_ar_disagreement'] = {
+                'kept': {'value': held, 'named_by': prov.get('source') or 'unrecorded',
+                         'source_url': prov.get('source_url'), 'read_at_utc': prov.get('read_at_utc')},
+                'page': {'value': name, 'named_by': 'ysscores_page',
+                         'source_url': witness.get('source_url'), 'read_at_utc': witness.get('read_at_utc')}}
+            return 0
+    if held == name:
+        rec.pop('stadium_ar_disagreement', None)
+        _merge_witness(rec, 'stadium_ar', 'ysscores_page', witness)
+        return 0
+    n = set_venue_name(rec, 'stadium_ar', name, 'ysscores_page', 'channel_ys_layer.json', witness=witness)
+    if n:
+        rec.pop('stadium_ar_disagreement', None)
+    return n
+
+
 def apply_venue_ref(rec, vr):
     """Stadium and referee in Arabic off the FotMob page, at the strength of a generated transliteration.
 
@@ -4249,6 +4288,9 @@ def settle_stadium(rec, pages=(), latin=None):
     """
     name = (rec.get('stadium_ar') or '').strip()
     prov = rec.get('stadium_ar_provenance') or {}
+    # derived at write time, never carried: this marker describes the build that wrote it, so a row that no longer
+    # holds a generated name cannot keep the marker an earlier build left behind (2026-12-10, parent)
+    rec.pop('stadium_generated_kept', None)
     if name and prov.get('name_source') == 'generated':
         if not latin:
             # a generated name is better than an empty stadium line: the row keeps the name, the row says the Arabic
@@ -5481,6 +5523,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _page = ys_page_of(rec)
         clear_page_labels(rec)
         apply_details_venue(rec, dv_of(rec))
+        apply_ys_page_stadium(rec, _page)
         settle_round(rec, _page)
         # The round the lanes already hold and the row does not draw: the ysscores page first, because it is the page
         # this build already read and the one every other round on the file is shaped to, then the filgoal page.

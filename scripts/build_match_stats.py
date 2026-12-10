@@ -72,7 +72,29 @@ WINDOW_PAST_DAYS = 3
 # workflow now points it inside the workspace and restores it with actions/cache, the way the club profile
 # does, and the run prints what the cache actually saved.
 STATS_TTL = int(os.environ.get('STATS_CACHE_TTL') or 3600)
-FETCH_STATS = {'hit': 0, 'fetch': 0}
+# a run may be handed a cache path it fills and reuses across calls. A build that re-reads every page from the
+# network cannot finish inside one call, and a call that is cut off loses the work: with a path, each call adds
+# the pages that are missing and the last call finds them all on disk and reads nothing.
+def cache_path_from_argv(argv):
+    """The path given after --fetch-cache, or None when the run was not given one."""
+    for i, a in enumerate(argv):
+        if a == '--fetch-cache':
+            return argv[i + 1] if i + 1 < len(argv) else ''
+        if a.startswith('--fetch-cache='):
+            return a.split('=', 1)[1]
+    return None
+
+
+CACHE_ARG = cache_path_from_argv(sys.argv[1:])
+if CACHE_ARG is not None:
+    if not CACHE_ARG:
+        raise SystemExit('--fetch-cache needs a path')
+    CACHE = CACHE_ARG
+# a page already in the file is served whatever its age: the point of the path is that the work carries over
+# between calls. The plain run keeps its ttl and keeps fetching - the cache is a way to run the build, not a
+# way to publish, so it is never the default.
+CACHE_NO_EXPIRY = CACHE_ARG is not None
+FETCH_STATS = {'hit': 0, 'miss': 0, 'fetch': 0}
 SPACING = float(os.environ.get('STATS_SPACING', '4'))
 NOW_DT = datetime.datetime.now(datetime.timezone.utc)
 
@@ -401,10 +423,11 @@ def cached_fetch(url, key, ttl=None):
     ttl = STATS_TTL if ttl is None else ttl
     os.makedirs(CACHE, exist_ok=True)
     p = os.path.join(CACHE, key)
-    if ttl > 0 and os.path.exists(p) and (time.time() - os.path.getmtime(p)) < ttl:
+    if ttl > 0 and os.path.exists(p) and (CACHE_NO_EXPIRY or (time.time() - os.path.getmtime(p)) < ttl):
         FETCH_STATS['hit'] += 1
         return (open(p, encoding='utf-8').read(), 'cache',
                 time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(os.path.getmtime(p))))
+    FETCH_STATS['miss'] = FETCH_STATS.get('miss', 0) + 1
     body, err = fetch(url)
     if body:
         open(p, 'w', encoding='utf-8').write(body)
@@ -412,6 +435,25 @@ def cached_fetch(url, key, ttl=None):
     # the file's own time, so a fetch and a later hit of that same file report the same read instant
     stamp = os.path.getmtime(p) if body and os.path.exists(p) else time.time()
     return body, err or 'fetch', time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(stamp))
+
+
+def cache_oldest_hours():
+    """How old the oldest page in the cache is, in hours.
+
+    A number that came off a disk instead of a source has to say when it was read, or the run reports a read it
+    did not make. Zero when the cache holds nothing.
+    """
+    try:
+        names = os.listdir(CACHE)
+    except OSError:
+        return 0.0
+    ages = []
+    for n in names:
+        try:
+            ages.append(time.time() - os.path.getmtime(os.path.join(CACHE, n)))
+        except OSError:
+            continue
+    return (max(ages) / 3600.0) if ages else 0.0
 
 
 # ------------------------------------------------------------------ fotmob parse
@@ -1707,10 +1749,11 @@ def main():
             print('STATS %s | %s | no rows (fotmob %s, ys %s) | %s'
                   % (entry['match_key'], entry['state'], how, ys_how, entry['reason']))
 
-    _n = FETCH_STATS['hit'] + FETCH_STATS['fetch']
-    print('page cache: %d fetched, %d from cache, %.0f%% hits (ttl %ds, %s)'
-          % (FETCH_STATS['fetch'], FETCH_STATS['hit'],
-             (100.0 * FETCH_STATS['hit'] / _n) if _n else 0.0, STATS_TTL, CACHE))
+    _n = FETCH_STATS['hit'] + FETCH_STATS['miss']
+    print('page cache: %d fetched, %d from cache, %d misses, %.0f%% hits (ttl %ds, %s, oldest entry %.1fh%s)'
+          % (FETCH_STATS['fetch'], FETCH_STATS['hit'], FETCH_STATS['miss'],
+             (100.0 * FETCH_STATS['hit'] / _n) if _n else 0.0, STATS_TTL, CACHE, cache_oldest_hours(),
+             ', no expiry' if CACHE_NO_EXPIRY else ''))
     base_note = prev.get('note') or ('Per-match team stats, two-source verified (FotMob + YSscores). '
                                     'Values are as the source reports them: no derived values, no units added. '
                                     'A stat absent from every source has no row (never zero).')
@@ -2158,7 +2201,13 @@ def main():
                           # a carried meeting is a meeting the source stopped holding: the number has to be on the
                           # file, or a block that freezes again looks exactly like a block that is being rebuilt.
                           'h2h_meeting_rows_built': h2h_built_rows,
-                          'h2h_meeting_rows_carried': h2h_carried_rows})
+                          'h2h_meeting_rows_carried': h2h_carried_rows,
+                          # where this run's numbers came from: a page off the disk is a read this run did not
+                          # make, and the file says how many and how old the oldest one was.
+                          'cache_hits': FETCH_STATS['hit'],
+                          'cache_misses': FETCH_STATS['miss'],
+                          'cache_oldest_hours': round(cache_oldest_hours(), 2),
+                          'cache_no_expiry': CACHE_NO_EXPIRY})
     print('H2H_MEETINGS built %d row(s) from match_h2h.json | carried %d the source no longer holds'
           % (h2h_built_rows, h2h_carried_rows))
     # the marker describes the content. This writer used to stamp its own clock, so five body

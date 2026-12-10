@@ -121,6 +121,8 @@ BY_NAMES_AT_KICKOFF = 'names_at_kickoff'          # both names agree at that min
 BY_NAMES_COMP_OFF = 'names_at_kickoff_competition_differs'  # unique, strong names at that minute, other league label
 BY_ONE_SIDE_AT_KICKOFF = 'one_side_at_kickoff_in_same_competition'  # one name agrees, one minute, one league candidate
 BY_NAMES_SAME_DAY = 'names_same_day_kickoff_differs'  # both teams agree on the day, the source lists another minute
+BY_VERIFIED_PAIR = 'verified_pair_in_listing'  # the pair written down in lineup_alias_evidence.json, found by
+                                               # the source's own two names on that day
 
 
 def carried_rule(prev_row):
@@ -199,7 +201,55 @@ def resolve(row, games, cross):
     # that kept scoring here would answer the same question a second way. Measured on the 36 fixtures of
     # 2026-12-08 before the removal: these blocks decided none of them, and the lane and the shared matcher agreed
     # on all 27 games both resolved.
+    # A verified pair is a match, and the game is looked up by the two names the source itself uses, never by a
+    # score. The evidence was only ever read to explain the refusal, so a fixture whose answer was already written
+    # down stayed unmapped.
+    verified = verified_pair_game(row, games)
+    if verified is not None:
+        return verified, BY_VERIFIED_PAIR
     return None, why
+
+
+def verified_pair_game(row, games):
+    """The game this fixture is, when the pair is one a person verified against that day's listing.
+
+    Reads `lineup_alias_evidence.json` - the same file `unmapped_coverage.classify` reads - and requires exactly one
+    game on the day whose own two names are the pair's two names and whose kickoff is the recorded one. Anything
+    else returns None: an unverified pair, two candidates, or a listing that does not carry it is a refusal, never a
+    guess.
+    """
+    if not games:
+        return None
+    try:
+        verdict = unmapped_coverage.load_aliases().get(
+            unmapped_coverage.key(row.get('home_ar'), row.get('away_ar')))
+    except Exception:  # a registry that will not load is a refusal, not a crash
+        return None
+    if not verdict:
+        return None
+    want = (unmapped_coverage.norm(verdict.get('source_home_ar')),
+            unmapped_coverage.norm(verdict.get('source_away_ar')))
+    if not all(want):
+        return None
+    t = b365.parse_iso(verdict.get('source_kickoff_utc'))
+    hits = []
+    for g in games:
+        sh, sa = unmapped_coverage.source_pair(g)
+        if (unmapped_coverage.norm(sh), unmapped_coverage.norm(sa)) != want:
+            continue
+        gu = b365.game_utc(g)
+        if t and gu and abs((gu - t).total_seconds()) > unmapped_coverage.NEAR_KICKOFF * 60:
+            continue
+        hits.append(g)
+    if len(hits) != 1:
+        return None
+    g = dict(hits[0])
+    ours = b365.parse_iso(row.get('kickoff_utc'))
+    gu = b365.game_utc(g)
+    if ours and gu and abs((gu - ours).total_seconds()) > b365.KICK_WINDOW_MIN * 60:
+        # the same game at another minute is the game, and the disagreement is written on the row, not hidden
+        g['_kickoff_differs'] = (row.get('kickoff_utc'), gu.isoformat().replace('+00:00', 'Z'), 'verified_pair')
+    return g
 
 
 # Arabic orthographic folding, for COMPARISON ONLY. fold one way, and never publish the

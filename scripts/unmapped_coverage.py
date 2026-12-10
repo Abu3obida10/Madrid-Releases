@@ -102,6 +102,15 @@ def _names(game):
             ((game.get('awayCompetitor') or {}).get('name') or ''))
 
 
+def source_pair(game):
+    """The source's own two names for a game, in the order the listing gives them.
+
+    Public because the resolver looks a verified pair up by exactly these two names, and it must read them the same
+    way the classifier does. One reader for one fact.
+    """
+    return _names(game)
+
+
 def _best(row, games):
     best = None
     for g in games:

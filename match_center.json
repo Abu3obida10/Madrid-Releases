@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-10T22:27:46Z",
+ "updated_at": "2026-12-10T22:29:28Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -164031,7 +164031,7 @@
    "candidate_at_utc": null,
    "candidate_from": null,
    "candidate_url": null,
-   "canon": "2027-01-10T14:00:00Z|ys:9866|ys:8560",
+   "canon": "2027-01-10|NA|ys:9866|ys:8560",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "carried_from": null,
@@ -164114,9 +164114,9 @@
     "kept_time_utc": "2027-01-10T14:00:00Z"
    },
    "kickoff_conflict_source": null,
-   "kickoff_corrected_from": null,
+   "kickoff_corrected_from": "2027-01-10T14:00:00Z",
    "kickoff_corrected_gap_minutes": null,
-   "kickoff_corrected_note": null,
+   "kickoff_corrected_note": "both sides carried a single repeated minute for the whole round",
    "kickoff_corrected_source": null,
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
@@ -164130,7 +164130,7 @@
    "kickoff_implied_utc": null,
    "kickoff_passed_s": null,
    "kickoff_policy": "unusual_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة المسجّلة عندنا؛ بننشره ومعلّم كوقت غير معتاد",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
    "kickoff_refused_reads": {
     "count": 1,
     "recent": [
@@ -164170,10 +164170,10 @@
      "listing_day": "2027-01-10"
     }
    ],
-   "kickoff_time_unknown": false,
-   "kickoff_utc": "2027-01-10T14:00:00Z",
+   "kickoff_time_unknown": true,
+   "kickoff_utc": null,
    "lane_guard": null,
-   "match_key": "2027-01-10|14:00|ys:9866|ys:8560",
+   "match_key": "2027-01-10|NA|ys:9866|ys:8560",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -164196,7 +164196,7 @@
    "referee_ar_unwitnessed": null,
    "referee_latin": null,
    "referee_latin_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2027-01-10|14:00|ys:9866|ys:8560",
    "round_alt": null,
    "round_ar": null,
    "round_ar_absent": "not_read",
@@ -164269,7 +164269,13 @@
      "value_note_ar": null
     }
    },
-   "kickoff_state": "recorded"
+   "kickoff_state": "not_announced",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-10|14:00|ys:9866|ys:8560",
+     "why": "retired by a kickoff correction to 2027-01-10|NA|ys:9866|ys:8560; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -164288,7 +164294,7 @@
    "candidate_at_utc": null,
    "candidate_from": null,
    "candidate_url": null,
-   "canon": "2027-01-10T14:00:00Z|ys:8315|ys:10205",
+   "canon": "2027-01-10|NA|ys:8315|ys:10205",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "carried_from": null,
@@ -164371,9 +164377,9 @@
     "kept_time_utc": "2027-01-10T14:00:00Z"
    },
    "kickoff_conflict_source": null,
-   "kickoff_corrected_from": null,
+   "kickoff_corrected_from": "2027-01-10T14:00:00Z",
    "kickoff_corrected_gap_minutes": null,
-   "kickoff_corrected_note": null,
+   "kickoff_corrected_note": "both sides carried a single repeated minute for the whole round",
    "kickoff_corrected_source": null,
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
@@ -164387,7 +164393,7 @@
    "kickoff_implied_utc": null,
    "kickoff_passed_s": null,
    "kickoff_policy": "unusual_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة المسجّلة عندنا؛ بننشره ومعلّم كوقت غير معتاد",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
    "kickoff_refused_reads": {
     "count": 1,
     "recent": [
@@ -164427,10 +164433,10 @@
      "listing_day": "2027-01-10"
     }
    ],
-   "kickoff_time_unknown": false,
-   "kickoff_utc": "2027-01-10T14:00:00Z",
+   "kickoff_time_unknown": true,
+   "kickoff_utc": null,
    "lane_guard": null,
-   "match_key": "2027-01-10|14:00|ys:8315|ys:10205",
+   "match_key": "2027-01-10|NA|ys:8315|ys:10205",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -164453,7 +164459,7 @@
    "referee_ar_unwitnessed": null,
    "referee_latin": null,
    "referee_latin_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2027-01-10|14:00|ys:8315|ys:10205",
    "round_alt": null,
    "round_ar": null,
    "round_ar_absent": "not_read",
@@ -164526,7 +164532,13 @@
      "value_note_ar": null
     }
    },
-   "kickoff_state": "recorded"
+   "kickoff_state": "not_announced",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-10|14:00|ys:8315|ys:10205",
+     "why": "retired by a kickoff correction to 2027-01-10|NA|ys:8315|ys:10205; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -164545,7 +164557,7 @@
    "candidate_at_utc": null,
    "candidate_from": null,
    "candidate_url": null,
-   "canon": "2027-01-10T14:00:00Z|ys:9906|ys:8696",
+   "canon": "2027-01-10|NA|ys:9906|ys:8696",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "carried_from": null,
@@ -164630,9 +164642,9 @@
     "kept_time_utc": "2027-01-10T14:00:00Z"
    },
    "kickoff_conflict_source": null,
-   "kickoff_corrected_from": null,
+   "kickoff_corrected_from": "2027-01-10T14:00:00Z",
    "kickoff_corrected_gap_minutes": null,
-   "kickoff_corrected_note": null,
+   "kickoff_corrected_note": "both sides carried a single repeated minute for the whole round",
    "kickoff_corrected_source": null,
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
@@ -164646,7 +164658,7 @@
    "kickoff_implied_utc": null,
    "kickoff_passed_s": null,
    "kickoff_policy": "unusual_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة المسجّلة عندنا؛ بننشره ومعلّم كوقت غير معتاد",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
    "kickoff_refused_reads": {
     "count": 1,
     "recent": [
@@ -164686,10 +164698,10 @@
      "listing_day": "2027-01-10"
     }
    ],
-   "kickoff_time_unknown": false,
-   "kickoff_utc": "2027-01-10T14:00:00Z",
+   "kickoff_time_unknown": true,
+   "kickoff_utc": null,
    "lane_guard": null,
-   "match_key": "2027-01-10|14:00|ys:9906|ys:8696",
+   "match_key": "2027-01-10|NA|ys:9906|ys:8696",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -164712,7 +164724,7 @@
    "referee_ar_unwitnessed": null,
    "referee_latin": null,
    "referee_latin_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2027-01-10|14:00|ys:9906|ys:8696",
    "round_alt": null,
    "round_ar": null,
    "round_ar_absent": "not_read",
@@ -164781,7 +164793,13 @@
      "value_note_ar": "مش متاح"
     }
    },
-   "kickoff_state": "recorded"
+   "kickoff_state": "not_announced",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-10|14:00|ys:9906|ys:8696",
+     "why": "retired by a kickoff correction to 2027-01-10|NA|ys:9906|ys:8696; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -164800,7 +164818,7 @@
    "candidate_at_utc": null,
    "candidate_from": null,
    "candidate_url": null,
-   "canon": "2027-01-10T14:00:00Z|ys:9783|ys:8370",
+   "canon": "2027-01-10|NA|ys:9783|ys:8370",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "carried_from": null,
@@ -164883,9 +164901,9 @@
     "kept_time_utc": "2027-01-10T14:00:00Z"
    },
    "kickoff_conflict_source": null,
-   "kickoff_corrected_from": null,
+   "kickoff_corrected_from": "2027-01-10T14:00:00Z",
    "kickoff_corrected_gap_minutes": null,
-   "kickoff_corrected_note": null,
+   "kickoff_corrected_note": "both sides carried a single repeated minute for the whole round",
    "kickoff_corrected_source": null,
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
@@ -164899,7 +164917,7 @@
    "kickoff_implied_utc": null,
    "kickoff_passed_s": null,
    "kickoff_policy": "unusual_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة المسجّلة عندنا؛ بننشره ومعلّم كوقت غير معتاد",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
    "kickoff_refused_reads": {
     "count": 1,
     "recent": [
@@ -164939,10 +164957,10 @@
      "listing_day": "2027-01-10"
     }
    ],
-   "kickoff_time_unknown": false,
-   "kickoff_utc": "2027-01-10T14:00:00Z",
+   "kickoff_time_unknown": true,
+   "kickoff_utc": null,
    "lane_guard": null,
-   "match_key": "2027-01-10|14:00|ys:9783|ys:8370",
+   "match_key": "2027-01-10|NA|ys:9783|ys:8370",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -164965,7 +164983,7 @@
    "referee_ar_unwitnessed": null,
    "referee_latin": null,
    "referee_latin_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2027-01-10|14:00|ys:9783|ys:8370",
    "round_alt": null,
    "round_ar": null,
    "round_ar_absent": "not_read",
@@ -165034,7 +165052,13 @@
      "value_note_ar": "مش متاح"
     }
    },
-   "kickoff_state": "recorded"
+   "kickoff_state": "not_announced",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-10|14:00|ys:9783|ys:8370",
+     "why": "retired by a kickoff correction to 2027-01-10|NA|ys:9783|ys:8370; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -165053,7 +165077,7 @@
    "candidate_at_utc": null,
    "candidate_from": null,
    "candidate_url": null,
-   "canon": "2027-01-10T14:00:00Z|ys:10268|ys:8305",
+   "canon": "2027-01-10|NA|ys:10268|ys:8305",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "carried_from": null,
@@ -165136,9 +165160,9 @@
     "kept_time_utc": "2027-01-10T14:00:00Z"
    },
    "kickoff_conflict_source": null,
-   "kickoff_corrected_from": null,
+   "kickoff_corrected_from": "2027-01-10T14:00:00Z",
    "kickoff_corrected_gap_minutes": null,
-   "kickoff_corrected_note": null,
+   "kickoff_corrected_note": "both sides carried a single repeated minute for the whole round",
    "kickoff_corrected_source": null,
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
@@ -165152,7 +165176,7 @@
    "kickoff_implied_utc": null,
    "kickoff_passed_s": null,
    "kickoff_policy": "unusual_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة المسجّلة عندنا؛ بننشره ومعلّم كوقت غير معتاد",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
    "kickoff_refused_reads": {
     "count": 1,
     "recent": [
@@ -165192,10 +165216,10 @@
      "listing_day": "2027-01-10"
     }
    ],
-   "kickoff_time_unknown": false,
-   "kickoff_utc": "2027-01-10T14:00:00Z",
+   "kickoff_time_unknown": true,
+   "kickoff_utc": null,
    "lane_guard": null,
-   "match_key": "2027-01-10|14:00|ys:10268|ys:8305",
+   "match_key": "2027-01-10|NA|ys:10268|ys:8305",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -165218,7 +165242,7 @@
    "referee_ar_unwitnessed": null,
    "referee_latin": null,
    "referee_latin_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2027-01-10|14:00|ys:10268|ys:8305",
    "round_alt": null,
    "round_ar": null,
    "round_ar_absent": "not_read",
@@ -165291,7 +165315,13 @@
      "value_note_ar": null
     }
    },
-   "kickoff_state": "recorded"
+   "kickoff_state": "not_announced",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-10|14:00|ys:10268|ys:8305",
+     "why": "retired by a kickoff correction to 2027-01-10|NA|ys:10268|ys:8305; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -165310,7 +165340,7 @@
    "candidate_at_utc": null,
    "candidate_from": null,
    "candidate_url": null,
-   "canon": "2027-01-10T14:00:00Z|ys:8558|ys:8603",
+   "canon": "2027-01-10|NA|ys:8558|ys:8603",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "carried_from": null,
@@ -165393,9 +165423,9 @@
     "kept_time_utc": "2027-01-10T14:00:00Z"
    },
    "kickoff_conflict_source": null,
-   "kickoff_corrected_from": null,
+   "kickoff_corrected_from": "2027-01-10T14:00:00Z",
    "kickoff_corrected_gap_minutes": null,
-   "kickoff_corrected_note": null,
+   "kickoff_corrected_note": "both sides carried a single repeated minute for the whole round",
    "kickoff_corrected_source": null,
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
@@ -165409,7 +165439,7 @@
    "kickoff_implied_utc": null,
    "kickoff_passed_s": null,
    "kickoff_policy": "unusual_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة المسجّلة عندنا؛ بننشره ومعلّم كوقت غير معتاد",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
    "kickoff_refused_reads": {
     "count": 1,
     "recent": [
@@ -165449,10 +165479,10 @@
      "listing_day": "2027-01-10"
     }
    ],
-   "kickoff_time_unknown": false,
-   "kickoff_utc": "2027-01-10T14:00:00Z",
+   "kickoff_time_unknown": true,
+   "kickoff_utc": null,
    "lane_guard": null,
-   "match_key": "2027-01-10|14:00|ys:8558|ys:8603",
+   "match_key": "2027-01-10|NA|ys:8558|ys:8603",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -165475,7 +165505,7 @@
    "referee_ar_unwitnessed": null,
    "referee_latin": null,
    "referee_latin_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2027-01-10|14:00|ys:8558|ys:8603",
    "round_alt": null,
    "round_ar": null,
    "round_ar_absent": "not_read",
@@ -165544,7 +165574,13 @@
      "value_note_ar": "مش متاح"
     }
    },
-   "kickoff_state": "recorded"
+   "kickoff_state": "not_announced",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-10|14:00|ys:8558|ys:8603",
+     "why": "retired by a kickoff correction to 2027-01-10|NA|ys:8558|ys:8603; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -165563,7 +165599,7 @@
    "candidate_at_utc": null,
    "candidate_from": null,
    "candidate_url": null,
-   "canon": "2027-01-10T14:00:00Z|ys:8371|ys:8634",
+   "canon": "2027-01-10|NA|ys:8371|ys:8634",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "carried_from": null,
@@ -165646,9 +165682,9 @@
     "kept_time_utc": "2027-01-10T14:00:00Z"
    },
    "kickoff_conflict_source": null,
-   "kickoff_corrected_from": null,
+   "kickoff_corrected_from": "2027-01-10T14:00:00Z",
    "kickoff_corrected_gap_minutes": null,
-   "kickoff_corrected_note": null,
+   "kickoff_corrected_note": "both sides carried a single repeated minute for the whole round",
    "kickoff_corrected_source": null,
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
@@ -165662,7 +165698,7 @@
    "kickoff_implied_utc": null,
    "kickoff_passed_s": null,
    "kickoff_policy": "unusual_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة المسجّلة عندنا؛ بننشره ومعلّم كوقت غير معتاد",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
    "kickoff_refused_reads": {
     "count": 1,
     "recent": [
@@ -165702,10 +165738,10 @@
      "listing_day": "2027-01-10"
     }
    ],
-   "kickoff_time_unknown": false,
-   "kickoff_utc": "2027-01-10T14:00:00Z",
+   "kickoff_time_unknown": true,
+   "kickoff_utc": null,
    "lane_guard": null,
-   "match_key": "2027-01-10|14:00|ys:8371|ys:8634",
+   "match_key": "2027-01-10|NA|ys:8371|ys:8634",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -165728,7 +165764,7 @@
    "referee_ar_unwitnessed": null,
    "referee_latin": null,
    "referee_latin_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2027-01-10|14:00|ys:8371|ys:8634",
    "round_alt": null,
    "round_ar": null,
    "round_ar_absent": "not_read",
@@ -165801,7 +165837,13 @@
      "value_note_ar": null
     }
    },
-   "kickoff_state": "recorded"
+   "kickoff_state": "not_announced",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-10|14:00|ys:8371|ys:8634",
+     "why": "retired by a kickoff correction to 2027-01-10|NA|ys:8371|ys:8634; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -165820,7 +165862,7 @@
    "candidate_at_utc": null,
    "candidate_from": null,
    "candidate_url": null,
-   "canon": "2027-01-10T14:00:00Z|ys:8302|ys:9910",
+   "canon": "2027-01-10|NA|ys:8302|ys:9910",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "carried_from": null,
@@ -165903,9 +165945,9 @@
     "kept_time_utc": "2027-01-10T14:00:00Z"
    },
    "kickoff_conflict_source": null,
-   "kickoff_corrected_from": null,
+   "kickoff_corrected_from": "2027-01-10T14:00:00Z",
    "kickoff_corrected_gap_minutes": null,
-   "kickoff_corrected_note": null,
+   "kickoff_corrected_note": "both sides carried a single repeated minute for the whole round",
    "kickoff_corrected_source": null,
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
@@ -165919,7 +165961,7 @@
    "kickoff_implied_utc": null,
    "kickoff_passed_s": null,
    "kickoff_policy": "unusual_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة المسجّلة عندنا؛ بننشره ومعلّم كوقت غير معتاد",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
    "kickoff_refused_reads": {
     "count": 1,
     "recent": [
@@ -165959,10 +166001,10 @@
      "listing_day": "2027-01-10"
     }
    ],
-   "kickoff_time_unknown": false,
-   "kickoff_utc": "2027-01-10T14:00:00Z",
+   "kickoff_time_unknown": true,
+   "kickoff_utc": null,
    "lane_guard": null,
-   "match_key": "2027-01-10|14:00|ys:8302|ys:9910",
+   "match_key": "2027-01-10|NA|ys:8302|ys:9910",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -165985,7 +166027,7 @@
    "referee_ar_unwitnessed": null,
    "referee_latin": null,
    "referee_latin_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2027-01-10|14:00|ys:8302|ys:9910",
    "round_alt": null,
    "round_ar": null,
    "round_ar_absent": "not_read",
@@ -166054,7 +166096,13 @@
      "value_note_ar": "مش متاح"
     }
    },
-   "kickoff_state": "recorded"
+   "kickoff_state": "not_announced",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-10|14:00|ys:8302|ys:9910",
+     "why": "retired by a kickoff correction to 2027-01-10|NA|ys:8302|ys:9910; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -166073,7 +166121,7 @@
    "candidate_at_utc": null,
    "candidate_from": null,
    "candidate_url": null,
-   "canon": "2027-01-10T14:00:00Z|ys:10267|ys:9864",
+   "canon": "2027-01-10|NA|ys:10267|ys:9864",
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "carried_from": null,
@@ -166156,9 +166204,9 @@
     "kept_time_utc": "2027-01-10T14:00:00Z"
    },
    "kickoff_conflict_source": null,
-   "kickoff_corrected_from": null,
+   "kickoff_corrected_from": "2027-01-10T14:00:00Z",
    "kickoff_corrected_gap_minutes": null,
-   "kickoff_corrected_note": null,
+   "kickoff_corrected_note": "both sides carried a single repeated minute for the whole round",
    "kickoff_corrected_source": null,
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
@@ -166172,7 +166220,7 @@
    "kickoff_implied_utc": null,
    "kickoff_passed_s": null,
    "kickoff_policy": "unusual_slot",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (14:00 UTC) مش من أوقات البطولة المسجّلة عندنا؛ بننشره ومعلّم كوقت غير معتاد",
+   "kickoff_reason_ar": "الوقت مش معلن: الصفحة طبعت نفس الدقيقة على تسعة ماتشات من نفس الجولة، وصف الماتش في match_channels بيحمل نفس الدقيقة على التسعة كمان، فمفيش قراية واحدة بتقول إن دي ساعة انطلاق - الاتنين شكل افتراضي",
    "kickoff_refused_reads": {
     "count": 1,
     "recent": [
@@ -166212,10 +166260,10 @@
      "listing_day": "2027-01-10"
     }
    ],
-   "kickoff_time_unknown": false,
-   "kickoff_utc": "2027-01-10T14:00:00Z",
+   "kickoff_time_unknown": true,
+   "kickoff_utc": null,
    "lane_guard": null,
-   "match_key": "2027-01-10|14:00|ys:10267|ys:9864",
+   "match_key": "2027-01-10|NA|ys:10267|ys:9864",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -166238,7 +166286,7 @@
    "referee_ar_unwitnessed": null,
    "referee_latin": null,
    "referee_latin_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2027-01-10|14:00|ys:10267|ys:9864",
    "round_alt": null,
    "round_ar": null,
    "round_ar_absent": "not_read",
@@ -166311,7 +166359,13 @@
      "value_note_ar": null
     }
    },
-   "kickoff_state": "recorded"
+   "kickoff_state": "not_announced",
+   "rejected_legacy_keys": [
+    {
+     "key": "2027-01-10|14:00|ys:10267|ys:9864",
+     "why": "retired by a kickoff correction to 2027-01-10|NA|ys:10267|ys:9864; the old key names the old time"
+    }
+   ]
   },
   {
    "absent": null,
@@ -171985,7 +172039,7 @@
   }
  ],
  "commentators_checked_at": "2026-12-05T16:00:00Z",
- "updated": "2026-12-10T22:27:46Z",
+ "updated": "2026-12-10T22:29:28Z",
  "follow_filter": {
   "schema": "follow-filter/1",
   "decided_at": "2026-12-10T22:23:19Z",
@@ -172643,7 +172697,7 @@
    }
   ]
  },
- "built_from_sha": "ce24744a692d671249b32df4f94afad24f4ad899",
+ "built_from_sha": "4cb0dbc45824c57008256037f0d5a5c4efea911e",
  "carried_no_read": {
   "carried": 288,
   "no_read": 104,

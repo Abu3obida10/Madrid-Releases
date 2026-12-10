@@ -1,11 +1,14 @@
-"""The push guard: a failing suite must stop the push, and the guard must have been seen to fail.
+"""The push guard: a failing suite must stop the push, the guard must have been seen to fail, and it must be
+able to finish.
 
 Owner 2026-12-07 (parent): a red suite reached main twice because the push decision came from a grep of the test
-output rather than from the test process. This test feeds the guard a suite that fails on purpose and asserts two
-things at once: the script exits non-zero, and the push command never runs.
+output rather than from the test process. 2026-12-10 (parent): the guard could not finish - the suite ran past the
+caller's limit and the push was the last line - so it resumes now from a receipt keyed to the exact tree.
+
+These tests run the real script against a real git tree in a temp directory: the clean-tree rule and the receipt
+are part of what is being tested, so a fake tree would test nothing.
 """
 import os
-import stat
 import subprocess
 import tempfile
 import unittest
@@ -14,46 +17,89 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, 'scripts', 'push.sh')
 
 
-def run(**env):
-    e = dict(os.environ)
-    e.update(env)
-    return subprocess.run(['bash', SCRIPT], cwd=ROOT, env=e, capture_output=True, text=True)
-
-
 class PushGuard(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.repo = os.path.join(self.dir, 'repo')
+        os.makedirs(self.repo)
         self.marker = os.path.join(self.dir, 'pushed')
+        self.counter = os.path.join(self.dir, 'suite_runs')
+        self.git('init', '-q')
+        self.git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'root')
+
+    def git(self, *args):
+        return subprocess.run(['git'] + list(args), cwd=self.repo, capture_output=True, text=True)
+
+    def run_script(self, **env):
+        e = dict(os.environ)
+        e['PUSH_RECEIPT_DIR'] = os.path.join(self.dir, 'receipts')
+        e.update(env)
+        return subprocess.run(['bash', SCRIPT], cwd=self.repo, env=e, capture_output=True, text=True)
+
+    def suite_that(self, exit_code, count=True):
+        """A suite stand-in that records that it ran, then exits with `exit_code`."""
+        if count:
+            return 'echo run >> %s; exit %d' % (self.counter, exit_code)
+        return 'exit %d' % exit_code
+
+    def runs(self):
+        try:
+            return len(open(self.counter).read().split())
+        except OSError:
+            return 0
 
     def test_a_failing_suite_stops_the_push(self):
-        r = run(SUITE_CMD='echo "FAILED (failures=1)"; exit 1',
-                GATE_CMD='true', PUSH_CMD='touch %s' % self.marker)
+        r = self.run_script(SUITE_CMD=self.suite_that(1), GATE_CMD='true', PUSH_CMD='touch %s' % self.marker)
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertFalse(os.path.exists(self.marker), 'the push ran on a failing suite')
         self.assertIn('suite failed', r.stderr)
 
     def test_a_grep_of_a_failure_line_is_not_a_pass(self):
         """The exact shape of the mistake: the suite prints FAILED and exits 0 only if the exit code is ignored."""
-        r = run(SUITE_CMD='echo "Ran 3 tests"; echo "FAILED (failures=1)"; exit 1',
-                GATE_CMD='true', PUSH_CMD='touch %s' % self.marker)
+        r = self.run_script(SUITE_CMD='echo "Ran 3 tests"; echo "FAILED (failures=1)"; exit 1',
+                            GATE_CMD='true', PUSH_CMD='touch %s' % self.marker)
         self.assertNotEqual(r.returncode, 0)
         self.assertFalse(os.path.exists(self.marker))
 
     def test_a_failing_gate_stops_the_push(self):
-        r = run(SUITE_CMD='true', GATE_CMD='exit 7', PUSH_CMD='touch %s' % self.marker)
+        r = self.run_script(SUITE_CMD='true', GATE_CMD='exit 7', PUSH_CMD='touch %s' % self.marker)
         self.assertNotEqual(r.returncode, 0)
         self.assertFalse(os.path.exists(self.marker))
         self.assertIn('gate failed', r.stderr)
 
     def test_a_green_suite_and_gate_push(self):
-        r = run(SUITE_CMD='true', GATE_CMD='true', PUSH_CMD='touch %s' % self.marker)
+        r = self.run_script(SUITE_CMD='true', GATE_CMD='true', PUSH_CMD='touch %s' % self.marker)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(os.path.exists(self.marker))
 
     def test_no_push_command_pushes_nothing(self):
-        r = run(SUITE_CMD='true', GATE_CMD='true', PUSH_CMD='')
+        r = self.run_script(SUITE_CMD='true', GATE_CMD='true', PUSH_CMD='')
         self.assertEqual(r.returncode, 0)
         self.assertIn('nothing was pushed', r.stderr)
+
+    def test_a_second_call_on_the_same_tree_reads_the_receipt_instead_of_rerunning_the_suite(self):
+        env = dict(SUITE_CMD=self.suite_that(0), GATE_CMD='true', PUSH_CMD='touch %s' % self.marker)
+        first = self.run_script(**env)
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        second = self.run_script(**env)
+        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+        self.assertEqual(self.runs(), 1, 'the suite ran again on the same tree')
+        self.assertIn('already passed on this tree', second.stdout)
+
+    def test_a_new_commit_needs_the_suite_again(self):
+        env = dict(SUITE_CMD=self.suite_that(0), GATE_CMD='true', PUSH_CMD='touch %s' % self.marker)
+        self.run_script(**env)
+        self.git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'next')
+        self.run_script(**env)
+        self.assertEqual(self.runs(), 2, 'a receipt from another tree was reused')
+
+    def test_an_uncommitted_change_is_refused(self):
+        with open(os.path.join(self.repo, 'x.txt'), 'w') as fh:
+            fh.write('x\n')
+        r = self.run_script(SUITE_CMD='true', GATE_CMD='true', PUSH_CMD='touch %s' % self.marker)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse(os.path.exists(self.marker))
+        self.assertIn('uncommitted changes', r.stderr)
 
 
 if __name__ == '__main__':

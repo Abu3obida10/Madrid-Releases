@@ -37,6 +37,17 @@ def _table(from_, to, field='home_ar'):
                                      'method': 'transliteration', 'note': 'a test row'}}
 
 
+def _first_call_line(src, name):
+    """The first line that calls `name`, skipping comments and the definition itself. None when there is none."""
+    for n, line in enumerate(src.splitlines(), 1):
+        stripped = line.strip()
+        if stripped.startswith('#') or stripped.startswith('def '):
+            continue
+        if name in stripped:
+            return n
+    return None
+
+
 class BothLanesReadOneTable(unittest.TestCase):
     def test_the_channels_field_names_reach_the_same_row(self):
         rows = [{'home_name_ar': 'جريميو', 'away_name_ar': 'بالميراس'}]
@@ -69,10 +80,16 @@ class BothLanesReadOneTable(unittest.TestCase):
         self.assertEqual(centre_row[0].get('name_correction_notes'), mine[0].get('name_correction_notes'))
 
     def test_the_channels_lane_applies_it_before_it_writes(self):
+        # call sites, not raw text: this compared src.index() of two strings, so the first mention anywhere won -
+        # and a comment above the code (line 645, the patch-0059 note about the scope declaration) mentioned the
+        # writer and made the guard fail on a lane that was in the right order all along.
         with open(os.path.join(ROOT, 'scripts', 'refresh_channels.py'), encoding='utf-8') as f:
             src = f.read()
-        self.assertIn('name_corrections.apply', src)
-        self.assertLess(src.index('name_corrections.apply'), src.index('feed_stamp.save_feed'),
+        apply_at = _first_call_line(src, 'name_corrections.apply')
+        write_at = _first_call_line(src, '_save_feed')
+        self.assertIsNotNone(apply_at, 'refresh_channels.py no longer calls name_corrections.apply')
+        self.assertIsNotNone(write_at, 'refresh_channels.py no longer calls _save_feed')
+        self.assertLess(apply_at, write_at,
                         'the correction has to run before the write or the file keeps the old name')
 
 

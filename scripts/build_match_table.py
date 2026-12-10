@@ -42,6 +42,9 @@ TMAP = os.path.join(ROOT, 'team_name_map.json')
 # البنك الاهلي in another, بترول أسيوط / بترول اسيوط - and this builder printed whatever the competition said, so
 # one id carried two names in one file and nothing compared them. The decision exists; this reads it.
 NAMES = os.path.join(ROOT, 'data', 'team_names.json')
+# The link from a published table to the 365 competition it is a table of, with the evidence for it, and the
+# competitions the file has no source for. Read, never guessed (data/table_sources.json).
+SOURCES = os.path.join(ROOT, 'data', 'table_sources.json')
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 P = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
 INDEX = 'https://webws.365scores.com/web/competitions/?' + P
@@ -442,6 +445,60 @@ def fill_ids(doc, verbose=True):
     return filled
 
 
+def nonnull(o):
+    if isinstance(o, dict):
+        return sum(nonnull(v) for v in o.values())
+    if isinstance(o, list):
+        return sum(nonnull(v) for v in o)
+    return 0 if o is None else 1
+
+
+def apply_source_marks(doc, links):
+    """Mark every table the file cannot date, mark the ones with no source, drop the ones declared not a table.
+
+    Pipeline parent 2026-12-11: a table carried into a file stamped today looked current, because the only field
+    that says when its rows were read was simply absent, and an absent key reads as fresh to every consumer that
+    checks `if row.get(...)`. Nine tables were in that state and three of them carried another season's rows. So
+    the file now says it in words: `fetched_at` is present and null, `rows_dated` is false, and the reason is on the
+    row. A table with no source competition is marked `no_source` with the competition it would have to be linked
+    to, and a table that is not a table at all is dropped by name from the same file.
+
+    Returns the non-null count of the tables it dropped, so the write that follows can be held to "no thinner than
+    the file it replaces" without a declared drop reading as loss.
+    """
+    no_source = links.get('no_source') or {}
+    hold = links.get('hold') or {}
+    drop = links.get('drop') or {}
+    dropped = 0
+    kept = []
+    for t in doc.get('tables') or []:
+        lid = str(t.get('league_id') or '')
+        if lid in drop:
+            dropped += nonnull(t)
+            print('  DROPPED table %s: %s' % (lid, drop[lid]))
+            continue
+        if not t.get('fetched_at'):
+            t['fetched_at'] = None
+            t['rows_dated'] = False
+            t['rows_not_dated_reason'] = ((no_source.get(lid) or {}).get('reason')
+                                          or (hold.get(lid) or {}).get('reason') or (
+                'no read of this table is recorded in this file: it was published before the build stamped its '
+                'tables, so the age of its rows is not known'))
+        else:
+            t['rows_dated'] = True
+            t.pop('rows_not_dated_reason', None)
+        if lid in no_source:
+            t['state'] = 'no_source'
+            t['no_source_reason'] = no_source[lid].get('reason')
+            if no_source[lid].get('competition_label'):
+                t['no_source_competition_label'] = no_source[lid]['competition_label']
+            if no_source[lid].get('group'):
+                t['group'] = no_source[lid]['group']
+        kept.append(t)
+    doc['tables'] = kept
+    return dropped
+
+
 def main():
     write = '--write' in sys.argv
     only = []
@@ -478,6 +535,20 @@ def main():
         if isinstance(v, dict):
             names.setdefault(k, v.get('team_id'))
 
+    try:
+        links = json.load(open(SOURCES, encoding='utf-8')) or {}
+    except (OSError, ValueError):
+        links = {}
+    linked = {str(k): v for k, v in (links.get('links') or {}).items()}
+    held = {str(k): v for k, v in (links.get('hold') or {}).items()}
+    items = list((lmap.get('competitions') or {}).items())
+    covered = {str((v or {}).get('league_id')) for _k, v in items}
+    for _lid, _L in sorted(linked.items()):
+        # a league whose table the map never resolved still has a source, and the map cannot say so
+        if _lid not in covered and (not only or (_L.get('name_ar') or _L.get('name_365')) in only):
+            items.append((_L.get('name_ar') or _L.get('name_365'),
+                          {'league_id': _lid, 'status': 'resolved', 'from_link': True}))
+
     index = competition_index()
     print('365 index: %d named competitions with standings' % len(index))
     stats = {'linked': 0, 'unlinked': 0, 'updated': 0, 'added': 0, 'no_table': 0, 'rows': 0, 'refused': 0,
@@ -487,8 +558,12 @@ def main():
              'carry_filled': 0, 'carry_same_only': 0, 'carry_overwrote': 0}
     added_names = []
     overwrote_examples = []
-    for comp, info in (lmap.get('competitions') or {}).items():
+    for comp, info in items:
         if only and comp not in only:
+            continue
+        if str(info.get('league_id') or '') in held:
+            # a source whose shape this file cannot hold is not a source this build may publish from
+            print('  HELD %s (league %s): %s' % (comp, info.get('league_id'), held[str(info['league_id'])].get('reason')))
             continue
         if info.get('status') != 'resolved':
             # Parent 2026-12-06: a table already published under this competition is rebuilt from its own label
@@ -506,7 +581,10 @@ def main():
             cid, cname = search_id(comp)
             time.sleep(1)
         bound_by = 'name'
-        if not cid:
+        _link = linked.get(str(info.get('league_id') or ''))
+        if _link and _link.get('competition_id'):
+            cid, cname, bound_by = str(_link['competition_id']), _link.get('name_365'), 'link'
+        elif not cid:
             # A table already published for this league is its own evidence: the clubs it lists identify the
             # competition, and the source is asked to confirm rather than asked to guess.
             _carried = by_league.get(str(info.get('league_id') or ''))
@@ -531,7 +609,7 @@ def main():
         # that is not the competition written on its label is worse than no table.
         season = season_name(d)
         named = ((d.get('competitions') or [{}])[0] or {}).get('name') or ''
-        if named and norm(named) != norm(comp) and bound_by != 'rows':
+        if named and norm(named) != norm(comp) and bound_by not in ('rows', 'link'):
             stats['refused'] = stats.get('refused', 0) + 1
             print('  REFUSED %s: 365 id %s is %r - not this competition' % (comp, cid, named))
             continue
@@ -660,12 +738,6 @@ def main():
         print('  ADDED', a)
     # local safety net for the publisher's regression guard: a rebuild must never carry fewer
     # non-null values than the file it replaces
-    def nonnull(o):
-        if isinstance(o, dict):
-            return sum(nonnull(v) for v in o.values())
-        if isinstance(o, list):
-            return sum(nonnull(v) for v in o)
-        return 0 if o is None else 1
     _named = feed_stamp.reapply_team_names_on_tables(doc)
     fill_ids(doc)
     if _named is not None:
@@ -674,9 +746,11 @@ def main():
         print('  standings names at save: %d value(s) changed, %d row(s) stamped with their table build time, '
               '%d row(s) touched' % _named)
     before = nonnull(json.load(open(TABLE, encoding='utf-8')))
+    _dropped = apply_source_marks(doc, links)
     after = nonnull(doc)
-    print('non-null values: %d -> %d (%+d)' % (before, after, after - before))
-    if after < before:
+    print('non-null values: %d -> %d (%+d), plus %d in tables dropped by declaration'
+          % (before, after, after - before, _dropped))
+    if after + _dropped < before:
         print('REFUSING to write: this build would thin the file')
         return 1
     if should_write(write, stats, _named):

@@ -3009,6 +3009,34 @@ def drop_past_next_match(doc, now=None):
     return dropped
 
 
+def drop_past_next_match_in_carried(carried, docs, load_doc, now=None):
+    """The clock rule reaches a carried document too, because a carried document is written by this build.
+
+    `drop_past_next_match` runs in the write loop, and the write loop only visits the documents in `docs` - the ones
+    this cycle built. A row the cycle did not rebuild keeps the file the last build wrote, so its `next_match` never
+    meets the rule, however long ago the kickoff passed. Measured on the served set at 2026-12-10T08:57:39Z: after
+    the write-loop rule had run, 51 blocks still named a kickoff that had passed, and every one of them sat in a
+    `carried_forward` document - fixtures outside the read window, which no future build will rebuild.
+
+    Loading the carried document and handing it to the write loop puts it through the same passes as a rebuilt one,
+    which is the point of those passes: each is written to run on the document that ships, so a second run over a
+    document they already shaped changes nothing. A document that cannot be loaded is left alone, and a carried row
+    the cycle did rebuild is not loaded at all - its built document is the newer one.
+    """
+    wrote = []
+    for mk in carried:
+        if mk in docs:
+            continue
+        doc = load_doc(mk)
+        if not isinstance(doc, dict):
+            continue
+        if not drop_past_next_match(doc, now=now):
+            continue
+        docs[mk] = doc
+        wrote.append(mk)
+    return wrote
+
+
 def apply_form_absence(doc):
     """Make the row's own `absent.form` agree with the block it is about to publish.
 
@@ -5364,6 +5392,10 @@ def main():
                 'carried_forward': True}
             for _f in (fixed.get('stats_flagged_fields_dropped') or []):
                 index_rows[mk].setdefault('has', {})[_f] = False
+    carried_next_match_dropped = drop_past_next_match_in_carried(carried, docs, published_doc)
+    if carried_next_match_dropped:
+        print('next_match: %d carried document(s) named a kickoff that has passed; the block is dropped and the team '
+              'says why' % len(carried_next_match_dropped))
     if carried:
         print('carried forward %d entries this cycle did not rebuild' % len(carried))
 

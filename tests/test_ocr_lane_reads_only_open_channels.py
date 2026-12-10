@@ -45,3 +45,25 @@ class ClosedChannelsAreNotRead(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Onsidear2ClosedOnItsNumber(unittest.TestCase):
+    """Owner 2026-12-10 (parent 15:11): closed on the number, not on the impression.
+
+    The gap is real - 522 of the centre's 797 rows carry no commentator, 460 of them on upcoming matches - and
+    the source covers none of it: 18 of its 20 posts are goal clips and 2 are pictures, and not one names a
+    channel or a commentator. The reason on the record has to carry that, so the next reader does not have to
+    open the channel again to find out why it is closed.
+    """
+
+    def test_the_reason_carries_the_gap_and_the_zero(self):
+        why = T.NOT_FETCHED['onsidear2']['why']
+        for number in ('522', '460'):
+            self.assertIn(number, why, 'the gap it was measured against is missing from the reason')
+        self.assertIn('صفر', why)
+        self.assertIn('ولا واحد بيذكر قناة أو معلق', why)
+
+    def test_it_is_still_out_of_every_lane(self):
+        self.assertNotIn('onsidear2', O.CHANNELS)
+        self.assertNotIn('onsidear2', CM.TG)
+        self.assertNotIn('onsidear2', BNT.CHANNELS)

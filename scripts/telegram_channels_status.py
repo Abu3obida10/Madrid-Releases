@@ -117,8 +117,14 @@ NOT_FETCHED = {
         'measured_at': '2026-12-10T13:58:00Z',
     },
     'onsidear2': {
+        # Owner 2026-12-10 (parent 15:11): closed on the number, and the number is zero. The gap it would have
+        # to fill is real - 522 of the centre's 797 rows carry no commentator, 460 of them on upcoming matches -
+        # and of its twenty posts, 18 are goal clips (score, scorer, video) and 2 are pictures: not one names a
+        # channel or a commentator. A reader for it would produce 0 rows by construction, so no code was
+        # written. Its only content is events, and the tick lane already has three channels that produce them.
         'state': 'read_no_yield',
-        'why': 'publishes results and video, not a channel table',
+        'why': '20 بوست: 18 لقطة هدف (نتيجة وهداف) و2 صورة، وولا واحد بيذكر قناة أو معلق — تغطية صفر '
+               'لـ522 صف بلا معلق (منهم 460 ماتش جاي)',
         'last_post_at': '2026-12-09T22:00:03Z',
         'measured_at': '2026-12-10T13:58:00Z',
     },

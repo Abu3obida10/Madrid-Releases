@@ -893,6 +893,11 @@ REPORTING_CHECKS = frozenset({
     "record_became_empty", "records_dropped", "records_merged",
     "records_moved_in_window", "stamp_unread", "window_change_unchecked",
     "window_not_declared",
+    # A round cell that names no page was read off, emitted by the `round_dropped` block the round cell writes. It
+    # is the same finding the round cell already reports on the row, at the level of the document, and it is
+    # non-blocking for the same reason: the row stops showing the round instead of showing one nobody read. It
+    # blocks by its own decision once a cycle reads it at zero.
+    "round_dropped.provenance.witness_without_a_witness",
 })
 
 

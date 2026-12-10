@@ -338,3 +338,51 @@ class ASheetTheSourceNoLongerCarriesIsWithdrawn(unittest.TestCase):
         st, index, _ = self.merge(e)
         self.assertEqual(st['sheets_withdrawn'], 0)
         self.assertEqual(index['matches']['k1']['source'], '365scores')
+
+class TheMergedRowCarriesTheRowsThisFileReads(unittest.TestCase):
+    """The export's own `rows` is not what lands in the served file: the merge prints them, like the builder does.
+
+    2026-12-10: the served file carried 2 sides of `2026-12-09|19:00|ys:8370|ys:8315` as
+    `{position, label_ar, count, from, to}` on every cycle. The builder had corrected those sides, and this merge -
+    which replaces the whole fixture row with the export's - put the old shape back. `LineupsSection` reads `count`
+    and nothing else, and a row it cannot read empties the whole list, so the shape is not cosmetic.
+    """
+
+    OLD_SHAPE = [
+        {'position': 'GK', 'label_ar': 'حارس مرمى', 'count': 1, 'from': 0, 'to': 1},
+        {'position': 'DF', 'label_ar': 'الدفاع', 'count': 4, 'from': 1, 'to': 5},
+        {'position': 'MF', 'label_ar': 'الوسط', 'count': 2, 'from': 5, 'to': 7},
+        {'position': 'MF', 'label_ar': 'الوسط', 'count': 3, 'from': 7, 'to': 10},
+        {'position': 'FW', 'label_ar': 'الهجوم', 'count': 1, 'from': 10, 'to': 11},
+    ]
+
+    def a_side(self, rows=None, pitch=True):
+        ys = [0] + [25] * 4 + [50] * 2 + [75] * 3 + [100]
+        starters = [{'player_id': i, 'name_latin': 'p%d' % i, 'position': 'GK' if i == 0 else 'DF',
+                     'x': 50, 'y': ys[i] if pitch else None} for i in range(11)]
+        side = {'team_id': 1, 'formation': '4-2-3-1', 'source': '365scores', 'has_field_positions': pitch,
+                'starters': starters}
+        if rows is not None:
+            side['rows'] = list(rows)
+            side['rows_source'] = 'export'
+        return side
+
+    def an_entry(self, home):
+        return {'match_key': '2026-12-09|19:00|ys:8370|ys:8315', 'source': '365scores',
+                'checked_at': '2026-12-08T05:51:24+00:00', 'sides': {'home': home}}
+
+    def test_an_old_shape_side_comes_out_as_counts(self):
+        out = M.fixture_entry(self.an_entry(self.a_side(self.OLD_SHAPE)))
+        self.assertEqual(out['home']['rows'],
+                         [{'count': 1}, {'count': 4}, {'count': 2}, {'count': 3}, {'count': 1}])
+
+    def test_every_row_is_only_a_count(self):
+        out = M.fixture_entry(self.an_entry(self.a_side(self.OLD_SHAPE)))
+        for row in out['home']['rows']:
+            self.assertEqual(list(row), ['count'])
+
+    def test_a_side_with_no_pitch_gets_null_not_the_export_rows(self):
+        # a partition nothing can re-derive is the shape of an older cycle, not a fact about this one
+        out = M.fixture_entry(self.an_entry(self.a_side(self.OLD_SHAPE, pitch=False)))
+        self.assertIn('rows', out['home'])
+        self.assertIsNone(out['home']['rows'])

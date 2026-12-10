@@ -32,6 +32,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import build_expected_lineups as bel  # noqa: E402  the one owner of `rows`
 import feed_stamp  # noqa: E402
 import formation_pitch  # noqa: E402
 
@@ -280,6 +281,15 @@ def fixture_entry(e, state='predicted'):
             # eleven names but no positions is placed on the pitch here instead of being served as a column.
             formation_pitch.place(block)
         out[side] = block
+    # 2026-12-10: this function replaces the builder's row with the export's, sides and all - and the export carries
+    # the `rows` of the cycle that wrote it. Measured on the served file of 2026-12-10T05:01Z: 2 sides of
+    # `2026-12-09|19:00|ys:8370|ys:8315` came back every cycle as {position, label_ar, count, from, to}, which is not
+    # a shape LineupsSection can draw; the builder had corrected those sides and this merge put the old shape back.
+    # `rows` is not carried from the export: the two functions that print it for the builder print it here, so a row
+    # in this file has one shape whoever wrote it, and a side whose pitch cannot be read gets null rather than a
+    # partition nothing can re-derive.
+    bel.attach_lines([out])
+    bel.attach_rows([out])
     return out
 
 

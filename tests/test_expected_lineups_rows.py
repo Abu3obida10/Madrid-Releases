@@ -161,6 +161,25 @@ class ThePublishedFileCarriesTheRowSizes(unittest.TestCase):
                 self.assertIn('rows', side)
                 self.assertIsNone(side['rows'])
 
+    def test_every_side_in_the_file_carries_one_shape(self):
+        """The whole file, not a sample: one key set across every side that carries rows.
+
+        2026-12-10: 2 of 174 sides were in an older shape while every other side was `{count: n}` - one writer
+        landing a row the others do not write. The failure message carries the number of sides covered, so a reader
+        knows how much of the file this test actually saw.
+        """
+        shapes = {}
+        for f in self.doc.get('fixtures') or []:
+            for sd in ('home', 'away'):
+                rows = (f.get(sd) or {}).get('rows')
+                if not rows:
+                    continue
+                for row in rows:
+                    shapes.setdefault(tuple(row), set()).add('%s %s' % (f.get('match_key'), sd))
+        covered = len({s for v in shapes.values() for s in v})
+        self.assertEqual(list(shapes), [('count',)],
+                         '%d side(s) carry rows in %d shape(s): %s' % (covered, len(shapes), list(shapes)))
+
 
 if __name__ == '__main__':
     unittest.main()

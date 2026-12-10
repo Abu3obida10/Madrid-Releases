@@ -9,6 +9,19 @@ without doubt. "Super League", "Cup", "Super Cup" and the "League Cup Grp. X" na
 competitions, so those rows keep league_ar = null and say why. A row that already has an Arabic name
 from an earlier pass keeps it.
 
+The same string is not the same competition, and six entries here were
+answering as if it were. "Premier League" is England's top flight, Egypt's and Kuwait's; "Bundesliga"
+is Germany's and Austria's; "Serie A" is Italy's and Brazil's; "Ligue 1" is France's and Algeria's;
+"FA Cup" and "Super League" are shared the same way. Measured on match_h2h.json: 'Premier League'
+carried clubs from England (676 club-sides), Egypt (280) and Kuwait (48) under one Arabic name, and
+'Bundesliga' 408 German and 96 Austrian. Those six are out of `MAP` and into `MAP_BY_COUNTRY`, which
+names the country the Arabic name belongs to and applies it only when both clubs sit there (a country
+its `also_allowed` list covers, read from competition_country.json). A row the name does not fit keeps
+no Arabic name and says `country_mismatch`: no name is not a lie, and a name from another country is.
+
+The source token was `curated`, which told a reader that somebody had reviewed the competition on the
+row. Nobody had: the value is a table lookup on a Latin string, so it is written `from_name_map`.
+
 Usage: build_match_h2h_ar.py [--write] [--check]
 """
 import json
@@ -27,12 +40,10 @@ H2H = os.path.join(ROOT, 'match_h2h.json')
 
 # competition name in the source -> Arabic. Only names that pick out one competition.
 MAP = {
-    'Premier League': 'الدوري الإنجليزي الممتاز',
     'Championship': 'دوري البطولة الإنجليزي',
     'League One': 'الدوري الإنجليزي الدرجة الأولى',
     'League Two': 'الدوري الإنجليزي الدرجة الثانية',
     'National League': 'الدوري الإنجليزي الوطني',
-    'FA Cup': 'كأس الاتحاد الإنجليزي',
     'EFL Cup': 'كأس رابطة الأندية الإنجليزية',
     'EFL Trophy': 'كأس رابطة الأندية الإنجليزية (EFL Trophy)',
     'EFL Trophy Southern Grp. G': 'كأس رابطة الأندية الإنجليزية (EFL Trophy) - المجموعة الجنوبية G',
@@ -45,17 +56,14 @@ MAP = {
     'Primera Federacion Promotion Playoff': 'ملحق الصعود لدوري الدرجة الثالثة الإسباني',
     'Primera Division RFEF - Group 1': 'الدوري الإسباني للدرجة الثالثة (المجموعة 1)',
     'Copa del Rey': 'كأس ملك إسبانيا',
-    'Bundesliga': 'الدوري الألماني',
     '1. Bundesliga': 'الدوري الألماني',
     '2. Bundesliga': 'الدوري الألماني الدرجة الثانية',
     '1. Bundesliga Qualification': 'ملحق الدوري الألماني',
     'DFB Pokal': 'كأس ألمانيا',
-    'Serie A': 'الدوري الإيطالي',
     'Serie B': 'الدوري الإيطالي الدرجة الثانية',
     'Serie C1 A': 'الدوري الإيطالي الدرجة الثالثة (المجموعة A)',
     'Lega Pro Grp A': 'الدوري الإيطالي الدرجة الثالثة (المجموعة A)',
     'Coppa Italia': 'كأس إيطاليا',
-    'Ligue 1': 'الدوري الفرنسي',
     'Ligue 2': 'الدوري الفرنسي الدرجة الثانية',
     'Coupe de France': 'كأس فرنسا',
     'Eredivisie': 'الدوري الهولندي',
@@ -83,7 +91,6 @@ MAP = {
     'AFC Champions League Two': 'دوري أبطال آسيا 2',
     'AFC Champions League Elite East': 'دوري أبطال آسيا للنخبة (شرق)',
     'AFC Champions League Grp. E': 'دوري أبطال آسيا (المجموعة E)',
-    'Super League': 'الدوري اليوناني الممتاز',
     'Premier League Group 1': 'الدوري المصري الممتاز (المجموعة 1)',
     'Premier League Relegation Group': 'الدوري المصري الممتاز (مجموعة الهبوط)',
     'Premier League Championship Group': 'الدوري المصري الممتاز (مجموعة البطولة)',
@@ -98,6 +105,20 @@ MAP = {
     'World Cup U17': 'كأس العالم تحت 17',
     'World Cup U17 Grp. K': 'كأس العالم تحت 17 (المجموعة K)',
 }
+
+# A name that belongs to one country's competition and to another's as well. The entry names the country
+# its Arabic name is for, so the clubs on the row decide whether the name applies at all. The country is
+# read from team_country.json, which records the country each club's own page states.
+MAP_BY_COUNTRY = {
+    'Premier League': {'الدوري الإنجليزي الممتاز': ('إنجلترا',)},
+    'Bundesliga': {'الدوري الألماني': ('ألمانيا',)},
+    'Serie A': {'الدوري الإيطالي': ('إيطاليا',)},
+    'Ligue 1': {'الدوري الفرنسي': ('فرنسا',)},
+    'FA Cup': {'كأس الاتحاد الإنجليزي': ('إنجلترا',)},
+    'Super League': {'الدوري اليوناني الممتاز': ('اليونان',)},
+}
+# the tokens that mean "this name came off a table", not off a page and not off a review
+NAME_MAP_SOURCES = ('from_name_map', 'from_name_map_country', 'curated')
 
 # names that fit more than one competition: no Arabic is written, and the row says so
 AMBIGUOUS = {
@@ -322,6 +343,102 @@ def apply_league_identity(fixtures, leagues, tables):
     return filled, corrected, kept, ambiguous, dropped
 
 
+def load_team_countries(root=ROOT):
+    """Club id -> the country its own page states. Read from team_country.json, which keeps the h1 it came from."""
+    try:
+        with open(os.path.join(root, 'team_country.json'), encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {str(k): (v or {}).get('country') for k, v in (doc.get('teams') or {}).items()
+            if isinstance(v, dict) and v.get('country')}
+
+
+def load_competition_country(root=ROOT):
+    """Arabic competition name -> (country, also_allowed). The declared gate, not a guess."""
+    try:
+        with open(os.path.join(root, 'competition_country.json'), encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    comps = doc.get('competitions') or {}
+    aliases = doc.get('aliases') or {}
+    out = {}
+    for name, e in comps.items():
+        if isinstance(e, dict) and e.get('kind') == 'national' and e.get('country'):
+            out[name] = (e['country'], tuple(e.get('also_allowed') or ()))
+    for alias, target in aliases.items():
+        if target in out:
+            out.setdefault(alias, out[target])
+    return out
+
+
+def _countries_allowed(label, declared):
+    country, also = declared.get(label, (None, ()))
+    if not country:
+        return None
+    return {country} | set(also)
+
+
+def name_map_by_country(m, declared, countries):
+    """The Arabic name for this row, only when both clubs sit in the country the name belongs to.
+
+    A name shared by two countries says nothing about which one the row is in, and the clubs are the
+    evidence that does. When they are not recorded, nothing is named: an unknown country is not a pass.
+    """
+    by_country = MAP_BY_COUNTRY.get(m.get('league_latin')) or {}
+    if not by_country:
+        return None, None
+    hc = countries.get(str(m.get('home_id')))
+    ac = countries.get(str(m.get('away_id')))
+    if not hc or not ac:
+        return None, 'the country of one of the two clubs is not recorded, so a name two countries share cannot be applied'
+    for label in by_country:
+        allowed = _countries_allowed(label, declared)
+        if not allowed:
+            allowed = set(by_country[label])
+        if hc in allowed and ac in allowed:
+            return label, '%s and %s both sit in %s' % (m.get('home_ar'), m.get('away_ar'), hc)
+    return None, ('the Latin name %r is carried by more than one country and the clubs are %s / %s, which this '
+                  'Arabic name does not cover' % (m.get('league_latin'), hc, ac))
+
+
+def drop_country_contradicted(fixtures, declared, countries):
+    """A name an earlier run took off the table and the clubs contradict is removed here, at the source.
+
+    The fill loop only names rows that have no name, so a wrong name written by an earlier run would
+    outlive every later pass. This is the pass that ends that: it looks only at names that came off the
+    table (`NAME_MAP_SOURCES`), and only at the six names two countries share.
+    """
+    dropped = kept = 0
+    for f in fixtures:
+        for m in f.get('matches') or []:
+            latin = m.get('league_latin')
+            if not m.get('league_ar') or latin not in MAP_BY_COUNTRY:
+                continue
+            if str(m.get('league_ar_source') or '') not in NAME_MAP_SOURCES:
+                continue
+            allowed = _countries_allowed(m.get('league_ar'), declared)
+            if not allowed:
+                continue
+            hc = countries.get(str(m.get('home_id')))
+            ac = countries.get(str(m.get('away_id')))
+            if not hc or not ac:
+                kept += 1
+                continue
+            if hc in allowed and ac in allowed:
+                kept += 1
+                continue
+            m['league_ar_absent'] = ('the name %r was read off the Latin string %r, and the clubs are %s / %s, '
+                                     'which that name does not cover; no Arabic name is written rather than a '
+                                     'name from another country' % (m.get('league_ar'), latin, hc, ac))
+            m['league_ar_dropped_name'] = m.get('league_ar')
+            m['league_ar'] = None
+            m['league_ar_source'] = 'country_mismatch'
+            dropped += 1
+    return kept, dropped
+
+
 def main():
     write = '--write' in sys.argv
     doc = json.load(open(H2H, encoding='utf-8'))
@@ -331,6 +448,10 @@ def main():
 
     filled = unmapped = kept = dropped_kept = 0
     missing = set()
+    declared = load_competition_country()
+    countries = load_team_countries()
+    # first, the names an earlier run wrote from the string alone and the clubs contradict
+    kept_by_country, dropped_country = drop_country_contradicted(fixtures, declared, countries)
     for f in fixtures:
         for m in f.get('matches') or []:
             latin = m.get('league_latin')
@@ -345,14 +466,25 @@ def main():
             ar = MAP.get(latin)
             if ar:
                 m['league_ar'] = ar
-                m['league_ar_source'] = 'curated'
+                m['league_ar_source'] = 'from_name_map'
                 filled += 1
-            else:
-                m['league_ar'] = None
-                m['league_ar_source'] = 'ambiguous' if latin in AMBIGUOUS else 'missing'
-                unmapped += 1
-                if latin not in AMBIGUOUS:
-                    missing.add(latin)
+                continue
+            if latin in MAP_BY_COUNTRY:
+                named, why = name_map_by_country(m, declared, countries)
+                m['league_ar'] = named
+                m['league_ar_source'] = 'from_name_map_country' if named else 'country_mismatch'
+                if named:
+                    m['league_ar_evidence'] = why
+                    filled += 1
+                else:
+                    m['league_ar_absent'] = why
+                    unmapped += 1
+                continue
+            m['league_ar'] = None
+            m['league_ar_source'] = 'ambiguous' if latin in AMBIGUOUS else 'missing'
+            unmapped += 1
+            if latin not in AMBIGUOUS:
+                missing.add(latin)
 
     derived = derive_from_teams(fixtures)
 
@@ -370,23 +502,28 @@ def main():
     total_ar = sum(1 for f in fixtures for m in (f.get('matches') or []) if m.get('league_ar'))
     # a name may only be lost when the row says which name it lost and why: no silent loss, and no loss
     # that the counters cannot account for
-    if had_ar - dropped + filled + derived + from_clubs != total_ar:
-        sys.exit('refusing: %d names before, %d after, %d dropped, %d new - the counters do not add up'
-                 % (had_ar, total_ar, dropped, filled + derived + from_clubs))
+    if had_ar - dropped - dropped_country + filled + derived + from_clubs != total_ar:
+        sys.exit('refusing: %d names before, %d after, %d dropped, %d dropped on country, %d new - the counters '
+                 'do not add up'
+                 % (had_ar, total_ar, dropped, dropped_country, filled + derived + from_clubs))
 
     doc['h2h_league_ar'] = {'mapped': len(MAP), 'ambiguous': len(AMBIGUOUS),
+                            'by_country': len(MAP_BY_COUNTRY),
                             'rows_with_ar': total_ar, 'rows': rows_after,
                             'leagues_mapped': sum(1 for e in leagues.values() if e.get('comp')),
                             'from_clubs': from_clubs, 'corrected': corrected,
-                            'ambiguous_clubs': ambiguous, 'dropped_shared_latin_name': dropped}
+                            'ambiguous_clubs': ambiguous, 'dropped_shared_latin_name': dropped,
+                            'country_mismatch_dropped': dropped_country,
+                            'country_mismatch_kept': kept_by_country}
     still = {m.get('league_latin') for f in fixtures for m in (f.get('matches') or [])
-             if m.get('league_latin') and not m.get('league_ar') and m.get('league_latin') not in AMBIGUOUS}
+             if m.get('league_latin') and not m.get('league_ar') and m.get('league_latin') not in AMBIGUOUS
+             and m.get('league_latin') not in MAP_BY_COUNTRY}
     unmapped = sum(1 for f in fixtures for m in (f.get('matches') or [])
                    if m.get('league_latin') and not m.get('league_ar'))
     print('rows %d, league_ar %d (filled %d, kept %d, from teams %d, from clubs %d, corrected %d, '
-          'dropped %d, dropped_kept %d), unmapped %d'
+          'dropped %d, dropped_kept %d, dropped_on_country %d, kept_on_country %d), unmapped %d'
           % (rows_after, total_ar, filled, kept, derived, from_clubs, corrected, dropped, dropped_kept,
-             unmapped))
+             dropped_country, kept_by_country, unmapped))
     if still:
         print('source names with no Arabic and not on the ambiguous list: %s' % ', '.join(sorted(still)))
     if not write:

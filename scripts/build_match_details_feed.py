@@ -867,18 +867,43 @@ def carry_h2h_labels(doc, prev_doc, dropped=()):
     for r in old_rows:
         if r.get('competition_ar'):
             known[(r.get('utc'), r.get('home_ar'), r.get('away_ar'))] = r['competition_ar']
-    carried = 0
+    # The label being carried is checked against the two clubs before it is
+    # carried. A label the clubs contradict is not carried: the row says the label was carried and could not
+    # be verified (`carried_unverified`), keeps the label it refused for the record, and prints no competition
+    # rather than the wrong one. This is the second layer - the source map stopped naming these rows at all.
+    fx_home, fx_away = _fixture_team_ids(doc)
+    carried = rejected = 0
     for r in new_rows:
         if not r.get('competition_ar'):
             key = (r.get('utc'), r.get('home_ar'), r.get('away_ar'))
             if key in no_carry:
                 continue
             label = known.get(key)
-            if label:
-                r['competition_ar'] = competition_label(label)
-                r['competition_ar_carried'] = True
-                carried += 1
+            if not label:
+                continue
+            verdict, why = h2h_label_verdict(competition_label(label), fx_home, fx_away)
+            if verdict == 'contradicted':
+                r['carried_unverified'] = True
+                r['competition_ar_rejected'] = {'value': competition_label(label), 'why': why,
+                                                'carried_from': 'the previous published file'}
+                r['competition_ar_absent'] = 'label_rejected'
+                rejected += 1
+                continue
+            r['competition_ar'] = competition_label(label)
+            r['competition_ar_carried'] = True
+            carried += 1
+    if rejected:
+        doc['h2h_carried_unverified'] = rejected
     return carried
+
+
+def _fixture_team_ids(doc):
+    """The two club ids this document is about, from its own match_key."""
+    key = str((doc or {}).get('match_key') or '')
+    ids = re.findall(r'ys:(\d+)', key)
+    if len(ids) >= 2:
+        return ids[0], ids[1]
+    return None, None
 
 
 NESTED_META = ('absent', 'dropped', 'stopped', 'key_mismatch', 'conflicts', 'renderings', 'has', 'coverage',
@@ -892,7 +917,19 @@ NESTED_META = ('absent', 'dropped', 'stopped', 'key_mismatch', 'conflicts', 'ren
                'absent_dropped', 'stats_withheld', 'unwitnessed_return_refused')
 NESTED_NOT_A_VALUE = ('provenance', 'sources', 'source', 'source_url', 'read_at_utc', 'source_key',
                       'name_ar_source', 'name_ar_alternate', 'name_ar_absent', 'name_ar_generated', 'note',
-                      'reason', 'reasons', 'allowed', 'fields')
+                      'reason', 'reasons', 'allowed', 'fields',
+                      # A mark this build writes about a value's standing is not a
+                      # value a page stated. `competition_ar_unverified`, the rejected label beside it and the
+                      # `carried_unverified` flag are records of a decision; read as values they would come back
+                      # as paths the next build "lost" and stop the row for telling the truth.
+                      'competition_ar_unverified', 'competition_ar_rejected', 'competition_ar_absent',
+                      'carried_unverified', 'unreadable_reason', 'unreadable_rows',
+                      # The Latin spelling of a name the source does not give in
+                      # Arabic, and the count of rows a block prints, are marks about the row too. When the
+                      # next read supplies the Arabic name, `home_name` goes - and that is a correction, not a
+                      # value the row lost.
+                      'home_name', 'away_name', 'name_source', 'name_script', 'shown',
+                      'finished_matches_source')
 
 
 def published_doc(mk):
@@ -1928,6 +1965,56 @@ def form_block(form, source_url, read_at, team_ar, team_latin=None):
     return {'last5': rows, 'source': S_FOTMOB_TEAM, 'source_url': source_url, 'read_at_utc': read_at}
 
 
+def h2h_label_gate():
+    """The declared country of every Arabic competition name, and the country of every club.
+
+    Read once per process from competition_country.json and team_country.json - the two files that already
+    own these facts - so this guard cannot drift into a third opinion about where a competition belongs.
+    """
+    global _H2H_GATE
+    try:
+        return _H2H_GATE
+    except NameError:
+        pass
+    declared, countries = {}, {}
+    try:
+        import build_match_h2h_ar as _ar
+        declared, countries = _ar.load_competition_country(), _ar.load_team_countries()
+    except Exception:
+        declared, countries = {}, {}
+    _H2H_GATE = (declared, countries)
+    return _H2H_GATE
+
+
+def h2h_label_verdict(label, home_id, away_id):
+    """Whether a competition label can be true for these two clubs.
+
+    A label that names one country's competition on a meeting between two clubs
+    of another country is a lie on the screen, and the carry pass was publishing one on every cycle
+    because the previous file had it. Three answers, and only one of them lets a label print: 'ok' when
+    both clubs sit in the country the name belongs to (or in a country its `also_allowed` list covers),
+    'contradicted' when they do not, and 'unjudged' when the gate does not know the competition or the
+    clubs - an unknown country is not a pass, but it is also not evidence against.
+    """
+    if not label:
+        return 'unjudged', None
+    declared, countries = h2h_label_gate()
+    entry = declared.get(label)
+    if not entry:
+        return 'unjudged', None
+    country, also = entry
+    allowed = {country} | set(also or ())
+    hc = countries.get(str(home_id)) if home_id is not None else None
+    ac = countries.get(str(away_id)) if away_id is not None else None
+    if not hc or not ac:
+        return 'unjudged', None
+    if hc in allowed and ac in allowed:
+        return 'ok', None
+    why = ('the label %r belongs to %s and the two clubs sit in %s / %s'
+           % (label, country, hc, ac))
+    return 'contradicted', why
+
+
 def h2h_block(h):
     """The head-to-head block the screen prints, or None when nothing was read for this fixture.
 
@@ -1949,10 +2036,53 @@ def h2h_block(h):
     # row carries `league_ar_dropped` when the clubs proved a competition its Latin label does not name, and a
     # meeting printed without its competition is worse than a shorter list - the same rule page_h2h_block states.
     kept = [m for m in h['matches'] if not (m.get('league_ar_dropped') and not m.get('league_ar'))]
-    rows = [{'utc': m.get('utc'), 'home_ar': m.get('home_ar'), 'away_ar': m.get('away_ar'),
-             'score_home': m.get('score_home'), 'score_away': m.get('score_away'),
-             'competition_ar': competition_label(m.get('league_ar'))} for m in kept[:10]]
-    out = {'matches': rows, 'finished_matches': h.get('finished_matches'), 'source': S_H2H}
+    rows, unreadable = [], 0
+    for m in kept:
+        if len(rows) >= 10:
+            break
+        # A meeting whose Arabic name the source does not give is printed with the
+        # source's own Latin spelling, and the row says so. The two lanes had disagreed: build_match_h2h keeps
+        # the Latin name ("an English name is better than an absent row"), while the rule here refused a Latin
+        # name on an Arabic screen. The parent settled it: the rule against Latin was written for a *generated*
+        # transliteration, which looks Arabic and is not; `WSG Tirol` is the source's own name. So `home_ar`
+        # stays null - nothing is written as Arabic that is not - and `home_name` carries the spelling to print,
+        # with `name_source` and `name_script` telling the screen it is Latin and to lay it out LTR. Only a
+        # meeting with no name in either script is left out, and then the block says how many.
+        home_ar, away_ar = m.get('home_ar'), m.get('away_ar')
+        home_name, away_name = m.get('home_name'), m.get('away_name')
+        latin = not (home_ar and away_ar)
+        if latin and not ((home_ar or home_name) and (away_ar or away_name)):
+            unreadable += 1
+            continue
+        label = competition_label(m.get('league_ar'))
+        row = {'utc': m.get('utc'), 'home_ar': home_ar, 'away_ar': away_ar,
+               'score_home': m.get('score_home'), 'score_away': m.get('score_away'),
+               'competition_ar': label}
+        if latin:
+            row['home_name'] = home_ar or home_name
+            row['away_name'] = away_ar or away_name
+            row['name_source'] = 'source_latin'
+            row['name_script'] = 'latin'
+        verdict, why = h2h_label_verdict(label, m.get('home_id'), m.get('away_id'))
+        if verdict == 'contradicted':
+            row['competition_ar'] = None
+            row['competition_ar_unverified'] = True
+            row['competition_ar_rejected'] = {'value': label, 'why': why}
+        if not row.get('competition_ar'):
+            row['competition_ar_absent'] = 'label_rejected' if verdict == 'contradicted' else 'no_label_in_source'
+        rows.append(row)
+    # "any number on the screen has to match what is under it." `finished_matches`
+    # is the source's count of finished meetings and `shown` is how many rows this block prints. When a meeting
+    # is withheld, the number the screen reads says what is printed and the source's own count is kept beside it
+    # as `finished_matches_source`, so a tab can never print a total over an empty list.
+    out = {'matches': rows, 'shown': len(rows), 'finished_matches': h.get('finished_matches'), 'source': S_H2H}
+    if unreadable:
+        out['finished_matches_source'] = h.get('finished_matches')
+        out['finished_matches'] = len(rows)
+        out['unreadable_rows'] = unreadable
+        out['unreadable_reason'] = ('%d meeting(s) name only one side in the source, so they are not printed: a '
+                                    'head-to-head row with a blank side is not a fact a screen can show'
+                                    % unreadable)
     if h.get('summary_published') and h.get('summary'):
         out['summary'] = h['summary']
     return out
@@ -2002,9 +2132,19 @@ def page_h2h_block(lu):
         comp_ar = LEAGUE_AR.get(r.get('league_latin') or '')
         if not home_ar or not away_ar or not comp_ar:
             continue
-        out.append({'utc': r.get('utc'), 'home_ar': home_ar, 'away_ar': away_ar,
-                    'score_home': r.get('score_home'), 'score_away': r.get('score_away'),
-                    'competition_ar': competition_label(comp_ar)})
+        label = competition_label(comp_ar)
+        row = {'utc': r.get('utc'), 'home_ar': home_ar, 'away_ar': away_ar,
+               'score_home': r.get('score_home'), 'score_away': r.get('score_away'),
+               'competition_ar': label}
+        # The same gate the published h2h file passes through, because this route
+        # reads the Latin name off a lineup file and names it from the same table.
+        verdict, why = h2h_label_verdict(label, r.get('home_id'), r.get('away_id'))
+        if verdict == 'contradicted':
+            row['competition_ar'] = None
+            row['competition_ar_unverified'] = True
+            row['competition_ar_rejected'] = {'value': label, 'why': why}
+            row['competition_ar_absent'] = 'label_rejected'
+        out.append(row)
     if not out:
         return None
     return {'matches': out[:5], 'source': raw.get('source'),

@@ -424,14 +424,50 @@ class ThePageBlockIsASourceWithoutALineup(unittest.TestCase):
         from build_match_h2h_ar import MAP
         return sorted(MAP)[0]
 
+    def _league_and_clubs(self):
+        """A mapped league and two clubs that sit in the country its Arabic name belongs to.
+
+        The label is now checked against the clubs, so a test that pairs a German league
+        with any two clubs at all is asserting the defect. The pair has to come from the league's own country.
+        """
+        from build_match_h2h_ar import MAP, load_competition_country, load_team_countries
+        declared, countries = load_competition_country(), load_team_countries()
+        for latin in sorted(MAP):
+            entry = declared.get(MAP[latin])
+            if not entry:
+                continue
+            allowed = {entry[0]} | set(entry[1] or ())
+            ids = sorted(i for i, c in countries.items() if c in allowed)
+            if len(ids) >= 2:
+                return latin, ids[0], ids[1]
+        self.skipTest('no mapped league has two clubs whose country agrees with it')
+
     def test_a_block_with_arabic_clubs_and_a_mapped_competition_is_used(self):
         ar = {str(t.get('ys_team_id')): t.get('name_ar') for t in
               (b.load('crests_by_id.json') or {}).get('teams') or [] if t.get('name_ar')}
-        ids = sorted(ar)[:2]
-        out = b.page_h2h_block({'h2h': self._block(ids[0], ids[1], self._league())})
+        league, home_id, away_id = self._league_and_clubs()
+        out = b.page_h2h_block({'h2h': self._block(home_id, away_id, league)})
         self.assertIsNotNone(out)
-        self.assertEqual(out['matches'][0]['home_ar'], ar[ids[0]])
-        self.assertEqual(out['matches'][0]['competition_ar'], __import__('build_match_h2h_ar').MAP[self._league()])
+        self.assertEqual(out['matches'][0]['home_ar'], ar[home_id])
+        self.assertEqual(out['matches'][0]['competition_ar'], __import__('build_match_h2h_ar').MAP[league])
+
+    def test_a_mapped_competition_whose_country_the_clubs_do_not_sit_in_is_not_printed(self):
+        ar = {str(t.get('ys_team_id')): t.get('name_ar') for t in
+              (b.load('crests_by_id.json') or {}).get('teams') or [] if t.get('name_ar')}
+        from build_match_h2h_ar import load_competition_country, load_team_countries
+        declared, countries = load_competition_country(), load_team_countries()
+        league, home_id, away_id = self._league_and_clubs()
+        allowed = set(declared[__import__('build_match_h2h_ar').MAP[league]][0])
+        outside = sorted(i for i, c in countries.items() if c not in allowed and i in ar)
+        if not outside:
+            self.skipTest('no club outside the league country')
+        out = b.page_h2h_block({'h2h': self._block(outside[0], home_id, league)})
+        self.assertIsNotNone(out)
+        self.assertIsNone(out['matches'][0]['competition_ar'])
+        self.assertTrue(out['matches'][0]['competition_ar_unverified'])
+
+    def _league_first(self):
+        return self._league()
 
     def test_a_club_without_an_arabic_name_drops_the_row(self):
         self.assertIsNone(b.page_h2h_block({'h2h': self._block('not-a-team', 'also-not', self._league())}))

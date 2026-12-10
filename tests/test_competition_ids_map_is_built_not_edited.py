@@ -139,5 +139,26 @@ class ASpellingInTheRegistryKeepsItsId(unittest.TestCase):
         self.assertEqual(owner['الدوري الأرجنتيني الممتاز'], ['c365:72'])
 
 
+class TwoNamesOneCompetition(unittest.TestCase):
+    """2026-12-10: كأس عاصمة مصر sat in the map with no owner while كأس الرابطة المصرية held id 7808.
+
+    365 answers 7808 as كأس الرابطة المصرية, and all eleven كأس عاصمة مصر fixtures in
+    data/filgoal_match_pages.json carry the same kickoff minute in that competition's game list. Both names are
+    on the followed list, so the second one is an alias of the record that already carried the id - not a second
+    entry, and not a kept-only name.
+    """
+
+    def setUp(self):
+        self.doc = committed()
+
+    def test_both_names_resolve_to_the_one_id(self):
+        owner = by_spelling(self.doc)
+        self.assertEqual(owner['كأس عاصمة مصر'], ['c365:7808'])
+        self.assertEqual(owner['كأس الرابطة المصرية'], ['c365:7808'])
+
+    def test_no_entry_is_left_without_a_registry_owner(self):
+        self.assertEqual([e['stable_key'] for e in self.doc['competitions'] if e['kind'] == 'unowned'], [])
+
+
 if __name__ == '__main__':
     unittest.main()

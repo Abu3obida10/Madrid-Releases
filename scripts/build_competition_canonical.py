@@ -96,6 +96,13 @@ OWNER_VARIANTS = [
      'why': '365 answers id 158 as الدوري الكرواتي - الدرجة الأولى; his list writes الممتاز'},
     {'keys': ['دوري السوبر الدنماركي', 'الدوري الدنماركي الممتاز'], 'canonical': 'دوري السوبر الدنماركي',
      'why': '365 answers id 119 as الدوري الدنماركي الممتاز; his list writes دوري السوبر الدنماركي'},
+    # 2026-12-10: two names on the followed list are one competition. 365 answers id 7808 with كأس الرابطة المصرية,
+    # and all eleven كأس عاصمة مصر fixtures in data/filgoal_match_pages.json carry the same kickoff minute in that
+    # competition's game list, so the second name is an alias of the record that already holds the id.
+    {'keys': ['كأس الرابطة المصرية', 'كأس عاصمة مصر'], 'canonical': 'كأس الرابطة المصرية',
+     'why': ('one competition under two names, both on the followed list: 365 answers id 7808 as كأس الرابطة '
+             'المصرية, and its game list carries the same kickoff minute for all eleven fixtures '
+             'data/filgoal_match_pages.json files under كأس عاصمة مصر')},
     # 2026-12-10: the Egyptian league is published as الدوري المصري by the centre and carried as دوري ORA on the
     # followed list, and the scorers and the standings file both key on the second spelling. Without a record here
     # that link lived only in data/competition_alias_table.json and in the canonical map's carried spellings.

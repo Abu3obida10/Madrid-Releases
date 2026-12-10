@@ -76,7 +76,8 @@ FRIENDLIES = 'المباريات الودية للأندية'
 # Names seen in match data with no verified id. They stay so their rows resolve,
 # and they are marked so the missing id stays visible.
 UNOWNED = [
-    ('كأس عاصمة مصر', 'no verified id; 365 publishes its matches but no numeric competition id is recorded'),
+    # 2026-12-10: كأس عاصمة مصر left this list for a registry record. 365 answers it as كأس الرابطة المصرية,
+    # id 7808, so the name has an owner and no longer needs a kept-only entry.
 ]
 
 

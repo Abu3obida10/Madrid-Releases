@@ -401,6 +401,10 @@ def write_ticks(rows, now, read_error=None):
         if e.get('score_is_current') is None:
             e['score_is_current'] = r.get('score_is_current')
         e.setdefault('coverage', 'score_only')
+        # the instant this row's score was read, carried on the tick row so the age below has something to
+        # measure. A row that was never read (the preseed at :268 carries read_at_utc None) keeps no clock.
+        if r.get('read_at_utc'):
+            e['score_read_at_utc'] = r.get('read_at_utc')
         if matches.get(key) != e:
             touched += 1
         matches[key] = e
@@ -426,6 +430,14 @@ def write_ticks(rows, now, read_error=None):
     built = stamp if touched else (prev.get('generated_utc') or prev.get('last_poll_utc'))
     built_at = lane_utc(built)
     age = None if built_at is None else max(0, int((now - built_at).total_seconds()))
+    # The age of a row's score is the age of the read behind it, not the age of this file. generated_utc and age_s
+    # move every time these bytes are rebuilt, so a row whose score has not been re-read for an hour still read as
+    # fresh: 236 rows shared one age, all of them passing a 120-second gate. Each row now carries the instant its
+    # score was read and the seconds since, measured on every publish for every row in the map, carried rows
+    # included. A row with no read clock behind it reports None: 0 would say "read just now" when nothing was read.
+    for e in matches.values():
+        _read = lane_utc(e.get('score_read_at_utc'))
+        e['score_read_age_s'] = None if _read is None else max(0, int((now - _read).total_seconds()))
     doc = {'schema': prev.get('schema') or 1,
            'build': prev.get('build') or 'live_job',
            'generated_utc': built or stamp,

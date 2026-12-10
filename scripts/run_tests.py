@@ -39,6 +39,10 @@ class Collect(unittest.TestResult):
     def __init__(self):
         super().__init__()
         self.failed, self.errored, self.trace = [], [], {}
+        # Owner 2026-12-10 (parent): unittest's own addSubTest appends a failing subtest to self.failures
+        # without going through addFailure, so a harness that overrides only addFailure counts a red subtest
+        # as a pass. A green number that covers fewer tests than failed is worse than a red one.
+        self.subfailed, self.sub_parents = [], set()
 
     def addFailure(self, test, err):
         super().addFailure(test, err)
@@ -49,6 +53,16 @@ class Collect(unittest.TestResult):
         super().addError(test, err)
         self.errored.append(test.id())
         self.trace[test.id()] = self._exc_info_to_string(err, test)
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        if err is None:
+            return
+        # subtest.id() carries the parameters, so `test_x (side='home')` says which one broke.
+        ident = subtest.id()
+        self.subfailed.append(ident)
+        self.sub_parents.add(test.id())
+        self.trace[ident] = self._exc_info_to_string(err, test)
 
 
 def _temp_dirs():
@@ -106,16 +120,25 @@ def main(argv):
     suite.run(result)
 
     known_ids = known()
-    broken = result.failed + result.errored
-    new = [t for t in broken if t not in known_ids]
-    known_hit = [t for t in broken if t in known_ids]
+    broken = result.failed + result.errored + result.subfailed
+    # A known failure is tracked by test name; a subtest id carries its parameters after a space, and one
+    # name in the file covers every parameter of that test.
+    def is_known(ident):
+        return ident in known_ids or ident.split(' (', 1)[0] in known_ids
+
+    new = [t for t in broken if not is_known(t)]
+    known_hit = [t for t in broken if is_known(t)]
     # A named failure counts as stale only when the module it lives in was actually run: a step that runs one
     # module says nothing about the others, and must not report them as fixed.
     prefixes = tuple(name + '.' for name in names)
-    stale = sorted(k for k in known_ids if k.startswith(prefixes) and k not in broken)
-    passed = suite.countTestCases() - len(broken)
+    broke_bases = set(t.split(' (', 1)[0] for t in broken)
+    stale = sorted(k for k in known_ids if k.startswith(prefixes) and k not in broke_bases)
+    # A test whose subtest failed is not a pass: count the tests that broke, top-level and subtest owners alike.
+    broke_tests = set(result.failed) | set(result.errored) | result.sub_parents
+    passed = suite.countTestCases() - len(broke_tests)
 
     print('tests: %d passed, %d failed, %d errors' % (passed, len(result.failed), len(result.errored)))
+    print('subtests: %d failed' % len(result.subfailed))
     print('known: %d, new: %d, stale: %d' % (len(known_hit), len(new), len(stale)))
     for t in known_hit:
         print('  known  %s' % t)

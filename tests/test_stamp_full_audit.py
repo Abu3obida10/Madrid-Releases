@@ -44,11 +44,15 @@ class StampFullAuditFindsBothDirections(unittest.TestCase):
         return _git(self.dir, 'rev-parse', 'HEAD').strip()
 
     def run_audit(self):
+        # 2026-12-10: the audit used to report and never fail - that was the contract this helper asserted. A
+        # checker that cannot fail is a page, not a guard, and this one ran every 30 minutes with continue-on-error
+        # on top. The exit code now carries the verdict, so the helper asks for the report explicitly
+        # (--report-only) and the verdict is checked where it is the subject.
         p = subprocess.run([sys.executable, SCRIPT, '--dir', self.dir, '--rev', 'HEAD',
-                            '--watermark', self.wm, '--report', self.report,
+                            '--watermark', self.wm, '--report', self.report, '--report-only',
                             '--seed', '2000-01-01T00:00:00Z', '--files', 'match_channels.json'],
                            capture_output=True, text=True)
-        self.assertEqual(p.returncode, 0, 'the audit reports, it never fails a run: %s' % p.stderr)
+        self.assertEqual(p.returncode, 0, 'the report-only run must not fail: %s' % p.stderr)
         with open(self.report, encoding='utf-8') as fh:
             return json.load(fh)
 

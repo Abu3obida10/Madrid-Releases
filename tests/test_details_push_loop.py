@@ -23,7 +23,11 @@ BUILT = ('data/filgoal_match_pages.json', 'match_details', 'lineups_index.json',
 # builder inside the cycle; the test still asserts the push loop and the rebuild set, and nothing here loosens a check.
 STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups_window.py',
          'assert_fresh.py', 'resolve_365_fixtures.py', 'build_match_h2h.py', 'build_match_h2h_ar.py',
-         'resolve_fotmob_ids.py', 'record_resolver_run.py')
+         'resolve_fotmob_ids.py', 'record_resolver_run.py',
+         # the step drops stamp-only files before it pushes, so the harness has to carry the tool it calls: a step
+         # that names a script the work tree does not have stops there, and this test would never reach the push
+         # loop it is about.
+         'stamp_only_files.py')
 # build_match_h2h_ar.py is stubbed for the same reason: the Arabic competition pass now runs in this step (patch 0053),
 # so the fixture has to carry it or the step stops before the push loop this test is about. Its own behaviour is proved
 # in tests/test_build_match_h2h_ar_league.py.

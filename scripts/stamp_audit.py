@@ -42,14 +42,51 @@ def _git(directory, *args):
 
 
 def marker(doc):
-    """The marker the file carries, as text, or "" when it carries none."""
+    """The marker the file carries, as text, or "" when it carries none.
+
+    The fields are the ones feed_stamp.body() strips, not only updated/updated_at. body() also strips generated_at,
+    so a file whose only stamp is generated_at had a stamp this audit could not see - and the stamp-only commits
+    measured on main on 2026-12-10 were exactly those files: data/filgoal_match_pages.json,
+    data/fixture_365_ids.json and data/score_backfill.json carry generated_at and nothing else. An audit that cannot
+    read a file's stamp cannot judge whether the stamp described the body.
+    The served fields (served_at_utc, age_s, ...) are deliberately left out: they move on every write of a live
+    file, so counting them as the marker would make every live write look like a stamp-only one.
+    """
     if not isinstance(doc, dict):
         return ""
-    for f in feed_stamp.STAMP_FIELDS:
+    for f in feed_stamp.STAMP_FIELDS + feed_stamp.MIRROR_FIELDS:
         v = doc.get(f)
         if v:
             return str(v)
     return ""
+
+
+def stamped_data_files(root="."):
+    """The data/ files that carry a marker, so the audit can judge them too.
+
+    2026-12-10: the audit only looked at the published set, and every stamp-only commit measured on main was in
+    data/ (filgoal_match_pages, fixture_365_ids, score_backfill), so the one place the leak actually happened was
+    outside the audit entirely. A file is in scope when it carries a marker the writer is supposed to keep honest;
+    a file with no marker has nothing to audit and is not listed.
+    """
+    out = []
+    base = os.path.join(root, "data")
+    try:
+        names = sorted(os.listdir(base))
+    except OSError:
+        return out
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(base, name)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                doc = json.load(fh)
+        except (IOError, OSError, ValueError):
+            continue
+        if marker(doc):
+            out.append("data/" + name)
+    return out
 
 
 def digest(doc):

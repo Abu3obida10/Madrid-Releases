@@ -162,8 +162,13 @@ def main():
                     help="where a file with no watermark starts: the day the marker discipline was fixed")
     ap.add_argument("--no-watermark", action="store_true", help="read the watermark but do not write it back")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--report-only", action="store_true",
+                    help="write the report and exit 0 even when it found something (the pre-2026-12-10 behaviour)")
     a = ap.parse_args()
-    files = [f.strip() for f in a.files.split(",") if f.strip()] or list(SA.DEFAULT_FILES)
+    # 2026-12-10: the published set was the whole audit, and every stamp-only commit measured on main sat in
+    # data/, so the one place the leak happened was outside the audit.
+    files = ([f.strip() for f in a.files.split(",") if f.strip()]
+             or list(SA.DEFAULT_FILES) + SA.stamped_data_files(a.dir))
     started = time.time()
     try:
         git(a.dir, "rev-parse", "--verify", a.rev)
@@ -220,6 +225,13 @@ def main():
                      f["rows"]["from"], f["rows"]["to"], f["detail"]))
         print("STAMP_FULL_AUDIT %s: %d document(s) in %d file(s), %d finding(s), %.1fs"
               % (report["mode"], report["documents"], len(files), len(findings), duration))
+    # A checker that cannot fail is a page, not a guard: the workflow ran this every 30 minutes with
+    # continue-on-error and the script returned 0 whatever it found, so a stamp that moved over a still body was
+    # reported to nobody. Findings now fail the run. --report-only keeps the old behaviour for a caller that only
+    # wants the page.
+    if findings and not a.report_only:
+        print("STAMP_FULL_AUDIT: %d finding(s) - a marker that does not describe its body" % len(findings))
+        return 1
     return 0
 
 

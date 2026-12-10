@@ -37,7 +37,9 @@ jobs:
 
       - name: Full-history stamp audit
         id: audit
-        continue-on-error: true
+        # 2026-12-10: a checker that cannot fail is a page, not a guard. This step ran every 30 minutes with
+        # continue-on-error over the published set only, while every stamp-only commit measured on main sat in
+        # data/. The script now exits non-zero on a finding and covers data/.
         run: python3 scripts/stamp_full_audit.py --dir . --rev HEAD
 
       - name: Run page

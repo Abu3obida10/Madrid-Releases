@@ -1002,6 +1002,19 @@ def apply_live(rec, lv, tick):
                 _implied = _read - dt.timedelta(minutes=_minute + (15 if _minute > 45 else 0))
                 rec['kickoff_implied_utc'] = _implied.strftime('%Y-%m-%dT%H:%M:%SZ')
                 rec['kickoff_disagreement_minutes'] = round((_implied - _ko).total_seconds() / 60, 1)
+                # The sign is the finding, not the size. A negative disagreement says the minute-implied start is
+                # EARLIER than the published kickoff, so the clock on the page and the time we publish do not line
+                # up - a break that ran short, a long stoppage, or a match that started before the published time.
+                # 2026-12-10: measured 2026-12-09|19:00|ys:8370|ys:8315 at -13.6 minutes, and its own match page
+                # prints 19:00Z exactly, so the published kickoff is the one to keep and the implied value is the
+                # outlier. The row is marked, never corrected: a reader has to be able to find the row that
+                # disagreed instead of the disagreement being averaged away with the nineteen that agreed.
+                _sign = 'negative' if rec['kickoff_disagreement_minutes'] < 0 else 'positive'
+                rec['kickoff_implied_sign'] = _sign
+                if _sign == 'negative':
+                    rec['kickoff_implied_note'] = ('the minute-implied start is earlier than the published kickoff, '
+                                                   'so the clock and the published time do not line up; the '
+                                                   'published kickoff is unchanged')
             except (TypeError, ValueError):
                 pass
 

@@ -353,13 +353,77 @@ class TheRoundComesFromAPageAndNeverFromTheRow(unittest.TestCase):
         self.assertNotIn('round_ar_absent', rec)
         prov = rec['round_ar_provenance']
         self.assertEqual(prov['source'], 'ys_match_page')
-        self.assertEqual(prov['source_label'], 'ys_match_page.json#5795551')
+        self.assertEqual(prov['source_label'], 'channel_ys_layer.json#5795551')
         self.assertEqual(prov['as_listed'], 'الجولة 14 - مباراة الذهاب')
 
     def test_a_page_with_no_read_time_fills_nothing(self):
         rec = {'match_key': 'k'}
         self.assertEqual(B.apply_ys_page_round(rec, {'page_id': '1', 'round': 'الجولة 3'}), 0)
         self.assertNotIn('round_ar', rec)
+
+    def test_the_page_index_is_the_live_layer_and_takes_the_row_as_it_stands(self):
+        """The centre reads channel_ys_layer.json, not a copy of it: url verbatim, fetched_at, doubtful rows out."""
+        doc = {'matches': [
+            {'ys_match_id': '85338667', 'match_key': 'k1', 'url': 'https://www.ysscores.com/ar/match/85338667/x',
+             'fetched_at': '2026-12-09T06:54:06Z', 'match_score': 2.0, 'round': 'الجولة 16 - مباراة الذهاب',
+             'stadium': 'استاد نادي أمانة بغداد', 'referee': 'حكم ما', 'competition': 'الدوري العراقي'},
+            {'ys_match_id': '6861412', 'match_key': 'k2', 'url': 'https://www.ysscores.com/ar/match/6861412/x',
+             'fetched_at': '2026-12-09T07:00:00Z', 'match_score': 1.47, 'stadium': 'ملاعب أكاديمية أسباير'},
+            {'ys_match_id': '6860821', 'match_key': 'k3', 'url': 'https://www.ysscores.com/ar/match/6860821/x',
+             'fetched_at': '2026-12-09T07:01:00Z', 'match_score': 1.4, 'stadium': 'ملاعب أكاديمية أسباير'},
+            {'ys_match_id': '77', 'match_key': 'k4', 'url': 'https://www.ysscores.com/ar/match/77/x',
+             'stadium': 'استاد بلا وقت قراية'},
+        ]}
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, 'channel_ys_layer.json')
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(doc, f, ensure_ascii=False)
+            kept = B.YS_CHANNEL_LAYER
+            B.YS_CHANNEL_LAYER = path
+            try:
+                pages = B.load_ys_match_pages()
+            finally:
+                B.YS_CHANNEL_LAYER = kept
+        self.assertEqual(sorted(pages), ['85338667'])
+        page = pages['85338667']
+        self.assertEqual(page['source_url'], 'https://www.ysscores.com/ar/match/85338667/x')
+        self.assertEqual(page['read_at_utc'], '2026-12-09T06:54:06Z')
+        self.assertEqual(page['round'], 'الجولة 16 - مباراة الذهاب')
+        self.assertEqual(page['comp'], 'الدوري العراقي')
+        self.assertEqual(page['stadium'], 'استاد نادي أمانة بغداد')
+
+    def test_the_frozen_copy_witnesses_a_round_with_a_file_and_a_stamp_and_no_url(self):
+        """Pipeline parent 2026-12-10: the frozen ys_match_page.json is kept for the round and the stadium, which do
+        not change, and never for the referee. Its read has a file and a stamp and no url - a url built from its page
+        id opens another match - so the witness rule has to accept that pair, and only with a read time."""
+        rec = {'round_ar': 'الجولة 16 - مباراة الذهاب',
+               'round_ar_provenance': {'source': 'ys_match_page', 'source_label': 'ys_match_page.json#123 (frozen_2026-12-06)',
+                                       'read_at_utc': '2026-12-06T01:11:48Z', 'as_listed': 'الجولة 16 - مباراة الذهاب'}}
+        self.assertTrue(B.round_witnessed(rec))
+        self.assertEqual(B.settle_round_line(rec), B.ROUND_NAMED)
+        rec['round_ar_provenance'].pop('read_at_utc')
+        self.assertFalse(B.round_witnessed(rec), 'a file name with no read time is still not a witness')
+
+    def test_the_frozen_loader_claims_no_url_and_names_its_stamp(self):
+        doc = {'generated_at': '2026-12-06T01:11:48Z',
+               'pages': {'123': {'round': 'الجولة 16 - مباراة الذهاب', 'stadium': 'استاد', 'referee': 'حكم'}}}
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, 'ys_match_page.json')
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(doc, f, ensure_ascii=False)
+            kept = B.YS_FROZEN_MATCH_PAGE
+            B.YS_FROZEN_MATCH_PAGE = path
+            try:
+                pages = B.load_frozen_ys_match_pages()
+            finally:
+                B.YS_FROZEN_MATCH_PAGE = kept
+        page = pages['123']
+        self.assertNotIn('source_url', page)
+        self.assertEqual(page['read_at_utc'], '2026-12-06T01:11:48Z')
+        self.assertEqual(page['page_source'], 'frozen_2026-12-06')
+        self.assertEqual(B.round_source_label(page), 'ys_match_page.json#123 (frozen_2026-12-06)')
+        self.assertEqual(B.round_source_label({'page_id': '9', 'page_source': 'live'}),
+                         'channel_ys_layer.json#9')
 
     def test_the_loader_counts_a_header_it_could_not_split(self):
         with tempfile.TemporaryDirectory() as td:

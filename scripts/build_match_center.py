@@ -68,7 +68,15 @@ COMMENTATOR_ABSENT = os.path.join(ROOT, 'pipeline', 'commentator_absent.json')
 NOT_A_ROW_REASON = ('read_not_delivered', 'read_no_commentator_field')
 SCORERS = os.path.join(ROOT, 'match_scorers.json')
 YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
-YS_MATCH_PAGE = os.path.join(ROOT, 'ys_match_page.json')
+# Pipeline parent 2026-12-10: the centre reads the lane that reads the page, not a copy of it. The old
+# `ys_match_page.json` has no write site in the repo and stamped all 222 pages with one time.
+YS_CHANNEL_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
+# The two rows that file mapped to a page on its own lowest scores (1.47 on 2026-12-10|13:30|ys:6585|ys:1068865,
+# 1.4 on 2026-12-10|16:00|ys:74659|ys:5936). A page read for one fixture and filed under another gives its
+# stadium and its referee to the wrong row, so those two witness nothing.
+DOUBTFUL_MATCH_SCORES = (1.47, 1.4)
+# The frozen copy: a file with no write site in the repo, kept only for the fields that cannot rot.
+YS_FROZEN_MATCH_PAGE = os.path.join(ROOT, 'ys_match_page.json')
 MATCH_DETAILS_DIR = os.path.join(ROOT, 'match_details')
 FILGOAL_PAGES = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
 SCORE_BACKFILL = os.path.join(ROOT, 'data', 'score_backfill.json')
@@ -3670,25 +3678,83 @@ YS_PAGE_URL = 'https://www.ysscores.com/ar/match/%s/x'
 
 
 def load_ys_match_pages():
-    """ys match id -> what the page carried, with the page and the moment it was read.
+    """ys match id -> what that fixture's page carried, with the page and the moment it was read.
 
-    ys_match_page.json is derived from channel_ys_layer.json: the channel lane already GETs the ysscores page once per
-    cycle and reads ملعب المباراة / الحكم / القناة / المعلق off it. The file stamps one time for the whole run, so
-    `read_at_utc` here is that run's stamp and the row says so, and the page is the URL the file names for its own
-    source.
+    Pipeline parent 2026-12-10: this read `ys_match_page.json`, a file with no write site in the repo
+    (`scripts/archived_files.py` says so), one `generated_at` for all 222 pages, and five days on it when the move
+    was asked for. Every row that took its round or its stadium witness from it carried the same read time
+    (`2026-12-06T01:11:48Z` on 104 rows), which is a stamp and not a read: a row that says "read at" has to name the
+    moment somebody looked. The lane that looks is `channel_ys_layer.json`, one GET per fixture 62 s apart, and it
+    writes each row with its own `url` and `fetched_at`.
+
+    So the index is built from the layer, and three things are taken as the row states them:
+      * `url` verbatim. The id in that url is the site's own page id (`/ar/match/85338667/x`) and is not the
+        fixture's ids in `match_key` (`ys:165213|ys:1788842`), so a url built from the key opens another match:
+        0 of 17 checked match. `YS_PAGE_URL % mid` built exactly that.
+      * `fetched_at` as the read time. A row with no read time witnesses nothing and is not an entry.
+      * a row the lane's own mapping scored 1.47 or 1.4 is left out: that is the lane saying it is not sure this
+        page is this fixture, and a stadium or a referee off the wrong page is worse than none.
+
+    The page dict keeps the keys the centre already reads (`round`, `stadium`, `referee`, `comp`), so no caller
+    changes.
     """
     try:
-        with open(YS_MATCH_PAGE, encoding='utf-8') as f:
+        with open(YS_CHANNEL_LAYER, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for row in (doc.get('matches') or []):
+        if not isinstance(row, dict):
+            continue
+        mid = str(row.get('ys_match_id') or '')
+        url = row.get('url')
+        at = row.get('fetched_at')
+        if not mid or not url or not at:
+            continue
+        if row.get('match_score') in DOUBTFUL_MATCH_SCORES:
+            continue
+        page = {'page_id': mid, 'source_url': url, 'read_at_utc': at,
+                'round': row.get('round'), 'stadium': row.get('stadium'),
+                'referee': row.get('referee'), 'comp': row.get('competition')}
+        out[mid] = {k: v for k, v in page.items() if v not in (None, '')}
+    return out
+
+
+def load_frozen_ys_match_pages():
+    """The same index built from `ys_match_page.json`, kept for the two fields that do not change.
+
+    Pipeline parent 2026-12-10: the referee comes off the live layer only - it is written after the match and a
+    five-day-old stamp on it is a wrong or missing name - but a round and a stadium are the same value whenever they
+    were read: «الجولة 16» does not change. So the frozen file is not thrown away in one move; it stands behind the
+    two fields that cannot rot, every row it supplies says which read it came from (`round_source`,
+    `stadium_source`), and the run counts how many rows still rest on it. When that number reaches zero the file can
+    go.
+
+    The entries carry `page_source` = `frozen_<date of its stamp>`, so the row names the read it came from instead of
+    saying "the page", and the stamp is read off the file rather than typed here.
+    """
+    try:
+        with open(YS_FROZEN_MATCH_PAGE, encoding='utf-8') as f:
             doc = json.load(f)
     except (OSError, ValueError):
         return {}
     at = doc.get('generated_at') or doc.get('ingested_at')
+    label = 'frozen_%s' % str(at or 'unknown')[:10]
     out = {}
     for mid, page in (doc.get('pages') or {}).items():
         if isinstance(page, dict):
-            out[str(mid)] = dict(page, page_id=str(mid), read_at_utc=at,
-                                 source_url=YS_PAGE_URL % mid)
+            # no source_url: this file never stored one, and a url built from the page id opens another match
+            out[str(mid)] = dict(page, page_id=str(mid), read_at_utc=at, page_source=label)
     return out
+
+
+def round_source_label(page):
+    """The file and the read behind a round: the live layer, or the frozen copy with the date of its stamp."""
+    _src = (page or {}).get('page_source') or 'live'
+    if _src == 'live':
+        return 'channel_ys_layer.json#%s' % (page or {}).get('page_id')
+    return 'ys_match_page.json#%s (%s)' % ((page or {}).get('page_id'), _src)
 
 
 def _round_words(v):
@@ -3727,9 +3793,10 @@ def settle_round(rec, page=None):
         listed = (page.get('round') or '').strip()
         if listed and cur and same_round(listed, cur):
             prov = {'source': 'ys_match_page',
-                    'source_label': 'ys_match_page.json#%s' % page.get('page_id'),
+                    'source_label': round_source_label(page),
                     'source_url': page.get('source_url'), 'read_at_utc': page.get('read_at_utc'),
                     'as_listed': listed}
+            rec['round_source'] = page.get('page_source') or 'live'
     if cur:
         rec['round_ar_provenance'] = prov or {'source': 'unrecorded', 'source_label': 'match_center.json',
                                               'witness': 'none'}
@@ -3760,9 +3827,17 @@ ROUND_ABSENT_REMOVED = 'removed_unwitnessed'
 
 
 def round_witnessed(rec):
-    """A round is witnessed when the row says which page it was read off and when that read happened."""
+    """A round is witnessed when the row says which page it was read off and when that read happened.
+
+    Pipeline parent 2026-12-10: a round read out of the frozen `ys_match_page.json` has a file and a stamp but no
+    url - the file never stored one, and a url built from its page id opens another match (0 of 17 checked) - so a
+    witness is the read time plus either the page it was read off or the file it was read through. A round with no
+    read time is still not witnessed, which is the case this rule was written for.
+    """
     prov = rec.get('round_ar_provenance') or {}
-    return bool(prov.get('source_url') and prov.get('read_at_utc'))
+    if not prov.get('read_at_utc'):
+        return False
+    return bool(prov.get('source_url') or str(prov.get('source_label') or '').startswith('ys_match_page.json'))
 
 
 def settle_round_line(rec):
@@ -3984,7 +4059,8 @@ def apply_ys_page_round(rec, page):
     listed = (page.get('round') or '').strip()
     if not listed or not ARABIC_RE.search(listed):
         return 0
-    if not (page.get('source_url') and page.get('read_at_utc')):
+    if not (page.get('read_at_utc') and (page.get('source_url')
+                                        or str(page.get('page_source') or '').startswith('frozen'))):
         return 0
     if cur:
         # the row carried a round with no page behind it: the page states one, so the page's words replace it and the
@@ -3994,9 +4070,10 @@ def apply_ys_page_round(rec, page):
         rec['round_note'] = 'the row carried "%s" with no page behind it; the page states this one' % cur
     rec['round_ar'] = shape_round(listed) or listed
     rec['round_ar_provenance'] = {'source': 'ys_match_page',
-                                  'source_label': 'ys_match_page.json#%s' % page.get('page_id'),
+                                  'source_label': round_source_label(page),
                                   'source_url': page.get('source_url'),
                                   'read_at_utc': page.get('read_at_utc'), 'as_listed': listed}
+    rec['round_source'] = page.get('page_source') or 'live'
     rec.pop('round_ar_absent', None)
     return 1
 
@@ -5177,6 +5254,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # the round and the stadium take the same discipline: one form, and the page behind the value. Both are written
     # on the final row set, next to the referee, so no lane can leave either in the shape it arrived in.
     _ys_pages = load_ys_match_pages()
+    _ys_frozen_pages = load_frozen_ys_match_pages()
     _ch_by_key = {}
     for _ch in channels_rows or []:
         for _k in [_ch.get('match_key')] + list(_ch.get('legacy_keys') or []):
@@ -5190,10 +5268,21 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         return None
 
     def ys_page_of(rec):
+        """The live layer's page for this row, or the frozen read when the layer has none.
+
+        Pipeline parent 2026-12-10: the referee never comes from here (it is read off the live layer by
+        `apply_ys_ref`), so this index only feeds the round and the stadium, and those two may fall back to the
+        frozen copy. Every page carries `page_source` so the row can say which read stands behind it.
+        """
         _ch = ch_of(rec)
-        if _ch:
-            return _ys_pages.get(str(_ch.get('ys_match_id') or ''))
-        return None
+        if not _ch:
+            return None
+        _mid = str(_ch.get('ys_match_id') or '')
+        _live = _ys_pages.get(_mid)
+        if _live:
+            return dict(_live, page_source='live')
+        _frozen = _ys_frozen_pages.get(_mid)
+        return dict(_frozen) if _frozen else None
 
     _fg_rounds = load_filgoal_rounds()[0]
     _dv_by_key = load_match_details_venues()
@@ -5221,12 +5310,28 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             rec['round_alt'] = {'value': _fg_here['stage'], 'source': 'filgoal_match_page',
                                 'source_url': _fg_here['source_url'], 'read_at_utc': _fg_here['read_at_utc']}
         settle_round_line(rec)
-        settle_stadium(rec, [p for p in (vr_of(rec), ys_of(rec), lv_of(rec), _page) if isinstance(p, dict)],
-                       latin=stadium_latin_alternative(rec, dv_of(rec)))
+        _stad_state = settle_stadium(
+            rec, [p for p in (vr_of(rec), ys_of(rec), lv_of(rec), _page) if isinstance(p, dict)],
+            latin=stadium_latin_alternative(rec, dv_of(rec)))
+        # which page read stands behind the stadium field on this row: the fill lanes are named in
+        # stadium_ar_provenance, and this says whether the page that judged the blank was the live one or the frozen copy
+        if _page is not None and _stad_state in (STADIUM_PAGE_HAS_NONE, LATIN_ONLY):
+            rec['stadium_source'] = _page.get('page_source') or 'live'
         _dc = _dc_by_key.get(rec.get('match_key'))
         apply_details_coaches(rec, _dc)
         settle_coach_line(rec, _dc)
         annotate_competition_provenance(rec, ch_of(rec), _page)
+
+    # Pipeline parent 2026-12-10: the number that says when the frozen copy can go. A row whose round or stadium
+    # rests on it is a row that would lose the value when the file is removed, so the file stays until both are zero.
+    _rnd_src, _stad_src = {}, {}
+    for rec in out:
+        _rnd_src[rec.get('round_source') or 'no_page'] = _rnd_src.get(rec.get('round_source') or 'no_page', 0) + 1
+        _stad_src[rec.get('stadium_source') or 'no_page'] = _stad_src.get(rec.get('stadium_source') or 'no_page', 0) + 1
+    print('round source on the published rows: %s' % ', '.join('%s %d' % kv for kv in sorted(_rnd_src.items())))
+    print('stadium source on the published rows: %s' % ', '.join('%s %d' % kv for kv in sorted(_stad_src.items())))
+    print('referee source: the live layer only (apply_ys_ref reads channel_ys_layer.json); the frozen copy never '
+          'supplies a name')
 
     # a key with no kickoff time is not a match key: hold the row out of matches[] with its reason instead of
     # serving a row the app cannot place. A row comes back on its own once its key carries a time.

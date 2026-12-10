@@ -233,7 +233,10 @@ def extract(page):
         out['channel'] = ch
     if cm:
         out['commentator'] = cm
-    for label, key in (('ملعب المباراة', 'stadium'), ('الحكم', 'referee')):
+    # Pipeline parent 2026-12-10: the round joins the same block, so the centre can take its round witness from a
+    # row that carries the read that produced it. The block prints `الجولة | الجولة 16 - مباراة الذهاب`, the same
+    # string the frozen ys_match_page.json held, and it costs no request: this page is already in hand.
+    for label, key in (('ملعب المباراة', 'stadium'), ('الحكم', 'referee'), ('الجولة', 'round')):
         m = re.search(label + r' \| ([^|]{2,70}?)( \||$)', t)
         if m:
             out[key] = clean(m.group(1))

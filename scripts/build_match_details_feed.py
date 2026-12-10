@@ -1013,10 +1013,32 @@ NOT_A_LOSS_PATHS = ('venue.capacity', 'venue.country_code', 'venue.name_latin', 
 REASON_PATHS = ('absent_reason', 'dropped_reason')
 
 
+def is_a_reason_not_a_value(path):
+    """Whether a path names the record of an absence rather than a value a page states.
+
+    A block says why one of its keys is not published by writing `<key>_absent` beside where the key would be, and
+    the row carries the sentence under `no_read_reason`. Those are the pipeline's own words about a value, not the
+    value: the build writes one where a field used to be, and the next build finds the path gone and counts it as a
+    field the last build published. Measured on the served set at 2026-12-10T09:25:51Z: 175 of the 276 stopped
+    documents name a reason as a lost field, 229 of the names are `next_match_absent`, and on 149 of those documents
+    the reason is the only thing the stop names - the row is frozen on an old copy because its own record of a drop
+    went missing.
+
+    Only the last segment is read: `teams.home.next_match_absent` is a reason, `teams.home.next_match` is not.
+    """
+    last = str(path or '').split('.')[-1]
+    return last.endswith('_absent') or last == 'no_read_reason'
+
+
 def is_loss(path):
     """Whether a published path that went missing is a loss the row has to stop for."""
     p = str(path or '')
     if p.split('.')[0] in REASON_PATHS:
+        return False
+    # A reason is not a value. The stop rule counts a path the previous file carried and this build cannot restate,
+    # and a reason for a drop is written by the build itself - so a build that writes it and a later build that does
+    # not reads as a published value that went missing, which freezes the row on the copy the reason was about.
+    if is_a_reason_not_a_value(p):
         return False
     # A build mark is never a loss, wherever the question is asked. The two
     # callers already filter BUILD_METADATA themselves, and this keeps a third one from reintroducing the defect

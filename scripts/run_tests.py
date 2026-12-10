@@ -114,8 +114,16 @@ def main(argv):
     temp_before = _temp_dirs() if not argv else None
     loader = unittest.TestLoader()
     suite = unittest.TestSuite()
+    # Pipeline parent 2026-12-10: a module that collects nothing is not a pass. Nineteen tests in three files were
+    # written as module-level functions, so the loader took none of them and the run printed `0 passed, 0 failed,
+    # 0 errors` - a number that reads as green and covers nothing. The total hid it because the sum stayed
+    # self-consistent; the question has to be asked per module, and the module named.
+    empty = []
     for name in names:
-        suite.addTests(loader.loadTestsFromName(name))
+        loaded = loader.loadTestsFromName(name)
+        if loaded.countTestCases() == 0:
+            empty.append(name)
+        suite.addTests(loaded)
     result = Collect()
     suite.run(result)
 
@@ -152,6 +160,11 @@ def main(argv):
         ceiling = temp_ceiling()
         print('temp dirs left behind: %d (ceiling %s, e.g. %s)'
               % (len(leaked), 'none recorded' if ceiling is None else ceiling, ', '.join(leaked[:5]) or 'none'))
+    for name in empty:
+        print('  empty  %s (0 tests collected: a module that runs nothing is not a pass)' % name)
+    if empty:
+        print('FAILED: %d module(s) collected no tests' % len(empty))
+        return 1
     if new:
         print('FAILED: %d failure(s) not in scripts/known_failures.txt' % len(new))
         return 1

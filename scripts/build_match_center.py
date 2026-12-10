@@ -5225,7 +5225,8 @@ def main(argv=None):
         doc['matches'],
         kickoff_policy.load_slots(os.path.join(ROOT, 'data', 'kickoff_slots.json')),
         kickoff_policy.load_pins(os.path.join(ROOT, 'data', 'kickoff_pins.json')),
-        now_utc())
+        # `now_utc()` is the formatter every writer prints; the policy needs the moment itself.
+        dt.datetime.now(dt.timezone.utc))
     # 2026-12-10: every row leaves this build with the whole kickoff block, whether or not a branch of apply()
     # touched it and whether or not it was carried in from the published file. The defaulted ones are counted, so
     # a row that no path claimed is a number in the log instead of a key that is simply not there.

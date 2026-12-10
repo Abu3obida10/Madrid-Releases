@@ -815,6 +815,11 @@ def apply(rows, slots=None, pins=None, now=None):
     slots = slots or {}
     pins = pins or {}
     now = now or dt.datetime.now(dt.timezone.utc)
+    # A caller that already holds the moment as the ISO stamp every writer prints must not reach `now.strftime`
+    # as a string: the pin branch below is the only place that needs a moment, and it is reached by a correction
+    # that moves a kickoff - so the crash waited for the first row that moved instead of failing at import.
+    if isinstance(now, str):
+        now = _utc(now) or dt.datetime.now(dt.timezone.utc)
     counts = {'rows': 0, 'corrected': 0, 'corrected_from_rejected_key': 0, 'pinned_not_announced': 0,
               'impossible_slot': 0, 'unusual_slot': 0,
               'kept': 0, 'unchecked': 0, 'unmatched_pins': 0, 'date_moved_without_window': 0}

@@ -47,7 +47,7 @@ jobs:
               exit "$status"
             fi
             git commit -qm "integrity: served files read from the worker, $(date -u +%H:%MZ)"
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_publish_integrity_state tests.test_publish_integrity_chalked_off tests.test_publish_integrity_key_time tests.test_publish_integrity_vanished tests.test_push_verify_directory' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files health/publish_integrity.json
               exit "$status"
             fi

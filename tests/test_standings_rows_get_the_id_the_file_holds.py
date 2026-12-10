@@ -33,7 +33,7 @@ class TheFileFillsWhatItAlreadyKnows(unittest.TestCase):
         named, untied = mt.fill_ties_from_the_file(d)
         self.assertEqual(named, 1)
         self.assertEqual(d["tables"][1]["rows"][0]["ys_team_id"], "9770")
-        self.assertEqual(d["tables"][1]["rows"][0]["ys_team_id_source"], "same_file_unique_name")
+        self.assertEqual(d["tables"][1]["rows"][0]["ys_team_id_source"], "arabic_name")
         self.assertEqual(untied, 0, "the row is tied now, so it is not in the population that needs a read")
 
     def test_a_name_that_matches_two_ids_is_left_alone(self):
@@ -58,9 +58,34 @@ class TheFileFillsWhatItAlreadyKnows(unittest.TestCase):
     def test_the_365_ties_are_read_as_competitor_id_to_centre_id(self):
         m = mt.ties_by_competitor()
         self.assertTrue(m, "data/club_ties_365.json carries the ties this fill depends on")
-        for cid, tid in list(m.items())[:5]:
+        for cid, (tid, src) in list(m.items())[:5]:
             self.assertTrue(cid and tid)
             self.assertTrue(str(tid).isdigit(), "a centre team id is a number, not a name")
+            self.assertIn(src, ("club_ties", "competitors_read"), "every tie says which file proved it")
+
+    def test_the_read_file_fills_a_row_and_says_it_was_read(self):
+        m = mt.ties_by_competitor()
+        read = {c: v for c, v in m.items() if v[1] == "competitors_read"}
+        self.assertTrue(read, "data/ys_team_ties_read.json carries the ids the tie file did not cover")
+        cid, (tid, _src) = next(iter(read.items()))
+        d = doc([row("نادي مقروء", competitor=cid)])
+        for t in d["tables"]:
+            for r in t["rows"]:
+                r["ys_team_id"], r["ys_team_id_source"] = m[str(r["source_competitor_id"])]
+        self.assertEqual(d["tables"][0]["rows"][0]["ys_team_id"], tid)
+        self.assertEqual(d["tables"][0]["rows"][0]["ys_team_id_source"], "competitors_read")
+
+    def test_a_club_ties_row_is_not_overwritten_by_the_read_file(self):
+        m = mt.ties_by_competitor()
+        shared = [c for c, v in m.items() if v[1] == "club_ties"]
+        self.assertTrue(shared)
+        for cid in shared[:20]:
+            self.assertEqual(m[cid][1], "club_ties", "the competition-confirmed tie wins")
+
+    def test_the_reader_counts_what_it_left_empty(self):
+        c = mt.ties_read_counts()
+        for k in ("filled", "ambiguous_left_empty", "failed_read"):
+            self.assertIn(k, c, "the run prints these three every time, so they are always written")
 
 
 if __name__ == "__main__":

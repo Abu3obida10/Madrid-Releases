@@ -273,28 +273,52 @@ def season_name(d):
 
 
 TIES365 = os.path.join(ROOT, 'data', 'club_ties_365.json')
+TIESREAD = os.path.join(ROOT, 'data', 'ys_team_ties_read.json')
 _ties_cache = {}
 
 
-def ties_by_competitor():
-    """{365scores competitor id: centre team id} from data/club_ties_365.json, each row carrying its own evidence.
+def _load_json(path):
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
 
-    The file ties a club's 365scores competitor id to the centre team id, with the source URL and the read time on
-    every row. It is a tie between two systems' identities, never a claim about the club.
+
+def ties_by_competitor():
+    """{365scores competitor id: (centre team id, source)} from the two files that carry a tie.
+
+    data/club_ties_365.json ties a club's competitor id to the centre team id with the source URL and read time on
+    every row, and its ties are confirmed against the competition the club plays in, so it wins. data/ys_team_ties_
+    read.json is the reader's output for the ids that file did not cover: same evidence shape, weaker confirmation,
+    so it never overwrites a club_ties row. The source travels with the id, because a filled id that cannot say
+    where it came from is a number nobody can check.
     """
     if 'm' in _ties_cache:
         return _ties_cache['m']
     m = {}
-    try:
-        doc = json.load(open(TIES365, encoding='utf-8'))
+    for path, src in ((TIES365, 'club_ties'), (TIESREAD, 'competitors_read')):
+        try:
+            doc = _load_json(path)
+        except Exception as e:                                        # noqa: BLE001 - a missing file is a reason
+            print('  %s not read (%s) - %s ties this run' % (os.path.basename(path), e, src))
+            continue
         for t in (doc.get('ties') or []):
             cid, tid = str(t.get('c365_competitor_id') or ''), str(t.get('centre_team_id') or '')
-            if cid and tid:
-                m[cid] = tid
-    except Exception as e:
-        print('  club_ties_365 not read (%s) - no ties this run' % e)
+            if cid and tid and cid not in m:
+                m[cid] = (tid, src)
     _ties_cache['m'] = m
     return m
+
+
+def ties_read_counts():
+    """The reader's own counters: how many ids it filled, left ambiguous, could not read."""
+    if 'c' in _ties_cache:
+        return _ties_cache['c']
+    c = {}
+    try:
+        c = (_load_json(TIESREAD).get('counts') or {})
+    except Exception:                                                 # noqa: BLE001 - absent file, absent counters
+        c = {}
+    _ties_cache['c'] = c
+    return c
 
 
 def fill_ties_from_the_file(doc):
@@ -319,7 +343,7 @@ def fill_ties_from_the_file(doc):
             ids = seen.get((r.get('name_ar') or '').strip()) or set()
             if len(ids) == 1:
                 r['ys_team_id'] = next(iter(ids))
-                r['ys_team_id_source'] = 'same_file_unique_name'
+                r['ys_team_id_source'] = 'arabic_name'
                 named += 1
     untied = sum(1 for t in doc.get('tables') or [] for r in (t.get('rows') or [])
                  if not r.get('ys_team_id') and r.get('source_competitor_id'))
@@ -443,18 +467,19 @@ def main():
             _r['season'] = season
         # Pipeline parent 2026-12-10: two fills that need no read of their own, before anything is called missing.
         # 250 of 554 published rows carried no ys_team_id, so they joined a match by name and a name is not an
-        # identity. 37 of them are tied by the 365scores competitor id this row already carries (club_ties_365),
-        # and 12 more resolve to exactly one team id by their Arabic name elsewhere in this same file.
-        _tied = 0
+        # identity. Some are tied by the 365scores competitor id this row already carries (club_ties, then the
+        # ids that file did not cover read from the source itself), and some resolve to exactly one team id by
+        # their Arabic name elsewhere in this same file. The source goes on the row so the number can be checked.
+        _tied = {}
         for _r in new_rows:
             if _r.get('ys_team_id'):
                 continue
-            _tid = ties_by_competitor().get(str(_r.get('source_competitor_id') or ''))
-            if _tid:
-                _r['ys_team_id'] = _tid
-                _r['ys_team_id_source'] = 'club_ties_365'
-                _tied += 1
-        stats['tied_by_365'] = stats.get('tied_by_365', 0) + _tied
+            _tie = ties_by_competitor().get(str(_r.get('source_competitor_id') or ''))
+            if _tie:
+                _r['ys_team_id'], _r['ys_team_id_source'] = _tie
+                _tied[_tie[1]] = _tied.get(_tie[1], 0) + 1
+        stats['tied_by_club_ties'] = stats.get('tied_by_club_ties', 0) + _tied.get('club_ties', 0)
+        stats['tied_by_competitors_read'] = stats.get('tied_by_competitors_read', 0) + _tied.get('competitors_read', 0)
         table = {'league_id': league_id,
                  'season': season,
                  'league_name_latin': (old or {}).get('league_name_latin') or cname,
@@ -476,10 +501,13 @@ def main():
         stats['rows'] += len(new_rows)
 
     _named, _untied = fill_ties_from_the_file(doc)
-    stats['tied_by_name_in_file'] = _named
+    stats['tied_by_arabic_name'] = _named
     stats['untied_with_a_competitor_id'] = _untied
-    print('ys_team_id: tied by 365 competitor id %(tied_by_365)d, by a unique name in this file %(tied_by_name_in_file)d, '
-          'still untied with a competitor id %(untied_with_a_competitor_id)d' % stats)
+    _rc = ties_read_counts()
+    print('ys_team_id: filled club_ties %(tied_by_club_ties)d, arabic_name %(tied_by_arabic_name)d, '
+          'competitors_read %(tied_by_competitors_read)d | ambiguous_left_empty %(amb)d, failed_read %(fail)d '
+          '| still untied with a competitor id %(untied_with_a_competitor_id)d'
+          % dict(stats, amb=_rc.get('ambiguous_left_empty', 0), fail=_rc.get('failed_read', 0)))
 
     print('linked=%(linked)d unlinked=%(unlinked)d no_table=%(no_table)d refused=%(refused)d updated=%(updated)d added=%(added)d rows=%(rows)d' % stats)
     # A carry that fell back to the name is worth counting: it is the case that breaks when the source rewrites a

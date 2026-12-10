@@ -174,21 +174,30 @@ class TickerTests(unittest.TestCase):
             ('2026-12-06T13:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا مساء اليوم'),
             ('2026-12-06T22:30:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري مساء اليوم')), NOW, stats=stats)
         win = stats['window']['minutes']
-        self.assertEqual(win, B.DISPLAY_MINUTES)
-        self.assertEqual(win, 120)
-        self.assertNotIn('widened', stats['window'])
+        # 2026-12-10: one fresh line is not a strip. The ladder widens the window until five lines can
+        # stand on it, the file states the window it used, and a line it had to reach for says so on itself.
+        self.assertEqual(win, 1440)
+        self.assertEqual(B.doc_window(stats), win)
         for it in items:
             self.assertLessEqual(B.age_minutes(it['published_at'], NOW), win)
         self.assertIn('الأهلي', ' '.join(i['title_ar'] for i in items))
-        self.assertNotIn('إشبيلية', ' '.join(i['title_ar'] for i in items))
+        reached = [i for i in items if 'إشبيلية' in i['title_ar']]
+        self.assertEqual(len(reached), 1)
+        self.assertTrue(reached[0].get('past_window'))
+        self.assertFalse([i for i in items if 'الأهلي' in i['title_ar'] and i.get('past_window')])
         self.assertEqual(B.age_minutes('2026-12-06T20:30:00Z', NOW), 60)
 
     def test_the_log_keeps_the_day_the_served_file_does_not(self):
-        items, log = B.build(posts(
-            ('2026-12-06T05:00:00Z', 'مباراة الأهلي والزمالك في الدوري المصري اليوم'),
-            ('2026-12-06T22:30:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا اليوم')), NOW)
-        self.assertEqual(len(items), 1)
-        self.assertEqual(len(log), 2)
+        # a strip that the two-hour tier can fill: the five-hour-old line stays in the log and off the screen.
+        # 2026-12-10: the ladder is why this needs six fresh lines - with two, the file would reach for the old
+        # one on purpose, and this test is about the log, not about the ladder.
+        fresh = [('2026-12-06T20:%02d:00Z' % i,
+                  'مباراة الأهلي والزمالك في الدوري المصري رقم %d' % i) for i in range(0, 6)]
+        fresh.append(('2026-12-06T05:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا اليوم'))
+        items, log = B.build(posts(*fresh), NOW)
+        self.assertEqual(len(items), 6)
+        self.assertEqual(len(log), 7)
+        self.assertNotIn('إشبيلية', ' '.join(i['title_ar'] for i in items))
         self.assertGreater(B.age_minutes('not-a-date', NOW), 360)
 
     def test_the_cap_is_the_display_window_not_a_forty_item_budget(self):
@@ -1054,12 +1063,23 @@ class FeedLayerTests(unittest.TestCase):
         self.assertEqual(items[0]['id'], 'abc123')
         self.assertIn('carried_at', items[0])
 
-    def test_a_carried_headline_outside_the_display_window_is_dropped(self):
-        prev = [{'id': 'abc123', 'title_ar': 'خبر قديم من اليوم السابع', 'published_at': '2026-12-06T10:00:00Z',
-                 'source': 'youm7_sport', 'url': 'u'}]
-        items, _ = B.build({}, NOW, prev_items=prev, failed_sources=['youm7_sport'])
+    def test_a_carried_headline_outside_the_build_window_is_dropped(self):
+        # 2026-12-10: the ladder can reach twenty-four hours, so "older than the display window" stopped
+        # being a drop - a strip that cannot be filled takes the old line and marks it past_window. What is still
+        # a drop is a line older than the build window itself.
+        old_row = {'id': 'abc123', 'title_ar': 'خبر قديم من اليوم السابع', 'published_at': '2026-12-05T10:00:00Z',
+                   'source': 'youm7_sport', 'url': 'u'}
+        items, _ = B.build({}, NOW, prev_items=[old_row], failed_sources=['youm7_sport'])
         self.assertEqual(items, [])
 
+    def test_a_carried_headline_inside_the_build_window_fills_an_empty_strip_and_says_its_age(self):
+        near = {'id': 'abc124', 'title_ar': 'خبر من اليوم السابع من إحدى عشرة ساعة',
+                'published_at': '2026-12-06T10:00:00Z', 'source': 'youm7_sport', 'url': 'u'}
+        stats = {}
+        items, _ = B.build({}, NOW, prev_items=[near], failed_sources=['youm7_sport'], stats=stats)
+        self.assertEqual([i['id'] for i in items], ['abc124'])
+        self.assertEqual(stats['window']['minutes'], 1440)
+        self.assertTrue(items[0]['past_window'])
     def test_an_arabic_dated_feed_is_dated(self):
         xml = ('<rss><channel><item><title><![CDATA[الأهلي يفوز على الزمالك في الدوري]]></title>'
                '<link>https://www.youm7.com/story/9</link>'
@@ -2491,13 +2511,31 @@ class TheWindowIsFixedTest(unittest.TestCase):
     the window to fill it. The only cap is MAX_ITEMS, and it trims length, never freshness.
     """
 
-    def test_the_window_is_two_hours_and_nothing_raises_it(self):
+    def test_the_window_is_two_hours_until_the_strip_cannot_be_filled(self):
         self.assertEqual(B.DISPLAY_MINUTES, 120)
         self.assertEqual(B.display_minutes(), 120)
         self.assertEqual(B.doc_window({}), 120)
-        self.assertEqual(B.doc_window({'window': {'minutes': 600}}), 120)
         self.assertEqual(B.doc_window(None), 120)
         self.assertLessEqual(B.DISPLAY_MINUTES, B.DISPLAY_MINUTES_MAX)
+        # the ladder is the only thing that widens it, and it says which tier it used
+        self.assertEqual(B.DISPLAY_TIERS, (120, 360, 1440))
+        self.assertEqual(B.doc_window({'window': {'minutes': 360}}), 360)
+
+    def test_a_thin_hour_reaches_for_older_lines_and_a_full_one_does_not(self):
+        now = B.dt.datetime(2026, 12, 10, 2, 0, tzinfo=B.dt.timezone.utc)
+
+        def at(minutes):
+            return (now - B.dt.timedelta(minutes=minutes)).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+        full = [{'published_at': at(10 + i)} for i in range(30)]
+        self.assertEqual(B.choose_display_window(full, now)['minutes'], 120)
+        thin = [{'published_at': at(10 + i)} for i in range(3)] + [{'published_at': at(200 + i)} for i in range(9)]
+        chosen = B.choose_display_window(thin, now)
+        self.assertEqual(chosen['minutes'], 360)
+        self.assertEqual(chosen['first_window_items'], 3)
+        self.assertEqual(chosen['items'], 12)
+        empty = [{'published_at': at(2000 + i)} for i in range(3)]
+        self.assertEqual(B.choose_display_window(empty, now)['minutes'], 1440)
 
     def test_the_file_states_the_window_it_used(self):
         rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -2507,18 +2545,21 @@ class TheWindowIsFixedTest(unittest.TestCase):
         self.assertTrue(items)
         self.assertEqual(stats['window']['minutes'], 120)
 
-    def test_a_thin_hour_serves_less_and_never_widens(self):
-        # two fresh rows and one from three hours back: a thin hour keeps the two and drops the third, because
-        # filling the strip is not worth showing news that old
+    def test_a_thin_hour_reaches_for_the_older_line_and_marks_it(self):
+        # two fresh rows and one from three hours back, and nothing else in the day: the strip cannot be filled
+        # from two hours, so the ladder takes the third and the row carries past_window. 2026-12-10: a
+        # screen of two lines reads as a broken screen, and an honest age on an older line beats a blank strip.
         rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
                  'مباراة الأهلي وبيراميدز في الدوري المصري رقم %d' % i) for i in range(2)]
         rows.append(((NOW - B.dt.timedelta(minutes=200)).strftime('%Y-%m-%dT%H:%M:%SZ'),
                      'مباراة ريال مدريد وإشبيلية في الليغا منذ ثلاث ساعات'))
         stats = {}
         items, _ = B.build({'chan': rows}, NOW, stats=stats)
-        self.assertEqual(stats['window']['minutes'], 120)
-        self.assertEqual(len(items), 2)
-        self.assertNotIn('إشبيلية', ' '.join(i['title_ar'] for i in items))
+        self.assertEqual(stats['window']['minutes'], 1440)
+        self.assertEqual(len(items), 3)
+        reached = [i for i in items if 'إشبيلية' in i['title_ar']]
+        self.assertEqual(len(reached), 1)
+        self.assertTrue(reached[0].get('past_window'))
 
     def test_a_fed_strip_does_not_serve_the_ten_hour_old_headline(self):
         rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),

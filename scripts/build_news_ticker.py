@@ -462,7 +462,8 @@ def empty_row_reason(name, row, stats):
     kept = row.get('items_kept') or 0
     if kept:
         return ('answered with %d rows, kept %d in %dh, all older than the %d-minute display window%s'
-                % (row.get('rows') or 0, kept, WINDOW_H, DISPLAY_MINUTES, ('; dropped %s' % why) if why else ''))
+                % (row.get('rows') or 0, kept, WINDOW_H, display_minutes(stats),
+                   ('; dropped %s' % why) if why else ''))
     return ('answered with %d rows and kept none in %dh: %s'
             % (row.get('rows') or 0, WINDOW_H,
                ('the filters took them all - %s' % why) if why else 'no row inside the window'))
@@ -549,20 +550,49 @@ DISPLAY_MINUTES = 120
 # a guard, not a dial: nothing may raise the window past this without saying so out loud
 DISPLAY_MINUTES_MAX = 240
 assert DISPLAY_MINUTES <= DISPLAY_MINUTES_MAX
+# The freshness window is a floor on freshness, not a licence to show an empty strip. Measured on the served
+# history (2026-12-08 14:00Z to 2026-12-09 21:00Z, hourly): the file holds 240 lines all evening and falls to
+# 199 at 03:00Z, 76 at 04:00Z and 38 at 06:00Z - so a thin screen is a real hour of the night, not a bad build.
+# The ladder only moves when the fresher tier cannot fill the strip: the first tier that holds MIN lines wins, and
+# a night with 208 lines inside two hours never leaves the first tier at all.
+DISPLAY_TIERS = (120, 360, 1440)
+DISPLAY_MIN_LINES = 5
+assert DISPLAY_TIERS[0] == DISPLAY_MINUTES
+assert list(DISPLAY_TIERS) == sorted(DISPLAY_TIERS)
+assert DISPLAY_TIERS[0] <= DISPLAY_MINUTES_MAX
 
 
-def display_minutes():
-    """The display window: one number, the same on every build and every hour."""
-    return DISPLAY_MINUTES
+def display_minutes(stats=None):
+    """The display window this build used: the first tier that could fill the strip, or the narrow one."""
+    minutes = ((stats or {}).get('window') or {}).get('minutes')
+    return minutes if minutes in DISPLAY_TIERS else DISPLAY_MINUTES
+
+
+def choose_display_window(items, now):
+    """The narrowest tier that puts at least DISPLAY_MIN_LINES on the screen, with what it holds.
+
+    A strip of four lines is a screen that looks broken; a strip of five lines two hours old, each one carrying
+    its age, is a screen that is honestly quiet. Widening costs freshness, so it happens only when the narrower
+    tier cannot do the job, and the tier that was used is written down in the file.
+    """
+    counts = {}
+    for minutes in DISPLAY_TIERS:
+        counts[minutes] = sum(1 for it in items or ()
+                              if age_minutes(it.get('published_at'), now) <= minutes)
+        if counts[minutes] >= DISPLAY_MIN_LINES:
+            return {'minutes': minutes, 'items': counts[minutes],
+                    'first_window_items': counts[DISPLAY_MINUTES], 'tier': DISPLAY_TIERS.index(minutes)}
+    return {'minutes': DISPLAY_TIERS[-1], 'items': counts[DISPLAY_TIERS[-1]],
+            'first_window_items': counts[DISPLAY_MINUTES], 'tier': len(DISPLAY_TIERS) - 1}
 
 
 def doc_window(stats=None):
-    """The window the file must declare: the one the screen shows.
+    """The window the file must declare: the one the screen actually shows.
 
-    It was read out of the build's own stats while the window could widen. It cannot widen now, so the number
-    is the constant, and the argument stays only so the callers that already pass it keep working.
+    It is the tier the ladder settled on for this build, and it is stated in the file so the app and the gate
+    read the same number the build used.
     """
-    return DISPLAY_MINUTES
+    return display_minutes(stats)
 
 
 # A 429 is a rate limit, not a dead desk. Measured this morning: shorouknews
@@ -3232,7 +3262,7 @@ def display_count(log_items, name, now):
                if l['channel'] == name and age_minutes(l['published_at'], now) <= display_minutes())
 
 
-def screen_counts(items, now):
+def screen_counts(items, now, window=None):
     """Per desk: what it actually has on the strip, counted from the file that ships.
 
     The strip is `items`, not `log_items`. A line carried from an earlier build is on the screen, so it counts,
@@ -3244,7 +3274,7 @@ def screen_counts(items, now):
     for it in items or ():
         name = it.get('source')
         at = it.get('published_at')
-        if not name or not at or age_minutes(at, now) > display_minutes():
+        if not name or not at or age_minutes(at, now) > (window or display_minutes()):
             continue
         row = out.setdefault(name, {'count': 0, 'newest': None, 'oldest': None})
         row['count'] += 1
@@ -3632,15 +3662,13 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     deep = items
     # the window is one fixed number, and every count after this line reads it: the filter, the carry, the
     # per-desk display counts and the file's own max_age_minutes
-    (stats if stats is not None else {}).setdefault('window', {}).update(
-        {'minutes': DISPLAY_MINUTES, 'items': sum(1 for it in deep
-                                                  if age_minutes(it['published_at'], now) <= DISPLAY_MINUTES)})
+    window = choose_display_window(deep, now)
+    (stats if stats is not None else {}).setdefault('window', {}).update(window)
     # The six-hour rule is enforced here as well as stated in max_age_minutes, so the
     # served file never carries a headline older than the window whether or not the app reads the field yet. The
     # depth is not thrown away: pipeline/news_ticker_log.json keeps every item the filters accepted inside the
     # 24-hour window, and only news.json is cut to the display window and the cap.
-    items = [it for it in deep if age_minutes(it['published_at'], now) <= display_minutes()]
-    # The depth is a guarantee, not best effort. A channel's public t.me preview holds
+    items = [it for it in deep if age_minutes(it['published_at'], now) <= window['minutes']]
     # about twenty posts, so a post ages out of the preview long before it leaves the six-hour window, and a source
     # that answered perfectly still loses rows that way. So every item on the previous file that is still inside the
     # window is carried, marked with carried_at, whoever published it and whether or not its source failed this run.
@@ -3660,7 +3688,9 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     for old in (prev_items or []):
         if not isinstance(old, dict) or old.get('id') in have:
             continue
-        if age_minutes(old.get('published_at'), now) > display_minutes():
+        # the tier the ladder settled on, not the narrow one: on a thin night the window was widened exactly
+        # because the wire could not fill the strip, and a carry capped at two hours would undo that
+        if age_minutes(old.get('published_at'), now) > window['minutes']:
             continue
         if old.get('id') in raw_dropped:
             continue
@@ -3711,6 +3741,12 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     if carried:
         items = items + carried
         items.sort(key=lambda it: it['published_at'], reverse=True)
+    # a line the ladder had to reach for says so on itself, carried or live: the screen prints its age instead of
+    # pretending the strip is two hours old when it is not. Marked here, after the carry, because a carried line
+    # is on the screen and was never in `deep`.
+    for it in items:
+        if age_minutes(it['published_at'], now) > DISPLAY_MINUTES:
+            it['past_window'] = True
     # One story is one line. This runs after the carry so a story already on the
     # file cannot come back as a second line from another desk, and before the cap so the cap is filled with
     # distinct stories instead of the same one five times.
@@ -4382,7 +4418,9 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         except ValueError:
             continue
         _age = (now - _at).total_seconds() / 60.0
-        if _age <= display_minutes():
+        # the window the file actually shows: on a thin hour the ladder widens it, and a floor measured on the
+        # narrow window would call a filled strip empty
+        if _age <= display_minutes(stats):
             _in_window += 1
         if _newest_age_min is None or _age < _newest_age_min:
             _newest_age_min = _age
@@ -4777,7 +4815,7 @@ def main(argv):
         per[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
         per[name]['clips_dropped'] = clips.get(name, 0)
         per[name]['videos_dropped'] = videos.get(name, 0)
-    screen = screen_counts(items, now)
+    screen = screen_counts(items, now, doc_window(stats))
     for name in feed_health:
         feed_health[name]['items_kept'] = sum(1 for l in log_items if l['channel'] == name)
         # two windows, two numbers: items_kept counts the build window (24h) and the screen shows
@@ -4849,9 +4887,12 @@ def main(argv):
            'oldest_item_age_minutes': (round(age_minutes(oldest, now), 1) if oldest else None),
            # and the guard on the window itself: lines that are on the strip and past max_age_minutes. It reads
            # zero on a healthy build; anything else says the window and the items disagree.
+           # lines on the strip past the FIRST window - the ladder reached for them on purpose, so the number
+           # says how much older the strip is than two hours, and window_used_minutes says which tier did it
            'displayed_past_window': sum(1 for i in items
                                         if i.get('age_minutes') is not None
-                                        and i['age_minutes'] > doc_window(stats)),
+                                        and i['age_minutes'] > DISPLAY_MINUTES),
+           'window_used_minutes': doc_window(stats),
            'max_age_minutes': doc_window(stats),
            # The window this build used, next to the one the app reads. Equal today,
            # and separate so a gate can say the strip was widened without parsing the items.

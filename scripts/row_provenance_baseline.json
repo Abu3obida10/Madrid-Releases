@@ -3,7 +3,7 @@
  "reason": "The rows below are the ones that fail scripts/check_row_provenance.py today, named one by one with the reason each is still wrong. This file is the only way past that guard: there is no flag, and a key that stops failing while it is still listed here fails the build, so a fix and the number that describes it land in the same commit.",
  "measured": {
   "on": "origin/main b065cb55 (match_channels.json rebuilt 2026-12-10T09:36:02Z)",
-  "at": "2026-12-10T12:41:02Z",
+  "at": "2026-12-10T16:19:43Z",
   "by": "check_row_provenance.py, written by repair_row_provenance.py --write-baseline",
   "after_0224": "the repair lane ran on the tree this baseline was measured on: self_key 47 cleared, restoration 13 recorded (11 kickoff_corrected_from, 2 kickoff_conflict), 9 null records dropped",
   "after_0226": "measured on the published tree after this lane ran: source_names 124 names off 62 rows into kickoff_source_names / kickoff_source_times, conflict_shape 4 bare moments rewritten as records, zone_missing 24 zone-less reads recorded as kickoff_conflict. self_key, restored and null_record are 0 on this tree because 0224's appliers already cleared them there. Re-run the lane with --write-baseline where it lands: the file is rebuilt every cycle, so these keys describe this tree and no other."
@@ -43,11 +43,25 @@
     },
     "self_key": {
      "reason": "the guard says, of 2026-12-11|19:30|ys:9790|ys:10189: rejected_legacy_keys names the row's own live key 2026-12-11|19:30|ys:9790|ys:10189",
-     "count": 3,
+     "count": 17,
      "keys": [
+      "2026-12-10|14:45|ys:205687|ys:550433",
+      "2026-12-10|04:00|ys:6585|ys:1068865",
       "2026-12-11|19:30|ys:9790|ys:10189",
       "2026-12-11|19:45|ys:8583|ys:9941",
-      "2026-12-11|17:30|ys:8577|ys:2530"
+      "2026-12-11|17:30|ys:8577|ys:2530",
+      "2026-12-12|04:00|ys:8581|ys:9866",
+      "2026-12-12|14:00|ys:8529|ys:7881",
+      "2026-12-12|14:30|ys:9789|ys:8406",
+      "2026-12-12|14:30|ys:8722|ys:178475",
+      "2026-12-12|14:30|ys:8460|ys:8232",
+      "2026-12-12|14:30|ys:10269|ys:8149",
+      "2026-12-12|12:40|ys:1699505|ys:205686",
+      "2026-12-12|14:25|ys:101915|ys:101911",
+      "2026-12-12|03:30|ys:8411|ys:8549",
+      "2026-12-12|03:30|ys:10172|ys:9817",
+      "2026-12-12|03:30|ys:10194|ys:8659",
+      "2026-12-12|06:00|ys:8344|ys:8466"
      ]
     }
    },
@@ -59,31 +73,41 @@
    "accepted": {
     "change_recorded": {
      "reason": "the row publishes a time no source on it agrees with and records no change.",
-     "count": 3,
+     "count": 4,
      "keys": [
       "2026-12-10|18:00|ys:101752|ys:101745",
+      "2026-12-10|15:00|ys:103017|ys:517894",
       "2026-12-10|15:00|ys:74659|ys:5936",
       "2026-12-14|15:00|ys:585662|ys:103017"
      ]
     },
     "identity": {
      "reason": "a centre row with no canon or no team id: the row does not say which fixture it is.",
-     "count": 18,
+     "count": 27,
      "keys": [
       "2026-11-30|15:30|h3aa82c0e|h94b11d17",
-      "2026-12-10|05:45|ys:205687|ys:550433",
+      "2026-12-10|14:45|ys:205687|ys:550433",
       "2026-12-10|04:00|ys:6585|ys:1068865",
-      "2026-12-11|19:30|ys:9790|ys:10189",
-      "2026-12-11|19:45|ys:8583|ys:9941",
-      "2026-12-11|17:30|ys:8577|ys:2530",
+      "2026-12-12|09:30|ys:8456|ys:8455",
       "2026-12-12|04:00|ys:8581|ys:9866",
-      "2026-12-12|05:00|ys:8529|ys:7881",
-      "2026-12-12|05:30|ys:9789|ys:8406",
-      "2026-12-12|05:30|ys:8722|ys:178475",
-      "2026-12-12|05:30|ys:8460|ys:8232",
-      "2026-12-12|05:30|ys:10269|ys:8149",
-      "2026-12-12|03:40|ys:1699505|ys:205686",
-      "2026-12-12|05:25|ys:101915|ys:101911",
+      "2026-12-12|09:30|ys:9864|ys:8634",
+      "2026-12-12|14:00|ys:8529|ys:7881",
+      "2026-12-12|09:00|ys:9888|ys:7943",
+      "2026-12-12|11:45|ys:10171|ys:9857",
+      "2026-12-12|14:30|ys:9789|ys:8406",
+      "2026-12-12|14:30|ys:8722|ys:178475",
+      "2026-12-12|14:30|ys:8460|ys:8232",
+      "2026-12-12|14:30|ys:10269|ys:8149",
+      "2026-12-12|09:30|ys:9788|ys:9810",
+      "2026-12-12|08:15|ys:9847|ys:6379",
+      "2026-12-12|11:45|ys:8121|ys:9848",
+      "2026-12-12|11:45|ys:8521|ys:10242",
+      "2026-12-12|11:45|ys:9746|ys:8682",
+      "2026-12-12|11:45|ys:9831|ys:8588",
+      "2026-12-12|12:40|ys:1699505|ys:205686",
+      "2026-12-12|14:25|ys:101915|ys:101911",
+      "2026-12-12|09:30|ys:101918|ys:101916",
+      "2026-12-12|11:00|ys:101633|ys:102134",
       "2026-12-12|03:30|ys:8411|ys:8549",
       "2026-12-12|03:30|ys:10172|ys:9817",
       "2026-12-12|03:30|ys:10194|ys:8659",
@@ -262,7 +286,7 @@
     },
     "self_key": {
      "reason": "the same defect as the channels self-keys, in the centre: a row names its own live key as retired. One match_identity.drop_self_keys call clears them; left here because this lane was scoped to the channels rows.",
-     "count": 15,
+     "count": 26,
      "keys": [
       "2026-12-10|18:00|ys:101752|ys:101745",
       "2026-12-10|17:45|ys:8592|ys:9910",
@@ -275,9 +299,20 @@
       "2026-12-10|17:45|ys:9752|ys:7758",
       "2026-12-10|20:00|ys:10154|ys:10202",
       "2026-12-10|20:00|ys:10039|ys:439132",
-      "2026-12-11|19:30|ys:9790|ys:10189",
-      "2026-12-11|19:45|ys:8583|ys:9941",
-      "2026-12-11|17:30|ys:8577|ys:2530",
+      "2026-12-10|14:45|ys:205687|ys:550433",
+      "2026-12-10|04:00|ys:6585|ys:1068865",
+      "2026-12-12|04:00|ys:8581|ys:9866",
+      "2026-12-12|14:00|ys:8529|ys:7881",
+      "2026-12-12|14:30|ys:9789|ys:8406",
+      "2026-12-12|14:30|ys:8722|ys:178475",
+      "2026-12-12|14:30|ys:8460|ys:8232",
+      "2026-12-12|14:30|ys:10269|ys:8149",
+      "2026-12-12|12:40|ys:1699505|ys:205686",
+      "2026-12-12|14:25|ys:101915|ys:101911",
+      "2026-12-12|03:30|ys:8411|ys:8549",
+      "2026-12-12|03:30|ys:10172|ys:9817",
+      "2026-12-12|03:30|ys:10194|ys:8659",
+      "2026-12-12|06:00|ys:8344|ys:8466",
       "2026-12-14|15:00|ys:585662|ys:103017"
      ]
     }

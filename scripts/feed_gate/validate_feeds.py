@@ -89,7 +89,14 @@ SPECS = {
         # APP_STATUSES is blocking here and only here
         "app_status": True,
         "key_fields": ["channel_ar", "score_home", "scorers"],
-        "free_text": ["note", "fix", "status_note", "competition_note", "team_id_note", "opponent_conflict"],
+        "free_text": ["note", "fix", "status_note", "competition_note", "team_id_note", "opponent_conflict",
+                       # The kickoff prose was never declared prose. These three fields hold an
+                       # Arabic sentence, a quote from the source page and the corroborating links, so an em dash
+                       # inside one of them is punctuation - which the module docstring already says is a warning -
+                       # and not a dash standing in for a value. They were invisible while only kickoff-passed rows
+                       # were checked, because a reason is written before the whistle. Measured on the served
+                       # centre at 03:15Z: dash errors 13 -> 0, the same 13 move to dash_in_prose, nothing else moves.
+                       "kickoff_reason_ar", "quote", "corroborated_by"],
         "enum": {"status", "state", "broadcast_scope", "channel_disputed"},
         "enum_paths": ["score"],
         "kickoff_fields": ["kickoff_utc"],
@@ -803,6 +810,11 @@ REPORTING_CHECKS = frozenset({
     "timestamp_unparseable", "title_truncated", "transponder_unsourced", "venue_missing",
     "venue_subfield_missing",
     "version_marker_frozen", "version_marker_missing", "window_collapsed", "window_too_thin",
+    # A check that has a minimum-row floor and does not run has to say so. Silence in a
+    # check is a claim that it ran, and match_center's zone coverage spent months in the green list having examined
+    # nothing. `floor_not_met` is that sentence. The two witness counters are the same kind of statement: a row that
+    # says nothing witnessed its round is a fact the feed should keep publishing, not a placeholder to erase.
+    "floor_not_met", "round_ar_without_a_witness", "referee_ar_without_a_witness",
     "channel_names_not_compared",     # the comparison never ran: said out loud rather than passed
     "channel_name_absent_from_centre",  # a channel fixture the centre has no row for: never compared, so not a pass
     # Owner 2026-12-08 (parent, 15:44 EET): "قاعدة الاسم مينفعش تقفل النشر قبل إن طبقة القنوات تنسخ الاسم ...
@@ -1244,6 +1256,7 @@ def check_text_hygiene(res, rows, spec):
     enum = set(spec.get("enum") or ())
     enum_paths = set(spec.get("enum_paths") or ())
     dash_err, dash_warn, ph_err, junk_err, empty_str = [], [], [], [], []
+    witness_none = []
     for key, row in rows:
         for path, value in leaves(row):
             if not isinstance(value, str):
@@ -1262,13 +1275,27 @@ def check_text_hygiene(res, rows, spec):
             if any(c in v for c in DASH_CHARS):
                 (dash_warn if fld in free else dash_err).append((key, where, v[:80]))
             if v.lower() in PLACEHOLDERS and fld not in enum and not in_enum_tree:
-                ph_err.append((key, where, v))
+                # `none` in a provenance witness is a value that states a fact - nobody
+                # witnessed this - not a placeholder standing in for one. It leaves the placeholder counter and
+                # gets its own, because "these rows have no witness" is something the feed needs to be told, not
+                # something to stop saying. Measured on the served centre at 03:15Z: 77 rows say it for the round
+                # and 27 for the referee, and those 104 were the whole placeholder count.
+                if fld == "witness" and v.lower() == "none":
+                    witness_none.append((key, where, v))
+                else:
+                    ph_err.append((key, where, v))
             # A leaked brace token is checked in every field: prose is not where `{title}` belongs, and a vocabulary
             # word is never written as `{kind}`. Everything else JUNK_RE knows stays exempt in prose, where a bracket
             # or the word `null` can be the writer's own text.
             template = bool(TEMPLATE_TOKEN_RE.search(v)) and not ENDPOINT_SHAPE_RE.match(v)
             if template or (fld not in free and not in_enum_tree and JUNK_RE.search(v)):
                 junk_err.append((key, where, v[:80]))
+    by_side = {}
+    for _key, _where, _v in witness_none:
+        by_side.setdefault(_where.split("_provenance")[0], []).append((_key, _where, _v))
+    for _side, _items in sorted(by_side.items()):
+        add_warning(res, _side + "_without_a_witness", len(_items),
+                    "%d rows say nothing witnessed their %s" % (len(_items), _side), _items)
     add_error(res, "dash", len(dash_err), "em/en dash used as a value in a rendered field", dash_err)
     add_warning(res, "dash_in_prose", len(dash_warn), "em/en dash inside a prose field", dash_warn)
     add_error(res, "placeholder", len(ph_err), "placeholder string where a value belongs", ph_err)
@@ -3191,6 +3218,14 @@ def check_clock_zone_coverage(res, rows, ctx):
         # Not the feed this number was measured on: a fixture, or a file that has already lost most of its rows - and
         # a file that small is counted by the row checks. Judging coverage here would read a three-row fixture as a
         # blind feed and stop a publish over a test.
+        #
+        # "السكوت في فحص ادّعاء إنه فحص." Returning here says nothing and reads green, and
+        # that is not a small thing: match_center handed this check 298 rows while 401 more went unchecked, so the
+        # floor was met by neither and the check had never examined a single row in the served file. It was in the
+        # green list the whole time. A check with a floor now says it did not run, by name, whenever it does not.
+        add_warning(res, "floor_not_met", 1,
+                    "clock_zone_coverage did not run: %d rows is below its floor of %d"
+                    % (len(rows), CLOCK_ZONE_COVERAGE), [[len(rows), CLOCK_ZONE_COVERAGE]])
         return
     with_sources = [(k, m) for k, m in rows if m.get("kickoff_sources")]
     missing = [k for k, m in with_sources

@@ -336,10 +336,36 @@ def _deduction(r):
                                                                                                    3 * w + d, p))}
 
 
+FORM_CODES = {1: 'W', 0: 'L', 2: 'D'}
+
+
+def form_of(r, limit=5):
+    """(letters newest first, source) for the last few results the source itself recorded, or (None, None).
+
+    365 answers each standings row with `recentForm` - one code per match, newest first - and
+    `detailedRecentForm`, the same matches with their start time, score and outcome. Measured 2026-12-10 over six
+    competitions, 70 codes against their own detailed rows: 1 is a win (24/24), 0 a loss (25/25) and 2 a draw
+    (21/21, confirmed by equal scores and `winner: -1`). A code outside that set is not guessed at and not
+    translated: the row publishes no form at all, because a wrong letter on a table is a claim about a result.
+    The letters are the source's own results in the source's own order, and `form_source` names that.
+    """
+    codes = r.get('recentForm')
+    if not codes:
+        codes = [e.get('outcome') for e in (r.get('detailedRecentForm') or [])]
+    letters = []
+    for c in codes or []:
+        if c not in FORM_CODES:
+            return None, None
+        letters.append(FORM_CODES[c])
+    if not letters:
+        return None, None
+    return letters[:limit], '365scores'
+
+
 def row_of(r, crests):
     c = r.get('competitor') or {}
     name = c.get('name')
-    return {
+    row = {
         'rank': r.get('position'),
         'name_ar': name,
         'played': num(r.get('gamePlayed')),
@@ -355,6 +381,12 @@ def row_of(r, crests):
         'source_competitor_id': str(c.get('id')) if c.get('id') else None,
         'status': 'single_source',
     }
+    form, form_source = form_of(r)
+    if form:
+        # only when the source recorded results: a row with none keeps the shape it had
+        row['form'] = form
+        row['form_source'] = form_source
+    return row
 
 
 def _annotate_goals(tables):

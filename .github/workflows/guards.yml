@@ -84,6 +84,9 @@ jobs:
         scripts/live_lane_guard.py
         scripts/stats_guard.py
         scripts/guard_regressions.py
+        # 2026-12-10: a generated file written without the record its generator writes beside it. 330850df3 rewrote
+        # match_channels.json with no data/scope_dropped_channels.json, and the next run's filter deleted 382 rows.
+        scripts/scope_record_guard.py --minutes 45
         scripts/check_update_manifest.py
         # Owner 2026-12-09 (parent): a guard that is written as a script and never called from guards.yml is a line
         # in a test, not a gate. This one decides whether the newest published APK can be traced to a commit at all.

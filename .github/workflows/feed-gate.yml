@@ -51,6 +51,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: A generated file is written with its record
+        # 2026-12-10: 330850df3 rewrote match_channels.json outside channel_merge.py and wrote no scope record with
+        # it. The next run ran the scope filter, deleted 382 rows, and the platform guard refused the publish - a
+        # deletion and an unrelated repair in one run. A push trigger cannot see that commit: every lane pushes with
+        # GITHUB_TOKEN and a push made with that token starts no workflow. So this reads the recent commits instead,
+        # on every centre rebuild, and the rule holds for every writer without a list of who may write.
+        run: python3 scripts/scope_record_guard.py --minutes 45
+
       - name: Team country gate
         # One question no other check asks: does each bound id carry a country its competition can have.
         # A failure not in team_country_gate.baseline fails this run, and a baseline line that no longer

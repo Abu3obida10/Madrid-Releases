@@ -82,8 +82,10 @@ class TheFetchListDropsOnlyThroughARecord(unittest.TestCase):
                             '%s is paused and named in no list' % name)
             self.assertTrue(rec.get('why'), '%s is paused with no reason' % name)
             self.assertTrue(rec.get('measured_at'), '%s is paused with no date on the measurement' % name)
-            # a channel read every cycle that produces nothing is paused on the same record, with its own state
-            self.assertIn(rec.get('state'), ('gone', 'quiet', 'read_no_yield'))
+            # a channel read every cycle that produces nothing is paused on the same record, with its own state.
+            # `no_table` is OWSR_3: alive and posting, and carrying a competition list that links away instead
+            # of a table - a different thing, not a broken read, and not a channel that will start yielding.
+            self.assertIn(rec.get('state'), ('gone', 'quiet', 'read_no_yield', 'no_table'))
 
     def test_a_paused_channel_is_not_fetched(self):
         for name in M.TG_PAUSED:

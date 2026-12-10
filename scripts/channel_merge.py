@@ -16,6 +16,7 @@ Writes:
 
 Usage: channel_merge.py [--write] [--match KEY] [--disputed]
 """
+import datetime as dt
 import json
 import feed_stamp
 import os
@@ -39,8 +40,8 @@ PRIORITY = {'ysscores': 2, 'telegram': 1, 'telegram-ocr': 1}
 # while the page store already carried a channel for 163 fixtures. The name says which part of the source the
 # row came from, because filgoal's own match page and its weekly table are two different reads with two
 # different reach - the same naming the platform aliases use.
-SOURCES = ['ysscores', 'elgoal', 'filgoal:aux.channel', 'live-feed', 'goal.com', 'telegram', 'telegram-ocr',
-           'app_feed']
+SOURCES = ['ysscores', 'elgoal:weekly', 'filgoal:aux.channel', 'live-feed', 'goal.com', 'telegram',
+           'telegram-ocr', 'app_feed']
 
 
 def now():
@@ -585,6 +586,86 @@ def read_filgoal(rows):
     return out, health
 
 
+ELGOAL = os.path.join(ROOT, 'pipeline', 'elgoal_weekly.json')
+# Egypt is UTC+2 in December (DST ended at the end of October). The weekly table prints Cairo time and the
+# centre carries UTC, so the two are compared on the same clock rather than on a date alone: two meetings of
+# the same clubs on different days must not swap rows.
+CAIRO_OFFSET_HOURS = 2
+
+
+def row_side(row, side):
+    """A fixture's team name as this lane's rows carry it: match_channels holds `home`/`away`, the centre
+    holds `home_ar`/`away_ar`, and a reader that reads only one shape matches nothing."""
+    return (row.get('%s_ar' % side) or row.get(side) or '')
+
+
+def cairo_stamp(kickoff_utc):
+    """`YYYY-MM-DD HH:MM` in Cairo for a UTC kickoff, the shape the weekly table prints."""
+    try:
+        d = dt.datetime.strptime(str(kickoff_utc)[:19], '%Y-%m-%dT%H:%M:%S')
+    except (TypeError, ValueError):
+        return ''
+    return (d + dt.timedelta(hours=CAIRO_OFFSET_HOURS)).strftime('%Y-%m-%d %H:%M')
+
+
+def read_elgoal(rows):
+    """The weekly table elgoal publishes, matched on the fixture and the kickoff, not on a date alone.
+
+    Owner 2026-12-10 (parent 15:00): the reader existed and wrote 112 rows, and no workflow called it, so the
+    lane printed `not_built` while the table sat there. 0013's fetcher (0006) brings the table in; this reads
+    it. Measured on the table published 2026-12-09T22:16Z against the 797 rows the centre carries: 112 rows,
+    17 with a channel, and 5 of those land on a fixture the centre has - the other 12 are fixtures it does not
+    carry, counted `out_of_scope` with their date rather than dropped.
+    """
+    try:
+        with open(ELGOAL, encoding='utf-8') as f:
+            doc = json.load(f)
+    except Exception as e:  # noqa: BLE001
+        return {}, {'ok': False, 'error': 'no weekly table (%s)' % type(e).__name__}
+    table = doc.get('rows') or []
+    by_pairs, numbered = {}, []
+    for i, r in enumerate(table):
+        ch = (r.get('channel_ar') or '').strip()
+        if not ch:
+            continue
+        by_pairs.setdefault((norm(r.get('home_ar')), norm(r.get('away_ar'))), []).append(i)
+        numbered.append(i)
+    out, outside, used = {}, [], set()
+    for row in rows:
+        cands = by_pairs.get((norm(row_side(row, 'home')), norm(row_side(row, 'away'))))
+        if not cands:
+            continue
+        stamp = cairo_stamp(row.get('kickoff_utc'))
+        pick = next((i for i in cands
+                     if '%s %s' % (table[i].get('date'), (table[i].get('cairo_time') or '')[:5]) == stamp), None)
+        if pick is None:
+            # the same two clubs are in the table on another day or at another time: that is not this fixture
+            continue
+        used.add(pick)
+        out.setdefault(row['match_key'], []).append({
+            'platform': None, 'channel': (table[pick].get('channel_ar') or '').strip(),
+            'commentator': (table[pick].get('commentator_ar') or '').strip() or None,
+            'lane': 'elgoal:weekly'})
+    # every channel row in the table that did not land, with its own date: a row the centre does not carry is
+    # counted, not dropped, so the number reads zero instead of disappearing.
+    for i in numbered:
+        if i in used:
+            continue
+        r = table[i]
+        outside.append({'table_row': {'date': r.get('date'), 'time': r.get('cairo_time'),
+                                      'home_ar': r.get('home_ar'), 'away_ar': r.get('away_ar')},
+                        'channel': (r.get('channel_ar') or '').strip(),
+                        'kickoff_cairo': '%s %s' % (r.get('date'), (r.get('cairo_time') or '')[:5])})
+    outside.sort(key=lambda x: x.get('kickoff_cairo') or '')
+    health = {'ok': True, 'lane': 'elgoal:weekly', 'table_read_at': doc.get('read_at_utc'),
+              'rows_in_table': len(table), 'rows_with_channel': sum(len(v) for v in by_pairs.values()),
+              'rows_contributed': sum(len(v) for v in out.values()), 'matches_contributed': len(out),
+              'out_of_scope': len(outside),
+              'out_of_scope_newest': (outside[-1]['kickoff_cairo'] if outside else None),
+              'out_of_scope_sample': outside[-5:]}
+    return out, health
+
+
 def read_not_implemented(name):
     # `ok: False` is the answer to "we tried and it failed". A source with no reader has not failed - nothing was
     # tried. 2026-12-10: elgoal, filgoal and live-feed sit on this path and printed `fail` on every run since the
@@ -1122,6 +1203,8 @@ def main():
             sources[name], health[name] = read_telegram_ocr(rows)
         elif name == 'filgoal:aux.channel':
             sources[name], health[name] = read_filgoal(rows)
+        elif name == 'elgoal:weekly':
+            sources[name], health[name] = read_elgoal(rows)
         elif name == 'app_feed':
             # held by the owner (2026-12-07): the feed is measured and reported, never merged. Its rows
             # are dropped on purpose, so it cannot settle or change anything the other sources say.
@@ -1157,7 +1240,7 @@ def main():
             prev_fields[row_key(m['match_key'], b)] = carried_fields(b)
 
     changes, merged_rows, disputed = [], 0, []
-    fg_served = 0  # rows this lane put into the file that is actually served, counted after the merge
+    served_by_lane = {}  # lane -> rows it put into the file that is actually served, counted after the merge
     for r in rows:
         per_source = {s: (sources.get(s) or {}).get(r['match_key'], []) for s in SOURCES}
         merged = merge_match(per_source, ids)
@@ -1175,8 +1258,8 @@ def main():
             # Owner 2026-12-10 (parent): a source that reads and produces but does not reach the served file
             # is zero, not ok. Counted here, on the merged row that is about to be written, not on the record
             # this lane handed in.
-            if 'filgoal:aux.channel' in ((b.get('_attr') or {}).get('sources') or []):
-                fg_served += 1
+            for _lane in ((b.get('_attr') or {}).get('sources') or []):
+                served_by_lane[_lane] = served_by_lane.get(_lane, 0) + 1
             b.pop('_attr', None)
             if b['state'] == 'disputed':
                 disputed.append((r['match_key'], b))
@@ -1195,14 +1278,18 @@ def main():
                  tg.get('picture_only'), tg.get('truncated_channels'), tg.get('truncated_posts', 0),
                  tg.get('posts_mentioning_channel'),
                  tg.get('rows_contributed', 0), tg.get('matches_contributed', 0)))
-    fg = health.get('filgoal:aux.channel') or {}
-    if fg.get('ok'):
-        fg['contributed_to_served_file'] = fg_served
-        print('filgoal: pages read %d, %d carry a channel | rows contributed %d on %d matches | reached the '
-              'served file %d | outside the window %d row(s)%s'
-              % (fg['pages_read'], fg['pages_with_channel'], fg['rows_contributed'],
-                 fg['matches_contributed'], fg_served, fg['out_of_scope'],
-                 (' (newest kickoff %s)' % fg['out_of_scope_newest']) if fg.get('out_of_scope_newest') else ''))
+    for _lane, _read, _label in (('filgoal:aux.channel', 'pages read', 'filgoal'),
+                                 ('elgoal:weekly', 'rows in the table', 'elgoal')):
+        h = health.get(_lane) or {}
+        if not h.get('ok'):
+            continue
+        h['contributed_to_served_file'] = served_by_lane.get(_lane, 0)
+        print('%s: %s %d, %d carry a channel | rows contributed %d on %d matches | reached the served file %d | '
+              'outside the window %d row(s)%s'
+              % (_label, _read, h.get('pages_read', h.get('rows_in_table', 0)),
+                 h.get('pages_with_channel', h.get('rows_with_channel', 0)), h['rows_contributed'],
+                 h['matches_contributed'], h['contributed_to_served_file'], h['out_of_scope'],
+                 (' (newest kickoff %s)' % h['out_of_scope_newest']) if h.get('out_of_scope_newest') else ''))
     if only:
         for r in rows:
             if r['match_key'] == only:

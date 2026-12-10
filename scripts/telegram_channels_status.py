@@ -72,6 +72,17 @@ OWNER_LIST = ['onsidear2', 'OWSR_3', 'magicoo3', 'matches_today2', 'matches_toda
 # Measured with one GET each on t.me/s at 2026-12-10T13:58Z: all answered 200 with 15-20 posts, so none of them is
 # dead - they publish, and what they publish is not a fixture's channel.
 NOT_FETCHED = {
+    # Owner 2026-12-10 (parent 15:00): OWSR_3 was the last name still being fetched for channel rows that
+    # cannot produce one. Measured 2026-12-10T13:58Z, one GET on t.me/s/OWSR_3: it is live (newest post
+    # 06:53:08Z, 3 posts in 24 hours) and every post is a competition list that links out to
+    # live-feed.net - no fixture, no channel name, so there is nothing for a reader to place. It is not a
+    # broken read and not a silent channel: it is a channel that carries a different thing.
+    'OWSR_3': {
+        'state': 'no_table',
+        'why': 'بتنشر لستة مسابقات بتوصل لـlive-feed.net: مفيش ماتش ولا اسم قناة، فمفيش صف ممكن يطلع منها',
+        'last_post_at': '2026-12-10T06:53:08Z',
+        'measured_at': '2026-12-10T13:58:00Z',
+    },
     'matches_today2': {
         'state': 'read_no_yield',
         'why': 'publishes subscription adverts, not channel names',

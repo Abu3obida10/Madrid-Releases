@@ -17,6 +17,14 @@ The three answers, and nothing else:
   no_candidate  nothing came back, or the source gave no Arabic to compare against. Not the same as "the source
              does not have this club" — see NO_MATCH_* below.
 
+What this guard does NOT fix, recorded so nobody "fixes" it later. Measured 2026-12-10 over the 82 clubs the
+resolver searched that day, the search never returns the senior side of eight of them: آرارات أرمينيا (only
+Ararat-Armenia II), اوروس (only a volleyball club), بالوسيور (only a Finnish amateur side), تورينسي (only U15-U19,
+futsal and handball), ريد ستار بلغراد (only rugby and minifootball), زالجيريس (only Kauno Žalgiris, and which
+Žalgiris our name means is not recorded), شتورم غراتس (only the women's side and the II) and فرايبورغ (only
+hockey, volleyball, basketball, the II and the youth sides). That is a data defect in the search or in our stored
+name, not something a guard can decide, and taking the women's or the reserve side instead is not a fix.
+
 What this guard does NOT fix, recorded so nobody "fixes" it later: the 365scores lane never resolves a team by
 name. In build_expected_lineups.py the team id comes out of the match payload itself (competitor['id']), so a
 name collision cannot happen there. The 365 name searches that do exist (build_team_archive.py,
@@ -74,17 +82,25 @@ def same_sport(ours, theirs):
 
 
 def name_covers(ours, theirs):
-    """Word sets, not text inside text. Order is not identity: «الدوري العراقي» and «الدوري الممتاز العراقي» are
-    the same competition with one word moved and one default qualifier added.
+    """The same name, end to end. Not one name inside another.
 
-    a guard that fires on a healthy name is worse than no guard.
+    Containment accepted «سيلتك» for Lajee Celtic, «يابلونك» for Sfk Prenaks Jablonec and «سالزبورج» for Austria
+    Salzburg, and the fixtures' own 365 pages name the clubs those fixtures are about: Celtic-FC, FK-Jablonec,
+    Red-Bull-Salzburg. A rule that accepts any name containing ours is not a name test.
+
+    What containment was buying is the map's job. Our stored name often carries a word the source does not write
+    (دينامو زغرب / «دينامو», باير ليفركوزن / «ليفركوزن», ليخ بوزنان / «ليخ»), and an entry says that once, for a
+    club that was checked, instead of a rule that also accepts a different club.
+
+    Word sets, not text inside text, and the default qualifier is not a word of the name: «الدوري العراقي» and
+    «الدوري الممتاز العراقي» are one competition.
     """
     def words(text):
-        return {w for w in normalise(text) if w != _DEFAULT_QUALIFIER}
+        return {w for w in normalise(text) if w != _DEFAULT_QUALIFIER and w not in _DROP}
     a, b = words(ours), words(theirs)
     if not a or not b:
         return False
-    return a <= b or b <= a
+    return a == b
 
 
 def division_of(name):
@@ -258,18 +274,21 @@ def judge(our_name, entity):
     verdict['shared'] = sorted({w for w in ours for v in theirs if w == v or _similar(w, v) >= 0.75})
     # «بلباو» / «بيلباو» is one word spelled two ways, so a near word counts as the same word before the
     # containment test runs. Anything less alike is left alone: «بنك» must never become «اهلي».
+    # Sport and division are facts about the candidate, not about how close the name is: a basketball league
+    # that shares our words is a different thing whether or not the words line up, and the reason it is refused
+    # has to say which of the two it was.
+    if not same_sport(our_name, verdict['candidate_ar']):
+        verdict['decision'] = NEEDS_MAP
+        verdict['why'] = ('a different sport: ours %r, the source says %r'
+                          % (sport_of(our_name), sport_of(verdict['candidate_ar'])))
+        return verdict
+    if not same_division(our_name, verdict['candidate_ar']):
+        verdict['decision'] = NEEDS_MAP
+        verdict['why'] = ('the division qualifier is different: ours %r, the source says %r'
+                          % (division_of(our_name), division_of(verdict['candidate_ar'])))
+        return verdict
     merged = [_nearest(w, ours) for w in theirs]
     if name_covers(our_name, ' '.join(merged)):
-        if not same_sport(our_name, verdict['candidate_ar']):
-            verdict['decision'] = NEEDS_MAP
-            verdict['why'] = ('a different sport: ours %r, the source says %r'
-                              % (sport_of(our_name), sport_of(verdict['candidate_ar'])))
-            return verdict
-        if not same_division(our_name, verdict['candidate_ar']):
-            verdict['decision'] = NEEDS_MAP
-            verdict['why'] = ('the division qualifier is different: ours %r, the source says %r'
-                              % (division_of(our_name), division_of(verdict['candidate_ar'])))
-            return verdict
         verdict['decision'] = ACCEPT
         verdict['why'] = 'the source\'s own Arabic for this team carries our name'
         return verdict

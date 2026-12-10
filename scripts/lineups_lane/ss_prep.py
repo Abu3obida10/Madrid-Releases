@@ -68,9 +68,15 @@ const gsameDiv = (a, b) => { const x = gdiv(a), y = gdiv(b); if (x === y) return
 const GSPORT = [['سله', 'basketball'], ['سلة', 'basketball'], ['طايره', 'volleyball'], ['طائرة', 'volleyball'],
   ['يد', 'handball'], ['قدم', 'football']];
 const gsport = s => { for (const w of gnorm(s)) for (const [n, t] of GSPORT) if (w === n) return t; return null; };
-const gwords = s => { const o = []; for (const w of gnorm(s)) if (w !== 'ممتاز' && o.indexOf(w) < 0) o.push(w); return o; };
+// Club words are not part of a name: «Abha» and «Abha Club» are one club, and «الدوري الممتاز العراقي»
+// is the Iraqi league. The default qualifier «ممتاز» is compared on its own by gsameDiv.
+const GDROP = ['نادي', 'نادى', 'فريق', 'fc', 'club', 'sc', 'cf', 'the'];
+const gwords = s => { const o = []; for (const w of gnorm(s)) if (w !== 'ممتاز' && GDROP.indexOf(w) < 0 && o.indexOf(w) < 0) o.push(w); return o; };
 const gsub = (a, b) => { if (!a.length || !b.length) return false; for (const w of a) if (b.indexOf(w) < 0) return false; return true; };
-const gnames = (a, b) => { const A = gwords(a), B = gwords(b); return gsub(A, B) || gsub(B, A); };
+// The same name, end to end. Containment accepted Lajee Celtic for «سيلتك» and Sfk Prenaks Jablonec for
+// «يابلونك»; a name that carries a word the source does not write is a map entry, not a rule.
+const gnames = (a, b) => { const A = gwords(a), B = gwords(b);
+  return A.length > 0 && A.length === B.length && gsub(A, B) && gsub(B, A); };
 // Age and level are part of which team this is. Measured 2026-12-10 on the 82 clubs searched that day: four of
 // them keep a youth, reserve or women's side of the right club, and «ألكمار» kept VV Alkmaar (female), Jong AZ
 // and AZ U20 while the senior AZ Alkmaar never appeared in the search at all. «شباب» and «ناشئين» are not
@@ -90,10 +96,11 @@ const guard = (ourName, team) => {
   const tsport = (((team || {}).sport || {}).name || '').toLowerCase();
   if (tsport && tsport !== 'football' && (gsport(ourName) === null || gsport(ourName) === 'football')) return {ok: false, why: 'a different sport: the source says ' + ((team || {}).name || '') + ' is ' + tsport, ar: tr || null};
   if (!tr.trim()) return {ok: false, why: 'no arabic from the source', ar: null};
+  // Sport and division are facts about the candidate, not about how close the name is.
+  if (gsport(ourName) !== gsport(tr)) return {ok: false, why: 'a different sport: the source calls it ' + tr, ar: tr};
+  if (!gsameDiv(ourName, tr)) return {ok: false, why: 'division differs: the source calls it ' + tr, ar: tr};
   const merged = gnorm(tr).map(w => gnearest(w, gnorm(ourName))).join(' ');
   if (gnames(ourName, merged)) {
-    if (gsport(ourName) !== gsport(tr)) return {ok: false, why: 'a different sport: the source calls it ' + tr, ar: tr};
-    if (!gsameDiv(ourName, tr)) return {ok: false, why: 'division differs: the source calls it ' + tr, ar: tr};
     return {ok: true, why: 'the source calls it ' + tr, ar: tr};
   }
   return {ok: false, why: 'the source calls it ' + tr, ar: tr};

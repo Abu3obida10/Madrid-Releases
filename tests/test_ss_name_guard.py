@@ -36,8 +36,14 @@ class TheClubThatStartedThis(unittest.TestCase):
         self.assertNotEqual(v['decision'], guard.ACCEPT)
         self.assertEqual(v['id'], 266626)
 
-    def test_the_real_club_is_accepted(self):
-        self.assertEqual(guard.judge('الأهلي المصري', AHLY)['decision'], guard.ACCEPT)
+    def test_the_real_club_is_not_accepted_by_containment_any_more(self):
+        """«الأهلي المصري» carries «مصري» and the source writes «الأهلي». The name is not the same name end to
+        end, so the guard does not accept it; the map is what says the two are one club, and it does."""
+        import json
+        v = guard.judge('الأهلي المصري', AHLY)
+        self.assertEqual(v['decision'], guard.NEEDS_MAP)
+        with open(os.path.join(HERE, '..', 'data', 'ss_aliases.json'), encoding='utf-8') as fh:
+            self.assertEqual(json.load(fh).get('الأهلي المصري'), [6910])
 
     def test_a_club_that_is_its_own_name_is_accepted(self):
         self.assertEqual(guard.judge('غزل المحلة', MAHALLA)['decision'], guard.ACCEPT)
@@ -176,6 +182,27 @@ class TheTwoClubsTheSearchCouldNotName(unittest.TestCase):
             alias = json.load(fh)
         self.assertEqual(alias.get('ألكمار'), [2950])
         self.assertEqual(alias.get('نيقوسيا'), [3395])
+
+
+class ANameInsideANameIsNotTheSameName(unittest.TestCase):
+    """Containment accepted a different club three times on the 2026-12-10 run, and the fixtures' own 365 pages
+    name the clubs those fixtures are about: Celtic-FC, FK-Jablonec, Red-Bull-Salzburg."""
+
+    def test_a_shared_word_is_not_a_match(self):
+        for our, cand in (('سيلتك', team(1272670, 'Lajee Celtic', 'لاجئ سيلتك')),
+                          ('يابلونك', team(260852, 'Sfk Prenaks Jablonec', 'إس إف كيه بريناكس يابلونك')),
+                          ('سالزبورج', team(43074, 'Austria Salzburg', 'إس في النّمسا سالزبورج'))):
+            self.assertEqual(guard.judge(our, cand)['decision'], guard.NEEDS_MAP, our)
+
+    def test_a_name_that_carries_a_word_the_source_does_not_write_is_a_map_entry(self):
+        """دينامو زغرب against «دينامو»: one club, two lengths. The guard does not guess, the map says so."""
+        import json
+        with open(os.path.join(HERE, '..', 'data', 'ss_aliases.json'), encoding='utf-8') as fh:
+            alias = json.load(fh)
+        self.assertEqual(alias.get('دينامو زغرب'), [2032])
+        self.assertEqual(alias.get('باير ليفركوزن'), [2681])
+        self.assertEqual(alias.get('سيلتك'), [2352])
+        self.assertEqual(alias.get('ليفسكي'), [3273])
 
 
 class Normalisation(unittest.TestCase):

@@ -2345,7 +2345,13 @@ REASON_CODE = {
     'no_competition': 'competition_unknown',
     'unreachable': 'source_unreachable',
 }
-STATUS_RENAMES = {'no_table': 'no_table_in_source', 'no_competition': 'no_source'}
+# `no_competition` was renamed to `no_source` here, before REASON_CODE could look it up,
+# so `competition_unknown` was unreachable and the one row that carries it («كأس عاصمة مصر») said "the source has no
+# such competition" while its own reason said "no competition by this name in the feed". The docstring above says
+# three states stay three states; the map now leaves them three. `no_table` is still renamed to the name the screen
+# reads, and a record already stored as `no_source` keeps that name - the distinction it lost cannot be recovered
+# from the row, so it comes back when the build re-derives the status from the source.
+STATUS_RENAMES = {'no_table': 'no_table_in_source'}
 
 
 def apply_empty_state_ar(doc):

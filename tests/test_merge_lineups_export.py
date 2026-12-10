@@ -189,6 +189,22 @@ class TheCountersDescribeTheFileTheyAreIn(unittest.TestCase):
         self.assertEqual(doc['fill']['bench_sides'], 1)
         self.assertEqual(doc['fill']['bench_max'], 2)
 
+    def test_the_counters_the_builder_computes_about_absences_survive_the_merge(self):
+        """2026-12-11: `none_waiting` and `competitions` were computed by the builder every cycle and dropped here,
+        because this function rebuilds `counts` from the file. They describe the file this write leaves, so they are
+        recomputed here with the builder's own functions instead of being lost."""
+        doc = self.doc()
+        doc['fixtures'][1]['waiting'] = True
+        doc['fixtures'][1]['competition_ar'] = 'ليغا'
+        doc['fixtures'][1]['game_365_id'] = 12
+        doc['fixtures'][0]['competition_ar'] = 'ليغا'
+        doc['fixtures'][0]['game_365_id'] = 11
+        got = M.recount_predicted(doc)['counts']
+        self.assertEqual(got['none_waiting'], {'waiting': 1, 'not_waiting': 0})
+        self.assertEqual(got['competitions']['ليغا']['fixtures'], 2)
+        self.assertEqual(got['competitions']['ليغا']['mapped'], 2)
+        self.assertEqual(got['competitions']['ليغا']['verdict'], 'source_covers_with_xi')
+
     def test_the_age_of_the_document_is_not_a_count_and_is_left_alone(self):
         doc = M.recount_predicted(self.doc())
         self.assertEqual(doc['oldest_checked_at'], '2026-12-06T21:22:18Z')

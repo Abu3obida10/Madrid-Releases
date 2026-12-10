@@ -82,6 +82,15 @@ def recount_predicted(doc):
         'sides_confirmed': sum(1 for s in sides if s.get('status') == 'confirmed'),
         'counted_from': 'the fixtures in this file, at this write',
     }
+    # 2026-12-11: this function rewrote `counts` from the file and dropped the two counters the builder computes -
+    # `none_waiting` and `competitions` - so they were written every cycle and never reached the published file. A
+    # counter computed and then overwritten is a number that never arrives, the same family as a stamp that lies.
+    # They are recomputed here from the file as this write leaves it, with the builder's own functions, so the
+    # numbers describe the document that carries them.
+    none_rows = [f for f in fixtures if (f.get('state') or '') == 'none']
+    counts['none_waiting'] = {'waiting': sum(1 for f in none_rows if f.get('waiting') is True),
+                              'not_waiting': sum(1 for f in none_rows if f.get('waiting') is False)}
+    counts['competitions'] = bel.competition_counts(fixtures, unmapped)
     reasons = {}
     for u in unmapped:
         r = (u or {}).get('reason') or (u or {}).get('reason_ar') or 'unknown'

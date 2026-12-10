@@ -1413,7 +1413,7 @@ def main():
     doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
     if write:
         changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',
-                                                                     'dropped': _scope_dropped})
+                                                                     'dropped': _scope_hidden})
         json.dump(log, open(LOG, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         print('written', MC, '(version marker %s, %s) and' % (stamp, 'moved' if changed else 'unchanged'),
               LOG)

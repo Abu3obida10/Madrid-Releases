@@ -57,7 +57,6 @@ TABLE_ONLY = [
 # the day a match appears under it. No table and no match row today; the build
 # recomputes both on every run, so an entry that gains data shows it.
 NAME_ONLY = [
-    ('كأس مصر', 'known competition, no table and no match row today'),
     ('كأس السوبر المصري', 'known competition, no table and no match row today'),
     ('كأس السوبر الإنجليزي', 'known competition, no table and no match row today'),
     ('كأس السوبر الإسباني', 'known competition, no table and no match row today'),

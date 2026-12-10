@@ -583,6 +583,39 @@ def reconcile_channel_kinds(feed):
     return counts
 
 
+LAYER_FAILURES = []
+
+
+def apply_layer_or_record(module_name, label):
+    """Apply one layer inside this cycle, and record a raise instead of only printing it.
+
+    2026-12-10 (parent): channel_listing_layer raised on its second row - a name reused for two types - and
+    this cycle printed one line, wrote the file and exited 0. A whole tv-guide round was dropped and the run
+    said it was fine, which is worse than a red run: it is a green run that lies. The rows already written are
+    still written (that is why this does not re-raise), and the run is red, naming the layer that raised.
+    """
+    try:
+        mod = __import__(module_name)
+        mod.apply_layer({})
+        return True
+    except Exception as e:                                    # noqa: BLE001 - recorded, then the run goes red
+        msg = '%s apply failed: %s: %s' % (label, type(e).__name__, e)
+        print(msg)
+        LAYER_FAILURES.append(msg)
+        return False
+
+
+def layer_exit_code(failures):
+    """0 when every layer applied, 1 when one raised - printed as ::error:: so the step's colour is red."""
+    for msg in failures:
+        print('::error::CHANNELS LANE: %s' % msg)
+    if failures:
+        print('::error::CHANNELS LANE: %d layer(s) raised inside this cycle; the file was written, the run is red'
+              % len(failures))
+        return 1
+    return 0
+
+
 def main(argv):
     path = os.path.join(ROOT, 'match_channels.json')
     feed = json.load(open(path))
@@ -756,11 +789,7 @@ def main(argv):
         ys_channel_layer.maybe_fetch_in_cycle(_pages, _gap)
     except Exception as e:  # a fetch problem must not stop the publish that was already written
         print('ys fetch round failed: %s' % e)
-    try:
-        import ys_channel_layer
-        ys_channel_layer.apply_layer({})
-    except Exception as e:  # a broken layer merge must not lose the rows that were just written
-        print('ys layer apply failed: %s' % e)
+    apply_layer_or_record('ys_channel_layer', 'ys layer')
     # The live-feed.net TV guide is the second listing source. goal.com/ar's daily table covers a handful of
     # competitions; the guide names the broadcaster (and the commentator where it knows one) for every match
     # of the day, in one GET. Same contract as the ys layer above: the publisher fetches it here and applies
@@ -771,11 +800,7 @@ def main(argv):
         channel_listing_layer.maybe_fetch_in_cycle(1, 30)
     except Exception as e:  # a fetch problem must not stop the publish that was already written
         print('channel listing fetch round failed: %s' % e)
-    try:
-        import channel_listing_layer
-        channel_listing_layer.apply_layer({})
-    except Exception as e:  # a broken merge must not lose the rows that were just written
-        print('channel listing apply failed: %s' % e)
+    apply_layer_or_record('channel_listing_layer', 'channel listing')
     try:
         feed = json.load(open(path))
         # the names are written last: the two layers above re-read and rewrite this file, so a name decided before
@@ -847,7 +872,7 @@ def main(argv):
               % (_dl_rows, type(_dl_error).__name__, _dl_error,
                  SOURCE_ERRORS[-1] if SOURCE_ERRORS else 'no source error recorded'))
         return 1
-    return 0
+    return layer_exit_code(LAYER_FAILURES)
 
 
 def _save_feed(path, feed):

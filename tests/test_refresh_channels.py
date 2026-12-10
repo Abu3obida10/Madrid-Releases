@@ -105,3 +105,41 @@ class ChannelStateReadsItsOwnBroadcasts(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ALayerThatRaisesTurnsTheRunRed(unittest.TestCase):
+    """2026-12-10 (parent): channel_listing_layer raised on its second row, the cycle printed one line, wrote the
+    file and exited 0. A whole tv-guide round was dropped and the run said it was fine - a green run that lies,
+    which is worse than a red one. The raise is recorded, the file is still written, and the run is red.
+    """
+
+    def setUp(self):
+        R.LAYER_FAILURES[:] = []
+        self.addCleanup(R.LAYER_FAILURES.clear)
+
+    def _module(self, name, fn):
+        import sys
+        import types
+        mod = types.ModuleType(name)
+        mod.apply_layer = fn
+        sys.modules[name] = mod
+        self.addCleanup(sys.modules.pop, name, None)
+        return name
+
+    def test_a_layer_that_raises_is_recorded_not_only_printed(self):
+        def boom(args=None):
+            raise AttributeError("'set' object has no attribute 'get'")
+        name = self._module('fake_layer_that_raises', boom)
+        self.assertFalse(R.apply_layer_or_record(name, 'channel listing'))
+        self.assertEqual(len(R.LAYER_FAILURES), 1)
+        self.assertIn('channel listing apply failed', R.LAYER_FAILURES[0])
+        self.assertIn("'set' object has no attribute 'get'", R.LAYER_FAILURES[0])
+
+    def test_the_cycle_exits_non_zero_when_a_layer_raised(self):
+        self.assertEqual(R.layer_exit_code([]), 0)
+        self.assertEqual(R.layer_exit_code(['x apply failed: ValueError: boom']), 1)
+
+    def test_a_layer_that_applies_leaves_the_run_green(self):
+        name = self._module('fake_layer_that_works', lambda args=None: 0)
+        self.assertTrue(R.apply_layer_or_record(name, 'ys layer'))
+        self.assertEqual(R.layer_exit_code(R.LAYER_FAILURES), 0)

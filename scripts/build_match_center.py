@@ -3161,13 +3161,20 @@ def _host_of(url):
     return host[4:] if host.startswith('www.') else host
 
 
+def _ys_finished(rec):
+    """A finished match whose own page is the ysscores one, the source the sampled finding covers."""
+    return _host_of(rec.get('source_url') or '') == 'ysscores.com' and \
+        str(rec.get('status') or '') == 'finished'
+
+
 COMMENTATOR_PAGE_STATES = (
     'page_printed_the_name',          # a page we read printed this name: a confirmation, not the source
     'sources_disagree',               # a page we read printed another name: both names, both pages
     'page_read_no_name',              # a page was read for this fixture and printed nobody
     'page_read_failed',               # the read failed
     'page_in_store_not_attached',     # a committed file holds a page for this fixture that we could not attach
-    'source_publishes_no_commentator',  # the page we read is the source's own, and it carries no commentator
+    'source_publishes_no_commentator',  # the source's own page carries no commentator for a finished
+                                      # match, on a sampled finding recorded in channel_ys_layer.json
     'no_page_found',                  # the fixture has a page; nothing on it is about the name
     'no_link',                        # the fixture has no page at all
 )
@@ -3205,6 +3212,16 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None):
             page = fg_pages[k]
             break
     state, ev = None, {}
+    # A page we actually read: it carries a time and no error. A failed attempt is not a read, and the
+    # difference decides the state, because one of them says the source printed nobody and the other says
+    # we never got the page.
+    read = page if (page and (page.get('read_at_utc') or '').strip() and not page.get('error')) else None
+    held = None
+    for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+        cands = (page_index or {}).get(k) or []
+        if cands:
+            held = cands[0]
+            break
     if page and page.get('name_ar'):
         if fold_person_name(page['name_ar']) == want:
             state = 'page_printed_the_name'
@@ -3215,36 +3232,31 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None):
             ev = {'name_on_the_card': name, 'name_on_the_page': page['name_ar'],
                   'source_url': page['source_url'], 'read_at_utc': page['read_at_utc'],
                   'read_from': page['read_from']}
+    elif read:
+        state = 'page_read_no_name'
+        ev = {'source_url': read['source_url'], 'read_at_utc': read['read_at_utc'],
+              'read_from': read['read_from']}
+    elif held:
+        state = 'page_in_store_not_attached'
+        ev = {'source_url': held[1], 'read_at_utc': held[2], 'read_from': held[3],
+              'name_in_store': held[0] or None}
+    elif _ys_finished(rec):
+        state = 'source_publishes_no_commentator'
+        ev = {'source_url': rec.get('source_url'),
+              'why': 'ysscores publishes no broadcaster for a finished match '
+                     '(channel_ys_layer.json, backfill_finding: a sampled finding, not a read of this page)'}
+        if page and page.get('error'):
+            ev['page_store_error'] = page['error']
+            ev['page_store_read_from'] = page.get('read_from')
+    elif not (rec.get('source_url') or '').strip() and not (page or {}).get('source_url'):
+        state = 'no_link'
     elif page and page.get('error'):
         state = 'page_read_failed'
         ev = {'source_url': page['source_url'], 'read_at_utc': page['read_at_utc'],
               'error': page['error'], 'read_from': page['read_from']}
-    elif page and page.get('read_at_utc'):
-        state = 'page_read_no_name'
-        ev = {'source_url': page['source_url'], 'read_at_utc': page['read_at_utc'],
-              'read_from': page['read_from']}
     else:
-        held = None
-        for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
-            cands = (page_index or {}).get(k) or []
-            if cands:
-                held = cands[0]
-                break
-        if held:
-            state = 'page_in_store_not_attached'
-            ev = {'source_url': held[1], 'read_at_utc': held[2], 'read_from': held[3],
-                  'name_in_store': held[0] or None}
-        elif _host_of(rec.get('source_url') or '') == 'ysscores.com' and \
-                str(rec.get('status') or '') == 'finished':
-            state = 'source_publishes_no_commentator'
-            ev = {'source_url': rec.get('source_url'), 'read_at_utc': rec.get('read_at_utc'),
-                  'why': 'ysscores publishes no broadcaster for a finished match '
-                         '(channel_ys_layer.json, backfill_finding)'}
-        elif not (rec.get('source_url') or '').strip():
-            state = 'no_link'
-        else:
-            state = 'no_page_found'
-            ev = {'source_url': rec.get('source_url'), 'read_at_utc': rec.get('read_at_utc')}
+        state = 'no_page_found'
+        ev = {'source_url': rec.get('source_url')}
     # The ysscores page for a finished match carries no broadcaster at all,
     # and that is a fact about that page whichever other page answered the question. It is noted on the evidence
     # instead of becoming a second state: the state says what we know about the name, this says what the row's own

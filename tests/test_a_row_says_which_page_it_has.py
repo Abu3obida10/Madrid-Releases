@@ -64,7 +64,7 @@ class TheEightStates(unittest.TestCase):
         self.assertEqual(rec['commentator_page_evidence']['read_at_utc'], WHEN)
 
     def test_a_failed_read_keeps_the_error(self):
-        rec = row()
+        rec = row(source_url='https://www.kooora.com/?m=1')
         B.settle_commentator_page_state(rec, {}, {KEY: page(error='HTTP 503')})
         self.assertEqual(rec['commentator_page_state'], 'page_read_failed')
         self.assertEqual(rec['commentator_page_evidence']['error'], 'HTTP 503')
@@ -131,6 +131,87 @@ class TheLineCountsTheStates(unittest.TestCase):
     def test_the_states_are_the_eight_documented_ones(self):
         self.assertEqual(len(B.COMMENTATOR_PAGE_STATES), 8)
         self.assertEqual(len(set(B.COMMENTATOR_PAGE_STATES)), 8)
+
+
+class NoReadTimeWithoutTheStoreItCameFrom(unittest.TestCase):
+    """A read time with no store behind it is a claim nobody can check.
+
+    `source_url` says a page exists and `read_from` says a page came out of a store and was read. The two were
+    sharing one field, so a row could say it read a page at a moment and never say where the page came from.
+    Every branch is walked here, because a guard that only passes on the branches someone remembered is not a
+    guard.
+    """
+
+    def branches(self):
+        return [
+            (row(), {}, {KEY: page(name_ar=NAME)}),
+            (row(), {}, {KEY: page(name_ar='جواد بده')}),
+            (row(), {}, {KEY: page()}),
+            (row(source_url='https://www.kooora.com/?m=1'), {}, {KEY: page(error='HTTP 503')}),
+            (row(source_url=''),
+             {KEY: [('', 'https://x/1', WHEN, 'channel_ys_layer.json', 'checked')]}, {}),
+            (row(), {}, {KEY: {'source_url': '', 'read_at_utc': '', 'error': 'no_candidate_page_verified',
+                               'read_from': 'data/filgoal_match_pages.json'}}),
+            (row(), {}, {}),
+            (row(source_url='https://www.kooora.com/?m=1'), {}, {}),
+            (row(source_url=''), {}, {}),
+        ]
+
+    def test_the_branches_reach_all_eight_states(self):
+        seen = set()
+        for rec, index, pages in self.branches():
+            B.settle_commentator_page_state(rec, index, pages)
+            seen.add(rec.get('commentator_page_state'))
+        self.assertEqual(seen, set(B.COMMENTATOR_PAGE_STATES))
+
+    def test_a_read_time_always_names_the_store_it_came_from(self):
+        for rec, index, pages in self.branches():
+            B.settle_commentator_page_state(rec, index, pages)
+            ev = rec.get('commentator_page_evidence') or {}
+            if (ev.get('read_at_utc') or '').strip():
+                self.assertTrue((ev.get('read_from') or '').strip(),
+                                '%s claims a read at %s and names no store'
+                                % (rec.get('commentator_page_state'), ev.get('read_at_utc')))
+
+    def test_the_store_it_names_is_a_file_in_the_repo(self):
+        for rec, index, pages in self.branches():
+            B.settle_commentator_page_state(rec, index, pages)
+            ev = rec.get('commentator_page_evidence') or {}
+            src = (ev.get('read_from') or '').strip()
+            if src:
+                self.assertTrue(os.path.exists(os.path.join(ROOT, src)), src)
+
+
+class AFailedAttemptOnOneStoreSaysNothingAboutTheRowsOwnPage(unittest.TestCase):
+    """The page store's own failure is not a verdict on the page the row carries."""
+
+    STORE_FAILURE = {'source_url': '', 'read_at_utc': '', 'error': 'no_candidate_page_verified',
+                     'read_from': 'data/filgoal_match_pages.json'}
+
+    def test_a_finished_match_on_the_ysscores_page_says_the_source_publishes_none(self):
+        rec = row()
+        B.settle_commentator_page_state(rec, {}, {KEY: dict(self.STORE_FAILURE)})
+        self.assertEqual(rec['commentator_page_state'], 'source_publishes_no_commentator')
+        ev = rec['commentator_page_evidence']
+        self.assertEqual(ev['page_store_error'], 'no_candidate_page_verified')
+        self.assertNotIn('read_at_utc', ev)
+
+    def test_a_fixture_with_no_page_anywhere_says_no_link_even_after_a_failed_attempt(self):
+        rec = row(source_url='')
+        B.settle_commentator_page_state(rec, {}, {KEY: dict(self.STORE_FAILURE)})
+        self.assertEqual(rec['commentator_page_state'], 'no_link')
+        self.assertNotIn('commentator_page_evidence', rec)
+
+    def test_a_page_that_was_read_beats_the_source_rule(self):
+        rec = row()
+        B.settle_commentator_page_state(rec, {}, {KEY: page()})
+        self.assertEqual(rec['commentator_page_state'], 'page_read_no_name')
+
+    def test_the_page_the_row_carries_is_not_a_page_we_read(self):
+        rec = row(source_url='https://www.kooora.com/?m=1')
+        B.settle_commentator_page_state(rec, {}, {})
+        self.assertEqual(rec['commentator_page_state'], 'no_page_found')
+        self.assertNotIn('read_at_utc', rec['commentator_page_evidence'])
 
 
 if __name__ == '__main__':

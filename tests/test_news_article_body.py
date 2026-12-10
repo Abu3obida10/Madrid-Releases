@@ -28,6 +28,15 @@ YOUM7 = '<html><body><div class="articleHeader">%s</div><div id="articleBody"><p
     TITLE, P1, P2)
 AWSAT = '<html><div class="entry-article-inner"><p>%s</p><p>%s</p></div></html>' % (TITLE, P1)
 GOOGLE = 'https://news.google.com/rss/articles/CBMiABC?oc=5'
+# 2026-12-10: filgoal's article page, in the shape it answered that day - a `main_body` wrapper, then
+# `class="article"`, then the byline in the first `class="details"` and the story in the second. The two
+# `details` divs are why the outer div is the marker: the byline is a short line under ARTICLE_PARA_MIN and the
+# story follows it in the same container.
+FILGOAL = ('<html><body><div class="main_body "><div class="article">'
+           '<h1>%s</h1><p>الخميس، 10 ديسمبر 2026 - 11:44</p>'
+           '<div class="details"><p>كتب : محرر رياضي</p></div>'
+           '<div class="details"><p>%s</p><p>%s</p></div>'
+           '</div></div></body></html>' % (TITLE, P1, P2))
 
 
 def with_page(page):
@@ -50,6 +59,16 @@ class ArticleBodyTest(unittest.TestCase):
         self.assertIn(P2, body)
         self.assertEqual(c.get('with_body', 0), 0)  # the caller counts it, not the reader
         self.assertNotIn('errors', c)
+
+    def test_the_story_behind_a_filgoal_headline_is_stored(self):
+        # the container is the outer `class="article"` div, so the byline and the date line sit inside the window
+        # the reader scans: both are shorter than ARTICLE_PARA_MIN, which is what keeps them off the strip
+        B.get = with_page(FILGOAL)
+        body = B.article_body('https://www.filgoal.com/articles/543798', TITLE)
+        self.assertIn(P1, body)
+        self.assertIn(P2, body)
+        self.assertNotIn('كتب', body)
+        self.assertNotIn('11:44', body)
 
     def test_the_headline_the_container_repeats_is_not_stored_twice(self):
         B.get = with_page(AWSAT)
@@ -105,14 +124,16 @@ class ArticleBodyTest(unittest.TestCase):
         self.assertTrue(seen[0].isascii(), seen[0])
         self.assertIn('%D9%85', seen[0])
 
-    def test_the_five_desks_we_read_are_the_ones_with_a_publisher_link(self):
+    def test_the_six_desks_we_read_are_the_ones_with_a_publisher_link(self):
         hosts = [h for h, _ in B.ARTICLE_CONTAINERS]
         # 2026-12-09: c53 (sitemap body) added the three desks whose publisher list the build reads. The set is the
         # three original containers plus those three, and nothing else.
         # 2026-12-09 (Owner, parent): aljazeera.net left the set by policy, not by measurement - see the note on
         # ARTICLE_CONTAINERS. Five hosts are read for a body, and the patch's own aljazeera test is the guard that
         # it stays out.
-        self.assertEqual(sorted(hosts), ['aawsat.com', 'almountakhab.com', 'elwatannews.com',
+        # 2026-12-10: filgoal joined on measurement - 11 of its 11 bodyless rows on the served file gave a story
+        # (493 to 2259 characters) behind `class="article"`, and its robots.txt allows /articles/. Six hosts now.
+        self.assertEqual(sorted(hosts), ['aawsat.com', 'almountakhab.com', 'elwatannews.com', 'filgoal.com',
                                          'kooora.com', 'youm7.com'])
         self.assertNotIn('aljazeera.net', hosts)
 

@@ -1568,6 +1568,25 @@ class LineupBelongsToTheTeamInTheTitle(unittest.TestCase):
         for name in lineup:
             self.assertIsNone(re.search(r'[A-Za-z]', name), name)
 
+    def test_a_picture_the_squad_filter_read_nothing_on_says_so(self):
+        # 2026-12-10: measured on the served file at 11:57Z - 8 of the 10 pictures that reached the team path came
+        # back with count 0 and no reason, so the row shipped as an ordinary post. An empty read is a refusal, and
+        # a refusal carries the words for it.
+        verdict = B._lineup_verdict([], 'ys:189639')
+        self.assertTrue(verdict['blocked'])
+        self.assertEqual(verdict['reason'], B.GRAPHIC_ABSENT_NONE)
+        self.assertEqual(verdict['count'], 0)
+        self.assertEqual(verdict['read'], [])
+
+    def test_the_names_a_blocked_team_read_did_find_are_stored(self):
+        # the record used to write `read_ar: []` by hand on this path, so a diagnosis read "read nothing" for a
+        # branch that never stored what it read
+        short = [{'ar': 'جولر', 'num': '5'}, {'ar': 'تشواميني', 'num': '14'}]
+        verdict = B._lineup_verdict(short, 'ys:8633')
+        self.assertTrue(verdict['blocked'])
+        self.assertIsNone(verdict['reason'])      # a short read is counted, not called an absence
+        self.assertEqual(verdict['read'], ['جولر', 'تشواميني'])
+
     def test_a_latin_name_takes_the_whole_lineup(self):
         out = B._no_latin(['إريك جارسيا (5)', 'Timber'])
         self.assertEqual(list(out), [])
@@ -2690,8 +2709,11 @@ class BodyBackfillTest(unittest.TestCase):
 
     def test_the_backfill_has_its_own_budget(self):
         # sharing the first pass's budget would starve it: an ordinary morning build spends all ten on new lines
+        # 2026-12-10: the rows carry a desk the map can read, because a desk it cannot read is now skipped instead
+        # of spending a slot - the budget this test pins is the budget of a row that can actually be filled.
         calls = []
-        items = [{'url': 'https://x/%d' % i, 'title_ar': 'خبر %d' % i, 'body_ar': ''} for i in range(30)]
+        items = [{'url': 'https://www.youm7.com/story/%d' % i, 'title_ar': 'خبر %d' % i, 'body_ar': ''}
+                 for i in range(30)]
         c = {'attempted': 10}
         B.backfill_bodies(items, c, fetch=lambda url, title, c: calls.append(url) or 'نص')
         self.assertEqual(len(calls), B.ARTICLE_BACKFILL_PER_BUILD)

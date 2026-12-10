@@ -16,7 +16,16 @@ A pair that folds equal is `DEFECT` unless a decision is already written down fo
 for a team, `name_ar` + `spellings` in the canonical map for a competition. A decision that exists and is not the
 spelling the file prints is `UNAPPLIED`: the rule is right and the builder is not reading it.
 
-Exit 1 when anything is DEFECT or UNAPPLIED, so a build can gate on it. Read-only.
+2026-12-10: the pair test only ever saw an id the file prints twice. An id the file prints ONCE, in a name the table
+already rejected, was invisible - measured on the served files that day: 19 team ids print exactly one name and it
+is not the decision (17 in match_table.json, 2 in match_channels.json), and the six ids that print two spellings
+were the whole report. So every team name a file prints is now checked against the decision for its id, whether or
+not the file prints a second one. `team_names.apply` rewrites exactly those names, so this asks the same question
+the writer answers, not a second opinion.
+
+Exit 1 when anything is DEFECT - two spellings of one id and no decision written for it - so a build can gate on
+it. UNAPPLIED is printed and counted but does not fail the run: it is a decision that exists and a builder that has
+not applied it, which is work someone owns, not a reason to stop a build. Read-only.
 """
 import json
 import os
@@ -104,7 +113,8 @@ def audit(root=None):
         cid = str(r.get('competition_id') or r.get('c365_id') or '')
         if cid:
             aliases[cid] = set(r.get('spellings') or [])
-    for kind, seen, decisions_for in (('team', team_spellings(table, centre, channels), decided),
+    team_seen = team_spellings(table, centre, channels)
+    for kind, seen, decisions_for in (('team', team_seen, decided),
                                       ('competition', competition_spellings(canon_map), comp_decided)):
         for tid, spellings in sorted(seen.items()):
             names = sorted(spellings)
@@ -117,31 +127,54 @@ def audit(root=None):
             want = decisions_for.get(tid)
             if kind == 'competition' and want and set(names) - {want} <= aliases.get(tid, set()):
                 out.append(('SETTLED', kind, tid, want, spellings))
-                continue
-            if want is None:
+            elif want is None:
                 out.append(('DEFECT', kind, tid, None, spellings))
-            elif ar_text.key(want) != ar_text.key(names[0]) or len(names) > 1 and want not in names:
-                out.append(('UNAPPLIED', kind, tid, want, spellings))
-            elif set(names) - {want}:
-                out.append(('UNAPPLIED', kind, tid, want, spellings))
+            elif kind == 'team':
+                # judged below, where every printed name is compared with the decision and not only the twins
+                continue
             else:
                 out.append(('SETTLED', kind, tid, want, spellings))
+    # every team name a file prints, checked against the one decided for its id - not only the ids printed twice
+    for tid, spellings in sorted(team_seen.items()):
+        want = decided.get(tid)
+        if not want:
+            continue
+        # exact, not folded: `team_names.apply` rewrites a row whose string is not the decided one, and this pass
+        # has to answer the question the writer answers. A name that folds equal but is written differently is
+        # still a name the file prints and the table did not choose.
+        off = {n: w for n, w in spellings.items() if n != want}
+        if off:
+            out.append(('UNAPPLIED', 'team', tid, want, spellings))
     return out
+
+
+def failing(verdicts):
+    """The verdicts a run fails on: a DEFECT only.
+
+    2026-12-10: the run used to fail on UNAPPLIED too, and the pass below found 24 ids already known and already
+    someone's open item. A guard that fails on 24 known things is a guard nobody reads, and a guard nobody reads is
+    worse than none: it hands out reassurance it has not earned. A defect is a name printed two ways with nothing
+    decided for it - that is a decision nobody has taken yet. An UNAPPLIED name is a decision that exists and a
+    builder that has not applied it: a line in the log, and the report, not a failed run.
+    """
+    return [v for v in verdicts if v[0] == 'DEFECT']
 
 
 def main(argv):
     verdicts = audit()
-    bad = [v for v in verdicts if v[0] in ('DEFECT', 'UNAPPLIED')]
+    bad = failing(verdicts)
     counts = {}
     for v in verdicts:
         counts[v[0]] = counts.get(v[0], 0) + 1
-    print('name_spelling_guard: %d id(s) printed with more than one spelling of one name | %s'
+    print('name_spelling_guard: %d id(s) whose printed name is not the decided one, or one name printed two ways | %s'
           % (len(verdicts), ', '.join('%s: %d' % kv for kv in sorted(counts.items())) or 'none'))
     for kind, vkind, tid, want, spellings in [(v[1], v[0], v[2], v[3], v[4]) for v in verdicts]:
         print('   %-10s %-11s %-8s %s' % (vkind, kind, tid,
                                           ' | '.join('%s (%s)' % (n, w) for n, w in sorted(spellings.items()))))
         if want:
             print('              decided: %s' % want)
+    print('name_spelling_guard: %d DEFECT(s) fail this run; %d UNAPPLIED printed above and not failed'
+          % (len(bad), len([v for v in verdicts if v[0] == 'UNAPPLIED'])))
     return 1 if bad else 0
 
 

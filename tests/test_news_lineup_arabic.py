@@ -480,7 +480,11 @@ class TriedLineTest(unittest.TestCase):
         self.assertEqual(tried[0]['post'], 'mercato077/164794')
         self.assertEqual(tried[0]['image'], 'https://cdn.example/the-first-picture.jpg')
         self.assertEqual(tried[0]['words'], 3)
-        self.assertEqual(tried[0]['players'], 0)
+        # 2026-12-10: the field was `players`, which reads like the outcome and is only the numbered Latin
+        # reader's count, written before the Arabic fallback and before every gate. A reader saw 0 and inferred a
+        # gate that does not exist, so the name says which reader it is and the old name is gone.
+        self.assertEqual(tried[0]['latin_players'], 0)
+        self.assertNotIn('players', tried[0])
 
     def test_a_picture_that_could_not_be_fetched_says_so_and_adds_no_line(self):
         B.get = lambda url: '<html>no picture here</html>'

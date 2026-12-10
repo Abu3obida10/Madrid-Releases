@@ -44,6 +44,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
 from competition_display import display_ar  # noqa: E402
 import carry_mark  # noqa: E402  a carried value says which file it came from and how old its read is
+import check_layer_freshness as freshness  # noqa: E402  a write reports how old the file it replaced was
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
@@ -5815,9 +5816,19 @@ def main():
         index['counts'].update(has_counts(index_rows))
         index['carried_no_read'] = carry_mark.no_read_block(index.get('matches') or {})
         index['carried_stale'] = carry_mark.stale_block(index.get('matches') or {})
+        # 2026-12-10: this file's own gate runs on a schedule, so a lane that stopped for 81 minutes was invisible -
+        # the run that came back wrote a fresh file and nothing recorded that the old one was 81 minutes old. The
+        # clock that carries the stall is the one the file held before this write, so the first run after a stall
+        # reports it, with no cron involved.
+        _prev_read = str((_prev_idx or {}).get('source_read_at') or '')
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:
             json.dump(index, f, ensure_ascii=False, indent=1)
         print('wrote %d match files + %s' % (len(docs), INDEX))
+        _stall = freshness.stalled_before_write(INDEX, _prev_read)
+        if _stall:
+            # Pipeline parent 2026-12-10: an annotation, not a print. A 6000-line log swallows a plain line; the
+            # warning annotation is lifted into the run summary where the next person actually sees it.
+            print('::warning::' + _stall)
     print('centre: updated_at %s, %s min old when this index was built'
           % (_centre_stamp, _centre_age if _centre_age is not None else 'unknown'))
     report_id_proved_unread(id_proved_unread, unread)

@@ -81,6 +81,34 @@ def check(layer_path, limits_path, now=None):
     return True, '%s: source read %s, %.1f hours ago, inside the %.1f hour limit%s' % (key, stamp, age, limit, fallback)
 
 
+def stalled_before_write(key, prev_stamp, now=None, limits_path=None):
+    """The line to print when the file this write replaced was already past the limit.
+
+    A gate that runs on a schedule sees the file at the moment it looks. If a lane stops for 81 minutes, the run
+    that comes back writes a fresh file, and the stall is never visible anywhere - the file is young again by the
+    time anyone checks. The clock that carries the stall is the one the file held *before* this write, so the first
+    run after a stall is the one that reports it. Returns None when the old file was inside the limit, when there
+    is no previous clock (a first build is not a stall), or when no number is configured for the key.
+    """
+    now = now or dt.datetime.now(dt.timezone.utc)
+    limit_hours = stale_after_hours(limits_path or DEFAULT_LIMITS, key)
+    if limit_hours is None:
+        return None
+    stamp = str(prev_stamp or '').strip()
+    if not stamp:
+        return None
+    try:
+        at = dt.datetime.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+    age_min = (now - at).total_seconds() / 60.0
+    limit_min = limit_hours * 60.0
+    if age_min <= limit_min:
+        return None
+    return ('freshness: %s was %.1f min old before this write (limit %g) - the pipeline stalled, '
+            'the file did not go stale by itself' % (key, age_min, limit_min))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--layer', default=DEFAULT_LAYER)

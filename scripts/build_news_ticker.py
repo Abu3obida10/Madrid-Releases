@@ -146,7 +146,9 @@ def graphic_reads_append(row, path=None, keep=None):
         with open(path, 'w', encoding='utf-8') as fh:
             json.dump({'schema': 1,
                        'note': ('What each attempted lineup picture was read as: the strings the readers produced, '
-                                'the names they mapped, and the sha of the picture. Bounded to the newest %d.' % keep),
+                                'the names they mapped, and the sha of the picture. `latin_players` is the numbered '
+                                'Latin reader alone and is not the outcome; rows written before 2026-12-10 carry '
+                                'the same number under `players`. Bounded to the newest %d.' % keep),
                        'reads': rows}, fh, ensure_ascii=False, indent=1)
             fh.write('\n')
     except OSError:
@@ -1075,6 +1077,11 @@ ARTICLE_CONTAINERS = (
     # sitemap answers 200, so a match there is not a body and is counted as one rather than pretended.
     ('elwatannews.com', 'class="content-text-wrapper"'),
     ('kooora.com', 'id="article-body"'),
+    # 2026-12-10 12:00Z: measured on the 11 filgoal rows the served file carried with no body - 11 of 11 gave a
+    # story, 493 to 2259 characters over 5 to 13 paragraphs. `class="details"` appears twice on the page, the
+    # byline first and the story second, so the outer `class="article"` div is the marker: it holds both, and the
+    # byline and the date line are short enough that ARTICLE_PARA_MIN drops them.
+    ('filgoal.com', 'class="article"'),
     # aljazeera.net is absent on purpose Its robots.txt, read by the owner that day
     # (http 200, 1842 bytes), states the strongest form of the same rule: the content is available for personal
     # non-commercial use only, and every other use is forbidden, naming software development, machine learning, AI
@@ -1383,10 +1390,17 @@ def backfill_bodies(items, articles, fetch=None, limit=None):
     limit = ARTICLE_BACKFILL_PER_BUILD if limit is None else limit
     c.setdefault('backfilled', 0)
     c.setdefault('backfill_attempted', 0)
+    c.setdefault('no_container_desk', 0)
     for it in items or []:
         if c['backfill_attempted'] >= limit:
             break
         if (it.get('body_ar') or '').strip() or not it.get('url'):
+            continue
+        # 2026-12-10: a desk with no container in the map cannot answer, so it is counted here and does not spend
+        # the budget. Measured the same minute: kooora's 9 bodyless rows and filgoal's 11 all gave a story when
+        # asked, while yallakora and btolat answer 403 - so the budget belongs to the desks the reader can open.
+        if not article_container(it.get('url')):
+            c['no_container_desk'] = c.get('no_container_desk', 0) + 1
             continue
         c['backfill_attempted'] += 1
         body = fetch(it['url'], it.get('title_ar') or '', c)
@@ -1417,6 +1431,20 @@ def post_image_url(html):
     return None
 
 
+def article_container(url):
+    """The container marker for a desk's article page, or None when this build has no way to read that desk.
+
+    2026-12-10: one place answers "can this desk be read at all", because two callers spend a per-build budget on
+    the answer. Measured on the served file at 11:57Z: the backfill made 6 attempts and came back with 1 body,
+    because yallakora and btolat answer 403 and the desks with no marker cannot be read, and each of them took a
+    slot away from a desk that could. The map is the fact; the network is asked after.
+    """
+    host = (urllib.parse.urlsplit(url or '').netloc or '').lower()
+    if host.startswith('www.'):
+        host = host[4:]
+    return next((m for h, m in ARTICLE_CONTAINERS if host == h or host.endswith('.' + h)), None)
+
+
 def article_body(url, title, counter=None):
     """The article's own text from the publisher's page, or None.
 
@@ -1426,10 +1454,7 @@ def article_body(url, title, counter=None):
     """
     import html as _html
     c = counter if counter is not None else {}
-    host = (urllib.parse.urlsplit(url or '').netloc or '').lower()
-    if host.startswith('www.'):
-        host = host[4:]
-    marker = next((m for h, m in ARTICLE_CONTAINERS if host == h or host.endswith('.' + h)), None)
+    marker = article_container(url)
     if not marker:
         c['unknown_desk'] = c.get('unknown_desk', 0) + 1
         return None
@@ -1995,6 +2020,10 @@ GRAPHIC_ROSTER_MIN = 6        # the same bar as every other reader: fewer names 
 GRAPHIC_CAPTION_NAMES = 6
 GRAPHIC_ABSENT_TWO_TEAMS = 'صورة فيها الفريقين — مش متأكد أنهي نص، فمش منشور'
 GRAPHIC_ABSENT_LATIN = 'تشكيلة فيها اسم لاتيني مش في القاموس — مش منشورة'
+# 2026-12-10: the picture reached the team path and the squad filter read nothing off it. It is a refusal with a
+# reason, not a short read: measured on the served file at 11:57Z, 8 of the 10 pictures on this path came back with
+# a count of 0 and no reason, and the row shipped as an ordinary post - silence instead of a stated absence.
+GRAPHIC_ABSENT_NONE = 'الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة'
 # The one item already on the file with the other team's XI. The re-read below is what
 # puts the right eleven under it; this entry only says which line stops advertising a lineup when the re-read
 # comes back empty. Delete it once the item has left the window.
@@ -2210,13 +2239,15 @@ def lineup_caption(text):
 
 def _lineup_verdict(names, team):
     """One team's read as lines the ticker can print, or the reason it is not published."""
+    read = [n['ar'] for n in names][:24]
     if len(names) < GRAPHIC_ROSTER_MIN:
-        return {'blocked': True, 'team': team, 'count': len(names)}
+        return {'blocked': True, 'reason': GRAPHIC_ABSENT_NONE if not names else None,
+                'team': team, 'count': len(names), 'read': read}
     latin = [n for n in names if not n['ar'] or re.search(r'[A-Za-z]', n['ar'])]
     if latin:
-        return {'blocked': True, 'reason': GRAPHIC_ABSENT_LATIN, 'team': team, 'count': len(names)}
+        return {'blocked': True, 'reason': GRAPHIC_ABSENT_LATIN, 'team': team, 'count': len(names), 'read': read}
     lineup = ['%s (%s)' % (n['ar'], n['num']) if n.get('num') else n['ar'] for n in names]
-    return {'lineup': lineup, 'team': team, 'count': len(names)}
+    return {'lineup': lineup, 'team': team, 'count': len(names), 'read': read}
 
 
 def graphic_lineup_by_team(path, caption, workdir):
@@ -2372,7 +2403,10 @@ def graphic_lineup(post, names_ar, counter=None, caption=None, reads_path=None):
                 return Lineup(by_team['lineup'], team=by_team.get('team'))
             graphic_reads_append({'at': dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'), 'post': post,
                                   'image': url, 'image_sha': image_sha, 'caption': (caption or '')[:400],
-                                  'read_ar': [], 'read_latin': [], 'named': 0, 'arabic_mapped': 0,
+                                  # 2026-12-10: the names this path did read, not a hand-written empty list. The
+                                  # line used to say "read nothing" for a branch that never stored what it read.
+                                  'read_ar': by_team.get('read') or [], 'read_latin': [],
+                                  'named': 0, 'arabic_mapped': 0,
                                   'team': by_team.get('team'), 'roster': by_team.get('count'),
                                   'reason': by_team.get('reason') or 'team read only'}, path=reads_path)
             if by_team.get('reason'):
@@ -2404,7 +2438,7 @@ def graphic_lineup(post, names_ar, counter=None, caption=None, reads_path=None):
         # only be guessed at from the captions; with it the line says which picture it came off.
         mapped = _arabic_known([p['ar'] for p in arabic], names_ar) if arabic else 0
         c.setdefault('tried', []).append({'post': post, 'image': url, 'words': words,
-                                          'players': len(players), 'named': len(named),
+                                          'latin_players': len(players), 'named': len(named),
                                           'arabic': len(arabic), 'arabic_mapped': mapped})
         # the run's own totals, kept as they are computed: the `tried` list is a sample a reader can look at, not
         # a place to add up from, and the status file needs one number per build rather than a list
@@ -2414,7 +2448,13 @@ def graphic_lineup(post, names_ar, counter=None, caption=None, reads_path=None):
                               'image': url, 'image_sha': image_sha, 'caption': (caption or '')[:400],
                               'read_ar': [p['ar'] for p in arabic][:24],
                               'read_latin': [p['latin'] for p in named][:24],
-                              'named': len(named), 'arabic_mapped': mapped, 'players': len(players)},
+                              'named': len(named), 'arabic_mapped': mapped,
+                              # 2026-12-10: `players` was this number under a name that reads like the outcome, and
+                              # it is the numbered Latin reader's count, written before the Arabic fallback and
+                              # before every gate. A reader saw 0 and inferred a gate that does not exist. The name
+                              # now says which reader it is; whether a lineup published is in the build counters
+                              # (arabic_lineups, named_lineups, team_lineups), not here.
+                              'latin_players': len(players)},
                              path=reads_path)
     except Exception:
         c['errors'] = c.get('errors', 0) + 1
@@ -3711,7 +3751,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             # This desk handed us the publisher's own link, so the story is one
             # request away. Only a new line is fetched, and only inside the cap: a carried item keeps the body
             # it already has, so a busy window costs one fetch per story rather than one per build.
-            if articles is not None and url and articles.get('attempted', 0) < ARTICLE_MAX_PER_BUILD:
+            if articles is not None and url and not article_container(url):
+                # 2026-12-10: counted, never attempted - an attempt spent on a desk with no marker is a line that
+                # a readable desk loses, and the number that cannot be fetched stays a number.
+                articles['no_container_desk'] = articles.get('no_container_desk', 0) + 1
+            elif articles is not None and url and articles.get('attempted', 0) < ARTICLE_MAX_PER_BUILD:
                 articles['attempted'] = articles.get('attempted', 0) + 1
                 body = article_body(url, title, articles)
                 if body:

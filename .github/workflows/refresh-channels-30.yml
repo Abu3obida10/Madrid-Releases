@@ -27,7 +27,12 @@ concurrency:
   # stood at 09:06:57Z for over an hour. GitHub keeps one running and one pending run per group, so `false` is still
   # exactly one writer: the newer run waits, and a pending run is replaced by the newest. The risk this trades for is
   # the 2026-12-07 one, a run stuck in the retry loop holding the group - the job's own timeout-minutes bounds it.
-  cancel-in-progress: true
+  # Pipeline parent 2026-12-10: this is `false` and it stays `false`. A sweep that gave 33 workflows `true` in one
+  # commit (bdc2c60c1c86, 2026-12-10T11:57:08Z) read the value and not the decision recorded above it, and turned
+  # this lane back to cancelling every run before its push - the exact failure the 2026-12-09 note measured. A lane
+  # that aggregates reads across a cycle has to queue: cancelling a running cycle throws away reads it had already
+  # paid for. Lanes that read and write one independent file may cancel; this one may not.
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:

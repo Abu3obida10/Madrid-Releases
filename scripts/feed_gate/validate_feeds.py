@@ -710,6 +710,11 @@ KICKOFF_PASSED_ONLY = frozenset({
 })
 
 FAILING_CHECKS = frozenset({
+    # The channels file's scope: its rows inside the centre, its keys against the centre's keys, and the
+    # coverage on the rows that stayed. Added after the 11:07:42Z rebuild dropped 367 rows and the gate said
+    # nothing - the drop was a decision, but nothing in the tree recorded it as one.
+    "channels_key_outside_the_centre", "channels_scope_row_drop", "channels_scope_coverage_drop",
+    "channels_scope_no_baseline", "channels_scope_baseline_without_reason",
     # The block for a real outage, and the only one on this pair. A source half an hour late is
     # not a defect and the two halves below report; missing goal lists above max(20 rows, 10% of the finished rows)
     # is the goal lane being out, and every score showing with no goals is the failure that blocks.
@@ -3476,13 +3481,104 @@ def check_canon_fallback_backing(res, rows, ctx):
                   % (len(bad), CANON_FALLBACK_UNBACKED, CANON_FALLBACK_MEASURED), bad[:5])
 
 
+CHANNELS_SCOPE_BASELINE_ENV = "FEED_GATE_CHANNELS_SCOPE_BASELINE"
+CHANNELS_SCOPE_TOLERANCE = 0.05
+
+
+def channels_scope_baseline_path():
+    """The committed floor file. An env override exists so a test can point at its own copy."""
+    override = os.environ.get(CHANNELS_SCOPE_BASELINE_ENV)
+    if override:
+        return override
+    return os.path.join(_repo_root(), "health", "channels_scope_baseline.json")
+
+
+def load_channels_scope_baseline():
+    try:
+        with open(channels_scope_baseline_path(), encoding="utf-8") as fh:
+            doc = json.load(fh)
+        return doc if isinstance(doc, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _carries(row, field):
+    return bool(str((row or {}).get(field) or "").strip())
+
+
+def _names_both(reason, before, after):
+    """A reason that moves the floor says the count it moved from and the count it moved to."""
+    r = str(reason or "")
+    return str(before) in r and str(after) in r
+
+
+def check_channels_scope(res, rows, ctx):
+    """The channels file's row set, its keys, and the coverage on the rows that stayed.
+
+    Pipeline parent 2026-12-10 (0232): the 11:07 refresh narrowed match_channels.json from 1064 rows to 699 and the
+    gate said nothing - 35% of the file left in one commit with no check that could notice. The narrowing itself
+    was a decision (the file now carries match_center.json's fixtures and the 367 dropped keys were all outside its
+    scope), but nothing in the tree said so, and nothing would have told an accident from a decision. So this holds
+    three things a narrowing can hide:
+
+      * the row count inside the centre's scope, against a committed floor that a run never moves;
+      * the keys being the centre's keys, strictly - a key the centre does not carry is drift, not an extra row;
+      * the coverage on the rows that stayed: a rebuild that keeps every row and drops what is on them passes a row
+        count, and that is the loss this check exists for. 61 names and 13 links moved in that commit and both were
+        the narrowing, but the next one may not be.
+    """
+    if (ctx or {}).get("file_name") != "match_channels.json":
+        return
+    centre = ctx.get("centre_by_key")
+    if centre is None:
+        centre = centre_by_key(ctx.get("path") or "")
+    ctx["centre_by_key"] = centre
+    # The row's own match_key, not the pair's first element: for some files that element is the row's index in the
+    # file, and a key that is an integer is outside every centre by definition. This is the mistake the check made
+    # on its first live run - 699 of 699 rows reported as drift - and it is worth the two lines to never make it.
+    keys = [str((r or {}).get("match_key") or k) for k, r in rows]
+    if centre:
+        outside = [k for k in keys if k not in centre]
+        if outside:
+            add_error(res, "channels_key_outside_the_centre", len(outside),
+                      "%d key(s) in match_channels.json that match_center.json does not carry - this file is the "
+                      "centre's fixtures, so a key the centre lacks is drift and not an extra row" % len(outside),
+                      outside[:5])
+    base = load_channels_scope_baseline()
+    if not base:
+        add_error(res, "channels_scope_no_baseline", 1,
+                  "no floor at %s: the row count and the coverage of this file are unguarded, so a rebuild can "
+                  "drop either without a number to compare against" % channels_scope_baseline_path())
+        return
+    before, floor = base.get("rows_before"), base.get("rows")
+    if before is not None and floor is not None and str(before) != str(floor) and not _names_both(
+            base.get("reason"), before, floor):
+        add_error(res, "channels_scope_baseline_without_reason", 1,
+                  "the floor moved %s -> %s and the reason does not state both numbers: %r"
+                  % (before, floor, str(base.get("reason") or "")[:120]))
+    if isinstance(floor, int) and floor > 0 and len(keys) < floor * (1 - CHANNELS_SCOPE_TOLERANCE):
+        add_error(res, "channels_scope_row_drop", floor - len(keys),
+                  "%d rows where the floor is %d (%s -> %d): a drop over %d%% needs a commit that says so"
+                  % (len(keys), floor, floor, len(keys), int(CHANNELS_SCOPE_TOLERANCE * 100)))
+    in_scope = [(k, r) for k, r in rows
+                if not centre or str((r or {}).get("match_key") or k) in centre]
+    cov = base.get("coverage") if isinstance(base.get("coverage"), dict) else {}
+    for field in ("commentator_ar", "source_url"):
+        was = cov.get(field)
+        now = sum(1 for _k, r in in_scope if _carries(r, field))
+        if isinstance(was, int) and was > 0 and now < was * (1 - CHANNELS_SCOPE_TOLERANCE):
+            add_error(res, "channels_scope_coverage_drop", was - now,
+                      "%s: %d rows carry it where the floor is %d, measured on the %d rows inside the centre's "
+                      "scope (%d -> %d)" % (field, now, was, len(in_scope), was, now))
+
+
 CUSTOM = {
     "match_center.json": [check_match_center, check_score_read, check_crest_coverage, check_legacy_keys,
                           check_score_provenance, check_clock_zone, check_clock_zone_coverage,
                           check_canon_fallback_backing],
     # the file the trap is written in, not only the copy the centre serves: the centre carries a window, so twelve
     # rows read in another zone showed three and the file holding all twelve was never asked.
-    "match_channels.json": [check_clock_zone, check_clock_zone_coverage],
+    "match_channels.json": [check_clock_zone, check_clock_zone_coverage, check_channels_scope],
     "match_stats.json": [check_match_stats],
     "match_satellite_verified.json": [check_frequencies],
     "channels_frequencies.json": [check_channel_frequencies],
@@ -4081,6 +4177,7 @@ def validate_file(name, path, spec, ctx):
     check_photos(res, all_rows)
     check_crest_urls(res, all_rows, ctx["sample"], ctx["offline"])
     ctx["file_name"] = name          # a check that must know which file it is judging reads this
+    ctx["path"] = path               # a check that has to read the file beside this one
     for fn in CUSTOM.get(name, []):
         # A check whose subject is a result reads the population; every other check reads every row. The list is
         # KICKOFF_PASSED_ONLY, and it is short on purpose: a check added there stops seeing 401 of 699 rows.

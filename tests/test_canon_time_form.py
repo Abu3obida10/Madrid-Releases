@@ -44,8 +44,12 @@ class TheForm(unittest.TestCase):
 class TheFiles(unittest.TestCase):
     def test_every_canon_states_the_kickoff_its_own_row_publishes(self):
         checked = 0
+        per_file = {}
+        counts = {}
         for name, key in FILES:
             doc = json.load(open(os.path.join(ROOT, name), encoding='utf-8'))
+            counts[name] = len(doc.get(key) or [])
+            per_file[name] = 0
             for row in doc.get(key) or []:
                 canon = row.get('canon')
                 kickoff = row.get('kickoff_utc') or ''
@@ -55,9 +59,19 @@ class TheFiles(unittest.TestCase):
                                  '%s %s: canon says %r, kickoff_utc says %r'
                                  % (name, row.get('match_key'), canon.split('|')[0], kickoff))
                 checked += 1
-        self.assertGreater(checked, 1200, 'the files shrank or the walk read nothing')
+                per_file[name] += 1
+        # Pipeline parent 2026-12-10: this was `checked > 1200`, a number written when the three files held 1064 +
+        # 699 + 293 rows. The centre's scope filter then took the channels file to 699 in one build and the floor
+        # became a statement about a past file size rather than about the walk. What the number was for is that the
+        # walk read the files it names, so that is what is asserted: every file with rows contributed at least one
+        # pair to compare, and the total is the sum of what each file gave.
+        self.assertEqual(checked, sum(per_file.values()))
+        for name in per_file:
+            if counts[name]:
+                self.assertGreater(per_file[name], 0,
+                                   '%s has %d rows and the walk compared none of them' % (name, counts[name]))
 
-    def test_the_rows_that_state_a_time_with_no_kickoff_are_the_known_fourteen(self):
+    def test_every_row_that_states_a_time_with_no_kickoff_says_why(self):
         # A separate defect, pinned so it cannot grow unseen and not fixed by this rule: fourteen rows in each
         # file carry a canon (and a match_key) that name a time while kickoff_utc is empty, and the centre spells
         # the same hole `NA`. Whether the canon's time or the empty kickoff_utc is the wrong one needs the source,
@@ -103,13 +117,34 @@ class TheFiles(unittest.TestCase):
         # this test pins is 14 against 0 instead of 14 against 9. Measured at 658cac0 (1064 centre rows) and again
         # at the filtered centre (695 rows): the same 14 rows in the channels file, the same nine gone from the
         # centre, and every one of the nine in a competition outside the 34.
+        # Pipeline parent 2026-12-10 (0233): this used to pin a count - 23, then 22, then 14, and now 5, because
+        # the 11:07:42Z rebuild took the channels file from 1064 rows to the centre's 699 and nine of the fourteen
+        # were on rows outside the centre's scope. A pinned count on a file whose scope is a decision measures the
+        # last build, not the rule: the next narrowing picks a new number and someone writes it in. So the rule is
+        # what is tested - a row that states a time in its canon and publishes no kickoff has to say why, on the
+        # row, in words. Observed at fda12810: match_channels.json 5 rows (all `not_announced`, all with a written
+        # reason), match_center.json 0, match_live.json 0.
+        silent = []
         counts = {}
         for name, key in FILES:
             doc = json.load(open(os.path.join(ROOT, name), encoding='utf-8'))
-            counts[name] = sum(1 for row in doc.get(key) or []
-                               if row.get('canon') and not row.get('kickoff_utc')
-                               and M.canon_time((row.get('canon') or '').split('|')[0]))
-        self.assertEqual(counts, {'match_channels.json': 14, 'match_center.json': 0, 'match_live.json': 0})
+            rows = doc.get(key) or []
+            counts[name] = len(rows)
+            for row in rows:
+                if not row.get('canon') or row.get('kickoff_utc'):
+                    continue
+                if not M.canon_time((row.get('canon') or '').split('|')[0]):
+                    continue
+                why = str(row.get('kickoff_reason_ar') or '').strip()
+                state = str(row.get('kickoff_state') or '').strip()
+                if not why or state in ('', 'unrecorded') or row.get('kickoff_time_unknown') is not True:
+                    silent.append((name, row.get('match_key'), state, bool(why),
+                                   row.get('kickoff_time_unknown')))
+        self.assertEqual([], silent,
+                         '%d row(s) state a time in the canon, publish none, and do not say why: %s'
+                         % (len(silent), silent[:5]))
+        for name in counts:
+            self.assertGreater(counts[name], 0, '%s is empty, so this test proved nothing about it' % name)
 
 
 class RetimingKeepsTheIdentity(unittest.TestCase):

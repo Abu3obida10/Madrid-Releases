@@ -123,9 +123,15 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # Owner 2026-12-09 (parent, 17:40): "ادفع دلوقتي والعدّاد يتحسب ومش blocking، واقلبه blocking بعد الديبلوي
         # بكوميت سطر واحد." verified_without_page is out of this set until the 21:00Z deploy lands; it goes back in
         # as the first name of the set below in that one-line commit, and this list changes with it.
+        # Pipeline parent 2026-12-10 (0232): the channels file's scope joins the set - its rows inside the centre,
+        # its keys against the centre's keys, and the coverage on the rows that stayed. A rebuild that drops a
+        # fifth of them, or keeps the rows and drops what is on them, stops the run.
         self.assertEqual(set(V.FAILING_CHECKS), {'score_read_before_end_up', 'score_read_before_end_ceiling_stale',
                                                 'goals_state_absent', 'ok_but_empty', 'goals_missing_broken',
-                                                'clock_zone_changed'})
+                                                'clock_zone_changed',
+                                                'channels_key_outside_the_centre', 'channels_scope_row_drop',
+                                                'channels_scope_coverage_drop', 'channels_scope_no_baseline',
+                                                'channels_scope_baseline_without_reason'})
         for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_up',
                       'stats_conflict_ceiling_stale', 'scorers_empty_no_reason', 'verified_without_page',
                       'clock_zone_missing_on_a_row_with_sources'):

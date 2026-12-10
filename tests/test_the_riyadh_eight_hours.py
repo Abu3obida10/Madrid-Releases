@@ -31,14 +31,28 @@ def row(kickoff, sources, key='k'):
 
 class TheRiyadhEightHours(unittest.TestCase):
 
-    def test_the_family_is_corrected_and_keeps_the_old_value(self):
+    def test_the_family_is_recorded_beside_the_read_and_the_value_is_left_alone(self):
         # 02:00 م Riyadh is 11:00Z, the row publishes 19:00Z, eight hours apart and the record agrees with itself.
+        # The value stays where the page left it: moving it alone leaves a record whose clock no longer converts to
+        # its own value, which is the check that named these rows in the first place.
         rec = row('2026-12-12T19:00:00Z', [read('2026-12-12T11:00:00Z', '02:00 م')])
         self.assertTrue(B.settle_carried_sources(rec))
         s = rec['kickoff_sources'][0]
-        self.assertEqual(s['value_utc'], '2026-12-12T19:00:00Z')
-        self.assertEqual(s['value_utc_was'], '2026-12-12T11:00:00Z')
+        self.assertEqual(s['value_utc'], '2026-12-12T11:00:00Z')
+        self.assertEqual(s['value_utc_expected'], '2026-12-12T19:00:00Z')
         self.assertEqual(s['value_rule'], 'riyadh_8h')
+        self.assertNotIn('value_utc_was', s)
+
+    def test_a_record_the_first_shape_of_the_rule_moved_is_put_back(self):
+        moved = dict(read('2026-12-12T11:00:00Z', '02:00 م'))
+        moved.update({'value_utc': '2026-12-12T19:00:00Z', 'value_utc_was': '2026-12-12T11:00:00Z',
+                      'value_rule': 'riyadh_8h'})
+        rec = row('2026-12-12T19:00:00Z', [moved])
+        self.assertTrue(B.settle_carried_sources(rec))
+        s = rec['kickoff_sources'][0]
+        self.assertEqual(s['value_utc'], '2026-12-12T11:00:00Z')
+        self.assertEqual(s['value_utc_expected'], '2026-12-12T19:00:00Z')
+        self.assertNotIn('value_utc_was', s)
 
     def test_a_nine_hour_gap_is_not_the_family(self):
         rec = row('2026-12-10T15:00:00Z', [read('2026-12-10T06:00:00Z', '09:00 ص')])
@@ -69,9 +83,10 @@ class TheRiyadhEightHours(unittest.TestCase):
             if r.get('match_key') in B.RIYADH_8H_HELD:
                 continue
             for s in (r.get('kickoff_sources') or []):
-                if isinstance(s, dict) and B._riyadh_eight_hours(s, r.get('kickoff_utc')):
+                if isinstance(s, dict) and B._riyadh_eight_hours(s, r.get('kickoff_utc')) \
+                        and not s.get('value_utc_expected'):
                     left.append(r['match_key'])
-        self.assertEqual(left, [], 'a record in the measured family is still uncorrected')
+        self.assertEqual(left, [], 'a record in the measured family carries no record of the correction')
 
 
 if __name__ == '__main__':

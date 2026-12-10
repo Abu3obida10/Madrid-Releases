@@ -916,6 +916,19 @@ def settle_carried_sources(rec):
     moved = False
     out = []
     for x in (rec.get('kickoff_sources') or []):
+        # A record the first shape of the rule already moved: put its value back where the page left it and keep the
+        # correction beside it. Without this the rows it touched stay self-contradictory, because the value it wrote
+        # is not the value its own clock reaches.
+        # A value that was moved and put back leaves `value_utc_was` saying what the value already says. It is not a
+        # record of anything then, and a field that repeats its neighbour is how a reader learns to skip fields.
+        if isinstance(x, dict) and x.get('value_utc_was') and str(x.get('value_utc')) == str(x['value_utc_was']):
+            x = {k: v for k, v in x.items() if k != 'value_utc_was'}
+        if isinstance(x, dict) and x.get('value_rule') == 'riyadh_8h' and x.get('value_utc_was') \
+                and str(x.get('value_utc')) != str(x['value_utc_was']):
+            _back = x['value_utc_was']
+            x = {k: v for k, v in x.items() if k != 'value_utc_was'}
+            x = dict(x, value_utc=_back, value_utc_expected=str(rec.get('kickoff_utc')))
+            moved = True
         if isinstance(x, dict) and x.get('value_utc') and rec.get('kickoff_utc') \
                 and str(x['value_utc']) != str(rec['kickoff_utc']):
             conv = clock_in_zone_to_utc(x.get('raw_clock'), x.get('source_display_zone'), rec.get('kickoff_utc'))
@@ -924,8 +937,12 @@ def settle_carried_sources(rec):
                 moved = True
             elif str(rec.get('match_key') or '') not in RIYADH_8H_HELD \
                     and _riyadh_eight_hours(x, rec.get('kickoff_utc')):
-                x = dict(x, value_utc=str(rec['kickoff_utc']), value_utc_was=x['value_utc'],
-                         value_rule='riyadh_8h')
+                # The value is NOT rewritten. It agrees with the clock beside it, and moving it alone leaves a record
+                # whose clock no longer converts to its own value - which is the check that named these rows in the
+                # first place. Measured after the first shape of this rule ran: eleven records corrected, and the
+                # gate's conversion count went from six to twelve because every corrected row now contradicted
+                # itself. The correction is recorded as what the kickoff should have been, beside the read as read.
+                x = dict(x, value_utc_expected=str(rec['kickoff_utc']), value_rule='riyadh_8h')
                 moved = True
         out.append(x)
     if moved:

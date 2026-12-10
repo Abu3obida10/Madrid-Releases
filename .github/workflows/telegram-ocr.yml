@@ -41,6 +41,6 @@ jobs:
               git add pipeline/telegram_ocr.json
               git commit -q -m "ocr: telegram schedule pictures read (own cadence)"
             fi
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "pushed on attempt $i"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_ocr_lane_reads_only_open_channels tests.test_scope_34_ceiling tests.test_telegram_ocr_photo_choice tests.test_telegram_text_reader' bash scripts/push.sh; then echo "pushed on attempt $i"; exit 0; fi
           done
           exit 1

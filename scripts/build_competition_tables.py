@@ -313,6 +313,10 @@ CREST_365 = 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_lim
 # player_365_id and no photo, so the photo is derived here as well as in the builder that writes the id - this way the
 # next tables build fills it without waiting for the scorers file to be rebuilt first.
 ATHLETE_365 = 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,dpr_2/v1/Athletes/%s'
+# Owner 2026-12-10 (parent): every row of the 365 goals table carries two stats - typeId 1 (goals) and typeId 10
+# (penalties scored) - and this build read one of them and wrote `penalties: None` for the rest. Read from the live
+# response for الدوري المصري on 2026-12-10: صلاح محسن 5 goals / 4 penalties, which FotMob's list agrees with.
+PENALTY_STAT_TYPE_ID = 10
 # A placeholder is not a photo. ysscores answers https://imgs.ysscores.com/player/48/no_player.png for a player it has
 # no picture of, and a screen drawing that shows a grey figure where the app would otherwise draw the player's initials.
 # a fake image is worse than no image, so a placeholder becomes null here.
@@ -879,16 +883,25 @@ def direct_rows(tables, names, comps, stat_type_id):
         for i, row in enumerate(t.get('rows') or []):
             ent = row.get('entity') or {}
             val = None
+            pen = None
             for st in row.get('stats') or []:
-                if st.get('typeId') == stat_type_id:
+                tid = st.get('typeId')
+                if tid == stat_type_id:
                     val = st.get('value')
-                    break
+                elif tid == PENALTY_STAT_TYPE_ID:
+                    pen = st.get('value')
             try:
                 val = int(float(val))
             except (TypeError, ValueError):
                 continue
             if not ent.get('name'):
                 continue
+            # penalties stay null only when the source did not send the stat for this row, never because this build
+            # read one type id per table and threw the other away.
+            try:
+                pen = int(float(pen))
+            except (TypeError, ValueError):
+                pen = None
             # 650 of 1427 rows published with photo null while the source was sending the
             # athlete's id and its imageVersion on every row of every table. The URL is the pattern this build already
             # uses for a crest and for the league scorer files, so it is built from the id the source gave, and stays
@@ -896,7 +909,7 @@ def direct_rows(tables, names, comps, stat_type_id):
             _aid = ent.get('id')
             _photo = (ATHLETE_365 % _aid) if (_aid and ent.get('imageVersion')) else None
             out.append({'rank': i + 1, 'player_ar': ent.get('name'), 'player_en': ent.get('shortName'),
-                        'team_ar': comps.get(ent.get('competitorId')), 'value': val, 'penalties': None,
+                        'team_ar': comps.get(ent.get('competitorId')), 'value': val, 'penalties': pen,
                         'matches': None, 'photo': _photo})
         correct_team_names(out)
         return out

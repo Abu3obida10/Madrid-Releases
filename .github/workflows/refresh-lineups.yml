@@ -135,7 +135,11 @@ jobs:
           restore-keys: match-pages-
       - name: Unit tests
         if: steps.gate.outputs.count != '0'
-        run: python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache tests.test_a_latin_sheet_gets_its_arabic_by_id
+        # 2026-12-10 (parent): tests.test_a_latin_sheet_gets_its_arabic_by_id holds two tests that read the published
+        # expected_lineups.json. Run before the build, they judged the previous build's output and failed on 44
+        # sofascore rows the fixed code would have rewritten, so runs 1238-1240 never reached the build. The module
+        # runs unchanged in this lane's SUITE_CMD at the push, after the file is written.
+        run: python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache
       - name: Read those XIs, rebuild today and tomorrow, commit
         if: steps.gate.outputs.count != '0'
         env:

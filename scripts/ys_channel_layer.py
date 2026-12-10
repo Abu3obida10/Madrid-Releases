@@ -77,6 +77,8 @@ REFRESH_H = 6     # re-check a page at most this often when it named no channel 
 CLOSE_MIN = 0.88      # a close-name join needs at least this similarity
 CLOSE_MARGIN = 0.08   # ... and at least this much daylight over the next candidate
 SOON_H = 12       # ... but every run once the match is this close
+REFEREE_AFTER_MIN = 45   # a page that named no referee is read again this long after its kickoff
+REFEREE_WINDOW_H = 24    # ... and up to this long after it, because the page keeps the referee it named
 
 # The channel block's own column headings. They sit in the header row above the row that carries the values,
 # and reading one of them as data is how "المعلق" reached the published file as a broadcaster (2026-12-06).
@@ -350,6 +352,47 @@ def has_channel(row):
     return any((p.get('channel') or '').strip() for p in (row.get('pairs') or []))
 
 
+def _stamp_dt(value):
+    try:
+        return dt.datetime.strptime(value, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+    except Exception:
+        return None
+
+
+def read_after_kickoff(rec, when=None):
+    """Whether a read of this fixture's page happened at or after the fixture's own kickoff.
+
+    The row's kickoff is the clock this whole lane already uses, so the answer is about the same minute
+    the window and the sort are about.
+    """
+    rec = rec or {}
+    k = kickoff(rec)
+    t = _stamp_dt(when) if when else _stamp_dt(rec.get('fetched_at'))
+    return bool(k and t and t >= k)
+
+
+def referee_reread_due(row, prev, t0):
+    """True when this fixture's page named no referee on a read taken before its own kickoff.
+
+    The page states the referee for a fixture that has been played, and for many competitions only from
+    the day of the match. A read taken before the whistle answers every other question and none for this
+    one, so the same page is read once more after the match instead of the absence being written down as
+    final. `referee_read_after_kickoff_at` on the row is the record that the second read happened: a page
+    that names no referee after kickoff has answered, and is not asked again.
+    """
+    if not prev or prev.get('referee') or prev.get('referee_read_after_kickoff_at'):
+        return False
+    k = kickoff(prev) or kickoff(row)
+    if not k:
+        return False
+    if t0 < k + dt.timedelta(minutes=REFEREE_AFTER_MIN):
+        return False
+    if t0 > k + dt.timedelta(hours=REFEREE_WINDOW_H):
+        return False
+    was = _stamp_dt(prev.get('fetched_at'))
+    return was is not None and was < k
+
+
 def merge_additions(have, path=None):
     """{match_key: row} with the hand-read rows a refresh cannot reach added in. A stored row always wins.
 
@@ -456,6 +499,7 @@ def fetch(args):
 
     t0 = now()
     todo = []
+    referee_due = set()
     backfill = bool(args.get('--backfill'))
     followed = set() if args.get('--all-competitions') else followed_keys()
     outside_scope = 0
@@ -464,20 +508,25 @@ def fetch(args):
         if followed and row.get('match_key') not in followed:
             outside_scope += 1
             continue
+        prev = have.get(row.get('match_key'))
+        # a page read before the whistle could not have stated this fixture's referee, so the row it
+        # wrote is not an answer about the referee. It is due one more read, whatever the channel says.
+        rr = False if backfill else referee_reread_due(row, prev, t0)
+        if rr:
+            referee_due.add(row.get('match_key'))
         if backfill:
             # 2026-12-07: every match, not only the next day and a half. The page is where the
             # channel, the commentator and the referee live, so a fixture outside the live window still
             # needs its page read; nearest kickoff first, still one GET per page 62 s apart.
             if not k:
                 continue
-        elif not k or not (t0 - dt.timedelta(hours=LOOKBACK_H) <= k <= t0 + dt.timedelta(hours=LOOKAHEAD_H)):
+        elif not rr and (not k or not (t0 - dt.timedelta(hours=LOOKBACK_H) <= k <= t0 + dt.timedelta(hours=LOOKAHEAD_H))):
             continue
-        if has_channel(row) and not verify:
+        if has_channel(row) and not verify and not rr:
             continue
-        prev = have.get(row.get('match_key'))
         if prev and backfill and not verify:
             continue  # already read once: a backfill never re-reads a page that answered
-        if prev:
+        if prev and not rr:
             fetched = prev.get('fetched_at')
             try:
                 age_h = (t0 - dt.datetime.strptime(fetched, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
@@ -488,8 +537,9 @@ def fetch(args):
                 continue
         todo.append((has_channel(row), k, row))
     todo.sort(key=lambda x: (x[0], x[1]) if not backfill else (x[0], x[1]))
-    print('targets without a channel in the window: %d (this run: %d, skipped outside the followed set: %d)'
-          % (len(todo), min(len(todo), max_pages), outside_scope))
+    print('targets without a channel in the window: %d (this run: %d, skipped outside the followed set: %d, '
+          'referee re-reads due: %d)'
+          % (len(todo), min(len(todo), max_pages), outside_scope, len(referee_due)))
     if not todo:
         return 0
 
@@ -542,6 +592,11 @@ def fetch(args):
                'kickoff_utc': row.get('kickoff_utc'), 'fetched_at': stamp(),
                'source': 'ysscores', 'match_score': round(score, 2), 'home_away_swapped': swapped}
         rec.update(info)
+        if not rec.get('referee') and read_after_kickoff(rec):
+            # read after this fixture's own kickoff and the page named no referee: that is the page
+            # answering, not a read that has not happened yet. Recorded so the question is not paid for
+            # twice and so the feed can tell a page that names none from a page nobody has opened.
+            rec['referee_read_after_kickoff_at'] = rec['fetched_at']
         sc, rg = scope_of(info.get('channel'), row.get('competition'))
         rec['broadcast_scope'], rec['region'] = sc, rg
         rec['channel_state'] = 'listed' if info.get('channel') else 'not_listed'
@@ -551,6 +606,9 @@ def fetch(args):
         print('  %-30s %-24s channel=%s commentator=%s' % (
             (home + ' - ' + away)[:30], (row.get('competition') or '')[:24],
             info.get('channel'), info.get('commentator')))
+        if row.get('match_key') in referee_due:
+            print('  referee re-read after kickoff: %s'
+                  % ('named %s' % info['referee'] if info.get('referee') else 'the page still names none'))
 
     if dry:
         return 0

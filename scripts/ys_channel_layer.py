@@ -100,6 +100,11 @@ def stamp(d=None):
 BACKOFF = (30, 90)                      # seconds before attempt 2 and 3: three attempts in all
 RETRY_STATUS = (429, 500, 502, 503, 504)
 _REFUSED = {'count': 0}                 # 429s seen in this round; two of them stop the round asking again
+# Pipeline parent 2026-12-10 (0237): one entry per page this round asked for, in order - the HTTP status on a page
+# that answered, the code on a page that refused, 'error' when there was no code at all. The round's log line kept
+# `first_error` and nothing else, so "did the source refuse us, and after how many pages" could only be inferred from
+# a count of pages that happened to be small. A refusal that leaves no record is a question nobody can answer later.
+PAGE_STATUSES = []
 
 
 def _retry_after(err):
@@ -127,10 +132,12 @@ def get(url):
         try:
             with urllib.request.urlopen(req, timeout=35) as r:
                 _REFUSED['count'] = 0
+                PAGE_STATUSES.append(getattr(r, 'status', None) or 200)
                 return r.read().decode('utf-8', 'replace')
         except Exception as e:
             last = e
             if getattr(e, 'code', None) not in RETRY_STATUS:
+                PAGE_STATUSES.append(getattr(e, 'code', None) or 'error')
                 raise
             if getattr(e, 'code', None) == 429:
                 _REFUSED['count'] += 1
@@ -462,6 +469,7 @@ def fetch(args):
     global LAST_FETCH
     LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
     _REFUSED['count'] = 0
+    PAGE_STATUSES[:] = []
     max_pages = int(args.get('--max-pages', '14'))
     dry = '--dry-run' in args
     # --verify-existing also fetches rows that already carry a channel, so a second source can
@@ -727,6 +735,24 @@ def scope_of(channel, competition=None):
     return 'local', region
 
 
+def round_entry(last_fetch, max_pages, statuses, at=None):
+    """The line one fetch round writes: how many pages, and what the source said to each of them.
+
+    Pipeline parent 2026-12-10 (0237): `pages` alone cannot tell a quiet round from a refused one - 9 pages read is
+    the same number whether the tenth page answered 200 or 403. `page_statuses` keeps the answers in order (the last
+    forty), `pages_refused` counts the ones that were not 200, and `refused_codes` names them, so the next refusal
+    is a fact in the file rather than something worked out from an absence.
+    """
+    statuses = list(statuses or [])
+    ok = sum(1 for x in statuses if x == 200)
+    refused = [x for x in statuses if x != 200]
+    return {'at': at or stamp(), 'pages': (last_fetch or {}).get('pages') or 0,
+            'rows_added': (last_fetch or {}).get('added') or 0, 'max_pages': max_pages,
+            'first_error': (last_fetch or {}).get('first_error'),
+            'page_statuses': statuses[-40:], 'pages_ok': ok, 'pages_refused': len(refused),
+            'refused_codes': sorted({str(x) for x in refused})}
+
+
 def maybe_fetch_in_cycle(max_pages=6, gap_min=30):
     """Fetch a small round from inside the publisher's cycle.
 
@@ -755,8 +781,7 @@ def maybe_fetch_in_cycle(max_pages=6, gap_min=30):
         LAST_FETCH['first_error'] = str(e)
     except Exception as e:
         LAST_FETCH['first_error'] = '%s: %s' % (type(e).__name__, e)
-    entry = {'at': stamp(), 'pages': LAST_FETCH['pages'], 'rows_added': LAST_FETCH['added'],
-             'max_pages': max_pages, 'first_error': LAST_FETCH['first_error']}
+    entry = round_entry(LAST_FETCH, max_pages, PAGE_STATUSES)
     log = load(FETCH_LOG, {'schema': 1, 'rounds': []})
     log['rounds'] = (log.get('rounds') or []) + [entry]
     log['rounds'] = log['rounds'][-400:]
@@ -766,8 +791,9 @@ def maybe_fetch_in_cycle(max_pages=6, gap_min=30):
     state['schema'] = 1
     state['last_round_at'] = entry['at']
     write(FETCH_STATE, state)
-    print('ys fetch round %s: pages=%d rows_added=%d first_error=%s'
-          % (entry['at'], entry['pages'], entry['rows_added'], entry['first_error']))
+    print('ys fetch round %s: pages=%d ok=%d refused=%d %s rows_added=%d first_error=%s'
+          % (entry['at'], entry['pages'], entry['pages_ok'], entry['pages_refused'],
+             ','.join(entry['refused_codes']) or '-', entry['rows_added'], entry['first_error']))
     return 0
 
 

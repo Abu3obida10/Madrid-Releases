@@ -175,6 +175,33 @@ def main(argv):
             print('              decided: %s' % want)
     print('name_spelling_guard: %d DEFECT(s) fail this run; %d UNAPPLIED printed above and not failed'
           % (len(bad), len([v for v in verdicts if v[0] == 'UNAPPLIED'])))
+    # 2026-12-10 (parent): say the coverage out loud. "No disagreements" reads as "the table covers everything", and
+    # it does not: the table decides 75 ids out of the thousands the files print. A number nobody prints is a number
+    # nobody can weigh, so every run states how many printed names it could compare against a decision.
+    decided = decisions()
+    # counted per file, not from the merged map: the merged map attributes an id to the first file that printed it,
+    # so a file that prints a name another file printed first would read as printing nothing at all.
+    per_file = {}
+    table, centre, channels = _load('match_table.json'), _load('match_center.json'), _load('match_channels.json')
+    rows_by_file = {
+        'match_table.json': [(str(r.get('ys_team_id')), r.get('name_ar'))
+                             for t in (table or {}).get('tables') or [] for r in t.get('rows') or []],
+        'match_center.json': [(str(m.get(idf)), m.get(nmf)) for m in (centre or {}).get('matches') or []
+                              for idf, nmf in (('home_team_id', 'home_ar'), ('away_team_id', 'away_ar'))],
+        'match_channels.json': [(str((str(m.get('match_key') or '').split('|') + ['', '', '', ''])[i])[3:],
+                                 m.get(nmf)) for m in (channels or {}).get('matches') or []
+                                for i, nmf in ((2, 'home_name_ar'), (3, 'away_name_ar'))],
+    }
+    for where, pairs in rows_by_file.items():
+        for tid, name in pairs:
+            if not tid or not name:
+                continue
+            slot = per_file.setdefault(where, [0, 0])
+            slot[1] += 1
+            if tid in decided:
+                slot[0] += 1
+    print('name_spelling_guard: the table decides %d team id(s); names compared against a decision, by file: %s'
+          % (len(decided), ', '.join('%s %d/%d' % (f, v[0], v[1]) for f, v in sorted(per_file.items()))))
     return 1 if bad else 0
 
 

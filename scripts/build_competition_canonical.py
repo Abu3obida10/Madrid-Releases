@@ -63,14 +63,17 @@ OWNER_VARIANTS = [
      'why': 'one competition under two spellings; البرتغالي الممتاز has no standings table of its own'},
     {'keys': ['الدوري الأمريكي لكرة القدم', 'الدوري الأمريكي'], 'canonical': 'الدوري الأمريكي لكرة القدم',
      'why': 'MLS; the short form has no standings table of its own'},
-    {'keys': ['تشامبيونز شيب', 'دوري الدرجة الأولى الإنجليزي', 'الدوري الإنجليزي | الدرجة الأولى'],
+    {'keys': ['تشامبيونز شيب', 'دوري الدرجة الأولى الإنجليزي', 'الدوري الإنجليزي | الدرجة الأولى',
+              'تشامبيون شيب'],
      'canonical': 'دوري الدرجة الأولى الإنجليزي',
      'why': ('the published key must be the name a screen can show, and the feed and '
              'the centre both print دوري الدرجة الأولى الإنجليزي - so that is the survivor and the transliteration is '
              'an alias. owner 2026-12-07: data/competition_alias_table.json rule 5 says تشامبيون شيب owns both centre strings '
              '(دوري الدرجة الأولى الإنجليزي and الدوري الإنجليزي | الدرجة الأولى) and neither is preferred. 12 live '
              'matches carry the pipe spelling, and with no entry here the standings and scorers lookups found nothing '
-             'under it while the same competition was served under the other two spellings')},
+             'under it while the same competition was served under the other two spellings. 2026-12-10: تشامبيون شيب is '
+             'the same competition one letter from the source spelling, and the tables lane links the two by name '
+             '(HIS_SPELLING) while the canonical map carried the spelling with no registry record naming it')},
     # The competition-id table (2026-12-08): four spellings on the list are competitions already
     # published under another name. They are aliases, not new keys - the id column of that table names one competition
     # for each pair, and a second key would split one competition's table in two.
@@ -93,6 +96,13 @@ OWNER_VARIANTS = [
      'why': '365 answers id 158 as الدوري الكرواتي - الدرجة الأولى; his list writes الممتاز'},
     {'keys': ['دوري السوبر الدنماركي', 'الدوري الدنماركي الممتاز'], 'canonical': 'دوري السوبر الدنماركي',
      'why': '365 answers id 119 as الدوري الدنماركي الممتاز; his list writes دوري السوبر الدنماركي'},
+    # 2026-12-10: the Egyptian league is published as الدوري المصري by the centre and carried as دوري ORA on the
+    # followed list, and the scorers and the standings file both key on the second spelling. Without a record here
+    # that link lived only in data/competition_alias_table.json and in the canonical map's carried spellings.
+    {'keys': ['الدوري المصري', 'دوري ORA'], 'canonical': 'الدوري المصري',
+     'why': ('365 answers id 552 as الدوري المصري, and دوري ORA is the spelling the followed list carries for it - '
+             'data/competition_alias_table.json maps the centre string to it with 38 rows - so the scorers and the '
+             'standings file key on a name the registry did not name')},
 ]
 
 

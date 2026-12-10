@@ -106,5 +106,38 @@ class MapFollowsTheRegistry(unittest.TestCase):
                 self.assertIn(entry['stable_key'], declared, 'undeclared entry %s' % entry['stable_key'])
 
 
+class ASpellingInTheRegistryKeepsItsId(unittest.TestCase):
+    """2026-12-10: two spellings the map carried had no registry record naming them.
+
+    `تشامبيون شيب` was one letter from the source spelling the registry holds, and `دوري ORA` was the
+    spelling the followed list carries while the registry held only `الدوري المصري`. Both now sit in the
+    registry's aliases, so the map reports them as registry spellings instead of carried ones. The alias
+    moves where the record lives, not what the spelling resolves to: the same id, the same key.
+    """
+
+    def setUp(self):
+        self.doc = committed()
+        self.source = {s: e['spelling_source'][s] for e in self.doc['competitions'] for s in e['spellings']}
+
+    def test_the_registry_names_both_spellings_as_aliases(self):
+        registry = {r['id']: r for r in B.load(B.REGISTRY, 'competitions')}
+        self.assertIn('تشامبيون شيب', registry['c365:1']['aliases'])
+        self.assertIn('دوري ORA', registry['c365:552']['aliases'])
+
+    def test_the_two_spellings_now_come_from_the_registry(self):
+        for spelling in ('تشامبيون شيب', 'دوري ORA'):
+            self.assertEqual(self.source.get(spelling), 'registry', spelling)
+
+    def test_the_one_spelling_with_no_registry_alias_is_still_carried(self):
+        carried = sorted(s for s, src in self.source.items() if src == 'carried')
+        self.assertEqual(carried, ['الدوري الأرجنتيني الممتاز'])
+
+    def test_each_spelling_resolves_to_the_id_it_resolved_to_before(self):
+        owner = by_spelling(self.doc)
+        self.assertEqual(owner['تشامبيون شيب'], ['c365:1'])
+        self.assertEqual(owner['دوري ORA'], ['c365:552'])
+        self.assertEqual(owner['الدوري الأرجنتيني الممتاز'], ['c365:72'])
+
+
 if __name__ == '__main__':
     unittest.main()

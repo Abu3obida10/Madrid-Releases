@@ -757,6 +757,9 @@ def stop_reason(field, absent, reads):
                 % (field, read_txt))
     if state == 'team_page_without_form':
         return 'the team page was read this cycle and carries no %s (read: %s)' % (field, read_txt)
+    if state == 'photo_without_a_name':
+        return ('the coaches block for this fixture carries a photograph and no name in either script, and a '
+                'photograph is not a coach a screen can print')
     if state == 'probed_empty':
         return 'the page that states %s was read this cycle and did not carry it (read: %s)' % (field, read_txt)
     if state == 'not_probed':
@@ -2719,7 +2722,11 @@ CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'n
                           # The token names the missing key instead of saying
                           # "no team id" - the id that is missing is the FotMob one. `no_team_id` stays accepted so a
                           # row written before the rename still counts as checked_absent.
-                          'no_fotmob_team_id', 'no_team_id', 'no_team_page', 'team_page_without_form')
+                          'no_fotmob_team_id', 'no_team_id', 'no_team_page', 'team_page_without_form',
+                          # A coaches block is built from a page that also hands back the coach's
+                          # photograph, so a page that gives the photo and no name leaves the block
+                          # non-empty. A photograph is not a coach, and this is the state that says so.
+                          'photo_without_a_name')
 
 
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
@@ -2932,7 +2939,10 @@ def stale_absent_dropped(doc, absent):
     """
     gone = {}
     for f in HAS_FIELDS:
-        if doc.get(f) and (absent or {}).get(f):
+        # A block is a value only when it carries something a screen can print, so the same test that decides
+        # `has` decides here: a coaches block holding a photograph and no name is not a reason to drop the reason
+        # the row gives for not serving a coach.
+        if block_has_value(f, doc.get(f)) and (absent or {}).get(f):
             gone[f] = absent.pop(f)
     # The loop above read only the eight top-level block names, so a reason at a
     # nested path stood beside the value it denied - `referee.name_latin`, `status_365.value`,
@@ -2942,6 +2952,11 @@ def stale_absent_dropped(doc, absent):
     # the parent is still deciding about: none of them is touched here.
     for f in sorted((absent or {}).keys()):
         if f in gone or not (absent or {}).get(f):
+            continue
+        # A block name is the question the loop above already asked, with the test that a block is a value only
+        # when it carries something printable. Asking it again here with "is the block non-empty" put the reason
+        # back for dropping a coaches block that holds a photograph and no name.
+        if f in HAS_FIELDS:
             continue
         root = str(f).split('.')[0]
         if root in NESTED_META or root in BUILD_METADATA:
@@ -3081,6 +3096,58 @@ def drop_build_mark_reasons(doc):
     return dropped
 
 
+def coach_named(side):
+    """Whether one side of a coaches block names a coach in either script."""
+    side = side if isinstance(side, dict) else {}
+    return any(str(side.get(k) or '').strip() for k in ('name_ar', 'name_latin'))
+
+
+def block_has_value(field, value):
+    """Whether a block holds something a screen can print.
+
+    A block is not a value. `coaches` is built from a team page that also hands back the coach's photograph, so a
+    page that gives the photo and no name leaves the block non-empty, and `bool(doc.get(field))` read that
+    photograph as a coach: on the served index at 2026-12-10T02:09:48Z `coverage_counts.coaches.present` was 729
+    while 725 rows named a coach on either side, and the four extra rows carried `photo` and nothing else. A venue
+    asks the same question one level down: a block with a city and no ground name is not a ground. Booleans pass
+    through, so the index's own `has` map can be read with this too.
+    """
+    if isinstance(value, bool):
+        return value
+    if not value:
+        return False
+    if not isinstance(value, dict):
+        return True
+    if field == 'coaches':
+        return coach_named(value.get('home')) or coach_named(value.get('away'))
+    if field == 'venue':
+        return bool(str(value.get('name_ar') or '').strip() or str(value.get('name_latin') or '').strip())
+    return True
+
+
+def state_coach_photo_only(doc):
+    """Say why a coaches block that carries a photograph and no name is not a coach.
+
+    The block stays in the file: the photo is a real value with a page behind it. What changes is that the row
+    stops counting it as a coach and states the reason, so the index counts the row checked_absent with a written
+    reason instead of counting a photograph as a coach. A block that already states why it is absent keeps its own
+    reason.
+    """
+    coaches = (doc or {}).get('coaches')
+    if not isinstance(coaches, dict) or not coaches:
+        return 0
+    if coach_named(coaches.get('home')) or coach_named(coaches.get('away')):
+        return 0
+    if not isinstance(doc.get('absent'), dict):
+        doc['absent'] = {}
+    if not str(doc['absent'].get('coaches') or '').strip():
+        doc['absent']['coaches'] = 'photo_without_a_name'
+    doc.setdefault('absent_reason', {})['coaches'] = (
+        'the coaches block carries a photograph and no name in either script, and a photograph is not a coach a '
+        'screen can print')
+    return 1
+
+
 def field_state(has_value, absent_state):
     """One of present, checked_absent, not_probed or missing for one block on one row.
 
@@ -3198,7 +3265,7 @@ def coverage_from_has(has, absent=None, sources=None, not_read=None):
     absent = absent if isinstance(absent, dict) else {}
     out = {}
     for fname in COVERAGE_FIELDS:
-        state = field_state(bool((has or {}).get(fname)), absent.get(fname))
+        state = field_state(block_has_value(fname, (has or {}).get(fname)), absent.get(fname))
         entry = {'state': state}
         if state != 'present' and fname in ('venue', 'referee'):
             entry['sources'] = list((sources or {}).get(fname) or [])
@@ -3222,6 +3289,32 @@ def field_coverage(doc, sources=None, not_read=None):
 def coverage_states(coverage):
     """The compact form of the coverage block that goes in the index: field -> one word."""
     return {f: (e or {}).get('state') for f, e in (coverage or {}).items()}
+
+
+def coach_photo_only_rows(index_rows, docs):
+    """Turn every row that serves a coaches block carrying a photograph and no name into a checked absence.
+
+    Runs over the rows as they will be served - rebuilt this cycle, stopped, or carried from the previous file -
+    because a carried row publishes the earlier cycle's document, and that document can carry the same
+    photograph-only block. A row whose coaches block is non-empty was counted as serving a coach; here it counts
+    only when the block names one. The row's own absent map is where it already says why a field it does not serve
+    is missing, so the reason goes there and the coverage state becomes checked_absent rather than a lost fact.
+    """
+    fixed = 0
+    for mk, row in (index_rows or {}).items():
+        if not isinstance(row, dict):
+            continue
+        doc = (docs or {}).get(mk)
+        if not isinstance(doc, dict):
+            doc = published_doc(mk)
+        if not isinstance(doc, dict) or not state_coach_photo_only(doc):
+            continue
+        row.setdefault('has', {})['coaches'] = False
+        if isinstance(row.get('coverage'), dict):
+            row['coverage']['coaches'] = 'checked_absent'
+        row.setdefault('absent', {}).setdefault('coaches', 'photo_without_a_name')
+        fixed += 1
+    return fixed
 
 
 def coverage_counts(index_rows):
@@ -3970,6 +4063,7 @@ def main():
     g365 = load_365_ids()
     unread = 0
     not_probed_on_probed = 0
+    coach_photo_only = 0
     probed_unread_built = 0
     probed_unread_carried = 0
     stamps_dropped_from_stops = 0
@@ -4699,7 +4793,7 @@ def main():
         index_rows[mk] = {
             'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
             'kickoff_utc': rec.get('kickoff_utc'), 'status': rec.get('status'),
-            'has': {f: bool(doc.get(f)) for f in HAS_FIELDS},
+            'has': {f: block_has_value(f, doc.get(f)) for f in HAS_FIELDS},
             'has_city': bool(city),
             'absent': doc['absent'],
             'conflicts': len(doc.get('conflicts') or []),
@@ -4798,7 +4892,7 @@ def main():
             stale_absent_dropped(_kept, _row.get('absent') or _absent_eff)
             drop_build_mark_reasons(_kept)
             drop_build_mark_reasons(_row)
-            _row['has'] = {f: bool(_kept.get(f)) for f in HAS_FIELDS}
+            _row['has'] = {f: block_has_value(f, _kept.get(f)) for f in HAS_FIELDS}
             _row['has_city'] = bool((_kept.get('venue') or {}).get('city'))
             index_rows[mk] = _row
 
@@ -4932,6 +5026,7 @@ def main():
         _r['stats_withheld'] = {'cited_ids': _w.get('cited_ids'), 'proven_id': _w.get('proven_id'),
                                 'cited_pages': _w.get('cited_pages'),
                                 'rows_withheld': _w.get('rows_withheld')}
+    coach_photo_only = coach_photo_only_rows(index_rows, docs)
     counts = has_counts(index_rows)
     # the unread rows, by the reason the reader recorded, so the number is read off the file; the rows with no
     # measurement are published beside the reasons instead of inside them
@@ -4961,7 +5056,8 @@ def main():
             # itself is published.
             _served = docs.get(_mk) if isinstance(docs.get(_mk), dict) else None
             for _f in [k for k in HAS_FIELDS if k in _abs]:
-                _carries = bool(_served.get(_f)) if _served is not None else bool((_r.get('has') or {}).get(_f))
+                _carries = (block_has_value(_f, _served.get(_f)) if _served is not None
+                            else bool((_r.get('has') or {}).get(_f)))
                 if not _carries:
                     if (_r.get('has') or {}).get(_f):
                         _r.setdefault('has', {})[_f] = False
@@ -5076,6 +5172,7 @@ def main():
         'coverage_absent_reasons': cov_reasons,
         'coverage_missing_reasons': cov_missing,
         'counts': dict(counts, matches=len(index_rows), conflicts=_published_conflicts,
+                       coach_photo_only=coach_photo_only,
                        conflicts_dropped=max(0, conflicts_total - _published_conflicts),
                        renderings=sum(len(d.get('renderings') or []) for d in docs.values())),
         'source_publication': pub_summary,
@@ -5317,6 +5414,7 @@ def main():
     print('build stamps removed from absent maps: %d reason(s) dropped' % stamps_dropped_from_absent)
     print('build stamps removed from match documents: %d name(s) dropped' % stamps_dropped_from_docs)
     print('365 game reads with an id taken from the row\'s own published provenance: %d' % provenance_id_reads)
+    print('coaches blocks carrying a photograph and no name: %d, not counted as a coach' % coach_photo_only)
     print('stop blocks naming a value no document carries: %d name(s) rejected' % stop_names_rejected)
     print('blocks refused for returning without a witness: %d field(s) not published' % unwitnessed_refused)
     print('probed rows saying not_probed: %d built this cycle (guard refuses the write above 0) · '

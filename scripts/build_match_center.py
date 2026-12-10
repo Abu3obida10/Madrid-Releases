@@ -2440,6 +2440,34 @@ def _merge_witness(rec, field, source, witness):
     return n
 
 
+def set_latin_name(rec, field, value, source, source_label, witness=None):
+    """Write the page's own Latin spelling of a name beside the Arabic one, and never overwrite it.
+
+    The centre publishes a stadium's Arabic name and nothing else, so a row whose Arabic was built by rule had no
+    honest value to draw: `stadium_ar` either carried a transliteration ("ملعب إيل ماهالا" for El Mahalla Stadium)
+    or carried nothing. The Latin original was already read off the same page and thrown away. It is kept here under
+    its own field, with its own provenance - the page and the read time when the lane has them - so a screen can
+    print the name the page printed when there is no Arabic to print.
+    """
+    value = (value or '').strip()
+    if not value or ARABIC_RE.search(value):
+        # a Latin field holds Latin: an Arabic string in it is not a fallback, it is the same field twice
+        return 0
+    prov = {'source': source, 'source_label': source_label}
+    if isinstance(witness, dict):
+        for k in ('source_url', 'read_at_utc'):
+            if witness.get(k):
+                prov[k] = witness[k]
+    cur = (rec.get(field) or '').strip()
+    if cur:
+        if cur == value and not rec.get(field + '_provenance'):
+            rec[field + '_provenance'] = prov
+        return 0
+    rec[field] = value
+    rec[field + '_provenance'] = prov
+    return 1
+
+
 def set_venue_name(rec, field, value, source, source_label, witness=None):
     """Write a stadium or referee name from the lane that owns it, and keep the value it replaced.
 
@@ -2568,6 +2596,10 @@ def apply_venue_ref(rec, vr):
                         witness=dict(page, name_source=vr.get('stadium_ar_source')))
     n += set_venue_name(rec, 'referee_ar', vr.get('referee_ar'), 'venue_ref', 'data/match_venue_ref.json',
                         witness=dict(page, name_source=vr.get('referee_ar_source')))
+    # the same page's own Latin spelling of the ground, kept so the row has something to draw when the Arabic name
+    # is a rule-built transliteration that this pipeline no longer publishes
+    n += set_latin_name(rec, 'stadium_latin', vr.get('stadium'), 'venue_ref', 'data/match_venue_ref.json',
+                        witness=page)
     return n
 
 

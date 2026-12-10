@@ -4852,6 +4852,147 @@ def team_page_for(tid, club_profile, team_blocks):
     return out
 
 
+S_STATS_FILE = 'match_stats.json'
+S_LINEUPS_FILE = 'expected_lineups.json'
+# The table fields carried from match_stats: the team page states only position, points and played, so the
+# wins/draws/losses and the goals a reader compares are a different block from the same source family.
+TABLE_CARRIED_FIELDS = ('position', 'points', 'played', 'wins', 'draws', 'losses',
+                        'goal_difference', 'goals_for', 'goals_against')
+
+
+def lineup_identity(date, home_id, away_id):
+    """The identity two of our own files share for a fixture: the day and the two club ids, never the clock.
+
+    The centre keys a fixture whose kickoff it does not state as `...|NA|...` while the lineup lane carries the
+    time it read, so joining on the whole key drops the XI on exactly the fixtures whose clock the centre lacks.
+    """
+    ids = []
+    for value in (home_id, away_id):
+        try:
+            ids.append(str(int(value)))
+        except (TypeError, ValueError):
+            return None
+    day = str(date or '')[:10]
+    if len(day) != 10 or len(set(ids)) != 2:
+        return None
+    return '%s|%s' % (day, '|'.join(sorted(ids)))
+
+
+def lineup_identity_from_key(key):
+    """The same identity, read off a `date|HH:MM|ys:<id>|ys:<id>` key."""
+    parts = str(key or '').split('|')
+    if len(parts) < 4:
+        return None
+    return lineup_identity(parts[0], parts[2].split(':')[-1], parts[3].split(':')[-1])
+
+
+def lineups_carried(lineup_entry, absent):
+    """Who each side starts with, carried from the lineup lane's file with the page it was read from.
+
+    The screen opens one document per match, so the XI has to travel with the venue and the referee or it never
+    reaches the screen. Nothing is decided here: the rows are the lineup file's own, and a side it does not have
+    an XI for leaves no block and a written reason instead of eleven invented names.
+    """
+    if not lineup_entry:
+        absent['lineups'] = 'not_in_expected_lineups: the lineup lane does not carry this fixture'
+        return None
+    out = {}
+    for side in ('home', 'away'):
+        s = lineup_entry.get(side) or {}
+        rows = []
+        for p in (s.get('starters') or []):
+            row = {k: p[k] for k in ('name_ar', 'name_latin', 'shirt_number', 'position', 'position_ar', 'photo')
+                   if p.get(k) not in (None, '')}
+            if row.get('name_ar') or row.get('name_latin'):
+                rows.append(row)
+        if not rows:
+            absent['lineups_' + side] = (
+                'no_starters_stated: expected_lineups.json carries this fixture but this side has no XI (state %s)'
+                % (s.get('status') or 'unknown'))
+            continue
+        out[side] = {'team_ar': s.get('team_name_ar'), 'formation': s.get('formation'),
+                     'status': s.get('status'), 'status_label_ar': s.get('status_label_ar'),
+                     'source': s.get('source'), 'source_url': s.get('source_url'),
+                     'read_at_utc': s.get('first_seen_utc'), 'rows': rows}
+    return out or None
+
+
+def stats_carried(rec, srow, absent):
+    """The numbers the stats lane already publishes for this fixture, per side, with the page that states them.
+
+    Nothing here is worked out: each block names the file it was copied from, the page that file names, the time
+    that page was read, and `computed: false`, so a reader can tell a number a source states from a number we
+    produced. A field the source does not state leaves no key, and the reason is written rather than a zero.
+    """
+    srow = srow or {}
+    out = {}
+    if not srow:
+        for key in ('table_full', 'team_rating', 'top_scorer', 'assists_leader'):
+            absent[key] = 'not_in_match_stats: match_stats.json does not carry this fixture'
+        return out
+    for side in ('home', 'away'):
+        ti = (srow.get('teamInfo') or {}).get(side) or {}
+        block = {}
+        read = ti.get('read_at_utc')
+        table = ti.get('table') or {}
+        full = {k: table[k] for k in TABLE_CARRIED_FIELDS if table.get(k) is not None}
+        if full:
+            if table.get('competition'):
+                full['competition'] = table['competition']
+            full['source'] = '%s -> teamInfo.%s.table' % (S_STATS_FILE, side)
+            full['stated_by'] = table.get('source') or 'FotMob'
+            full['read_at_utc'] = table.get('read_at_utc') or read
+            full['computed'] = False
+            block['table_full'] = full
+        else:
+            absent['table_full_' + side] = 'no_table_in_match_stats'
+        for key in ('team_rating', 'top_scorer', 'assists_leader'):
+            value = ti.get(key)
+            if not isinstance(value, dict) or not value:
+                absent[key + '_' + side] = 'not_stated_in_match_stats'
+                continue
+            carried = {k: v for k, v in value.items() if k != 'read_at_utc'}
+            carried['source'] = '%s -> teamInfo.%s.%s' % (S_STATS_FILE, side, key)
+            carried['stated_by'] = value.get('source') or 'FotMob'
+            carried['read_at_utc'] = value.get('read_at_utc') or read
+            carried['computed'] = False
+            block[key] = carried
+        if block:
+            out[side] = block
+    return out
+
+
+def form_opponent_ar(doc, rec, srow):
+    """The Arabic name of the opponent on each of the last five, joined on the kickoff the stats file states.
+
+    The team page prints the opponent in Latin, and the screen is Arabic. The stats lane already holds the same
+    five fixtures with both names and both club ids, so the join is on the kickoff plus which id is ours: a row the
+    stats file does not carry keeps no Arabic name rather than a guessed one.
+    """
+    srow = srow or {}
+    for side in ('home', 'away'):
+        fb = (doc.get('form') or {}).get(side)
+        if not fb:
+            continue
+        ti = (srow.get('teamInfo') or {}).get(side) or {}
+        last5 = ((ti.get('form') or {}).get('last5') or [])
+        if not last5:
+            continue
+        by_date = {r.get('date_utc'): r for r in last5 if r.get('date_utc')}
+        our_id = rec.get('home_team_id') if side == 'home' else rec.get('away_team_id')
+        for row in (fb.get('last5') or []):
+            m = by_date.get(row.get('date'))
+            if not m:
+                continue
+            if our_id is not None and str(m.get('home_id')) == str(our_id):
+                row['opponent_ar'] = m.get('away')
+            elif our_id is not None and str(m.get('away_id')) == str(our_id):
+                row['opponent_ar'] = m.get('home')
+            if row.get('opponent_ar'):
+                row['opponent_ar_source'] = '%s -> teamInfo.%s.form.last5' % (S_STATS_FILE, side)
+                row['opponent_ar_read_at_utc'] = (ti.get('form') or {}).get('read_at_utc') or ti.get('read_at_utc')
+
+
 def team_info_block(side, tid, club_profile, tb, crests, now=None):
     """What a source states about one club, for the info half of the details screen.
 
@@ -5103,6 +5244,11 @@ def main():
     page_h2h_doc = load('data/fotmob_page_h2h.json')
     page_h2h = (page_h2h_doc or {}).get('matches') or {}
     stats = {v['match_key']: v for v in (load('match_stats.json') or {}).get('matches') or []}
+    lineups_by_key = {}
+    for _fx in (load(S_LINEUPS_FILE) or {}).get('fixtures') or []:
+        _ident = lineup_identity_from_key(_fx.get('match_key'))
+        if _ident:
+            lineups_by_key[_ident] = _fx
     # the competition tables and the crosswalk that ties a table row to a side by the source's own competitor id;
     # the names map is built once so a row can say when another competition's table carries the same club name
     _standings_doc = load('competition_standings.json') or {}
@@ -5613,6 +5759,30 @@ def main():
             pb = players_block(side, tb, player_names_ar)
             if pb:
                 doc.setdefault('players', {})[side] = pb
+
+        # ---- what our own two published files already state for this fixture, carried into this document so a
+        # screen that opens one match reads one file: the XI, the full table, the club rating, its top scorer and
+        # assist leader, and the Arabic opponent name on each of the last five.
+        _absent = doc.setdefault('absent', {})
+        _lineups = lineups_carried(
+            lineups_by_key.get(lineup_identity(rec.get('match_key'), rec.get('home_team_id'),
+                                               rec.get('away_team_id'))), _absent)
+        if _lineups:
+            doc['lineups'] = _lineups
+        _srow = pick(stats, rec) or {}
+        _carried = stats_carried(rec, _srow, _absent)
+        for _side, _block in _carried.items():
+            _team = (doc.get('teams') or {}).get(_side)
+            if not isinstance(_team, dict):
+                for _k in _block:
+                    _absent[_k + '_' + _side] = 'no_team_block: this side has no club profile or team page'
+                continue
+            _prov = _team.setdefault('provenance', {})
+            for _k, _v in _block.items():
+                _team[_k] = _v
+                _prov[_k] = pv(_v.get('source'), None, _v.get('read_at_utc'), computed=False,
+                               stated_by=_v.get('stated_by'))
+        form_opponent_ar(doc, rec, _srow)
 
         # the commentator the centre states travels with the document, with the state that says which kind of
         # answer it is; a row with neither a name nor a state publishes no block

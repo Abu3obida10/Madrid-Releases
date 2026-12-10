@@ -8,9 +8,13 @@ the registry actually carries, and nothing in match_channels still writes an id 
 """
 import json
 import os
+import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# the builder this test imports lives in scripts/, and an import by bare name only resolves when the runner has put
+# that directory on sys.path. `python3 -m unittest tests.test_registry_ids` from the repo root could not find it.
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 
 def load(*parts):

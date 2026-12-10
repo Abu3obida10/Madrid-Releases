@@ -9,11 +9,16 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PREP = os.path.join(HERE, '..', 'scripts', 'lineups_lane', 'ss_prep.py')
+# `ss_prep` is imported by bare name inside one of the tests, and it lives in the lane directory. Without this line
+# the import only resolves when a runner has put that directory on sys.path, and `python3 -m unittest
+# tests.test_ss_resolver_guard` from the repo root fails with ModuleNotFoundError.
+sys.path.insert(0, os.path.join(HERE, '..', 'scripts', 'lineups_lane'))
 
 HARNESS = r"""
 const ENC = s => encodeURIComponent(s);

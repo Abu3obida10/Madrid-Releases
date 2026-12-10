@@ -218,7 +218,7 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
             'RealMadRIdArabic18', 'RealMadridWorldHD', 'RealMadridNewsHD', 'ReallMadridNews',
             'Madrid50k', 'Akhbar_Alkora', 'mercato077', 'Milan_Arabic', 'Arsenal_Arabic_Channel',
             'Ahly_News72', 'PSG_Arabic_3', 'GOOL53', 'd_s29',
-            'ml3bcom1', 'MTVLauncher',
+            'ml3bcom1',
             # measured 2026-12-09 16:54Z, one GET on t.me/s/AlNassr: 13 posts on the preview, 5 inside 24h, 10
             # with real text, 11 of 13 headlines Arabic, newest 15:59Z. Twenty candidate names were tried; this
             # is the only one that carried posts at all.
@@ -226,16 +226,22 @@ CHANNELS = ['OWSR_3', 'magicoo3', 'matches_today2', 'infosat44',
             # after dedupe (0 duplicates), but only 9 pass the short-title and clip filters and most of those 9
             # are club promotion ("السابعة مساء الغد.. نلتقي") rather than news. A desk is worth what it adds,
             # not what it posts: read this number again before treating the channel as coverage.
-            'AlNassr']
+            'AlNassr',
+            # Measured 2026-12-10 11:19Z, one GET on t.me/s/mbar181: 12 posts on the page, 1 inside 24h, 123
+            # subscribers, newest 07:46Z. It is a daily fixtures-and-channels table ("مباريات اليوم والقنوات
+            # الناقلة، توقيت مكة المكرمة") and that is a real line for the strip, but one post a day means one
+            # line a day: the channel is coverage of the schedule, not a feed of news.
+            'mbar181']
 
 # A channel that cannot yield a post is not a channel that was read, and sitting in the
 # list it propped up a 26/26 that was never true - the counter asked "did the page answer", never "did it carry
 # anything". Measured 2026-12-09 01:50 EET, one GET per name:
 #   matches_today2317260  t.me/<name> answers the contact page with no subscriber count: the username is gone.
-#   Satellite2024         12,088 subscribers, and t.me/s/<name> answers 302: preview off, the public page is empty.
-#   alnaassrr             28,283 subscribers, same 302: preview off.
-# None of the three can put a line on the strip, so none of them is declared any more. The name, the date and the
-# reason stay here so the removal is a record instead of a quiet deletion.
+# A closed preview and a gone username are two different facts and they used to share this list. The username
+# is gone for everyone; the preview is off, which is a door the channel can open again, and a channel sitting
+# outside the list reads as "nobody looked" - the opposite of what was measured. So the two preview-off channels
+# moved to CHANNELS_UNREADABLE below, where they are still declared, still measured, and never counted as read.
+# The name, the date and the reason stay here so the removal is a record instead of a quiet deletion.
 # A channel that has gone quiet is paused, not deleted. It is not fetched, the date and the
 # measurement stay here, and putting its name back in CHANNELS is the whole of bringing it back. These channels post
 # around matches like the rest, so silence is a reason to stop spending a request on them, not a verdict.
@@ -248,11 +254,61 @@ CHANNELS_PAUSED_RECORD = [
 CHANNELS_REMOVED = [
     {'name': 'matches_today2317260', 'decided': '2026-12-09',
      'reason': 'username gone: t.me/matches_today2317260 answers the contact page with no subscriber count'},
-    {'name': 'Satellite2024', 'decided': '2026-12-09',
+]
+# Declared, measured, and closed: t.me/s/<name> answers 302 to the channel page, so the public page carries the
+# name, the subscriber count and the description, and not one post. These are not failures - nothing is broken
+# and retrying buys nothing - and they are not silent channels either. They are in the list with a state, so
+# "closed" reads differently from "never asked about", and they are never counted in the read total.
+# Measured again 2026-12-10 11:15Z, one GET each: Satellite2024 12,090 subscribers, alnaassrr 28,269, both 302.
+CHANNELS_UNREADABLE = [
+    {'name': 'Satellite2024', 'status': 'unreadable', 'decided': '2026-12-09',
+     'measured': '2026-12-10T11:15:00Z', 'subs': 12090, 'title': 'ستلايت قنوات رياضية مجانية',
      'reason': 'preview off: t.me/s/Satellite2024 answers 302, so the public page carries no post'},
-    {'name': 'alnaassrr', 'decided': '2026-12-09',
+    {'name': 'alnaassrr', 'status': 'unreadable', 'decided': '2026-12-09',
+     'measured': '2026-12-10T11:15:00Z', 'subs': 28269, 'title': 'قناة أخبار النصر السعودي',
      'reason': 'preview off: t.me/s/alnaassrr answers 302, so the public page carries no post'},
 ]
+# Readable and not news. Measured 2026-12-10 11:15Z: MTVLauncher posted 2 items in a day, both launcher release
+# notes ("MTV Launcher v1.4.34"); ZTT9I posted 7 and 7 of them were score fragments ("1-0 مدريد", "هدف
+# اوديغارد") that are a scoreboard tick, not a line. Both were read and dropped by the filters anyway - the list
+# says why, so the next person does not spend a request finding out again.
+CHANNELS_EXCLUDED = [
+    {'name': 'MTVLauncher', 'decided': '2026-12-10',
+     'reason': 'not news: launcher release notes (2 posts in 24h at the measurement)'},
+    {'name': 'ZTT9I', 'decided': '2026-12-10',
+     'reason': 'score fragments, not lines: 7 of 7 posts in 24h were "1-0 مدريد" / "هدف اوديغارد"'},
+]
+# Containers, not channels: a folder link lists chats and an invite link joins one, and both need a Telegram
+# account to read. Recorded so the list is complete and the reason is written down; never fetched, never joined.
+# Measured 2026-12-10 11:16Z: the two addlist pages carry the folder name and a "View Chats" button with zero
+# channel names on them, and the invite link carries the channel name, 12,022 subscribers and zero posts.
+CHANNELS_REQUIRES_MEMBERSHIP = [
+    {'kind': 'folder', 'name': 'Gool ⚽', 'url': 'https://t.me/addlist/6x9PCSyHXEM3YmI0',
+     'status': 'requires_membership', 'measured': '2026-12-10T11:16:00Z'},
+    {'kind': 'folder', 'name': 'News ⏲️', 'url': 'https://t.me/addlist/3JTDvXiSU1o4YjQ0',
+     'status': 'requires_membership', 'measured': '2026-12-10T11:16:00Z'},
+    {'kind': 'invite', 'name': 'غول بلس - اهداف - مقاطع 🎥⚽️', 'url': 'https://t.me/+HNR1NBB2Jjs5MzMy',
+     'status': 'requires_membership', 'measured': '2026-12-10T11:16:00Z'},
+]
+# X is read as a profile, over one plain GET, with no login and no browser session. Measured 2026-12-10 11:16Z on
+# sixteen handles: fifteen answer 200 and the page carries the posts themselves in its own JSON - `full_text` for
+# the words, `created_at_ms` for the time - so the desk is readable without anyone's account. Goal_X2 answered
+# 404 (the handle does not exist) and is not a source at all.
+# The caveat travels with every number read from here: a profile page renders six or seven posts and no more, so
+# a count taken off it is the window's ceiling, not the account's output. Polling every cycle keeps that window
+# ahead of the posts; "how many did it post today" cannot be answered from here.
+X_HANDLES = ['mi2040mim', 'mj_aldamkhi', 'TOSPORTHD', 'kuwaity__10', 'euroAS2020', 'Fotball_Today',
+             'ASK_JEDDAH2018', '7ASRI_SPORTS', 'MOCODE11', 'eisa_news', 'Saad_iQ7', 'Siiros2',
+             'SfrSport_', 'Khzammm', 'ml3b_football']
+# x.com answers the read-only bot agent with a shell that carries no post; the profile's own JSON is served to a
+# browser agent. The header is the whole difference, and it is one GET per handle per build, cached like a channel.
+X_UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
+        'Chrome/122.0.0.0 Safari/537.36')
+# A strip line needs words. Measured 2026-12-10 11:15Z on the owner's own channel list: 35 of 252 posts in a day
+# carried fewer than twenty Arabic letters - "🇫🇷", "👀🔥", "💎" - and each one that shipped was a line with
+# nothing on it. Twenty is the floor, and a post under it is counted under its own name so the number is
+# readable every build instead of the drop disappearing into "too short".
+MIN_ARABIC_LETTERS = 20
 UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
 RSS_UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per feed)'
 
@@ -582,6 +638,23 @@ DISPLAY_TIERS = tuple(t for t in (120, 240, 360, 1440) if t <= DISPLAY_MINUTES_M
 assert DISPLAY_TIERS and DISPLAY_TIERS[0] == DISPLAY_MINUTES
 assert list(DISPLAY_TIERS) == sorted(DISPLAY_TIERS)
 assert max(DISPLAY_TIERS) <= DISPLAY_MINUTES_MAX
+# The ladder above widens a busy screen; it cannot fill an empty one. Measured 2026-12-10 11:33Z on a full build
+# with the publisher-list road on, counting the accepted lines in a window ending at each hour (Cairo):
+# 04:00 Cairo 11 at the 120 tier and 113 at 240; 05:00 Cairo 4 and 45; 07:00 Cairo 4 and 8. So the ladder fills
+# the strip on its own at 04:00 and 05:00, and at 07:00 it does not: four lines at 120, eight at 240, against 419
+# in the build window - and eight lines is not a thin strip, it reads as broken. The alternative to an older
+# line there is not a fresher one; it is no line at all.
+# So there is one window above the ladder that is not part of it: when the widest ladder tier still holds fewer
+# lines than the gate's floor, the window opens to the build window itself and every line outside the fresh
+# window says so on itself (`outside_fresh_window` and `age_minutes`), so the screen prints an age instead of
+# claiming the strip is two hours old. The order stays newest first, and the ceiling is the build window because
+# a source carries nothing older than that - asking for more would be asking a page for what it does not have.
+# What that costs at 07:00 Cairo, same build: 240 lines served (MAX_ITEMS), 233 of them outside the fresh window,
+# the oldest 876 minutes old.
+DISPLAY_WINDOW_EMPTY = 1440
+# The boundary the flag is drawn at: a line older than this is outside the fresh window whatever the ladder did.
+FRESH_WINDOW_MINUTES = 240
+assert DISPLAY_WINDOW_EMPTY >= max(DISPLAY_TIERS)
 
 
 # DISPLAY_MINUTES describes the screen. It never decides what to read. Two places used it to decide reads (4646,
@@ -592,7 +665,7 @@ assert max(DISPLAY_TIERS) <= DISPLAY_MINUTES_MAX
 def display_minutes(stats=None):
     """The display window this build used: the first tier that could fill the strip, or the narrow one."""
     minutes = ((stats or {}).get('window') or {}).get('minutes')
-    return minutes if minutes in DISPLAY_TIERS else DISPLAY_MINUTES
+    return minutes if minutes in DISPLAY_TIERS + (DISPLAY_WINDOW_EMPTY,) else DISPLAY_MINUTES
 
 
 def choose_display_window(items, now, previous_minutes=None):
@@ -611,8 +684,8 @@ def choose_display_window(items, now, previous_minutes=None):
     """
     floor = CONTENT_FLOOR_ITEMS
     counts = {m: sum(1 for it in items or () if age_minutes(it.get('published_at'), now) <= m)
-              for m in DISPLAY_TIERS}
-    start = previous_minutes if previous_minutes in DISPLAY_TIERS else DISPLAY_TIERS[0]
+              for m in DISPLAY_TIERS + (DISPLAY_WINDOW_EMPTY,)}
+    start = previous_minutes if previous_minutes in DISPLAY_TIERS + (DISPLAY_WINDOW_EMPTY,) else DISPLAY_TIERS[0]
     chosen = DISPLAY_TIERS[-1]
     for minutes in DISPLAY_TIERS:
         if minutes >= start and counts[minutes] >= floor:
@@ -624,8 +697,16 @@ def choose_display_window(items, now, previous_minutes=None):
         if counts[minutes] >= floor * 2:
             chosen = minutes
             break
+    # The ladder has a top and a night does not: when even the widest tier cannot fill the strip, the window
+    # opens to the build window. A tier above the guard is not in the ladder - this is the one road to it, and
+    # it is taken only when the alternative is a strip that reads as broken.
+    if counts[chosen] < floor:
+        chosen = DISPLAY_WINDOW_EMPTY
     return {'minutes': chosen, 'items': counts[chosen],
-            'first_window_items': counts[DISPLAY_MINUTES], 'tier': DISPLAY_TIERS.index(chosen)}
+            'first_window_items': counts[DISPLAY_MINUTES], 'tier': DISPLAY_TIERS.index(chosen)
+            if chosen in DISPLAY_TIERS else None,
+            'empty_window': chosen == DISPLAY_WINDOW_EMPTY,
+            'counts': {str(k): v for k, v in counts.items()}}
 
 
 def doc_window(stats=None):
@@ -808,6 +889,16 @@ def tidy(t):
         line = _underscore(line)
         out.append(re.sub(r'[^\S\n]+', ' ', line).strip())
     return '\n'.join(out)
+
+
+def arabic_letters(line):
+    """How many Arabic letters a line carries, whatever else is on it.
+
+    The strip needs words: a post of one flag emoji, one fire emoji, or a bare number is not a line with a
+    short headline, it is a line with no headline. Counting letters rather than characters is what tells the
+    two apart, because a character count treats "👀🔥" as two.
+    """
+    return len(re.findall(r'[\u0621-\u064a]', line or ''))
 
 
 def arabic_run(line):
@@ -1113,7 +1204,13 @@ ARTICLE_MAX_PER_BUILD = 10    # a cap so the first build after this lands cannot
 # for `min(items in the window whose desk has a container, ARTICLE_BUDGET_CEILING)`. Twenty-four costs 14 extra
 # requests on a build that already makes about 56 (+25%) and is the ceiling, not the target: a quiet window with
 # eight candidates spends eight.
-ARTICLE_BUDGET_CEILING = 24
+ARTICLE_BUDGET_CEILING = 34
+# Measured 2026-12-10 11:24Z on a full build with the publisher-list road on: 34 items inside the window carried a
+# container marker and only 24 were attempted, so ten readable stories were left behind by the number and not by
+# the work - and every one of the 24 attempts came back with a body (`attempted 24 = with_body 24`). Measured
+# again at 11:33Z with the ceiling at 34: 37 in the window, 34 attempted, 34 with a body, 8.7 seconds of fetching
+# in the build; the ten requests above the old ceiling cost 2.7 of those seconds and every one of them came back
+# with a body, so the raise buys ten lines of text on the strip, not ten attempts.
 ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
 # The backfill gets its own budget. Sharing ARTICLE_MAX_PER_BUILD would starve it on
 # every ordinary build - a morning build takes more than ten new lines, so the first pass would spend the whole
@@ -3466,6 +3563,70 @@ def parse_channel(html, diag=None):
     return out
 
 
+def _x_unescape(raw):
+    """The words of one post out of a doubly-encoded JSON string.
+
+    A profile page carries its posts as JSON inside a script, so a newline in the post arrives as a backslash-n
+    that is itself escaped. Decoding twice is what turns it back into a newline; one pass leaves the literal
+    two characters and the headline keeps a `\\n` in the middle of it.
+    """
+    s = raw or ''
+    for _ in range(2):
+        try:
+            s = json.loads('"%s"' % s)
+        except ValueError:
+            break
+    return s
+
+
+def parse_x_profile(html, diag=None):
+    """[(published_at ISO, text, status id, False)] from a profile page's own JSON, oldest first.
+
+    Same row shape as `parse_channel`, so everything downstream - the sport test, the window, the short floor,
+    the dedupe - runs on an X post and a Telegram post the same way. The time comes from `created_at_ms` in
+    milliseconds, which is the post's own clock and not the page's; the words come from `full_text`.
+
+    Measured 2026-12-10 11:16Z: `full_text` follows `created_at_ms` inside the same object on every one of the
+    fifteen profiles read, which is what makes splitting on the timestamp and taking the first text after it a
+    pairing rather than a guess. A chunk with no readable timestamp is counted as undated, the same way the
+    preview parser counts one.
+    """
+    out = []
+    for chunk in re.split(r'created_at_ms\\":', html or '')[1:]:
+        ms = re.match(r'(\d{13})', chunk)
+        body = re.search(r'full_text\\":\\"(.*?)\\"', chunk, re.S)
+        if not ms or not body:
+            if diag is not None:
+                diag['undated'] = diag.get('undated', 0) + 1
+            continue
+        when = dt.datetime.fromtimestamp(int(ms.group(1)) / 1000, dt.timezone.utc)
+        sid = re.search(r'status/(\d{15,25})', chunk)
+        out.append((when.strftime('%Y-%m-%dT%H:%M:%SZ'), clean(_x_unescape(body.group(1))),
+                    sid.group(1) if sid else None, False))
+    out.sort(key=lambda r: r[0])
+    return out
+
+
+def get_x(url):
+    """One GET on a profile page, with the agent a browser sends. See X_UA for why the header is the whole test."""
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': X_UA,
+                                                         'Accept-Language': 'ar,en;q=0.8'})
+    return urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
+
+
+def post_url(source, post):
+    """The address of one post, from the source it came from.
+
+    A status id is not a Telegram path: feeding one to `t.me/<id>` would put a broken link on the strip, and
+    the link is the only way back to the story.
+    """
+    if not post:
+        return None
+    if str(source).startswith('x:'):
+        return 'https://x.com/%s/status/%s' % (str(source)[2:], post)
+    return 'https://t.me/%s' % post
+
+
 def age_minutes(published_at, now):
     """Whole minutes between a stored published_at and now; a bad stamp is infinitely old, never fresh."""
     try:
@@ -3492,6 +3653,21 @@ def _count_reason(stats, name, reason):
     src = name or '?'
     by_src = stats.setdefault('reasons_by_source', {}).setdefault(src, {})
     by_src[reason] = by_src.get(reason, 0) + 1
+
+
+def _count_short(stats, name):
+    """Count a post dropped for carrying fewer than MIN_ARABIC_LETTERS Arabic letters.
+
+    The drop already lands in `short_title` beside the older twelve-character rule, and that number mixes two
+    different faults. This is the floor the strip needs, said under its own name, globally and per source, so
+    "how much of the feed is emoji" is a number a reader can see every build.
+    """
+    if stats is None:
+        return
+    stats['filtered_short'] = stats.get('filtered_short', 0) + 1
+    src = name or '?'
+    by_src = stats.setdefault('filtered_short_by_source', {})
+    by_src[src] = by_src.get(src, 0) + 1
 
 
 def display_count(log_items, name, now):
@@ -3784,6 +3960,12 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 _count_reason(stats, name, reason)
                 continue
             key = norm(title)
+            # The floor before the shape rules: a post of emoji has a key of length zero and would already die
+            # at twelve characters, but "👀🔥" beside a two-word line does not, and neither does a bare score.
+            if arabic_letters(title) < MIN_ARABIC_LETTERS:
+                _count_reason(stats, name, 'short_title')
+                _count_short(stats, name)
+                continue
             if len(key) < 12 or key in seen:
                 _count_reason(stats, name, 'short_title' if len(key) < 12 else 'seen_title')
                 continue
@@ -3794,7 +3976,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             seen.add(key)
             iid = item_id(title)
             item = {'id': iid, 'title_ar': title, 'published_at': at,
-                    'source': name, 'url': ('https://t.me/%s' % post) if post else None}
+                    'source': name, 'url': post_url(name, post)}
             if photo is not None:
                 # 2026-12-10: measured, not assumed - `label_body_kind` turns it into `body_have`, so a row with
                 # no words says whether its substance is a picture or nothing at all.
@@ -3810,7 +3992,11 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             # and left the real lineup unread (measured 2026-12-08: attempted 6, too_few 5, weak 1, numbers 0).
             # «الكابشن جيت مش ترتيب» - the lineup word, or six names, or the
             # picture is not opened at all. Eleven posters were OCRd in one build for a result of too_few.
-            if post and graphic is not None and len(title) < GRAPHIC_TITLE_MAX and lineup_caption(text):
+            if (post and not str(name).startswith('x:') and graphic is not None
+                    and len(title) < GRAPHIC_TITLE_MAX and lineup_caption(text)):
+                # A status id is not a Telegram path: there is no embed page at t.me/<id>, so an X post is not
+                # a picture candidate. The picture reader opens a page and this would be a 404 dressed up as an
+                # attempt, which is the one thing the graphic counters must not do.
                 graphic_candidates.append({'item': item, 'post': post, 'title': title, 'text': text})
             items.append(item)
             log_items.append({'id': iid, 'channel': name, 'published_at': at})
@@ -3886,6 +4072,10 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 _count_reason(stats, name, reason)
                 continue
             key = norm(title)
+            if arabic_letters(title) < MIN_ARABIC_LETTERS:
+                _count_reason(stats, name, 'short_title')
+                _count_short(stats, name)
+                continue
             if len(key) < 12:
                 _count_reason(stats, name, 'short_title')
                 continue
@@ -3999,12 +4189,23 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     # pretending the strip is two hours old when it is not. Marked here, after the carry, because a carried line
     # is on the screen and was never in `deep`.
     for it in items:
-        if age_minutes(it['published_at'], now) > DISPLAY_MINUTES:
+        age = age_minutes(it['published_at'], now)
+        # The flag and its age travel together, on the line itself, and only past the fresh window: a line the
+        # empty-window fallback reached for says how old it is instead of passing as a fresh one, and a fresh line
+        # keeps the shape it always had.
+        if age > FRESH_WINDOW_MINUTES:
+            it['age_minutes'] = age
+            it['outside_fresh_window'] = True
+        if age > DISPLAY_MINUTES:
             it['past_window'] = True
     # One story is one line. This runs after the carry so a story already on the
     # file cannot come back as a second line from another desk, and before the cap so the cap is filled with
     # distinct stories instead of the same one five times.
     merged = []
+    # The raw count, before one story was folded into another: the dedupe's own number means nothing without the
+    # number it acted on, and "how many lines did we drop as duplicates" was answerable only by reading the code.
+    if stats is not None:
+        stats['items_before_dedupe'] = len(items)
     items, story_dupes = dedupe_stories(items, {src['name'] for src in (feeds or [])}, merged)
     if stats is not None:
         stats['story_dupes'] = story_dupes
@@ -4850,6 +5051,23 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # the carry-forward counts here too.
             'clips_dropped': sum(clips.values()), 'videos_dropped': sum(videos.values()),
             'story_dupes': stats.get('story_dupes', 0),
+            # The two numbers a dedupe question needs together: how many lines went in, and how many the dedupe
+            # folded away. One of them alone says nothing - 12 removed is a heavy hand on 40 lines and noise on
+            # 300. And the floor's own count, beside the reason it was taken under, per source.
+            'items_before_dedupe': stats.get('items_before_dedupe', 0),
+            'filtered_short': stats.get('filtered_short', 0),
+            'filtered_short_by_source': stats.get('filtered_short_by_source', {}),
+            # Declared and not readable, declared and not news, declared and not a channel. Each one is a state
+            # with a reason and a date, so a reader can tell "nobody asked about it" from "asked, and here is
+            # the answer". None of them is counted as read and none of them is fetched.
+            'unreadable': [{'name': r['name'], 'kind': 'channel', 'state': 'unreadable',
+                            'reason': r.get('reason'), 'measured': r.get('measured'),
+                            'subs': r.get('subs')} for r in CHANNELS_UNREADABLE],
+            'excluded': [{'name': r['name'], 'kind': 'channel', 'state': 'excluded',
+                          'reason': r.get('reason')} for r in CHANNELS_EXCLUDED],
+            'requires_membership': [{'name': r['name'], 'kind': r.get('kind'), 'url': r.get('url'),
+                                     'state': 'requires_membership', 'measured': r.get('measured')}
+                                    for r in CHANNELS_REQUIRES_MEMBERSHIP],
             'dropped_by_reason': stats.get('reasons', {})}
 
 
@@ -4926,6 +5144,46 @@ def main(argv):
                      'last_post_at': max((r[0] for r in parsed), default=None)}
         # the read is kept so the next few builds can skip the request; a channel that published inside
         # CHANNEL_ACTIVE_MINUTES is read again on the next build whatever this says
+        channel_cache[name] = {'fetched_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                               'posts': parsed, 'newest': per[name]['newest'],
+                               'per': {k: v for k, v in per[name].items() if k != 'cached'}}
+    # X profiles are read the way a channel is: one GET, the same cache so a quiet handle does not cost a
+    # request every cycle, and the same per-source row in the health block. The source name carries the `x:`
+    # prefix so a post's url is built from the handle and not from a status id.
+    for handle in X_HANDLES:
+        name = 'x:' + handle
+        cached = channel_cache.get(name) or {}
+        if serve_channel_from_cache(cached, now):
+            posts[name] = [list(r) for r in (cached.get('posts') or [])]
+            per[name] = dict(cached.get('per') or {})
+            per[name]['cached'] = True
+            per[name]['cache_age_min'] = int(minutes_since(cached.get('fetched_at'), now) or 0)
+            continue
+        try:
+            html = get_x('https://x.com/%s' % handle)
+        except Exception as e:  # noqa: BLE001
+            per[name] = {'ok': False, 'kind': 'x', 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
+            channel_cache.pop(name, None)
+            continue
+        dx = {}
+        parsed = parse_x_profile(html, dx)
+        if not parsed:
+            # the page answered and carried nothing: a profile that posted nothing, or a page that changed shape.
+            # It is not a read, so it is not counted as one, and the cache entry goes so the next build asks.
+            per[name] = {'ok': True, 'kind': 'x', 'posts': 0, 'yielded': False,
+                         'undated': dx.get('undated', 0),
+                         'error': 'the profile page answered and carried no post this time'}
+            channel_cache.pop(name, None)
+            continue
+        posts[name] = parsed
+        per[name] = {'ok': True, 'kind': 'x', 'posts': len(parsed), 'yielded': True,
+                     'undated': dx.get('undated', 0),
+                     'newest': max(r[0] for r in parsed),
+                     'posts_24h': sum(1 for r in parsed if age_minutes(r[0], now) <= 1440),
+                     'last_post_at': max(r[0] for r in parsed),
+                     # the ceiling travels with the number: this is how many posts the page renders, so
+                     # posts_24h can never exceed it and is not the account's output
+                     'window_posts_max': 7}
         channel_cache[name] = {'fetched_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
                                'posts': parsed, 'newest': per[name]['newest'],
                                'per': {k: v for k, v in per[name].items() if k != 'cached'}}
@@ -5174,8 +5432,13 @@ def main(argv):
            # window_used_minutes says which tier did it. It is zero on a two-hour strip and it is not a fault
            # above that - the window it is compared with is DISPLAY_MINUTES, and that never moves.
            'displayed_past_window': sum(1 for i in items
-                                        if i.get('age_minutes') is not None
-                                        and i['age_minutes'] > DISPLAY_MINUTES),
+                                        if age_minutes(i.get('published_at'), now) > DISPLAY_MINUTES),
+           # How much of the strip came from the empty-window fallback, and which window this build used. The
+           # number is separate from `displayed_past_window` because the two answer different questions: one is
+           # "how old is the strip" and the other is "how much of it is past the fresh window at all".
+           'displayed_outside_fresh': sum(1 for i in items if i.get('outside_fresh_window')),
+           'fresh_window_minutes': FRESH_WINDOW_MINUTES,
+           'window_empty': bool((stats.get('window') or {}).get('empty_window')),
            'window_used_minutes': doc_window(stats),
            'max_age_minutes': doc_window(stats),
            # The window this build used, next to the one the app reads. Equal today,

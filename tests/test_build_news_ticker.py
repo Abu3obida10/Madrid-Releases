@@ -204,15 +204,22 @@ class TickerTests(unittest.TestCase):
             ('2026-12-06T13:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا مساء اليوم'),
             ('2026-12-06T22:30:00Z', 'مباراة الأهلي وبيراميدز في الدوري المصري مساء اليوم')), NOW, stats=stats)
         win = stats['window']['minutes']
-        # 2026-12-10: the ladder stops at DISPLAY_MINUTES_MAX, so a line ten hours old is not reachable at all.
-        # A thin strip is honest; an old line on a screen beside a live score is not.
-        self.assertEqual(win, B.DISPLAY_MINUTES_MAX)
+        # 2026-12-10 (later the same day): a thin strip that reads as broken is worse than an old line, so when
+        # even the widest ladder tier holds fewer lines than the gate's floor the window opens to the build window
+        # and the old line says how old it is. What did not change: the line is never served silently as a fresh
+        # one, and the ladder's own tiers still stop at the guard.
+        self.assertEqual(win, B.DISPLAY_WINDOW_EMPTY)
         self.assertEqual(B.doc_window(stats), win)
         for it in items:
             self.assertLessEqual(B.age_minutes(it['published_at'], NOW), win)
         self.assertIn('الأهلي', ' '.join(i['title_ar'] for i in items))
-        self.assertFalse([i for i in items if 'إشبيلية' in i['title_ar']],
-                         'a line past the widest tier is not served, however empty the strip is')
+        old = [i for i in items if 'إشبيلية' in i['title_ar']]
+        self.assertEqual(len(old), 1, 'the empty-window fallback serves the older line rather than a blank strip')
+        self.assertTrue(old[0].get('outside_fresh_window'))
+        self.assertEqual(old[0].get('age_minutes'), 510)
+        fresh = [i for i in items if 'الأهلي' in i['title_ar']][0]
+        self.assertFalse(fresh.get('outside_fresh_window'))
+        self.assertNotIn('age_minutes', fresh)
         self.assertEqual(B.age_minutes('2026-12-06T20:30:00Z', NOW), 60)
 
     def test_the_log_keeps_the_day_the_served_file_does_not(self):
@@ -1100,15 +1107,20 @@ class FeedLayerTests(unittest.TestCase):
         self.assertEqual(items, [])
 
     def test_a_carried_headline_inside_the_build_window_fills_an_empty_strip_and_says_its_age(self):
-        # 2026-12-10: three hours back, not eleven. The widest tier is DISPLAY_MINUTES_MAX now, so a line the
-        # ladder can no longer reach would test nothing about the carry.
-        near = {'id': 'abc124', 'title_ar': 'خبر من اليوم السابع من تلات ساعات',
-                'published_at': '2026-12-06T18:00:00Z', 'source': 'youm7_sport', 'url': 'u'}
+        # 2026-12-10: four and a half hours back, not eleven. The empty-window fallback reaches the build window,
+        # so a line inside it is one the carry can put on a strip that would otherwise be blank, and past the fresh
+        # window it carries its age.
+        near = {'id': 'abc124', 'title_ar': 'خبر من اليوم السابع من أربع ساعات ونص',
+                'published_at': '2026-12-06T17:00:00Z', 'source': 'youm7_sport', 'url': 'u'}
         stats = {}
         items, _ = B.build({}, NOW, prev_items=[near], failed_sources=['youm7_sport'], stats=stats)
         self.assertEqual([i['id'] for i in items], ['abc124'])
-        self.assertEqual(stats['window']['minutes'], B.DISPLAY_MINUTES_MAX)
+        self.assertEqual(stats['window']['minutes'], B.DISPLAY_WINDOW_EMPTY)
+        self.assertTrue(stats['window']['empty_window'])
         self.assertTrue(items[0]['past_window'])
+        self.assertTrue(items[0]['outside_fresh_window'])
+        self.assertEqual(items[0]['age_minutes'], 270)
+
     def test_an_arabic_dated_feed_is_dated(self):
         xml = ('<rss><channel><item><title><![CDATA[الأهلي يفوز على الزمالك في الدوري]]></title>'
                '<link>https://www.youm7.com/story/9</link>'
@@ -2613,8 +2625,13 @@ class TheWindowIsFixedTest(unittest.TestCase):
         rows = [{'published_at': (now - B.dt.timedelta(minutes=2000 + i)).strftime('%Y-%m-%dT%H:%M:%SZ')}
                 for i in range(3)]
         for previous in (None, 360, 1440, B.DISPLAY_MINUTES_MAX):
-            chosen = B.choose_display_window(rows, now, previous)['minutes']
-            self.assertLessEqual(chosen, B.DISPLAY_MINUTES_MAX, 'previous=%s' % previous)
+            chosen = B.choose_display_window(rows, now)['minutes'] if previous is None \
+                else B.choose_display_window(rows, now, previous)['minutes']
+            # the ladder still stops at the guard; the one road above it is the empty-window fallback, and it
+            # has to name itself
+            self.assertIn(chosen, B.DISPLAY_TIERS + (B.DISPLAY_WINDOW_EMPTY,), 'previous=%s' % previous)
+            if chosen > B.DISPLAY_MINUTES_MAX:
+                self.assertEqual(chosen, B.DISPLAY_WINDOW_EMPTY, 'previous=%s' % previous)
 
     def test_a_thin_hour_reaches_for_older_lines_and_a_full_one_does_not(self):
         now = B.dt.datetime(2026, 12, 10, 2, 0, tzinfo=B.dt.timezone.utc)
@@ -2629,13 +2646,14 @@ class TheWindowIsFixedTest(unittest.TestCase):
         thin = ([{'published_at': at(10 + i)} for i in range(3)]
                 + [{'published_at': at(200 + i)} for i in range(floor - 3)])
         chosen = B.choose_display_window(thin, now)
+        # the fresh tier is short of the floor, the next one holds it, and the ladder stops there
         self.assertEqual(chosen['minutes'], B.DISPLAY_MINUTES_MAX)
         self.assertEqual(chosen['first_window_items'], 3)
         self.assertEqual(chosen['items'], floor)
-        # nothing reaches the floor: the ladder stops at the guard and the strip serves what it can, not a line
-        # from yesterday
+        # nothing reaches the floor at any tier: the window opens to the build window instead of serving three
+        # lines and calling it a strip
         empty = [{'published_at': at(2000 + i)} for i in range(3)]
-        self.assertEqual(B.choose_display_window(empty, now)['minutes'], B.DISPLAY_MINUTES_MAX)
+        self.assertEqual(B.choose_display_window(empty, now)['minutes'], B.DISPLAY_WINDOW_EMPTY)
 
 
 class TheStripDoesNotChangeSizeEveryBuild(unittest.TestCase):
@@ -2687,11 +2705,16 @@ class TheStripDoesNotChangeSizeEveryBuild(unittest.TestCase):
                      'مباراة ريال مدريد وإشبيلية في الليغا منذ ثلاث ساعات'))
         stats = {}
         items, _ = B.build({'chan': rows}, NOW, stats=stats)
-        self.assertEqual(stats['window']['minutes'], B.DISPLAY_MINUTES_MAX)
+        # three lines is below the floor at every ladder tier, so the window opens to the build window and the
+        # strip is not left blank. The three-hour line is inside the fresh window (240), so it is not flagged;
+        # the flag is drawn at the fresh boundary, not at whatever window the build used.
+        self.assertEqual(stats['window']['minutes'], B.DISPLAY_WINDOW_EMPTY)
+        self.assertTrue(stats['window']['empty_window'])
         self.assertEqual(len(items), 3)
         reached = [i for i in items if 'إشبيلية' in i['title_ar']]
         self.assertEqual(len(reached), 1)
         self.assertTrue(reached[0].get('past_window'))
+        self.assertFalse(reached[0].get('outside_fresh_window'))
 
     def test_a_fed_strip_does_not_serve_the_ten_hour_old_headline(self):
         rows = distinct_rows(B.CONTENT_FLOOR_ITEMS)

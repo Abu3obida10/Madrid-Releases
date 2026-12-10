@@ -458,6 +458,90 @@ def mark_events_without_a_page(rows):
     return counts
 
 
+_URL_HOST = re.compile(r'^https?://([^/?#]+)', re.I)
+SINGLE_SOURCE_BY_HOST = {
+    'www.ysscores.com': 'single_source_ysscores',
+    'ysscores.com': 'single_source_ysscores',
+    'www.filgoal.com': 'single_source_filgoal_only',
+    'filgoal.com': 'single_source_filgoal_only',
+}
+
+
+def _page_host(url):
+    """The host of an absolute http(s) URL, or None. Matched on the domain boundary, never as a substring.
+
+    `filgoal.com` contains the letters `goal.com`, and a substring test counted 244 filgoal pages as goal.com
+    before this existed. A domain is a domain.
+    """
+    m = _URL_HOST.match(str(url or '').strip())
+    return m.group(1).lower() if m else None
+
+
+def normalise_event_pages(rows):
+    """A page slot holds a page, and a page with no moment says so instead of pretending it has one.
+
+    2026-12-10: 179 events carry the word `fotmob` where the page belongs - the string itself, no
+    URL - and 137 of them are `two_source_agree` on the strength of it. A witness that is not a page was adding
+    confidence that did not exist, so removing it is not a label: where the second source WAS that word, the state
+    drops to the one source that remains. Where two real pages still stand behind the agreement (40 filgoal + 42
+    ... see the counts), the agreement is real and stays.
+
+    FotMob is not a source this repo may use, so its trace is removed rather than marked - a real fotmob URL and
+    the bare word alike. A page that survives without a read time keeps the page and carries
+    `read_at_state: not_recorded_by_the_writer`; no moment is ever invented for it.
+
+    Every entry comes out the same shape: an object with `url`. 624 events carried the page as a bare string, which
+    is why half the witnesses in this file had a page and no moment at all.
+    """
+    counts = {'fotmob_removed': 0, 'not_a_url_removed': 0, 'pages_without_a_moment': 0,
+              'downgraded_to_single_source': 0, 'left_with_no_page': 0, 'agreement_kept': 0}
+    for row in rows or []:
+        for ev in row.get('events') or []:
+            urls = ev.get('source_urls') or []
+            if isinstance(urls, dict):
+                urls = [urls]
+            kept, hosts = [], set()
+            for x in urls:
+                url = x.get('url') if isinstance(x, dict) else x
+                host = _page_host(url)
+                if host is not None and 'fotmob' in host:
+                    counts['fotmob_removed'] += 1
+                    continue
+                if host is None:
+                    if 'fotmob' in str(url or '').lower():
+                        counts['fotmob_removed'] += 1
+                    else:
+                        counts['not_a_url_removed'] += 1
+                    continue
+                hosts.add(host)
+                at = x.get('read_at_utc') if isinstance(x, dict) else None
+                if at:
+                    kept.append(dict(x))
+                else:
+                    counts['pages_without_a_moment'] += 1
+                    kept.append({'url': url, 'read_at_utc': None,
+                                 'read_at_state': 'not_recorded_by_the_writer',
+                                 'source': (x.get('source') if isinstance(x, dict) else None)})
+            was = str(ev.get('state') or '')
+            ev['source_urls'] = kept
+            if not was.startswith('two_source'):
+                continue
+            if len(hosts) >= 2:
+                counts['agreement_kept'] += 1
+                continue
+            ev['state_downgraded_from'] = was
+            if len(hosts) == 1:
+                host = next(iter(hosts))
+                ev['state'] = SINGLE_SOURCE_BY_HOST.get(host, 'single_source_other')
+                counts['downgraded_to_single_source'] += 1
+            else:
+                ev['state'] = 'no_source_page'
+                ev['source_urls_state'] = 'no_page_in_this_read'
+                ev['source_urls_reason'] = 'the_only_other_witness_was_not_a_page'
+                counts['left_with_no_page'] += 1
+    return counts
+
+
 def backfill_kickoffs(rows, centre_rows):
     """Give a carried row the kickoff the centre records, or mark it `no_kickoff`.
 
@@ -618,12 +702,20 @@ def main(argv=None):
     _witnessed = backfill_event_source_urls(doc['matches'])
     # 2026-12-10: the empty list says why it is empty. The two counts travel with the file so a
     # reader can tell "this read has no page" apart from "our builder forgot one" without opening 451 events.
+    # The page slot holds a page. Run before mark_events_without_a_page so an event
+    # that loses its only page is counted as having none, with the reason on it.
+    _pages = normalise_event_pages(doc['matches'])
     _no_page = mark_events_without_a_page(doc['matches'])
     doc['counts'] = dict(doc.get('counts') or {}, source_urls_backfilled=_witnessed,
                          source_urls_no_page=_no_page['no_page_in_this_read'],
-                         source_urls_not_recorded=_no_page['not_recorded_by_the_builder'])
+                         source_urls_not_recorded=_no_page['not_recorded_by_the_builder'],
+                         event_pages=_pages)
     print('event witnesses backfilled: %d | no page in the read: %d | not recorded by the builder: %d'
           % (_witnessed, _no_page['no_page_in_this_read'], _no_page['not_recorded_by_the_builder']))
+    print('event pages: %d fotmob entries removed | %d not a url | %d pages with no moment | '
+          '%d downgraded to a single source | %d left with no page | %d agreements kept'
+          % (_pages['fotmob_removed'], _pages['not_a_url_removed'], _pages['pages_without_a_moment'],
+             _pages['downgraded_to_single_source'], _pages['left_with_no_page'], _pages['agreement_kept']))
     report_backfill = {'backfilled': backfilled, 'no_kickoff': len(no_kickoff), 'no_kickoff_keys': no_kickoff[:20]}
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, 'w', encoding='utf8') as f:

@@ -2321,6 +2321,17 @@ def record_refusal(path, doc, before, after, drops=None):
     print('  refusal recorded on the file: %d -> %d' % (before, after))
 
 
+def name_undeclared(drops):
+    """Say which leaves disappeared with nothing naming them, one path per line.
+
+    A count of three unnamed leaves is what made this take a second pass: the log said "lost 3 leaves, 0 declared, 3
+    undeclared" and the three turned out to be flags that existed because the Arabic name was missing, which the
+    build had just filled in. A refusal names its leaves (2026-12-11, parent).
+    """
+    for p in (drops or {}).get('undeclared') or []:
+        print('  UNDECLARED %s' % p)
+
+
 def _row_key(r):
     return json.dumps(r, sort_keys=True, ensure_ascii=False)
 
@@ -2907,7 +2918,14 @@ def write(path, doc, guard=True):
     write_attempt(doc, after, False, drops=_drops)
     if on_disk is not None:
         before = nonnull(on_disk)
-        if _drops['refused']:
+        # 2026-12-11 (parent): the manifest's own integrity is refused here, on its own terms - a declaration with no
+        # path, a rule that is not on main, a value that does not match the file, a declared leaf that is still
+        # present. The leaves it does NOT name are not refused here: the allowances below run first, because they are
+        # what tells a correction from a loss. Measured on the row that gains its Arabic name: it drops
+        # name_ar_missing, no_source_ar and player_en, three flags that existed because the name was missing, and
+        # refusing on those turned a correction into a freeze. A leaf that is still gone once the allowances have
+        # spoken is refused below, by name.
+        if _drops['malformed'] or _drops['unknown_rule'] or _drops['mismatched'] or _drops['unfired']:
             print('REFUSING to write %s: %s' % (os.path.basename(path), _drops['reason']))
             record_refusal(path, doc, before, after, drops=_drops)
             return False
@@ -2924,7 +2942,8 @@ def write(path, doc, guard=True):
             else:
                 for line in lost[:20]:
                     print('  %s' % line)
-                record_refusal(path, doc, before, after)
+                name_undeclared(_drops)
+                record_refusal(path, doc, before, after, drops=_drops)
                 return False
         else:
             churn_leaves_allowed, churn_lists = churn_leaves(doc, on_disk)
@@ -2932,7 +2951,8 @@ def write(path, doc, guard=True):
                     + identical_merge_leaves(doc, on_disk) + _drops['declared_leaves'] < before):
                 print('  a list lost more than the rows that left it carried: %d -> %d, %d accounted by churn'
                       % (before, after, churn_leaves_allowed))
-                record_refusal(path, doc, before, after)
+                name_undeclared(_drops)
+                record_refusal(path, doc, before, after, drops=_drops)
                 return False
             if churn_lists:
                 named = record_list_churn(doc, on_disk)

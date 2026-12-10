@@ -173,6 +173,12 @@ jobs:
             git add -A -- health data
             if [ -e sources.json ]; then git add sources.json; fi
             if [ -e pipeline/ys_past_layer.json ]; then git add pipeline/ys_past_layer.json; fi
+            # 2026-12-10 (parent): the build writes these two and nothing staged them, so `push.sh` refused every
+            # attempt on a dirty tree and the centre did not publish for three hours - run 1529 at 13:03:56Z was
+            # the last success, 16 failures and 19 cancellations followed, and match_center.json stayed at
+            # 13:05:06Z. A file the build rewrites belongs in this list the day it is written, not after an outage.
+            if [ -e pipeline/commentator_absent.json ]; then git add pipeline/commentator_absent.json; fi
+            if [ -e pipeline/elgoal_weekly.json ]; then git add pipeline/elgoal_weekly.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "centre: rebuilt from match_channels + the worker's live route"
             # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a

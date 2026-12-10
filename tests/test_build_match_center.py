@@ -1163,3 +1163,26 @@ class TheClubMapFillsAnEmptyTeamId(unittest.TestCase):
         src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts', 'feed_gate',
                                 'validate_feeds.py'), encoding='utf-8').read()
         self.assertIn('no_fotmob_team_id', src)
+
+class AFieldNothingWritesIsNotPublished(unittest.TestCase):
+    """`stats_gap` is written by nothing in this repo and still shipped on three rows.
+
+    `rg stats_gap scripts/` returns no line: no writer has produced it since the build that wrote it was removed.
+    The three served rows carrying it say "no stats row under either key at plan time" on rows that publish 17 stat
+    rows, so the field can only mislead. Measured 2026-12-10.
+    """
+
+    def test_the_field_is_removed(self):
+        rows = [{'match_key': 'a', 'stats_gap': 'no stats row under either key at plan time'},
+                {'match_key': 'b'}]
+        self.assertEqual(B.drop_fields_with_no_writer(rows), 1)
+        self.assertNotIn('stats_gap', rows[0])
+        self.assertEqual(rows[1], {'match_key': 'b'})
+
+    def test_a_row_without_it_is_not_touched_and_a_second_pass_is_zero(self):
+        rows = [{'match_key': 'a'}, {'match_key': 'b', 'stats_gap': None}]
+        self.assertEqual(B.drop_fields_with_no_writer(rows), 1)
+        self.assertEqual(B.drop_fields_with_no_writer(rows), 0)
+
+    def test_the_list_names_the_fields_it_removes(self):
+        self.assertIn('stats_gap', B.DEAD_FIELDS)

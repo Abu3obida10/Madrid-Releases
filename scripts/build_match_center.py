@@ -2317,6 +2317,24 @@ def annotate_score_verification(rows):
     return counts
 
 
+# A field with no writer in this repo can only go stale, and a reader cannot tell it from a live one.
+# `stats_gap` is the measured case: `rg stats_gap scripts/` returns no line, so nothing has written it since the
+# build that was removed, and the three served rows that still carry it say "no stats row under either key at plan
+# time" on rows that publish 17 stat rows. Owner's rule (2026-12-10): a field nobody writes is removed, not repaired.
+DEAD_FIELDS = ('stats_gap',)
+
+
+def drop_fields_with_no_writer(rows):
+    """Remove the published fields nothing in this repo writes. Returns the number of values removed."""
+    dropped = 0
+    for rec in rows:
+        for f in DEAD_FIELDS:
+            if f in rec:
+                rec.pop(f, None)
+                dropped += 1
+    return dropped
+
+
 def annotate_score_source_state(rows):
     """score_source_state on every row: sourced | unverified | none.
 
@@ -5202,6 +5220,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     annotate_goals_state(out, page_keys=load_filgoal_page_keys())
     annotate_score_verification(out)
     annotate_score_source_state(out)
+    # a field nothing writes is a value from a build that no longer runs, and it reads like a live one
+    _dead = drop_fields_with_no_writer(out)
+    if _dead:
+        print('a field nothing writes removed from the served rows: %d value(s) (%s)'
+              % (_dead, ', '.join(DEAD_FIELDS)))
 
     # A referee name publishes only with the page it was read off. The wiring above gives every lane that has a page
     # the chance to carry it; this is where the file decides what a name without one is worth, and where an empty

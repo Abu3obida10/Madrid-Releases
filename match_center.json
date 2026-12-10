@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-10T10:49:40Z",
+ "updated_at": "2026-12-10T10:50:27Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -71692,7 +71692,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": "arabic",
-   "canon": "2026-12-11T19:30:00Z|ys:9790|ys:10189",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -71754,12 +71754,12 @@
    "kickoff_evidence": {
     "state": "recorded",
     "read_count": 1,
-    "first_read_at_utc": "2026-12-08T12:32:24Z"
+    "first_read_at_utc": "2026-12-10T10:50:27Z"
    },
-   "kickoff_policy": "unrecorded",
+   "kickoff_policy": "replaced_by_newer_read",
    "kickoff_reason_ar": "",
    "kickoff_slot_state": "no_table",
-   "kickoff_source": null,
+   "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 11,2026",
    "kickoff_source_agreement": null,
    "kickoff_source_kind": "listing_read",
    "kickoff_source_note": null,
@@ -71770,20 +71770,17 @@
      "kind": "listing_read",
      "feed": "ys_day",
      "url": "https://www.ysscores.com/ar/match_date_to?December 11,2026",
-     "read_at_utc": "2026-12-08T12:32:24Z",
-     "value_utc": "2026-12-11T19:30:00Z",
-     "match_id": "5881254",
-     "champ_id": "938769",
-     "clock_zone": "America/Los_Angeles",
-     "listing_label": "الدوري الألماني",
-     "raw_clock": "11:30 ص",
+     "read_at_utc": "2026-12-10T10:50:27Z",
+     "value_utc": "2026-12-11T10:30:00Z",
+     "clock_zone": "Asia/Riyadh",
+     "raw_clock": "01:30 م",
      "listing_day": "2026-12-11"
     }
    ],
-   "kickoff_state": "unrecorded",
+   "kickoff_state": "single_source",
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-11T19:30:00Z",
-   "match_key": "2026-12-11|19:30|ys:9790|ys:10189",
+   "kickoff_utc": "2026-12-11T10:30:00Z",
+   "match_key": "2026-12-11|10:30|ys:9790|ys:10189",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -71814,7 +71811,7 @@
     "source_url": "https://www.ysscores.com/ar/match/5881254/x",
     "read_at_utc": "2026-12-10T03:19:25Z"
    },
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-11|19:30|ys:9790|ys:10189",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -71872,7 +71869,19 @@
    },
    "legacy_keys": null,
    "coach_home_ar_absent": "not_published",
-   "coach_away_ar_absent": "not_published"
+   "coach_away_ar_absent": "not_published",
+   "kickoff_gmt": "10:30",
+   "kickoff_source_count": 1,
+   "kickoff_corrected_from": "2026-12-11T19:30:00Z",
+   "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 11,2026",
+   "kickoff_corrected_note": "the row published 2026-12-11T19:30:00Z under 2026-12-11|19:30|ys:9790|ys:10189; the read of https://www.ysscores.com/ar/match_date_to?December 11,2026 at 2026-12-10T10:50:27Z states 2026-12-11T10:30:00Z",
+   "kickoff_corrected_gap_minutes": -540,
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-11|19:30|ys:9790|ys:10189",
+     "why": "retired by a kickoff correction to 2026-12-11T10:30:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -71885,7 +71894,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": "arabic",
-   "canon": "2026-12-11T19:45:00Z|ys:8583|ys:9941",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -71946,12 +71955,12 @@
    "kickoff_evidence": {
     "state": "recorded",
     "read_count": 1,
-    "first_read_at_utc": "2026-12-08T12:32:24Z"
+    "first_read_at_utc": "2026-12-10T10:50:27Z"
    },
-   "kickoff_policy": "unrecorded",
+   "kickoff_policy": "replaced_by_newer_read",
    "kickoff_reason_ar": "",
    "kickoff_slot_state": "no_table",
-   "kickoff_source": null,
+   "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 11,2026",
    "kickoff_source_agreement": null,
    "kickoff_source_kind": "listing_read",
    "kickoff_source_note": null,
@@ -71962,20 +71971,17 @@
      "kind": "listing_read",
      "feed": "ys_day",
      "url": "https://www.ysscores.com/ar/match_date_to?December 11,2026",
-     "read_at_utc": "2026-12-08T12:32:24Z",
-     "value_utc": "2026-12-11T19:45:00Z",
-     "match_id": "5803019",
-     "champ_id": "937873",
-     "clock_zone": "America/Los_Angeles",
-     "listing_label": "الدوري الفرنسي",
-     "raw_clock": "11:45 ص",
+     "read_at_utc": "2026-12-10T10:50:27Z",
+     "value_utc": "2026-12-11T10:45:00Z",
+     "clock_zone": "Asia/Riyadh",
+     "raw_clock": "01:45 م",
      "listing_day": "2026-12-11"
     }
    ],
-   "kickoff_state": "unrecorded",
+   "kickoff_state": "single_source",
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-11T19:45:00Z",
-   "match_key": "2026-12-11|19:45|ys:8583|ys:9941",
+   "kickoff_utc": "2026-12-11T10:45:00Z",
+   "match_key": "2026-12-11|10:45|ys:8583|ys:9941",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -71998,7 +72004,7 @@
     "source_url": "https://www.ysscores.com/ar/match/5803019/x",
     "read_at_utc": "2026-12-10T05:11:16Z"
    },
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-11|19:45|ys:8583|ys:9941",
    "round_ar": "الأسبوع 14",
    "score": null,
    "score_away": null,
@@ -72077,7 +72083,19 @@
     "as_listed": "الدوري الفرنسي - الأسبوع 14"
    },
    "round_ar_previous": "الأسبوع 14",
-   "round_note": "the row carried \"الأسبوع 14\" with no page behind it; the page states this one"
+   "round_note": "the row carried \"الأسبوع 14\" with no page behind it; the page states this one",
+   "kickoff_gmt": "10:45",
+   "kickoff_source_count": 1,
+   "kickoff_corrected_from": "2026-12-11T19:45:00Z",
+   "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 11,2026",
+   "kickoff_corrected_note": "the row published 2026-12-11T19:45:00Z under 2026-12-11|19:45|ys:8583|ys:9941; the read of https://www.ysscores.com/ar/match_date_to?December 11,2026 at 2026-12-10T10:50:27Z states 2026-12-11T10:45:00Z",
+   "kickoff_corrected_gap_minutes": -540,
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-11|19:45|ys:8583|ys:9941",
+     "why": "retired by a kickoff correction to 2026-12-11T10:45:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -72462,7 +72480,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-11T17:30:00Z|ys:8577|ys:2530",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -72517,12 +72535,12 @@
    "kickoff_evidence": {
     "state": "recorded",
     "read_count": 1,
-    "first_read_at_utc": "2026-12-08T12:32:24Z"
+    "first_read_at_utc": "2026-12-10T10:50:27Z"
    },
-   "kickoff_policy": "unrecorded",
+   "kickoff_policy": "replaced_by_newer_read",
    "kickoff_reason_ar": "",
    "kickoff_slot_state": "no_table",
-   "kickoff_source": null,
+   "kickoff_source": "https://www.ysscores.com/ar/match_date_to?December 11,2026",
    "kickoff_source_agreement": null,
    "kickoff_source_kind": "listing_read",
    "kickoff_source_note": null,
@@ -72533,20 +72551,17 @@
      "kind": "listing_read",
      "feed": "ys_day",
      "url": "https://www.ysscores.com/ar/match_date_to?December 11,2026",
-     "read_at_utc": "2026-12-08T12:32:24Z",
-     "value_utc": "2026-12-11T17:30:00Z",
-     "match_id": "5970219",
-     "champ_id": "941825",
-     "clock_zone": "America/Los_Angeles",
-     "listing_label": "الدوري السعودي للمحترفين",
-     "raw_clock": "09:30 ص",
+     "read_at_utc": "2026-12-10T10:50:27Z",
+     "value_utc": "2026-12-11T08:30:00Z",
+     "clock_zone": "Asia/Riyadh",
+     "raw_clock": "11:30 ص",
      "listing_day": "2026-12-11"
     }
    ],
-   "kickoff_state": "unrecorded",
+   "kickoff_state": "single_source",
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-11T17:30:00Z",
-   "match_key": "2026-12-11|17:30|ys:8577|ys:2530",
+   "kickoff_utc": "2026-12-11T08:30:00Z",
+   "match_key": "2026-12-11|08:30|ys:8577|ys:2530",
    "match_key_previous": null,
    "merged_keys": null,
    "minute": null,
@@ -72579,7 +72594,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": null,
+   "rekeyed_from": "2026-12-11|17:30|ys:8577|ys:2530",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -72636,7 +72651,19 @@
    "legacy_keys": null,
    "coach_home_ar_absent": "not_read",
    "coach_away_ar_absent": "not_read",
-   "commentator_page_state": "not_attempted"
+   "commentator_page_state": "not_attempted",
+   "kickoff_gmt": "08:30",
+   "kickoff_source_count": 1,
+   "kickoff_corrected_from": "2026-12-11T17:30:00Z",
+   "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 11,2026",
+   "kickoff_corrected_note": "the row published 2026-12-11T17:30:00Z under 2026-12-11|17:30|ys:8577|ys:2530; the read of https://www.ysscores.com/ar/match_date_to?December 11,2026 at 2026-12-10T10:50:27Z states 2026-12-11T08:30:00Z",
+   "kickoff_corrected_gap_minutes": -540,
+   "rejected_legacy_keys": [
+    {
+     "key": "2026-12-11|17:30|ys:8577|ys:2530",
+     "why": "retired by a kickoff correction to 2026-12-11T08:30:00Z; the old key names the old time"
+    }
+   ]
   },
   {
    "alias_patch": null,
@@ -126796,7 +126823,7 @@
   }
  ],
  "commentators_checked_at": "2026-12-05T16:00:00Z",
- "updated": "2026-12-10T10:49:40Z",
+ "updated": "2026-12-10T10:50:27Z",
  "follow_filter": {
   "schema": "follow-filter/1",
   "decided_at": "2026-12-10T10:49:40Z",
@@ -126860,7 +126887,7 @@
    }
   ]
  },
- "built_from_sha": "bc353cb0ba7c74d04bfdbb91fdc355d36b6519ac",
+ "built_from_sha": "82dab793f1759cc730cc225e24ceb92f8ddf8bd8",
  "carried_no_read": {
   "carried": 17,
   "no_read": 5,

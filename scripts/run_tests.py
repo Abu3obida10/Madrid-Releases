@@ -9,6 +9,7 @@ is reported so its line gets removed instead of rotting.
     python3 scripts/run_tests.py tests.test_match_scorers
 """
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -110,8 +111,10 @@ def modules(argv):
 
 def main(argv):
     names = modules(argv)
-    # only a whole run is judged: one module says nothing about what the others leave behind
-    temp_before = _temp_dirs() if not argv else None
+    # only a whole run is judged: one module says nothing about what the others leave behind. The dirs this run
+    # created are removed either way - cleaning is not judging, and a step that runs one module still leaves its own.
+    temp_before = _temp_dirs()
+    judge_temp = not argv
     loader = unittest.TestLoader()
     suite = unittest.TestSuite()
     # Pipeline parent 2026-12-10: a module that collects nothing is not a pass. Nineteen tests in three files were
@@ -154,12 +157,23 @@ def main(argv):
         print('  stale  %s (passing now: take it out of known_failures.txt)' % t)
     for t in new:
         print('\nNEW FAILURE %s\n%s' % (t, result.trace.get(t, '')))
-    leaked, ceiling = [], None
+    leaked, ceiling, removed = [], None, []
     if temp_before is not None:
         leaked = sorted(_temp_dirs() - temp_before)
-        ceiling = temp_ceiling()
+        ceiling = temp_ceiling() if judge_temp else None
         print('temp dirs left behind: %d (ceiling %s, e.g. %s)'
               % (len(leaked), 'none recorded' if ceiling is None else ceiling, ', '.join(leaked[:5]) or 'none'))
+        # Pipeline parent 2026-12-10: the count was measured and then left on the machine, so every run added to a
+        # pile that reached 31,129 and once killed a run at 70,650 with OSError: Too many links. Counting a leak is
+        # not cleaning it. The dirs this run created are removed here; the ceiling below still judges what the run
+        # produced, so a test that leaks stays visible instead of being tidied out of the number.
+        for name in leaked:
+            try:
+                shutil.rmtree(os.path.join(tempfile.gettempdir(), name), ignore_errors=True)
+                removed.append(name)
+            except OSError:
+                pass
+        print('temp dirs removed after the run: %d of %d' % (len(removed), len(leaked)))
     for name in empty:
         print('  empty  %s (0 tests collected: a module that runs nothing is not a pass)' % name)
     if empty:

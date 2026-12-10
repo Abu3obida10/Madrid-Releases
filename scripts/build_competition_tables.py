@@ -145,10 +145,23 @@ LINK = [
 VERIFIED_IDS = os.path.join(ROOT, 'data', 'competition_ids_verified.json')
 VERIFIED = {}
 if os.path.exists(VERIFIED_IDS):
-    for _e in (json.load(open(VERIFIED_IDS, encoding='utf-8')).get('entries') or []):
+    _verified_doc = json.load(open(VERIFIED_IDS, encoding='utf-8'))
+    # 2026-12-10: the label printed one date for every entry, 2026-12-07, which is the date the file was first
+    # written. Fifteen of the entries record their own date and all fifteen differ from it; the other nineteen
+    # record none. The label now prints the date the entry carries, and says when the only date it has is the
+    # file's, so a reader can tell a checked date from an inherited one.
+    _file_date = str(_verified_doc.get('verified_at') or '')[:10]
+    for _e in (_verified_doc.get('entries') or []):
         VERIFIED[_e['feed_name']] = _e
+        _own = str(_e.get('verified_at') or '')[:10]
+        if _own:
+            _stamp = 'verified %s' % _own
+        elif _file_date:
+            _stamp = 'verified %s (file date)' % _file_date
+        else:
+            _stamp = 'verified, date not recorded'
         LINK.append((_e['feed_name'], str(_e['competition_id']), _e['answered_name_ar'],
-                     'verified 2026-12-07: %s' % (_e.get('note') or '')))
+                     '%s: %s' % (_stamp, (_e.get('note') or ''))))
 
 # competitions with no 365 competition we could verify: published as unreachable, not guessed
 # A competition the feed carries that no id has been verified for yet: published as unreachable with a reason, never

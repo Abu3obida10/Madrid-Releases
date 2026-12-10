@@ -730,6 +730,86 @@ def _adopt_accepted_candidate(rec, rules, ko, taken):
     return False
 
 
+POLICY_UNRECORDED = KIND_UNRECORDED
+
+
+CONTRACT_BLOCK = ('kickoff_policy', 'kickoff_state', 'kickoff_evidence', 'kickoff_reason_ar',
+                  'kickoff_time_unknown', 'kickoff_source_kind', 'kickoff_slot_state')
+STATE_UNRECORDED = 'unrecorded'
+
+
+DECIDED_SLOT_STATES = (SLOT_NOT_CHECKED_DECIDED, SLOT_NOT_CHECKED_PLAYED)
+
+
+def records_a_decision(rec):
+    """Whether this row carries evidence that somebody decided something about its time.
+
+    Three markers, each one a branch of kickoff_policy.apply() that had a reason to write: a policy kind other than
+    `unrecorded`, a corrected source agreement, or a slot state that says the table was settled another way.
+    """
+    pol = str(rec.get('kickoff_policy') or '').strip()
+    if pol and pol != POLICY_UNRECORDED:
+        return True
+    if str(rec.get('kickoff_source_agreement') or '').strip() == 'corrected':
+        return True
+    return str(rec.get('kickoff_slot_state') or '').strip() in DECIDED_SLOT_STATES
+
+
+def finalise_row(rec):
+    """The kickoff block, complete on every row, whichever path built it.
+
+    2026-12-10: the block was written by four conditional branches of apply() and by one other writer
+    (kickoff_reread_worker.correction_patch), so of 699 served rows 338 carried no kickoff_policy key at all and
+    338 carried an explicit None. Of the seven fields here, kickoff_source_kind and kickoff_slot_state were already
+    on all 699 and the other five were null on 675 to 694 rows: one field set, three shapes, two writers.
+
+    Neither shape is an answer. The screen prints kickoff_reason_ar, so a row without a sentence says nothing to
+    the viewer; and a null in a field whose contract says it is present means the contract was not applied, which
+    reads the same as a build that never ran. Every value written here is one the row can stand behind:
+
+      kickoff_policy      the row's own slot state when that state says a decision settled it, else `unrecorded` -
+                          the time is published and nothing on the row says where it came from.
+      kickoff_state       `unrecorded` - no read state was recorded for this row's time.
+      kickoff_evidence    {'state': 'recorded', ...} from the row's own kickoff_sources, else {'state': 'unrecorded'}.
+      kickoff_reason_ar   empty unless the row records a decision (a policy kind, a correction, a decided slot).
+                          An empty display field is the answer "nothing to say"; a sentence on a row that knows
+                          nothing is text the viewer reads and nobody can act on.
+      kickoff_time_unknown  derived from the row: no kickoff_utc means the time is unknown. Not a guess.
+      kickoff_source_kind is `own_read` when the row lists the read it came from and `unrecorded` when it lists none;
+      both it and kickoff_slot_state are only filled when a path left them blank, so a recorded value always wins.
+    """
+    if not str(rec.get('kickoff_policy') or '').strip():
+        # A row whose slot state says the table was settled another way has a policy, even when no branch wrote one:
+        # that state is the record of the decision, so it is the value rather than a default that denies it.
+        # Only `not_checked_decided` names a decision about where the time came from. `not_checked_played` says the
+        # table never rewrites the past - it is a slot state, not a policy, and 293 played rows carry it.
+        _slot = str(rec.get('kickoff_slot_state') or '').strip()
+        rec['kickoff_policy'] = _slot if _slot == SLOT_NOT_CHECKED_DECIDED else POLICY_UNRECORDED
+    if not str(rec.get('kickoff_state') or '').strip():
+        rec['kickoff_state'] = STATE_UNRECORDED
+    srcs = rec.get('kickoff_sources')
+    srcs = srcs if isinstance(srcs, list) else []
+    ev = rec.get('kickoff_evidence')
+    if ev is None or (isinstance(ev, (dict, list, str)) and not ev):
+        # a row that lists its reads says so; a row that lists none says that instead. Neither is a blank object.
+        if srcs:
+            rec['kickoff_evidence'] = {'state': 'recorded', 'read_count': len(srcs),
+                                       'first_read_at_utc': (srcs[0] or {}).get('read_at_utc')}
+        else:
+            rec['kickoff_evidence'] = {'state': STATE_UNRECORDED}
+    # 2026-12-10: the reason is a display field, so it is only filled where the row records a decision. It is
+    # written by the branch that made the decision, never invented here; a row that knows nothing says nothing.
+    _reason = str(rec.get('kickoff_reason_ar') or '').strip()
+    rec['kickoff_reason_ar'] = _reason if (_reason and records_a_decision(rec)) else ''
+    if rec.get('kickoff_time_unknown') is None:
+        rec['kickoff_time_unknown'] = not bool(str(rec.get('kickoff_utc') or '').strip())
+    if not str(rec.get('kickoff_source_kind') or '').strip():
+        rec['kickoff_source_kind'] = KIND_OWN_READ if srcs else KIND_UNRECORDED
+    if not str(rec.get('kickoff_slot_state') or '').strip():
+        rec['kickoff_slot_state'] = SLOT_NOT_CHECKED_PLAYED if rec.get('kickoff_passed_s') else SLOT_UNCHECKED
+    return rec
+
+
 def apply(rows, slots=None, pins=None, now=None):
     """Apply corrections, then the not-announced pins, then the slot table. Mutates rows; returns the counts."""
     slots = slots or {}

@@ -245,7 +245,11 @@ def correction_patch(c):
            'kickoff_source_count': 1, 'kickoff_state': 'single_source',
            # the applier refuses a moved time with no reason (scripts/apply_match_channels_patch.py), and the reason
            # names come from scripts/kickoff_policy.py - this lane carries the one it decided, never its own word
-           'kickoff_policy': c.get('reason') or None}
+           'kickoff_policy': c.get('reason') or ''}
+    # 2026-12-10: this used to write an explicit None when it had no reason, which is the second of the three
+    # shapes the centre carried for one field. A row leaves here through the same function the builder uses, so
+    # "no reason" is the value `unrecorded` and never a blank.
+    kp.finalise_row(row)
     return {'corrections': [{'retired_key': c['retired_key'], 'new_key': c['new_key'], 'row': row}]}
 
 

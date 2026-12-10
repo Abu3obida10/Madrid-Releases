@@ -79,8 +79,18 @@ postponed key both end in the same two identity fields; the postponed key drops 
   **status** is postponed, not for one whose time nobody has announced.
 
   An `date|NA|...` row is honest on three fields: `kickoff_time_unknown: true`, `kickoff_state: "not_announced"`,
-  and a written `kickoff_reason_ar`. `not_announced` here means there is no time to publish - neither here nor at
-  the source. It is not "we did not read one", and it is not a claim that the app should draw the fixture as
+  and a `kickoff_reason_ar` that is filled only where the row records a decision. `not_announced` here means there
+  is no time to publish - neither here nor at
+  the source.
+
+  **Correction, 2026-12-10. This paragraph used to require `kickoff_reason_ar` to be written on these rows.** The
+  field is a display field and nothing displays it: measured on the app at `trial-1882`, 147 Kotlin files across
+  `data/`, `ui/sections`, `ui/screens`, `ui/components` and `feature/{lineups,tables,player,news}`, and the app's
+  own `docs/match-detail-blocks.md` lists all sixteen blocks of the match screen with the JSON field behind each
+  and has no kickoff block at all. A sentence on a row that knows nothing is text nobody reads and nobody can act
+  on. The field is filled when the row records a decision - a policy kind, a corrected agreement, a slot the table
+  did not decide - and it is empty otherwise, and that empty string is the answer "nothing to say", not a write
+  that went missing. It is not "we did not read one", and it is not a claim that the app should draw the fixture as
   postponed: that label belongs to `status`, which stays `not_started` for these rows.
 
   **One formula, one owner.** `scripts/match_identity.py: postponed_key()` decides this shape; `match_center.json`

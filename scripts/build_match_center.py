@@ -5226,6 +5226,15 @@ def main(argv=None):
         kickoff_policy.load_slots(os.path.join(ROOT, 'data', 'kickoff_slots.json')),
         kickoff_policy.load_pins(os.path.join(ROOT, 'data', 'kickoff_pins.json')),
         now_utc())
+    # 2026-12-10: every row leaves this build with the whole kickoff block, whether or not a branch of apply()
+    # touched it and whether or not it was carried in from the published file. The defaulted ones are counted, so
+    # a row that no path claimed is a number in the log instead of a key that is simply not there.
+    for _rec in doc['matches']:
+        kickoff_policy.finalise_row(_rec)
+    _finalised_defaulted = sum(1 for _rec in doc['matches']
+                               if _rec.get('kickoff_policy') == kickoff_policy.POLICY_UNRECORDED)
+    print('kickoff block: %d of %d row(s) carry no policy branch and publish as %s'
+          % (_finalised_defaulted, len(doc['matches']), kickoff_policy.POLICY_UNRECORDED))
     print('kickoff policy: corrected %d, not announced %d (impossible slot %d), slot-checked %d, '
           'unusual slot %d, '
           'unchecked %d (no table %d), pins that matched no row %d, source unrecorded %d'

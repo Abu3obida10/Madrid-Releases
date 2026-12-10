@@ -1,22 +1,26 @@
 {
  "schema": 1,
- "apk_file": "arda-v0.1.118-218-9206f73.apk",
- "version_name": "0.1.118",
- "version_code": 218,
+ "apk_file": "arda-v0.1.119-219-fcb53ea.apk",
+ "version_name": "0.1.119",
+ "version_code": 219,
  "application_id": "com.uobidah.madridlauncher",
  "source_repo": "Abu3obida10/Real-TV",
  "source_ref": "qr-transfer-2422e77",
- "build_commit": "9206f730b206492c616028cde5139909dc0fec74",
- "code_commit": "9206f730b206492c616028cde5139909dc0fec74",
- "parent_commit": "b28568936596071e72ec573628cc8eb77770c092",
+ "build_commit": "fcb53eac37f2c4461e7be9dec2a968261ba2d91a",
+ "code_commit": "fcb53eac37f2c4461e7be9dec2a968261ba2d91a",
+ "parent_commit": "9206f730b206492c616028cde5139909dc0fec74",
  "signed": {
-  "sha256": "3a877901f4f703444510f27ccec93964a3a8caa495871f42e24571bda40ca2aa",
-  "byte_size": 5088576
+  "sha256": "1f8aaa56952d26e8f683902995d241bedf59b4f7d872f219d5722013e243a867",
+  "byte_size": 5104960
  },
  "signer_sha256": "a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a",
  "signer_dn": "CN=Arda Launcher, OU=Launcher, O=Mostafa Hassan, L=Alexandria, C=EG",
- "built_at_utc": "2026-12-10T10:08:47Z",
+ "built_at_utc": "2026-12-10T10:18:34Z",
  "changes": [
+  "settings: SettingsScreen draws SettingsHome, so the rail and panes are reachable - 0.1.118 compiled them but nothing called them, and the settings page was byte-identical to 217 (p7-settings-route-v2)",
+  "settings: the modifier from the drawer is passed through, so the page fills the frame instead of hugging its content (p7-settings-route-v2)",
+  "drawer: DrawerItemUi carries children and one group opens at a time, 44dp child rows with a 24dp indent. No item has children yet, so the shape is unchanged (p22_drawer_accordion_v1)",
+  "prayer: PrayerPlaces.apply runs in MainActivity.onCreate after FeedSourceStore.load and before setContent. Prefs only, so a broken places_eg.json cannot stop the launcher starting (p4-mainactivity)",
   "settings: the section is a rail of panes instead of one long page - SettingsRail (p5-settings-rail-637f58dd), SettingsHome (p6-settings-home-cf0b6b1e) and SettingsPanes, 743 lines (p9a-settings-panes-955dc4a2)",
   "settings: the prayer places come from assets/places_eg.json (p3a-places-asset-2b5ce861) and PrayerPlaces reads them, prefs first so a broken asset cannot stop the launcher starting (p3b-prayer-places-01988b98)",
   "match line: FitText draws the strip, so a long scorer name shrinks to fit instead of being cut (fittext_strip_v1-44432b83)",
@@ -26,8 +30,8 @@
   "build: the unit test source set compiles again. ScreenIdAliasTest still asserted ScreenId.RECITATIONS after 0.1.117 merged the two talawat doors into QURAN_READERS, so every render test in that source set had been dead since 217 and assembleRelease never noticed, because it compiles main only"
  ],
  "verification": {
-  "dex": "classes.dex sha256 3a8887bad18aab77c52a6e15ce2da0773905f4d5841a52e50e6a40db1fc143fb",
-  "badging": "versionCode 218, versionName 0.1.118",
+  "dex": "classes.dex sha256 987a71f3f5a45212766c26cc037287b3afd6d7d859d4f533534094bfa7d24e69",
+  "badging": "versionCode 219, versionName 0.1.119",
   "signer": "apkverify pending",
   "installed_on_device": false,
   "render_1920x1080": false

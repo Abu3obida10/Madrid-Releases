@@ -274,7 +274,9 @@ def team_score(names, target):
 
 
 CHANNEL_STATE_RULE = ('channel_state: announced when a pair names a channel; none when a source states there is no '
-                      'broadcast; otherwise not_yet. It describes the channel only - status/status_ar stay the kickoff time.')
+                      'broadcast; not_checked when the kickoff has passed and no source has said yet; otherwise '
+                      'not_yet. "Not yet" is a claim about the future and is never written on a fixture that has '
+                      'already started. It describes the channel only - status/status_ar stay the kickoff time.')
 
 
 def load_rights():
@@ -312,6 +314,14 @@ def channel_state_of(m, rights=None):
         return 'none'
     if rights and (rights.get(m.get('competition')) or {}).get('broadcaster'):
         return 'expected'
+    # 2026-12-10 (parent): a state that says "not yet" is a claim about the future, so it cannot survive the
+    # kickoff it was talking about. Measured on the served file: 48 finished matches carried `not_yet`, and the
+    # screen shows those as a channel slot with no reason at all. Once the kickoff has passed, "nobody has said
+    # yet" is `not_checked` - the same distinction combined_table_build.py:747 already draws between
+    # not_yet_published and not_checked. A row with no readable kickoff keeps `not_yet`: nothing says it started.
+    started = kickoff(m)
+    if started is not None and started <= dt.datetime.utcnow():
+        return 'not_checked'
     return 'not_yet'
 
 

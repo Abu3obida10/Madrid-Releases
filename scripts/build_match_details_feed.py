@@ -1057,7 +1057,16 @@ NESTED_META = ('absent', 'dropped', 'stopped', 'key_mismatch', 'conflicts', 'ren
                # to carry `absent["absent_dropped.referee.name_latin"]` while the document carried the same fact
                # as `absent_dropped: {referee.name_latin: reason}`. One fact, two shapes, because one function
                # was reading a record as a value.
-               'absent_dropped', 'stats_withheld', 'unwitnessed_return_refused')
+               'absent_dropped', 'stats_withheld', 'unwitnessed_return_refused',
+               # A removal record is not a value, and these two were read as one. `stopped_removed` says which
+               # fields a stop took off the row; `rejected_stop_names` says which names the row refused to stop
+               # for. Read back as published content, the next build found `stopped_removed.data_as_of` gone from
+               # a document that had no reason to carry the previous build's record, called it a lost value, and
+               # stopped the row again - writing the record of removing the record, one level deeper each cycle.
+               # Measured on the 2026-12-10 22:36Z index: 470 of 672 stopped rows were stopped on
+               # `stopped_removed.*` paths alone with not one real field among them, and 639 carried a
+               # `stopped_removed.stopped_removed.*` path. A row that stops itself never publishes again.
+               'stopped_removed', 'rejected_stop_names')
 NESTED_NOT_A_VALUE = ('provenance', 'sources', 'source', 'source_url', 'read_at_utc', 'source_key',
                       'name_ar_source', 'name_ar_alternate', 'name_ar_absent', 'name_ar_generated', 'note',
                       'reason', 'reasons', 'allowed', 'fields',
@@ -4151,6 +4160,59 @@ def decode_entities_once(doc):
     return fixed
 
 
+SELF_REFERENTIAL_RECORDS = ('stopped_removed', 'rejected_stop_names')
+
+
+def collapse_self_referential_stop_records(doc):
+    """Take back the removal records that were written about removal records, at any depth.
+
+    A stop writes down what it took off the row in `stopped_removed`, and a name it refused to stop for in
+    `rejected_stop_names`. Both were read back as published content (see NESTED_META), so a build that could not
+    find the previous build's record named the record itself as a lost field and stopped the row for it - and the
+    record of that stop went into the same map, one level deeper every cycle. Measured on the 2026-12-10 22:36Z
+    index: 470 of 672 stopped rows were held by these paths alone, and 641 documents carried at least one entry
+    that names a record rather than a field.
+
+    Nothing a page stated is removed here. What goes is our own bookkeeping: an entry whose path starts with one
+    of these two names describes the record, not the fixture, and the fixture it was written about has its real
+    removals beside it. A row left with no stop field publishes again, which is what it would have done had the
+    record never been read as a value.
+    """
+    gone = []
+
+    def is_record(path):
+        return str(path or '').split('.')[0] in SELF_REFERENTIAL_RECORDS
+
+    st = doc.get('stopped')
+    if isinstance(st, dict):
+        keep = [f for f in (st.get('fields') or []) if not is_record(f)]
+        if len(keep) != len(st.get('fields') or []):
+            gone.extend(f for f in (st.get('fields') or []) if is_record(f))
+            if keep:
+                st['fields'] = keep
+                if isinstance(st.get('reasons'), dict):
+                    st['reasons'] = {k: v for k, v in st['reasons'].items() if k in keep}
+            else:
+                doc.pop('stopped', None)
+    sr = doc.get('stopped_removed')
+    if isinstance(sr, dict):
+        for k in [k for k in sr if is_record(k)]:
+            gone.append('stopped_removed.%s' % k)
+            sr.pop(k, None)
+        if not sr:
+            doc.pop('stopped_removed', None)
+    rn = doc.get('rejected_stop_names')
+    if isinstance(rn, list):
+        keep = [f for f in rn if not is_record(f)]
+        if len(keep) != len(rn):
+            gone.extend(f for f in rn if is_record(f))
+            if keep:
+                doc['rejected_stop_names'] = keep
+            else:
+                doc.pop('rejected_stop_names', None)
+    return gone
+
+
 def drop_build_mark_reasons(doc):
     """A reason written for a field this build writes about its own work is not a reason about the fixture.
 
@@ -7159,6 +7221,9 @@ def main():
             # that carry a value without saying when it was read.
             stamp_data_as_of(doc)
             doc['written_at'] = _stamp
+            # last thing before the write, on the document that ships: a removal record this build reads back as
+            # a value stops the row for a field that never existed, and the record of that stop deepens it.
+            collapse_self_referential_stop_records(doc)
             _name = slug(mk) + '.json'
             _wrote.add(_name)
             with open(os.path.join(out, _name), 'w', encoding='utf-8') as f:
@@ -7258,6 +7323,8 @@ def main():
                 _changed = True
             if rederive_carried_reasons(_d):
                 _changed = True
+            if collapse_self_referential_stop_records(_d):
+                _changed = True
             _age_before = json.dumps([_d.get('data_as_of'), _d.get('data_as_of_absent')], sort_keys=True,
                                      ensure_ascii=False)
             stamp_data_as_of(_d)
@@ -7295,6 +7362,9 @@ def main():
         for _mk, _row in (index.get('matches') or {}).items():
             if isinstance(_row, dict):
                 drop_build_mark_reasons(_row)
+                # a carried row keeps the previous index entry, so the stop this build's rule no longer writes
+                # has to be taken off it here as well as off a rebuilt one
+                collapse_self_referential_stop_records(_row)
         # 2026-12-10 (the write loop is the last writer of a row's `has`, so the counts are read off the
         # rows again here, after it. The first pass is what built the index; this one is what the file says.
         # It runs after the reason cleanup above so nothing edits a row between these counts and the write.

@@ -1,37 +1,37 @@
 {
  "schema": 1,
- "apk_file": "arda-v0.1.121-221-8757ca2.apk",
- "version_name": "0.1.121",
- "version_code": 221,
+ "apk_file": "arda-v0.1.122-222-8ede834.apk",
+ "version_name": "0.1.122",
+ "version_code": 222,
  "application_id": "com.uobidah.madridlauncher",
  "source_repo": "Abu3obida10/Real-TV",
- "source_ref": "build-221",
- "build_commit": "8757ca2457b033c8bad4bae073ef6b098e3b36eb",
- "code_commit": "8757ca2457b033c8bad4bae073ef6b098e3b36eb",
- "parent_commit": "5d0dd5756fef762e9f4ef23c1e7b8fddd0295fce",
+ "source_ref": "build-222",
+ "build_commit": "8ede834913cc0c6068f72f4b5adc90cae92f1ec0",
+ "code_commit": "8ede834913cc0c6068f72f4b5adc90cae92f1ec0",
+ "parent_commit": "3f0abb09b145d6c103887bd48239340d35e992b4",
  "signed": {
-  "sha256": "5b096b225c5f8a5ed458b271f29c95d557ec6208362b4e25d883970e4e87227f",
-  "byte_size": 5105360
+  "sha256": "90fc978397e096acea5e3f769ec4931b663d5886edef71662ed3ce6c009d5f9b",
+  "byte_size": 5039512
  },
  "signer_sha256": "a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a",
  "signer_dn": "CN=Arda Launcher, OU=Launcher, O=Mostafa Hassan, L=Alexandria, C=EG",
- "built_at_utc": "2026-12-10T14:47:20Z",
+ "built_at_utc": "2026-12-10T15:10:38Z",
  "changes": [
-  "match details: an empty lineup panel is not drawn at all, instead of a panel with nothing in it (lineup_panel_gate_v1)",
-  "match details: the feed's error sentence no longer sits where the referee's name goes; team strength and table position are rows of their own (p29_info_and_team_facts_v1)",
-  "match details: the channel, the commentator and the button were drawn twice 200px apart; BroadcastersTab is gone and the frequency moved into the hero strip with TextDirection.Ltr (p30_channels_once_v1)",
-  "ibtihalat: the title and the transport buttons no longer overlap (ibtihalat_player_fix; its PlayerCopy.kt hunk is a KDoc-only rewrite and was excluded, the code there is unchanged)",
-  "reciters: a card with no picture no longer draws a bare card (tilawa_cards)",
-  "radio: the empty space under the station row is filled (radio_player_fill)",
-  "iptv: the empty bands on the IPTV screen (iptv_fill)",
-  "quran: ten surah tiles per screen instead of nine - card 84dp at density 1.0 on 1920x1080, forty surahs (pSurahList-tiles)",
-  "reciters: a test for the initials, no production change (pQariInitials-test)",
-  "reciters: the last two of the twelve get their pictures, with the CC BY-SA 3.0 attribution the licence requires (qari_ajmi_face, qari_saber_face)",
-  "home: the results strip no longer repeats a fixture that is already drawn as a card under it - plan() takes the identities of the fixtures the cards show and drops them; when the whole day is on cards the strip is empty rather than a list of repeats (this lane's own change; red proof in /tmp/red2.log: 15 tests completed, 3 failed with the filter off)",
-  "build: versionCode 221, versionName 0.1.121"
+  "reciters: the twelve faces re-cut and replaced (qari_faces_replace5) - images only, no code",
+  "tables: the league table and the scorers/assists cards share one scroll instead of separate blocks (tables_stacked_v1) - NOTE: Mostafa asked at 17:07 for the scorers to be their own top-bar tab, so this layout is already scheduled for removal by scorers_out_of_tables_v1",
+  "favourites: a live card with no name now shows the club's name (fav_live_name) - name and badge only, the 3-card layout and the 72 margin are untouched",
+  "build: the unit test source set compiles again - TeamInfoBlocksTest no longer references tableLine, which p29 removed (p33_fix_teaminfo_test_v1). Test file only, nothing on screen changes",
+  "build: versionCode 222, versionName 0.1.122"
+ ],
+ "dropped_patches": [
+  "tables_stacked_reads_v2: its blobs matched exactly but the result does not compile - TablesSection.kt:1018:5 Syntax error: Expecting a top level declaration. Not in this APK.",
+  "tables_stacked_reads_v3: never applied; Mostafa's 17:07 decision (scorers as their own tab) cancelled it.",
+  "match-details-build222 (dcb8007a and 983c6a3a): preimages 56b001d / ba9919b / 0c9f770 are absent from this repo; direct apply fails at MatchDetailScreen.kt:1327 and 3-way merge has no blob. Not in this APK."
  ],
  "caveats": [
-  "no unit test ran on this tree: TeamInfoBlocksTest.kt still references tableLine, which p29 removed from main, so the test source set does not compile. assembleRelease does not compile tests, so the APK is unaffected. The lane's fix (p33) arrives in 222.",
-  "not tested on an Android device or on the TV. This is a build, not a verified screen."
+  "no 1920x1080 render has been produced from this branch yet. This is a build, not a verified screen.",
+  "not tested on an Android device or on the TV.",
+  "no unit test was run on this tree; assembleRelease only. The test source set compiles again, but no test result is claimed.",
+  "tables_stacked_v1 is inside this APK and Mostafa has already asked for that layout to change; scorers_out_of_tables_v1 is measured against this exact tree and is queued for the next build."
  ]
 }

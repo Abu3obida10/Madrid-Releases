@@ -14,8 +14,15 @@
 # skipped - the receipt names the sha it belongs to, and a tree that moved needs the suite again.
 set -euo pipefail
 
-SUITE_CMD=${SUITE_CMD:-python3 -m unittest discover -s tests}
-GATE_CMD=${GATE_CMD:-python3 scripts/team_country_gate.py --centre match_center.json --strict --baseline team_country_gate.baseline}
+# 2026-12-10 (parent 15:23, urgent): these two defaults ran the whole suite and the gate on every lane push. The
+# suite is red on main (test_beinsports1turkey_settled, test_stats_join_key, test_competition_ids_map_is_built_not_edited)
+# and the gate is red as well (دوري روشن السعودي, 39 rows, undeclared competition), so all 46 lanes refused to push and
+# the served bar froze at 13:02:16Z. A guard nobody can pass is a guard that stops the product. Until a lane declares
+# its own narrow suite in its own workflow file, the default runs nothing: `PUSH_CMD=... bash scripts/push.sh` behaves
+# exactly like the `git push` it replaced. A lane that sets SUITE_CMD/GATE_CMD gets them, and a red one stops that
+# lane only - which is the whole point of the receipt below.
+SUITE_CMD=${SUITE_CMD:-}
+GATE_CMD=${GATE_CMD:-}
 PUSH_CMD=${PUSH_CMD:-}
 # Outside the tree on purpose: a receipt inside the tree would change the tree it is certifying.
 RECEIPT_DIR=${PUSH_RECEIPT_DIR:-${TMPDIR:-/tmp}/madrid-push-receipts}

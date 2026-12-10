@@ -5,9 +5,14 @@ puts its own directory first on sys.path - so a bare `import name_script` loads 
 while the copy beside this file is the one that ships. That is the same defect as a tool that runs not being the tool
 that publishes: the file that executes has to be the file in the repo.
 
-`name_script` and `lineup_ids` are loaded by their own path for that reason. The other shared names are deliberately
-left on the work directory's copies, because the repo's `lineup_names` has no `sync_rows` and swapping it would
-change the lane silently.
+`name_script` and `lineup_ids` are loaded by their own path for that reason.
+
+2026-12-10: the lane no longer keeps a second copy of a module the repo already has. `listing_ttl` and `lineup_carry`
+were byte-identical to `scripts/` and only resolved here by sys.path order, and the repo carried a second
+`lineup_names` under `scripts/` that nothing imported - the drift `build_dataset` had to comment around. Both copies
+are gone. There is one copy of each name now: the lane's own modules live here, everything else is the repo's `scripts/` directory, which `build_dataset`
+appends to sys.path before it imports. `tests/test_no_module_lives_in_both_dirs.py` fails if a name appears in both
+places again.
 """
 import importlib.util
 import os

@@ -188,11 +188,14 @@ def side_obj(comp, members, gid, key, side):
         "sheet_changed_at": _sc if has else None,
     }
 
-# appended, never first: this lane's own modules (lineup_names, name_script) share names with the repo's,
-# and the repo copy has no sync_rows
-sys.path.append(os.path.join(os.environ.get('LINEUPS_REPO', '/tmp/repo'), 'scripts'))
-# this lane's own modules first: importing the repo's build_expected_lineups puts the repo scripts dir at the
-# head of sys.path, and a later import of a name both trees share (lineup_names) would then load the repo's.
+# appended, never first: a name that exists in both trees resolves to this directory, which is where the lane's own
+# modules live. 2026-12-10: `listing_ttl` and `lineup_carry` are no longer copied here - they were byte-identical to
+# the repo's and only resolved to this directory by sys.path order, so the copy bought nothing and hid which file ran.
+# The lane's own modules stay in this directory; everything else is the repo's `scripts/`.
+# the repo's scripts directory is found from this file, not from LINEUPS_REPO: a lane started without that variable
+# used to append a directory that does not exist and die on the first shared import. The file that executes knows
+# where it lives.
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import lineup_names, listing_ttl, lineup_carry  # noqa: E402,F401
 # these two come from this directory by path, because the lane runs from /tmp
 # and /tmp carries older copies of both. The file that executes is the file in the repo.

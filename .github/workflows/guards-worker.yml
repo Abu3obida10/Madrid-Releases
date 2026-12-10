@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
 concurrency:
   group: guards-worker
-  cancel-in-progress: false
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -44,6 +44,11 @@ jobs:
         # Reads the repo checkout only: no worker request, so it needs no budget line above. See the note at the top
         # of this file for why it sits in this lane and not in the push lane.
         scripts/identity_guard.py
+        # Owner 2026-12-10 (parent): the channels lane's own guard cannot catch the lane not running, because a
+        # stopped lane takes its guard with it - that is how a 19-hour gap passed silently. This one reads the
+        # checkout from a different workflow on a different schedule, so the lane's absence turns a run red.
+        # Repo-only: no worker request, no budget line.
+        scripts/channels_age_guard.py
       SKIP: |
         scripts/push_verify.py  # needs --files; four workflows call it right after a push
     steps:

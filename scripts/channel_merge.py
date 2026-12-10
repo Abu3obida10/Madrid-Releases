@@ -1175,9 +1175,11 @@ def main():
         return 1
     unmapped = platform_unmapped(rows)
     if unmapped:
+        # Owner 2026-12-10 (parent): every name, not the first five. A name the user sees on the card and no
+        # platform can place is a question he asks himself, so it belongs in the report, not in a counter.
         print('platform unmapped (no alias, not guessed): %d record(s) on %d name(s) | %s'
               % (sum(unmapped.values()), len(unmapped),
-                 ', '.join('%s=%d' % (n, c) for n, c in list(unmapped.items())[:5])))
+                 ', '.join('%s=%d' % (n, c) for n, c in unmapped.items())))
     log = {'schema': 'channel-merge/1', 'run_at': now(),
            'platform_dropped_on_tv_rows': recorded[-100:],
            'platform_unmapped': unmapped,

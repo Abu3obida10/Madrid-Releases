@@ -123,8 +123,16 @@ def _best(row, games):
     return best
 
 
-def classify(row, games, aliases=None, tolerance=NEAR_KICKOFF):
-    """One unmapped row, against the same day listing the resolver refused."""
+def classify(row, games, aliases=None, tolerance=NEAR_KICKOFF, listing_read=True):
+    """One unmapped row, against the same day listing the resolver refused.
+
+    An empty listing is not the same fact as a listing that answered with nothing. The builder
+    sets `days[day] = []` when the fetch for that day failed, and this function then published
+    `source_does_not_cover` - "the day listing is empty, so it carries no game of any kind" - a claim about the
+    source made from a request that never came back. `listing_read` is False for exactly that case, and the row
+    says `listing_not_read` instead: we do not know, and it is still fixable by reading. A verified pair is still a
+    verified pair (the alias needs no listing), so it is read first.
+    """
     games = games or []
     aliases = aliases if aliases is not None else load_aliases()
     verdict = aliases.get(key(row.get('home_ar'), row.get('away_ar')))
@@ -136,6 +144,10 @@ def classify(row, games, aliases=None, tolerance=NEAR_KICKOFF):
                                     % (verdict.get('verified_at') or 'an earlier run')}
         out['coverage'] = 'name_variant' if delta is not None and abs(delta) <= tolerance else 'kickoff_disagrees'
         return out
+    if not listing_read:
+        return {'coverage': 'listing_not_read',
+                'coverage_evidence': 'the day listing was not read this cycle, so an empty list says nothing about '
+                                     'what the source carries'}
     best = _best(row, games)
     if best is None:
         return {'coverage': 'source_does_not_cover',

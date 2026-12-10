@@ -260,9 +260,14 @@ class TestReasonClass(unittest.TestCase):
         self.assertEqual(builder._reason_class('no game at that kickoff with both names matching', 'kickoff_disagrees'),
                          'kickoff_disagrees_with_listing')
 
-    def test_an_unclassified_row_keeps_the_matchers_own_words(self):
+    def test_an_unclassified_row_says_unclassified_instead_of_borrowing_a_verdict(self):
+        # This test used to require `names_disagree_at_kickoff` here, and it was wrong for the
+        # reason the class docstring above already gives: the published reason comes from the verdict, not from the
+        # matcher's sentence. `unclassified` is the classifier saying it could not place the row - no name was shown
+        # to disagree - and the sentence it used to borrow ("no game at that kickoff with both names matching")
+        # sends the next reader to compare two club names that were never the problem. The row says what it is.
         self.assertEqual(builder._reason_class('no game at that kickoff with both names matching', 'unclassified'),
-                         'names_disagree_at_kickoff')
+                         'unclassified')
 
     def test_a_row_with_no_verdict_still_gets_a_reason(self):
         self.assertEqual(builder._reason_class('no game within the listing window'), 'no_game_near_kickoff')

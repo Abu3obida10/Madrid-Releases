@@ -379,6 +379,11 @@ COVERAGE_REASON = {
     'source_does_not_cover': 'source_does_not_cover',
     'name_variant': 'name_variant_in_listing',
     'kickoff_disagrees': 'kickoff_disagrees_with_listing',
+    # A row the classifier could not place is not evidence that the two names disagree. It used to fall through to
+    # the matcher's own sentence and publish `names_disagree_at_kickoff`, which sends the next reader to compare two
+    # club names that were never the problem. The class says what it is: unclassified.
+    'unclassified': 'unclassified',
+    'listing_not_read': 'listing_not_read',
 }
 
 
@@ -939,6 +944,8 @@ def main():
     # makes that visible: a published zero says the gate is asleep, not that it is working.
     b365.fixture_match.reset_gate_stats()
     days = {}
+    # a day whose listing fetch raised: the empty list in `days` is a failed read, not a source that carries nothing.
+    unread_days = set()
     fetched = 0
     # a day whose fixture has just started or is about to start is read every
     # cycle; any other day keeps the six hours. The listing is where a fixture is found at all, so a listing older
@@ -977,6 +984,7 @@ def main():
                                         a.refresh or day in near_days).get('games') or []
             except Exception as e:  # a source that will not answer is a state, not a crash
                 days[day] = []
+                unread_days.add(day)
                 print('listing %s failed: %s' % (day, e), file=sys.stderr)
         game, why, ev = b365.pick_game(row, days.get(day) or [], cross)
         base = {'match_key': key, 'kickoff_utc': row.get('kickoff_utc'),
@@ -999,7 +1007,8 @@ def main():
             # different owners - an alias the matcher can learn, a kickoff we disagree about, and a competition the
             # source does not carry at all. The classification is made against the same day listing that was
             # refused, and it carries the source's own names and kickoff so the row can be checked without the day.
-            cov = unmapped_coverage.classify(row, days.get(day) or [], aliases)
+            cov = unmapped_coverage.classify(row, days.get(day) or [], aliases,
+                                            listing_read=day not in unread_days)
             reason = _reason_class(how, cov.get('coverage'))
             unmapped.append(dict(base, home_ar=row.get('home_ar'), away_ar=row.get('away_ar'),
                                  reason=reason, detail=how, **cov))

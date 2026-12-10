@@ -1618,13 +1618,19 @@ class LineupBelongsToTheTeamInTheTitle(unittest.TestCase):
             (B.get, B.post_image_url, B.get_bytes) = old
         self.assertEqual(getattr(lineup, 'team', None), 'ys:8633')
         arsenal = {p.get('name_ar') for p in B.load_team_roster({'cid': 'ys:9825', 'fotmob_ids': []})}
-        self.assertEqual([n for n in lineup if re.sub(r' \(\d+\)$', '', n) in arsenal], [])
-        # all eleven, not the seven the plain read finds: the four it used to drop are named here so a
-        # regression on the grey pass is a failure and not a quiet short lineup
+        roster = {p.get('name_ar') for p in B.load_team_roster({'cid': 'ys:8633', 'fotmob_ids': []})}
+        bare = [re.sub(r' \(\d+\)$', '', n) for n in lineup]
+        # 2026-12-10: this used to name four players outright, and the ticker went red and skipped its build twice
+        # in one afternoon when the table behind those spellings was rewritten - a player's spelling is data that
+        # the lane regenerates, not behaviour. What the picture has to prove is that it gives the team the title
+        # names, in Arabic, and that every name it publishes is one that team's own block carries. The comparison is
+        # against the block read at run time, so a rewritten table moves both sides together instead of turning the
+        # suite red.
+        self.assertTrue(roster, 'the team block for ys:8633 carries no names: nothing to compare against')
+        # all eleven, not the seven the plain read finds: a short read is a failure and not a quiet short lineup
         self.assertEqual(len(lineup), 11, list(lineup))
-        joined = ' '.join(lineup)
-        for name in ('جولر', 'تشواميني', 'كوناتي', 'مبابي'):
-            self.assertIn(name, joined)
+        self.assertEqual([n for n in bare if n not in roster], [], 'a name the team block does not carry')
+        self.assertEqual([n for n in bare if n in arsenal], [])
         for name in lineup:
             self.assertIsNone(re.search(r'[A-Za-z]', name), name)
 

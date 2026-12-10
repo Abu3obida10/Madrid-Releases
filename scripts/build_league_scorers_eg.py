@@ -131,7 +131,11 @@ def build(now, fetch, cache, crests, budget_end=None):
             row['refresh_note'] = 'the source prints no scorers table for this competition'
             rows.append(row)
             continue
-        for key, src in (('scorers', sc[:15]), ('assists', asst[:15])):
+        # Pipeline parent 2026-12-10: no cut. This file feeds the served competition_scorers.json
+        # (build_competition_tables.py:1148), so a `[:15]` here is five scorers missing from the screen, not a display
+        # choice: the source page prints 20 rows and the published Egyptian cup carried exactly these 15. Whatever the
+        # page prints goes to the file, and the guard on the served side counts rows against the page.
+        for key, src in (('scorers', sc), ('assists', asst)):
             for r in src:
                 o = {'rank': r['rank'], 'player_ar': r['name'], 'ys_player_id': r['ys_player_id'], 'photo': r['photo'],
                      'ys_team_id': None, 'team_ar': r.get('team_ar'), 'value': r['nums'][0]}

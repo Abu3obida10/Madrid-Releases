@@ -12,6 +12,7 @@ import argparse, datetime as dt, json, os, re, sys, time, html, urllib.parse, ur
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import publish_guard as guard  # a published file is never written back older than the copy on disk
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+from placeholder_values import not_a_placeholder  # «غير مدرج» is a sentence about absence, never a name
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 EVIDENCE = 'pipeline/channel_evidence.json'
 APPLIED = os.environ.get('COMMENTATOR_APPLIED', '/tmp/commentator_applied.json')
@@ -64,13 +65,20 @@ def parse_channels(h):
     channel (beIN and Al Kass, for instance), each with a different commentator. Both shapes are read so the
     second name is kept instead of lost. Nothing is invented: a row whose commentator cell is empty keeps
     commentator_ar=None.
+
+    a cell that prints «غير مدرج» prints a sentence about absence, and this
+    function was passing it on as a name - 12 rows of the served centre carried it inside `commentators`, where
+    every counter and the card read it as a person. The word never leaves here: the entry keeps its channel and
+    its commentator_ar is None, which is what the page actually said.
     """
     out = []
     if 'match-info-item sub' in h:
         for m in ROW_SUB.finditer(h):
-            out.append({'channel_ar': T(m.group(2)) or None, 'commentator_ar': T(m.group(3)) or None})
+            out.append({'channel_ar': T(m.group(2)) or None,
+                        'commentator_ar': not_a_placeholder(T(m.group(3)))})
     else:
         ch, co = parse(h)
+        co = not_a_placeholder(co)
         if ch or co:
             out.append({'channel_ar': ch, 'commentator_ar': co})
     seen, uniq = set(), []

@@ -535,6 +535,20 @@ def apply_channels(rec, ch):
     # the channel lane is asked again on every build. Its commentator reaches a row that
     # already carries one, and the name it replaces stays visible as commentator_ar_previous.
     set_commentator(rec, ch_comm, 'match_channels', 'match_channels.json')
+    # 2026-12-10 (parent): «غير مدرج» is a sentence about absence, and it was served inside `commentators` as if
+    # it were a name - 12 of 699 rows on the centre. The entry keeps the channel it belongs to, because "this
+    # channel listed nobody" is the finding, and its name becomes None. The word never leaves this function.
+    if rec.get('commentators'):
+        scrubbed = []
+        for _entry in rec['commentators']:
+            if not isinstance(_entry, dict):
+                scrubbed.append(_entry)
+                continue
+            _e = dict(_entry)
+            if _e.get('commentator_ar') and not not_a_placeholder(_e.get('commentator_ar')):
+                _e['commentator_ar'] = None
+            scrubbed.append(_e)
+        rec['commentators'] = scrubbed
     # the row served an empty commentator with no word on why, so a card could not tell "nobody
     # listed one" from "not announced yet". The state travels with the pair that was read; a row that has a name has
     # an announced commentator whatever the pair said before.

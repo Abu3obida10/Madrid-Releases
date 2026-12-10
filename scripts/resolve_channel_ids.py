@@ -128,6 +128,35 @@ def resolve(entry, by_name, by_id):
     return None, 'no registry row publishes this name'
 
 
+# The sentence a pair carries when it holds an id. It names the book the id came from and the name that matched,
+# because a field that describes a row has to describe the row it is on: the layers that first saw the pair wrote
+# "not a registry name, alias or key after folding, so no id is claimed" and nothing re-read it afterwards.
+RESOLVED_STATE = "resolved from channels_frequencies.json: the registry knows this row's channel name %r"
+
+
+def correct_stale_id_states(doc, by_id):
+    """Every pair that holds an id the book knows stops claiming that no id is claimed.
+
+    the layer that first saw a pair wrote down why it claimed no id, and nothing ever
+    re-read that sentence when the id arrived - seven published pairs carried a `channel_id` beside "not a registry
+    name, alias or key after folding, so no id is claimed". Resolving the pair again cannot fix it, because this
+    script skips an entry that already holds a valid id; the sentence is corrected here instead, for every pair
+    whose id the book knows. Returns how many were corrected.
+    """
+    cleaned = 0
+    for row in doc.get('matches') or []:
+        for e in (row.get('pairs') or []) + (row.get('broadcasts') or []):
+            cid = e.get('channel_id')
+            if not cid or cid not in by_id:
+                continue
+            state = str(e.get('channel_id_state') or '')
+            if 'no id is claimed' in state or 'not a registry name' in state:
+                e['channel_id_state'] = RESOLVED_STATE % (e.get('channel'),)
+                e.pop('channel_id_unresolved', None)
+                cleaned += 1
+    return cleaned
+
+
 def main(argv):
     write = '--write' in argv
     quiet = '--quiet' in argv
@@ -145,13 +174,22 @@ def main(argv):
                 e['channel_id_previous'] = cid
                 e['channel_id'] = got
                 e['channel_id_source'] = 'resolve_channel_ids.py: %s' % basis
+                e['channel_id_state'] = RESOLVED_STATE % (e.get('channel'),)
+                e.pop('channel_id_unresolved', None)
                 fixed += 1
             else:
                 unresolved.setdefault((e.get('channel'), cid), []).append(row.get('match_key'))
-    if write and fixed:
+    # the layer that first saw a pair wrote down why it claimed no id, and nothing ever
+    # re-read that sentence when the id arrived - seven published pairs carried a `channel_id` beside "not a
+    # registry name, alias or key after folding, so no id is claimed". The resolver skips an entry that already
+    # holds a valid id, so the stale sentence could never be corrected by resolving it again; it is corrected here,
+    # for every pair that holds an id the book knows.
+    cleaned = correct_stale_id_states(doc, by_id)
+    if write and (fixed or cleaned):
         changed, stamp = feed_stamp.save_feed(CH, doc)
         print('match_channels.json written, version marker %s (%s)' % (stamp, 'moved' if changed else 'unchanged'))
-    print('resolved %d entries into a registry id | %d names stay unresolved' % (fixed, len(unresolved)))
+    print('resolved %d entries into a registry id | %d names stay unresolved | %d stale id states corrected'
+          % (fixed, len(unresolved), cleaned))
     if not quiet:
         for (name, cid), keys in sorted(unresolved.items(), key=lambda kv: -len(kv[1])):
             print('  %-28s id=%-22s entries=%-3d  %s' % (name, cid, len(keys), ' / '.join(keys[:2])))

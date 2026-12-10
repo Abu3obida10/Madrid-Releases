@@ -20,6 +20,10 @@ from difflib import SequenceMatcher
 from datetime import datetime, timedelta, timezone
 
 GRACE = timedelta(hours=3)
+# 2026-12-10: the build can only write a row for a fixture match_center.json carries. A published fixture the centre
+# no longer lists is not a row the build lost - it is a fixture that left the universe the build reads. The count is
+# taken over the same three days the build covers, so a fall in it is the centre itself losing fixtures.
+CENTRE_WINDOW = timedelta(hours=72)
 
 
 def has_xi(fx):
@@ -89,6 +93,25 @@ def classify(x, built_by_key, built_xi_rows, built_sources):
     return 'lost_from_source'
 
 
+def centre_window(doc, now):
+    """(keys, count) for match_center.json: every key it carries, and how many fixtures sit inside the build window.
+
+    A key that is absent here is a fixture the build cannot emit whatever it does, so it is not a loss. The count is
+    the centre's own coverage, and a count below the previous cycle's says the centre lost fixtures - which is the
+    one case where a fixture leaving the universe is our problem rather than the source's.
+    """
+    keys, count = set(), 0
+    for x in (doc or {}).get('matches') or []:
+        if not isinstance(x, dict):
+            continue
+        if x.get('match_key'):
+            keys.add(x.get('match_key'))
+        at = parse(x.get('kickoff_utc') or x.get('kickoff'))
+        if at is not None and now - GRACE <= at <= now + CENTRE_WINDOW:
+            count += 1
+    return keys, count
+
+
 def lost_cause(row):
     """Why the build has no XI for a published fixture that had one.
 
@@ -122,7 +145,7 @@ def write_record(path, record):
         json.dump(record, f, ensure_ascii=False, indent=1)
 
 
-def judge_detail(built, published, now):
+def judge_detail(built, published, now, centre=None, centre_prev=None):
     """(ok, reasons, detail). Both arguments are the parsed documents.
 
     Published in-window XIs are sorted into classes; legacy_duplicate_key and source_kind_differs leave the
@@ -135,7 +158,9 @@ def judge_detail(built, published, now):
     built_sources = set()
     for x in built_xi_rows:
         built_sources |= xi_sources(x)
-    comparable, excluded, unread = [], [], []
+    comparable, excluded, unread, gone = [], [], [], []
+    centre_keys, centre_count = centre_window(centre, now)
+    centre_prev_count = centre_window(centre_prev, now)[1] if centre_prev is not None else None
     for x in (published or {}).get('fixtures') or []:
         if not isinstance(x, dict) or not has_xi(x):
             continue
@@ -150,6 +175,11 @@ def judge_detail(built, published, now):
         if row is not None and str(row.get('state') or '') == 'not_read':
             unread.append({'match_key': x.get('match_key'), 'why': 'not_read_this_cycle'})
             continue
+        if row is None and centre is not None and x.get('match_key') not in centre_keys:
+            # 2026-12-10: the fixture is not in match_center.json at all, so no build could have written it. Recorded
+            # and left out of the comparison; the centre-level count below is what catches the centre losing ground.
+            gone.append({'match_key': x.get('match_key'), 'why': 'not_in_centre'})
+            continue
         cls = classify(x, b, built_xi_rows, built_sources)
         if cls in ('legacy_duplicate_key', 'source_kind_differs'):
             excluded.append((x.get('match_key'), cls))
@@ -157,6 +187,11 @@ def judge_detail(built, published, now):
             comparable.append(x)
     reasons = []
     kept = sum(1 for x in comparable if x.get('match_key') in b and has_xi(b[x.get('match_key')]))
+    if gone:
+        print('guard: %d published fixtures are not in match_center at all; not compared' % len(gone))
+    if centre_prev_count is not None and centre_count < centre_prev_count:
+        reasons.append('match_center carries %d fixtures in the window, down from %d in the previous cycle: the '
+                       'centre is losing fixtures' % (centre_count, centre_prev_count))
     if kept < len(comparable):
         reasons.append('built keeps %d of %d published fixtures with an XI still in the window' % (kept, len(comparable)))
     for x in comparable:
@@ -171,8 +206,11 @@ def judge_detail(built, published, now):
         if k in b and has_xi(b[k]):
             continue
         row = b.get(k)
+        cause = lost_cause(row)
+        if cause == 'no_row_in_build' and centre is not None:
+            cause = 'centre_has_it_build_lost_it'
         lost.append({'match_key': k, 'why': classify(x, b, built_xi_rows, built_sources),
-                     'state': (row or {}).get('state'), 'cause': lost_cause(row)})
+                     'state': (row or {}).get('state'), 'cause': cause})
     by_cause = {}
     for x in lost:
         by_cause[x['cause']] = by_cause.get(x['cause'], 0) + 1
@@ -180,6 +218,8 @@ def judge_detail(built, published, now):
         print('guard: %d published fixtures were not read this cycle; unknown, not lost' % len(unread))
     detail = {'kept': kept, 'expected': len(comparable), 'comparable': len(comparable),
               'not_read_this_cycle': len(unread), 'unread': unread,
+              'not_in_centre': len(gone), 'not_in_centre_rows': gone[:50],
+              'centre_in_window': centre_count, 'centre_in_window_prev': centre_prev_count,
               'lost': lost, 'lost_by_cause': by_cause,
               'excluded': [{'match_key': k, 'why': cls} for k, cls in excluded]}
     return (not reasons), reasons, detail
@@ -196,6 +236,9 @@ def main():
     ap.add_argument('--built', required=True)
     ap.add_argument('--published', required=True)
     ap.add_argument('--now')
+    ap.add_argument('--centre', help='match_center.json: the fixtures the build can write a row for')
+    ap.add_argument('--centre-prev', dest='centre_prev',
+                    help='the previous cycle\'s match_center.json, for the coverage count')
     ap.add_argument('--record', help='write the verdict here as JSON: the counts and the fixtures it lost, so a '
                                      'refusal is a fact a reader of the file can see, not a line in a run log')
     a = ap.parse_args()
@@ -207,14 +250,27 @@ def main():
         if a.record:
             write_record(a.record, {'schema': RECORD_SCHEMA, 'ok': False, 'at': stamp(now), 'kept': 0,
                                     'expected': 0, 'comparable': 0, 'not_read_this_cycle': 0, 'lost': [],
-                                    'lost_by_cause': {}, 'excluded': [],
+                                    'lost_by_cause': {}, 'not_in_centre': 0, 'centre_in_window': None,
+                                    'centre_in_window_prev': None, 'excluded': [],
                                     'reasons': ['built file unreadable: %s' % e]})
         return 1
     try:
         published = json.load(open(a.published, encoding='utf-8'))
     except (OSError, ValueError):
         published = {}  # nothing published yet: nothing to protect
-    ok, reasons, detail = judge_detail(built, published, now)
+    centre = None
+    if a.centre:
+        try:
+            centre = json.load(open(a.centre, encoding='utf-8'))
+        except (OSError, ValueError) as e:
+            print('guard: centre unreadable (%s); every missing row counts as a loss' % e)
+    centre_prev = None
+    if a.centre_prev:
+        try:
+            centre_prev = json.load(open(a.centre_prev, encoding='utf-8'))
+        except (OSError, ValueError):
+            centre_prev = None
+    ok, reasons, detail = judge_detail(built, published, now, centre=centre, centre_prev=centre_prev)
     for r in reasons[:10]:
         print('guard: ' + r)
     print('guard: expected_lineups %s' % ('passes' if ok else 'REFUSED, the published file stays'))
@@ -223,6 +279,9 @@ def main():
                                 'expected': detail['expected'], 'comparable': detail['comparable'],
                                 'not_read_this_cycle': detail['not_read_this_cycle'], 'lost': detail['lost'],
                                 'lost_by_cause': detail['lost_by_cause'],
+                                'not_in_centre': detail['not_in_centre'],
+                                'centre_in_window': detail['centre_in_window'],
+                                'centre_in_window_prev': detail['centre_in_window_prev'],
                                 'excluded': detail['excluded'], 'reasons': reasons})
     return 0 if ok else 1
 

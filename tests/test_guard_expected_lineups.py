@@ -65,7 +65,7 @@ class Record(unittest.TestCase):
             json.dump(published, f)
         proc = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'guard_expected_lineups.py'),
                                '--built', b, '--published', p, '--record', r,
-                               '--now', '2026-12-08T12:00:00+00:00'], capture_output=True, text=True)
+                               '--now', '2026-12-08T12:00:00+00:00'] + list(extra), capture_output=True, text=True)
         with open(r, encoding='utf-8') as f:
             return proc.returncode, json.load(f)
 
@@ -166,6 +166,51 @@ class Record(unittest.TestCase):
         self.assertIn('unreadable', rec['reasons'][0])
 
 
+class Centre(unittest.TestCase):
+    """2026-12-10: a fixture match_center.json does not carry is not a row the build lost."""
+
+    KICK = '2026-12-08T17:45:00+00:00'
+
+    def centre(self, *keys, kick=None):
+        return {'matches': [{'match_key': k, 'kickoff_utc': kick or self.KICK} for k in keys]}
+
+    def test_a_fixture_the_centre_does_not_carry_is_recorded_and_not_compared(self):
+        code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)), '--centre', self.write(self.centre('b')))
+        self.assertEqual(code, 0, 'the build cannot write a row for a fixture the centre does not have')
+        self.assertEqual(rec['not_in_centre'], 1)
+        self.assertEqual(rec['lost'], [])
+        self.assertEqual(rec['comparable'], 0)
+
+    def test_a_fixture_the_centre_carries_and_the_build_dropped_is_refused(self):
+        code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)), '--centre', self.write(self.centre('a')))
+        self.assertEqual(code, 1)
+        self.assertEqual(rec['not_in_centre'], 0)
+        self.assertEqual(rec['lost'][0]['cause'], 'centre_has_it_build_lost_it')
+
+    def test_the_centre_losing_fixtures_is_refused(self):
+        centre = self.centre('a')
+        prev = self.centre('a', 'b', 'c')
+        code, rec = Record.guard(self, doc(fx('a', self.KICK)), doc(fx('a', self.KICK)),
+                                 '--centre', self.write(centre), '--centre-prev', self.write(prev))
+        self.assertEqual(code, 1)
+        self.assertEqual(rec['centre_in_window'], 1)
+        self.assertEqual(rec['centre_in_window_prev'], 3)
+        self.assertTrue(any('centre is losing fixtures' in r for r in rec['reasons']))
+
+    def test_without_the_centre_the_old_verdict_stands(self):
+        code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)))
+        self.assertEqual(code, 1)
+        self.assertEqual(rec['lost'][0]['cause'], 'no_row_in_build')
+
+    def write(self, doc_):
+        import json
+        import tempfile
+        p = os.path.join(tempfile.mkdtemp(), 'centre.json')
+        with open(p, 'w', encoding='utf-8') as f:
+            json.dump(doc_, f)
+        return p
+
+
 class Workflow(unittest.TestCase):
     def test_the_commit_names_the_file_and_a_refusal_keeps_the_published_one(self):
         s = open(os.path.join(ROOT, '.github', 'workflows', 'refresh-lineups.yml'), encoding='utf-8').read()
@@ -188,6 +233,7 @@ class Workflow(unittest.TestCase):
         # verdict is stamped into expected_lineups.json and the run ends red.
         s = open(os.path.join(ROOT, '.github', 'workflows', 'refresh-lineups.yml'), encoding='utf-8').read()
         self.assertIn('--record /tmp/guard_record.json', s)
+        self.assertIn('--centre match_center.json', s)
         self.assertIn('stamp_build_refusal.py --file expected_lineups.json --record /tmp/guard_record.json', s)
         self.assertIn('/tmp/expected_refused.json', s)
         self.assertIn('GUARD_REFUSED', s)

@@ -205,9 +205,13 @@ jobs:
           # shards below read a good file and the run stays green. It is not in KEEP: this run's own accepted copy
           # is held apart and put back on a retry, never a copy from an older base.
           git show HEAD:expected_lineups.json > /tmp/expected_published.json 2>/dev/null || echo '{}' > /tmp/expected_published.json
+          # 2026-12-10: the build can only write a row for a fixture match_center.json carries, and the centre is
+          # another lane's file - so the guard reads it, and reads yesterday's copy of it from HEAD, to tell a row the
+          # build lost from a fixture that left the universe and from the centre itself losing fixtures.
+          git show HEAD:match_center.json > /tmp/centre_prev.json 2>/dev/null || echo '{}' > /tmp/centre_prev.json
           rm -f /tmp/expected_ok.json /tmp/expected_refused.json
           GUARD_REFUSED=0
-          if python3 scripts/guard_expected_lineups.py --built expected_lineups.json --published /tmp/expected_published.json --record /tmp/guard_record.json; then
+          if python3 scripts/guard_expected_lineups.py --built expected_lineups.json --published /tmp/expected_published.json --centre match_center.json --centre-prev /tmp/centre_prev.json --record /tmp/guard_record.json; then
             cp expected_lineups.json /tmp/expected_ok.json
             python3 scripts/stamp_build_refusal.py --file expected_lineups.json --record /tmp/guard_record.json
           else

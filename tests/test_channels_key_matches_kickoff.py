@@ -63,7 +63,17 @@ class ChannelsKeyMatchesKickoff(unittest.TestCase):
         with open(FILE, encoding='utf-8') as fh:
             doc = json.load(fh)
         rows = doc.get('matches') or []
-        self.assertGreater(len(rows), 1000, 'the check ran against a file with almost no rows in it')
+        # Pipeline parent 2026-12-10: the floor was a magic 1000, written when this file held 1064 rows. The scope
+        # filter for his 34 competitions then took the file to 699 in one build, and the guard went red over a
+        # legitimate decision - a row count that measures a past file size, not the property under test. The floor
+        # is the file this one serves: match_channels carries at least one row per centre fixture. A guard that
+        # cannot go vacuous and cannot fail a scope decision.
+        with open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8') as fh:
+            centre_rows = len(json.load(fh).get('matches') or [])
+        self.assertGreater(centre_rows, 0, 'the centre itself is empty, so this floor proves nothing')
+        self.assertGreaterEqual(len(rows), centre_rows,
+                                'the file has %d rows for a centre of %d fixtures: the check would be reading a '
+                                'partial file' % (len(rows), centre_rows))
         bad = violations(rows)
         self.assertEqual(bad, [], '%d row(s) contradict their own key: %s' % (len(bad), bad[:5]))
 

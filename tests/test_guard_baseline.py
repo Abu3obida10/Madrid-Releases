@@ -74,8 +74,10 @@ class TheFourStandingRedsAreWrittenDown(unittest.TestCase):
 
     def test_centre_guard(self):
         got = B.read(os.path.join(ROOT, 'scripts', 'centre_guard.baseline'))
-        self.assertEqual(got.get('missing'), 0)  # lowered 1 -> 0 on 2026-12-09 (parent 11:35): Velia repair closed the one missing fixture
-        self.assertEqual(got.get('two_names'), 13)
+        # 2026-12-10: `missing` became `missing_in_scope` - the 365 fixtures outside his scope are printed and
+        # are not a baseline number, so the recorded 0 now means "no fixture he asked for is absent".
+        self.assertEqual(got.get('missing_in_scope'), 0)
+        self.assertEqual(got.get('two_names'), 3)
 
     def test_lineup_coords_guard(self):
         got = B.read(os.path.join(ROOT, 'scripts', 'lineup_coords_guard.baseline'))
@@ -98,7 +100,8 @@ class TheFourStandingRedsAreWrittenDown(unittest.TestCase):
 
     def test_centre_guard_records_the_silent_row_under_a_timed_key(self):
         got = B.read(os.path.join(ROOT, 'scripts', 'centre_guard.baseline'))
-        self.assertEqual(got.get('key_declares_time_row_silent'), 9)
+        # 2026-12-10: measured 0 on main fa263f3b - the nine rows stopped stating a time the key does not.
+        self.assertEqual(got.get('key_declares_time_row_silent'), 0)
 
     def test_every_baseline_says_when_it_was_measured(self):
         for name in ('centre_guard', 'lineup_coords_guard', 'stats_guard', 'check_update_manifest'):

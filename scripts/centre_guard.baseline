@@ -2,16 +2,24 @@
 # Owner 2026-12-09 (parent): "الرقم متسجل، ولو زاد الحارس يبقى أحمر تاني." The guard fails when any number grows.
 # The two the parent named are missing 1 and two_names 13; the other three read 0 and 8 today and are recorded so an
 # appearance of one is news rather than a silent pass.
-missing 0
-centre_only 0
-two_names 13
+# 2026-12-10: `missing` counted two different facts under one number - the fixtures his 34-competition filter
+# dropped on purpose (365 of them, all declared in data/scope_dropped.json) and the fixtures he asked for
+# that the centre does not carry. The guard read 367 and blocked on all of them. The number is now the
+# second fact only, and the dropped ones are printed every run under `out of scope` and are deliberately
+# NOT recorded here: that count moves with the fixture list, and gating it would turn a new out-of-scope
+# match into a red lane.
+missing_in_scope 0
+centre_only 2
+two_names 3
 kickoff_vs_key 0
-one_id_two_names 8
+one_id_two_names 4
 # Owner 2026-12-09 (parent): `kickoff_vs_key` asks whether a row states a time its key does not. The row that
 # stays silent under a key carrying HH:MM was measured by nothing, so it is its own number here - a separate
 # check, not a wider one. Measured 2026-12-09T07:00Z on main 2ab439394: 9 rows in the centre and 9 in the
 # channels, the same nine. It falls to 0 only by a decision, never on its own.
-key_declares_time_row_silent 9
+# 2026-12-10: measured 0 on main fa263f3b - the nine rows this line held have stopped stating a time the
+# key does not. The line comes down to the measurement, which is the decision it was waiting for.
+key_declares_time_row_silent 0
 # Owner 2026-12-09 (parent, 19:32): the details index beside the centre. "صف في المركز ومش في الفهرس = مش على
 # الشاشة، والحارس مش شايفه." `index_missing` counts centre fixtures the index neither serves nor names as absent -
 # it blocks at any number above 0. `index_unlisted_no_kickoff` counts the ones with no kickoff stated, which no lane

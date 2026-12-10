@@ -56,7 +56,10 @@ class KeysNotCounts(unittest.TestCase):
         """A missing fixture fails the guard whatever the baseline holds; the baseline cannot excuse it."""
         src = open(os.path.join(HERE, 'scripts', 'centre_guard.py'), encoding='utf-8').read()
         self.assertIn('BLOCKING centre_guard:', src)
-        self.assertIn('    if missing:\n', src)
+        # 2026-12-10: the block is on `lost` now - the fixtures inside his scope. The out-of-scope ones are a
+        # decision he made, and a block on them kept the lane red for a decision.
+        self.assertIn('    if lost:\n', src)
+        self.assertNotIn('    if missing:\n', src)
 
 
 if __name__ == '__main__':

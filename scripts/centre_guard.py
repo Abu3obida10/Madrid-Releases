@@ -67,6 +67,59 @@ def compare(ch, ct):
     return chan, centre, missing, only, name_diff, kick_diff, team_names(ch, ct)
 
 
+def scope_split(rows, scope=None):
+    """(lost, out_of_scope): the missing fixtures he asked for, and the ones his own filter dropped.
+
+    2026-12-10: this guard compared the two files as if every channel fixture belonged in the centre. 365 of the
+    367 it called missing had been dropped on purpose by the 34-competition filter, so it was asking for exactly
+    the rows he does not want and the lane was red for a decision, not for a defect. The expected set is built
+    here by running the same filter the builder runs, never from a list written by hand: a hand-kept list of
+    what is allowed to be absent is a second scope table, and the two drift the first day a competition moves.
+    stats_guard reads data/scope_dropped.json for the same question; that file is written by the build this
+    guard judges, so this one runs the filter rather than reading its output back.
+
+    A competition string the filter has never classified comes back KEPT, so it lands in `lost` and blocks. That
+    is the intended direction: silence is not a verdict, and an unreadable filter excuses nothing.
+    """
+    try:
+        import build_match_center as bmc
+    except Exception as e:                 # noqa: BLE001 - a guard that cannot read the filter excuses nothing
+        print('   scope: the scope filter could not be read (%s) - every missing fixture counts as lost' % e)
+        return list(rows), []
+    if scope is None:
+        try:
+            scope = bmc.load_scope()
+        except Exception as e:             # noqa: BLE001
+            print('   scope: the scope filter could not be read (%s) - every missing fixture counts as lost' % e)
+            return list(rows), []
+    in_scope, hidden, fav_ids = scope
+    if in_scope is None:
+        print('   scope: the alias table is unreadable, so no missing fixture is excused as out of scope')
+        return list(rows), []
+    kept, dropped, _unknown = bmc.drop_out_of_scope([dict(r) for r in rows], in_scope, fav_ids, hidden)
+    return kept, dropped
+
+
+def same_fixture_other_kickoff(lost, centre):
+    """Split `lost` into rows whose two team ids sit in the centre under a different kickoff minute.
+
+    2026-12-10: the two U17 semi-finals were corrected to 13:00 and 15:00 in the centre while the channel layer
+    still carried 13:30 and 16:00, so the same fixture appeared on both sides under two keys and read as two
+    missing rows. A row that differs only in the minute is drawn - under the key the centre holds - so it is not
+    a row the screen loses. It is printed with both keys: the disagreement is worth seeing, the block is not.
+    """
+    by_ids = {(k[1], k[3], k[4]): (k, m) for k, m in centre.items() if k[0] == 'key'}
+    same, gone = [], []
+    for r in lost:
+        k = match_identity.identity_of(r)
+        hit = by_ids.get((k[1], k[3], k[4])) if k and k[0] == 'key' else None
+        if hit:
+            same.append((r, hit[0], hit[1]))
+        else:
+            gone.append(r)
+    return same, gone
+
+
 def key_time_row_silent(rows):
     """Rows whose own key states a kickoff time while the row says it does not know.
 
@@ -178,17 +231,32 @@ def main(argv):
     ch = json.load(open('match_channels.json'))
     ct = json.load(open('match_center.json'))
     chan, centre, missing, only, name_diff, kick_diff, two_names = compare(ch, ct)
+    # 2026-12-10: MISSING was one number over two different facts - fixtures his scope dropped on purpose, and
+    # fixtures he asked for that the centre does not carry. Only the second is a defect, so only the second blocks.
+    in_scope_lost, out_of_scope = scope_split([chan[k] for k in missing])
+    same_fixture, lost = same_fixture_other_kickoff(in_scope_lost, centre)
     tagged = sum(1 for m in ct.get('matches') or [] if m.get('source') == 'filgoal_only')
-    print('centre_guard: channels %d | centre %d | MISSING: %d | centre-only: %d | same match two names: %d'
-          ' | kickoff disagrees with its key: %d | one team id with two names: %d | filgoal_only tags: %d'
-          % (len(ch.get('matches') or []), len(ct.get('matches') or []), len(missing), len(only),
-             len(name_diff), len(kick_diff), len(two_names), tagged))
+    print('centre_guard: channels %d | centre %d | MISSING: %d | out of scope: %d | same fixture other kickoff: %d'
+          ' | centre-only: %d | same match two names: %d | kickoff disagrees with its key: %d'
+          ' | one team id with two names: %d | filgoal_only tags: %d'
+          % (len(ch.get('matches') or []), len(ct.get('matches') or []), len(lost), len(out_of_scope),
+             len(same_fixture), len(only), len(name_diff), len(kick_diff), len(two_names), tagged))
     # Owner 2026-12-09 (parent, 19:28): "كل صف MISSING يتطبع بالاسم والضربة والمفتاح في التقرير، مش عدّاد." Every
     # one of them, not the first forty: this number is expected to be zero, so a list of them is a list of defects.
-    for k in missing:
-        m = chan[k]
+    for m in lost:
         print('   missing: %s - %s (%s) key=%s' % (m.get('home_name_ar'), m.get('away_name_ar'),
                                                    _kickoff_of(m) or 'none', m.get('match_key')))
+    by_key = {m.get('match_key'): m for m in ch.get('matches') or []}
+    for d in out_of_scope:
+        m = by_key.get(d.get('match_key')) or {}
+        print('   out of scope: %s - %s (%s) competition=%s key=%s'
+              % (m.get('home_name_ar'), m.get('away_name_ar'), _kickoff_of(m) or 'none',
+                 d.get('competition_ar'), d.get('match_key')))
+    for a, ck, c in same_fixture:
+        print('   same fixture, other kickoff: %s - %s channels key=%s (channels says %s) vs centre key=%s '
+              '(centre says %s)'
+              % (a.get('home_name_ar'), a.get('away_name_ar'), a.get('match_key'), _kickoff_of(a) or 'none',
+                 c.get('match_key'), _kickoff_of(c) or 'none'))
     for k in only[:40]:
         m = centre[k]
         print('   centre-only: %s - %s (%s) key=%s' % (m.get('home_ar'), m.get('away_ar'),
@@ -247,7 +315,8 @@ def main(argv):
     # the centre does not, and thirteen matches the two files name differently - so they are held at today's size
     # instead of being cleared before anything else can be seen.
     ok = guard_baseline.compare('centre_guard',
-                                {'missing': len(missing), 'centre_only': len(only), 'two_names': len(name_diff),
+                                {'missing_in_scope': len(lost), 'centre_only': len(only),
+                                 'two_names': len(name_diff),
                                  'kickoff_vs_key': len(kick_diff), 'one_id_two_names': len(two_names),
                                  # Owner 2026-12-09 (parent): a separate number from kickoff_vs_key, because
                                  # that one measures the opposite direction and merging them would hide both.
@@ -270,9 +339,9 @@ def main(argv):
         print('BLOCKING centre_guard: %d fixture(s) are in the centre and in neither the index nor its not_indexed '
               'list - they will not be drawn and nothing says why' % len(index_stated))
         return 1
-    if missing:
-        print('BLOCKING centre_guard: %d fixture(s) in the channel layer have no row in the centre - they will not be '
-              'drawn and nothing else in the pipeline asks for them' % len(missing))
+    if lost:
+        print('BLOCKING centre_guard: %d fixture(s) in his scope are in the channel layer and have no row in the '
+              'centre - they will not be drawn and nothing else in the pipeline asks for them' % len(lost))
         return 1
     return 0 if ok else 1
 

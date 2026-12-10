@@ -2791,6 +2791,32 @@ def fold_person_name(name):
     return ''.join(out)
 
 
+def load_filgoal_pages():
+    """match_key -> what the filgoal match page itself says about a commentator: the name it printed, or nothing.
+
+    A row that has no page for its name can say which of five things
+    happened, and the difference between them is a different page and a different fact. `load_filgoal_commentators`
+    only returns the pages that printed a name; this one returns every page that was read, so a page that printed
+    nobody (`aux` with no commentator), a page that failed to read (`error`) and a page that printed a different
+    name are three different answers instead of one empty field.
+    """
+    try:
+        with open(FILGOAL_PAGES, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for mk, e in (doc.get('matches') or {}).items():
+        if not isinstance(e, dict):
+            continue
+        out[mk] = {'name_ar': ((e.get('aux') or {}).get('commentator') or '').strip(),
+                   'source_url': (e.get('source_url') or '').strip(),
+                   'read_at_utc': (e.get('read_at_utc') or '').strip(),
+                   'error': (e.get('error') or '').strip() if isinstance(e.get('error'), str) else bool(e.get('error')),
+                   'read_from': 'data/filgoal_match_pages.json'}
+    return out
+
+
 def load_filgoal_commentators():
     """match_key -> the commentator a filgoal match page printed, with the page and the moment it was read."""
     try:
@@ -2982,9 +3008,18 @@ def commentator_provenance_line(rows):
     checked = [r for r in no_page if (r.get('commentator_provenance') or {}).get('name_checked_no_name')]
     confirmed = [r for r in named if (r.get('commentator_provenance') or {}).get('commentator_confirmed_by')]
     said = [r for r in named if (r.get('commentator_provenance') or {}).get('said_by')]
+    # The number that matters is not "how many have no page" - it is which
+    # of the eight things is true about each one. A count nobody can act on is not a report; the states are.
+    states = {}
+    for st in COMMENTATOR_PAGE_STATES:
+        n = sum(1 for r in no_page if r.get('commentator_page_state') == st)
+        if n:
+            states[st] = n
+    breakdown = ' | '.join('%s %d' % (k, v) for k, v in states.items()) or 'no state written'
     return ('commentators: %d named | %d with a page and a read time | %d with no page (%d of them checked and '
-            'printed nobody) | %d confirmed by another page | %d with a named source'
-            % (len(named), len(with_page), len(no_page), len(checked), len(confirmed), len(said)))
+            'printed nobody) | %d confirmed by another page | %d with a named source\n'
+            'commentator pages: %s' % (len(named), len(with_page), len(no_page), len(checked), len(confirmed),
+                                        len(said), breakdown))
 
 
 def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
@@ -3117,6 +3152,115 @@ def mark_commentator_page_not_recorded(rec):
         rec['commentator_provenance'] = prov
         return 1
     return 0
+
+
+def _host_of(url):
+    """The bare host of a page, so a state can be decided on the site rather than on a substring of the URL."""
+    m = re.match(r'^[a-z]+://([^/?#]+)', (url or '').strip(), re.I)
+    host = (m.group(1) if m else (url or '').strip()).lower()
+    return host[4:] if host.startswith('www.') else host
+
+
+COMMENTATOR_PAGE_STATES = (
+    'page_printed_the_name',          # a page we read printed this name: a confirmation, not the source
+    'sources_disagree',               # a page we read printed another name: both names, both pages
+    'page_read_no_name',              # a page was read for this fixture and printed nobody
+    'page_read_failed',               # the read failed
+    'page_in_store_not_attached',     # a committed file holds a page for this fixture that we could not attach
+    'source_publishes_no_commentator',  # the page we read is the source's own, and it carries no commentator
+    'no_page_found',                  # the fixture has a page; nothing on it is about the name
+    'no_link',                        # the fixture has no page at all
+)
+
+
+def settle_commentator_page_state(rec, page_index=None, fg_pages=None):
+    """Say which of the eight things is true about the page behind a name, and keep the page that says it.
+
+    One label - `page_not_recorded` - was saying "no page" about eight
+    different situations, and the situations are not the same absence. A page that was read and printed nobody is
+    a check that happened. A page that failed to read is a check that did not. A page a committed file holds but
+    whose name or channel does not match the pair is a defect in matching, not missing data. A source that does
+    not publish a commentator for a finished match is the source's own rule. A fixture with no page at all is
+    neither. The row carries the state and the page behind it, so the next question - "why has this match no
+    commentator?" - has an answer on the row instead of in someone's memory of a measurement.
+
+    Not written when the row already carries the page for its name: there the page is the statement.
+    """
+    name = (rec.get('commentator_ar') or '').strip()
+    if not name:
+        return 0
+    prov = rec.get('commentator_provenance')
+    prov = prov if isinstance(prov, dict) else {}
+    changed = 0
+    if prov.get('source_url') and prov.get('read_at_utc'):
+        if rec.pop('commentator_page_state', None) is not None:
+            changed += 1
+        if rec.pop('commentator_page_evidence', None) is not None:
+            changed += 1
+        return changed
+    want = fold_person_name(name)
+    page = None
+    for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+        if k and (fg_pages or {}).get(k):
+            page = fg_pages[k]
+            break
+    state, ev = None, {}
+    if page and page.get('name_ar'):
+        if fold_person_name(page['name_ar']) == want:
+            state = 'page_printed_the_name'
+            ev = {'source_url': page['source_url'], 'read_at_utc': page['read_at_utc'],
+                  'name_ar': page['name_ar'], 'read_from': page['read_from']}
+        else:
+            state = 'sources_disagree'
+            ev = {'name_on_the_card': name, 'name_on_the_page': page['name_ar'],
+                  'source_url': page['source_url'], 'read_at_utc': page['read_at_utc'],
+                  'read_from': page['read_from']}
+    elif page and page.get('error'):
+        state = 'page_read_failed'
+        ev = {'source_url': page['source_url'], 'read_at_utc': page['read_at_utc'],
+              'error': page['error'], 'read_from': page['read_from']}
+    elif page and page.get('read_at_utc'):
+        state = 'page_read_no_name'
+        ev = {'source_url': page['source_url'], 'read_at_utc': page['read_at_utc'],
+              'read_from': page['read_from']}
+    else:
+        held = None
+        for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+            cands = (page_index or {}).get(k) or []
+            if cands:
+                held = cands[0]
+                break
+        if held:
+            state = 'page_in_store_not_attached'
+            ev = {'source_url': held[1], 'read_at_utc': held[2], 'read_from': held[3],
+                  'name_in_store': held[0] or None}
+        elif _host_of(rec.get('source_url') or '') == 'ysscores.com' and \
+                str(rec.get('status') or '') == 'finished':
+            state = 'source_publishes_no_commentator'
+            ev = {'source_url': rec.get('source_url'), 'read_at_utc': rec.get('read_at_utc'),
+                  'why': 'ysscores publishes no broadcaster for a finished match '
+                         '(channel_ys_layer.json, backfill_finding)'}
+        elif not (rec.get('source_url') or '').strip():
+            state = 'no_link'
+        else:
+            state = 'no_page_found'
+            ev = {'source_url': rec.get('source_url'), 'read_at_utc': rec.get('read_at_utc')}
+    # The ysscores page for a finished match carries no broadcaster at all,
+    # and that is a fact about that page whichever other page answered the question. It is noted on the evidence
+    # instead of becoming a second state: the state says what we know about the name, this says what the row's own
+    # page does not print.
+    if ev and _host_of(rec.get('source_url') or '') == 'ysscores.com' \
+            and str(rec.get('status') or '') == 'finished':
+        ev['source_page_publishes_no_commentator'] = True
+    if rec.get('commentator_page_state') != state:
+        rec['commentator_page_state'] = state
+        changed += 1
+    if ev and rec.get('commentator_page_evidence') != ev:
+        rec['commentator_page_evidence'] = ev
+        changed += 1
+    elif not ev and rec.pop('commentator_page_evidence', None) is not None:
+        changed += 1
+    return changed
 
 
 def apply_ys_ref(rec, ys_ref):
@@ -4170,6 +4314,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     rf_by_key = load_referee_fill()
     ca_by_key = load_commentator_absent()
     fg_commentators = load_filgoal_commentators()
+    fg_pages = load_filgoal_pages()
     page_index = load_commentator_page_index()
 
     ch_for = {}
@@ -4288,6 +4433,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
         settle_commentator_provenance(rec, ch, page_index, fg_record_for(fg_commentators, rec))
         mark_commentator_page_not_recorded(rec)
+        settle_commentator_page_state(rec, page_index, fg_pages)
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         goals_absent[0] += mark_absent_goals(rec, sc_for.get(id(old)))
@@ -4345,6 +4491,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
         settle_commentator_provenance(rec, ch, page_index, fg_record_for(fg_commentators, rec))
         mark_commentator_page_not_recorded(rec)
+        settle_commentator_page_state(rec, page_index, fg_pages)
         ys_ref_filled[0] += apply_ys_ref(rec, ys_of(rec))
         score_filled[0] += apply_score_backfill(rec, sb_of(rec))
         out.append(rec)

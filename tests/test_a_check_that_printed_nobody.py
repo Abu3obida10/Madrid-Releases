@@ -103,9 +103,6 @@ class TheLineThatCountsThem(unittest.TestCase):
         self.assertIn('1 with a named source', line)
 
 
-if __name__ == '__main__':
-    unittest.main()
-
 
 class TheIndexSaysWhatThePagePrinted(unittest.TestCase):
     """The index and the settle step have to agree on what an empty name
@@ -172,3 +169,6 @@ class TheIndexSaysWhatThePagePrinted(unittest.TestCase):
             rec, {}, {'printed': [(B.fold_person_name(NAME), 'https://x/1', WHEN, 'data/channel_fill.json',
                                    'source')]})
         self.assertEqual(rec['commentator_provenance']['source_url'], 'https://x/1')
+
+if __name__ == '__main__':
+    unittest.main()

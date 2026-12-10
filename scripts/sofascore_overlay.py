@@ -112,7 +112,10 @@ def row_state(r):
     # source does not carry, and only the payload can tell the two apart. Without this, a blocked run publishes
     # «not in the source» for every fixture it never reached. Measured 2026-12-10: the API answered 403 to the
     # resolver's machine for every endpoint, and this is the label that would have carried it to the screen.
-    if 'could_not_ask' in (r.get('state_h'), r.get('state_a')):
+    # Both names on purpose: the payload's own word is `unreachable` now, and a payload written before that rename
+    # says `could_not_ask`. Drop the second name once every producer writes the first - a reader that keeps a dead
+    # word is how a third vocabulary starts.
+    if {'unreachable', 'could_not_ask'} & {r.get('state_h'), r.get('state_a')}:
         return 'unreachable'
     searched = r.get('searched') or {}
     if searched.get('h') is False or searched.get('a') is False:

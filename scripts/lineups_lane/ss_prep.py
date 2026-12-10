@@ -5,8 +5,8 @@ the name search is not evidence. Searching «الأهلي المصري» returns
 Egypt, whose own Arabic is «البنك الأهلي»; searching «جينت» returns the right club under «كيه أي أي جنت». So every
 search hit is now judged by `ss_name_guard.judge` (ported to JS below so it runs where the search runs), and a row
 says which of the two empty results it got instead of the single word `no-match`:
-  searched-and-absent         the source answered and has no club by that name (source_has_no_entry)
-  could_not_ask               the search never answered, so the row says nothing about the source
+  searched-and-absent         the source answered and has no club by that name (state: none_in_source)
+  could_not_ask               the search never answered, so the row says nothing about the source (state: unreachable)
   name-went-to-another-club   the search answered with clubs that are not ours; we learned nothing
 A hit the guard refuses is never dropped silently: it is carried on the row as `refused_*` so the map can be
 built from evidence.
@@ -185,13 +185,16 @@ for (const c of C) {
   else if (timeHits.length === 1) { row.how = 'time-only-refused'; row.time_only_ev = timeHits[0].id; }
   else { row.how = (H.ambiguous || A.ambiguous) ? 'two_candidates'
     : ((H.refused.length || A.refused.length) ? 'name-went-to-another-club'
-    : ((H.searched && A.searched) ? 'searched-and-absent' : 'could_not_ask')); }
+    : ((H.searched && A.searched) ? 'searched-and-absent' : 'unreachable')); }
   row.refused_h = H.refused; row.refused_a = A.refused; row.searched = {h: H.searched, a: A.searched};
   // Per side, because one side can be answered and the other not. «Could not ask» and «the source has no such
   // club» are two different facts and only one of them may ever reach a screen as "the source does not have it".
-  const stateOf = T => (!T.searched ? 'could_not_ask'
+  // The two words that overlap the published row (sofascore_overlay.row_state) use its vocabulary, so one fact has
+  // one name from the search to the screen: unreachable / none_in_source. two_candidates and
+  // name_went_to_another_club describe the search, not the fixture, and stay as they are.
+  const stateOf = T => (!T.searched ? 'unreachable'
     : ((T.ambiguous && T.ambiguous.length) ? 'two_candidates'
-    : (T.refused.length ? 'name_went_to_another_club' : 'source_has_no_entry')));
+    : (T.refused.length ? 'name_went_to_another_club' : 'none_in_source')));
   row.state_h = stateOf(H); row.state_a = stateOf(A);
   row.ambig_h = H.ambig || []; row.ambig_a = A.ambig || [];
   row.refused_comps = compRefused[c.comp] || [];

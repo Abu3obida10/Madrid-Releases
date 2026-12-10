@@ -145,9 +145,9 @@ class TheGuardInsideTheResolver(unittest.TestCase):
         """A 403 is not "the source has no club by that name". The row carries the difference per side, and the
         row-level `how` says could_not_ask instead of searched-and-absent."""
         row = _run([BILBAO], refuse_teams=True)['rows'][0]
-        self.assertEqual(row['how'], 'could_not_ask')
-        self.assertEqual(row['state_h'], 'could_not_ask')
-        self.assertEqual(row['state_a'], 'could_not_ask')
+        self.assertEqual(row['how'], 'unreachable')
+        self.assertEqual(row['state_h'], 'unreachable')
+        self.assertEqual(row['state_a'], 'unreachable')
         self.assertEqual(row['searched'], {'h': False, 'a': False})
 
 

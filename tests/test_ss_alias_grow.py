@@ -80,10 +80,13 @@ class TheWitnessDecides(unittest.TestCase):
         own bucket and the map is not touched."""
         r = row('k1', 'بترول أسيوط', 'زد',
                 refused_h=[{'id': 370883, 'name': 'Asyut Petroleum SC', 'ar': 'أسيوط بتروليوم إس سي'}])
-        r['state_h'] = 'could_not_ask'
+        r['state_h'] = 'unreachable'
         applied, queued, empty, unasked = grow.grow([r], CENTRE, {})
         self.assertEqual((applied, queued, empty), ([], [], []))
         self.assertEqual([u['name_ar'] for u in unasked], ['بترول أسيوط'])
+        # a payload written before the rename says could_not_ask; it must route the same way
+        r['state_h'] = 'could_not_ask'
+        self.assertEqual(len(grow.grow([r], CENTRE, {})[3]), 1)
 
     def test_a_name_already_mapped_is_not_touched(self):
         rows = [row('k1', 'بترول أسيوط', 'زد',

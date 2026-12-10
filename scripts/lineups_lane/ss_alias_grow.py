@@ -235,7 +235,7 @@ def grow(rows, centre, aliases):
                 continue
             if ours in aliases:
                 continue                      # already decided; nothing to grow
-            if row.get('state_' + side) == 'could_not_ask':
+            if row.get('state_' + side) in ('unreachable', 'could_not_ask'):
                 unasked.append({'name_ar': ours, 'match_key': k, 'side': side,
                                 'competition': row.get('comp'),
                                 'why': 'the search never answered for this side'})

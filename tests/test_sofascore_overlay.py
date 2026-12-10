@@ -139,6 +139,9 @@ class WhatTheRowSays(unittest.TestCase):
         self.assertEqual(self.state_of(dict(ss_row(home=[], away=[]), ev=None,
                                             searched={'h': False, 'a': True})), 'unreachable')
         self.assertEqual(self.state_of(dict(ss_row(home=[], away=[]), ev=None,
+                                            state_h='unreachable', state_a='unreachable')), 'unreachable')
+        # the payload's word before the rename
+        self.assertEqual(self.state_of(dict(ss_row(home=[], away=[]), ev=None,
                                             state_h='could_not_ask', state_a='could_not_ask')), 'unreachable')
         # both sides answered and there is no fixture: still absent, not unreachable
         self.assertEqual(self.state_of(dict(ss_row(home=[], away=[]), ev=None,

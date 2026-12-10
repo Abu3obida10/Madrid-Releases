@@ -72,7 +72,11 @@ jobs:
         scripts/canon_writer_guard.py
         scripts/centre_guard.py
         scripts/channel_layer_guard.py
-        scripts/check_layer_freshness.py
+        # 2026-12-10: --all, so the gate judges every layer in MANDATORY_LAYERS and not only the day listing.
+        # `match_details/index.json` is published and the app reads it, and it was on no call site at all: a
+        # layer with no number came back "not judged", which exits 0 and reads green in every report. A layer
+        # on the list with no number now fails, and this line judges the list rather than one path.
+        scripts/check_layer_freshness.py --all
         scripts/identity_guard.py
         scripts/lineup_coords_guard.py
         # 2026-12-10: `rows` is the one field the lineups screen reads to draw its bands, and it reads `count`

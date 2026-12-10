@@ -3968,9 +3968,19 @@ def index_stamps(centre_updated_at, built_at=None):
     reported the age of another file. A reader measuring whether this index was current concluded it was stale
     when it had just been rebuilt, and that mistake cost a night. updated_at is now when this file was written.
     Every stamp it derives from stays beside it under its own name and is never merged into it.
+
+    2026-12-10: the index had a write stamp and no read stamp, so `check_layer_freshness.py` could not judge it -
+    it looks for `source_read_at` or `generated_at`, found neither, and the layer was never judged at all. Three
+    fields now, three different questions: `updated_at` and `generated_at` are when this file was written,
+    `source_read_at` is when its source was last read (the centre's own stamp), which is the only one an age gate
+    may judge. The newest read among the sources it derives from is the moment this build last read anything; the
+    age of each source on its own is already published in `source_stamps` and is a different question.
     """
-    return {'updated_at': built_at or time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-            'centre_updated_at': centre_updated_at}
+    built = built_at or time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    out = {'updated_at': built, 'generated_at': built, 'centre_updated_at': centre_updated_at}
+    if centre_updated_at:
+        out['source_read_at'] = centre_updated_at
+    return out
 
 
 def first_read_attempt(rec, g365, fotmob_map, mk, game_reader=None, page_reader=None):

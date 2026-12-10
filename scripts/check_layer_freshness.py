@@ -22,6 +22,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_LAYER = os.path.join(ROOT, 'pipeline', 'ys_day_layer.json')
 DEFAULT_LIMITS = os.path.join(ROOT, 'scripts', 'feed_gate', 'limits.json')
 
+# The published layers this gate must judge. A layer on this list with no number in limits.json is a FAILURE, not
+# a quiet pass: "no source_read_stale_after_hours configured, not judged" exits 0 and reads green in every report,
+# which is how a published layer went unjudged - `match_details/index.json` was not on any call site's list at all
+# and nothing said so. A gate that skips the case it was written for is worse than no gate.
+MANDATORY_LAYERS = (
+    'pipeline/ys_day_layer.json',
+    'competition_standings.json',
+    'match_details/index.json',
+)
+
 
 def stale_after_hours(limits_path, key):
     with open(limits_path, encoding='utf-8') as fh:
@@ -37,6 +47,9 @@ def check(layer_path, limits_path, now=None):
     key = os.path.relpath(layer_path, ROOT).replace(os.sep, '/')
     limit = stale_after_hours(limits_path, key)
     if limit is None:
+        if key in MANDATORY_LAYERS:
+            return False, ('%s: this layer must be judged and has no source_read_stale_after_hours in %s - '
+                           '"not judged" is not a pass' % (key, os.path.basename(limits_path)))
         return True, '%s: no source_read_stale_after_hours configured, not judged' % key
     try:
         with open(layer_path, encoding='utf-8') as fh:
@@ -50,32 +63,44 @@ def check(layer_path, limits_path, now=None):
         # green gate because the gate judged shape, not age).
         stamp = max((str(v.get('fetched_at') or '') for v in doc['competitions'].values() if isinstance(v, dict)),
                     default='')
+    # `updated_at` is the last resort and says so in the message: it moves when the file is written, not when the
+    # source was read, so it can make a lane that rebuilds stale data look young. It is never the primary stamp.
+    fallback = ''
+    if not stamp.strip() and str(doc.get('updated_at') or '').strip():
+        stamp = str(doc['updated_at'])
+        fallback = (' [fallback stamp: updated_at, which moves when this file is written, not when its source was '
+                    'read - the layer should write source_read_at]')
     try:
         at = dt.datetime.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
     except ValueError:
-        return False, '%s: no readable source_read_at (%r)' % (key, stamp)
+        return False, '%s: no readable source_read_at (%r)%s' % (key, stamp, fallback)
     age = (now - at).total_seconds() / 3600.0
     if age > limit:
         return False, ('%s: its source was last read %s, %.1f hours ago, over the %.1f hour limit - the lane is not '
-                       'reading its source' % (key, stamp, age, limit))
-    return True, '%s: source read %s, %.1f hours ago, inside the %.1f hour limit' % (key, stamp, age, limit)
+                       'reading its source%s' % (key, stamp, age, limit, fallback))
+    return True, '%s: source read %s, %.1f hours ago, inside the %.1f hour limit%s' % (key, stamp, age, limit, fallback)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--layer', default=DEFAULT_LAYER)
     ap.add_argument('--limits', default=DEFAULT_LIMITS)
+    ap.add_argument('--all', action='store_true',
+                    help='judge every layer in MANDATORY_LAYERS, and fail if any of them is missing a limit')
     ap.add_argument('--now')
     a = ap.parse_args(argv)
     now = None
     if a.now:
         now = dt.datetime.strptime(a.now[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=dt.timezone.utc)
-    ok, message = check(a.layer, a.limits, now)
-    print(message)
-    if not ok:
-        print('::error::' + message)
-        return 1
-    return 0
+    layers = [os.path.join(ROOT, rel) for rel in MANDATORY_LAYERS] if a.all else [a.layer]
+    failed = 0
+    for layer in layers:
+        ok, message = check(layer, a.limits, now)
+        print(message)
+        if not ok:
+            print('::error::' + message)
+            failed += 1
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':

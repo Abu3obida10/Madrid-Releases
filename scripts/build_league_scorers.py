@@ -35,6 +35,17 @@ UA = 'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0'
 ROOT = os.environ.get('LEAGUE_SCORERS_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DL = ROOT + os.sep
 OUT = os.path.join(ROOT, 'league_scorers.json')
+
+
+def map_path(name):
+    """One of the two committed maps: data/ first, the root name still read so an older checkout runs.
+
+    They lived at the root until 2026-12-10, and the manifest guard reads every root json as a file the worker
+    must serve - `FAIL not served by the worker: league_map2.json, league_names_ar.json` on every details run
+    from 10:09Z. They are inputs nothing serves: build_league_scorers.py is their only reader in the repo.
+    """
+    moved = os.path.join(DL, 'data', name)
+    return moved if os.path.exists(moved) else DL + name
 # the resume cache is scratch, not a published file: it lives outside the tree so a run never commits it, and a
 # run that starts without it simply refetches what its budget allows and carries the rest from the published file.
 CK = os.environ.get('LEAGUE_SCORERS_CACHE') or os.path.join(tempfile.gettempdir(), 'league_scorers_cache.json')
@@ -48,7 +59,7 @@ from league_scorers_guard import (league_of, body_is_sourced, pick_stats_urls, r
 
 now = datetime.datetime.now(datetime.timezone.utc)
 nows = now.strftime('%Y-%m-%dT%H:%M:%SZ')
-lm = json.load(open(DL + 'league_map2.json'))
+lm = json.load(open(map_path('league_map2.json')))
 try:
     cache = json.load(open(CK))
 except Exception:
@@ -150,7 +161,7 @@ def top(d, n=15, pen=False):
     return out
 
 
-AR = json.load(open(DL + 'league_names_ar.json'))
+AR = json.load(open(map_path('league_names_ar.json')))
 HIDE = {'77', '9806', '9807', '9808', '9809'}  # season not verified (parent 14:54)
 res, processed = [], set()
 for comp, m in lm.items():

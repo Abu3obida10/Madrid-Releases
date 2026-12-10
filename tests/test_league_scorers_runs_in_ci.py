@@ -23,8 +23,11 @@ SCRIPT = os.path.join(ROOT, 'scripts', 'build_league_scorers.py')
 
 def a_root(tmp, updated='2026-12-01T00:00:00Z'):
     """A checkout-shaped directory: the two committed maps and a published file with a stamp we choose."""
+    os.makedirs(os.path.join(tmp, 'data'), exist_ok=True)
     for name in ('league_map2.json', 'league_names_ar.json'):
-        shutil.copy(os.path.join(ROOT, name), os.path.join(tmp, name))
+        # the two maps moved out of the root on 2026-12-10: the manifest guard reads every root json as a file
+        # the worker must serve, and these are inputs nothing serves.
+        shutil.copy(os.path.join(ROOT, 'data', name), os.path.join(tmp, 'data', name))
     doc = json.load(open(os.path.join(ROOT, 'league_scorers.json'), encoding='utf-8'))
     doc['updated'] = updated
     with open(os.path.join(tmp, 'league_scorers.json'), 'w', encoding='utf-8') as fh:

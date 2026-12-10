@@ -66,6 +66,31 @@ CARRY_FIELDS = ('ys_team_id', 'crest', 'home_points', 'home_won', 'home_drawn', 
                 'away_drawn', 'away_lost', 'away_goals_for', 'away_goals_against')
 
 
+def carry_effect(before, after, fields):
+    """What one row's carry actually did: (filled, overwrote, same).
+
+    2026-12-10: run 208 printed `non-null values: 8451 -> 8451 (+0)` with `carry: by source id 285` - every row
+    found and every value unchanged. The file-wide non-null total cannot tell a carry that filled a gap from a
+    carry that wrote back the value the fresh row already had, and those two mean opposite things: the first is
+    the patch working, the second is the patch inert. So the count is per field and per row: a field the fresh
+    row had empty and the carry filled, a field the fresh row computed and the carry replaced with a different
+    value, and a field where both agree. A replaced value is the one that needs a name printed beside it - it is
+    the carry overruling what this build just read from the source.
+    """
+    filled = overwrote = same = 0
+    for f in fields:
+        old, new = before.get(f), after.get(f)
+        if new is None:
+            continue
+        if old is None:
+            filled += 1
+        elif old == new:
+            same += 1
+        else:
+            overwrote += 1
+    return filled, overwrote, same
+
+
 def num(v):
     """365scores sends points as a float (26.0); the published file uses integers."""
     if isinstance(v, float) and v.is_integer():
@@ -234,8 +259,10 @@ def main():
     index = competition_index()
     print('365 index: %d named competitions with standings' % len(index))
     stats = {'linked': 0, 'unlinked': 0, 'updated': 0, 'added': 0, 'no_table': 0, 'rows': 0, 'refused': 0,
-             'carry_source_competitor_id': 0, 'carry_name_ar': 0, 'carry_ambiguous': 0, 'carry_missing': 0}
+             'carry_source_competitor_id': 0, 'carry_name_ar': 0, 'carry_ambiguous': 0, 'carry_missing': 0,
+             'carry_filled': 0, 'carry_same_only': 0, 'carry_overwrote': 0}
     added_names = []
+    overwrote_examples = []
     for comp, info in (lmap.get('competitions') or {}).items():
         if only and comp not in only:
             continue
@@ -296,8 +323,20 @@ def main():
                 # carry the fields 365scores does not publish, so a refresh never thins the file. The lookup is
                 # the shared one: the source id decides, the folded name is the fallback (2026-12-10 - the name
                 # alone lost three rows and 13 values when the source rewrote a word).
+                _before_carry = {f: row.get(f) for f in CARRY_FIELDS}
                 _row, basis = prev_row.carry(row, old.get('rows') or [], CARRY_FIELDS)
                 stats['carry_' + (basis or 'missing')] = stats.get('carry_' + (basis or 'missing'), 0) + 1
+                _filled, _overwrote, _same = carry_effect(_before_carry, row, CARRY_FIELDS)
+                if _filled:
+                    stats['carry_filled'] += 1
+                elif not _overwrote:
+                    stats['carry_same_only'] += 1
+                if _overwrote:
+                    stats['carry_overwrote'] += 1
+                    if len(overwrote_examples) < 8:
+                        overwrote_examples.append('%s: %s' % (row.get('name_ar') or row.get('ys_team_id'), ', '.join(
+                            '%s %r -> %r' % (f, _before_carry.get(f), row.get(f)) for f in CARRY_FIELDS
+                            if _before_carry.get(f) is not None and row.get(f) != _before_carry.get(f))))
             want = decided.get(str(row.get('ys_team_id') or ''))
             if want and want != row.get('name_ar'):
                 row['name_ar_from_source'] = row.get('name_ar')
@@ -329,6 +368,12 @@ def main():
     # word, and carry_missing is the case that already broke. Both are printed so neither can go quiet.
     print('carry: by source id %(carry_source_competitor_id)d, by folded name %(carry_name_ar)d, '
           'ambiguous %(carry_ambiguous)d, missing %(carry_missing)d' % stats)
+    # What the carry did with the rows it found, which the non-null total cannot say: filled a field this build
+    # left empty, wrote back the value this build had already computed, or replaced that value with another one.
+    print('carry rows: filled %(carry_filled)d, wrote back the value already there %(carry_same_only)d, '
+          'replaced a value this build computed %(carry_overwrote)d' % stats)
+    for _e in overwrote_examples:
+        print('  OVERWROTE', _e)
     for a in added_names:
         print('  ADDED', a)
     # local safety net for the publisher's regression guard: a rebuild must never carry fewer

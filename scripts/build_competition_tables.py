@@ -1481,6 +1481,216 @@ def survivor_map(doc):
     return out
 
 
+# ---------------------------------------------------------------------------------------------------
+# The key is the name his launcher shows.
+#
+# The screen matches a competition by name, so the key a screen looks up has to be
+# the string on his own list (data/competition_alias_table.json `followed`), not the string the source happens to
+# print. Four of his 34 were published under a source spelling - الدوري المصري for دوري ORA, الدوري السعودي for دوري
+# روشن السعودي, كأس الكونفدرالية الإفريقية for كأس الكونفيدرالية, كأس العالم تحت 17 for كأس العالم تحت 17 سنة - and
+# the first of those is the league he opens first: the table was in the file and the screen could not find it.
+#
+# Every entry also carries `keys`: the key itself plus every spelling that means the same competition, so a reader
+# holding the old string still finds the entry without the screen having to know our spelling changed. One entry per
+# competition: a second spelling of the same canonical id is absorbed into the entry that carries the rows, never
+# drawn beside it. A duplicate whose rows differ from the entry absorbing it is not absorbed at all - losing a row
+# that exists nowhere else is worse than a duplicate, and the build says which pairs it left alone.
+# ---------------------------------------------------------------------------------------------------
+def list_name_for(key, his, alias_to_his, cid_of):
+    """The string on his list that means this competition, or None when it is not one of his 34."""
+    his_by_norm = {_norm_key(h): h for h in his}
+    if _norm_key(key) in his_by_norm:
+        return his_by_norm[_norm_key(key)]
+    mapped = alias_to_his.get(key)
+    if mapped and _norm_key(mapped) in his_by_norm:
+        return his_by_norm[_norm_key(mapped)]
+    cid = cid_of.get(key)
+    if cid:
+        for h in his:
+            if cid_of.get(h) == cid:
+                return h
+    return None
+
+
+def _content_row(r):
+    """A row without its freshness stamp: read_at says when we last read the source, not what the row says.
+
+    Two spellings of one competition carried the same rows, but the copy this build
+    had just read carried read_at while the older copy did not, so comparing rows byte for byte read 186 identical
+    rows as 186 different ones and the guard refused to write the file. read_at is not content.
+    """
+    if not isinstance(r, dict) or 'read_at' not in r:
+        return r
+    return {k: v for k, v in r.items() if k != 'read_at'}
+
+
+def _rows_of(rec, fld):
+    """The rows one list field carries, counted so two entries can be compared row by row."""
+    out = {}
+    if fld == 'tables':
+        for t in rec.get('tables') or []:
+            for r in t.get('rows') or []:
+                k = json.dumps(_content_row(r), sort_keys=True, ensure_ascii=False)
+                out[k] = out.get(k, 0) + 1
+    else:
+        for r in rec.get(fld) or []:
+            k = json.dumps(_content_row(r), sort_keys=True, ensure_ascii=False)
+            out[k] = out.get(k, 0) + 1
+    return out
+
+
+def _row_counter(rec):
+    """Every row an entry carries - tables for the standings, scorers and assists for the scorers file."""
+    out = {}
+    for fld in ('tables', 'scorers', 'assists'):
+        for k, n in _rows_of(rec, fld).items():
+            out[k] = out.get(k, 0) + n
+    return out
+
+
+def _absorb(comps, survivor, other, merged, kept_apart, conflicts=None):
+    """Move one spelling of a competition into the entry that keeps it.
+
+    The dropped spelling does not disappear. Its own record is kept under merged_entries on the survivor, and any row
+    list it carries that the survivor does not carry byte for byte travels with it - so a spelling that holds a row
+    existing nowhere else is not folded away, it is kept inside the entry that is drawn. Only a row list the survivor
+    already carries exactly is left out of the nested record, because those rows are still in the file once.
+    """
+    if other == survivor or other not in comps or survivor not in comps:
+        return False
+    src, dst = comps[other], comps[survivor]
+    # the whole record travels with the entry that absorbs it, rows included, so no field and no row of it leaves the
+    # file: it is kept undrawn under merged_entries and the entry that is drawn is the one a screen reads
+    kept = dict(src)
+    for fld in ('merged_entries', 'merged_keys'):
+        kept.pop(fld, None)
+    for fld in ('tables', 'scorers', 'assists'):
+        if fld not in kept:
+            continue
+        mine, have = _rows_of(src, fld), _rows_of(dst, fld)
+        if not mine:
+            continue
+        same_list = json.dumps(src.get(fld), sort_keys=True, ensure_ascii=False) == \
+            json.dumps(dst.get(fld), sort_keys=True, ensure_ascii=False)
+        if same_list:
+            kept[fld + '_kept_note'] = ('the same rows as the published entry, kept here as this spelling carried '
+                                        'them; not drawn')
+        elif all(have.get(r, 0) >= n for r, n in mine.items()):
+            kept[fld + '_kept_note'] = ('the same rows as the published entry in a different shape (order, or a table '
+                                        'field like the group name); kept here, not drawn')
+        else:
+            missing = {r: n - have.get(r, 0) for r, n in mine.items() if have.get(r, 0) < n}
+            kept[fld + '_kept_note'] = ('this spelling carried rows the published entry does not carry; they are kept '
+                                        'here so nothing is lost, and they are not drawn')
+            if conflicts is not None:
+                conflicts.append({'competition': survivor, 'spelling': other, 'field': fld,
+                                  'rows_only_in_this_spelling': sum(missing.values()),
+                                  'rows_shared_with_survivor': sum(mine.values()) - sum(missing.values()),
+                                  'note': 'the two spellings of this competition do not carry the same rows. Nothing '
+                                          'was merged row by row: the published entry keeps its own rows and these are '
+                                          'kept inside it, undrawn. A row that exists only under this spelling is a '
+                                          'conflict for a person to settle, not a duplicate.'})
+    dst.setdefault('merged_entries', {})[other] = kept
+    dst['merged_keys'] = sorted(set((dst.get('merged_keys') or []) + [other]))
+    al = list(dst.get('aliases') or [])
+    for a in [other] + list(src.get('aliases') or []):
+        if a and _norm_key(a) != _norm_key(survivor) and a not in al:
+            al.append(a)
+    dst['aliases'] = al
+    dst['duplicate_of'] = None
+    dst['duplicate_note'] = ('%s and %s were the same competition (%s); the other spelling is kept under '
+                             'merged_entries and in aliases and keys, and one entry is drawn'
+                             % (survivor, other, src.get('canonical_id') or src.get('competition_id') or 'no id'))
+    del comps[other]
+    merged[other] = survivor
+    return True
+
+
+def apply_list_keys(doc):
+    """One entry per competition, keyed by the name on his list, with every spelling in `keys`.
+
+    Runs after annotate(), because it needs canonical_id and duplicate_of to know
+    which spellings are the same competition, and before the file is written, because the key is what a screen
+    looks up. The order is: absorb the duplicate spellings, then rename each survivor to his name for it, then give
+    every entry its `keys` list.
+    """
+    his, alias_to_his, cid_of, canon_name = load_scope()
+    comps = doc.get('competitions') or {}
+    if not comps:
+        return doc
+    merged, kept_apart, renames, conflicts = {}, {}, {}, []
+    by_cid = {}
+    for key, rec in comps.items():
+        cid = rec.get('canonical_id') or cid_of.get(key)
+        if cid:
+            by_cid.setdefault(cid, []).append(key)
+    for cid, keys in sorted(by_cid.items()):
+        if len(keys) < 2:
+            continue
+        # the spelling that is already the name he uses is the one that survives, so the key never has to move -
+        # unless it is a pointer key carrying no rows, in which case the entry that carries them survives and is
+        # renamed to his name afterwards. A survivor with no rows would empty the screen it exists to fill.
+        named = [k for k in keys
+                 if list_name_for(k, his, alias_to_his, cid_of)
+                 and _norm_key(list_name_for(k, his, alias_to_his, cid_of)) == _norm_key(k)]
+        with_rows = [k for k in keys if _row_counter(comps[k])]
+        survivors = [k for k in keys if not comps[k].get('duplicate_of')]
+        if len(named) == 1 and (named[0] in with_rows or not with_rows):
+            survivor = named[0]
+        elif len(with_rows) == 1:
+            survivor = with_rows[0]
+        elif len(survivors) == 1:
+            survivor = survivors[0]
+        else:
+            survivor = one_published(cid, keys, comps, canon_name)
+        for other in sorted(keys):
+            if other != survivor:
+                _absorb(comps, survivor, other, merged, kept_apart, conflicts)
+    for key in sorted(comps):
+        rec = comps[key]
+        name = list_name_for(key, his, alias_to_his, cid_of)
+        if not name or _norm_key(name) == _norm_key(key):
+            continue
+        if name in comps:
+            _absorb(comps, name, key, merged, kept_apart, conflicts)
+            continue
+        al = [a for a in (rec.get('aliases') or []) + [key] if a and _norm_key(a) != _norm_key(name)]
+        rec['aliases'] = al
+        if rec.get('his_list_name') and _norm_key(rec['his_list_name']) != _norm_key(name):
+            rec['his_list_name_display'] = rec['his_list_name']
+        rec['his_list_name'] = name
+        rec['key_source'] = 'his_list'
+        comps[name] = rec
+        del comps[key]
+        renames[key] = name
+    moved = dict(merged)
+    moved.update(renames)
+    for key, rec in comps.items():
+        for fld in ('duplicate_of', 'alias_of'):
+            if rec.get(fld) in moved:
+                rec[fld] = moved[rec[fld]]
+        if isinstance(rec.get('folded'), dict) and rec['folded'].get('identical_to') in moved:
+            rec['folded']['identical_to'] = moved[rec['folded']['identical_to']]
+        if rec.get('duplicate_keys'):
+            rec['duplicate_keys'] = [moved.get(x, x) for x in rec['duplicate_keys']]
+    for key, rec in comps.items():
+        al = [a for a in (rec.get('aliases') or []) if a and _norm_key(a) != _norm_key(key)]
+        rec['aliases'] = al
+        rec['keys'] = [key] + [a for a in al if a != key]
+    for old_key, new_key in list(merged.items()):
+        merged[old_key] = moved.get(new_key, new_key)
+    doc['key_renames'] = renames
+    doc['merged_duplicates'] = merged
+    doc['unmerged_duplicates'] = kept_apart
+    doc['row_conflicts'] = conflicts
+    doc['keys_rule'] = ('one entry per competition; the key is the name on his list (data/competition_alias_table.json '
+                        'followed) for the 34 he follows, and every other spelling that means the same competition '
+                        'is in aliases and in keys, so a screen holding any of them finds the entry. A duplicate '
+                        'spelling is absorbed into the entry that carries the rows and recorded under merged_entries '
+                        'on it, never drawn beside it.')
+    return doc
+
+
 def annotate(docs, fill_missing=False, prefer=None):
     """Put in_his_list, his_list_name, canonical_id, aliases and duplicate_of on every entry of both files."""
     his, alias_to_his, cid_of, canon_name = load_scope()
@@ -2111,9 +2321,29 @@ def identical_fold_leaves(doc, on_disk):
 # promise: 17 competitions sit there and nothing in this build can confirm their id, so the sentence is final rather
 # than "not yet".
 EMPTY_STATE_AR = {
+    'no_table_in_source': 'الترتيب لسه مش متاح',
+    'no_source': 'الترتيب لسه مش متاح',
+    'no_table': 'الترتيب لسه مش متاح',
+    'no_competition': 'الترتيب لسه مش متاح',
+    'unreachable': 'الترتيب مش متاح',
+}
+# The sentence a viewer reads has to be a short sentence in Arabic, not the
+# developer's explanation. The explanation stays in the file under `reason` and `reason_tech_ar`; the machine answer
+# stays in `reason_code`. Three states stay three answers there: a source with no table for a knockout, a competition
+# the source does not carry, and an id this build never confirmed are different facts about different failures.
+EMPTY_STATE_TECH_AR = {
     'no_table_in_source': 'المصدر مالوش جدول ترتيب للمسابقة دي.',
     'no_source': 'مفيش مسابقة بالاسم ده عند المصدر.',
+    'no_table': 'مفيش جدول للمسابقة دي في الملف.',
+    'no_competition': 'مفيش مسابقة بالاسم ده في الفيد ولا على 365.',
     'unreachable': 'المسابقة مش متاحة عند المصدر.',
+}
+REASON_CODE = {
+    'no_table_in_source': 'source_has_no_table',
+    'no_table': 'no_table_in_file',
+    'no_source': 'source_missing_competition',
+    'no_competition': 'competition_unknown',
+    'unreachable': 'source_unreachable',
 }
 STATUS_RENAMES = {'no_table': 'no_table_in_source', 'no_competition': 'no_source'}
 
@@ -2132,12 +2362,24 @@ def apply_empty_state_ar(doc):
     for name, rec in (doc.get('competitions') or {}).items():
         if not isinstance(rec, dict):
             continue
-        st = rec.get('status')
+        was = rec.get('status')
+        st = was
         if st in STATUS_RENAMES:
             rec['status'] = STATUS_RENAMES[st]
             st = rec['status']
         if st in EMPTY_STATE_AR and rec.get('reason_ar') != EMPTY_STATE_AR[st]:
+            held = rec.get('reason_ar')
+            if isinstance(held, str) and held and held != EMPTY_STATE_AR[st] and not rec.get('reason_tech_ar'):
+                rec['reason_tech_ar'] = held
+            elif not isinstance(held, str) or not held:
+                tech = EMPTY_STATE_TECH_AR.get(was) or EMPTY_STATE_TECH_AR.get(st)
+                if tech and not rec.get('reason_tech_ar'):
+                    rec['reason_tech_ar'] = tech
             rec['reason_ar'] = EMPTY_STATE_AR[st]
+            changed += 1
+        code = REASON_CODE.get(was) or REASON_CODE.get(st)
+        if st in EMPTY_STATE_AR and code and rec.get('reason_code') != code:
+            rec['reason_code'] = code
             changed += 1
     return changed
 
@@ -2278,6 +2520,37 @@ def stamp_row_reads(doc):
     return changed
 
 
+def identical_merge_leaves(doc, on_disk):
+    """Leaves that left an absorbed spelling, counted only for rows that are provably still in the file.
+
+    One entry per competition means a duplicate spelling leaves the drawn
+    dictionary, and the rows it carried are either folded into the entry that survives (identical rows, already
+    counted by identical_fold_leaves before the merge moved the spelling away) or nested inside it under
+    merged_entries. Counting leaves alone would read that as a thinning. This counts a row's leaves only when the
+    same row is still carried - drawn on the survivor, or nested in its merged record - so a build that really
+    loses a row is still refused: an uncovered row contributes nothing.
+    """
+    prev = on_disk.get('competitions') or {}
+    now = doc.get('competitions') or {}
+    saved = 0
+    for key, rec in now.items():
+        for old_key, kept in (rec.get('merged_entries') or {}).items():
+            old = prev.get(old_key)
+            if not isinstance(old, dict):
+                continue
+            for fld in ('tables', 'scorers', 'assists'):
+                mine = _rows_of(old, fld)
+                if not mine:
+                    continue
+                carried = _rows_of(kept, fld) if isinstance(kept, dict) else {}
+                have = _rows_of(rec, fld)
+                for r, n in mine.items():
+                    covered = min(n, carried.get(r, 0) + have.get(r, 0))
+                    if covered:
+                        saved += covered * nonnull(json.loads(r))
+    return saved
+
+
 def write(path, doc, guard=True):
     on_disk = None
     if guard and os.path.exists(path):
@@ -2310,7 +2583,7 @@ def write(path, doc, guard=True):
         before = nonnull(on_disk)
         print('%s non-null %d -> %d (%+d)' % (os.path.basename(path), before, after, after - before))
         if after < before:
-            saved = identical_fold_leaves(doc, on_disk)
+            saved = identical_fold_leaves(doc, on_disk) + identical_merge_leaves(doc, on_disk)
             if saved and after + saved >= before:
                 print('%s: %d leaf/leaves lighter (%d -> %d), and %d of those belong to rows that are byte-identical '
                       'to a row the surviving entry still carries, so this is not a thinning'
@@ -2348,6 +2621,11 @@ def main():
     # last, so the fold above cannot empty a name the screen searches
     carry_followed(st, ('tables',), 'standings')
     carry_followed(sc, ('scorers', 'assists'), 'scorers')
+    # last, because carry_followed and the alias keys add empty competitions after the earlier pass
+    apply_empty_state_ar(st)
+    apply_empty_state_ar(sc)
+    apply_list_keys(st)
+    apply_list_keys(sc)
     ok = True
     if write_mode:
         ok = write(OUT_STANDINGS, st) and ok

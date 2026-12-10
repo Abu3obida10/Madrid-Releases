@@ -1,7 +1,13 @@
 """A match that disappeared from the source's listing stays bound to the game id that produced its XI."""
+import os
+import sys
 import unittest
 
-import lineup_carry
+# the module lives in scripts/, and a test that only imports by bare name passes under one runner and fails under
+# the next: `python3 -m unittest tests.test_lineup_carry` from the repo root could not find it at all.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+
+import lineup_carry  # noqa: E402
 
 SIDE = {"starters": [{"player_id": 1, "position": "GK"}]}
 

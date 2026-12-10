@@ -1,8 +1,14 @@
 """The listing cache: a day with a fixture inside two hours is read now, any other day keeps six hours."""
 import datetime
+import os
+import sys
 import unittest
 
-import listing_ttl
+# the module lives in scripts/, and a test that only imports by bare name passes under one runner and fails under
+# the next: `python3 -m unittest tests.test_listing_ttl` from the repo root could not find it at all.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+
+import listing_ttl  # noqa: E402
 
 UTC = datetime.timezone.utc
 NOW = datetime.datetime(2026, 12, 8, 22, 0, tzinfo=UTC)

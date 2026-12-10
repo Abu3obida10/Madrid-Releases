@@ -84,8 +84,17 @@ NOT_FETCHED = {
         'measured_at': '2026-12-10T13:58:00Z',
     },
     'matches_today2': {
+        # Owner 2026-12-10 (parent 15:08): closed by the measure, not by the look. Its 19 posts are subscription
+        # adverts with one picture each, and the fixture table is inside the picture: the caption names the round
+        # («التوقيت + القنوات الناقلة + المعلّقين») and carries no rows. Measured on the round-15 picture with
+        # tesseract ara+eng: 787 characters read, and the team names come back mangled («الدرعيخ», «الشيحاء»)
+        # while two lines did name a commentator the centre already knows (سليمان الشريف, راشد الدوسري) - and
+        # neither line could be attached to a fixture, so `contributed` stayed 0. The eight Saudi fixtures the
+        # picture covers are already in the centre with their channel (ثمانية 1 / ثمانية 2); four of them carry
+        # no commentator, and a name read off a mangled line is exactly the invented value this lane must not
+        # publish.
         'state': 'read_no_yield',
-        'why': 'publishes subscription adverts, not channel names',
+        'why': 'الجدول جوه صورة: القارئ بيقرا 787 حرف وبيطلّع أسماء الفرق مشوّهة، فمفيش صف بيتطابق (contributed 0)',
         'last_post_at': '2026-12-10T09:52:21Z',
         'measured_at': '2026-12-10T13:58:00Z',
     },

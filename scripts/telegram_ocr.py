@@ -41,8 +41,17 @@ ALIAS = os.path.join(ROOT, 'channel_alias_ar.json')
 MC = os.path.join(ROOT, 'match_channels.json')
 TESSDATA = os.environ.get('TESSDATA_PREFIX') or '/tmp/tessdata'
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'}
-CHANNELS = ['OWSR_3', 'matches_today2', 'magicoo3', 'infosat44',
-            'AlwanSports', 'sport_news_6', 'Offsideahdaff']
+CHANNELS_ALL = ['OWSR_3', 'matches_today2', 'magicoo3', 'infosat44',
+                'AlwanSports', 'sport_news_6', 'Offsideahdaff']
+# Owner 2026-12-10 (parent 15:08): a channel closed in the shared registry is not read here either. This lane
+# kept its own list, so a channel the other two lanes had stopped fetching was still costing six picture reads
+# and six OCR runs every cycle - and matches_today2 was one of them. One registry, three lanes.
+try:  # noqa: SIM105 - optional: a tree without the status module still reads its channels
+    import telegram_channels_status as _tcs
+    _NOT_FETCHED = _tcs.NOT_FETCHED
+except Exception:  # noqa: BLE001
+    _NOT_FETCHED = {}
+CHANNELS = [c for c in CHANNELS_ALL if c not in _NOT_FETCHED]
 # Owner 2026-12-09 (parent): `matches_today2317260` left CHANNELS, and the removal is recorded here rather than
 # dropped in silence. The news lane checked it: t.me/s/matches_today2317260 answers with the «Contact @…»
 # placeholder and no subscribers - the account does not exist - so this lane fetched it every cycle and could

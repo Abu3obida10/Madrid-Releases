@@ -1336,6 +1336,12 @@ def mismatch_keys(doc):
 # 466 false alarms buries the one that is real. The list is explicit so a new stamp has to be named here, and the
 # guard below refuses a write that lets one through.
 BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built_at_utc',
+                  # The age of the row's own content and the fields that cannot state theirs. Both are computed
+                  # at write time from stamps already on the row, so they differ from the published document on
+                  # every build and name no page: a stop that lists them says nothing about the fixture. Left out
+                  # of this list they held 371 rows on the 15:37Z build - 654 stopped where there had been 283 -
+                  # and every one of those stops named `data_as_of` first.
+                  'data_as_of', 'data_as_of_absent',
                   # the score the goals list was checked against: derived from the row's own score, not stated by
                   # any page, so it is a mark this build writes and never a value a page stopped stating
                   'score_at_validation',

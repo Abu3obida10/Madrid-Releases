@@ -3125,7 +3125,7 @@ def commentator_provenance_line(rows):
     for st in COMMENTATOR_PAGE_STATES:
         # counted over every named row, not only the ones with no page: a row whose page printed the name carries
         # `page_printed_the_name` too, and a line that skipped it would report 38 where the file holds 146.
-        n = sum(1 for r in named if r.get('commentator_page_state') == st)
+        n = sum(1 for r in (rows or []) if r.get('commentator_page_state') == st)
         if n:
             states[st] = n
     breakdown = ' | '.join('%s %d' % (k, v) for k, v in states.items()) or 'no state written'
@@ -3313,6 +3313,9 @@ COMMENTATOR_PAGE_STATES = (
                                       # match, on a sampled finding recorded in channel_ys_layer.json
     'fixture_page_carries_no_name',   # the fixture's own page exists and carries no name for this row
     'no_link',                        # the fixture has no page at all
+    'not_attempted',                  # nobody tried: no read time, no page, no source said anything - the state
+                                      # that says so instead of borrowing `no_link`, which claims a page is absent
+                                      # when what is absent is the attempt
 )
 
 
@@ -3350,6 +3353,16 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
     """
     name = (rec.get('commentator_ar') or '').strip()
     if not name:
+        # 2026-12-10: this state was written only for rows that carried a name, so 425 rows with no name could not
+        # say whether anybody had looked - "nobody looked" and "looked, printed nobody" were the same shape in the
+        # file. A row with its own `commentator_state` already says which it is and is left alone; otherwise the
+        # row's read clock decides, and a row with no read clock says `not_attempted` rather than borrowing a reason.
+        if str(rec.get('commentator_state') or '').strip():
+            return 0
+        want = 'page_read_no_name' if str(rec.get('read_at_utc') or '').strip() else 'not_attempted'
+        if rec.get('commentator_page_state') != want:
+            rec['commentator_page_state'] = want
+            return 1
         return 0
     prov = rec.get('commentator_provenance')
     prov = prov if isinstance(prov, dict) else {}

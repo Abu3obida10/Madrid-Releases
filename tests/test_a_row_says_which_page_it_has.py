@@ -110,10 +110,12 @@ class TheEightStates(unittest.TestCase):
         self.assertEqual(rec['commentator_page_state'], 'page_printed_the_name')
         self.assertEqual(B.settle_commentator_page_state(rec, {}, {}), 0)
 
-    def test_a_row_with_no_name_carries_no_state(self):
+    def test_a_row_with_no_name_says_what_happened_to_its_page(self):
+        # 2026-12-10: this used to assert no state, which is how 425 rows ended up unable to say whether anybody
+        # had looked. A row read at a time says so; a row nobody tried says `not_attempted`.
         rec = row(commentator_ar=None)
         B.settle_commentator_page_state(rec, {}, {})
-        self.assertNotIn('commentator_page_state', rec)
+        self.assertEqual(rec['commentator_page_state'], 'page_read_no_name')
 
     def test_a_legacy_key_finds_the_page(self):
         rec = row(match_key='2026-12-05|15:00|ys:1|ys:2', legacy_keys=['old|key'])
@@ -140,9 +142,30 @@ class TheLineCountsTheStates(unittest.TestCase):
         self.assertIn('page_read_no_name 2', line)
         self.assertIn('page_read_failed 1', line)
 
-    def test_the_states_are_the_eight_documented_ones(self):
-        self.assertEqual(len(B.COMMENTATOR_PAGE_STATES), 8)
-        self.assertEqual(len(set(B.COMMENTATOR_PAGE_STATES)), 8)
+    def test_the_states_are_the_nine_documented_ones(self):
+        # 2026-12-10: `not_attempted` is the ninth. A row nobody tried says that, instead of borrowing `no_link`,
+        # which claims a page is absent when nothing ever measured the page.
+        self.assertEqual(len(B.COMMENTATOR_PAGE_STATES), 9)
+        self.assertEqual(len(set(B.COMMENTATOR_PAGE_STATES)), 9)
+
+
+class ARowWithNoNameSaysWhetherAnybodyLooked(unittest.TestCase):
+    """The state was written only for rows that had a name, so 425 rows could not say if anybody had looked."""
+
+    def test_a_row_with_a_read_time_was_read_and_named_nobody(self):
+        rec = row(commentator_ar=None, read_at_utc=WHEN)
+        B.settle_commentator_page_state(rec, {}, {})
+        self.assertEqual(rec['commentator_page_state'], 'page_read_no_name')
+
+    def test_a_row_with_no_read_time_says_not_attempted_not_no_link(self):
+        rec = row(commentator_ar=None, read_at_utc='')
+        B.settle_commentator_page_state(rec, {}, {})
+        self.assertEqual(rec['commentator_page_state'], 'not_attempted')
+
+    def test_a_row_that_already_says_which_it_is_is_left_alone(self):
+        rec = row(commentator_ar=None, commentator_state='not_listed')
+        B.settle_commentator_page_state(rec, {}, {})
+        self.assertNotIn('commentator_page_state', rec)
 
 
 class NoReadTimeWithoutTheStoreItCameFrom(unittest.TestCase):
@@ -168,6 +191,8 @@ class NoReadTimeWithoutTheStoreItCameFrom(unittest.TestCase):
             (row(), {}, {}),
             (row(source_url='https://www.kooora.com/?m=1'), {}, {}),
             (row(source_url=''), {}, {}),
+            (row(commentator_ar=None), {}, {}),                      # read, and printed nobody
+            (row(commentator_ar=None, read_at_utc=''), {}, {}),      # nobody looked: the row says so
         ]
 
     def test_the_branches_reach_all_eight_states(self):

@@ -664,6 +664,29 @@ EXPECTED_CLOCK_ZONE = "America/Los_Angeles"
 CLOCK_ZONE_COVERAGE = 607
 CLOCK_ZONE_COVERAGE_MEASURED = "2026-12-09T06:50Z"
 
+# Pipeline parent 2026-12-10: the zone check ran on the centre only, and the centre carries a window - so a file
+# holding twelve rows read in another zone showed three, and the file that holds all of them was never asked. The
+# check runs on match_channels.json now, and that file's first measurement is a debt, not a clean file: one read at
+# 2026-12-10T10:50:27Z converted twelve 2026-12-11 fixtures in a session whose settings page said Asia/Riyadh while
+# its clocks sat six hours behind UTC, and every one of them moved nine hours (commit f0c9fc52). The centre shows
+# three of the same twelve because that is its window.
+#
+# The ceiling is the size of that debt and nothing else: the check reports the number while it is at or below it and
+# fails the run the moment it grows. The rewrite that restores the twelve rows brings the count to zero, and this
+# constant goes to 0 in the same commit - a ceiling that outlives the debt it records is a threshold that widened
+# itself.
+CLOCK_ZONE_CHANGED_CEILING = 12
+CLOCK_ZONE_CHANGED_CEILING_MEASURED = "2026-12-10T10:50:27Z"
+# The ceiling belongs to the file the debt was measured on and nowhere else. The centre keeps failing on the three
+# rows inside its window exactly as it did before this check reached the channels file, so nothing here turns a red
+# run green: the number the centre shows is the same number, and the rewrite clears both.
+CLOCK_ZONE_CHANGED_CEILING_BY_FILE = {"match_channels.json": CLOCK_ZONE_CHANGED_CEILING}
+
+# The population each file can offer the coverage check. The centre's is its rows; the channels file only carries a
+# zone on the rows that name their sources, so its floor is measured on those (36 on 2026-12-10T10:50:27Z, of which
+# 12 carry a zone and 24 do not).
+CLOCK_ZONE_POPULATION_FLOOR = {"match_center.json": 607, "match_channels.json": 36}
+
 # The population rule is about results, not about rows. "A row whose kickoff has not
 # passed cannot be missing a score" is true of the checks that read a score, a clock or a goal, and it is false of
 # every check that reads a field: a missing crest, an em dash in a rendered value, a kickoff that names its sources
@@ -708,6 +731,9 @@ FAILING_CHECKS = frozenset({
 # anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
 # direction of the default does not change - it just says out loud that nobody has classified it yet.
 REPORTING_CHECKS = frozenset({
+    # the display-zone debt on match_channels.json, recorded with its size and its measurement date: it reports the
+    # number while it is at or below the ceiling and fails the run the moment it grows
+    "clock_zone_changed_within_the_recorded_debt",
     # A row whose kickoff this feed cannot defend, and a row that carries no status
     # and no reason. Neither is a violation of the row's own data: the first is a measurement nobody can stand
     # behind, the second is a sentence the writer owes and has not written. Both name their rows.
@@ -3345,10 +3371,18 @@ def check_clock_zone(res, rows, ctx):
     if not wrong:
         return
     keys = {k for k, _z in wrong}
+    detail = "%d rows read in %s instead of %s" % (len(keys), ", ".join(sorted({z for _k, z in wrong})),
+                                                  EXPECTED_CLOCK_ZONE)
+    sample = ["%s read in %s" % (k, z) for k, z in wrong[:5]]
+    _ceiling = CLOCK_ZONE_CHANGED_CEILING_BY_FILE.get((ctx or {}).get("file_name") or "", 0)
+    if len(keys) <= _ceiling:
+        # the recorded debt: reported on every run with its size, so it cannot become the new normal in silence
+        add_warning(res, "clock_zone_changed_within_the_recorded_debt", len(keys),
+                    "%s (ceiling %d, measured %s - the debt is recorded, not cleared)"
+                    % (detail, _ceiling, CLOCK_ZONE_CHANGED_CEILING_MEASURED), sample)
+        return
     add_error(res, "clock_zone_changed", len(keys),
-              "%d rows read in %s instead of %s" % (len(keys), ", ".join(sorted({z for _k, z in wrong})),
-                                                    EXPECTED_CLOCK_ZONE),
-              ["%s read in %s" % (k, z) for k, z in wrong[:5]])
+              "%s (above the recorded ceiling of %d)" % (detail, _ceiling) if _ceiling else detail, sample)
 
 
 def check_clock_zone_coverage(res, rows, ctx):
@@ -3361,7 +3395,11 @@ def check_clock_zone_coverage(res, rows, ctx):
     another row somewhere carried one. This asks the question a row leaving the file cannot move: of the rows that
     name their sources, which ones do not say their zone.
     """
-    if len(rows) < CLOCK_ZONE_COVERAGE:
+    _name = (ctx or {}).get("file_name") or "match_center.json"
+    _floor = CLOCK_ZONE_POPULATION_FLOOR.get(_name, CLOCK_ZONE_COVERAGE)
+    _with_sources = [(k, m) for k, m in rows if m.get("kickoff_sources")]
+    _population = len(rows) if _name == "match_center.json" else len(_with_sources)
+    if _population < _floor:
         # Not the feed this number was measured on: a fixture, or a file that has already lost most of its rows - and
         # a file that small is counted by the row checks. Judging coverage here would read a three-row fixture as a
         # blind feed and stop a publish over a test.
@@ -3371,8 +3409,8 @@ def check_clock_zone_coverage(res, rows, ctx):
         # floor was met by neither and the check had never examined a single row in the served file. It was in the
         # green list the whole time. A check with a floor now says it did not run, by name, whenever it does not.
         add_warning(res, "floor_not_met", 1,
-                    "clock_zone_coverage did not run: %d rows is below its floor of %d"
-                    % (len(rows), CLOCK_ZONE_COVERAGE), [[len(rows), CLOCK_ZONE_COVERAGE]])
+                    "clock_zone_coverage did not run on %s: %d rows is below its floor of %d"
+                    % (_name, _population, _floor), [[_population, _floor]])
         return
     with_sources = [(k, m) for k, m in rows if m.get("kickoff_sources")]
     missing = [k for k, m in with_sources
@@ -3440,6 +3478,9 @@ CUSTOM = {
     "match_center.json": [check_match_center, check_score_read, check_crest_coverage, check_legacy_keys,
                           check_score_provenance, check_clock_zone, check_clock_zone_coverage,
                           check_canon_fallback_backing],
+    # the file the trap is written in, not only the copy the centre serves: the centre carries a window, so twelve
+    # rows read in another zone showed three and the file holding all twelve was never asked.
+    "match_channels.json": [check_clock_zone, check_clock_zone_coverage],
     "match_stats.json": [check_match_stats],
     "match_satellite_verified.json": [check_frequencies],
     "channels_frequencies.json": [check_channel_frequencies],
@@ -4037,6 +4078,7 @@ def validate_file(name, path, spec, ctx):
     check_int_ranges(res, all_rows)
     check_photos(res, all_rows)
     check_crest_urls(res, all_rows, ctx["sample"], ctx["offline"])
+    ctx["file_name"] = name          # a check that must know which file it is judging reads this
     for fn in CUSTOM.get(name, []):
         # A check whose subject is a result reads the population; every other check reads every row. The list is
         # KICKOFF_PASSED_ONLY, and it is short on purpose: a check added there stops seeing 401 of 699 rows.

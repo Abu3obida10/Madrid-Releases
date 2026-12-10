@@ -149,13 +149,33 @@ def load_365_ids():
     return out
 
 
+# 365 marks a finished game with this status group; anything else is a match that can still gain numbers.
+FINISHED_365_STATUS_GROUP = '4'
+
+
+def game_365_is_final(reply):
+    """Whether a 365 reply is a finished match, so a cached copy of it can stand for a live read.
+
+    A reply written before kickoff carries empty lineups and no per-player numbers, and reusing it makes that
+    emptiness permanent: 332 published documents said the game states no player numbers while the same game read
+    live carried 31 rows. Only a finished game is cached as final; a match still to be played, or being played, is
+    read again on every build.
+    """
+    game = (reply or {}).get('game') or {}
+    return str(game.get('statusGroup')) == FINISHED_365_STATUS_GROUP
+
+
 def game_365(game_id, refresh=False):
     """One 365 game, cached on disk so a fixture is read once per build rather than once per field."""
     path = os.path.join(ROOT, G365_CACHE, 'game_%s.json' % game_id)
     if not refresh and os.path.exists(path):
         try:
             with open(path, encoding='utf-8') as f:
-                return json.load(f)
+                cached = json.load(f)
+            # A cached reply for a match that has not finished is a snapshot, not an answer: it is read again, so a
+            # game that has since kicked off, scored or ended is not published as the empty state it had at first.
+            if game_365_is_final(cached):
+                return cached
         except (OSError, ValueError):
             pass
     url = GAME_365_URL % game_id
@@ -5235,6 +5255,39 @@ def player_match_stats(game, game_id):
     return block
 
 
+def player_stats_verdict(reply, game_id, home_ar, away_ar, kickoff_utc=None):
+    """The player block for this fixture, or the reason there is none, with the four states kept apart.
+
+    A failed read, a game that names other clubs, a match that has not finished and a finished match whose reply
+    states no per-player numbers are four different facts. One sentence for all of them tells a reader something
+    false about at least three, and a reader who cannot trust `absent` cannot trust the file.
+    """
+    if not isinstance(reply, dict) or reply.get('error'):
+        return None, ('read_failed (365, %s): the game for this fixture could not be read, so no source states its '
+                      'player numbers' % str((reply or {}).get('error'))[:160])
+    game = reply.get('game')
+    if not isinstance(game, dict):
+        return None, 'read_failed (365): the reply carries no game object'
+    home = (game.get('homeCompetitor') or {}).get('name') or ''
+    away = (game.get('awayCompetitor') or {}).get('name') or ''
+    home_ok, away_ok = name_close(home, home_ar), name_close(away, away_ar)
+    if not (home_ok and away_ok):
+        # The same rule the venue is read under: one competitor matching exactly at the row's own kickoff names the
+        # same fixture, because a club cannot play two matches at the same instant. Without it a game for another
+        # match would publish another match's players, which is worse than publishing none.
+        if not (same_kickoff_utc(game.get('startTime'), kickoff_utc) and (home_ok or away_ok)):
+            return None, ('the 365 game names %s x %s, not this fixture, so its player numbers are not published'
+                          % (home, away))
+    block = player_match_stats(reply, game_id)
+    if block:
+        return block, None
+    status = str(game.get('statusText') or '').strip()
+    if not game_365_is_final(reply):
+        return None, ('not_played_yet: the 365 game has not finished (%s), so it states no per-player numbers'
+                      % (status or 'no status text'))
+    return None, 'the 365 game finished and states no per-player numbers for this match'
+
+
 def players_block(side, tb, names):
     """The team page's own stars, with the numbers that page states for each of them.
 
@@ -6002,13 +6055,12 @@ def main():
             # so this is a second look at one response rather than a new request. A game with no player numbers
             # (a fixture that has not kicked off) publishes no block, and says so in `absent` rather than shipping
             # an empty one.
-            _ps = player_match_stats(_g365, fid)
+            _ps, _ps_why = player_stats_verdict(_g365, fid, doc.get('home_ar'), doc.get('away_ar'),
+                                                doc.get('kickoff_utc'))
             if _ps:
                 doc['player_stats'] = _ps
-            else:
-                doc.setdefault('absent', {})['player_stats'] = (
-                    'no_player_stats_in_the_365_game: the game this fixture resolved to states no per-player '
-                    'numbers (a fixture that has not been played has none)')
+            elif _ps_why:
+                doc.setdefault('absent', {})['player_stats'] = _ps_why
             # The venue and the referee are the two fields the gate counts as missing, and 365 is a source for
             # both: a row whose coverage says "read this cycle" must name this read, or the row publishes a
             # value and a statement that no source states it in the same document.

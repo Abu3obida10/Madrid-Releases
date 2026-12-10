@@ -5312,6 +5312,83 @@ def player_stats_verdict(reply, game_id, home_ar, away_ar, kickoff_utc=None):
     return None, 'the 365 game finished and states no per-player numbers for this match'
 
 
+# The first words of every sentence `player_stats_verdict` can return. A document that carries a sentence
+# starting with none of them was written by a verdict this file no longer runs, and the row it sits on is a claim
+# about a check nobody performed this cycle: 31 published rows carried "the game this fixture resolved to states
+# no per-player numbers (a fixture that has not been played has none)" after the four-way verdict replaced that one
+# sentence, and 11 of them were matches the row itself calls finished. The list is checked against the verdict in
+# tests/test_details_a_carried_reason_is_not_repeated.py, so a new branch that forgets it here fails there.
+REASON_WORDING = {
+    'player_stats': ('read_failed (365', 'the 365 game names ', 'not_played_yet:',
+                     'the 365 game finished and states no per-player numbers'),
+}
+
+
+def reason_is_current_wording(field, reason):
+    """Whether this sentence is one the current verdict for `field` can still write."""
+    text = str(reason or '')
+    return any(text.startswith(prefix) for prefix in REASON_WORDING.get(field, ()))
+
+
+def restate_player_stats_reason(doc):
+    """The player-numbers sentence for a document, from the facts the document itself carries.
+
+    Two of the verdict's four states are settled without a read: a match the row calls finished and carries no
+    numbers for, and a fixture that has not started. Those are restated here in the verdict's own words, because
+    the carried sentence is being replaced for its wording, not because the fact behind it is in doubt. The other
+    two name a read - its error, or the clubs the game named - and no read this cycle can support them, so they
+    are not restated: the sentence goes and the next read states the true one.
+    """
+    if doc.get('player_stats'):
+        return None
+    status = str(doc.get('status') or '')
+    if status == 'finished':
+        return 'the 365 game finished and states no per-player numbers for this match'
+    if status == 'not_started':
+        return 'not_played_yet: the 365 game has not finished, so it states no per-player numbers'
+    return None
+
+
+RESTATERS = {'player_stats': restate_player_stats_reason}
+
+
+def rederive_carried_reasons(doc):
+    """Restate or drop every missing-reason on this document that the current code would not write.
+
+    A row the centre holds, or one this build republishes without reading its source again, keeps the `absent` map
+    it already had - and with it sentences written by a verdict that has since changed. The value being carried is
+    the source's answer and stays; the sentence is this build's account of a check, and a check this build did not
+    run is not an account it can give. So a carried sentence in an older wording is restated from the document's
+    own facts where they settle it, and otherwise removed with the removal recorded in `absent_dropped`, which is
+    where every other audited removal on this row already lands.
+
+    Returns the number of reasons it touched.
+    """
+    absent = doc.get('absent')
+    if not isinstance(absent, dict):
+        return 0
+    touched = 0
+    for field in REASON_WORDING:
+        reason = absent.get(field)
+        if not reason or reason_is_current_wording(field, reason):
+            continue
+        restater = RESTATERS.get(field)
+        restated = restater(doc) if restater else None
+        if restated:
+            absent[field] = restated
+        else:
+            gone = absent.pop(field)
+            dropped = doc.get('absent_dropped')
+            if not isinstance(dropped, dict):
+                dropped = {}
+                doc['absent_dropped'] = dropped
+            dropped[field] = ('this reason was written in an older wording (%s) and this build did not read the '
+                              'source again, so it is not repeated; the next read states the current one'
+                              % str(gone)[:160])
+        touched += 1
+    return touched
+
+
 def players_block(side, tb, names):
     """The team page's own stars, with the numbers that page states for each of them.
 
@@ -6854,6 +6931,9 @@ def main():
             # through team_info_block again, so the block it carries is the one that would ship
             drop_past_next_match(doc)
             decode_entities_once(doc)
+            # A sentence an earlier build wrote describes a check this build did not run, so it is restated from
+            # the facts on the row or it goes - a stale reason is not a reason this build can stand behind.
+            rederive_carried_reasons(doc)
             doc['written_at'] = _stamp
             _name = slug(mk) + '.json'
             _wrote.add(_name)
@@ -6951,6 +7031,8 @@ def main():
                 if json.dumps(_d['h2h'], sort_keys=True, ensure_ascii=False) != _h2h_before:
                     _changed = True
             if decode_entities_once(_d):
+                _changed = True
+            if rederive_carried_reasons(_d):
                 _changed = True
             if _changed:
                 with open(_p, 'w', encoding='utf-8') as f:

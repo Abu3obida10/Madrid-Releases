@@ -6079,6 +6079,63 @@ def attach_value_ages(rows, now=None):
     return counts
 
 
+CHANNEL_STATE_NOT_CHECKED = 'not_checked'
+CHANNEL_STATE_NONE_AVAILABLE = 'none_available'
+CHANNEL_NOTHING_READ = 'no_channel_read_recorded'
+
+
+def settle_channel_provenance(doc):
+    """Every row with no channel says why it has none, and says it plainly (parent 2026-12-10).
+
+    A null `channel_ar` used to sit beside a state word and nothing else, so a row nobody had read and a row whose
+    source named no broadcaster both arrived as "no channel" and a screen could not tell them apart.
+    `channel_provenance` now carries `{state, reason, checked_at}`:
+
+      - `not_checked`: nothing read this row, so the row claims nothing about what exists. It is published as it is.
+        Its `reason` is the row's own state token, never the Arabic note beside it: that note says the broadcaster has
+        not been announced, which is a claim about the world and cannot stand on a row that was not read. The note
+        stays where it is; it is not borrowed as this field's reason.
+      - `none_available`: a read happened and the row still holds no channel. Here the note is the finding of that
+        read, so it is the reason.
+
+    The read decides, not the state word: on the served file 70 rows carry a read time and 370 do not, and the words
+    are split differently - 21 rows read and still say `not_published_yet`, while all 15 rows saying
+    `no_broadcaster_named` carry no read at all and land here as `not_checked` with that word kept as their reason.
+
+    `checked_at` is the time of the read behind the state, and null exactly when there was no read.
+
+    A row that already carried a `channel_provenance` dict keeps every key it had; the state is added beside them.
+    Returns (rows marked not_checked, rows marked none_available).
+    """
+    not_checked = none_available = 0
+    for rec in doc.get('matches') or []:
+        if (rec.get('channel_ar') or '').strip():
+            continue
+        state = str(rec.get('channel_state') or '').strip()
+        note = (rec.get('channel_state_note_ar') or '').strip()
+        # `none_available` is a finding, so it needs a read behind it: the state word alone is not evidence. On the
+        # served file all 15 rows saying `no_broadcaster_named` carry no read time and no source url at all, so the
+        # word is a claim nothing paid for - they are published as `not_checked` with that word kept as the reason.
+        read = rec.get('channel_read_at_utc') or rec.get('read_at_utc')
+        if read:
+            prov = {'state': CHANNEL_STATE_NONE_AVAILABLE,
+                    'reason': note or state,
+                    'checked_at': read}
+            none_available += 1
+        else:
+            prov = {'state': CHANNEL_STATE_NOT_CHECKED,
+                    'reason': state or CHANNEL_NOTHING_READ,
+                    'checked_at': rec.get('channel_read_at_utc')}
+            not_checked += 1
+        old = rec.get('channel_provenance')
+        if isinstance(old, dict):
+            merged = dict(old)
+            merged.update(prov)
+            prov = merged
+        rec['channel_provenance'] = prov
+    return not_checked, none_available
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--no-network', action='store_true', help='use the repo copies only (tests, offline runs)')
@@ -6360,6 +6417,8 @@ def main(argv=None):
         import sys as _sys
         _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from feed_stamp import save_feed
+    nc, na = settle_channel_provenance(doc)
+    print('channel_ar: %d rows say not_checked | %d say none_available' % (nc, na))
     fresh, stale, no_read = settle_referee_reading(doc, now_utc())
     print('referee_ar: %d read for this build | %d older | %d with no read time' % (fresh, stale, no_read))
     changed, marker = save_feed(CENTER, doc)

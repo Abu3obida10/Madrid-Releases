@@ -3441,6 +3441,35 @@ def feed_content_is_stale(rows, now):
 
 # «الليستة تتفتح لما أحدث صف فيها أحدث من أحدث صف في الميرور بأكتر من ~٢٠ دقيقة».
 LIST_AHEAD_MIN = 20
+# A desk whose first address is a Google News query costs one request per build to the same host, and five desks
+# on a two-minute cadence is ~120 requests an hour at Google - measured 2026-12-10 11:40Z over the 24 builds of
+# the previous hour, one of which came back 429. The comparison the mirror exists for is a fact that moves in
+# minutes, not seconds, so it is asked once every six builds (~14 minutes at the measured 2.3-minute cadence)
+# instead of every build: the same signal for a sixth of the requests. Two desks are exempt - one whose mirror is
+# the only road it has, and one whose list has never served - because for them the mirror is the answer, not the
+# check.
+MIRROR_EVERY_BUILDS = 6
+
+
+def mirror_fetch_due(src, prev_health, now):
+    """(due, cache): whether this build asks Google for this desk's mirror, and what the last answer was.
+
+    The cache is what the skipped builds read: the newest row the mirror carried, and the newest row of it that
+    could be published. A comparison against a number nobody can see is not a comparison, so `checked_at` travels
+    with it and the served row says how old the check is instead of leaving the reader to read "no difference"
+    into "not asked".
+    """
+    if 'news.google.com' not in (src.get('url') or ''):
+        return True, {}
+    cache = (((prev_health or {}).get('mirror_cache') or {}).get(src.get('name'))) or {}
+    if not src.get('list_url'):
+        # the mirror is this desk's only road: it is not a check, it is the source
+        return True, cache
+    if not cache:
+        return True, {}
+    if int(cache.get('builds_since') or 0) + 1 >= MIRROR_EVERY_BUILDS:
+        return True, cache
+    return False, cache
 
 
 def list_serves(list_rows, mirror_rows, now):
@@ -4961,6 +4990,11 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # reason for. It reads zero on a normal build, and when it is not zero it names the feed in `not_read`.
     _unexplained_names = [r['name'] for r in not_read_rows if r.get('state') == 'unread']
     return {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            # what the next build reads instead of asking Google again: per desk, when its mirror was last asked
+            # and what it carried. It lives in the health block because that block is the only state the builder
+            # reads back from its own previous output.
+            'mirror_cache': {n: v['mirror_cache_entry'] for n, v in (feed_health or {}).items()
+                             if v.get('mirror_cache_entry')},
             'ok': _accounted,
             # A source that is declared and not working, with its reason written down,
             # is a degraded feed rather than a red gate. This says so without moving `ok`.
@@ -5216,6 +5250,7 @@ def main(argv):
                                'per': {k: v for k, v in per[name].items() if k != 'cached'}}
     save_channel_cache(channel_cache)
     feeds, feed_health = [], {}
+    mirror_fetches = mirror_skips = list_rereads = 0
     for src in FEEDS:
         if src.get('fetch') is False:
             # A desk the site refuses is not fetched again. A 301 loop every cycle
@@ -5227,6 +5262,7 @@ def main(argv):
         retried = False
         diag = {}
         page_fetch = None
+        fallback_fetch = False
         try:
             if src.get('page_kind'):
                 # A desk whose own site lists its articles is read there, and only there: its Google mirror
@@ -5247,10 +5283,27 @@ def main(argv):
                                ('undated', diag.get('undated')), ('error', diag.get('error')))
                               if v is not None}
             else:
-                text, retried = fetch_feed(src, now)
-                rows = parse_feed(text, src, diag)
+                due, cached = mirror_fetch_due(src, prev_health, now)
+                builds_since = 0 if due else int(cached.get('builds_since') or 0) + 1
+                if due:
+                    text, retried = fetch_feed(src, now)
+                    rows = parse_feed(text, src, diag)
+                    mirror_fetches += 1
+                else:
+                    # the mirror was asked recently enough: this build reads the list (every build, one request)
+                    # and falls back to the mirror only if the list does not serve. Nothing is published from a
+                    # comparison - only from rows - so an empty `rows` here cannot reach the strip.
+                    rows = []
+                    mirror_skips += 1
                 mirror_rows = sum(1 for r in rows if is_mirror_link(r[2] if len(r) > 2 else None))
-                served_by = 'mirror'
+                # what the mirror carried, read here and not after the list: once the list serves, `rows` is the
+                # list's, and a cache built from those rows would compare the list against itself on the next
+                # skipped build and reject it - a desk that publishes nothing because it was measured wrong.
+                mirror_newest_row = (rows[0][0] if rows else None) if due else cached.get('newest')
+                mirror_pub_newest_row = (next((r[0] for r in rows
+                                               if not is_mirror_link(r[2] if len(r) > 2 else None)), None)
+                                         if due else cached.get('publishable_newest'))
+                served_by = 'mirror' if due else 'cached'
             list_in_window = None
             list_fetch = None
             # The list is opened when it is AHEAD of the mirror, not when the mirror is
@@ -5278,8 +5331,29 @@ def main(argv):
                 # mirror the list has to beat (see list_is_ahead)
                 mirror_publishable = [r for r in rows
                                       if not is_mirror_link(r[2] if len(r) > 2 else None)]
+                if not mirror_publishable and cached.get('publishable_newest'):
+                    # the mirror was not asked this build: the comparison runs against the newest publishable row
+                    # it carried when it was last asked, and `mirror_checked_at` on the row says how old that is
+                    mirror_publishable = [(cached['publishable_newest'], '', '', False)]
                 if list_serves(lrows, mirror_publishable, now):
                     rows, served_by = lrows, 'list'
+                elif lrows and list_fetch.get('code') == 200 and mirror_publishable:
+                    # The comparison says the mirror is ahead of the list. That is a statement about the list, so
+                    # the list is opened once more in this same cycle and the second answer is the one that
+                    # counts: a signal that is only written down is a signal nobody acted on.
+                    ldiag2 = {}
+                    try:
+                        ltext2, _ = fetch_feed(dict(src, url=src['list_url']), now, ldiag2)
+                        lrows2 = parse_publisher_list(ltext2, src, {})
+                    except Exception:  # noqa: BLE001 - a second answer that will not load leaves the first one
+                        lrows2 = []
+                    list_rereads += 1
+                    if lrows2 and list_serves(lrows2, mirror_publishable, now):
+                        rows, served_by, lrows = lrows2, 'list', lrows2
+                        list_fetch = {'code': ldiag2.get('code'),
+                                      'checked_at': (ldiag2.get('checked_at')
+                                                     or now.strftime('%Y-%m-%dT%H:%M:%SZ')),
+                                      'reread': True}
         except Exception as e:  # noqa: BLE001
             if redirect_loop(e):
                 # Ok stays a statement about the fetch, and a redirect loop is the
@@ -5302,6 +5376,22 @@ def main(argv):
         alt_served, alt_tries = None, []
         if src.get('alternates'):
             rows, alt_served, alt_tries = try_alternates(src, rows, now)
+        if not rows and not due and 'news.google.com' in (src.get('url') or '') and not src.get('page_kind'):
+            # The list did not serve and the mirror was not asked: without this the desk would read as failed for
+            # a request this build chose not to make. It is asked now, once, and the row says the fetch was the
+            # fallback rather than the cadence.
+            diag = {}
+            text, retried = fetch_feed(src, now)
+            rows = parse_feed(text, src, diag)
+            mirror_rows = sum(1 for r in rows if is_mirror_link(r[2] if len(r) > 2 else None))
+            mirror_newest_row = rows[0][0] if rows else None
+            mirror_pub_newest_row = next((r[0] for r in rows
+                                          if not is_mirror_link(r[2] if len(r) > 2 else None)), None)
+            served_by = 'mirror'
+            mirror_fetches += 1
+            mirror_skips -= 1
+            due, builds_since = True, 0
+            fallback_fetch = True
         if not rows:
             # a desk that answers with nothing is a failed source, not a quiet one: these desks publish around
             # the clock, and an empty answer is what a changed section id or a bot wall looks like from here.
@@ -5334,6 +5424,18 @@ def main(argv):
             if src.get('list_news') is False:
                 row['policy'] = 'blocked by robots policy, 0 by design'
                 row['error'] += '; blocked by robots policy, 0 by design'
+        if 'news.google.com' in (src.get('url') or '') and not src.get('page_kind'):
+            # how old the comparison is, on the row that was made from it: a skipped fetch is "not asked since
+            # 11:20", which is a different fact from "asked and found no difference"
+            checked = (now.strftime('%Y-%m-%dT%H:%M:%SZ') if due
+                       else (cached.get('checked_at') or None))
+            row['mirror_checked_at'] = checked
+            row['builds_since_mirror'] = builds_since
+            row['mirror_cache_entry'] = {'checked_at': checked, 'newest': mirror_newest_row,
+                                         'publishable_newest': mirror_pub_newest_row,
+                                         'builds_since': builds_since}
+            if fallback_fetch:
+                row['mirror_fallback'] = True
         feed_health[src['name']] = row
         if page_fetch:
             feed_health[src['name']]['page_fetch'] = page_fetch
@@ -5356,6 +5458,9 @@ def main(argv):
     failed_sources = [n for n, v in per.items() if not v.get('ok')] + \
                      [n for n, v in feed_health.items() if not v.get('ok')]
     clips, videos, stats = {}, {}, {}
+    stats['mirror_fetch'] = mirror_fetches
+    stats['mirror_skipped'] = mirror_skips
+    stats['list_reread'] = list_rereads
     graphic = {}
     stats['graphic'] = graphic
     articles = {}

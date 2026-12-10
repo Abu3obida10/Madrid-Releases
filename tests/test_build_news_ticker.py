@@ -3583,3 +3583,39 @@ class BodyHaveSaysWhatWeHold(unittest.TestCase):
         items = [{'id': 'd', 'url': 'https://t.me/c/4', 'body_ar': 'نص الخبر كامل', 'has_image': True}]
         B.label_body_kind(items, {})
         self.assertEqual(items[0]['body_have'], 'text')
+
+
+class TheMirrorIsAskedOnceEverySixBuilds(unittest.TestCase):
+    """One Google request per desk per build is 120 an hour for five desks, and Google answers 429.
+
+    Measured 2026-12-10 11:40Z: 24 builds in the previous hour, 5 desks whose first address is a Google News
+    query, one 429 on yallakora's mirror at 11:31. The comparison is a fact that moves in minutes, so it is asked
+    every sixth build instead of every build - and the two desks that have no other road keep asking every build.
+    """
+
+    def test_a_google_mirror_is_not_asked_on_every_build(self):
+        src = {'name': 'kooora', 'url': 'https://news.google.com/rss/search?q=site:kooora.com',
+               'list_url': 'https://www.kooora.com/list'}
+        self.assertTrue(B.mirror_fetch_due(src, {}, None)[0], 'nothing cached: ask')
+        self.assertFalse(B.mirror_fetch_due(src, {'mirror_cache': {'kooora': {'builds_since': 0}}}, None)[0])
+        self.assertFalse(B.mirror_fetch_due(src, {'mirror_cache': {'kooora': {'builds_since': 4}}}, None)[0])
+        self.assertTrue(B.mirror_fetch_due(src, {'mirror_cache': {'kooora': {'builds_since': 5}}}, None)[0],
+                        'the sixth build asks')
+
+    def test_a_desk_whose_mirror_is_its_only_road_is_asked_every_build(self):
+        src = {'name': 'alarabiya_sport', 'url': 'https://news.google.com/rss/search?q=site:alarabiya.net/sport'}
+        self.assertTrue(B.mirror_fetch_due(src, {'mirror_cache': {'alarabiya_sport': {'builds_since': 0}}},
+                                           None)[0])
+
+    def test_a_publisher_feed_is_not_part_of_the_cadence(self):
+        src = {'name': 'btolat', 'url': 'https://www.btolat.com/rss'}
+        self.assertTrue(B.mirror_fetch_due(src, {'mirror_cache': {'btolat': {'builds_since': 0}}}, None)[0])
+
+    def test_the_comparison_and_its_age_reach_the_next_build(self):
+        # a skipped fetch is "not asked since 11:20", not "asked and no difference": the block carries both
+        entry = {'checked_at': '2026-12-10T11:20:00Z', 'newest': '2026-12-10T11:18:00Z',
+                 'publishable_newest': None, 'builds_since': 3}
+        now = B.dt.datetime(2026, 12, 10, 11, 30, tzinfo=B.dt.timezone.utc)
+        block = B.source_health_block(now, {}, {'kooora': {'ok': True, 'items_kept': 3,
+                                                           'mirror_cache_entry': entry}}, [], {}, {}, {}, None)
+        self.assertEqual(block['mirror_cache'], {'kooora': entry})

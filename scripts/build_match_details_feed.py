@@ -2713,6 +2713,42 @@ def form_absent_reason(home_id, away_id, team_blocks):
     return 'team_page_without_form'
 
 
+def record_form_absence(doc, home_id, away_id, team_blocks):
+    """Write the per-side form reasons into the document's own `absent` map, and say how many were written."""
+    written = 0
+    for key, why in form_absent_by_side(doc, home_id, away_id, team_blocks).items():
+        doc.setdefault('absent', {})[key] = why
+        written += 1
+    return written
+
+
+def form_absent_by_side(doc, home_id, away_id, team_blocks):
+    """Why each side of the form is blank, told per side instead of for the whole field.
+
+    `absent['form']` answers for the field, so a fixture that published one team's last five counted as present
+    and said nothing about the other team - 117 published fixtures on 2026-12-10, none of them carrying a reason.
+    A reader looking at the blank half had nothing to read. Each blank side now names the state that left it
+    blank, in the same three states `form_absent_reason` already tells apart.
+    """
+    have = doc.get('form') or {}
+    out = {}
+    for side, tid in (('home', home_id), ('away', away_id)):
+        if have.get(side):
+            continue
+        tid = str(tid) if tid else ''
+        if not tid:
+            out['form.%s' % side] = 'no_fotmob_team_id'
+            continue
+        tb = team_blocks.get(tid)
+        if not isinstance(tb, dict):
+            out['form.%s' % side] = 'no_team_page'
+        elif not tb.get('form'):
+            out['form.%s' % side] = 'team_page_without_form'
+        else:
+            out['form.%s' % side] = 'team_page_has_form_not_published'
+    return out
+
+
 FORM_SIDE_ABSENT = {
     'home': 'no_block_for_home_side',
     'away': 'no_block_for_away_side',
@@ -4591,6 +4627,9 @@ def main():
             'stats': bool(stats.get(mk) or live.get(mk)),
             'goals': bool(events.get(mk) or live.get(mk) or rec.get('scorers')),
         }
+        # A field with one side in it counted as present, so the blank side carried no reason at all. The record
+        # answers per side now, and a missing side says which state left it blank.
+        record_form_absence(doc, _hid, _aid, team_blocks)
         _tid_h, _tid_a = str(rec.get('home_team_id') or ''), str(rec.get('away_team_id') or '')
         _cp_h, _cp_a = bool(club_profile.get(_tid_h)), bool(club_profile.get(_tid_a))
         _tp_h = team_page_for(_tid_h, club_profile, team_blocks)
@@ -4599,8 +4638,18 @@ def main():
         field_reads['players'] = bool(_tp_h or _tp_a)
         field_can = {'coaches': bool(fg or _team_page), 'form': _team_page,
                      'teams': bool(_cp_h or _cp_a), 'players': bool(_tp_h or _tp_a)}
+        _form_have = doc.get('form') or {}
+        _form_read = [s for s, t in (('home', _hid), ('away', _aid))
+                      if t and isinstance(team_blocks.get(str(t)), dict) and team_blocks[str(t)].get('form')]
         for fname in HAS_FIELDS:
             pub.setdefault(fname, {'pages_read': 0, 'pages_with': 0})
+            if fname == 'form':
+                # the field counter counts a fixture once when either side is present, which is how a form on one
+                # side read as covered; the sides are counted apart so the blank half is a number and not a gap
+                pub[fname].setdefault('sides_read', 0)
+                pub[fname].setdefault('sides_with', 0)
+                pub[fname]['sides_read'] += len(_form_read)
+                pub[fname]['sides_with'] += sum(1 for s in ('home', 'away') if _form_have.get(s))
             if field_reads[fname]:
                 pub[fname]['pages_read'] += 1
             if doc.get(fname):

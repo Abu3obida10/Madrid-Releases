@@ -48,6 +48,7 @@ import urllib.request
 import score_corrections  # noqa: E402  (local module: one corrections file for every score builder)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import competition_display  # noqa: E402  one name per competition, one owner for the rule
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 SCORE_CORRECTIONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                  'data', 'score_corrections.json')
@@ -819,7 +820,7 @@ def drop_out_of_scope_rows(doc, shown, fav_ids, hidden=(), path=None):
     hidden = set(hidden or ())
     kept, dropped, unresolved = [], [], []
     for row in doc.get('rows') or []:
-        comp = (row.get('competition') or row.get('competition_ar') or '').strip()
+        comp = competition_display.competition_of(row)
         # only an explicitly hidden competition is deleted: an unclassified string is kept, never guessed away
         if comp in shown or (fav_ids and fav_ids & set(str(row.get('match_key') or '').split('|'))):
             kept.append(row)

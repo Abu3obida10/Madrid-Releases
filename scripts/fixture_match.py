@@ -25,6 +25,7 @@ import club_alias_365  # noqa: E402  (documented pairs: evidence confirms, simil
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import competition_display  # noqa: E402  one name per competition, one owner for the rule
 
 NAME_MIN = 0.85            # both club names must reach this against the listing's names
 NAME_MARGIN = 0.08         # and beat the runner-up by this much, or the competition decides
@@ -281,7 +282,7 @@ def as_game(row):
     return {'startTime': row.get('kickoff_utc'),
             'homeCompetitor': {'name': row.get('home_name_ar') or row.get('home') or row.get('home_ar')},
             'awayCompetitor': {'name': row.get('away_name_ar') or row.get('away') or row.get('away_ar')},
-            'competitionDisplayName': row.get('competition_ar') or row.get('competition'),
+            'competitionDisplayName': competition_display.competition_of(row),
             'match_key': row.get('match_key'),
             'published_row': row}
 

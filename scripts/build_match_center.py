@@ -1787,7 +1787,7 @@ def drop_out_of_scope(rows, in_scope, fav_ids, hidden=()):
     hidden = set(hidden or ())
     kept, dropped, unknown = [], [], set()
     for rec in rows:
-        comp = (rec.get('competition_ar') or rec.get('competition') or '').strip()
+        comp = competition_display.competition_of(rec)
         if comp in in_scope or is_favourite(rec, fav_ids):
             kept.append(rec)
             continue

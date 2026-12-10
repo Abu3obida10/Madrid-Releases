@@ -39,6 +39,11 @@ import subprocess
 import sys
 import urllib.request
 
+_SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _SCRIPTS not in sys.path:
+    sys.path.insert(0, _SCRIPTS)
+import competition_display  # noqa: E402  one name per competition, one owner for the rule
+
 # ---------------------------------------------------------------- vocabulary
 
 DASH_CHARS = "\u2014\u2013"          # em dash, en dash
@@ -6182,7 +6187,7 @@ def scope_unresolved_block(root):
         block["by_file"][name] = len(hits)
         block["rows"] += len(hits)
         for r in hits:
-            name_ar = (r.get("competition_ar") or r.get("competition") or "").strip()
+            name_ar = competition_display.competition_of(r)
             if name_ar and name_ar not in block["strings"]:
                 block["strings"].append(name_ar)
     block["count"] = len(block["strings"])

@@ -73,6 +73,22 @@ def norm(s):
     return ar.fold(s, form=None, lower=False, keep='all')
 
 
+def same_club_name(a, b):
+    """Are these two spellings one club name? The shared comparison form for a name a person reads.
+
+    2026-12-10: a fixture side was matched to a standings row with `norm`, which keeps the spaces, so
+    «لو مان» never met the table's «لومان» and the row was found by the curated alias map instead (3
+    sides), and «بودو/جليمت» by the fuzzy matcher (1 side). Measured on `match_team_numbers.json` of
+    2026-12-10 over the 1398 sides that have a table: 4 sides change, and all 4 are the same row found
+    by name instead of by alias or similarity - 0 sides gain a table row, 0 lose one, 0 become
+    ambiguous. The similarity step below keeps `norm` on purpose: feeding a matcher a space-stripped
+    string moves its ratios, and folding it too dropped «سيلتا فيجو» from a match it finds today and
+    added «سيسكا - صوفيا» to one it does not.
+    """
+    ka, kb = ar.name_key(a), ar.name_key(b)
+    return bool(ka) and ka == kb
+
+
 def rows_of(comp):
     """Every row of every table of a competition, each tagged with its table index."""
     out = []
@@ -106,7 +122,7 @@ def resolve(name, comp_ar, table_rows, cross_by_c365, team_id, aliases):
             if str(r.get('source_competitor_id')) == str(c365):
                 return ti, r, 'id'
     n = norm(name)
-    exact = [(ti, r) for ti, r in table_rows if norm(r.get('name_ar')) == n]
+    exact = [(ti, r) for ti, r in table_rows if same_club_name(name, r.get('name_ar'))]
     if len(exact) == 1:
         return exact[0][0], exact[0][1], 'name'
     if len(exact) > 1:
@@ -115,7 +131,7 @@ def resolve(name, comp_ar, table_rows, cross_by_c365, team_id, aliases):
     for can, comps in aliases.get(n) or []:
         if comps and comp_ar not in comps:
             continue
-        hit = [(ti, r) for ti, r in table_rows if norm(r.get('name_ar')) == norm(can)]
+        hit = [(ti, r) for ti, r in table_rows if same_club_name(can, r.get('name_ar'))]
         if len(hit) == 1:
             return hit[0][0], hit[0][1], 'alias'
     # unique high similarity, same competition only

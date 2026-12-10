@@ -291,6 +291,14 @@ def main():
             if ar and target and target.startswith('n:'):
                 placeholder_skipped.append(ar)
                 continue
+            # 2026-12-10: `norm` here is `match_identity.norm_team`, which already drops the spacing and
+            # folds the hamza, ta and ya forms - it is the key the published club names were built with, and
+            # it is the right key for this lane. Do not replace it with a fold that merges two names into one
+            # record: `names_ar` keeps every spelling a page used, and the published canon carries 19 clubs
+            # with two spellings of one name on purpose - all 19 are already one key under `norm_team`, so the
+            # second spelling is a record, not a duplicate. The other direction is why this key cannot be
+            # scope-free: 2 spelling pairs and 25 identical names sit on two different clubs, so a name alone
+            # cannot say which club a row is.
             if ar and target and alias.get(norm(ar)) != target:
                 # similarity is a proposal, evidence is confirmation, and a national-team name is
                 # not a club. The row stays - this lane records, it does not close - and the refusal is written with

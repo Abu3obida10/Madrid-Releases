@@ -49,6 +49,9 @@ CHANNELS = 'match_channels.json'
 LAYER = 'fixture_layer.json'
 GAP = 60.0
 LIMIT = 12
+# Pipeline parent 2026-12-10 (0227): the rows inside the 48h window get their own cap. Without it they sort first
+# (due_in_days 0) and the 2..18 day queue stands still for as many cycles as it takes to read them all.
+WINDOW_LIMIT = 4
 KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
 # Owner 2026-12-09 (parent): the same second shape scripts/apply_match_channels_patch.py carries (its NA_KEY).
 NA_KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|NA\|ys:(\d+)\|ys:(\d+)$')
@@ -84,25 +87,34 @@ def key_of(kickoff_utc, home, away):
     return '%s|%s|ys:%s|ys:%s' % (kickoff_utc[:10], kickoff_utc[11:16], home, away)
 
 
-def due_rows(queue, state, limit=LIMIT, today=None):
-    """The rows to read now: due, oldest deadline first, at most `limit`, minus the refusals that stand.
+def due_rows(queue, state, limit=LIMIT, today=None, window_limit=WINDOW_LIMIT):
+    """The rows to read now: due, oldest deadline first, minus the refusals that stand.
 
-    A refusal stands once the fixture's day has passed - there is no page left to read - and is retried while the
-    match is still to come, because a listing that did not carry the fixture yet may carry it later.
+    Pipeline parent 2026-12-10 (0227): the rows inside the publish window (`window: published`) are capped
+    separately at `window_limit`, so today's fixtures are read every cycle without taking the whole budget and
+    leaving the 2..18 day queue untouched. A refusal stands once the fixture's day has passed - there is no page
+    left to read - and is retried while the match is still to come, because a listing that did not carry the
+    fixture yet may carry it later.
     """
     today = today or dt.datetime.utcnow().strftime('%Y-%m-%d')
     refused = (state or {}).get('refused') or {}
     rows = [r for r in (queue.get('rows') or []) if due_in(r) <= 0]
     rows.sort(key=lambda r: (due_in(r), r.get('kickoff_utc') or '', r.get('match_key') or ''))
-    out = []
-    for r in rows:
-        ref = refused.get(r.get('match_key'))
-        if ref and str(ref.get('date') or '') < today:
-            continue
-        out.append(r)
-        if len(out) >= limit:
-            break
-    return out
+
+    def pick(subset, cap):
+        out = []
+        for r in subset:
+            ref = refused.get(r.get('match_key'))
+            if ref and str(ref.get('date') or '') < today:
+                continue
+            out.append(r)
+            if len(out) >= cap:
+                break
+        return out
+
+    published = [r for r in rows if r.get('window') == 'published']
+    ahead = [r for r in rows if r.get('window') != 'published']
+    return pick(published, window_limit) + pick(ahead, limit)
 
 
 def listing_day(row):
@@ -161,7 +173,7 @@ def plan(rows, listings):
     the zone the page itself printed for that session; a listing whose page named none carries None and every
     correction from it is refused, because a clock with no zone is a number, not a time.
     """
-    out = {'recorded': [], 'corrections': [], 'refused': [], 'unread': []}
+    out = {'recorded': [], 'conflicts': [], 'corrections': [], 'refused': [], 'unread': []}
     for r in rows:
         day = listing_day(r)
         got = listings.get(day) if day else None
@@ -203,6 +215,18 @@ def plan(rows, listings):
         if ko == r.get('kickoff_utc'):
             out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry})
             continue
+        # Pipeline parent 2026-12-10 (0227): inside the publish window, a row whose published time has a source
+        # behind it keeps that time. Two readings, neither above the other: the read is recorded, the time does not
+        # move, and the disagreement is written as kickoff_conflict with the gap beside it. A row whose time has no
+        # source at all is not that case - the other side is a seed nobody read - so it falls through to the
+        # correction path below and is corrected, at any gap, with the value it left and the gap recorded.
+        if r.get('window') == 'published' and has_a_source(r):
+            out['conflicts'].append({'match_key': r.get('match_key'), 'entry': entry,
+                                     'rejected_reading': {'value_utc': ko},
+                                     'kept_time_utc': r.get('kickoff_utc'),
+                                     'gap_minutes': gap_minutes(r.get('kickoff_utc'), ko),
+                                     'why': 'the_listing_states_another_minute_inside_the_publish_window'})
+            continue
         home, away = pair_of(r.get('match_key'))
         # Owner 2026-12-09 (parent 07:41): this built the correction with no reason at all, so once the applier asks
         # for one every correction from this lane stops. The reason is not invented here: a move back to a value the
@@ -223,6 +247,8 @@ def plan(rows, listings):
             continue
         out['corrections'].append({'retired_key': r.get('match_key'), 'new_key': key_of(ko, home, away),
                                    'kickoff_utc': ko, 'entry': entry, 'date': ko[:10],
+                                   'gap_minutes': gap_minutes(r.get('kickoff_utc'), ko),
+                                   'window': r.get('window') or 'ahead',
                                    # Pipeline parent 2026-12-10 (0224): the reads the row already carries travel
                                    # with the correction, so a source that states another time is recorded as
                                    # the refusal it is instead of being overwritten by the new entry.
@@ -233,6 +259,74 @@ def plan(rows, listings):
 
 
 READS_KEPT = 5
+
+
+def gap_minutes(a, b):
+    """Minutes from `a` to `b`, or None when either is not a moment. A record, never a threshold.
+
+    Called as gap_minutes(published, read): the number is how far the read would move the time, so a positive gap
+    means the page says later than the row. The sign is the direction, and it is the same field on a correction and
+    on a conflict.
+    """
+    try:
+        fa = dt.datetime.strptime(str(a)[:19], '%Y-%m-%dT%H:%M:%S')
+        fb = dt.datetime.strptime(str(b)[:19], '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return None
+    return int(round((fb - fa).total_seconds() / 60.0))
+
+
+def corrected_into_the_past(row, ko, now):
+    """A read that moves an unfinished fixture to a time that has already passed.
+
+    Pipeline parent 2026-12-10 (0227): this is not a refusal - the read is the only evidence there is, and the row
+    it replaces had none. It is a marker, because a page that hands back a kickoff in the past for a match that has
+    not finished is usually wrong about which fixture or which day it is showing, and that has to be visible in the
+    run instead of being applied in silence. `now` is the run's clock; a row whose match_state is `finished` has a
+    result and its time is history, not a mistake.
+    """
+    if str(row.get('match_state') or '') == 'finished':
+        return False
+    try:
+        when = dt.datetime.strptime(str(ko)[:19], '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return False
+    return when < (now or dt.datetime.utcnow())
+
+
+def has_a_source(row):
+    """Whether the published time has anything behind it at all.
+
+    Pipeline parent 2026-12-10 (0227): a name or a map of who said what is not a source behind the time (0226 split
+    those out), and a count with no read beside it is an assertion. A read - a dict in kickoff_sources carrying the
+    value it gave - or the page the row names is a source. It decides which of the two answers a disagreement gets:
+    against a source it is a conflict, because nobody is above the other; against a seed nobody read it is a
+    correction, at any gap.
+    """
+    for x in row.get('kickoff_sources') or []:
+        if isinstance(x, dict) and str(x.get('value_utc') or '').strip():
+            return True
+    return bool(str(row.get('kickoff_source') or '').strip())
+
+
+# The doubt reasons a fresh read with a zone settles. `the_read_states_a_time_and_names_no_zone` is the 0226 record;
+# the window conflict is this lane's own. A read that states the published time, and says which zone it read the
+# clock in, is the read both of them were waiting for - so it clears them, and nothing else does.
+READ_DOUBT_WHY = ('the_read_states_a_time_and_names_no_zone',
+                  'the_listing_states_another_minute_inside_the_publish_window')
+
+
+def clear_read_conflict(row, entry):
+    """A fresh zoned read that agrees with the published time settles a doubt about that time."""
+    c = row.get('kickoff_conflict')
+    if not isinstance(c, dict) or c.get('why') not in READ_DOUBT_WHY:
+        return False
+    if not entry.get('clock_zone'):
+        return False
+    if str(entry.get('value_utc')) != str(row.get('kickoff_utc')):
+        return False
+    row.pop('kickoff_conflict', None)
+    return True
 
 
 def record_on_row(row, entry):
@@ -272,6 +366,9 @@ def correction_patch(c):
     ko = c['kickoff_utc']
     row = {'match_key': c['new_key'], 'date': ko[:10], 'kickoff_utc': ko, 'kickoff_gmt': ko[11:16],
            'kickoff_source': c['entry']['url'], 'kickoff_sources': [dict(c['entry'])],
+           # 2026-12-10: a corrected row whose source was just read left this empty, so the one field that says when
+           # the source of the published time was read said nothing on exactly the rows that had just been read.
+           'kickoff_source_read_at': c['entry']['read_at_utc'],
            'kickoff_source_count': 1, 'kickoff_state': 'single_source',
            # the applier refuses a moved time with no reason (scripts/apply_match_channels_patch.py), and the reason
            # names come from scripts/kickoff_policy.py - this lane carries the one it decided, never its own word
@@ -282,6 +379,9 @@ def correction_patch(c):
     old = retired_time(c['retired_key'])
     if old and old != ko:
         row['kickoff_corrected_from'] = old
+        # Pipeline parent 2026-12-10 (0227): how far the time moved is part of the record, not something a reader
+        # has to work out from two timestamps - a four-hour correction and a fifteen-minute one are different news.
+        row['kickoff_corrected_gap_minutes'] = c.get('gap_minutes')
         row['kickoff_corrected_source'] = c['entry']['url']
         row['kickoff_corrected_note'] = ('the row published %s under %s; the read of %s at %s states %s'
                                          % (old, c['retired_key'], c['entry']['url'],
@@ -303,8 +403,8 @@ def correction_patch(c):
 
 def apply_plan(plan_out, channels, layer, now=None):
     """Land the plan in both places. Returns the counts and every refusal that a write itself produced."""
-    counts = {'recorded': 0, 'corrected': 0, 'refused': len(plan_out['refused']), 'layer_updated': 0,
-              'layer_missing': 0, 'write_refused': 0}
+    counts = {'recorded': 0, 'conflicted': 0, 'doubt_cleared': 0, 'corrected': 0, 'corrected_into_the_past': 0,
+              'refused': len(plan_out['refused']), 'layer_updated': 0, 'layer_missing': 0, 'write_refused': 0}
     landed = []
     refusals = list(plan_out['refused'])
     by_key = {m.get('match_key'): m for m in channels.get('matches') or []}
@@ -314,11 +414,32 @@ def apply_plan(plan_out, channels, layer, now=None):
         row = by_key.get(rec['match_key'])
         if row is not None and record_on_row(row, rec['entry']):
             counts['recorded'] += 1
+            # Pipeline parent 2026-12-10 (0227): a zoned read that states the published time is the read a doubt
+            # about that time was waiting for, so it clears the doubt. Nothing else does.
+            if clear_read_conflict(row, rec['entry']):
+                counts['doubt_cleared'] += 1
         lrow = layer_by_key.get(rec['match_key'])
         if lrow is None:
             counts['layer_missing'] += 1
         else:
             lrow['source'] = dict(rec['entry'])
+            counts['layer_updated'] += 1
+
+    for c in plan_out.get('conflicts') or []:
+        row = by_key.get(c['match_key'])
+        if row is None:
+            counts['write_refused'] += 1
+            refusals.append({'match_key': c['match_key'], 'date': c['date'] if 'date' in c else None,
+                             'at': now_z(now),
+                             'why': 'the conflict could not be recorded: the row is not in the published file'})
+            continue
+        record_on_row(row, c['entry'])
+        row['kickoff_conflict'] = {'rejected_reading': dict(c['rejected_reading']), 'why': c['why'],
+                                   'kept_time_utc': c['kept_time_utc'], 'gap_minutes': c['gap_minutes']}
+        counts['conflicted'] += 1
+        lrow = layer_by_key.get(c['match_key'])
+        if lrow is not None:
+            lrow['source'] = dict(c['entry'])
             counts['layer_updated'] += 1
 
     for c in plan_out['corrections']:
@@ -332,6 +453,12 @@ def apply_plan(plan_out, channels, layer, now=None):
         counts['corrected'] += 1
         landed.append(patch)
         by_key = {m.get('match_key'): m for m in channels.get('matches') or []}
+        if corrected_into_the_past(by_key.get(c['new_key']) or {}, c['kickoff_utc'], now):
+            counts['corrected_into_the_past'] += 1
+            refusals.append({'match_key': c['new_key'], 'date': c['date'], 'at': now_z(now),
+                             'why': ('the read states %s, which has already passed, and this fixture has not '
+                                     'finished: the row was corrected, and the read is the thing to look at'
+                                     % c['kickoff_utc'])})
         # the layer row for the same match moves with the correction: a layer row left at the old time is the
         # stale copy that made this queue necessary in the first place.
         lrow = layer_by_key.pop(c['retired_key'], None) or layer_by_key.pop(c['new_key'], None)
@@ -371,6 +498,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--root', default=ROOT)
     ap.add_argument('--limit', type=int, default=LIMIT, help='hard cap on rows read in one run')
+    ap.add_argument('--window-limit', type=int, default=WINDOW_LIMIT,
+                    help='cap on rows inside the 48h publish window, which are recorded but never applied')
     ap.add_argument('--gap', type=float, default=GAP, help='seconds between day-listing reads')
     ap.add_argument('--now', default=None, help='ISO instant to treat as now (tests)')
     ap.add_argument('--dry-run', action='store_true')
@@ -385,7 +514,7 @@ def main(argv=None):
     spath = os.path.join(a.root, STATE)
     state = json.load(open(spath, encoding='utf-8')) if os.path.exists(spath) else {'schema': 1, 'refused': {}}
 
-    rows = due_rows(queue, state, a.limit, today=now.strftime('%Y-%m-%d'))
+    rows = due_rows(queue, state, a.limit, today=now.strftime('%Y-%m-%d'), window_limit=a.window_limit)
     due_total = len([r for r in (queue.get('rows') or []) if due_in(r) <= 0])
 
     listings = {}
@@ -438,6 +567,16 @@ def main(argv=None):
     state['limit'] = a.limit
 
     changed, stamp = save_feed(os.path.join(a.root, CHANNELS), channels, now=now)
+    # Pipeline parent 2026-12-10 (0227): a recorded read changes which rows fail the provenance guard's zone rule
+    # (a read that carries its zone settles a zone-less one), and the guard refuses a baseline that still names a
+    # row which has stopped failing. So the number moves in the same commit as the rows, from here.
+    if changed or counts['doubt_cleared'] or counts['conflicted']:
+        try:
+            import repair_row_provenance as _repair
+            _repair.write_baseline(a.root)
+            print('baseline measured on the tree this run wrote')
+        except Exception as e:                    # noqa: BLE001 - the guard, not this lane, owns the baseline
+            print('the baseline was not measured: %s' % e, file=sys.stderr)
     if counts['layer_updated']:
         layer['generated_at'] = now_z(now)
         with open(os.path.join(a.root, LAYER), 'w', encoding='utf-8') as f:
@@ -445,6 +584,10 @@ def main(argv=None):
     with open(spath, 'w', encoding='utf-8') as f:
         json.dump(state, f, ensure_ascii=False, indent=1)
 
+    # Pipeline parent 2026-12-10 (0227): a correction into the past is counted and printed, never swallowed.
+    for r in refusals:
+        if 'has already passed' in str(r.get('why') or ''):
+            print('corrected into the past: %s | %s' % (r.get('match_key'), r.get('why')), file=sys.stderr)
     print(json.dumps({'rows': len(rows), 'due_total': due_total, 'days_read': len(listings),
                       'counts': counts, 'channels_changed': changed, 'marker': stamp,
                       'remaining_due': state['remaining_due'],

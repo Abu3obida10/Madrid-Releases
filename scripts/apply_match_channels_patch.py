@@ -42,7 +42,8 @@ CORRECTED = ('date', 'kickoff_utc', 'kickoff_gmt', 'match_key', 'canon', 'key_ba
              # it left or the reading it refused. The contract lane has written these three since 2026-12-07
              # (scripts/apply_kickoff_contract.py:105-112); a correction that arrives through this applier was
              # dropped here, so the row published the new time and nothing said the old one existed.
-             'kickoff_corrected_from', 'kickoff_corrected_source', 'kickoff_corrected_note')
+             'kickoff_corrected_from', 'kickoff_corrected_source', 'kickoff_corrected_note',
+             'kickoff_corrected_gap_minutes')
 
 
 def _pair(key):

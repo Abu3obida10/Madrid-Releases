@@ -137,6 +137,165 @@ class Decide(unittest.TestCase):
         self.assertEqual(out['refused'], [], 'a page that failed to load says nothing about the fixture')
 
 
+class TheWindowIsReadNotApplied(unittest.TestCase):
+    """Pipeline parent 2026-12-10 (0227): the queue's floor used to stop the read as well as the write, so a match
+    kicking off today was never read - and today's matches are the ones whose time moves most. Inside 48h the read is
+    recorded and the published time is kept; a disagreement is written on the row as a conflict."""
+
+    def listings(self):
+        html = day_html([dict(mid='1', hh='20', mm='00', mer='\u0645', ids=['1', '2']),
+                         dict(mid='2', hh='17', mm='45', mer='\u0645', ids=['3', '4'])])
+        return {'2026-12-10': {'rows': w.ydf.parse_day(html), 'url': DAY_URL,
+                               'read_at_utc': '2026-12-09T00:00:00Z',
+                               'zone': w.ydf.listing_zone(html)}}
+
+    def published_row(self, ko='2026-12-11T03:45:00Z', source=True):
+        """A row inside the publish window. `source` says whether the published time has anything behind it: with a
+        source a disagreement is a conflict (nobody is above the other), without one it is a seed nobody read and
+        the read corrects it."""
+        sources = [{'kind': 'listing_read', 'url': 'https://old', 'read_at_utc': '2026-12-08T00:00:00Z',
+                    'value_utc': ko, 'clock_zone': 'America/Los_Angeles', 'raw_clock': '07:45 \u0645'}] if source else None
+        row = dict(qrow('2026-12-11|03:45|ys:3|ys:4', ko, -1), window='published')
+        if sources:
+            row['kickoff_sources'] = sources
+            row['kickoff_source'] = 'https://old'
+        return row
+
+    def test_a_disagreement_inside_the_window_is_a_conflict_not_a_correction(self):
+        out = w.plan([self.published_row()], self.listings())
+        self.assertEqual([], out['corrections'], 'inside the window nothing re-keys and no time moves')
+        self.assertEqual(1, len(out['conflicts']))
+        c = out['conflicts'][0]
+        self.assertEqual('2026-12-11|03:45|ys:3|ys:4', c['match_key'])
+        self.assertEqual({'value_utc': '2026-12-11T01:45:00Z'}, c['rejected_reading'])
+        self.assertEqual('2026-12-11T03:45:00Z', c['kept_time_utc'])
+        self.assertEqual(-120, c['gap_minutes'], 'the read is two hours earlier; the gap is recorded, not judged')
+        self.assertEqual('the_listing_states_another_minute_inside_the_publish_window', c['why'])
+        self.assertEqual('America/Los_Angeles', c['entry']['clock_zone'], 'the read still carries its zone')
+
+    def test_an_agreeing_read_inside_the_window_is_recorded_as_before(self):
+        row = dict(qrow('2026-12-11|01:45|ys:3|ys:4', '2026-12-11T01:45:00Z', -1), window='published')
+        out = w.plan([row], self.listings())
+        self.assertEqual(['2026-12-11|01:45|ys:3|ys:4'], [r['match_key'] for r in out['recorded']])
+        self.assertEqual([], out['conflicts'])
+
+    def test_a_time_with_no_source_is_corrected_even_inside_the_window(self):
+        """Pipeline parent 2026-12-10 (0227): a conflict means two readings, neither above the other. A row whose
+        published time has no source is not that case - the other side is a seed nobody read - so the read corrects
+        it, at any gap, and the row carries what it left and how far it moved."""
+        out = w.plan([self.published_row(source=False)], self.listings())
+        self.assertEqual([], out['conflicts'], 'nothing to conflict with: the old time has no source')
+        self.assertEqual(1, len(out['corrections']))
+        c = out['corrections'][0]
+        self.assertEqual('2026-12-11|01:45|ys:3|ys:4', c['new_key'])
+        self.assertEqual(-120, c['gap_minutes'])
+        self.assertEqual('published', c['window'])
+        self.assertEqual(w.kp.REASON_REPLACED_BY_NEWER_READ, c['reason'])
+        patched = w.correction_patch(c)['corrections'][0]['row']
+        self.assertEqual('2026-12-11T03:45:00Z', patched['kickoff_corrected_from'], 'the value it left')
+        self.assertEqual(-120, patched['kickoff_corrected_gap_minutes'], 'and how far it moved')
+        self.assertEqual('2026-12-11T01:45:00Z', patched['kickoff_utc'])
+
+    def test_a_name_is_not_a_source_behind_the_time(self):
+        row = self.published_row(source=False)
+        row['kickoff_source_names'] = ['filgoal']
+        row['kickoff_source_times'] = {'filgoal': '2026-12-11T03:45:00Z'}
+        self.assertFalse(w.has_a_source(row))
+        row['kickoff_source'] = 'match_center'
+        self.assertTrue(w.has_a_source(row))
+
+    def test_the_conflict_lands_on_the_row_and_the_time_does_not_move(self):
+        row = self.published_row()
+        channels = {'matches': [row]}
+        layer = {'rows': [{'match_key': row['match_key'], 'source': {}}]}
+        c = w.plan([dict(row)], self.listings())['conflicts'][0]
+        counts, refusals, _landed = w.apply_plan({'recorded': [], 'conflicts': [c], 'corrections': [],
+                                                  'refused': [], 'unread': []}, channels, layer)
+        self.assertEqual(1, counts['conflicted'])
+        self.assertEqual([], refusals)
+        self.assertEqual('2026-12-11T03:45:00Z', row['kickoff_utc'], 'the published time is not touched')
+        self.assertEqual('the_listing_states_another_minute_inside_the_publish_window',
+                         row['kickoff_conflict']['why'])
+        self.assertEqual(-120, row['kickoff_conflict']['gap_minutes'])
+        self.assertEqual('2026-12-11T01:45:00Z', row['kickoff_sources'][0]['value_utc'],
+                         'the read that disagreed is on the row, not thrown away')
+        self.assertEqual('America/Los_Angeles', layer['rows'][0]['source']['clock_zone'])
+
+    def test_a_fresh_zoned_read_that_agrees_settles_the_conflict(self):
+        row = self.published_row()
+        row['kickoff_conflict'] = {'rejected_reading': {'value_utc': '2026-12-11T01:45:00Z'},
+                                   'why': 'the_listing_states_another_minute_inside_the_publish_window',
+                                   'kept_time_utc': '2026-12-11T03:45:00Z', 'gap_minutes': -120}
+        entry = {'kind': 'listing_read', 'url': 'https://l', 'read_at_utc': '2026-12-10T01:00:00Z',
+                 'value_utc': '2026-12-11T03:45:00Z', 'clock_zone': 'America/Los_Angeles', 'raw_clock': '07:45 \u0645'}
+        counts, _r, _l = w.apply_plan({'recorded': [{'match_key': row['match_key'], 'entry': entry}],
+                                       'conflicts': [], 'corrections': [], 'refused': [], 'unread': []},
+                                      {'matches': [row]}, {'rows': []})
+        self.assertNotIn('kickoff_conflict', row, 'the read the doubt was waiting for arrived')
+        self.assertEqual(1, counts['doubt_cleared'])
+
+    def test_a_read_with_no_zone_does_not_clear_it(self):
+        row = self.published_row()
+        row['kickoff_conflict'] = {'rejected_reading': {'value_utc': 'x'}, 'why': 'the_read_states_a_time_and_names_no_zone',
+                                   'kept_time_utc': '2026-12-11T03:45:00Z'}
+        entry = {'kind': 'listing_read', 'url': 'https://l', 'read_at_utc': '2026-12-10T01:00:00Z',
+                 'value_utc': '2026-12-11T03:45:00Z'}
+        w.apply_plan({'recorded': [{'match_key': row['match_key'], 'entry': entry}],
+                      'conflicts': [], 'corrections': [], 'refused': [], 'unread': []},
+                     {'matches': [row]}, {'rows': []})
+        self.assertIn('kickoff_conflict', row, 'a number with no zone cannot settle a doubt about a time')
+
+    def test_the_window_rows_have_their_own_cap(self):
+        published = [dict(qrow('2026-12-10|1%d:00|ys:%d|ys:%d' % (i, 10 + i, 20 + i),
+                               '2026-12-10T1%d:00:00Z' % i, -1), window='published') for i in range(8)]
+        ahead = [qrow('2026-12-2%d|15:00|ys:%d|ys:%d' % (i % 9, 40 + i, 50 + i),
+                      '2026-12-2%dT15:00:00Z' % (i % 9), -1) for i in range(20)]
+        got = w.due_rows({'rows': published + ahead}, {}, limit=12, today='2026-12-09')
+        self.assertEqual(4, sum(1 for r in got if r.get('window') == 'published'))
+        self.assertEqual(12, sum(1 for r in got if r.get('window') != 'published'),
+                         'the 2..18 day queue keeps its full budget beside the window')
+
+
+class ACorrectionIntoThePastIsMarked(unittest.TestCase):
+    """Pipeline parent 2026-12-10 (0227): a read that moves an unfinished fixture to a time that has already passed
+    is not refused - it is the only evidence there is - but it is counted and said out loud, because a page handing
+    back a past kickoff for a match that has not finished is usually wrong about which fixture it is showing."""
+
+    def row(self, state='scheduled'):
+        return {'match_key': '2026-12-10|08:00|ys:1|ys:2', 'date': '2026-12-10',
+                'kickoff_utc': '2026-12-10T08:00:00Z', 'match_state': state}
+
+    def correction(self, ko):
+        return {'retired_key': '2026-12-10|08:00|ys:1|ys:2', 'new_key': '2026-12-10|06:00|ys:1|ys:2',
+                'kickoff_utc': ko, 'date': '2026-12-10', 'gap_minutes': -120, 'window': 'published',
+                'entry': {'kind': 'listing_read', 'url': 'https://l', 'read_at_utc': '2026-12-10T10:00:00Z',
+                          'value_utc': ko, 'clock_zone': 'America/Los_Angeles', 'raw_clock': '10:00 \u0645'},
+                'row_sources': [], 'reason': 'replaced_by_newer_read'}
+
+    def run_plan(self, ko, state, now):
+        row = self.row(state)
+        counts, refusals, _ = w.apply_plan({'recorded': [], 'conflicts': [],
+                                            'corrections': [self.correction(ko)],
+                                            'refused': [], 'unread': []},
+                                           {'matches': [row]}, {'rows': []},
+                                           now=dt.datetime.strptime(now, '%Y-%m-%dT%H:%M:%SZ'))
+        return counts, refusals
+
+    def test_a_past_time_on_an_unfinished_fixture_is_counted_and_kept(self):
+        counts, refusals = self.run_plan('2026-12-10T06:00:00Z', 'scheduled', '2026-12-10T10:00:00Z')
+        self.assertEqual(1, counts['corrected'], 'the correction still lands')
+        self.assertEqual(1, counts['corrected_into_the_past'])
+        self.assertTrue(any('has already passed' in (r.get('why') or '') for r in refusals))
+
+    def test_a_finished_fixture_has_a_result_and_its_time_is_history(self):
+        counts, _ = self.run_plan('2026-12-10T06:00:00Z', 'finished', '2026-12-10T10:00:00Z')
+        self.assertEqual(0, counts['corrected_into_the_past'])
+
+    def test_a_future_time_is_not_marked(self):
+        counts, _ = self.run_plan('2026-12-10T18:00:00Z', 'scheduled', '2026-12-10T10:00:00Z')
+        self.assertEqual(0, counts['corrected_into_the_past'])
+
+
 class Land(unittest.TestCase):
     def test_the_read_lands_on_the_published_row_and_on_the_layer_row(self):
         with tempfile.TemporaryDirectory() as d:

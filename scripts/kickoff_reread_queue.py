@@ -50,12 +50,21 @@ def _why(row):
 
 
 def build(feed, now, days_floor=2, days_ahead=18):
+    """The rows a re-read is owed for, and which of them may only be recorded, not applied.
+
+    Pipeline parent 2026-12-10 (0227): the floor used to be written on the queue itself - `lo = now + days_floor`,
+    and a fixture inside it was not queued at all. So a match kicking off today was never read: the rule that says
+    "the time is already published, do not change it" was also saying "do not look at it", and those are different
+    things. Today's matches are the ones whose time moves most. A row inside the window is queued now with
+    `window: 'published'`: the worker records the read and keeps the published time, and a disagreement is written
+    as a conflict on the row instead of being applied or thrown away.
+    """
     lo = now + dt.timedelta(days=days_floor)
     hi = now + dt.timedelta(days=days_ahead)
     rows = []
     for m in feed.get('matches') or []:
         ko = _iso(m.get('kickoff_utc'))
-        if ko is None or not (lo <= ko <= hi):
+        if ko is None or ko > hi or ko < now:
             continue
         why = _why(m)
         if not why:
@@ -69,6 +78,8 @@ def build(feed, now, days_floor=2, days_ahead=18):
             'kickoff_source': m.get('kickoff_source'), 'why': why,
             'read_by_utc': deadline.strftime('%Y-%m-%dT%H:%M:%SZ'),
             'due_in_days': max(0, (deadline - now).days),
+            # inside the 48h window the time is already published: the read is still owed, the change is not
+            'window': 'published' if ko < lo else 'ahead',
         })
     rows.sort(key=lambda r: (r['read_by_utc'], r['match_key'] or ''))
     by_day = {}
@@ -76,8 +87,10 @@ def build(feed, now, days_floor=2, days_ahead=18):
         by_day[r['date'] or 'none'] = by_day.get(r['date'] or 'none', 0) + 1
     return {'schema': 'kickoff-reread/1',
             'generated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
-            'rule': 'a fixture 2..18 days out whose kickoff is not corroborated by two sources is re-read by '
-                    'two days before kickoff; a correction lands through apply_match_channels_patch.py',
+            'rule': 'a fixture up to 18 days out whose kickoff is not corroborated by two sources is re-read. '
+                    'Outside 48h a correction lands through apply_match_channels_patch.py; inside 48h '
+                    '(window: published) the read is recorded and the published time is kept, with a '
+                    'disagreement written on the row as kickoff_conflict',
             'window_days': [days_floor, days_ahead],
             'counts': {'rows': len(rows), 'due_now': sum(1 for r in rows if r['due_in_days'] == 0),
                        'by_date': by_day},

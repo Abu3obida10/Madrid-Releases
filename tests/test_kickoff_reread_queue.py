@@ -47,15 +47,19 @@ class Queue(unittest.TestCase):
         self.assertEqual(doc["rows"][0]["why"], "no source recorded for the time")
 
     def test_the_window_edges(self):
-        f = feed(row("2026-12-08|15:00|ys:1|ys:2", "2026-12-08T15:00:00Z"),      # 1 day out: inside, not ours
+        """Pipeline parent 2026-12-10 (0227): the row inside 48h is queued now, marked published - read, not applied.
+        Before this it was dropped here, so a match kicking off today was never read at all."""
+        f = feed(row("2026-12-08|15:00|ys:1|ys:2", "2026-12-08T15:00:00Z"),      # 1 day out: inside the window
                  row("2026-12-09|15:00|ys:3|ys:4", "2026-12-09T15:00:00Z"),      # 2 days out: the floor
                  row("2026-12-25|09:00|ys:5|ys:6", "2026-12-25T09:00:00Z"),      # inside the 18-day ceiling
-                 row("2026-12-26|15:00|ys:7|ys:8", "2026-12-26T15:00:00Z"))      # 19 days out: too far
-        keys = [r["match_key"] for r in Q.build(f, NOW)["rows"]]
-        self.assertNotIn("2026-12-08|15:00|ys:1|ys:2", keys)
-        self.assertIn("2026-12-09|15:00|ys:3|ys:4", keys)
-        self.assertIn("2026-12-25|09:00|ys:5|ys:6", keys)
-        self.assertNotIn("2026-12-26|15:00|ys:7|ys:8", keys)
+                 row("2026-12-26|15:00|ys:7|ys:8", "2026-12-26T15:00:00Z"),      # 19 days out: too far
+                 row("2026-12-06|15:00|ys:9|ys:10", "2026-12-06T15:00:00Z"))     # already kicked off
+        rows = {r["match_key"]: r for r in Q.build(f, NOW)["rows"]}
+        self.assertEqual(rows["2026-12-08|15:00|ys:1|ys:2"]["window"], "published")
+        self.assertEqual(rows["2026-12-09|15:00|ys:3|ys:4"]["window"], "ahead")
+        self.assertIn("2026-12-25|09:00|ys:5|ys:6", rows)
+        self.assertNotIn("2026-12-26|15:00|ys:7|ys:8", rows)
+        self.assertNotIn("2026-12-06|15:00|ys:9|ys:10", rows, "a fixture that has kicked off has no page to read")
 
     def test_the_soonest_deadline_comes_first(self):
         f = feed(row("2026-12-20|15:00|ys:9|ys:9", "2026-12-20T15:00:00Z"),

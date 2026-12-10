@@ -64,6 +64,10 @@ COVERAGE_PATH = os.path.join(ROOT, 'data', 'lineup_competition_coverage.json')
 # الساعة 00:34» - a count of one, on a fixture nobody had given up on.
 READ_NO_XI_AR = 'التشكيلة ما اتنشرتش · اتشيك %s · آخر قراية %s (القاهرة)'
 READ_NO_XI_COUNT_AR = 'التشكيلة ما اتنشرتش · اتشيك %s'
+# A `none` row whose own page was read and whose competition the source's day listing does not carry is not a wait:
+# no build can reach a page the source does not list, so "still pending" promises a read nobody will make. The row
+# says what was measured - the listing - and how many times we read the fixture's page.
+NOT_COVERED_READ_AR = 'المصدر مش شايل المسابقة في قايمة اليوم · اتشيك %s · آخر قراية %s (القاهرة)'
 CAIRO = dt.timezone(dt.timedelta(hours=2))
 
 # `side()` returned None for two different worlds - a source that has not
@@ -870,6 +874,14 @@ def read_no_xi_ar(stamp, checks=None):
     return READ_NO_XI_AR % (times_ar(checks), t.astimezone(CAIRO).strftime('%d/%m الساعة %H:%M'))
 
 
+def not_covered_read_ar(stamp, checks=None):
+    """The sentence for a row read with no XI in a competition the source's day listing does not carry."""
+    t = b365.parse_iso(stamp)
+    if not t:
+        return NOT_COVERED_READ_AR.split(' · ')[0] + ' · اتشيك ' + times_ar(checks)
+    return NOT_COVERED_READ_AR % (times_ar(checks), t.astimezone(CAIRO).strftime('%d/%m الساعة %H:%M'))
+
+
 def count_read_without_xi(base, prev_row, state):
     """How many of this lane's own reads of this fixture's page came back with no XI, this cycle's included.
 
@@ -923,8 +935,22 @@ def mark_waiting(fixtures, now, measured=None):
         elif not comp:
             why = 'competition_unknown'
         elif page_read:
-            why = None if t > now else 'kickoff_passed'
-            f['reason_ar'] = read_no_xi_ar(f.get('checked_at'), f.get('checks_without_xi'))
+            verdict = str((measured.get(comp) or {}).get('verdict') or '')
+            if verdict == 'listing_does_not_carry_this_competition':
+                # 2026-12-11: the registry's own note says its verdict measures the day listing and nothing else,
+                # so the row names the listing and carries the measurement it was drawn from. `waiting` here would
+                # promise a read no build can make: the source's listing holds no game of this competition.
+                why = 'source_does_not_cover'
+                f['coverage'] = 'source_does_not_cover'
+                f['coverage_evidence'] = {
+                    'measured_from': 'today_listing',
+                    'read_at': (measured.get(comp) or {}).get('read_at'),
+                    'listing_matches': (measured.get(comp) or {}).get('listing_matches'),
+                }
+                f['reason_ar'] = not_covered_read_ar(f.get('checked_at'), f.get('checks_without_xi'))
+            else:
+                why = None if t > now else 'kickoff_passed'
+                f['reason_ar'] = read_no_xi_ar(f.get('checked_at'), f.get('checks_without_xi'))
         else:
             # the registry still separates the two reasons a row has no page, and it never writes a sentence:
             # a competition the day listing does not carry cannot be reached by any build, and a fixture we simply

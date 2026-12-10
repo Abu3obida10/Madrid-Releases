@@ -59,9 +59,21 @@ class Labels(unittest.TestCase):
         self.assertEqual(rows[0]['reason_ar'], b.NO_PAGE_AR)
         self.assertEqual(rows[0]['waiting_why'], 'competition_not_in_listing')
 
-    def test_a_read_row_keeps_its_own_evidence_whatever_the_registry_says(self):
+    def test_a_read_row_whose_competition_the_listing_does_not_carry_says_so_and_stops_waiting(self):
+        """2026-12-11: this row was read, its competition is absent from the source's day listing, and it published
+        «اتشيك …» with `waiting: true` - a promise that a build would look again at a page the listing does not
+        carry. The registry's verdict measures the listing, so the row names the listing and carries the verdict."""
         rows = self.run_rows([row('none', 'الدوري العراقي', '2026-12-10T18:00:00Z', b.NO_XI_AR)], NOT_COVERED)
+        self.assertIs(rows[0]['waiting'], False)
+        self.assertEqual(rows[0]['waiting_why'], 'source_does_not_cover')
+        self.assertEqual(rows[0]['coverage'], 'source_does_not_cover')
+        self.assertEqual(rows[0]['reason_ar'],
+                         b.NOT_COVERED_READ_AR % ('مرة واحدة', '09/12 الساعة 11:58'))
+
+    def test_a_read_row_in_a_competition_nothing_measured_keeps_its_own_evidence(self):
+        rows = self.run_rows([row('none', 'ليغا', '2026-12-10T18:00:00Z', b.NO_XI_AR)], NOT_COVERED)
         self.assertEqual(rows[0]['reason_ar'], READ_SENTENCE)
+        self.assertNotIn('coverage', rows[0])
 
     def test_a_wait_keeps_the_sentence_its_own_read_produced(self):
         rows = self.run_rows([row('both', 'ليغا', '2026-12-09T10:00:00Z'),
@@ -83,7 +95,8 @@ class Labels(unittest.TestCase):
             for r in rows:
                 if r['state'] != 'none':
                     continue
-                self.assertIn(r['reason_ar'], SENTENCES)
+                self.assertIn(r['reason_ar'],
+                              SENTENCES + (b.NOT_COVERED_READ_AR % ('مرة واحدة', '09/12 الساعة 11:58'),))
 
     def test_no_sentence_names_the_source_or_a_competition(self):
         for s in SENTENCES:

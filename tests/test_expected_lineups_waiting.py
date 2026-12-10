@@ -89,6 +89,21 @@ class Waiting(unittest.TestCase):
         self.assertEqual(b.times_ar(54), '54 مرة')
         self.assertEqual(b.times_ar(None), 'مرة واحدة')
 
+    def test_a_read_row_in_a_competition_the_listing_does_not_carry_is_not_a_wait(self):
+        """2026-12-11: the row's own page was read and its competition is not in the source's day listing, so no
+        build can reach a page for it. `waiting` there promises a read nobody will make; the row says what was
+        measured instead, and carries the measurement it was drawn from."""
+        not_listed = {'الدوري العراقي': {'competition_ar': 'الدوري العراقي', 'read_at': '2026-12-09T17:34:00Z',
+                                         'listing_matches': 0,
+                                         'verdict': 'listing_does_not_carry_this_competition'}}
+        rows, out = self.run_rows([row('none', 'الدوري العراقي', '2026-12-10T18:00:00Z')], not_listed)
+        self.assertIs(rows[0]['waiting'], False)
+        self.assertEqual(rows[0]['waiting_why'], 'source_does_not_cover')
+        self.assertEqual(rows[0]['coverage'], 'source_does_not_cover')
+        self.assertEqual(rows[0]['coverage_evidence']['read_at'], '2026-12-09T17:34:00Z')
+        self.assertEqual(rows[0]['reason_ar'], b.NOT_COVERED_READ_AR % ('مرة واحدة', '10/12 الساعة 01:08'))
+        self.assertEqual(out, {'waiting': 0, 'not_waiting': 1})
+
     def test_the_counter_adds_this_builds_read_to_the_count_already_on_the_row(self):
         base = {}
         self.assertEqual(b.count_read_without_xi(base, {'checks_without_xi': 53}, 'none'), 54)

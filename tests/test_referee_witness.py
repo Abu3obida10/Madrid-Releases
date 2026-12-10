@@ -68,23 +68,24 @@ class TheWitnessTravelsWithTheName(unittest.TestCase):
 
 class TheNameWithoutAPageComesOff(unittest.TestCase):
 
-    def test_an_unwitnessed_name_is_removed_and_the_row_says_why(self):
+    def test_an_unwitnessed_name_stays_because_the_centre_publishes_it(self):
+        # The centre's own published value wins; a missing page in the record is a gap, not a reason
+        # to take a real name off the card
         rec = {'match_key': 'k', 'referee_ar': 'كيرستي دوولي',
                'referee_ar_provenance': {'source': 'match_channels', 'source_label': 'match_channels.json'}}
-        self.assertEqual(B.settle_referee(rec), B.REFEREE_REMOVED)
-        self.assertIsNone(rec['referee_ar'])
-        self.assertNotIn('referee_ar_provenance', rec)
-        self.assertEqual(rec['referee_ar_absent'], 'removed_unwitnessed')
-        dropped = rec['referee_dropped']
-        self.assertEqual(dropped['reason'], 'removed_unwitnessed')
-        self.assertEqual(dropped['value'], 'كيرستي دوولي')
-        self.assertEqual(dropped['named_by'], 'match_channels')
+        self.assertEqual(B.settle_referee(rec), 'unwitnessed_kept')
+        self.assertEqual(rec['referee_ar'], 'كيرستي دوولي')
+        self.assertEqual(rec['referee_ar_provenance']['witness'], 'none')
+        self.assertTrue(rec['referee_ar_unwitnessed'])
+        self.assertNotIn('referee_dropped', rec)
+        self.assertNotIn('referee_ar_absent', rec)
 
-    def test_a_name_with_no_provenance_at_all_is_removed_too(self):
+    def test_a_name_with_no_provenance_at_all_also_stays(self):
         rec = {'match_key': 'k', 'referee_ar': 'كيرستي دوولي'}
         B.settle_referee(rec)
-        self.assertIsNone(rec['referee_ar'])
-        self.assertEqual(rec['referee_dropped']['named_by'], 'unrecorded')
+        self.assertEqual(rec['referee_ar'], 'كيرستي دوولي')
+        self.assertTrue(rec['referee_ar_unwitnessed'])
+        self.assertEqual(rec['referee_ar_provenance']['witness'], 'none')
 
     def test_a_witnessed_name_stays_and_clears_a_stale_state(self):
         rec = {'match_key': 'k', 'referee_ar': 'لويس سميث',
@@ -93,12 +94,12 @@ class TheNameWithoutAPageComesOff(unittest.TestCase):
         self.assertEqual(rec['referee_ar'], 'لويس سميث')
         self.assertNotIn('absent', rec)
 
-    def test_a_drop_does_not_take_the_goals_record_with_it(self):
+    def test_a_kept_name_does_not_take_the_goals_record_with_it(self):
         rec = {'match_key': 'k', 'referee_ar': 'كيرستي دوولي',
                'absent': {'goals_incomplete': {'expected': 3, 'found': 2}}}
         B.settle_referee(rec)
         self.assertEqual(rec['absent']['goals_incomplete'], {'expected': 3, 'found': 2})
-        self.assertEqual(rec['referee_ar_absent'], 'removed_unwitnessed')
+        self.assertEqual(sorted(rec['absent']), ['goals_incomplete'])
 
 
 class AnEmptyRefereeSaysWhichEmptyItIs(unittest.TestCase):
@@ -129,13 +130,13 @@ class AnEmptyRefereeSaysWhichEmptyItIs(unittest.TestCase):
 
 class TheGuardReadsTheDropAsJustified(unittest.TestCase):
 
-    def test_a_row_that_loses_its_referee_this_way_does_not_stop_the_publish(self):
+    def test_a_name_the_centre_publishes_is_not_a_drop_the_guard_has_to_excuse(self):
         prev = [{'match_key': 'k', 'referee_ar': 'كيرستي دوولي'}]
         rec = {'match_key': 'k', 'referee_ar': 'كيرستي دوولي'}
         B.settle_referee(rec)
-        # guard_fields raises on an unaccounted drop; a written reason on the row is what makes it accounted
+        # nothing was dropped, so the guard has nothing to account for and the row publishes as it is
         B.guard_fields([rec], prev)
-        self.assertIsNone(rec['referee_ar'])
+        self.assertEqual(rec['referee_ar'], 'كيرستي دوولي')
 
     def test_a_row_that_loses_it_silently_does_stop_the_publish(self):
         prev = [{'match_key': 'k', 'referee_ar': 'كيرستي دوولي'}]
@@ -158,12 +159,12 @@ class TheAbsentMapIsForGoalsOnly(unittest.TestCase):
         self.assertNotIn('absent', rec)
         self.assertEqual(rec['referee_ar_absent'], B.REFEREE_NOT_READ)
 
-    def test_a_removed_name_leaves_the_absent_map_alone(self):
+    def test_a_kept_unwitnessed_name_leaves_the_absent_map_alone(self):
         rec = {'match_key': 'k', 'referee_ar': 'كيرستي دوولي',
                'referee_ar_provenance': {'source': 'match_channels'}}
         B.settle_referee(rec)
         self.assertNotIn('absent', rec)
-        self.assertEqual(rec['referee_ar_absent'], 'removed_unwitnessed')
+        self.assertEqual(rec['referee_ar'], 'كيرستي دوولي')
 
     def test_a_witnessed_name_clears_the_state(self):
         rec = {'match_key': 'k', 'referee_ar': 'لويس سميث', 'referee_ar_absent': 'not_read',

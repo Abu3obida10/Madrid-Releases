@@ -200,3 +200,40 @@ class TheRemovalWaitsForTheLatin(unittest.TestCase):
     def test_the_latin_on_the_row_is_preferred_over_the_details_file(self):
         rec = {'stadium': 'BMO Stadium'}
         self.assertEqual(B.stadium_latin_alternative(rec, {'name_latin': 'Other'})['where'], 'row')
+
+
+class APlayerNameIsNotAStadium(unittest.TestCase):
+    """The details lane's venue field carried a player's name once. The guard sits on the
+    carry from match_details only - a stadium the centre already publishes never passes through this path."""
+
+    DOC = {'match_key': 'k', 'venue': {'name_ar': 'موديبو كيتا', 'name_ar_source': 'source',
+                                       'name_latin': 'Moudibo Keita'},
+           'players': {'home': {'stars': [{'name_ar': 'موديبو كيتا', 'name_latin': 'Moudibo Keita'}]},
+                       'away': {'stars': []}}}
+
+    def test_a_name_the_file_gives_a_player_is_not_carried_as_a_stadium(self):
+        import tempfile, json as _j
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, 'x.json'), 'w', encoding='utf-8') as f:
+                _j.dump(self.DOC, f, ensure_ascii=False)
+            old = B.MATCH_DETAILS_DIR
+            B.MATCH_DETAILS_DIR = d
+            try:
+                self.assertEqual(B.load_match_details_venues(), {})
+            finally:
+                B.MATCH_DETAILS_DIR = old
+
+    def test_a_real_stadium_name_still_travels(self):
+        import tempfile, json as _j
+        doc = _j.loads(_j.dumps(self.DOC))
+        doc['venue'] = {'name_ar': 'استاد السلام', 'name_ar_source': 'source', 'name_latin': 'Al Salam Stadium'}
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, 'y.json'), 'w', encoding='utf-8') as f:
+                _j.dump(doc, f, ensure_ascii=False)
+            old = B.MATCH_DETAILS_DIR
+            B.MATCH_DETAILS_DIR = d
+            try:
+                got = B.load_match_details_venues()
+                self.assertEqual(got['k']['stadium_ar'], 'استاد السلام')
+            finally:
+                B.MATCH_DETAILS_DIR = old

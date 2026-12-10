@@ -2754,17 +2754,19 @@ def settle_referee(rec, pages=()):
         rec.pop('referee_dropped', None)
         return 'witnessed'
     if name:
-        dropped = {'reason': REFEREE_REMOVED, 'value': name,
-                   'named_by': prov.get('source') or 'unrecorded'}
-        if prov.get('source_label'):
-            dropped['source_label'] = prov['source_label']
-        if prov:
-            dropped['provenance'] = dict(prov)
-        rec['referee_dropped'] = dropped
-        rec['referee_ar'] = None
-        rec.pop('referee_ar_provenance', None)
-        rec['referee_ar_absent'] = REFEREE_REMOVED
-        return REFEREE_REMOVED
+        # The rule that governs this field: a value the centre already publishes is the
+        # centre's own, and the details lane fills only what is missing. So a name with no page recorded behind it is
+        # not taken off the card - it stays, and the row says the page was never recorded, so a screen can choose not
+        # to draw it and nothing downstream has to guess. Measured on the served centre: all 27 names this rule used to
+        # remove were the centre's own published values (19 from the channel feed, 7 from 365scores, 1 from a
+        # newspaper), and none of them had a page recorded - a gap in the record, not proof the name is wrong.
+        kept = dict(prov)
+        kept['witness'] = 'none'
+        rec['referee_ar_provenance'] = kept
+        rec['referee_ar_unwitnessed'] = True
+        rec.pop('referee_dropped', None)
+        rec.pop('referee_ar_absent', None)
+        return 'unwitnessed_kept'
     rec.pop('referee_dropped', None)
     state = referee_page_state(pages)
     rec['referee_ar_absent'] = state
@@ -2952,6 +2954,20 @@ def settle_stadium(rec, pages=(), latin=None):
     return state
 
 
+def _player_names(d):
+    """Every name the details file gives a player, folded, for the guard that keeps a player out of the stadium."""
+    out = set()
+    for side in ('home', 'away'):
+        for p in (((d.get('players') or {}).get(side) or {}).get('stars') or []):
+            if not isinstance(p, dict):
+                continue
+            for k in ('name_ar', 'name_ar_generated', 'name_latin'):
+                v = (p.get(k) or '').strip()
+                if v:
+                    out.add(v.casefold())
+    return out
+
+
 def load_match_details_venues():
     """match_key -> the venue the details lane read for it, only when a page stated the Arabic.
 
@@ -2980,6 +2996,15 @@ def load_match_details_venues():
             continue
         stated = v.get('name_ar_source') == 'source' and bool((v.get('name_ar') or '').strip())
         latin = (v.get('name_latin') or '').strip() or None
+        # The details lane's venue field has carried a player's name once (a served row
+        # printed «موديبو كيتا» where the stadium goes), so a name the same file gives a player is not a stadium here.
+        # The guard sits on the carry only: a stadium the centre already publishes never passes through this path.
+        if stated or latin:
+            _players = _player_names(d)
+            if stated and v['name_ar'].strip().casefold() in _players:
+                stated = False
+            if latin and latin.casefold() in _players:
+                latin = None
         # the Latin name is a fact of its own: a row whose Arabic the details lane did not get from a page still has
         # a Latin name the screen can print, and the rule that takes a generated Arabic off the card needs to see it
         if not stated and not latin:

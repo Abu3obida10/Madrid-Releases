@@ -467,6 +467,12 @@ STAMP_AHEAD_MINUTES = 10
 # These are WRITE stamps only. A date that describes the content rather than the write - published_at on a news
 # item, newest_item_at, commentators_checked_at on the centre - is allowed to stand still while other bytes
 # move, and watching it would fail every honest file. The set stays narrow on purpose.
+#
+# 2026-12-11: "may stand still" is not "may go backwards". On 2026-12-10 match_live.json carried
+# commentators_checked_at 2026-12-05T16:00:00Z on a NEWER updated_at, after an earlier copy of the same file
+# held 2026-12-10T11:27:50Z - five days of commentator work dropped by a merge. That is not a quiet content
+# date, it is a lost write, and it is now refused at the write itself (publish_guard.merge_rows drops an older
+# top stamp and prints both values), so this exemption stays about standing still and nothing else.
 # `written_at` is the per-match file's own write time ("updated_at in the index means the data
 # moved; I want a separate field that means this file was written when. They are not the same thing, and mixing them
 # is what makes this story happen again"). It is listed last so that a file carrying both still reads its

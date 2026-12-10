@@ -77,6 +77,12 @@ jobs:
         # layer with no number came back "not judged", which exits 0 and reads green in every report. A layer
         # on the list with no number now fails, and this line judges the list rather than one path.
         scripts/check_layer_freshness.py --all
+        # 2026-12-11: a file's age has to be measured on the field that means "alive" for THAT
+        # file. match_live reads every half hour and publishes only when something changed, so a
+        # gate on its updated_at calls a healthy quiet file dead - and a false alarm is how a real
+        # one stops being read. Every file declares its life field here; a file that declares none
+        # is refused, not guessed. match_stats sat 13.87 h on 2026-12-10 and nothing complained.
+        scripts/freshness_gate.py
         scripts/identity_guard.py
         scripts/lineup_coords_guard.py
         # 2026-12-10: `rows` is the one field the lineups screen reads to draw its bands, and it reads `count`
@@ -185,10 +191,16 @@ jobs:
             done < /tmp/guards-ran.txt
           } >> "$GITHUB_STEP_SUMMARY"
           if [ -s /tmp/guards-failed.txt ]; then
-            echo "### Guards that failed"
+            # 2026-12-11 (owner): 870 runs, zero successes, and a log that opens with twenty group
+            # headers does not say how many are red or which. One annotation line carries both, so
+            # the run page answers "how many, and who" before anyone scrolls.
+            n=$(wc -l < /tmp/guards-failed.txt)
+            names=$(cut -f1 /tmp/guards-failed.txt | paste -sd', ' -)
+            echo "::error::$n guard(s) failed: $names"
+            echo "### $n guard(s) failed: $names"
             cat /tmp/guards-failed.txt
             {
-              echo "### Guards that failed"
+              echo "### $n guard(s) failed: $names"
               echo "| guard | rc | seconds |"
               echo "|---|---|---|"
               while IFS=$'\t' read -r g r d; do

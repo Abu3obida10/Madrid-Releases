@@ -1,0 +1,39 @@
+name: freshness-gate
+
+# Why this is its own lane and not only a line in guards.yml
+# ---------------------------------------------------------
+# guards.yml has 870 runs and zero successes (measured 2026-12-11 01:30 Cairo through the
+# Actions API: the newest 100 runs are 93 failure, 7 cancelled). A guard added there runs,
+# but its red is one line among the ones already red, and nobody can tell a new defect from
+# an old one. This lane judges one thing, so its conclusion is a statement about the
+# published files rather than a step inside a permanently red job.
+#
+# It reads the published files over the network (raw.githubusercontent + the worker), which
+# is why it is a schedule and not a pull_request check: a pull request publishes nothing.
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: freshness-gate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      # The gate's own tests first: a broken gate must not get to publish a verdict.
+      - name: the gate's own tests
+        run: python3 -m unittest tests.test_freshness_gate -v
+      - name: every published file's declared life field
+        run: python3 scripts/freshness_gate.py

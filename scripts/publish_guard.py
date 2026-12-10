@@ -7,14 +7,20 @@ whole document at the end - so every centre build that landed during the run was
 fixtures went back from finished to live on the wire and their goals_state went to None: the screen showed
 played matches as still running.
 
-Two rules, both here:
+Three rules, all here:
   * `assert_not_stale` refuses a document whose `updated_at` is older than the file's own, so a lane can
     never publish a snapshot it took before someone else's newer build;
   * `merge_rows` re-reads the file at write time and writes ONLY the fields the lane owns, keyed by
     match_key, keeping everything else - including `updated_at` - exactly as the fresh copy has it.
 
 The second rule is the real fix: a lane that owns one field has no business republishing the other fields.
+
+  * a `top` stamp never moves backwards. 2026-12-10: `merge_rows` put
+    `commentators_checked_at 2026-12-05T16:00:00Z` over `2026-12-10T11:27:50Z` on match_live.json, and a
+    NEWER publish carried a five-day-old confirmation. That is lost work, not a write. The newer value
+    stands, the older one is dropped, and the drop is printed with both values so the reason survives.
 """
+import datetime as dt
 import json
 import os
 
@@ -57,6 +63,24 @@ def write_json(path, doc):
     os.replace(tmp, path)
 
 
+def _instant(value):
+    """A stamp as an instant, or None when it is not one. No guessing from a format."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        d = dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
+
+
+def _is_older(offered, held):
+    """True only when both are instants and the offered one is earlier. An unreadable
+    value is not older: it is a different defect, and this guard does not invent one."""
+    o, h = _instant(offered), _instant(held)
+    return o is not None and h is not None and o < h
+
+
 def merge_rows(path, rows, fields, key='match_key', top=None, list_key=None):
     """Write only `fields` from `rows` onto the file as it is on disk right now.
 
@@ -82,6 +106,13 @@ def merge_rows(path, rows, fields, key='match_key', top=None, list_key=None):
                 touched = True
         changed += 1 if touched else 0
     for k, v in (top or {}).items():
+        held = fresh.get(k)
+        if _is_older(v, held):
+            # The newer value stands. The older one is dropped and named here: a silent drop is
+            # how five days of commentator work disappeared behind an `updated_at` that moved
+            # forward and looked healthy.
+            print('STAMP_REFUSED %s %s offered=%r kept=%r' % (path, k, v, held))
+            continue
         fresh[k] = v
     write_json(path, fresh)
     return changed
@@ -112,7 +143,26 @@ def main():
         if row['commentator_ar'] != 'x' or row['state'] != 'finished' or doc['updated_at'] != '2026-12-08T22:19:12Z':
             print('FAIL publish_guard: the merge did not keep the newer file own fields: %r' % (row,))
             return 1
-    print('publish_guard: stale writes refused, field merges keep the newer file')
+    # The stamp rule: a merge offering an older top stamp must not overwrite the newer one.
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, 'match_live.json')
+        write_json(path, {'updated_at': '2026-12-10T22:07:36Z',
+                          'commentators_checked_at': '2026-12-10T11:27:50Z',
+                          'rows': [{'match_key': 'K'}]})
+        merge_rows(path, [{'match_key': 'K'}], ('commentator_ar',),
+                   top={'commentators_checked_at': '2026-12-05T16:00:00Z'})
+        doc = read_json(path)
+        if doc.get('commentators_checked_at') != '2026-12-10T11:27:50Z':
+            print('FAIL publish_guard: an older top stamp overwrote a newer one: %r'
+                  % (doc.get('commentators_checked_at'),))
+            return 1
+        # and a newer stamp still writes
+        merge_rows(path, [{'match_key': 'K'}], ('commentator_ar',),
+                   top={'commentators_checked_at': '2026-12-11T00:30:00Z'})
+        if read_json(path).get('commentators_checked_at') != '2026-12-11T00:30:00Z':
+            print('FAIL publish_guard: a newer top stamp was not written')
+            return 1
+    print('publish_guard: stale writes refused, older top stamps dropped, field merges keep the newer file')
     return 0
 
 

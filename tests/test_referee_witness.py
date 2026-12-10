@@ -74,7 +74,7 @@ class TheNameWithoutAPageComesOff(unittest.TestCase):
         self.assertEqual(B.settle_referee(rec), B.REFEREE_REMOVED)
         self.assertIsNone(rec['referee_ar'])
         self.assertNotIn('referee_ar_provenance', rec)
-        self.assertEqual(rec['absent']['referee'], 'removed_unwitnessed')
+        self.assertEqual(rec['referee_ar_absent'], 'removed_unwitnessed')
         dropped = rec['referee_dropped']
         self.assertEqual(dropped['reason'], 'removed_unwitnessed')
         self.assertEqual(dropped['value'], 'كيرستي دوولي')
@@ -88,7 +88,7 @@ class TheNameWithoutAPageComesOff(unittest.TestCase):
 
     def test_a_witnessed_name_stays_and_clears_a_stale_state(self):
         rec = {'match_key': 'k', 'referee_ar': 'لويس سميث',
-               'referee_ar_provenance': dict(PAGE, source='venue_ref'), 'absent': {'referee': 'not_read'}}
+               'referee_ar_provenance': dict(PAGE, source='venue_ref'), 'referee_ar_absent': 'not_read'}
         self.assertEqual(B.settle_referee(rec), 'witnessed')
         self.assertEqual(rec['referee_ar'], 'لويس سميث')
         self.assertNotIn('absent', rec)
@@ -98,7 +98,7 @@ class TheNameWithoutAPageComesOff(unittest.TestCase):
                'absent': {'goals_incomplete': {'expected': 3, 'found': 2}}}
         B.settle_referee(rec)
         self.assertEqual(rec['absent']['goals_incomplete'], {'expected': 3, 'found': 2})
-        self.assertEqual(rec['absent']['referee'], 'removed_unwitnessed')
+        self.assertEqual(rec['referee_ar_absent'], 'removed_unwitnessed')
 
 
 class AnEmptyRefereeSaysWhichEmptyItIs(unittest.TestCase):
@@ -106,18 +106,18 @@ class AnEmptyRefereeSaysWhichEmptyItIs(unittest.TestCase):
     def test_no_page_read_is_not_read(self):
         rec = {'match_key': 'k'}
         self.assertEqual(B.settle_referee(rec), B.REFEREE_NOT_READ)
-        self.assertEqual(rec['absent']['referee'], 'not_read')
+        self.assertEqual(rec['referee_ar_absent'], 'not_read')
 
     def test_a_page_that_names_no_referee_says_so(self):
         rec = {'match_key': 'k'}
         self.assertEqual(B.settle_referee(rec, [{'referee': None, 'source_url': 'u', 'read_at_utc': 't'}]),
                          B.REFEREE_PAGE_HAS_NONE)
-        self.assertEqual(rec['absent']['referee'], 'page_has_no_referee')
+        self.assertEqual(rec['referee_ar_absent'], 'page_has_no_referee')
 
     def test_a_latin_name_is_not_an_arabic_name(self):
         rec = {'match_key': 'k'}
         self.assertEqual(B.settle_referee(rec, [{'referee': 'Lewis Smith'}]), B.REFEREE_LATIN_ONLY)
-        self.assertEqual(rec['absent']['referee'], 'named_in_latin_only')
+        self.assertEqual(rec['referee_ar_absent'], 'named_in_latin_only')
 
     def test_a_page_naming_him_in_arabic_while_the_row_is_empty_stays_not_read(self):
         # the page has the name and the row does not: that is a fill path that did not reach the row, not a fact
@@ -146,3 +146,27 @@ class TheGuardReadsTheDropAsJustified(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheAbsentMapIsForGoalsOnly(unittest.TestCase):
+    """`absent` on a match row holds the goals vocabulary and nothing else. A referee
+    state written there is what took the goals read down in the gate, so the referee has its own field."""
+
+    def test_a_row_with_no_referee_carries_no_absent_key(self):
+        rec = {'match_key': 'k'}
+        B.settle_referee(rec)
+        self.assertNotIn('absent', rec)
+        self.assertEqual(rec['referee_ar_absent'], B.REFEREE_NOT_READ)
+
+    def test_a_removed_name_leaves_the_absent_map_alone(self):
+        rec = {'match_key': 'k', 'referee_ar': 'كيرستي دوولي',
+               'referee_ar_provenance': {'source': 'match_channels'}}
+        B.settle_referee(rec)
+        self.assertNotIn('absent', rec)
+        self.assertEqual(rec['referee_ar_absent'], 'removed_unwitnessed')
+
+    def test_a_witnessed_name_clears_the_state(self):
+        rec = {'match_key': 'k', 'referee_ar': 'لويس سميث', 'referee_ar_absent': 'not_read',
+               'referee_ar_provenance': dict(PAGE)}
+        self.assertEqual(B.settle_referee(rec), 'witnessed')
+        self.assertNotIn('referee_ar_absent', rec)

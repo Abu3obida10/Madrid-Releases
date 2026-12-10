@@ -1,0 +1,202 @@
+"""The round is one shape, the stadium is a name a page stated, and both say where they came from.
+
+. Measured on the served centre at tip 5414d06 (699 rows): 146 rows carried a round and 40 of
+them differed from the channel lane's own string for the same fixture - «الجولة 14 - مباراة الذهاب» against
+«الجولة 14 (مباراة الذهاب)» - because a row only ever took a round into an empty field. The owner's reading: that is
+formatting, not a data conflict, so the row keeps the words and takes one shape, and the value it replaced stays on the
+row. The same build measured 306 stadium names, 105 of them an Arabic name built by rule from the Latin
+(`name_source: generated`), and 498 rows with no stadium at all of which 299 had a page-stated Arabic name sitting in
+match_details that the centre never reached.
+
+Two rules follow, and this file holds them: a round is written in one shape and carries the page it was read off; a
+stadium name built by rule comes off the card with `stadium_ar_absent: "not_published"` standing where it was, because
+a blank reads "this match has no stadium" when the truth is "no page stated one".
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
+import build_match_center as B
+
+PAGE = {'page_id': '5836989', 'round': 'الجولة 14 - مباراة الذهاب',
+        'source_url': 'https://www.ysscores.com/ar/match/5836989/x',
+        'read_at_utc': '2026-12-08T06:05:09Z'}
+
+
+class TheRoundIsOneShape(unittest.TestCase):
+
+    def test_the_dash_becomes_brackets_and_the_words_stay(self):
+        rec = {'round_ar': 'الجولة 14 - مباراة الذهاب'}
+        self.assertEqual(B.settle_round(rec), 'named')
+        self.assertEqual(rec['round_ar'], 'الجولة 14 (مباراة الذهاب)')
+        self.assertEqual(rec['round_ar_previous'], 'الجولة 14 - مباراة الذهاب')
+        self.assertIn('same round', rec['round_note'])
+
+    def test_a_round_already_in_one_shape_is_not_touched(self):
+        rec = {'round_ar': 'الجولة 14 (مباراة الذهاب)'}
+        self.assertEqual(B.settle_round(rec), 'named')
+        self.assertNotIn('round_ar_previous', rec)
+        self.assertNotIn('round_note', rec)
+
+    def test_two_different_rounds_are_not_formatted_into_one(self):
+        rec = {'round_ar': 'الجولة 12 (مباراة الذهاب)'}
+        B.settle_round(rec, {'page_id': '9', 'round': 'الجولة 12'})
+        self.assertEqual(rec['round_ar'], 'الجولة 12 (مباراة الذهاب)')
+        self.assertNotIn('round_ar_previous', rec)
+
+    def test_the_page_that_lists_the_same_round_goes_on_the_row(self):
+        rec = {'round_ar': 'الجولة 14 (مباراة الذهاب)'}
+        B.settle_round(rec, PAGE)
+        prov = rec['round_ar_provenance']
+        self.assertEqual(prov['source'], 'ys_match_page')
+        self.assertEqual(prov['source_url'], PAGE['source_url'])
+        self.assertEqual(prov['read_at_utc'], PAGE['read_at_utc'])
+        self.assertEqual(prov['as_listed'], PAGE['round'])
+
+    def test_a_round_with_no_page_says_the_question_is_open(self):
+        rec = {'round_ar': 'دور الـ 16'}
+        B.settle_round(rec)
+        self.assertEqual(rec['round_ar_provenance']['source'], 'unrecorded')
+        self.assertNotIn('source_url', rec['round_ar_provenance'])
+
+    def test_no_round_is_a_state_not_a_blank(self):
+        rec = {}
+        self.assertEqual(B.settle_round(rec), 'not_read')
+        self.assertEqual(rec['round_ar_absent'], 'not_read')
+        rec = {}
+        B.settle_round(rec, {'page_id': '9', 'round': '', 'source_url': 'u', 'read_at_utc': 't'})
+        self.assertEqual(rec['round_ar_absent'], 'page_has_no_round')
+
+
+class TheGeneratedStadiumNameComesOff(unittest.TestCase):
+
+    def test_a_name_built_from_the_latin_is_removed_and_the_cell_says_not_published(self):
+        rec = {'match_key': 'k', 'stadium_ar': 'ملعب بمو', 'stadium_latin': 'BMO Stadium',
+               'stadium_ar_provenance': {'source': 'venue_ref', 'source_label': 'data/match_venue_ref.json',
+                                         'source_url': 'https://www.fotmob.com/match/1',
+                                         'read_at_utc': '2026-12-06T21:36:56Z', 'name_source': 'generated'}}
+        self.assertEqual(B.settle_stadium(rec, latin=B.stadium_latin_alternative(rec)), B.STADIUM_NOT_PUBLISHED)
+        self.assertIsNone(rec['stadium_ar'])
+        self.assertEqual(rec['stadium_ar_absent'], 'not_published')
+        dropped = rec['stadium_dropped']
+        self.assertEqual(dropped['value'], 'ملعب بمو')
+        self.assertEqual(dropped['named_by'], 'venue_ref')
+        self.assertEqual(dropped['name_source'], 'generated')
+        self.assertEqual(dropped['provenance']['source_url'], 'https://www.fotmob.com/match/1')
+
+    def test_a_name_a_page_stated_is_kept(self):
+        rec = {'stadium_ar': 'ملعب بمو',
+               'stadium_ar_provenance': {'source': 'live_lane', 'source_url': 'u', 'read_at_utc': 't',
+                                         'name_source': 'source'}}
+        self.assertEqual(B.settle_stadium(rec), 'named')
+        self.assertNotIn('stadium_ar_absent', rec)
+        self.assertNotIn('stadium_dropped', rec)
+
+    def test_a_name_whose_lane_does_not_say_says_the_question_is_open(self):
+        rec = {'stadium_ar': 'ملعب بمو', 'stadium_ar_provenance': {'source': 'live_lane', 'source_url': 'u'}}
+        self.assertEqual(B.settle_stadium(rec), 'named')
+        self.assertEqual(rec['stadium_ar_provenance']['name_source'], 'unrecorded')
+
+    def test_no_stadium_is_a_state_not_a_blank(self):
+        rec = {}
+        self.assertEqual(B.settle_stadium(rec), 'not_read')
+        self.assertEqual(rec['stadium_ar_absent'], 'not_read')
+        rec = {}
+        B.settle_stadium(rec, [{'stadium_ar': '', 'source_url': 'u', 'read_at_utc': 't'}])
+        self.assertEqual(rec['stadium_ar_absent'], 'page_has_no_stadium')
+
+    def test_a_drop_does_not_outlive_the_lane_that_refilled_the_field(self):
+        rec = {'stadium_ar': 'أنفيلد', 'stadium_dropped': {'value': 'ملعب بمو'},
+               'stadium_ar_absent': 'not_published',
+               'stadium_ar_provenance': {'source': 'live_lane', 'source_url': 'u', 'read_at_utc': 't'}}
+        self.assertEqual(B.settle_stadium(rec), 'named')
+        self.assertNotIn('stadium_dropped', rec)
+        self.assertNotIn('stadium_ar_absent', rec)
+
+
+class TheDetailsLanePageReachesTheCentre(unittest.TestCase):
+
+    def test_a_page_stated_name_is_carried_with_its_page(self):
+        rec = {}
+        n = B.apply_details_venue(rec, {'stadium_ar': 'مجمع ملاعب أسباير',
+                                        'source_label': 'match_details/x.json',
+                                        'source_url': 'https://www.filgoal.com/matches/380372',
+                                        'read_at_utc': '2026-12-06T20:00:00Z'})
+        self.assertEqual(n, 1)
+        self.assertEqual(rec['stadium_ar'], 'مجمع ملاعب أسباير')
+        prov = rec['stadium_ar_provenance']
+        self.assertEqual(prov['source'], 'match_details')
+        self.assertEqual(prov['source_url'], 'https://www.filgoal.com/matches/380372')
+        self.assertEqual(prov['name_source'], 'source')
+
+    def test_a_carried_name_survives_the_removal_rule(self):
+        rec = {}
+        B.apply_details_venue(rec, {'stadium_ar': 'استاد السلام', 'source_label': 'match_details/y.json',
+                                    'source_url': 'https://www.filgoal.com/matches/1',
+                                    'read_at_utc': '2026-12-06T20:00:00Z'})
+        self.assertEqual(B.settle_stadium(rec), 'named')
+        self.assertEqual(rec['stadium_ar'], 'استاد السلام')
+
+
+class TheCompetitionNameSaysWhereItCameFrom(unittest.TestCase):
+
+    def test_the_row_names_the_file_and_the_page_that_listed_it(self):
+        rec = {'competition_ar': 'دوري أبطال إفريقيا'}
+        B.annotate_competition_provenance(rec, {'competition': 'دوري أبطال إفريقيا'},
+                                          dict(PAGE, comp='دوري أبطال إفريقيا'))
+        prov = rec['competition_ar_provenance']
+        self.assertEqual(prov['source'], 'match_channels')
+        self.assertEqual(prov['as_listed'], 'دوري أبطال إفريقيا')
+        self.assertEqual(prov['page_listed'], 'دوري أبطال إفريقيا')
+        self.assertEqual(prov['page_source_url'], PAGE['source_url'])
+
+    def test_a_renamed_row_says_the_name_came_from_his_own_list(self):
+        rec = {'competition_ar': 'دوري روشن السعودي', 'competition_ar_renamed_from': 'الدوري السعودي'}
+        B.annotate_competition_provenance(rec, {'competition': 'الدوري السعودي'})
+        prov = rec['competition_ar_provenance']
+        self.assertEqual(prov['display_name_from'], 'competition_standings.json#his_list_name')
+        self.assertEqual(prov['renamed_from'], 'الدوري السعودي')
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+class TheRemovalWaitsForTheLatin(unittest.TestCase):
+    """a centre row may not carry an empty stadium line while a Latin alternative exists.
+    A generated name is better than a blank, so the removal is conditional on something Latin standing in the cell."""
+
+    GENERATED = {'stadium_ar': 'ملعب بمو',
+                 'stadium_ar_provenance': {'source': 'venue_ref', 'name_source': 'generated',
+                                           'source_url': 'https://www.fotmob.com/match/1',
+                                           'read_at_utc': '2026-12-06T21:36:56Z'}}
+
+    def test_a_generated_name_with_no_latin_anywhere_stays_on_the_row(self):
+        rec = dict(self.GENERATED)
+        self.assertEqual(B.settle_stadium(rec), 'named')
+        self.assertEqual(rec['stadium_ar'], 'ملعب بمو')
+        self.assertEqual(rec['stadium_generated_kept'], 'no_latin_on_the_row')
+        self.assertNotIn('stadium_ar_absent', rec)
+        self.assertNotIn('stadium_dropped', rec)
+
+    def test_a_generated_name_goes_when_the_row_carries_the_latin(self):
+        rec = dict(self.GENERATED, stadium_latin='BMO Stadium')
+        self.assertEqual(B.settle_stadium(rec, latin=B.stadium_latin_alternative(rec)), B.STADIUM_NOT_PUBLISHED)
+        self.assertIsNone(rec['stadium_ar'])
+        self.assertEqual(rec['stadium_dropped']['latin_alternative']['value'], 'BMO Stadium')
+        self.assertNotIn('stadium_generated_kept', rec)
+
+    def test_a_latin_that_only_sits_in_the_details_file_is_not_an_alternative(self):
+        # the owner's rule: this patch may not depend on another lane landing first. A Latin name in match_details is
+        # not on the row the screen draws, so the generated name stays until the row itself carries the Latin.
+        rec = dict(self.GENERATED)
+        self.assertIsNone(B.stadium_latin_alternative(rec, {'name_latin': 'BMO Stadium'}))
+        self.assertEqual(B.settle_stadium(rec, latin=B.stadium_latin_alternative(rec, {'name_latin': 'BMO'})),
+                         'named')
+        self.assertEqual(rec['stadium_ar'], 'ملعب بمو')
+        self.assertEqual(rec['stadium_generated_kept'], 'no_latin_on_the_row')
+
+    def test_the_latin_on_the_row_is_preferred_over_the_details_file(self):
+        rec = {'stadium': 'BMO Stadium'}
+        self.assertEqual(B.stadium_latin_alternative(rec, {'name_latin': 'Other'})['where'], 'row')

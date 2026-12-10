@@ -1641,10 +1641,17 @@ def build_venue(rec, lu, vr, fg, pr=None):
         sources.append({'source': S_YS, 'source_url': pr.get('source_url'),
                         'read_at_utc': pr.get('read_at_utc')})
     if not v and rec.get('stadium_ar'):
-        v = {'name_ar': rec['stadium_ar'], 'name_ar_source': 'source'}
-        prov['name_ar'] = pv(S_CENTRE, None, None,
-                             note='the page this name came from is not recorded in the centre')
-        sources.append({'source': S_CENTRE, 'source_url': None, 'read_at_utc': None})
+        # the centre records the page behind a stadium it publishes. This lane used to take the name and say nothing
+        # was recorded, which was true before the centre carried the page and is not true now.
+        cp = rec.get('stadium_ar_provenance') or {}
+        v = {'name_ar': rec['stadium_ar'],
+             'name_ar_source': 'generated' if cp.get('name_source') == 'generated' else 'source'}
+        prov['name_ar'] = pv(S_CENTRE, cp.get('source_url'), cp.get('read_at_utc'),
+                             note=('the centre publishes this name with the page it was read off'
+                                   if cp.get('source_url') else
+                                   'the page this name came from is not recorded in the centre'))
+        sources.append({'source': S_CENTRE, 'source_url': cp.get('source_url'),
+                        'read_at_utc': cp.get('read_at_utc')})
     if not v:
         return None
     for k in ('name_latin', 'name_ar', 'name_ar_source', 'name_ar_absent', 'city', 'country', 'capacity'):
@@ -1733,10 +1740,18 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read):
         sources.append({'source': tab.get('source') or S_REF_TABLE, 'source_url': tab.get('source_url'),
                         'read_at_utc': tab.get('read_at_utc')})
     if not r and rec.get('referee_ar'):
-        r = {'name_ar': rec['referee_ar'], 'name_ar_source': 'source'}
-        prov['name_ar'] = pv(S_CENTRE, None, None,
-                             note='the page this name came from is not recorded in the centre')
-        sources.append({'source': S_CENTRE, 'source_url': None, 'read_at_utc': None})
+        # the centre records the page behind a referee it publishes, and whether the page stated the Arabic or the name
+        # was built from the Latin. This lane used to claim 'source' and say nothing was recorded, which was true
+        # before the centre carried the page and is not true now.
+        cp = rec.get('referee_ar_provenance') or {}
+        r = {'name_ar': rec['referee_ar'],
+             'name_ar_source': 'generated' if cp.get('name_source') == 'generated' else 'source'}
+        prov['name_ar'] = pv(S_CENTRE, cp.get('source_url'), cp.get('read_at_utc'),
+                             note=('the centre publishes this name with the page it was read off'
+                                   if cp.get('source_url') else
+                                   'the page this name came from is not recorded in the centre'))
+        sources.append({'source': S_CENTRE, 'source_url': cp.get('source_url'),
+                        'read_at_utc': cp.get('read_at_utc')})
     if not r:
         return None
     # NAMING RULE (parent 2026-12-07): for a person, Arabic only when a source states it. A

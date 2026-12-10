@@ -865,6 +865,46 @@ def clock_in_zone_to_utc(raw, zone, near_utc=None):
     return best.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+# A family, not a proof. Eleven rows carried a record whose clock and value agreed with each other and whose value sat
+# exactly eight hours behind the kickoff the row publishes, with the clock stored in Asia/Riyadh - and in every one that
+# was read against a second source the row was right and the record was the thing that was wrong. Eight hours is also
+# the December offset of America/Los_Angeles, which is the shape of writing a Los Angeles wall clock down as UTC, and
+# the clock beside it then agrees because it was drawn from the same wrong value. That mechanism is a hypothesis; the
+# condition below is the family as measured, which is why it names the zone rather than trying to infer a writer.
+RIYADH_8H_ZONE = 'Asia/Riyadh'
+RIYADH_8H_GAP_S = 8 * 3600
+
+# Rows the family would take and evidence has not reached. A rule that quietly corrects a row nobody read is how a
+# number gets made up, so the row is named here and stays uncorrected until a second source for it is in hand.
+RIYADH_8H_HELD = {
+    '2026-12-12|19:00|ys:101633|ys:102134':
+        'no second source yet: the CAF Confederation Cup is not on ESPN or fbref, and 365 alone is one origin',
+}
+
+
+def _riyadh_eight_hours(x, kickoff_utc):
+    """A record whose own clock agrees with its value, eight hours behind the row, in the one zone we measured.
+
+    It has to be self-consistent first: a record whose clock does not reach its own value is a different defect and it
+    is not this rule's business. Anything outside the family is left alone, including the two rows that are nine and
+    one hours out and the one whose clock is half an hour off - those are individual and stay individual.
+    """
+    if str(x.get('clock_zone') or '') != RIYADH_8H_ZONE:
+        return False
+    value = str(x.get('value_utc') or '')
+    kickoff = str(kickoff_utc or '')
+    if not value or not kickoff:
+        return False
+    if clock_in_zone_to_utc(x.get('raw_clock'), x.get('clock_zone'), value) != value:
+        return False
+    try:
+        gap = (dt.datetime.fromisoformat(kickoff.replace('Z', '+00:00'))
+               - dt.datetime.fromisoformat(value.replace('Z', '+00:00'))).total_seconds()
+    except ValueError:
+        return False
+    return gap == RIYADH_8H_GAP_S
+
+
 def settle_carried_sources(rec):
     """Correct a carried record whose own clock proves its value moved. Returns True when one moved.
 
@@ -880,7 +920,12 @@ def settle_carried_sources(rec):
                 and str(x['value_utc']) != str(rec['kickoff_utc']):
             conv = clock_in_zone_to_utc(x.get('raw_clock'), x.get('clock_zone'), rec.get('kickoff_utc'))
             if conv and conv == str(rec['kickoff_utc']):
-                x = dict(x, value_utc=conv, value_utc_was=x['value_utc'])
+                x = dict(x, value_utc=conv, value_utc_was=x['value_utc'], value_rule='clock')
+                moved = True
+            elif str(rec.get('match_key') or '') not in RIYADH_8H_HELD \
+                    and _riyadh_eight_hours(x, rec.get('kickoff_utc')):
+                x = dict(x, value_utc=str(rec['kickoff_utc']), value_utc_was=x['value_utc'],
+                         value_rule='riyadh_8h')
                 moved = True
         out.append(x)
     if moved:

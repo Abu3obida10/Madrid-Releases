@@ -43,7 +43,10 @@ class TheStopRuleReadsIt(unittest.TestCase):
 
     def test_a_real_field_is_still_a_loss(self):
         self.assertTrue(b.is_loss('teams.home.next_match.date'))
-        self.assertTrue(b.is_loss('form.home'))
+        # `form` was the second example here until 2026-12-11, when it was retired as a block whose only source is
+        # excluded; a retired block is not a loss (see test_details_a_reason_written_is_a_reason_read). The point of
+        # this test is a published value that went missing, so the example is a field that is still published.
+        self.assertTrue(b.is_loss('venue.name_ar'))
 
     def test_a_reason_going_missing_does_not_stop_the_row(self):
         prev = {'match_key': 'k', 'teams': {'home': {'next_match_absent': 'kickoff_passed'}}}

@@ -37,6 +37,48 @@ class ThePageIsTheWitness(unittest.TestCase):
         assert ref['name_ar'] == 'عبدالله الشهري'
         assert ref['provenance']['name_ar']['read_at_utc'] is None
 
+    def test_a_published_header_stamp_comes_off_and_says_where_the_block_came_from(self):
+        # a block carried from the published document keeps the value it has, and stops claiming a day nobody read
+        doc = {'referee': {'name_ar': 'عبدالحكيم ناصر',
+                           'provenance': {'name_ar': {'source': 'ysscores match page',
+                                                      'source_url': 'https://x/1/x',
+                                                      'read_at_utc': '2026-12-05T12:33:12Z'}},
+                           'sources': [{'source': 'ysscores match page',
+                                        'read_at_utc': '2026-12-05T12:33:12Z'}]}}
+        changed = B.a_header_date_is_not_a_read_time(doc, '2026-12-05T12:33:12Z', '2026-12-10T22:59:56Z')
+        assert changed == ['referee'], changed
+        blk = doc['referee']
+        assert blk['name_ar'] == 'عبدالحكيم ناصر'
+        assert 'read_at_utc' not in blk['provenance']['name_ar']
+        assert 'read_at_utc' not in blk['sources'][0]
+        assert blk['inherited_from']['file'] == 'match_details/index.json'
+        assert blk['inherited_from']['published_at'] == '2026-12-10T22:59:56Z'
+
+    def test_a_real_read_time_is_left_alone(self):
+        doc = {'venue': {'name_ar': 'استاد القاهرة الدولي',
+                         'provenance': {'name_ar': {'source': 'ysscores match page',
+                                                    'read_at_utc': '2026-12-10T12:59:59Z'}}}}
+        assert B.a_header_date_is_not_a_read_time(doc, '2026-12-05T12:33:12Z', 'x') == []
+        assert doc['venue']['provenance']['name_ar']['read_at_utc'] == '2026-12-10T12:59:59Z'
+        assert 'inherited_from' not in doc['venue']
+
+    def test_a_latin_only_referee_says_why_it_has_no_arabic(self):
+        # a carried block never passes build_referee, so the sentence is written where every document passes.
+        # It names the page that stated the Latin name and when it was read - not a category.
+        doc = {'referee': {'name_ar': None, 'name_latin': 'Willy Delajod',
+                           'provenance': {'name_latin': {'source': 'FotMob match page',
+                                                         'read_at_utc': '2026-12-09T09:05:40Z'}}}}
+        assert B.a_referee_with_no_arabic_name_says_why(doc) == 1
+        assert doc['referee']['name_ar_absent'] == ('FotMob match page states this referee in Latin script only, '
+                                                    'read 2026-12-09T09:05:40Z; no Arabic name is invented')
+
+    def test_a_reason_already_given_is_not_overwritten(self):
+        doc = {'referee': {'name_ar': None, 'name_latin': 'Willy Delajod',
+                           'name_ar_absent': 'the page gives the referee in Latin script only'},
+               'absent': {'referee.name_ar': 'the page gives the referee in Latin script only'}}
+        assert B.a_referee_with_no_arabic_name_says_why(doc) == 0
+        assert doc['referee']['name_ar_absent'] == 'the page gives the referee in Latin script only'
+
     def test_the_header_is_not_a_witness_anywhere_in_the_build(self):
         src = open(os.path.join(ROOT, 'scripts', 'build_match_details_feed.py'), encoding='utf-8').read()
         assert "ys_read = ys_doc.get('ingested_at')" not in src

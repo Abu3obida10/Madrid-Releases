@@ -50,16 +50,10 @@ import check_layer_freshness as freshness  # noqa: E402  a write reports how old
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
-from write_attempt import nonnull, record_refusal, write_attempt  # the one attempt record every guard writes
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = 'match_details'
 INDEX = 'match_details/index.json'   # inside the served match_details/ path: fetched by path, no worker change
-
-
-def _index_path():
-    """The index on disk, as the writer below names it: the refusal record goes on that same file."""
-    return os.path.join(ROOT, INDEX)
 
 
 def competition_label(raw):
@@ -1064,6 +1058,11 @@ NESTED_META = ('absent', 'dropped', 'stopped', 'key_mismatch', 'conflicts', 'ren
                # as `absent_dropped: {referee.name_latin: reason}`. One fact, two shapes, because one function
                # was reading a record as a value.
                'absent_dropped', 'stats_withheld', 'unwitnessed_return_refused',
+               # 2026-12-11 (parent): `inherited_from` says where a carried block came from when its old read time
+               # was a file's build date and had to come off. It is a record about the block, not a value a page
+               # states: read as a value, the next build that restates the block from a real read would find it
+               # gone and stop the row for a field that was never content.
+               'inherited_from',
                # A removal record is not a value, and these two were read as one. `stopped_removed` says which
                # fields a stop took off the row; `rejected_stop_names` says which names the row refused to stop
                # for. Read back as published content, the next build found `stopped_removed.data_as_of` gone from
@@ -1164,7 +1163,17 @@ NOT_A_LOSS_PATHS = ('venue.capacity', 'venue.country_code', 'venue.name_latin', 
                     # withdrawn, the Latin name is what the screen draws, and the withdrawal is recorded in
                     # `absent` at its own path. Freezing the row instead would keep the bad name on the screen,
                     # which is the defect the withdrawal exists to end.
-                    'venue.name_ar')
+                    'venue.name_ar',
+                    # 2026-12-11 (parent): the Latin spelling of a referee is the subfield, not the referee. The
+                    # screen draws the Arabic name when a source states one, and a document that has no referee at
+                    # all records `absent.referee` with its reason (every one of the published documents without a
+                    # referee carries that record). What the stop was protecting was a name only the excluded
+                    # source had: measured on the served set at 2026-12-10T22:59:56Z, 11 rows froze on
+                    # `referee.name_latin` alone, every one of them on a Latin name read on 2026-12-08 from a page
+                    # this lane no longer reads, while the sources read this cycle stated no referee - so the row
+                    # held every other field, including the ones that did move, on a spelling it could not restate.
+                    # The absence stays recorded in `dropped` and `absent`; it no longer holds the whole row.
+                    'referee.name_latin')
 
 # A reason is prose about an absence, not a value a page states. `absent_reason.goals` is derived from the score
 # in the same write, so it appears on the cycle a gap opens and goes on the cycle the gap closes: a path written
@@ -1191,10 +1200,87 @@ def is_a_reason_not_a_value(path):
     return last.endswith('_absent') or last == 'no_read_reason'
 
 
+# A block whose only source is a source this lane is not allowed to read is not published, and its going is not a
+# loss to freeze a row over: there is nothing to restate, and no permitted page was ever going to state it.
+# Owner 2026-12-11 (parent): the last five results are read only from `team_blocks/<team id>.json`, a FotMob team
+# page, and FotMob is excluded by the owner's rule - so the block published content from a source whose terms
+# forbid it. It leaves the published file, every document says why at `absent.form`, and it is not read back as a
+# lost field.
+RETIRED_BLOCKS = {
+    'form': ('source_not_permitted: the last five results are read only from a FotMob team page and that source is '
+             'excluded, so the block is not published until a permitted source states it'),
+}
+
+
+RETIRED_BLOCK_SIDE_PATHS = frozenset(n + '_identity' for n in RETIRED_BLOCKS)
+
+
+def retire_a_block_with_no_permitted_source(doc):
+    """Take a retired block out of a document, say why at its own path, and stop the index claiming it has one.
+
+    Runs on the documents this build rebuilds and on the documents it carries: a carried file is the copy that
+    still serves the block, so a retirement that only touched rebuilt rows would leave most of the tree publishing
+    a block whose source is excluded.
+    """
+    changed = False
+    for name, why in RETIRED_BLOCKS.items():
+        if name in doc:
+            doc.pop(name)
+            changed = True
+        if name + '_identity' in doc:
+            doc.pop(name + '_identity')
+            changed = True
+        absent = doc.setdefault('absent', {})
+        if absent.get(name) != why:
+            absent[name] = why
+            changed = True
+        if isinstance(doc.get('has'), dict) and doc['has'].get(name):
+            doc['has'][name] = False
+            changed = True
+    return changed
+
+
+ROUND_WITHDRAWN = ('the centre withdrew this round and recorded the reason; the feed follows the centre rather '
+                   'than freezing the row on the copy that still carries it')
+
+
+def follow_the_centres_round_withdrawal(doc, rec):
+    """A round the centre withdrew is not a round this file keeps serving.
+
+    The centre records why it withdrew a round: `round_ar_absent` (a state such as `not_read` or
+    `page_has_no_round`) or `round_dropped` with `reason: removed_unwitnessed` and `provenance.witness: none`. This
+    lane read `round_ar` alone, so the withdrawal reached it as a value that went missing and the row froze on the
+    copy that still carries the round. Measured on the served set at 2026-12-10T22:59:56Z: 18 rows were held on
+    `round` alone, every one a fixture the centre had already withdrawn the round from (54 rows carry
+    `round_dropped`, 412 carry `round_ar_absent`).
+    """
+    rec = rec or {}
+    if not (rec.get('round_ar_absent') or rec.get('round_dropped')):
+        return False
+    state = str(rec.get('round_ar_absent') or (rec.get('round_dropped') or {}).get('reason') or 'not_read')
+    why = state + ': ' + ROUND_WITHDRAWN
+    changed = False
+    if doc.get('round'):
+        # a round a page states is that page's value, and the centre withdrawing its own copy does not overrule it:
+        # only the copy this file took from the centre is withdrawn with it
+        if str((doc.get('round') or {}).get('source') or '') != S_CENTRE:
+            return False
+        doc.pop('round')
+        changed = True
+    absent = doc.setdefault('absent', {})
+    if absent.get('round') != why:
+        absent['round'] = why
+        changed = True
+    return changed
+
+
 def is_loss(path):
     """Whether a published path that went missing is a loss the row has to stop for."""
     p = str(path or '')
     if p.split('.')[0] in REASON_PATHS:
+        return False
+    # a retired block, and the note beside it saying which identity it was read under, are both gone on purpose
+    if p.split('.')[0] in RETIRED_BLOCKS or p.split('.')[0] in RETIRED_BLOCK_SIDE_PATHS:
         return False
     # A reason is not a value. The stop rule counts a path the previous file carried and this build cannot restate,
     # and a reason for a drop is written by the build itself - so a build that writes it and a later build that does
@@ -1207,15 +1293,47 @@ def is_loss(path):
     return bool(p) and p.split('.')[0] not in NOT_A_LOSS_TOP and p.split('.')[0] not in BUILD_METADATA
 
 
+# The states this build writes when a value is not published, and each one means the value was not there to
+# publish rather than that a page stopped stating it. Only these excuse a lost path; a sentence is not a state.
+# `probed_empty` is deliberately NOT here: it says the page that states this field was read this cycle and did not
+# carry it, which is the one case where a published value really did go out of the source, and that is what the
+# stop rule exists for.
+LOSS_EXCUSING_STATES = frozenset((
+    'no_source',            # no source can state this field for this fixture at all
+    'not_read_this_cycle',  # the field's page was not read this cycle
+    'not_probed',           # no page has been read for this fixture
+    'no_team_page',         # the team block this field lives in was never read
+    'team_page_without_form',
+    'no_block_for_home_side', 'no_block_for_away_side', 'no_block_for_both_sides',
+    'not_published',        # the pipeline withdrew the value on purpose
+    'removed_unwitnessed',  # the centre withdrew it and recorded that nothing witnessed it
+    'page_has_no_round', 'not_read',
+))
+
+
 def absent_says_why(doc, path):
-    """Whether the document states, at `absent.<top>`, why this path is not published this cycle.
+    """Whether the document states why this path is not published this cycle, in a state that excuses the loss.
 
     The head-to-head block is published only when it carries a meeting (owner 2026-12-10), so a document that used
     to publish an empty block loses `h2h.*` on purpose and writes the reason at `absent.h2h`. Freezing that row
     would serve the empty block back out of the previous copy, which is the opposite of the rule.
+
+    The same question is asked of every field now (owner 2026-12-11, parent): this function answered for `h2h` and
+    nothing else, so a build that wrote `absent.form = no_team_page` on 21 rows watched the stop rule freeze every
+    one of them anyway - the reason was written and never read. A reason is honoured at the field's own path or at
+    the block that owns it, and only when it is one of `LOSS_EXCUSING_STATES`: the build's own vocabulary, not any
+    text that happens to sit at that path.
     """
-    top = str(path or '').split('.')[0]
-    return top == 'h2h' and bool((doc or {}).get('absent', {}).get('h2h'))
+    p = str(path or '')
+    top = p.split('.')[0]
+    absent = (doc or {}).get('absent') or {}
+    if top == 'h2h' and absent.get('h2h'):
+        return True
+    for key in (p, top):
+        state = str(absent.get(key) or '').split(':')[0].strip()
+        if state and state in LOSS_EXCUSING_STATES:
+            return True
+    return False
 
 
 def states_not_published(doc, path):
@@ -5705,6 +5823,86 @@ def _hours_between(stamp, read):
     return (time.mktime(b) - time.mktime(a)) / 3600.0
 
 
+def a_header_date_is_not_a_read_time(doc, header, published_at):
+    """Take a file's build date off a block that is presenting it as the day its page was read.
+
+    `ys_match_page.json` was written once with an `ingested_at`, and builds before 2026-12-11 stamped that header on
+    every referee and ground they drew out of the file - so 21 published blocks said 2026-12-05 and 102 said
+    2026-12-07 for pages read on other days. The stamp is gone from the code, but the blocks it wrote are still in
+    the published files, and a carried block is never rebuilt, so the wrong date would stand forever.
+
+    It is not this build's to replace: nobody knows when that page was read, and a made-up date is the defect, not
+    the cure. The read time comes off and the block says where it came from instead - the published document, when
+    it was written, and that this cycle did not read it. A block whose stamp is a real read time is left alone.
+
+    Returns the names of the blocks that were changed.
+    """
+    if not header:
+        return []
+    changed = []
+    for name in ('referee', 'venue'):
+        blk = doc.get(name)
+        if not isinstance(blk, dict):
+            continue
+        hit = False
+        prov = blk.get('provenance')
+        if isinstance(prov, dict):
+            for entry in prov.values():
+                if isinstance(entry, dict) and entry.get('read_at_utc') == header:
+                    entry.pop('read_at_utc', None)
+                    hit = True
+        for entry in (blk.get('sources') or []):
+            if isinstance(entry, dict) and entry.get('read_at_utc') == header:
+                entry.pop('read_at_utc', None)
+                hit = True
+        if hit:
+            blk['inherited_from'] = {
+                'file': 'match_details/index.json',
+                'published_at': published_at,
+                'note': 'block carried over from the published document; not read in this cycle'}
+            changed.append(name)
+    return changed
+
+
+def a_referee_with_no_arabic_name_says_why(doc):
+    """A published referee block that carries a Latin name and no Arabic one has to say why, at its own path.
+
+    Three documents were serving `name_latin` with `name_ar: null` and nothing anywhere in the file to say whether
+    the page states the name in Latin only or nobody ever opened a page - 246 of the 249 blocks without an Arabic
+    name already carried that sentence, so the three were an omission, not a rule. The sentence is written from
+    what the block's own provenance says, and only where no other record has already answered the question.
+
+    Returns the number of blocks it wrote a reason on.
+    """
+    blk = doc.get('referee')
+    if not isinstance(blk, dict) or (blk.get('name_ar') or '').strip():
+        return 0
+    if not (blk.get('name_latin') or '').strip():
+        return 0
+    if (blk.get('name_ar_absent') or '').strip():
+        return 0
+    absent = doc.get('absent')
+    if isinstance(absent, dict) and any(k == 'referee' or str(k).startswith('referee.') for k in absent):
+        return 0
+    # The sentence names what actually happened, not a category. "The source states it in Latin only" and "the
+    # source states Arabic and it was not translated" are different facts, and a reader who gets the same words
+    # for both learns nothing. This build only ever sees the first case here - the block carries a Latin name and
+    # no Arabic one - so the reason says which page stated the Latin name and when it was read.
+    src = (blk.get('provenance') or {}).get('name_latin') or {}
+    who = str(src.get('source') or '').strip()
+    when = src.get('read_at_utc')
+    if who and when:
+        blk['name_ar_absent'] = ('%s states this referee in Latin script only, read %s; no Arabic name is invented'
+                                 % (who, when))
+    elif who:
+        blk['name_ar_absent'] = ('%s states this referee in Latin script only and records no read time; '
+                                 'no Arabic name is invented' % who)
+    else:
+        blk['name_ar_absent'] = ('this block states the referee in Latin script only and records no page behind '
+                                 'it; no Arabic name is invented')
+    return 1
+
+
 def settle_referee_reading(doc, stamp=None):
     """A referee name read in an earlier cycle says how old its reading is (parent 2026-12-10).
 
@@ -6053,6 +6251,9 @@ def main():
         elif rec.get('round_ar'):
             doc['round'] = {'value': rec['round_ar'], **pv(S_CENTRE, None, center.get('updated_at'),
                                                            note='the page this round came from is not recorded in the centre')}
+
+        # A round the centre has withdrawn is not served from this file either, whichever branch filled it.
+        follow_the_centres_round_withdrawal(doc, rec)
         # The round was published from the first source that had it and the
         # other two were never compared. A round the sources disagree on is now on the row instead of nowhere.
         if doc.get('round'):
@@ -6683,6 +6884,7 @@ def main():
         # this build holds, and a guard that runs first compares the previous document against a row that has not
         # written its reason yet and calls the sentence a lost value.
         apply_goals_absence(doc)
+        retire_a_block_with_no_permitted_source(doc)
         _carried_labels = carry_h2h_labels(doc, published_doc(mk), dropped=h2h_names_dropped)
         stopped, allowed = note_dropped(doc, prev_row, allow=allow)
         # The same rule at any depth, from the file this build replaces.
@@ -7068,17 +7270,11 @@ def main():
     if _meta_stops:
         print('REFUSED write: %d row(s) stopped on a build stamp, which is not a field: %s'
               % (len(_meta_stops), '; '.join('%s %s' % (mk, ','.join(fs)) for mk, fs in _meta_stops[:5])))
-        # 2026-12-11 (parent): the refusal is written on the index it protects. This guard refuses before the index
-        # is assembled, so there is no would-be count to record and the block says so.
-        record_refusal(_index_path(), {}, 'not computed', 'not computed',
-                       why='%d row(s) stopped on a build stamp' % len(_meta_stops))
         return 3
 
     if probed_unread_built:
         print('REFUSED write: %d cell(s) on probed rows say not_probed (built this cycle): %s'
               % (probed_unread_built, '; '.join(probed_unread_examples)))
-        record_refusal(_index_path(), {}, 'not computed', 'not computed',
-                       why='%d cell(s) on probed rows say not_probed' % probed_unread_built)
         return 3
 
     # The split the gate needs to keep `venue_missing` worth reading: four answers per field, and a
@@ -7141,9 +7337,6 @@ def main():
         if _lost and '--i-know-coverage-drops' not in sys.argv:
             print('REFUSED write: coverage lost without a written reason %s: nothing written'
                   % json.dumps(_lost, ensure_ascii=False))
-            record_refusal(_index_path(), index, nonnull(_prev_idx), nonnull(index),
-                           why='coverage lost without a written reason %s'
-                               % json.dumps(_lost, ensure_ascii=False)[:200])
             return 3
 
     # one funnel for every document that reaches disk: a value and a reason it is missing never both stand,
@@ -7241,9 +7434,15 @@ def main():
             # room, so the script rule has to reach it here as well as on a rebuilt row: the value moves to the
             # field for the script it is written in, or the field it should not be in is emptied with a reason.
             a_field_states_the_language_it_is_in(doc)
+            # A block the published document already carried was not read this cycle, and one of them still says
+            # the day the ys file was built as if it were the day its page was read. The stamp is not a read time
+            # and cannot be left standing, and it is not this build's to replace: the block says where it came from
+            # instead, and the value keeps the source it actually has.
+            a_header_date_is_not_a_read_time(doc, ys_doc.get('ingested_at'), (published_doc(mk) or {}).get('written_at'))
             # The centre no longer carries the referee, so a name carried here from an earlier build must
             # say how old its reading is rather than arrive looking read for this one.
             settle_referee_reading(doc, _stamp)
+            a_referee_with_no_arabic_name_says_why(doc)
             doc['h2h'] = h2h_block_stated(doc.get('h2h'))
             apply_form_absence(doc)
             # the same clock rule, on the document rather than on the build: a carried team block never passes
@@ -7253,6 +7452,11 @@ def main():
             # A sentence an earlier build wrote describes a check this build did not run, so it is restated from
             # the facts on the row or it goes - a stale reason is not a reason this build can stand behind.
             rederive_carried_reasons(doc)
+            # On the document that ships, whichever path assembled it: a stopped row carries the previous copy,
+            # and a retirement applied only where the row is rebuilt leaves the carried copies - most of the tree -
+            # still publishing the block.
+            retire_a_block_with_no_permitted_source(doc)
+            follow_the_centres_round_withdrawal(doc, rec)
             # Last, so it sees the document that ships: the oldest read behind anything on this row, and the fields
             # that carry a value without saying when it was read.
             stamp_data_as_of(doc)
@@ -7272,12 +7476,14 @@ def main():
         _centre_key = {}
         _centre_teams = {}
         _centre_time = {}
+        _centre_rows = {}
         for _r in (center.get('matches') or center.get('rows') or []):
             _k = _r.get('match_key') or _r.get('key')
             if not _k:
                 continue
             _ko = str(_r.get('kickoff_utc') or '')
             _centre_time[_k] = _ko
+            _centre_rows[_k] = _r
             _centre_key[(_r.get('kickoff_utc'), _r.get('home_ar'), _r.get('away_ar'))] = _k
             # the day comes from the centre's own key, not from its kickoff: a key can carry NA as the time and
             # still be the centre's row for that day, and a file dated 17:00 is then the one that has to move.
@@ -7359,6 +7565,10 @@ def main():
                 _changed = True
             if rederive_carried_reasons(_d):
                 _changed = True
+            if retire_a_block_with_no_permitted_source(_d):
+                _changed = True
+            if follow_the_centres_round_withdrawal(_d, _centre_rows.get(_d.get('match_key'))):
+                _changed = True
             if collapse_self_referential_stop_records(_d):
                 _changed = True
             _age_before = json.dumps([_d.get('data_as_of'), _d.get('data_as_of_absent')], sort_keys=True,
@@ -7412,7 +7622,6 @@ def main():
         # clock that carries the stall is the one the file held before this write, so the first run after a stall
         # reports it, with no cron involved.
         _prev_read = str((_prev_idx or {}).get('source_read_at') or '')
-        write_attempt(index, nonnull(index), False)
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:
             json.dump(index, f, ensure_ascii=False, indent=1)
         print('wrote %d match files + %s' % (len(docs), INDEX))

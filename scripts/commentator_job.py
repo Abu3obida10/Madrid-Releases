@@ -12,7 +12,7 @@ import argparse, datetime as dt, json, os, re, sys, time, html, urllib.parse, ur
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import publish_guard as guard  # a published file is never written back older than the copy on disk
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
-from placeholder_values import not_a_placeholder  # «غير مدرج» is a sentence about absence, never a name
+from placeholder_values import not_a_placeholder as _barrier, RefusalLog  # «غير مدرج» is a sentence about absence, never a name
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 EVIDENCE = 'pipeline/channel_evidence.json'
 APPLIED = os.environ.get('COMMENTATOR_APPLIED', '/tmp/commentator_applied.json')
@@ -23,6 +23,15 @@ CANDIDATES = 'pipeline/commentator_urls.json'
 PRE_READ_HOURS = 24.0
 MAX_READS = 2
 T = lambda s: html.unescape(re.sub(r'\s+', ' ', re.sub('<[^>]+>', '', s))).strip()
+
+# this lane refuses a word for absence on its own pages, and the refusal goes to the same record as the centre's:
+# same function, same lock, and `source` on the row names this lane so the file says who refused what. The two
+# lanes never open the file themselves.
+JOB_REFUSALS = RefusalLog('commentator_job')
+
+
+def not_a_placeholder(value, field=None, match_key=None, lane=None):
+    return _barrier(value, field=field, match_key=match_key, lane=lane, log=JOB_REFUSALS)
 
 
 class Stop(Exception):
@@ -58,7 +67,7 @@ ROW_SUB = re.compile(
     r'\s*<div class="content">(.*?)</div>', re.S)
 
 
-def parse_channels(h):
+def parse_channels(h, match_key=None):
     """Every channel the page prints, each with its own commentator.
 
     A one-channel match prints «القناة» and «المعلق» as two items; a two-channel match prints one row per
@@ -75,10 +84,11 @@ def parse_channels(h):
     if 'match-info-item sub' in h:
         for m in ROW_SUB.finditer(h):
             out.append({'channel_ar': T(m.group(2)) or None,
-                        'commentator_ar': not_a_placeholder(T(m.group(3)))})
+                        'commentator_ar': not_a_placeholder(T(m.group(3)), field='commentator_ar',
+                                                           match_key=match_key, lane='ysscores page')})
     else:
         ch, co = parse(h)
-        co = not_a_placeholder(co)
+        co = not_a_placeholder(co, field='commentator_ar', match_key=match_key, lane='ysscores page')
         if ch or co:
             out.append({'channel_ar': ch, 'commentator_ar': co})
     seen, uniq = set(), []
@@ -317,7 +327,7 @@ def main(argv=None, fetch=get, sleep=time.sleep):
         # keeps the time of its last real read; nothing inherits a fresh stamp.
         read_stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         ch, co = parse(h)
-        chans = parse_channels(h)
+        chans = parse_channels(h, match_key=r['match_key'])
         reads[r['match_key']] = reads.get(r['match_key'], 0) + 1
         for _c in (chans or []):
             _name = (_c.get('channel_ar') or '').strip()
@@ -402,6 +412,9 @@ def main(argv=None, fetch=get, sleep=time.sleep):
                                   'skipped_no_url': skipped_total,
                                   'skipped_no_url_by_day': skipped,
                                   'reads_total': sum(reads.values())}, open(os.environ.get('COMMENTATOR_REPORT', '/tmp/commentator_run.json'), 'w'), ensure_ascii=False, indent=1)
+    # what this lane refused goes to the shared record, written by the one function that writes it. Unconditional:
+    # a record that only exists when something went wrong cannot tell "nothing was refused" from "nobody wrote it".
+    JOB_REFUSALS.flush()
     print('pages=%d candidates=%d changed=%d skipped_no_url=%d stopped=%s'
           % (pages, len(todo), changed, skipped_total, stopped))
     return 0

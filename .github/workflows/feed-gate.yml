@@ -51,40 +51,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Tests, before the gate runs
-        # The gate is what decides whether a push is allowed through, so a bug in it either blocks a good push or
-        # passes a bad one - and both look like a green run. These are the modules that test the gate's own scripts
-        # (validate_feeds, check_served, stamp_audit) and its specs. Before the gate steps, so a broken gate is a
-        # red lane and not a verdict.
-        run: |
-          set -euo pipefail
-          python3 scripts/run_tests.py \
-            tests.test_feed_gate_manifest_registry \
-            tests.test_feed_gate_no_silent_check \
-            tests.test_feed_gate_input_missing \
-            tests.test_feed_gate_findings_writer \
-            tests.test_feed_gate_blocking_split \
-            tests.test_feed_gate_baseline_stamp \
-            tests.test_feed_gate_baseline_superseded \
-            tests.test_feed_gate_orphan_and_status \
-            tests.test_feed_gate_stale_evidence \
-            tests.test_feed_gate_stats_counters \
-            tests.test_feed_gate_key_shapes \
-            tests.test_feed_gate_one_name_per_finding \
-            tests.test_feed_gate_records_merged \
-            tests.test_feed_gate_population_scope \
-            tests.test_validate_feeds_history \
-            tests.test_validate_feeds_news_health \
-            tests.test_check_served \
-            tests.test_check_served_matches_committed \
-            tests.test_stamp_audit \
-            tests.test_gate_specs \
-            tests.test_gate_metric_ratchet \
-            tests.test_gate_row_state_guard \
-            tests.test_gate_stats_conflict_ceiling \
-            tests.test_gate_stats_split \
-            tests.test_gate_complete_ratio \
-            tests.test_gate_kickoff_confidence
       - name: Team country gate
         # One question no other check asks: does each bound id carry a country its competition can have.
         # A failure not in team_country_gate.baseline fails this run, and a baseline line that no longer

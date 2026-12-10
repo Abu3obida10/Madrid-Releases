@@ -909,6 +909,16 @@ def apply_kickoff_record_repairs(rows, repairs):
             # landed: applied 0, skipped_already_recorded 3 - which reads as if the repair never worked, while all
             # three rows publish the page it wrote. The two reasons are counted apart for that reason.
             if any(isinstance(x, dict) and x.get('repaired_from_prose') for x in rec['kickoff_sources']):
+                # The row already carries this transcription, and `prev_doc` carried it forward, so nothing here
+                # re-writes it - which means a field added to the repair entry later never reaches the row that
+                # most needs it. The zone is exactly that field: the entries gained one, the rows kept the shape
+                # from before it, and the clock-zone check went on naming them. Fill only what is absent.
+                for x in rec['kickoff_sources']:
+                    if not isinstance(x, dict) or not x.get('repaired_from_prose'):
+                        continue
+                    for _k in ('clock_zone', 'raw_clock', 'page_said'):
+                        if rep.get(_k) and not x.get(_k):
+                            x[_k] = rep[_k]
                 counts['carried_repaired'] += 1
             else:
                 counts['skipped_already_recorded'] += 1
@@ -921,6 +931,14 @@ def apply_kickoff_record_repairs(rows, repairs):
                  'repaired_from_prose': True}
         if rep.get('source'):
             entry['source'] = rep['source']
+        # The zone and the clock as the page printed them. A transcription that names a page and a read time but
+        # not the zone the time was read in leaves the row unjudged by the clock-zone check: it has sources, so it
+        # is asked which zone, and it has no answer. Measured on the tree at 237c11d33: 6 rows named their sources
+        # and carried no zone, 3 of them repairs written by this file. Carried through only when the entry states
+        # them - a repair that says nothing about its zone stays a row the check can name.
+        for _k in ('clock_zone', 'raw_clock', 'page_said'):
+            if rep.get(_k):
+                entry[_k] = rep[_k]
         rec['kickoff_sources'] = [entry]
         # The field itself may already be there holding None: record_source moved this row's prose into
         # kickoff_source_note, and its `setdefault` would leave the empty value in place - a kind that says "this row
@@ -6537,6 +6555,15 @@ def main(argv=None):
         import sys as _sys
         _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from feed_stamp import save_feed
+    # The attempt record lives in one module because sixteen guards write it now. This builder called it without
+    # importing it, so the call at the end of main raised NameError and the file was never written: at 237c11d33 a
+    # plain `python3 scripts/build_match_center.py` exits 1 on an undefined name, after the whole build has run.
+    try:
+        from write_attempt import nonnull, write_attempt
+    except ImportError:  # running from another cwd
+        import sys as _sys
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from write_attempt import nonnull, write_attempt
     nc, na = settle_channel_provenance(doc)
     print('channel_ar: %d rows say not_checked | %d say none_available' % (nc, na))
     fresh, stale, no_read = settle_referee_reading(doc, now_utc())

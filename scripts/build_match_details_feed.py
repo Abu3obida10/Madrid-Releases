@@ -1482,6 +1482,45 @@ def same_name(a, b):
     return difflib.SequenceMatcher(None, na, nb).ratio() >= 0.8
 
 
+def name_contains(a, b):
+    """True when one name carries the other as whole words, after the same fold the gate uses.
+
+    Measured 2026-12-10 on the seventy team blocks built from 365scores: thirteen of them name the same club
+    at a different length (`Esteghlal FC Tehran` / `Esteghlal`, `Oldham` / `Oldham Athletic`) and the
+    similarity bar refused all thirteen. The shorter name has to be four characters or more and the match
+    has to land on word boundaries: `Sabah` inside `Sabah FK` is the same club, `Sab` inside `Sabah` is not
+    a name match.
+    """
+    def words(s):
+        # a hyphen joins two words of one name: `Al-Hussein SC` and `Al Hussein` are the same name and the
+        # boundary test has to see the same word there on both sides
+        return re.sub(r'\s+', ' ', re.sub(r'[-‐-―]+', ' ', norm(s or ''))).strip()
+
+    na, nb = words(a), words(b)
+    if not na or not nb:
+        return False
+    short, long_ = (na, nb) if len(na) <= len(nb) else (nb, na)
+    if len(short) < 4:
+        return False
+    return re.search(r'(?<!\w)%s(?!\w)' % re.escape(short), long_) is not None
+
+
+def name_gate(cp_name, tb_name):
+    """Which path a team page's name takes through the club profile's name, or None when it takes none.
+
+    A gate that accepts has to say what it accepted on: `same_name` is one spelling of one name,
+    `containment` is one name inside the other. `STVV` against `St.Truiden` is neither - it is an
+    abbreviation - so that block is refused rather than squeezed through.
+    """
+    if not cp_name or not tb_name:
+        return None
+    if same_name(cp_name, tb_name):
+        return 'same_name'
+    if name_contains(cp_name, tb_name):
+        return 'containment'
+    return None
+
+
 def same_competition(a, b):
     """'الدوري السعودي' and 'الدوري السعودي للمحترفين' name one competition; 'كأس الرابطة المصرية'
     and 'الدوري المصري' do not. Containment or strong token overlap decides, never equality."""
@@ -3403,11 +3442,30 @@ def team_page_for(tid, club_profile, team_blocks):
     tb = (team_blocks or {}).get(tid)
     if not tb:
         return None
-    cp_name = ((club_profile or {}).get(tid) or {}).get('name_latin')
+    cp = (club_profile or {}).get(tid) or {}
+    cp_name = cp.get('name_latin')
     tb_name = tb.get('name_latin')
-    if not cp_name or not tb_name or not same_name(cp_name, tb_name):
-        return None
-    return tb
+    if tb_name:
+        path = name_gate(cp_name, tb_name)
+        if not path:
+            return None
+    else:
+        # A block that states the source has no Latin name is not refused for the gap. Its Arabic name is the
+        # witness it carries: where the club profile has an Arabic name too, the two are compared; where it
+        # does not, nothing can be compared and the block says `name_ar_only_unverified` instead of passing
+        # itself off as verified.
+        if tb.get('name_latin_absent') != 'no_latin_in_source':
+            return None
+        cp_ar = cp.get('name_ar')
+        if cp_ar and tb.get('name_ar'):
+            if not same_name(cp_ar, tb.get('name_ar')):
+                return None
+            path = 'name_ar_same_name'
+        else:
+            path = 'name_ar_only_unverified'
+    out = dict(tb)
+    out['gate_path'] = path
+    return out
 
 
 def team_info_block(side, tid, club_profile, tb, crests):
@@ -3475,6 +3533,10 @@ def team_info_block(side, tid, club_profile, tb, crests):
     crest = crests.get(tid) or {}
     if crest.get('crest'):
         put('crest', crest['crest'], S_CRESTS, crest.get('source_url'), crest.get('read_at_utc'))
+    if tb.get('gate_path'):
+        # the gate records which name path let this block through, so a reviewer sees it passed on containment
+        # and not on an exact name
+        put('name_gate', tb.get('gate_path'), S_TEAM_PAGE, tb.get('source_url'), tb.get('read_at_utc'))
     if not out:
         return None
     out['provenance'] = prov

@@ -35,28 +35,80 @@ P = 'appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=21&sports=1'
 ALLSCORES = 'https://webws.365scores.com/web/games/allscores/?' + P + '&startDate=%s&endDate=%s'
 
 # Pairs checked by hand on the 365scores competitor pages: the same club under the same Arabic name in both feeds,
-# for teams whose fixtures never produced a kickoff vote. (ys id, 365 competitor id, name, competition)
+# for teams whose fixtures never produced a kickoff vote. (ys id, 365 competitor id, name, competition) and, for a
+# pair proven from a fixture or read where the two feeds spell the club differently, a fifth element saying where
+# the identity was read. A pair without a source is a number, not a value (parent 2026-12-11).
+# The sixth element says how far that source was checked, and there are only two answers:
+#   REVERIFIED_NOW          - read from the source in this round of work, so the next reader can re-read it today.
+#   RECORDED_NOT_REVERIFIED - the note where the pair was first recorded, carried here as it was written; nobody
+#                             went back to the page this round, so the pair is only as good as that record.
+# A pair is never REVERIFIED_NOW because it was re-typed. (parent 2026-12-11: record the old ones as
+# recorded_not_reverified, and keep the test able to tell the two apart.)
+REVERIFIED_NOW = 'reverified_now'
+RECORDED_NOT_REVERIFIED = 'recorded_not_reverified'
 PINNED = [
-    ('ys:8370', '174', 'رايو فاييكانو', 'الدوري الإسباني'),
-    ('ys:9800', '762', 'سانت ميرين', 'الدوري الإسكتلندي الممتاز'),
-    ('ys:10212', '892', 'ماريتيمو', 'الدوري البرتغالي'),
-    ('ys:158085', '927', 'آروكا', 'الدوري البرتغالي'),
-    ('ys:8622', '957', 'قونيا سبور', 'الدوري التركي'),
-    ('ys:4081', '996', 'غازي عنتاب', 'الدوري التركي'),
-    ('ys:4678', '1009', 'ألانيا سبور', 'الدوري التركي'),
-    ('ys:7866', '5450', 'أورلاندو بايرتس', 'دوري أبطال أفريقيا'),
+    ('ys:8370', '174', 'رايو فاييكانو', 'الدوري الإسباني',
+     'the PINNED header of 2026-12-06: checked by hand on the 365scores competitor page, the same club under the same Arabic name in both feeds',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:9800', '762', 'سانت ميرين', 'الدوري الإسكتلندي الممتاز',
+     'the PINNED header of 2026-12-06: checked by hand on the 365scores competitor page, the same club under the same Arabic name in both feeds',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:10212', '892', 'ماريتيمو', 'الدوري البرتغالي',
+     'the PINNED header of 2026-12-06: checked by hand on the 365scores competitor page, the same club under the same Arabic name in both feeds',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:158085', '927', 'آروكا', 'الدوري البرتغالي',
+     'the PINNED header of 2026-12-06: checked by hand on the 365scores competitor page, the same club under the same Arabic name in both feeds',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:8622', '957', 'قونيا سبور', 'الدوري التركي',
+     'the PINNED header of 2026-12-06: checked by hand on the 365scores competitor page, the same club under the same Arabic name in both feeds',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:4081', '996', 'غازي عنتاب', 'الدوري التركي',
+     'the PINNED header of 2026-12-06: checked by hand on the 365scores competitor page, the same club under the same Arabic name in both feeds',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:4678', '1009', 'ألانيا سبور', 'الدوري التركي',
+     'the PINNED header of 2026-12-06: checked by hand on the 365scores competitor page, the same club under the same Arabic name in both feeds',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:7866', '5450', 'أورلاندو بايرتس', 'دوري أبطال أفريقيا',
+     'the PINNED header of 2026-12-06: checked by hand on the 365scores competitor page, the same club under the same Arabic name in both feeds',
+     RECORDED_NOT_REVERIFIED),
     # Owner 2026-12-08 (parent 13:04Z): today's four Egyptian Premier League fixtures. Checked against the 365scores
     # payload itself (competitionId 552, games 4804766-4804769): the competitor ids and the Arabic names below are what
     # 365 returns, and the kickoffs are 15:00Z and 18:00Z, the same as the centre's. Pinned because these fixtures never
     # produce a kickoff vote, so the builder cannot pair them on its own and the Egyptian league stays silent.
-    ('ys:101747', '8306', 'طلائع الجيش', 'الدوري المصري'),
-    ('ys:205190', '8311', 'وادي دجلة', 'الدوري المصري'),
-    ('ys:687954', '50527', 'البنك الاهلي', 'الدوري المصري'),
-    ('ys:178268', '8308', 'الجونة', 'الدوري المصري'),
-    ('ys:608449', '50882', 'سيراميكا كليوباترا', 'الدوري المصري'),
-    ('ys:101757', '8310', 'المقاولون العرب', 'الدوري المصري'),
-    ('ys:101766', '8312', 'الاتحاد السكندري', 'الدوري المصري'),
-    ('ys:101754', '8300', 'الشرقية إنبي', 'الدوري المصري'),
+    ('ys:101747', '8306', 'طلائع الجيش', 'الدوري المصري',
+     'the PINNED note of 2026-12-08 (parent 13:04Z): read from the 365scores payload itself, competitionId 552, games 4804766-4804769 - the competitor id and the Arabic name are what 365 returns',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:205190', '8311', 'وادي دجلة', 'الدوري المصري',
+     'the PINNED note of 2026-12-08 (parent 13:04Z): read from the 365scores payload itself, competitionId 552, games 4804766-4804769 - the competitor id and the Arabic name are what 365 returns',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:687954', '50527', 'البنك الاهلي', 'الدوري المصري',
+     'the PINNED note of 2026-12-08 (parent 13:04Z): read from the 365scores payload itself, competitionId 552, games 4804766-4804769 - the competitor id and the Arabic name are what 365 returns',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:178268', '8308', 'الجونة', 'الدوري المصري',
+     'the PINNED note of 2026-12-08 (parent 13:04Z): read from the 365scores payload itself, competitionId 552, games 4804766-4804769 - the competitor id and the Arabic name are what 365 returns',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:608449', '50882', 'سيراميكا كليوباترا', 'الدوري المصري',
+     'the PINNED note of 2026-12-08 (parent 13:04Z): read from the 365scores payload itself, competitionId 552, games 4804766-4804769 - the competitor id and the Arabic name are what 365 returns',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:101757', '8310', 'المقاولون العرب', 'الدوري المصري',
+     'the PINNED note of 2026-12-08 (parent 13:04Z): read from the 365scores payload itself, competitionId 552, games 4804766-4804769 - the competitor id and the Arabic name are what 365 returns',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:101766', '8312', 'الاتحاد السكندري', 'الدوري المصري',
+     'the PINNED note of 2026-12-08 (parent 13:04Z): read from the 365scores payload itself, competitionId 552, games 4804766-4804769 - the competitor id and the Arabic name are what 365 returns',
+     RECORDED_NOT_REVERIFIED),
+    ('ys:101754', '8300', 'الشرقية إنبي', 'الدوري المصري',
+     'the PINNED note of 2026-12-08 (parent 13:04Z): read from the 365scores payload itself, competitionId 552, games 4804766-4804769 - the competitor id and the Arabic name are what 365 returns',
+     RECORDED_NOT_REVERIFIED),
+    # Parent 2026-12-11: Bolton, proven from the fixture rather than from the spelling. The two feeds name the club
+    # differently (365 «بولتون وانديررز», ys «بولتون واندررز»), so neither the exact-name vote nor the name fallback
+    # can pair them, and the Championship's cross-check reported the row as "not in the published table".
+    ('ys:8559', '118', 'بولتون وانديررز', 'دوري الدرجة الأولى الإنجليزي',
+     '365 game 4745987 read 2026-12-11T01:05Z from webws.365scores.com/web/game/?gameId=4745987: kickoff '
+     '2026-12-08T21:45+02:00 (19:45Z), home competitor 28 سوانزي سيتي 1-2 away competitor 118 بولتون وانديررز. The ys '
+     'side of the same fixture is match_key 2026-12-08|19:45|ys:10003|ys:8559 in match_details/, away بولتون '
+     'واندررز, same kickoff, same 1-2, and ys:10003 is already paired to competitor 28 from this fixture - so the '
+     'away side of a fixture already joined on the home side is 8559 = 118.',
+     REVERIFIED_NOW),
 ]
 
 
@@ -94,7 +146,10 @@ def merge_pinned(pairs, conflicts, pinned=PINNED):
     have_ys = {p['ys_id']: p['c365'] for p in pairs}
     have_c = {p['c365']: p['ys_id'] for p in pairs}
     added = []
-    for ys_id, c365, name, comp in pinned:
+    for entry in pinned:
+        ys_id, c365, name, comp = entry[:4]
+        because = entry[4] if len(entry) > 4 else None
+        reverification = entry[5] if len(entry) > 5 else None
         if have_ys.get(ys_id) == c365:
             continue
         if ys_id in have_ys or c365 in have_c:
@@ -104,9 +159,13 @@ def merge_pinned(pairs, conflicts, pinned=PINNED):
             continue
         have_ys[ys_id] = c365
         have_c[c365] = ys_id
-        pairs.append({'ys_id': ys_id, 'c365': c365,
-                      'evidence': {'source': 'pinned', 'ys_name': name, 'c365_name': name, 'competition': comp,
-                                   'checked': '365scores competitor page and the competition agree with the ys name'},
+        evidence = {'source': 'pinned', 'ys_name': name, 'c365_name': name, 'competition': comp,
+                    'checked': '365scores competitor page and the competition agree with the ys name'}
+        if because:
+            evidence['because'] = because
+        if reverification:
+            evidence['reverification'] = reverification
+        pairs.append({'ys_id': ys_id, 'c365': c365, 'evidence': evidence,
                       'votes': 0, 'names': [name], 'pinned': True})
         added.append((ys_id, c365))
     return added

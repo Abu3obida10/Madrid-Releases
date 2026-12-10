@@ -863,6 +863,10 @@ REPORTING_CHECKS = frozenset({
     # 2026-12-08T14:42:27Z (73 empty lists, 43 carry a note, 30 say `parsed` with no score and no sentence), so it
     # reports now and becomes blocking in its own commit on the first cycle it reads zero.
     "scorers_empty_no_reason",
+    # A centre row with no competition: the label every reader downstream copies. Reported, not blocking - an
+    # empty competition shows as an empty line on the card and does not break or lie - and it blocks only by a
+    # decision in its own commit, after a cycle reads it at zero.
+    "centre_competition_blank",
     # "أي فحص بيشتغل لازم يكون له severity مكتوب، وإلا بيبان كأنه ناجح وهو مش شغال."
     # These are emitted by the baseline comparison and by the window and stamp checks and were in neither set, so
     # a green run still listed them in summary.unclassified. Every one of them is non-blocking today - an
@@ -1879,6 +1883,15 @@ def check_match_center(res, rows, ctx):
     add_error(res, "row_without_status_or_note", len(unnamed),
               "rows that carry no status and name no reason: 'not read yet' and 'unknown' are different states and an "
               "empty row states neither%s" % ((": " + unnamed_named) if unnamed_named else ""), unnamed)
+    # 2026-12-10: the centre is the one place a match's competition name comes from. A row it publishes with no
+    # competition leaves every reader downstream without a label, and nothing counted that shape: an empty
+    # `competition_ar` reads the same as a row nobody has read. It reports rather than blocks - an empty label
+    # shows as an empty line on the card, it does not break or lie - and it becomes blocking only by a decision
+    # in its own commit. Measured on the served centre: 0 of 699 rows blank.
+    no_comp = [(k, r.get("competition_ar")) for k, r in rows if not nonempty(r.get("competition_ar"))]
+    add_metric(res, "centre_competition_blank", len(no_comp), len(rows),
+               "the centre publishes no competition for this key, so no row downstream can carry a label",
+               no_comp)
     now = ctx["now"]
     past = [(k, r) for k, r in rows if (parse_iso(r.get("kickoff_utc")) or now) < now]
     res["past_matches"] = len(past)

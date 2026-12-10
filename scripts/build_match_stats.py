@@ -1279,8 +1279,14 @@ def apply_competition_labels(rows, centre):
     2026-12-10: `match_stats.json` carried no competition at all (not null on some rows - the field did not exist),
     so the 27 World Cup under-17 rows printed a team with no context: "إيطاليا" alone does not say senior or youth.
     The centre is the one place that decides a competition's canonical Arabic name, so this reads it by match_key -
-    the key this builder already rekeys onto - rather than deriving a second opinion here. A row the centre does
-    not carry records that fact instead of leaving a silent null, and a row carries the stamp of the centre it read.
+    the key this builder already rekeys onto - rather than deriving a second opinion here.
+
+    A row whose key the centre does not carry is left exactly as it is: no label is invented, and nothing is
+    written to say it has none. The centre said nothing about that row, so a note claiming it said "no
+    competition" would be a claim the source never made. A label such a row already carries stays: it was true
+    when the centre carried the row, and the row's problem is that it is orphaned, not that its label is wrong.
+    A centre row that publishes no competition is a gap in the centre, and `feed_gate` counts it there
+    (`centre_competition_blank`) instead of every reader re-deciding what an empty label means.
     """
     by_key, stamp = {}, None
     if isinstance(centre, dict):
@@ -1290,7 +1296,7 @@ def apply_competition_labels(rows, centre):
             label = (r.get('competition_ar') or '').strip()
             if k and label:
                 by_key[k] = label
-    labelled = absent = 0
+    labelled = untouched = 0
     for m in rows:
         want = by_key.get(str(m.get('match_key') or ''))
         if want:
@@ -1299,9 +1305,11 @@ def apply_competition_labels(rows, centre):
             m['competition_source_updated_at'] = stamp
             labelled += 1
         else:
-            m['competition_absent'] = 'no match_center row for this key'
-            absent += 1
-    return labelled, absent
+            untouched += 1
+        # this builder does not write `competition_absent`, so a row that still carries it from an older file
+        # does not keep it through a build.
+        m.pop('competition_absent', None)
+    return labelled, untouched
 
 
 def main():
@@ -2062,8 +2070,9 @@ def main():
     except Exception as e:
         _centre_doc = {}
         print('WARN match_center.json unreadable (%s): no competition label is applied in this build' % e)
-    _labelled, _absent = apply_competition_labels(list(kept.values()), _centre_doc)
-    print('COMPETITION labels from the centre: %d | rows with no centre row: %d' % (_labelled, _absent))
+    _labelled, _untouched = apply_competition_labels(list(kept.values()), _centre_doc)
+    print('COMPETITION labels from the centre: %d | rows the centre does not carry, left as they are: %d'
+          % (_labelled, _untouched))
     type_fixed = sum(1 for m in kept.values() if normalise_stat_types(m))
     print('STATS_TYPES rows normalised to one type per key: %d' % type_fixed)
 
@@ -2220,6 +2229,15 @@ def main():
         # the merge is the last writer of a row's fields, so the labels are applied to the rows that ship: a row
         # this run did not touch comes back from the disk with the label the file carries, and it is the same rule.
         _shipped = label_ys_ids(doc['matches'], quiet=True)
+        # 2026-12-10: the merge above is the last writer of a row's fields, and a row this run did not rebuild
+        # comes back from the disk as the file has it. The label pass runs before the merge, so those rows
+        # shipped unlabelled: measured on the 04:46Z file, 38 of 444 rows the centre carries had no label.
+        # The pass runs again on the rows that ship, and only when the centre was read, so an unreadable
+        # centre never strips a label the file has.
+        if (_centre_doc.get('matches') or []):
+            _labelled_ship, _untouched_ship = apply_competition_labels(doc['matches'], _centre_doc)
+            doc['counts'].update({'competition_labelled': _labelled_ship,
+                                  'competition_no_centre_row': _untouched_ship})
         # a population, not this run's delta: a row demoted by an earlier build still carries its numbers under
         # stats_unverified, and a reader asking how many are held back wants the file's answer, not tonight's.
         doc['counts'].update({'ys_number_page_verified': _shipped['page_verified'],

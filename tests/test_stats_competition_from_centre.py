@@ -2,8 +2,13 @@
 
 2026-12-10: `match_stats.json` carried no competition field at all, so its 27 World Cup under-17 rows printed a
 team name with no context. The label is read from the centre by match_key, because the centre is the one place
-that decides a competition's canonical Arabic name; a row the centre does not carry says so instead of a null.
+that decides a competition's canonical Arabic name.
+
+A row the centre does not carry is left exactly as it is - no label invented, no "has none" written - because the
+centre said nothing about that row. A centre row that publishes no competition is a gap in the centre and is
+counted in `feed_gate`, not written onto every reader's row as a note.
 """
+import json
 import os
 import sys
 import unittest
@@ -24,54 +29,63 @@ class TheStatsRowTakesItsCompetitionFromTheCentre(unittest.TestCase):
     def test_the_label_is_the_centres_and_the_row_says_so(self):
         import build_match_stats as S
         row = {'match_key': U17}
-        labelled, absent = S.apply_competition_labels([row], self.CENTRE)
-        self.assertEqual(labelled, 1)
-        self.assertEqual(absent, 0)
+        labelled, untouched = S.apply_competition_labels([row], self.CENTRE)
+        self.assertEqual((labelled, untouched), (1, 0))
         self.assertEqual(row['competition_ar'], 'كأس العالم تحت 17 سنة')
         self.assertEqual(row['competition_source'], 'match_center')
         self.assertEqual(row['competition_source_updated_at'], '2026-12-10T03:00:00Z',
                          'a row carries the stamp of the centre it read, so a stale label is visible')
 
-    def test_a_row_the_centre_does_not_carry_says_so_instead_of_a_silent_null(self):
+    def test_a_row_the_centre_does_not_carry_is_left_alone(self):
         import build_match_stats as S
         row = {'match_key': 'not-in-the-centre'}
-        labelled, absent = S.apply_competition_labels([row], self.CENTRE)
-        self.assertEqual((labelled, absent), (0, 1))
-        self.assertEqual(row['competition_absent'], 'no match_center row for this key')
+        self.assertEqual(S.apply_competition_labels([row], self.CENTRE), (0, 1))
         self.assertNotIn('competition_ar', row, 'nothing is invented for a row the centre does not carry')
+        self.assertNotIn('competition_absent', row,
+                         'the centre said nothing about this row, so it cannot be quoted as saying "no competition"')
 
-    def test_a_blank_competition_in_the_centre_counts_as_absent(self):
+    def test_a_centre_row_with_no_competition_writes_nothing_on_the_row(self):
         import build_match_stats as S
         row = {'match_key': 'k2'}
         self.assertEqual(S.apply_competition_labels([row], self.CENTRE), (0, 1))
         self.assertNotIn('competition_ar', row)
+        self.assertNotIn('competition_absent', row,
+                         'the gap belongs to the centre and is counted there, not written on every reader row')
 
-    def test_an_unreadable_centre_leaves_every_row_marked_absent(self):
+    def test_an_unreadable_centre_writes_nothing_on_a_row(self):
         import build_match_stats as S
         rows = [{'match_key': U17}]
         self.assertEqual(S.apply_competition_labels(rows, {}), (0, 1))
-        self.assertEqual(rows[0]['competition_absent'], 'no match_center row for this key')
+        self.assertNotIn('competition_absent', rows[0])
+        self.assertNotIn('competition_ar', rows[0])
+
+    def test_the_absent_marker_leaves_a_row_it_is_on(self):
+        import build_match_stats as S
+        row = {'match_key': 'gone', 'competition_absent': 'no match_center row for this key'}
+        self.assertEqual(S.apply_competition_labels([row], self.CENTRE), (0, 1))
+        self.assertNotIn('competition_absent', row, 'the marker is gone from the code and leaves every row it is on')
 
     def test_the_builder_never_writes_a_silent_null_competition(self):
-        """The guard, not the 27 rows: every row either has a label with its source, or says it is absent.
+        """The guard, not the 27 rows: a row the centre carries has its label, and no row claims two answers.
 
         2026-12-10: the field did not exist on any of the 444 rows, so a test that only looked for a null would
         have passed on a file that carried nothing. This one applies the label to the published rows and then
-        requires every row to answer - a row with neither a label nor `competition_absent` fails here, and the
-        row count is compared so a build that drops rows to make the guard agree fails too.
+        requires every row the centre carries to answer, and no row to carry a label and a "has none" together.
+        The row count is compared so a build that drops rows to make the guard agree fails too.
         """
-        import json
         import build_match_stats as S
-        d = json.load(open(os.path.join(ROOT, 'match_stats.json'), encoding='utf-8'))
-        centre = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))
+        with open(os.path.join(ROOT, 'match_stats.json'), encoding='utf-8') as fh:
+            d = json.load(fh)
+        with open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8') as fh:
+            centre = json.load(fh)
         rows = d.get('rows') or d.get('matches') or []
         self.assertTrue(rows, 'match_stats.json has no rows to check')
         before = len(rows)
-        S.apply_competition_labels(rows, centre)
+        labelled, untouched = S.apply_competition_labels(rows, centre)
         self.assertEqual(len(rows), before, 'a label is written on a row; it never adds or drops one')
-        silent = [r.get('match_key') for r in rows
-                  if not (r.get('competition_ar') or '').strip() and not r.get('competition_absent')]
-        self.assertEqual(silent, [], 'a row without a competition label must say competition_absent, not nothing')
+        self.assertEqual(labelled + untouched, before)
+        marked = [r.get('match_key') for r in rows if r.get('competition_absent')]
+        self.assertEqual(marked, [], 'no row carries the absent marker; the field is not written any more')
 
 
 if __name__ == '__main__':

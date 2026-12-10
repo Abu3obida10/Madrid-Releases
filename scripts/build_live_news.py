@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Rebuild live_news.json from public Telegram previews and news RSS feeds.
 
+RETIRED 2026-12-10 (parent): this lane is not scheduled. Its cron is commented out in
+.github/workflows/refresh-live-news.yml and it runs only by hand. The ticker the app draws is the worker's own
+route at /live_news.json, which classifies and stamps its own items; this script does not feed it. The file stays
+here with its tests so that bringing the lane back is a decision and not a rewrite - but nothing in this file is
+being published right now, and a green suite over it is not evidence about what the screen shows.
+
 Reads data/news_sources.json, fetches every source independently, and merges what came back
 over the items already published, so one dead source can never empty the ticker.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Merge the yla-shoot channel fill into match_channels.json, one row at a time, without inventing a channel.
 
-Owner 2026-12-07: 15 fixtures served with no channel were published on yla shoot all along, so the gap is the
+2026-12-07: 15 fixtures served with no channel were published on yla shoot all along, so the gap is the
 reader, not the world. This reads data/channel_fill.json (each row carries its own source, source_url and
 checked_at) and fills only the rows that have no channel yet.
 
@@ -14,7 +14,7 @@ Rules, in the order they matter:
     different one is recorded as a conflict on the row and the existing value stays;
   * every value written keeps its source, source_url and checked_at on the pair it came from;
   * channel_kind comes from the row (`channel_kind`), and defaults to tv only when the row does not say, so an app
-    platform going through this path is not recorded as a satellite channel (owner 2026-12-07);
+    platform going through this path is not recorded as a satellite channel (2026-12-07);
   * alternative_channel_ar / alternative_channel_id / alternative_channel_kind (a backup broadcaster) are read and
     carried on the pair and on its broadcast as `alternative_channel`, `alternative_channel_id`,
     `alternative_channel_kind`, so a backup channel can reach the data. A row that already carries a channel still
@@ -61,7 +61,7 @@ FAMILY_VERIFICATIONS = ('blanket_single_family', 'blanket_two_families', 'per_ma
 def level_of_row(r):
     """What the fill rested on: 'network' when a broadcaster family was named, 'numbered' when a channel was.
 
-    Owner 2026-12-07 (parent): level and verification describe the claim behind the row, not the row's channel and
+    2026-12-07: level and verification describe the claim behind the row, not the row's channel and
     not a re-verification of it - blanket_single_family beside a numbered channel means the claim behind that
     channel was a blanket family claim, not that the channel is unverified. So they are carried onto the row as
     documentation and never used to remove a channel: the decision to render no channel belongs to the matcher's
@@ -96,7 +96,7 @@ def _ids_on(m, channel):
 
 
 def _same_channel(m, cur, offered, offered_id, ids):
-    """Owner 2026-12-07 (parent): the resolved registry id decides, and the name only when either side has no id.
+    """2026-12-07: the resolved registry id decides, and the name only when either side has no id.
 
     «أون سبورت» and «ON Sport» are one channel and the registry says so on both sides; comparing display strings
     called that a dispute and put a doubt on a card that has none. A rename is not a disagreement, and a name
@@ -187,7 +187,7 @@ SERVED_NOTES = (NOTE_PENDING, NOTE_NO_CHANNEL, NOTE_NOT_IN_SOURCE)
 def channel_note_for(row, ch=''):
     """The sentence the card shows when a source was read and produced no channel, or None.
 
-    Owner 2026-12-07 (parent): four cases, and they are not the same defect. "The source says it is not
+    2026-12-07: four cases, and they are not the same defect. "The source says it is not
     announced yet" is something the user can wait for; "the source carries no channel for this match" is a
     fact about the match; "the match is not in the source" is a fact about the source. A read that FAILED is
     none of them - it is our fault, and a note would tell the user there is no channel when there may be one.
@@ -211,7 +211,7 @@ COMMENTATOR_FILL = os.path.join(ROOT, 'pipeline', 'commentator_fill.json')
 def load_commentator_notes():
     """{match_key: row} from the commentators lane's fill, or {} when it is not there.
 
-    Owner 2026-12-07 (parent): the note is not one source's sentence. A row can be missing the channel, the
+    2026-12-07: the note is not one source's sentence. A row can be missing the channel, the
     commentator, or both, and the four statements say which. The commentators lane reads the same match page and
     publishes its own verdict with the sentence already written (note_ar/display/note_state), so that sentence is
     used as it stands rather than assembled a second time here - two assemblers would drift. When the file is
@@ -233,7 +233,7 @@ PENDING_STATES = ('not_published_yet', 'pending', 'pending_announcement', 'for_a
 
 
 
-# Owner 2026-12-09: `pairs` and `broadcasts` are written by different lanes and nothing joined them, so a row could
+# 2026-12-09: `pairs` and `broadcasts` are written by different lanes and nothing joined them, so a row could
 # say `channel_state: none` with `broadcasts: []` while its own `pairs` named a channel. The reader reads
 # `broadcasts` and `channel_state`, so the channel silently disappeared from the card - that is the row
 # 2026-12-09|13:00|ys:8153|ys:2015789, and it is what holds the centre build.
@@ -266,7 +266,7 @@ def one_truth_per_row(doc):
             boots = [b for b in m['broadcasts'] if str(b.get('channel') or '').strip()]
         if not boots:
             continue
-        # Owner 2026-12-09 (parent): a row whose state is not_yet while its broadcasts name a channel was never
+        # 2026-12-09: a row whose state is not_yet while its broadcasts name a channel was never
         # reconciled. not_yet is the state a row is born with (fixture_layer_merge.py), so leaving it out of this
         # set meant the row said "no channel yet" for good: 2026-12-09|20:00|ys:316652|ys:102035 carried
         # arryadia and still read not_yet. The row's own broadcast list is the truth, and a state that
@@ -292,10 +292,41 @@ def one_truth_per_row(doc):
             'notes_dropped': notes_dropped}
 
 
+def record_page(pair, src, r):
+    """The page the name on this pair was read from, recorded where the pair has none.
+
+    2026-12-10: never write over a page that is already there. A pair that carries a page has a
+    witness, and replacing it with a second witness erases the first - the defect this lane has been about, one
+    layer down. A different page is kept beside it as a confirmation, and the moment recorded as the name's read
+    time is only ever the moment of the page that supplied that name.
+    """
+    want = norm(r.get('commentator_ar') or '')
+    if not want or norm(pair.get('commentator') or '') != want:
+        return 0
+    url, at = src.get('url'), src.get('checked_at')
+    if not url:
+        return 0
+    n = 0
+    if not pair.get('source_url'):
+        pair['source_url'] = url
+        if at:
+            pair['checked_at'] = at
+        n = 1
+    elif pair.get('source_url') != url:
+        conf = pair.setdefault('commentator_confirmed_by', [])
+        if not any(c.get('source_url') == url for c in conf):
+            conf.append({'source': src.get('source'), 'source_url': url, 'read_at_utc': at})
+            n = 1
+    if n and at and not pair.get('commentator_read_at_utc'):
+        # the name on this pair is the one this page printed, so this is the moment it was read
+        pair['commentator_read_at_utc'] = at
+    return n
+
+
 def main():
     write = '--write' in sys.argv
     if '--reconcile-only' in sys.argv:
-        # Owner 2026-12-09 (parent): this file's reconcile ran only in the fill, and the lane runs the fill BEFORE
+        # 2026-12-09: this file's reconcile ran only in the fill, and the lane runs the fill BEFORE
         # build_broadcasts.py and channel_merge.py. So a broadcast the merge added in the same run was published
         # beside a state that still said not_yet, and the next run's reconcile ran on a file the merge had not yet
         # touched again. The same reconcile runs here on the file as it stands after the last writer, so a row
@@ -318,6 +349,7 @@ def main():
                 idx.setdefault(k, m)
     ids = registry_ids()
     filled = agreed = conflicted = noted = missing = alternatives = idfix = 0
+    pages = 0
     families = 0
     for r in fill.get('rows') or []:
         m = idx.get(r.get('match_key'))
@@ -335,7 +367,7 @@ def main():
             elif m.get('channel_note') in SERVED_NOTES:
                 m.pop('channel_note', None)
             if r.get('commentator_state') and not m.get('commentator_ar'):
-                # owner 2026-12-07 (parent): «غير مدرج» is not a name. The read happened and found nobody, and that
+                # 2026-12-07: «غير مدرج» is not a name. The read happened and found nobody, and that
                 # finding is worth serving as a state, so a card can say "no commentator listed" instead of "yet".
                 m['commentator_state'] = r['commentator_state']
             if r.get('network_ar'):
@@ -349,20 +381,26 @@ def main():
                 alternatives += 1
             if _same_channel(m, cur, ch, r.get('channel_id'), ids):
                 for p in m.get('pairs') or []:
-                    if p.get('channel') == cur and (src['source'] or 'yla shoot') not in p.setdefault('sources', []):
-                        p['sources'].append(src['source'] or 'yla shoot')   # idempotent: a re-run adds nothing
+                    if p.get('channel') == cur:
+                        if (src['source'] or 'yla shoot') not in p.setdefault('sources', []):
+                            p['sources'].append(src['source'] or 'yla shoot')   # idempotent: a re-run adds nothing
+                        # the pair already existed, so the page the name came from had nowhere to go. Filled here,
+                        # only where it is empty; a second page is a confirmation, never a replacement.
+                        pages += record_page(p, src, r)
                 agreed += 1
                 idfix += fix_ids(m, cur, r.get('channel_id'), ids, r.get('channel_id_source') or src['source'])
             elif _same_page(m, src['url']) and attach_alternative(
                     m, {'alternative_channel': ch, 'alternative_channel_id': r.get('channel_id') or None,
                         'alternative_channel_kind': r.get('channel_kind') or 'tv'}):
-                # owner 2026-12-07: the same page listed a second channel for this fixture, each with its own
+                # 2026-12-07: the same page listed a second channel for this fixture, each with its own
                 # commentator. Both are true, so the second becomes the alternative instead of a dispute - a
                 # disputed card would say the channel is in doubt when the source names two.
                 alternatives += 1
                 for p in m.get('pairs') or []:
-                    if p.get('channel') == cur and (src['source'] or 'yla shoot') not in p.setdefault('sources', []):
-                        p['sources'].append(src['source'] or 'yla shoot')
+                    if p.get('channel') == cur:
+                        if (src['source'] or 'yla shoot') not in p.setdefault('sources', []):
+                            p['sources'].append(src['source'] or 'yla shoot')
+                        pages += record_page(p, src, r)
                 m['channel_second_line'] = {'primary': cur, 'second': ch, 'source': src['source'],
                                             'source_url': src['url'], 'checked_at': src['checked_at'],
                                             'rule': 'one page named both; the row keeps the channel it already served '
@@ -384,7 +422,7 @@ def main():
                 'commentator_state': ('announced' if (r.get('commentator_ar') or '').strip()
                                       else (r.get('commentator_state') or None))}
         if (r.get('commentator_ar') or '').strip() and src['source']:
-            # owner 2026-12-07: this row is the page the name was read off, so it is the one place the source is
+            # 2026-12-07: this row is the page the name was read off, so it is the one place the source is
             # known for certain. The name was written down and where it came from was not, so a wrong name on a
             # card could not be traced back. The field carries the short key; the raw string stays beside it on
             # the pair, so nothing is lost by shortening. Provenance only: the name above is untouched.
@@ -423,9 +461,9 @@ def main():
                     b['channel_id_unresolved'] = b.pop('channel_id')
         if alt:
             alternatives += 1
-    print('fill: %d written | %d already agreed | %d conflicted | %d noted only | %d rows not found | %d alternatives | %d ids fixed'
-          % (filled, agreed, conflicted, noted, missing, alternatives, idfix))
-    # Owner 2026-12-07 (parent): the commentators lane's verdict on the same match, merged on the row the card
+    print('fill: %d written | %d already agreed | %d conflicted | %d noted only | %d rows not found | %d alternatives | %d ids fixed | %d pair pages recorded'
+          % (filled, agreed, conflicted, noted, missing, alternatives, idfix, pages))
+    # 2026-12-07: the commentators lane's verdict on the same match, merged on the row the card
     # reads. A pending verdict wins over the channel-side sentence because it was written from the same page
     # with the channel and the commentator both in view. A row whose two sources disagree is counted and named
     # in the run output: that is a defect to look at, not something to settle by preferring one silently.
@@ -455,7 +493,7 @@ def main():
     for c in conflicts[:10]:
         print('  conflict %s kept=%r dropped=%r' % (c['match_key'], c['kept'], c['dropped']))
     if write:
-        # owner 2026-12-07: the fill adds pairs after refresh_channels.py has already reconciled kinds, so a row
+        # 2026-12-07: the fill adds pairs after refresh_channels.py has already reconciled kinds, so a row
         # that read 'none' when it had no channel line keeps that stale kind and a filter would hide it. The
         # reconcile runs here, in the writer, before the single save.
         _one = one_truth_per_row(doc)

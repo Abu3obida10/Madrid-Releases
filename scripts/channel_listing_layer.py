@@ -321,7 +321,7 @@ def channel_key(name):
 
 # A bare platform label names a platform, not a channel: «ثمانية» alone could be the app or any of the numbered
 # channels, so it resolves to no id and the row says why. Same rule as channel_merge.PLATFORM_ONLY, whose fold is a
-# different function, so the labels are named here too (owner 2026-12-07).
+# different function, so the labels are named here too (2026-12-07).
 PLATFORM_LABELS = ('ثمانية', 'thmanyah')
 PLATFORM_LABEL_STATE = ('«ثمانية» alone names more than one channel (the app and the numbered channels), '
                         'so no single id is claimed')
@@ -331,7 +331,7 @@ NO_MATCH_STATE = 'no exact registry match for this channel name'
 def registry_index():
     """folded registry name -> channel_id, from the registry and nothing else.
 
-    Owner 2026-12-07 (parent): this replaces writing channel_key(name) into channel_id. channel_key is the
+    2026-12-07: this replaces writing channel_key(name) into channel_id. channel_key is the
     identity used to compare two names and it drops the word sport on purpose, so as an id it invented
     `sharjah 2` for «Sharjah Sports 2» - a value that is not a registry key and named nothing. An id comes from
     the registry or it is null; a name that folds to two different registry channels is ambiguous and stays
@@ -485,7 +485,7 @@ def build_layer(rows, matches, site_offset=SITE_UTC_OFFSET, tolerance=KICK_TOLER
     """{layer, stats}: one layer row per confidently mapped match, one dropped entry per unmapped row."""
     layer_rows, dropped = [], []
     # The competition gate runs only when the registry is supplied, and map_row always supplies it: counting every
-    # evaluation is what says whether the gate is asleep or working (owner 2026-12-09). A published zero is a fact.
+    # evaluation is what says whether the gate is asleep or working (2026-12-09). A published zero is a fact.
     fixture_match.reset_gate_stats()
     football = [r for r in rows if r.get('sport') == 'football']
     for r in football:
@@ -694,19 +694,31 @@ def apply_layer(args=None):
             continue
         incumbent, inc_source = incumbent_of(row)
         cid, cid_state = resolve_channel(ch, ids)
+        # 2026-12-10: the page and the moment were written into the label as prose -
+        # «live-feed.net/tv-guide (read 2026-12-09T15:26:06Z)» - and a label is not a field: nothing can count it,
+        # and the 16 names this lane supplied reached the card with no page. Both are fields now. The label keeps
+        # its shape so nothing that reads it breaks.
+        _page = rec.get('url') or layer.get('url')
+        _at = rec.get('read_at') or layer.get('read_at')
         pair = {'channel': ch, 'commentator': rec.get('commentator') or None,
                 'sources': ['%s (read %s)' % (SOURCE_NAME, rec.get('read_at'))], 'platform': None,
                 'tags': [{'origin': 'tvguide', 'source': SOURCE_NAME}],
                 'origin': 'tvguide', 'origin_set': ['tvguide'],
                 'source_label': SOURCE_NAME, 'channel_id': cid}
+        if _page:
+            pair['source_url'] = _page
+        if _at:
+            pair['checked_at'] = _at
+            if (rec.get('commentator') or '').strip():
+                pair['commentator_read_at_utc'] = _at
         if cid is None:
             # an id comes from the registry or it is null. This used to be channel_key(ch), which folded
-            # «Sharjah Sports 2» to `sharjah 2` and published a key that named nothing (owner 2026-12-07).
+            # «Sharjah Sports 2» to `sharjah 2` and published a key that named nothing (2026-12-07).
             pair['channel_id_state'] = cid_state
         if incumbent:
             if channel_key(incumbent) == channel_key(ch):
                 agreed += 1
-                # same channel, and the page names the commentator for it. Owner 2026-12-07 (parent): this
+                # same channel, and the page names the commentator for it. 2026-12-07: this
                 # used to fill an empty field only, so the first name a pair was given was the name it kept.
                 # The page is asked again on every build and may replace its own older name; the name it
                 # replaced stays visible on the pair.

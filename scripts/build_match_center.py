@@ -2526,8 +2526,14 @@ def goal_com_sourced(ch, name, prov=None):
     for p in (ch.get('pairs') or []):
         if norm_channel(p.get('commentator') or '') != want:
             continue
-        if p.get('source_url') or p.get('checked_at') or p.get('read_time'):
-            return False
+        page = p.get('source_url') or ''
+        if page:
+            # 2026-12-10: the page is recorded now, so "no page" can no longer be what makes a name
+            # goal.com's. What makes it is the page being goal.com - a site this repo no longer reads - while the
+            # name stays on the card. A page elsewhere that carries the same name is a readable witness.
+            if re.search(r'(^|//|@)([a-z0-9-]+\.)*goal\.com', page, re.I):
+                return True
+            continue
         if any(re.search(r'goal\.com', str(x), re.I) for x in (p.get('sources') or [])):
             return True
     return False
@@ -2547,9 +2553,19 @@ def channel_commentator_witness(src):
     out = {}
     if src.get('source_url'):
         out['source_url'] = src['source_url']
-    read_at = src.get('checked_at') or src.get('read_time') or src.get('read_at_utc')
+    # 2026-12-10: two moments are not one moment. `checked_at` is when the PAGE was read;
+    # `commentator_read_at_utc` is when the NAME on it was read. A writer that knows the second says so and it wins.
+    # Where only the page's moment exists it is still published - the read happened - and the provenance says which
+    # of the two it is, so nobody counts a page's clock as the moment the name was learned.
+    read_at = src.get('commentator_read_at_utc')
     if read_at:
         out['read_at_utc'] = read_at
+        out['read_at_source'] = 'commentator_read_at_utc'
+    else:
+        read_at = src.get('checked_at') or src.get('read_time') or src.get('read_at_utc')
+        if read_at:
+            out['read_at_utc'] = read_at
+            out['read_at_source'] = 'page_checked_at'
     if not out:
         label = ' '.join(str(x) for x in (src.get('sources') or []) if x)
         m = _HOST_RE.search(label)

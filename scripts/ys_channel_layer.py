@@ -45,12 +45,12 @@ ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.absp
 # where git reset --hard origin/main has just brought the newest layer and match_channels.json.
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
 # The follow decision is not in match_channels.json (it carries no followed flag at all), so the fetch round
-# reads it from the centre. Owner 2026-12-09 (parent): the round was spending its one-GET-per-page budget on
+# reads it from the centre. 2026-12-09: the round was spending its one-GET-per-page budget on
 # competitions outside the 34 the feed follows.
 CENTRE = os.path.join(ROOT, 'match_center.json')
 LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 # Rows read by hand from a ysscores match page that no cycle will ever read again: a past fixture has left the day
-# listing, so the refresh has no path back to its page. Owner 2026-12-09 03:04 Cairo (parent): a row won once must
+# listing, so the refresh has no path back to its page. 2026-12-09 03:04 Cairo: a row won once must
 # not ride on a data patch the next refresh overwrites - "what gets added in a way that disappears in half an hour
 # is not added". These are merged on every load, so a refresh that rebuilds the layer cannot lose them.
 ADDITIONS = os.path.join(ROOT, 'data', 'ys_layer_additions.json')
@@ -64,7 +64,7 @@ FETCH_LOG = os.path.join(ROOT, 'pipeline', 'ys_fetch_log.json')
 LAST_FETCH = {'pages': 0, 'added': 0, 'first_error': None}
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
 BASE = 'https://www.ysscores.com'
-# owner 2026-12-07: some match pages come back empty on the main domain and work on this mirror with the
+# 2026-12-07: some match pages come back empty on the main domain and work on this mirror with the
 # same content, so it is the fallback for a page that yielded nothing (never a second source of truth).
 FALLBACK = 'https://api.madplay.app/scores/_ys/ar/match/%s'
 TODAY_PAGES = ['/ar/today_matches', '/ar/tomorrow_matches']
@@ -111,7 +111,7 @@ def _retry_after(err):
 def get(url):
     """One GET, with a real backoff when the site refuses: 3 attempts, 30 s then 90 s apart, Retry-After honoured.
 
-    Owner 2026-12-08 (parent): ysscores answered 429 to this runner and the lane recorded that as "no rows today",
+    2026-12-08: ysscores answered 429 to this runner and the lane recorded that as "no rows today",
     so a refused fetch looked like an empty day and the run stayed green. A refusal is not an empty day, and it is
     also not something to hammer: two 429s in one round set _REFUSED and the round stops asking, so the run ends
     with the reason instead of retrying every page on a server that is refusing it.
@@ -385,7 +385,7 @@ def write(path, obj):
 def followed_keys():
     """The fixture keys the feed follows, read from the centre.
 
-    Owner 2026-12-09 (parent): the fetch round reads one page per GET, 62 s apart, and it was walking every
+    2026-12-09: the fetch round reads one page per GET, 62 s apart, and it was walking every
     competition in match_channels.json - a file that carries no followed flag at all, so the filter cannot live
     there. The centre is where the follow decision is made. A missing or empty centre returns an empty set, and
     the caller then does not filter: reading everything is the old behaviour, reading nothing is a new failure.
@@ -465,7 +465,7 @@ def fetch(args):
             outside_scope += 1
             continue
         if backfill:
-            # owner 2026-12-07: every match, not only the next day and a half. The page is where the
+            # 2026-12-07: every match, not only the next day and a half. The page is where the
             # channel, the commentator and the referee live, so a fixture outside the live window still
             # needs its page read; nearest kickoff first, still one GET per page 62 s apart.
             if not k:
@@ -729,7 +729,7 @@ def _registry_ids():
 def pair_channel_id(channel):
     """(channel_id, state): a registry key, or None and the reason there is none.
 
-    Owner 2026-12-09 (parent 00:26 EET): this lane wrote chan_id(ch) into channel_id, and chan_id folds a name into a
+    2026-12-09: this lane wrote chan_id(ch) into channel_id, and chan_id folds a name into a
     slug, so the served row for 2026-12-09|13:00 carried channel_id «الوطنية 2» - a display name where an id belongs,
     which the gate's registry rule names and which the centre cannot place. The tvguide lane stopped doing this on
     2026-12-07 ("an id comes from the registry or it is null"); this lane kept it.
@@ -744,8 +744,14 @@ def pair_channel_id(channel):
     return None, 'not a registry name, alias or key after folding, so no id is claimed'
 
 
-def make_pair(ch, cm, sc, rg):
-    """The pair this lane writes, carrying the id it can prove. Out of apply_layer so a test can read it."""
+def make_pair(ch, cm, sc, rg, url=None, read_at=None):
+    """The pair this lane writes, carrying the id it can prove and the page it read the name off.
+
+    2026-12-10: the lane reads the fixture's ysscores match page - `channel_ys_layer.json`
+    records `url` and `fetched_at` on the very row this pair is built from - and the pair it wrote named the site
+    and not the page. 107 of the 225 names on the card had no page because of it. The page and the moment are
+    passed in, not invented: a caller with neither still writes a pair with neither.
+    """
     cid, cid_state = pair_channel_id(ch)
     pair = {'channel': ch, 'commentator': cm or None,
             'sources': ['ysscores'], 'platform': None,
@@ -753,6 +759,14 @@ def make_pair(ch, cm, sc, rg):
             'origin': 'ys', 'origin_set': ['ys'],
             'source_label': 'ysscores.com', 'channel_id': cid,
             'broadcast_scope': sc, 'region': rg}
+    if url:
+        pair['source_url'] = url
+    if read_at:
+        pair['checked_at'] = read_at
+        if (cm or '').strip():
+            # the page was read and the name was taken off it in the same read: this is the moment the NAME was
+            # read, which is what a reader asking "when did you learn this" needs
+            pair['commentator_read_at_utc'] = read_at
     if cid is None:
         pair['channel_id_state'] = cid_state
     return pair
@@ -950,7 +964,7 @@ def apply_layer(args):
             ids = {chan_id(p.get('channel')) for p in (row.get('pairs') or [])}
             if chan_id(ch) not in ids:
                 sc, rg = rec.get('broadcast_scope'), rec.get('region')
-                pair = make_pair(ch, cm, sc, rg)
+                pair = make_pair(ch, cm, sc, rg, url=rec.get('url'), read_at=rec.get('fetched_at'))
                 previous = [p.get('channel') for p in (row.get('pairs') or []) if p.get('channel')]
                 # Parent 2026-12-06 00:51Z: keep the old pair (nothing is deleted) but the app must show
                 # the channel that is true today. ysscores is a live read of today's page and agreed with
@@ -978,7 +992,7 @@ def apply_layer(args):
                 for p in row['pairs']:
                     if chan_id(p.get('channel')) == chan_id(ch):
                         had = (p.get('commentator') or '').strip()
-                        # owner 2026-12-07 (parent): the page is asked again on every build, not only when
+                        # 2026-12-07: the page is asked again on every build, not only when
                         # the pair is empty; the name this lane replaces stays visible on the pair
                         moved = commentator_lane.set_commentator(p, cm, 'ysscores')
                         if not had or moved:

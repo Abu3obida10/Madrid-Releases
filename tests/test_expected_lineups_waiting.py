@@ -7,7 +7,7 @@ was published as `waiting: false` with «البطولة دي مااتفحصتش 
 2026-12-09T23:08Z: all 46 `none` rows carry a `game_365_id`, a per-row `checked_at` and `read_mode: live`, and
 `xi_state: not_published` on both sides. The source was read, once per fixture.
 
-Owner 2026-12-10 02:32 Cairo (parent): the sentence split into three, and only one of them carries a time:
+02:32 Cairo (parent): the sentence split into three, and only one of them carries a time:
   a page was read and carried no XI            -> «التشكيلة ما اتنشرتش · اتشيك 10/12 الساعة 01:08 (القاهرة)»
   a fixture with no page at all                -> «مش قادرين نوصل لصفحة الماتش»
   a `none` row whose read time cannot be read  -> «التشكيلة ما اتنشرتش لسه», no time, because there is none

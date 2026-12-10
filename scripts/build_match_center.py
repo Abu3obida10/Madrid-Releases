@@ -538,10 +538,35 @@ def apply_channels(rec, ch):
     # the row served an empty commentator with no word on why, so a card could not tell "nobody
     # listed one" from "not announced yet". The state travels with the pair that was read; a row that has a name has
     # an announced commentator whatever the pair said before.
-    if rec.get('commentator_ar'):
+    #
+    # 2026-12-10 (parent): a state is derived from the name, never inherited. Six served rows said
+    # `commentator_state: announced` with `commentator_ar` null, and the row's own `commentators` entry said
+    # «غير مدرج» - the field contradicted the evidence printed beside it. The rule above only ever wrote a state
+    # into an empty one, so an `announced` set by an earlier build outlived every rebuild that had no name for the
+    # row: a state that is only written where there is none is a state nobody re-reads. `announced` is not
+    # inheritable - a row without a name takes the state its read supports, and `not_listed` when a list was read
+    # and named nobody.
+    named_commentator = not_a_placeholder(rec.get('commentator_ar'))
+    if named_commentator:
         rec['commentator_state'] = 'announced'
-    elif not rec.get('commentator_state'):
-        rec['commentator_state'] = ch.get('commentator_state') or None
+    else:
+        source_state = str(ch.get('commentator_state') or '').strip()
+        carried_state = str(rec.get('commentator_state') or '').strip()
+        kept_state = next((s for s in (source_state, carried_state)
+                           if s and s.lower() != 'announced' and s.lower() not in PLACEHOLDER_STATES), None)
+        if kept_state:
+            rec['commentator_state'] = kept_state
+        elif rec.get('commentators') or (ch or {}).get('pairs'):
+            # a list was read and printed nobody: that finding is worth serving as a state, so a card can say
+            # "no commentator listed" instead of "yet"
+            rec['commentator_state'] = 'not_listed'
+        else:
+            rec['commentator_state'] = None
+            # a placeholder is not a value the row replaced, so it is not kept as one either. The rule is the
+            # 2026-12-07 one; it runs here because a state that is not a placeholder leaves this branch before the
+            # placeholder block below can see it.
+            if (carried_state or source_state).lower() in PLACEHOLDER_STATES:
+                rec.pop('commentator_state_previous', None)
     # the served centre carried commentator_state "unknown" on 18 rows and the gate is
     # right to fail a placeholder. A word that says nothing is not a state: it becomes null, and the card says
     # nothing rather than a placeholder.

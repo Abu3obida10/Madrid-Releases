@@ -4,7 +4,7 @@
 Owner 2026-12-09 19:35 (parent): `competition_has_no_xi_in_file` is a fact about OUR file - no other fixture of the
 same competition in this same file carries an XI - and the row published it as a claim about the source. Owner
 2026-12-10 01:40 (parent): the replacement went too far the other way; a `none` row whose own page had been read
-carried «البطولة دي مااتفحصتش عند المصدر لسه». Owner 2026-12-10 02:32 (parent), after measuring the 110 fixtures
+carried «البطولة دي مااتفحصتش عند المصدر لسه». 02:32 (parent), after measuring the 110 fixtures
 inside the window: 67 carry an XI, 6 were read and carried none, 37 were never reached. The row now says which of
 those it is, and only the read one carries a time. A match row cannot speak for a competition, and the registry
 verdict that used to pick a third sentence was measured false on the five Iraqi fixtures it was written for.

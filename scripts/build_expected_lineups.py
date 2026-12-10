@@ -366,7 +366,7 @@ def unmapped_reason(detail, coverage):
 def not_mapped_reason_ar(reason):
     """The sentence the screen draws for a fixture with no source page: one sentence, not seven.
 
-    Owner 2026-12-10 02:32 Cairo (parent): the seven class sentences described our own matcher - names that
+    02:32 Cairo (parent): the seven class sentences described our own matcher - names that
     disagree, a kickoff that moved, a competition that differs - and one of them named the competition's absence
     from the day listing. A match row cannot speak for a competition, and the reader wants one thing from it:
     whether there is a sheet. The class is still computed and still published in `unmapped[].reason`, for whoever
@@ -736,7 +736,7 @@ def mark_waiting(fixtures, now, measured=None):
     the row said nobody had read the competition. The measurement is on the row, so the sentence comes from it.
 
     The sentence is one of two, and neither names the source: a row whose page this builder read says when it was
-    read, and a row with no page says we could not reach one. Owner 2026-12-10 02:32 Cairo (parent): the registry
+    read, and a row with no page says we could not reach one. 02:32 Cairo (parent): the registry
     verdict used to pick a third sentence about the competition's coverage, which is a claim one match row cannot
     make and which was measured false on the Iraqi fixtures it was written for.
 

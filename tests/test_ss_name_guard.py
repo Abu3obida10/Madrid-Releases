@@ -82,7 +82,7 @@ class TheTwoEmptyResults(unittest.TestCase):
 
 
 class TheDivisionQualifier(unittest.TestCase):
-    """A qualifier is identity. The owner 2026-12-10: «المؤهل جزء من هوية المسابقة مش زينة»."""
+    """A qualifier is identity. The «المؤهل جزء من هوية المسابقة مش زينة»."""
 
     def test_an_unqualified_name_is_the_top_division(self):
         self.assertTrue(guard.same_division('الدوري المصري', 'الدوري المصري الممتاز'))

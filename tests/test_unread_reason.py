@@ -17,9 +17,20 @@ REC = {'match_key': '2026-12-13|15:15|ys:9783|ys:8315', 'home_ar': 'لاكورو
 
 
 class TheCodeComesFromTheReadersRecord(unittest.TestCase):
-    def test_no_entry_at_all_means_the_source_has_no_page(self):
-        self.assertEqual(B.unread_reason_code(None), 'no_page_for_fixture')
-        self.assertEqual(B.unread_reason_code({}), 'no_page_for_fixture')
+    def test_an_empty_record_says_which_of_the_two_it_is(self):
+        """An empty read record is not proof that the page is absent.
+
+        2026-12-11: the reader stopped answering `no_page_for_fixture` for an empty record, because an empty
+        record is not evidence of anything. A row that proves a match id has a page to read, and a row that
+        proves nothing says the reason was not recorded. Both branches are pinned here so that a reader which
+        goes back to guessing a code it cannot support is caught.
+        """
+        proving = dict(REC, kickoff_sources=[{'kind': 'listing_read', 'match_id': '77093782',
+                                              'value_utc': REC['kickoff_utc']}])
+        self.assertEqual(B.unread_reason_code(None, proving), 'source_page_known_not_read')
+        self.assertEqual(B.unread_reason_code({}, proving), 'source_page_known_not_read')
+        self.assertEqual(B.unread_reason_code(None, REC), 'reason_not_recorded')
+        self.assertEqual(B.unread_reason_code({}, REC), 'reason_not_recorded')
 
     def test_a_page_naming_both_clubs_with_another_kickoff(self):
         self.assertEqual(B.unread_reason_code({'error': 'no_candidate_page_verified', 'slug_both': True}),
@@ -39,7 +50,7 @@ class TheCodeComesFromTheReadersRecord(unittest.TestCase):
 
 class TheRowAndTheDocumentBothCarryIt(unittest.TestCase):
     def test_the_code_and_the_sentence_are_on_the_index_row_and_the_document(self):
-        for fg, code in ((None, 'no_page_for_fixture'),
+        for fg, code in ((None, 'reason_not_recorded'),
                          ({'error': 'no_candidate_page_verified', 'slug_both': True}, 'page_for_the_same_two_clubs')):
             doc, row = B.unread_followed_row(REC, 'الدوري الإسباني', fg)
             self.assertEqual(row['no_read_reason_code'], code)
@@ -52,7 +63,7 @@ class TheRowAndTheDocumentBothCarryIt(unittest.TestCase):
 
     def test_every_code_has_a_sentence(self):
         for code in ('no_page_for_fixture', 'page_found_for_other_fixture', 'page_for_the_same_two_clubs',
-                     'reason_not_recorded'):
+                     'source_page_known_not_read', 'reason_not_recorded'):
             self.assertIn(code, B.NO_READ_REASONS)
             self.assertTrue(B.NO_READ_REASONS[code].strip())
 

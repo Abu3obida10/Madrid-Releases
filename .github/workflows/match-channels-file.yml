@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures tests.test_a_page_is_backfilled_from_the_read
+        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures tests.test_a_page_is_backfilled_from_the_read tests.test_one_spelling_per_channel
       - name: Build match_channels.json
         run: |
           MC_YS_PAGES=2 MC_YS_GAP=20 python3 scripts/refresh_channels.py
@@ -61,7 +61,7 @@ jobs:
           # same collision, so the wait is jittered, and every rejection is printed - a silent retry that finally
           # gives up looks the same on the run page as a lane that never tried.
           for i in $(seq 1 8); do
-            if PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp' bash scripts/push.sh; then exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel' bash scripts/push.sh; then exit 0; fi
             echo "::warning::match-channels-file: push attempt $i rejected: $(head -1 /tmp/push.err)"
             sleep $(( (RANDOM % 4) + 1 ))
             git fetch -q origin main && git rebase -q origin/main || exit 1

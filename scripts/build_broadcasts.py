@@ -17,6 +17,7 @@ Rules taken from the parent's message:
 Usage: build_broadcasts.py [--write]     (default: report only)
 """
 import json
+import channel_display  # noqa: E402  one spelling per channel key
 import feed_stamp
 import os
 import re
@@ -375,6 +376,11 @@ def main():
         if _prev_null is not None and _new_null > _prev_null:
             print('REFUSED: platform null would grow %d -> %d. Fix the build, do not publish.' % (_prev_null, _new_null))
             return 1
+        # Pipeline parent 2026-12-11: the registry publishes one key and one display name per channel, but this file
+        # still carried the same channel under two spellings (2 keys, one of them a casing difference alone).
+        # The rule lives in channel_display.py; it runs on the rows this lane is about to write, so the next
+        # build cannot put the second spelling back, and it reports what it rewrote instead of changing quietly.
+        stats['channel_spellings'] = channel_display.one_spelling(rows)
         feed_stamp.save_feed(MC, doc, scope={'merged': False, 'by': 'build_broadcasts'})
         os.makedirs(os.path.dirname(side), exist_ok=True)
         json.dump({'schema': 'channels-notes/1',

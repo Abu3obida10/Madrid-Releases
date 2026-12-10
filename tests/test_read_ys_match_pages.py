@@ -77,5 +77,53 @@ class ThePageSaysWhatItSays(unittest.TestCase):
         self.assertEqual(got, {'comp': 'دوري'})
 
 
+ROW = {'match_key': '2026-12-10|14:45|ys:205687|ys:550433', 'kickoff_utc': '2026-12-10T14:45:00Z',
+       'followed': True,
+       'kickoff_sources': [{'kind': 'listing_read', 'match_id': '5970218', 'value_utc': '2026-12-10T14:45:00Z'}]}
+
+EVENT = ('<script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsEvent",'
+         '"url":"https://www.ysscores.com/ar/match/5970218/Al-Faisaly-FC-vs-Al-Khaleej-FC",'
+         '"startDate":"2026-12-10T14:45:00+00:00",'
+         '"homeTeam":{"@type":"SportsTeam","url":"https://www.ysscores.com/ar/team/205687/Al-Faisaly-FC"},'
+         '"awayTeam":{"@type":"SportsTeam","url":"https://www.ysscores.com/ar/team/550433/Al-Khaleej-FC"}}'
+         '</script>')
+
+
+class APageIsThisFixtureOrItIsNotRead(unittest.TestCase):
+    """Kickoff equality alone is not identity: another match can be listed at the same minute."""
+
+    def test_the_page_naming_both_of_the_rows_teams_and_its_kickoff_is_this_fixture(self):
+        self.assertTrue(R.page_is_fixture(EVENT, ROW, '5970218', 'match'))
+
+    def test_a_page_naming_another_club_is_not_this_fixture(self):
+        other = EVENT.replace('/team/550433/', '/team/999999/')
+        self.assertFalse(R.page_is_fixture(other, ROW, '5970218', 'match'))
+
+    def test_a_page_stating_another_kickoff_is_not_this_fixture(self):
+        other = EVENT.replace('14:45:00', '05:45:00')
+        self.assertFalse(R.page_is_fixture(other, ROW, '5970218', 'match'))
+
+    def test_a_page_with_no_event_block_is_not_this_fixture(self):
+        self.assertFalse(R.page_is_fixture('<html></html>', ROW, '5970218', 'match'))
+
+    def test_two_events_prove_nothing(self):
+        self.assertFalse(R.page_is_fixture(EVENT + EVENT, ROW, '5970218', 'match'))
+
+    def test_an_event_url_naming_another_page_id_is_not_this_fixture(self):
+        other = EVENT.replace('/match/5970218/', '/match/1234567/')
+        self.assertFalse(R.page_is_fixture(other, ROW, '5970218', 'match'))
+
+    def test_a_redirect_away_from_the_named_page_is_refused(self):
+        self.assertFalse(R.url_names_match('https://www.ysscores.com/ar/match/1234567/x', '5970218', 'match'))
+        self.assertFalse(R.url_names_match('https://example.com/ar/match/5970218/x', '5970218', 'match'))
+        self.assertTrue(R.url_names_match('https://www.ysscores.com/ar/match/5970218/x', '5970218', 'match'))
+
+
+class OnePageIdCannotProveTwoFixtures(unittest.TestCase):
+    def test_a_page_id_two_rows_claim_is_read_for_neither(self):
+        second = dict(ROW, match_key='2026-12-10|14:45|ys:1|ys:2')
+        self.assertEqual(R.new_targets({}, [ROW, second]), {})
+
+
 if __name__ == '__main__':
     unittest.main()

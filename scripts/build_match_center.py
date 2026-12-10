@@ -3394,10 +3394,14 @@ def expire_commentator_state(rec, now=None):
     if kickoff:
         rec['state_valid_until'] = kickoff
     now = now or dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    # Pipeline parent 2026-12-11: measured on the served file at 22:10:57Z, 21 rows carried state_valid_until and 19
+    # carried state_as_of - the two rows without it were fixtures that had not kicked off, because this line
+    # used to sit after the early return below. A state that is still valid says how long it is good for, so it
+    # must say when it was derived too: both stamps are written on the same path.
+    rec['state_as_of'] = now
     if not kickoff or kickoff > now:
         return 0
     rec.pop('commentator_state', None)
-    rec['state_as_of'] = now
     rec['state_expired'] = state
     want = 'page_read_no_name' if str(rec.get('read_at_utc') or '').strip() else 'not_attempted'
     if rec.get('commentator_page_state') != want:

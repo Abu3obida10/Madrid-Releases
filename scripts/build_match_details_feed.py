@@ -1342,6 +1342,10 @@ BUILD_METADATA = ('written_at', 'generated_utc', 'built_at', 'build_utc', 'built
                   # of this list they held 371 rows on the 15:37Z build - 654 stopped where there had been 283 -
                   # and every one of those stops named `data_as_of` first.
                   'data_as_of', 'data_as_of_absent',
+                  # The reason an index-only row gives for having nothing read. It is written when nothing is read
+                  # and gone once a page is, so a row that gets its first read lost a "published field" and was
+                  # held on its index-only state, with the read it had just made thrown away.
+                  'no_read_reason', 'no_read_reason_code',
                   # the score the goals list was checked against: derived from the row's own score, not stated by
                   # any page, so it is a mark this build writes and never a value a page stopped stating
                   'score_at_validation',
@@ -4484,10 +4488,34 @@ NO_READ_REASONS = {
         'a page names both clubs but states a different kickoff, so it is another meeting of the same two',
     'reason_not_recorded':
         'the read that failed for this fixture did not record why, so the reason is not known',
+    'source_page_known_not_read':
+        'the centre names a source page for this fixture, and no read of that page is in this build: the page '
+        'exists, it has not been read, and that is not the same as the source publishing none',
 }
 
 
-def unread_reason_code(fg):
+def verified_ys_match_id(rec):
+    """The ysscores match id the centre row itself proves for this fixture, or ''.
+
+    The id comes from the row's own `kickoff_sources`: a listing read that named a match id and stated the same
+    kickoff the row carries. Every such source has to agree on one id. A team id in the key (`ys:205687`) is a club,
+    never a match, and a source that states another kickoff is another fixture, so neither is used.
+    """
+    want = (rec or {}).get('kickoff_utc')
+    ids = set()
+    for src in (rec or {}).get('kickoff_sources') or []:
+        if not isinstance(src, dict) or src.get('kind') != 'listing_read':
+            continue
+        mid = str(src.get('match_id') or '')
+        if not mid.isdigit():
+            continue
+        if not want or src.get('value_utc') != want:
+            return ''
+        ids.add(mid)
+    return ids.pop() if len(ids) == 1 else ''
+
+
+def unread_reason_code(fg, rec=None):
     """Why nothing was read for this fixture, from the reader's own record.
 
     151 rows of the index said `not_probed` and nothing said why, so "the source
@@ -4497,7 +4525,8 @@ def unread_reason_code(fg):
     `reason_not_recorded` rather than guessing a code it cannot support.
     """
     if not fg:
-        return 'no_page_for_fixture'
+        # an empty record is no evidence the page is absent; a row that proves a page id has a page to read
+        return 'source_page_known_not_read' if verified_ys_match_id(rec) else 'reason_not_recorded'
     if not fg.get('error'):
         return None
     if 'slug_both' not in fg:
@@ -4580,7 +4609,7 @@ def unread_followed_row(rec, comp, fg=None):
            'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
            'status': rec.get('status'), 'score': rec.get('score'),
            'absent': dict(absent), 'conflicts': [], 'renderings': [], 'probed': False, 'index_only': True}
-    code = unread_reason_code(fg) or 'no_page_for_fixture'
+    code = unread_reason_code(fg, rec) or 'reason_not_recorded'
     why = NO_READ_REASONS[code]
     doc['no_read_reason_code'] = code
     doc['no_read_reason'] = why
@@ -5738,7 +5767,13 @@ def main():
         if fg.get('error'):
             fg = {}
         ymid = str(pick(live, rec).get('ys_match_id') or '')
+        if not ymid:
+            # the live row carries no match id for some fixtures; the centre row proves one through a listing read
+            # that stated this row's own kickoff. Only that id is used, and only to look up a page already read.
+            ymid = verified_ys_match_id(rec)
         yp = ys_pages.get(ymid) or {}
+        if yp.get('for_match_key') and yp['for_match_key'] != mk:
+            yp = {}
         pr_key, pr = pick_keyed(probe_pages, rec)
         foreign = []
         fg, mismatch = drop_foreign(rec, S_FILGOAL, fg_key, fg)
@@ -5754,7 +5789,7 @@ def main():
             ymid = ymid or str(pr.get('ys_match_id') or '')
             yp = {'venue': pr.get('venue_ar'), 'referee': pr.get('referee_ar'),
                   'round': pr.get('round_ar')}
-        ys_read_here = (pr.get('read_at_utc') if pr else None) or ys_read
+        ys_read_here = (pr.get('read_at_utc') if pr else None) or yp.get('read_at_utc') or ys_read
         # `probed` is a fact about the fixture, not about this cycle. Reading it from
         # this cycle's fetches alone made a row flip to not_probed when a page simply was not re-read, and it labelled
         # absent fields not_probed on rows that carried data from the centre row and the team pages, none of which
@@ -5854,7 +5889,7 @@ def main():
         if fg_round:
             doc['round'] = {'value': fg_round, **pv(S_FILGOAL, fg.get('source_url'), fg.get('read_at_utc'))}
         elif yp.get('round'):
-            doc['round'] = {'value': yp['round'], **pv(S_YS, 'https://www.ysscores.com/ar/match/%s/x' % ymid, ys_read)}
+            doc['round'] = {'value': yp['round'], **pv(S_YS, 'https://www.ysscores.com/ar/match/%s/x' % ymid, ys_read_here)}
         elif rec.get('round_ar'):
             doc['round'] = {'value': rec['round_ar'], **pv(S_CENTRE, None, center.get('updated_at'),
                                                            note='the page this round came from is not recorded in the centre')}
@@ -5865,7 +5900,7 @@ def main():
                 {'value': fg_round, 'source': S_FILGOAL, 'source_url': fg.get('source_url'),
                  'read_at_utc': fg.get('read_at_utc')},
                 {'value': yp.get('round'), 'source': S_YS,
-                 'source_url': 'https://www.ysscores.com/ar/match/%s/x' % ymid, 'read_at_utc': ys_read},
+                 'source_url': 'https://www.ysscores.com/ar/match/%s/x' % ymid, 'read_at_utc': ys_read_here},
                 {'value': rec.get('round_ar'), 'source': S_CENTRE, 'read_at_utc': center.get('updated_at'),
                  'note': 'the page this round came from is not recorded in the centre'}],
                 same=same_round)

@@ -33,6 +33,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STORE = os.path.join(ROOT, 'ys_match_page.json')
@@ -116,9 +117,46 @@ def parse_page(html):
     return {k: v for k, v in out.items() if v}
 
 
+def url_names_match(url, page_id, route):
+    p = urlsplit(url)
+    return (p.scheme == 'https' and p.netloc in ('www.ysscores.com', 'ysscores.com')
+            and bool(re.fullmatch(r'/ar/' + route + r'/' + re.escape(str(page_id)) + r'(?:/[^/]*)?/?', p.path)))
+
+
+def page_is_fixture(html, rec, page_id, route):
+    key = str(rec.get('match_key') or '').split('|')
+    if len(key) != 4 or not all(re.fullmatch(r'ys:\d+', k) for k in key[2:]):
+        return False
+    events = []
+    for content in re.findall(r'<script\b[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', html, re.S | re.I):
+        try:
+            obj = json.loads(content)
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and obj.get('@type') == 'SportsEvent':
+            events.append(obj)
+    if len(events) != 1:
+        return False
+    event = events[0]
+    start = str(event.get('startDate') or '').replace('+00:00', 'Z')
+    if not url_names_match(str(event.get('url') or ''), page_id, route) or start != rec.get('kickoff_utc'):
+        return False
+    for side, tid in zip(('homeTeam', 'awayTeam'), key[2:]):
+        team = event.get(side)
+        if not isinstance(team, dict):
+            return False
+        team_url = urlsplit(str(team.get('url') or ''))
+        if team_url.netloc not in ('www.ysscores.com', 'ysscores.com') or not re.match(
+                r'^/ar/team/' + re.escape(tid[3:]) + r'(?:/|$)', team_url.path):
+            return False
+    return True
+
+
 def read_one(page_id, timeout):
     req = urllib.request.Request(URL % page_id, headers={'User-Agent': UA, 'Accept-Language': 'ar'})
     with urllib.request.urlopen(req, timeout=timeout) as r:
+        if not url_names_match(r.geturl(), page_id, 'match'):
+            raise ValueError('redirected to a different page')
         return r.status, r.read().decode('utf-8', 'replace')
 
 
@@ -143,6 +181,52 @@ def targets_in_order(pages, centre_rows, max_age_days):
     return [pid for _u, _a, pid in sorted(out)]
 
 
+def new_targets(pages, centre_rows):
+    """Pages for followed fixtures that no page in the store covers, each with the row that proves its id.
+
+    The id is the one the row's own listing read stated together with this row's kickoff (never a team id). A row
+    whose listing reads name two ids, or a kickoff other than the row's, yields nothing.
+    """
+    out = {}
+    collisions = set()
+    for rec in centre_rows:
+        if not rec.get('followed'):
+            continue
+        ids = set()
+        for src in rec.get('kickoff_sources') or []:
+            if not isinstance(src, dict) or src.get('kind') != 'listing_read':
+                continue
+            mid = str(src.get('match_id') or '')
+            if not mid.isdigit():
+                continue
+            if src.get('value_utc') != rec.get('kickoff_utc'):
+                ids = set()
+                break
+            ids.add(mid)
+        if len(ids) == 1:
+            mid = ids.pop()
+            if mid not in pages:
+                if mid in out and out[mid].get('match_key') != rec.get('match_key'):
+                    collisions.add(mid)
+                out[mid] = rec
+    return {mid: rec for mid, rec in out.items() if mid not in collisions}
+
+
+GMT_STAMP = re.compile(r'\b[A-Z][a-z]{2}, (\d{1,2}) ([A-Z][a-z]{2}) (\d{4}) (\d\d):(\d\d):(\d\d) GMT')
+
+
+def page_kickoff_utc(html):
+    """The kickoff the page states in GMT, as an ISO string, or None. The page prints its clock in another zone."""
+    m = GMT_STAMP.search(html or '')
+    if not m:
+        return None
+    try:
+        t = datetime.datetime.strptime(' '.join(m.groups()), '%d %b %Y %H %M %S')
+    except ValueError:
+        return None
+    return t.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--pages', nargs='*', default=None, help='page ids to read (default: every stale page)')
@@ -159,7 +243,8 @@ def main():
         print('no pages in %s - nothing to refresh' % STORE)
         return 2
     centre = (load(CENTRE, {}) or {}).get('matches') or []
-    todo = args.pages or targets_in_order(pages, centre, args.max_age_days)
+    fresh = new_targets(pages, centre)
+    todo = args.pages or (sorted(fresh) + targets_in_order(pages, centre, args.max_age_days))
     if args.limit:
         todo = todo[:args.limit]
     print('pages in the file: %d | stale: %d | reading this run: %d | delay %.1fs'
@@ -198,6 +283,20 @@ def main():
             stopped = 'challenge page on %s (http %d)' % (pid, status)
             break
         got = parse_page(html)
+        had_fields = bool(got)
+        if str(pid) in fresh and had_fields:
+            # a page new to the store is stored only when it states the row's own kickoff
+            said = page_kickoff_utc(html)
+            if said != fresh[str(pid)].get('kickoff_utc') or not page_is_fixture(html, fresh[str(pid)], pid, 'match'):
+                failures += 1
+                print('  %s -> not stored: fixture identity or kickoff does not match (page kickoff %s, row %s)'
+                      % (pid, said, fresh[str(pid)].get('kickoff_utc')))
+                if failures >= 5:
+                    stopped = 'five failures in a row'
+                    break
+                continue
+            got['for_match_key'] = fresh[str(pid)]['match_key']
+            got['kickoff_utc_read'] = said
         if not got:
             failures += 1
             print('  %s -> read, but the page stated none of the fields' % pid)

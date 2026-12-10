@@ -51,20 +51,26 @@ def resolve(name, ids):
     """App channel label -> (channel_id | None, rule). Only rules that tie one label to one id."""
     n = ar_digits(clean(name)).lower()
     rules = [
-        (r'^بي إن سبورت ?(\d+)$', lambda m: 'beinsports' + m.group(1)),
-        (r'^بي ان سبورت ?(\d+)$', lambda m: 'beinsports' + m.group(1)),
-        (r'^bein sports? ?(\d+)$', lambda m: 'beinsports' + m.group(1)),
+        # The app writes the same feed both ways - `beIN SPORTS 1` and `beIN SPORTS 1 HD` - and «HD» says
+        # nothing about which feed it is. Measured 2026-12-10 on the filgoal channel column: 8 of its 22 names
+        # were a number feed with «HD» after it (beIN SPORTS 2/4/6/8/9 HD, أبو ظبي الرياضية HD 1/2, 54 rows),
+        # and every one of them came back `no rule for this label` while the registry already carried the id.
+        # A label that names no existing channel still falls through to the same refusal below.
+        (r'^بي إن سبورت ?(\d+)(?: hd)?$', lambda m: 'beinsports' + m.group(1)),
+        (r'^بي ان سبورت ?(\d+)(?: hd)?$', lambda m: 'beinsports' + m.group(1)),
+        (r'^bein sports? ?(\d+)(?: hd)?$', lambda m: 'beinsports' + m.group(1)),
         (r'^bein sports? xtra ?(\d+)$', lambda m: 'beinsportsxtra' + m.group(1)),
         (r'^bein xtra ?(\d+)$', lambda m: 'beinsportsxtra' + m.group(1)),
         # the Turkish feeds the app names with a TR suffix: beIN Sports HD 1 TR = beIN Sports 1 Turkey
         (r'^bein sports? hd ?(\d+) tr$', lambda m: 'beinsports' + m.group(1) + 'turkey'),
-        (r'^الكأس ?(\d+)$', lambda m: 'alkass' + NUM.get(m.group(1), '')),
+        # «الكأس 1 HD» / «الكأس 3 HD»: the same suffix on the same feed (8 filgoal rows on 2026-12-10).
+        (r'^الكأس ?(\d+)(?: hd)?$', lambda m: 'alkass' + NUM.get(m.group(1), '')),
         (r'^أون سبورت$', lambda m: 'onsport'),
         (r'^on sport$', lambda m: 'onsport'),
         (r'^on sport max$', lambda m: 'onsportmax'),
         (r'^on sport plus$', lambda m: 'onsportplus'),
-        (r'^(أبو ?ظبي|ابو ?ظبي) الرياضية ?1$', lambda m: 'abudhabisports'),
-        (r'^(أبو ?ظبي|ابو ?ظبي) الرياضية ?2$', lambda m: 'abudhabisports2'),
+        (r'^(أبو ?ظبي|ابو ?ظبي) الرياضية ?(?:hd ?)?1$', lambda m: 'abudhabisports'),
+        (r'^(أبو ?ظبي|ابو ?ظبي) الرياضية ?(?:hd ?)?2$', lambda m: 'abudhabisports2'),
         (r'^(أبوظبي|ابوظبي) hd1$', lambda m: 'abudhabisports'),
         (r'^(أبوظبي|ابوظبي) hd2$', lambda m: 'abudhabisports2'),
         (r'^دبي الرياضية$', lambda m: 'dubaisports1'),
@@ -99,6 +105,9 @@ PLATFORMS = {
     'mbc شاهد رياضة': 'shahid', 'mbc شاهد': 'shahid', 'شاهد': 'shahid',
     'stc tv / starzplay': 'starzplay-admn', 'starz play sports 1': 'starzplay-admn', 'starzplay': 'starzplay-admn',
     'stc tv': 'starzplay-admn', 'منصة شاشا': 'shasha', 'شاشا': 'shasha', 'shasha': 'shasha',
+    # «تطبيق شاشا» is the same carrier named as an app, and it was the one spelling the table lacked: measured
+    # 2026-12-10, 5 filgoal rows carry it and landed `unresolved` beside «منصة شاشا», which maps.
+    'تطبيق شاشا': 'shasha',
     'تطبيق ثمانية': 'thmanyahapp', 'ثمانية': 'thmanyahapp',
     'apple tv': 'appletv',
 }

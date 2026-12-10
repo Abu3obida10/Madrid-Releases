@@ -1,8 +1,8 @@
 {
  "schema": 1,
  "block": "match_stats",
- "updated_at": "2026-12-10T01:01:26Z",
- "note": "Per-match team stats. home/away follow the fixture (home first). Values are as the source reports them: no derived values, no units added. A stat absent from every source has no row (never zero). status: verified = two independent sources agree; single-source = one source; conflict = sources disagree: home/away carry the FotMob value (primary source, two sources tie), disagreement is true and both source values stay in sources[]. xG and pass_accuracy: FotMob string values; pass_accuracy is the percentage FotMob prints beside accurate passes, YSscores prints it as its own row. FotMob read from the public match page data; no key. state: finished / live = the page carried stats and the match is in that phase; ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did YSscores; not_started = not played yet; not_read = outside the read window of this run. A row is rewritten only when it needs a read: a finished match is read once and kept. id_check says what is known about a row's fotmob_match_id, from the page's own schema.org SportsEvent block compared with the ids the fixture is keyed by: verified = the page is this fixture; stale_team_id = the page is this fixture and one team id on the key is stale (its numbers are this fixture's, the note names the side); unchecked = no FotMob page at that number, so nothing could be compared; no_fixture_ids = the key carries no team ids. A row whose page is another match is not in matches at all: it is listed in id_unverified with the page it landed on, its team ids and its date, and counted in counts.id_unverified. counts carries the whole accounting for the file. fotmob_id_source names where the id came from and how far it is proved: ys_number_page_verified = the number arrived in the live feed as ys_match_id and the FotMob page itself proved it is this fixture; ys_only = there is no page at that number, so the row has no fotmob_match_id and its numbers are YSscores'; ys_number_unverified = the number arrived in the live feed and no run has checked it. A row whose id is unproved keeps the numbers it was read with under stats_unverified, with stats_state unverified_id and a reason, and serves the fields two independent sources carry the same number for, with stats_source: two_sources and their keys in stats_fields_present; the fields only one source carries, or the two sources disagree on, stay under stats_unverified and are absent from stats - never null and never zero - until a read proves or refutes the id.",
+ "updated_at": "2026-12-10T01:16:45Z",
+ "note": "Per-match team stats. home/away follow the fixture (home first). Values are as the source reports them: no derived values, no units added. A stat absent from every source has no row (never zero). status: verified = two independent sources agree; single-source = one source; conflict = sources disagree: home/away carry the FotMob value (primary source, two sources tie), disagreement is true and both source values stay in sources[]. xG and pass_accuracy: FotMob string values; pass_accuracy is the percentage FotMob prints beside accurate passes, YSscores prints it as its own row. FotMob read from the public match page data; no key. state: finished / live = the page carried stats and the match is in that phase; ys_only = only YSscores carries numbers for this fixture; no_fotmob_id = the fixture has no FotMob id; fotmob_unreadable = the page could not be read, or carried no stats and neither did YSscores; not_started = not played yet; not_read = outside the read window of this run. A row is rewritten only when it needs a read: a finished match is read once and kept. id_check says what is known about a row's fotmob_match_id, from the page's own schema.org SportsEvent block compared with the ids the fixture is keyed by: verified = the page is this fixture; stale_team_id = the page is this fixture and one team id on the key is stale (its numbers are this fixture's, the note names the side); unchecked = no FotMob page at that number, so nothing could be compared; no_fixture_ids = the key carries no team ids. A row whose page is another match is not in matches at all: it is listed in id_unverified with the page it landed on, its team ids and its date, and counted in counts.id_unverified. counts carries the whole accounting for the file. fotmob_id_source names where the id came from and how far it is proved: ys_number_page_verified = the number arrived in the live feed as ys_match_id and the FotMob page itself proved it is this fixture; ys_only = there is no page at that number, so the row has no fotmob_match_id and its numbers are YSscores'; ys_number_unverified = the number arrived in the live feed and no run has checked it. A row whose id is unproved keeps the numbers it was read with under stats_unverified, with stats_state unverified_id and a reason, and serves the fields two independent sources carry the same number for, with stats_source: two_sources and their keys in stats_fields_present; every field carries the status of its evidence - `verified` when two independent sources print the same number, `single-source` when one does - and a field the two sources disagree on is absent from stats, with both readings and the pages they came from kept under stats_conflicts - never null and never zero - until a read proves or refutes the id.",
  "sources": {
   "FotMob": "https://www.fotmob.com/match/{fotmob_match_id} (page data stats.Periods.All)",
   "YSscores": "https://www.ysscores.com/ar/match/{id}/ (stats block)"
@@ -433,32 +433,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "home": 60,
-     "away": 40,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/6580846",
-       "read_at_utc": "2026-12-04T07:04:52Z",
-       "home": 60,
-       "away": 40
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6580846/x",
-       "read_at_utc": "2026-12-04T07:04:53Z",
-       "home": "61%",
-       "away": "39%"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
      "key": "shots",
      "label_ar": "التسديدات",
      "core": true,
@@ -821,7 +795,6 @@
    "id_check": "verified",
    "date": "2026-11-29",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "corners",
@@ -839,6 +812,35 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "home": 60,
+     "away": 40,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6580846",
+       "read_at_utc": "2026-12-04T07:04:52Z",
+       "home": 60,
+       "away": 40
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6580846/x",
+       "read_at_utc": "2026-12-04T07:04:53Z",
+       "home": "61%",
+       "away": "39%"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -5333,32 +5335,6 @@
      ]
     },
     {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "home": 26,
-     "away": 6,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795526",
-       "read_at_utc": "2026-12-04T07:05:01Z",
-       "home": 26,
-       "away": 6
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5795526/x",
-       "read_at_utc": "2026-12-04T07:05:03Z",
-       "home": "25",
-       "away": "6"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -5705,7 +5681,6 @@
    "date": "2026-11-29",
    "stats_fields_present": [
     "possession",
-    "shots",
     "shots_on_target",
     "corners",
     "fouls",
@@ -5722,6 +5697,35 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "home": 26,
+     "away": 6,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5795526",
+       "read_at_utc": "2026-12-04T07:05:01Z",
+       "home": 26,
+       "away": 6
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5795526/x",
+       "read_at_utc": "2026-12-04T07:05:03Z",
+       "home": "25",
+       "away": "6"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -7500,58 +7504,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "home": 44,
-     "away": 56,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5793984",
-       "read_at_utc": "2026-12-04T07:05:03Z",
-       "home": 44,
-       "away": 56
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5793984/x",
-       "read_at_utc": "2026-12-04T07:05:06Z",
-       "home": "45%",
-       "away": "55%"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "home": 12,
-     "away": 10,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5793984",
-       "read_at_utc": "2026-12-04T07:05:03Z",
-       "home": 12,
-       "away": 10
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5793984/x",
-       "read_at_utc": "2026-12-04T07:05:06Z",
-       "home": "12",
-       "away": "11"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -7894,8 +7846,6 @@
    "id_check": "verified",
    "date": "2026-11-29",
    "stats_fields_present": [
-    "possession",
-    "shots",
     "shots_on_target",
     "corners",
     "fouls",
@@ -7912,6 +7862,62 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "home": 44,
+     "away": 56,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5793984",
+       "read_at_utc": "2026-12-04T07:05:03Z",
+       "home": 44,
+       "away": 56
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5793984/x",
+       "read_at_utc": "2026-12-04T07:05:06Z",
+       "home": "45%",
+       "away": "55%"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "home": 12,
+     "away": 10,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5793984",
+       "read_at_utc": "2026-12-04T07:05:03Z",
+       "home": 12,
+       "away": 10
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5793984/x",
+       "read_at_utc": "2026-12-04T07:05:06Z",
+       "home": "12",
+       "away": "11"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -9307,8 +9313,10 @@
    "fotmob_match_id": "1000022864",
    "coverage_window": "past",
    "fotmob_id_source": "resolver_verified",
-   "state": "no_fotmob_id",
-   "date": "2026-11-29"
+   "state": "not_read",
+   "date": "2026-11-29",
+   "state_was": "no_fotmob_id",
+   "state_since_utc": "2026-12-10T01:15:28Z"
   },
   {
    "match_key": "2026-11-29|16:00|ys:102106|ys:1379116",
@@ -17997,7 +18005,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 17,
+    "sources": [
+     "FotMob"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-11-30|15:30|ys:6585|ys:8700",
@@ -20891,32 +20906,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "home": 60,
-     "away": 40,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5887688",
-       "read_at_utc": "2026-12-04T07:05:53Z",
-       "home": 60,
-       "away": 40
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5887688/x",
-       "read_at_utc": "2026-12-04T07:05:58Z",
-       "home": "61%",
-       "away": "39%"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
      "key": "shots",
      "label_ar": "التسديدات",
      "core": true,
@@ -21276,7 +21265,6 @@
    "id_check": "verified",
    "date": "2026-11-30",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "corners",
@@ -21294,6 +21282,35 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "home": 60,
+     "away": 40,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5887688",
+       "read_at_utc": "2026-12-04T07:05:53Z",
+       "home": 60,
+       "away": 40
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5887688/x",
+       "read_at_utc": "2026-12-04T07:05:58Z",
+       "home": "61%",
+       "away": "39%"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -21693,32 +21710,6 @@
      ]
     },
     {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "home": 26,
-     "away": 12,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/6050018",
-       "read_at_utc": "2026-12-04T07:05:54Z",
-       "home": 26,
-       "away": 12
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6050018/Vissel-Kobe-vs-Newcastle-United-Jets",
-       "read_at_utc": "2026-12-04T07:05:58Z",
-       "home": "27",
-       "away": "12"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -21992,7 +21983,6 @@
    "id_check": "verified",
    "stats_fields_present": [
     "possession",
-    "shots",
     "shots_on_target",
     "corners",
     "fouls",
@@ -22008,6 +21998,35 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "home": 26,
+     "away": 12,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6050018",
+       "read_at_utc": "2026-12-04T07:05:54Z",
+       "home": 26,
+       "away": 12
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6050018/Vissel-Kobe-vs-Newcastle-United-Jets",
+       "read_at_utc": "2026-12-04T07:05:58Z",
+       "home": "27",
+       "away": "12"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -22368,7 +22387,7 @@
    "fotmob_match_id": "6050021",
    "coverage_window": "past",
    "fotmob_id_source": "verified_fix",
-   "state": "no_fotmob_id",
+   "state": "finished",
    "stats": [
     {
      "key": "possession",
@@ -22680,7 +22699,9 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
-   ]
+   ],
+   "state_was": "no_fotmob_id",
+   "state_since_utc": "2026-12-10T01:15:28Z"
   },
   {
    "match_key": "2026-12-01|12:15|ys:165243|ys:8542",
@@ -22715,32 +22736,6 @@
        "away": "55%"
       }
      ]
-    },
-    {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "home": 12,
-     "away": 8,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/6050020",
-       "read_at_utc": "2026-12-04T07:05:55Z",
-       "home": 12,
-       "away": 8
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6050020/Buriram-United-vs-Kyoto-Sanga",
-       "read_at_utc": "2026-12-04T07:05:58Z",
-       "home": "12",
-       "away": "7"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
     },
     {
      "key": "shots_on_target",
@@ -23016,7 +23011,6 @@
    "id_check": "verified",
    "stats_fields_present": [
     "possession",
-    "shots",
     "shots_on_target",
     "corners",
     "fouls",
@@ -23032,6 +23026,35 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "home": 12,
+     "away": 8,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6050020",
+       "read_at_utc": "2026-12-04T07:05:55Z",
+       "home": 12,
+       "away": 8
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6050020/Buriram-United-vs-Kyoto-Sanga",
+       "read_at_utc": "2026-12-04T07:05:58Z",
+       "home": "12",
+       "away": "7"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -26326,32 +26349,6 @@
      ]
     },
     {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "home": 26,
-     "away": 14,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/6545817",
-       "read_at_utc": "2026-12-04T07:06:02Z",
-       "home": 26,
-       "away": 14
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6545817/VfB-Stuttgart-vs-SG-Dynamo-Dresden",
-       "read_at_utc": "2026-12-04T07:06:07Z",
-       "home": "26",
-       "away": "15"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -26694,7 +26691,6 @@
    "id_check": "verified",
    "stats_fields_present": [
     "possession",
-    "shots",
     "shots_on_target",
     "corners",
     "fouls",
@@ -26711,6 +26707,35 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "home": 26,
+     "away": 14,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6545817",
+       "read_at_utc": "2026-12-04T07:06:02Z",
+       "home": 26,
+       "away": 14
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6545817/VfB-Stuttgart-vs-SG-Dynamo-Dresden",
+       "read_at_utc": "2026-12-04T07:06:07Z",
+       "home": "26",
+       "away": "15"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -29726,32 +29751,6 @@
      ]
     },
     {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "home": 6,
-     "away": 4,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000024646",
-       "read_at_utc": "2026-12-04T07:06:09Z",
-       "home": 6,
-       "away": 4
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6757989/CE-Europa-vs-Rayo-Vallecano",
-       "read_at_utc": "2026-12-04T07:06:13Z",
-       "home": "12",
-       "away": "10"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -29808,32 +29807,6 @@
        "away": "4"
       }
      ]
-    },
-    {
-     "key": "offsides",
-     "label_ar": "التسللات",
-     "core": true,
-     "status": "conflict",
-     "home": 0,
-     "away": 0,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000024646",
-       "read_at_utc": "2026-12-04T07:06:09Z",
-       "home": 0,
-       "away": 0
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6757989/CE-Europa-vs-Rayo-Vallecano",
-       "read_at_utc": "2026-12-04T07:06:13Z",
-       "home": "4",
-       "away": "3"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
     },
     {
      "key": "yellow_cards",
@@ -30045,11 +30018,9 @@
    "date": "2026-12-01",
    "stats_fields_present": [
     "possession",
-    "shots",
     "shots_on_target",
     "corners",
     "fouls",
-    "offsides",
     "yellow_cards",
     "passes",
     "pass_accuracy",
@@ -30062,6 +30033,62 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "home": 6,
+     "away": 4,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024646",
+       "read_at_utc": "2026-12-04T07:06:09Z",
+       "home": 6,
+       "away": 4
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6757989/CE-Europa-vs-Rayo-Vallecano",
+       "read_at_utc": "2026-12-04T07:06:13Z",
+       "home": "12",
+       "away": "10"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "offsides",
+     "label_ar": "التسللات",
+     "core": true,
+     "status": "conflict",
+     "home": 0,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000024646",
+       "read_at_utc": "2026-12-04T07:06:09Z",
+       "home": 0,
+       "away": 0
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6757989/CE-Europa-vs-Rayo-Vallecano",
+       "read_at_utc": "2026-12-04T07:06:13Z",
+       "home": "4",
+       "away": "3"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -33179,58 +33206,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "home": 53,
-     "away": 47,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/6050023",
-       "read_at_utc": "2026-12-04T07:06:13Z",
-       "home": 53,
-       "away": 47
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6050023/Port-FC-vs-Kashima-Antlers",
-       "read_at_utc": "2026-12-04T07:06:13Z",
-       "home": "52%",
-       "away": "48%"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "home": 22,
-     "away": 18,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/6050023",
-       "read_at_utc": "2026-12-04T07:06:13Z",
-       "home": 22,
-       "away": 18
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6050023/Port-FC-vs-Kashima-Antlers",
-       "read_at_utc": "2026-12-04T07:06:13Z",
-       "home": "23",
-       "away": "18"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -33503,8 +33478,6 @@
    "date": "2026-12-02",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
-    "shots",
     "shots_on_target",
     "corners",
     "fouls",
@@ -33520,6 +33493,62 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "home": 53,
+     "away": 47,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6050023",
+       "read_at_utc": "2026-12-04T07:06:13Z",
+       "home": 53,
+       "away": 47
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6050023/Port-FC-vs-Kashima-Antlers",
+       "read_at_utc": "2026-12-04T07:06:13Z",
+       "home": "52%",
+       "away": "48%"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "home": 22,
+     "away": 18,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6050023",
+       "read_at_utc": "2026-12-04T07:06:13Z",
+       "home": 22,
+       "away": 18
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6050023/Port-FC-vs-Kashima-Antlers",
+       "read_at_utc": "2026-12-04T07:06:13Z",
+       "home": "23",
+       "away": "18"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -38066,32 +38095,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "home": 38,
-     "away": 62,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795540",
-       "read_at_utc": "2026-12-04T07:07:30Z",
-       "home": 38,
-       "away": 62
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5795540/Hull-City-vs-Nottingham-Forest",
-       "read_at_utc": "2026-12-04T07:07:32Z",
-       "home": "37%",
-       "away": "63%"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
      "key": "shots",
      "label_ar": "التسديدات",
      "core": true,
@@ -38450,7 +38453,6 @@
    "date": "2026-12-02",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "corners",
@@ -38468,6 +38470,35 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "home": 38,
+     "away": 62,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5795540",
+       "read_at_utc": "2026-12-04T07:07:30Z",
+       "home": 38,
+       "away": 62
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5795540/Hull-City-vs-Nottingham-Forest",
+       "read_at_utc": "2026-12-04T07:07:32Z",
+       "home": "37%",
+       "away": "63%"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -58079,32 +58110,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "home": 64,
-     "away": 36,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/1000021485",
-       "read_at_utc": "2026-12-04T22:18:01Z",
-       "home": 64,
-       "away": 36
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5970214/NEOM-SC-vs-Al-Kholood-Club",
-       "read_at_utc": "2026-12-04T22:18:08Z",
-       "home": "65%",
-       "away": "35%"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
      "key": "shots",
      "label_ar": "التسديدات",
      "core": true,
@@ -58690,7 +58695,6 @@
    "date": "2026-12-04",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "corners",
@@ -58708,6 +58712,35 @@
     "blocked_shots",
     "keeper_saves",
     "accurate_passes"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "home": 64,
+     "away": 36,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/1000021485",
+       "read_at_utc": "2026-12-04T22:18:01Z",
+       "home": 64,
+       "away": 36
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5970214/NEOM-SC-vs-Al-Kholood-Club",
+       "read_at_utc": "2026-12-04T22:18:08Z",
+       "home": "65%",
+       "away": "35%"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -58717,13 +58750,16 @@
    "away_name_ar": "يونايتد إف سي",
    "fotmob_match_id": null,
    "coverage_window": "next3",
-   "state": "no_fotmob_id",
+   "state": "left_centre_coverage",
    "stats": [],
    "rekeyed_from": [
     "2026-12-04|12:45|x2dd7ac|xf4f425",
     "2026-12-04|12:45|ys:149994|n:يونايتدافسي"
    ],
-   "date": "2026-12-04"
+   "date": "2026-12-04",
+   "state_was": "no_fotmob_id",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-04|12:55|ys:550433|ys:8577",
@@ -60603,7 +60639,7 @@
    "fotmob_match_id": "6028646",
    "coverage_window": "past",
    "fotmob_id_source": "resolver_verified",
-   "state": "no_stats_on_page",
+   "state": "left_centre_coverage",
    "stats_absent": {
     "reason": "page fetched (cache); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
     "page_url": "https://www.fotmob.com/match/6028646",
@@ -60611,7 +60647,10 @@
    },
    "backfill_reason": "finished 2026-12-04 13:15Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028646 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
    "retry_after_utc": "2026-12-09T09:36:43Z",
-   "backfill_gap": "backfill window closed with no read: finished 2026-12-04 13:15Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028646 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path."
+   "backfill_gap": "backfill window closed with no read: finished 2026-12-04 13:15Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028646 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
+   "state_was": "no_stats_on_page",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-04|14:00|ys:201142|ys:1068865",
@@ -61166,10 +61205,13 @@
    "away_name_ar": "الحد",
    "fotmob_match_id": null,
    "coverage_window": "next3",
-   "state": "no_fotmob_id",
+   "state": "left_centre_coverage",
    "stats": [],
    "rekeyed_from": "2026-12-04|15:00|x4b76cd|xf8542e",
-   "date": "2026-12-04"
+   "date": "2026-12-04",
+   "state_was": "no_fotmob_id",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-04|15:00|ys:101660|ys:6224635",
@@ -61178,10 +61220,13 @@
    "away_name_ar": "الغراف",
    "fotmob_match_id": null,
    "coverage_window": "next3",
-   "state": "no_fotmob_id",
+   "state": "left_centre_coverage",
    "stats": [],
    "rekeyed_from": "2026-12-04|15:00|x928840|xd5c0e4",
-   "date": "2026-12-04"
+   "date": "2026-12-04",
+   "state_was": "no_fotmob_id",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-04|15:00|ys:1288463|ys:101607",
@@ -61190,10 +61235,13 @@
    "away_name_ar": "المالكية",
    "fotmob_match_id": null,
    "coverage_window": "next3",
-   "state": "no_fotmob_id",
+   "state": "left_centre_coverage",
    "stats": [],
    "rekeyed_from": "2026-12-04|15:00|x4b07a5|xe529d8",
-   "date": "2026-12-04"
+   "date": "2026-12-04",
+   "state_was": "no_fotmob_id",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-04|15:00|ys:6593|ys:74659",
@@ -63413,7 +63461,7 @@
    "fotmob_match_id": "6028639",
    "coverage_window": "past",
    "fotmob_id_source": "resolver_verified",
-   "state": "no_stats_on_page",
+   "state": "left_centre_coverage",
    "stats_absent": {
     "reason": "page fetched (cache); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
     "page_url": "https://www.fotmob.com/match/6028639",
@@ -63421,7 +63469,10 @@
    },
    "backfill_reason": "finished 2026-12-04 15:30Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028639 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
    "retry_after_utc": "2026-12-09T09:36:43Z",
-   "backfill_gap": "backfill window closed with no read: finished 2026-12-04 15:30Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028639 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path."
+   "backfill_gap": "backfill window closed with no read: finished 2026-12-04 15:30Z, no stats: the fixture has left match_live.json, so the read loop never reaches it, and data/fotmob_match_ids.json holds verified id 6028639 for it (proved on the page's two team ids and the same kickoff). This entry buys the one read that id was never used for, through the carried-row path.",
+   "state_was": "no_stats_on_page",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-04|16:00|ys:149599|ys:165091",
@@ -68911,32 +68962,6 @@
      ]
     },
     {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "home": 12,
-     "away": 9,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/6615135",
-       "read_at_utc": "2026-12-04T23:34:31Z",
-       "home": 12,
-       "away": 9
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6615135/Wycombe-Wanderers-vs-Milton-Keynes-Dons",
-       "read_at_utc": "2026-12-04T23:34:37Z",
-       "home": "15",
-       "away": "12"
-      }
-     ],
-     "disagreement": true,
-     "value_from": "FotMob"
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -69313,11 +69338,39 @@
    "id_check": "verified",
    "stats_fields_present": [
     "possession",
-    "shots",
     "shots_on_target",
     "corners",
     "fouls",
     "offsides"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "home": 12,
+     "away": 9,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6615135",
+       "read_at_utc": "2026-12-04T23:34:31Z",
+       "home": 12,
+       "away": 9
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6615135/Wycombe-Wanderers-vs-Milton-Keynes-Dons",
+       "read_at_utc": "2026-12-04T23:34:37Z",
+       "home": "15",
+       "away": "12"
+      }
+     ],
+     "disagreement": true,
+     "value_from": "FotMob",
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -73298,31 +73351,6 @@
      ]
     },
     {
-     "key": "yellow_cards",
-     "label_ar": "البطاقات الصفراء",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 4,
-     "away": 3,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795548",
-       "read_at_utc": "2026-12-05T22:56:29Z",
-       "home": 4,
-       "away": 3
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5795548/x",
-       "read_at_utc": "2026-12-05T22:56:29Z",
-       "home": 4,
-       "away": 4
-      }
-     ]
-    },
-    {
      "key": "red_cards",
      "label_ar": "البطاقات الحمراء",
      "core": false,
@@ -73793,7 +73821,6 @@
     "corners",
     "fouls",
     "offsides",
-    "yellow_cards",
     "red_cards",
     "passes",
     "accurate_passes",
@@ -73802,6 +73829,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 4,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5795548",
+       "read_at_utc": "2026-12-05T22:56:29Z",
+       "home": 4,
+       "away": 3
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5795548/x",
+       "read_at_utc": "2026-12-05T22:56:29Z",
+       "home": 4,
+       "away": 4
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -73814,31 +73869,6 @@
    "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
-    {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 68,
-     "away": 32,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836975",
-       "read_at_utc": "2026-12-05T22:56:29Z",
-       "home": 68,
-       "away": 32
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836975/x",
-       "read_at_utc": "2026-12-05T22:56:29Z",
-       "home": "67%",
-       "away": "33%"
-      }
-     ]
-    },
     {
      "key": "shots",
      "label_ar": "التسديدات",
@@ -74479,7 +74509,6 @@
    "date": "2026-12-05",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "shots_off_target",
@@ -74497,6 +74526,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 68,
+     "away": 32,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836975",
+       "read_at_utc": "2026-12-05T22:56:29Z",
+       "home": 68,
+       "away": 32
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836975/x",
+       "read_at_utc": "2026-12-05T22:56:29Z",
+       "home": "67%",
+       "away": "33%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -78358,31 +78415,6 @@
      ]
     },
     {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 18,
-     "away": 16,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5881248",
-       "read_at_utc": "2026-12-05T22:56:29Z",
-       "home": 18,
-       "away": 16
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5881248/x",
-       "read_at_utc": "2026-12-05T22:56:29Z",
-       "home": 18,
-       "away": 17
-      }
-     ]
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -78396,31 +78428,6 @@
        "read_at_utc": "2026-12-05T22:56:29Z",
        "home": 6,
        "away": 7
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5881248/x",
-       "read_at_utc": "2026-12-05T22:56:29Z",
-       "home": 6,
-       "away": 7
-      }
-     ]
-    },
-    {
-     "key": "shots_off_target",
-     "label_ar": "التسديد بعيداً عن المرمى",
-     "core": false,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 6,
-     "away": 6,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5881248",
-       "read_at_utc": "2026-12-05T22:56:29Z",
-       "home": 6,
-       "away": 6
       },
       {
        "source": "YSscores",
@@ -79000,9 +79007,7 @@
    "id_check": "verified",
    "stats_fields_present": [
     "possession",
-    "shots",
     "shots_on_target",
-    "shots_off_target",
     "blocked_shots",
     "xg",
     "corners",
@@ -79017,6 +79022,60 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 18,
+     "away": 16,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5881248",
+       "read_at_utc": "2026-12-05T22:56:29Z",
+       "home": 18,
+       "away": 16
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5881248/x",
+       "read_at_utc": "2026-12-05T22:56:29Z",
+       "home": 18,
+       "away": 17
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 6,
+     "away": 6,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5881248",
+       "read_at_utc": "2026-12-05T22:56:29Z",
+       "home": 6,
+       "away": 6
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5881248/x",
+       "read_at_utc": "2026-12-05T22:56:29Z",
+       "home": 6,
+       "away": 7
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -82654,31 +82713,6 @@
      ]
     },
     {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 17,
-     "away": 15,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836979",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 17,
-       "away": 15
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836979/x",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 17,
-       "away": 14
-      }
-     ]
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -82699,31 +82733,6 @@
        "read_at_utc": "2026-12-06T02:40:20Z",
        "home": 5,
        "away": 4
-      }
-     ]
-    },
-    {
-     "key": "shots_off_target",
-     "label_ar": "التسديد بعيداً عن المرمى",
-     "core": false,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 10,
-     "away": 6,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836979",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 10,
-       "away": 6
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836979/x",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 10,
-       "away": 5
       }
      ]
     },
@@ -83296,9 +83305,7 @@
    "date": "2026-12-05",
    "stats_fields_present": [
     "possession",
-    "shots",
     "shots_on_target",
-    "shots_off_target",
     "blocked_shots",
     "xg",
     "corners",
@@ -83313,6 +83320,60 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 17,
+     "away": 15,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836979",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 17,
+       "away": 15
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836979/x",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 17,
+       "away": 14
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 10,
+     "away": 6,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836979",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 10,
+       "away": 6
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836979/x",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 10,
+       "away": 5
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -84020,31 +84081,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 56,
-     "away": 44,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795551",
-       "read_at_utc": "2026-12-05T23:48:41Z",
-       "home": 56,
-       "away": 44
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5795551/x",
-       "read_at_utc": "2026-12-05T23:48:41Z",
-       "home": "57%",
-       "away": "43%"
-      }
-     ]
-    },
-    {
      "key": "shots",
      "label_ar": "التسديدات",
      "core": true,
@@ -84644,7 +84680,6 @@
    "date": "2026-12-05",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "shots_off_target",
@@ -84662,6 +84697,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 56,
+     "away": 44,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5795551",
+       "read_at_utc": "2026-12-05T23:48:41Z",
+       "home": 56,
+       "away": 44
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5795551/x",
+       "read_at_utc": "2026-12-05T23:48:41Z",
+       "home": "57%",
+       "away": "43%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -85127,31 +85190,6 @@
      ]
     },
     {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 13,
-     "away": 17,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836973",
-       "read_at_utc": "2026-12-05T23:48:41Z",
-       "home": 13,
-       "away": 17
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836973/x",
-       "read_at_utc": "2026-12-05T23:48:41Z",
-       "home": 13,
-       "away": 19
-      }
-     ]
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -85172,31 +85210,6 @@
        "read_at_utc": "2026-12-05T23:48:41Z",
        "home": 5,
        "away": 4
-      }
-     ]
-    },
-    {
-     "key": "shots_off_target",
-     "label_ar": "التسديد بعيداً عن المرمى",
-     "core": false,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 3,
-     "away": 8,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836973",
-       "read_at_utc": "2026-12-05T23:48:41Z",
-       "home": 3,
-       "away": 8
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836973/x",
-       "read_at_utc": "2026-12-05T23:48:41Z",
-       "home": 3,
-       "away": 10
       }
      ]
     },
@@ -85737,9 +85750,7 @@
    "date": "2026-12-05",
    "stats_fields_present": [
     "possession",
-    "shots",
     "shots_on_target",
-    "shots_off_target",
     "blocked_shots",
     "xg",
     "corners",
@@ -85754,6 +85765,60 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 13,
+     "away": 17,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836973",
+       "read_at_utc": "2026-12-05T23:48:41Z",
+       "home": 13,
+       "away": 17
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836973/x",
+       "read_at_utc": "2026-12-05T23:48:41Z",
+       "home": 13,
+       "away": 19
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 3,
+     "away": 8,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836973",
+       "read_at_utc": "2026-12-05T23:48:41Z",
+       "home": 3,
+       "away": 8
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836973/x",
+       "read_at_utc": "2026-12-05T23:48:41Z",
+       "home": 3,
+       "away": 10
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -86888,31 +86953,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 34,
-     "away": 66,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836974",
-       "read_at_utc": "2026-12-05T23:48:41Z",
-       "home": 34,
-       "away": 66
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836974/x",
-       "read_at_utc": "2026-12-05T23:48:41Z",
-       "home": "33%",
-       "away": "67%"
-      }
-     ]
-    },
-    {
      "key": "shots",
      "label_ar": "التسديدات",
      "core": true,
@@ -87552,7 +87592,6 @@
    "id_check": "verified",
    "date": "2026-12-05",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "shots_off_target",
@@ -87570,6 +87609,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 34,
+     "away": 66,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836974",
+       "read_at_utc": "2026-12-05T23:48:41Z",
+       "home": 34,
+       "away": 66
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836974/x",
+       "read_at_utc": "2026-12-05T23:48:41Z",
+       "home": "33%",
+       "away": "67%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -87764,31 +87831,6 @@
        "read_at_utc": "2026-12-06T02:40:20Z",
        "home": 2,
        "away": 3
-      }
-     ]
-    },
-    {
-     "key": "yellow_cards",
-     "label_ar": "البطاقات الصفراء",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 3,
-     "away": 0,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836977",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 3,
-       "away": 0
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836977/x",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 4,
-       "away": 0
       }
      ]
     },
@@ -88247,7 +88289,6 @@
     "corners",
     "fouls",
     "offsides",
-    "yellow_cards",
     "red_cards",
     "passes",
     "accurate_passes",
@@ -88256,6 +88297,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 3,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836977",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 3,
+       "away": 0
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836977/x",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 4,
+       "away": 0
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -92943,56 +93012,6 @@
      ]
     },
     {
-     "key": "shots_on_target",
-     "label_ar": "التسديد على المرمى",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 6,
-     "away": 1,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836976",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 6,
-       "away": 1
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836976/x",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 7,
-       "away": 1
-      }
-     ]
-    },
-    {
-     "key": "shots_off_target",
-     "label_ar": "التسديد بعيداً عن المرمى",
-     "core": false,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 4,
-     "away": 1,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836976",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 4,
-       "away": 1
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836976/x",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 3,
-       "away": 1
-      }
-     ]
-    },
-    {
      "key": "blocked_shots",
      "label_ar": "التسديدات المعترضة",
      "core": false,
@@ -93225,31 +93244,6 @@
        "read_at_utc": "2026-12-06T02:40:20Z",
        "home": 19,
        "away": 37
-      }
-     ]
-    },
-    {
-     "key": "keeper_saves",
-     "label_ar": "تصديات الحارس",
-     "core": false,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 0,
-     "away": 5,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836976",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 0,
-       "away": 5
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836976/x",
-       "read_at_utc": "2026-12-06T02:40:20Z",
-       "home": 0,
-       "away": 6
       }
      ]
     }
@@ -93531,8 +93525,6 @@
    "stats_fields_present": [
     "possession",
     "shots",
-    "shots_on_target",
-    "shots_off_target",
     "blocked_shots",
     "xg",
     "corners",
@@ -93545,8 +93537,87 @@
     "pass_accuracy",
     "tackles",
     "interceptions",
-    "clearances",
-    "keeper_saves"
+    "clearances"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 6,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836976",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 6,
+       "away": 1
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836976/x",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 7,
+       "away": 1
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 4,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836976",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 4,
+       "away": 1
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836976/x",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 3,
+       "away": 1
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 0,
+     "away": 5,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836976",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 0,
+       "away": 5
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836976/x",
+       "read_at_utc": "2026-12-06T02:40:20Z",
+       "home": 0,
+       "away": 6
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -104724,31 +104795,6 @@
      ]
     },
     {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 18,
-     "away": 11,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5846038",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 18,
-       "away": 11
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5846038/x",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 19,
-       "away": 11
-      }
-     ]
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -104768,31 +104814,6 @@
        "url": "https://www.ysscores.com/ar/match/5846038/x",
        "read_at_utc": "2026-12-06T03:36:22Z",
        "home": 6,
-       "away": 4
-      }
-     ]
-    },
-    {
-     "key": "shots_off_target",
-     "label_ar": "التسديد بعيداً عن المرمى",
-     "core": false,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 7,
-     "away": 4,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5846038",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 7,
-       "away": 4
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5846038/x",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 8,
        "away": 4
       }
      ]
@@ -104882,31 +104903,6 @@
        "url": "https://www.fotmob.com/match/5846038",
        "read_at_utc": "2026-12-06T03:36:22Z",
        "home": 1,
-       "away": 1
-      }
-     ]
-    },
-    {
-     "key": "yellow_cards",
-     "label_ar": "البطاقات الصفراء",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 2,
-     "away": 0,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5846038",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 2,
-       "away": 0
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5846038/x",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 2,
        "away": 1
       }
      ]
@@ -105373,15 +105369,12 @@
    "id_check": "verified",
    "stats_fields_present": [
     "possession",
-    "shots",
     "shots_on_target",
-    "shots_off_target",
     "blocked_shots",
     "xg",
     "corners",
     "fouls",
     "offsides",
-    "yellow_cards",
     "red_cards",
     "passes",
     "accurate_passes",
@@ -105390,6 +105383,86 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 18,
+     "away": 11,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5846038",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 18,
+       "away": 11
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5846038/x",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 19,
+       "away": 11
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 7,
+     "away": 4,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5846038",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 7,
+       "away": 4
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5846038/x",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 8,
+       "away": 4
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 2,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5846038",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 2,
+       "away": 0
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5846038/x",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 2,
+       "away": 1
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -106089,56 +106162,6 @@
      ]
     },
     {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 15,
-     "away": 7,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5781824",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 15,
-       "away": 7
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5781824/x",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 15,
-       "away": 8
-      }
-     ]
-    },
-    {
-     "key": "shots_on_target",
-     "label_ar": "التسديد على المرمى",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 7,
-     "away": 2,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5781824",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 7,
-       "away": 2
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5781824/x",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 7,
-       "away": 3
-      }
-     ]
-    },
-    {
      "key": "shots_off_target",
      "label_ar": "التسديد بعيداً عن المرمى",
      "core": false,
@@ -106272,31 +106295,6 @@
        "read_at_utc": "2026-12-06T03:36:22Z",
        "home": 6,
        "away": 4
-      }
-     ]
-    },
-    {
-     "key": "red_cards",
-     "label_ar": "البطاقات الحمراء",
-     "core": false,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 0,
-     "away": 0,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5781824",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 0,
-       "away": 0
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5781824/x",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 1,
-       "away": 0
       }
      ]
     },
@@ -106738,8 +106736,6 @@
    "id_check": "verified",
    "stats_fields_present": [
     "possession",
-    "shots",
-    "shots_on_target",
     "shots_off_target",
     "blocked_shots",
     "xg",
@@ -106747,7 +106743,6 @@
     "fouls",
     "offsides",
     "yellow_cards",
-    "red_cards",
     "passes",
     "accurate_passes",
     "pass_accuracy",
@@ -106755,6 +106750,86 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 15,
+     "away": 7,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5781824",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 15,
+       "away": 7
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5781824/x",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 15,
+       "away": 8
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 7,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5781824",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 7,
+       "away": 2
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5781824/x",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 7,
+       "away": 3
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "red_cards",
+     "label_ar": "البطاقات الحمراء",
+     "core": false,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 0,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5781824",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 0,
+       "away": 0
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5781824/x",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 1,
+       "away": 0
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -106788,81 +106863,6 @@
        "read_at_utc": "2026-12-06T03:36:22Z",
        "home": "72%",
        "away": "28%"
-      }
-     ]
-    },
-    {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 18,
-     "away": 2,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5803013",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 18,
-       "away": 2
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5803013/x",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 17,
-       "away": 2
-      }
-     ]
-    },
-    {
-     "key": "shots_on_target",
-     "label_ar": "التسديد على المرمى",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 9,
-     "away": 0,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5803013",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 9,
-       "away": 0
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5803013/x",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 8,
-       "away": 0
-      }
-     ]
-    },
-    {
-     "key": "shots_off_target",
-     "label_ar": "التسديد بعيداً عن المرمى",
-     "core": false,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 5,
-     "away": 0,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5803013",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 5,
-       "away": 0
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5803013/x",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 6,
-       "away": 0
       }
      ]
     },
@@ -107099,31 +107099,6 @@
        "read_at_utc": "2026-12-06T03:36:22Z",
        "home": 11,
        "away": 29
-      }
-     ]
-    },
-    {
-     "key": "keeper_saves",
-     "label_ar": "تصديات الحارس",
-     "core": false,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 0,
-     "away": 9,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5803013",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 0,
-       "away": 9
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5803013/x",
-       "read_at_utc": "2026-12-06T03:36:22Z",
-       "home": 0,
-       "away": 8
       }
      ]
     }
@@ -107396,9 +107371,6 @@
    "id_check": "verified",
    "stats_fields_present": [
     "possession",
-    "shots",
-    "shots_on_target",
-    "shots_off_target",
     "blocked_shots",
     "xg",
     "corners",
@@ -107411,8 +107383,113 @@
     "pass_accuracy",
     "tackles",
     "interceptions",
-    "clearances",
-    "keeper_saves"
+    "clearances"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 18,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5803013",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 18,
+       "away": 2
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5803013/x",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 17,
+       "away": 2
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 9,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5803013",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 9,
+       "away": 0
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5803013/x",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 8,
+       "away": 0
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 5,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5803013",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 5,
+       "away": 0
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5803013/x",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 6,
+       "away": 0
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "keeper_saves",
+     "label_ar": "تصديات الحارس",
+     "core": false,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 0,
+     "away": 9,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5803013",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 0,
+       "away": 9
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5803013/x",
+       "read_at_utc": "2026-12-06T03:36:22Z",
+       "home": 0,
+       "away": 8
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -113970,31 +114047,6 @@
      ]
     },
     {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 22,
-     "away": 12,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836972",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": 22,
-       "away": 12
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836972/x",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": 22,
-       "away": 13
-      }
-     ]
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -114014,31 +114066,6 @@
        "url": "https://www.ysscores.com/ar/match/5836972/x",
        "read_at_utc": "2026-12-07T23:52:52Z",
        "home": 6,
-       "away": 3
-      }
-     ]
-    },
-    {
-     "key": "shots_off_target",
-     "label_ar": "التسديد بعيداً عن المرمى",
-     "core": false,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 10,
-     "away": 2,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5836972",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": 10,
-       "away": 2
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5836972/x",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": 10,
        "away": 3
       }
      ]
@@ -114314,9 +114341,7 @@
    "id_check": "verified",
    "stats_fields_present": [
     "possession",
-    "shots",
     "shots_on_target",
-    "shots_off_target",
     "blocked_shots",
     "xg",
     "corners",
@@ -114331,6 +114356,60 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 22,
+     "away": 12,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836972",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": 22,
+       "away": 12
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836972/x",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": 22,
+       "away": 13
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 10,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5836972",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": 10,
+       "away": 2
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5836972/x",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": 10,
+       "away": 3
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -115353,13 +115432,16 @@
    "fotmob_match_id": "6050571",
    "coverage_window": "past",
    "fotmob_id_source": "resolver_verified",
-   "state": "no_stats_on_page",
+   "state": "left_centre_coverage",
    "stats_absent": {
     "reason": "page fetched (cache); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
     "page_url": "https://www.fotmob.com/match/6050571",
     "read_at_utc": "2026-12-09T03:12:01Z"
    },
-   "retry_after_utc": "2026-12-09T09:36:43Z"
+   "retry_after_utc": "2026-12-09T09:36:43Z",
+   "state_was": "no_stats_on_page",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-06|13:00|ys:102109|ys:102105",
@@ -115369,13 +115451,16 @@
    "fotmob_match_id": "6050570",
    "coverage_window": "past",
    "fotmob_id_source": "resolver_verified",
-   "state": "no_stats_on_page",
+   "state": "left_centre_coverage",
    "stats_absent": {
     "reason": "page fetched (cache); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
     "page_url": "https://www.fotmob.com/match/6050570",
     "read_at_utc": "2026-12-09T03:08:39Z"
    },
-   "retry_after_utc": "2026-12-09T09:36:43Z"
+   "retry_after_utc": "2026-12-09T09:36:43Z",
+   "state_was": "no_stats_on_page",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-06|13:00|ys:1379116|ys:101628",
@@ -115528,13 +115613,16 @@
    "fotmob_match_id": "6050566",
    "coverage_window": "past",
    "fotmob_id_source": "resolver_verified",
-   "state": "no_stats_on_page",
+   "state": "left_centre_coverage",
    "stats_absent": {
     "reason": "page fetched (cache); no stats tab in the page nav; 2 \"stats\" key(s) in the page body; the stats block parsed to no values; YSscores carried none",
     "page_url": "https://www.fotmob.com/match/6050566",
     "read_at_utc": "2026-12-09T03:08:34Z"
    },
-   "retry_after_utc": "2026-12-09T09:36:43Z"
+   "retry_after_utc": "2026-12-09T09:36:43Z",
+   "state_was": "no_stats_on_page",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-06|13:00|ys:7800|ys:4681",
@@ -115732,31 +115820,6 @@
      ]
     },
     {
-     "key": "yellow_cards",
-     "label_ar": "البطاقات الصفراء",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 4,
-     "away": 2,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5904825",
-       "read_at_utc": "2026-12-08T14:10:49Z",
-       "home": 4,
-       "away": 2
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5904825/x",
-       "read_at_utc": "2026-12-08T14:10:49Z",
-       "home": 4,
-       "away": 3
-      }
-     ]
-    },
-    {
      "key": "red_cards",
      "label_ar": "البطاقات الحمراء",
      "core": false,
@@ -115927,7 +115990,6 @@
     "corners",
     "fouls",
     "offsides",
-    "yellow_cards",
     "red_cards",
     "passes",
     "accurate_passes",
@@ -115936,6 +115998,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 4,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904825",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 2
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5904825/x",
+       "read_at_utc": "2026-12-08T14:10:49Z",
+       "home": 4,
+       "away": 3
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -115948,31 +116038,6 @@
    "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
-    {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 28,
-     "away": 72,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5868156",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": 28,
-       "away": 72
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5868156/x",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": "29%",
-       "away": "71%"
-      }
-     ]
-    },
     {
      "key": "shots",
      "label_ar": "التسديدات",
@@ -116315,7 +116380,6 @@
    "date": "2026-12-06",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "shots_off_target",
@@ -116333,6 +116397,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 28,
+     "away": 72,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868156",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": 28,
+       "away": 72
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5868156/x",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": "29%",
+       "away": "71%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -117135,56 +117227,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 45,
-     "away": 55,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5846040",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": 45,
-       "away": 55
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5846040/x",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": "44%",
-       "away": "56%"
-      }
-     ]
-    },
-    {
-     "key": "shots",
-     "label_ar": "التسديدات",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 15,
-     "away": 13,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5846040",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": 15,
-       "away": 13
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5846040/x",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": 15,
-       "away": 14
-      }
-     ]
-    },
-    {
      "key": "shots_on_target",
      "label_ar": "التسديد على المرمى",
      "core": true,
@@ -117205,31 +117247,6 @@
        "read_at_utc": "2026-12-07T23:52:52Z",
        "home": 8,
        "away": 3
-      }
-     ]
-    },
-    {
-     "key": "shots_off_target",
-     "label_ar": "التسديد بعيداً عن المرمى",
-     "core": false,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 5,
-     "away": 5,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5846040",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": 5,
-       "away": 5
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5846040/x",
-       "read_at_utc": "2026-12-07T23:52:52Z",
-       "home": 5,
-       "away": 6
       }
      ]
     },
@@ -117509,10 +117526,7 @@
    },
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
-    "shots",
     "shots_on_target",
-    "shots_off_target",
     "blocked_shots",
     "xg",
     "corners",
@@ -117527,6 +117541,86 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 45,
+     "away": 55,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5846040",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": 45,
+       "away": 55
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5846040/x",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": "44%",
+       "away": "56%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots",
+     "label_ar": "التسديدات",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 15,
+     "away": 13,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5846040",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": 15,
+       "away": 13
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5846040/x",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": 15,
+       "away": 14
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "shots_off_target",
+     "label_ar": "التسديد بعيداً عن المرمى",
+     "core": false,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 5,
+     "away": 5,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5846040",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": 5,
+       "away": 5
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5846040/x",
+       "read_at_utc": "2026-12-07T23:52:52Z",
+       "home": 5,
+       "away": 6
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -117537,7 +117631,10 @@
    "fotmob_match_id": null,
    "coverage_window": "past",
    "fotmob_id_source": null,
-   "state": "no_fotmob_id"
+   "state": "left_centre_coverage",
+   "state_was": "no_fotmob_id",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-06|13:30|ys:6433|ys:8611",
@@ -118337,7 +118434,10 @@
    "fotmob_match_id": null,
    "coverage_window": "past",
    "fotmob_id_source": null,
-   "state": "no_fotmob_id"
+   "state": "left_centre_coverage",
+   "state_was": "no_fotmob_id",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-06|14:00|ys:10242|ys:9748",
@@ -118931,31 +119031,6 @@
      ]
     },
     {
-     "key": "yellow_cards",
-     "label_ar": "البطاقات الصفراء",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 1,
-     "away": 3,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795552",
-       "read_at_utc": "2026-12-07T23:52:29Z",
-       "home": 1,
-       "away": 3
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5795552/x",
-       "read_at_utc": "2026-12-07T23:52:29Z",
-       "home": 2,
-       "away": 3
-      }
-     ]
-    },
-    {
      "key": "red_cards",
      "label_ar": "البطاقات الحمراء",
      "core": false,
@@ -119128,7 +119203,6 @@
     "corners",
     "fouls",
     "offsides",
-    "yellow_cards",
     "red_cards",
     "passes",
     "accurate_passes",
@@ -119137,6 +119211,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 1,
+     "away": 3,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5795552",
+       "read_at_utc": "2026-12-07T23:52:29Z",
+       "home": 1,
+       "away": 3
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5795552/x",
+       "read_at_utc": "2026-12-07T23:52:29Z",
+       "home": 2,
+       "away": 3
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -120741,31 +120843,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 60,
-     "away": 40,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5868152",
-       "read_at_utc": "2026-12-07T23:52:29Z",
-       "home": 60,
-       "away": 40
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5868152/x",
-       "read_at_utc": "2026-12-07T23:52:29Z",
-       "home": "59%",
-       "away": "41%"
-      }
-     ]
-    },
-    {
      "key": "shots",
      "label_ar": "التسديدات",
      "core": true,
@@ -121418,7 +121495,6 @@
    "date": "2026-12-06",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "shots_off_target",
@@ -121436,6 +121512,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 60,
+     "away": 40,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868152",
+       "read_at_utc": "2026-12-07T23:52:29Z",
+       "home": 60,
+       "away": 40
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5868152/x",
+       "read_at_utc": "2026-12-07T23:52:29Z",
+       "home": "59%",
+       "away": "41%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -121448,31 +121552,6 @@
    "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
-    {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 43,
-     "away": 57,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/6615122",
-       "read_at_utc": "2026-12-07T23:52:29Z",
-       "home": 43,
-       "away": 57
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6615122/x",
-       "read_at_utc": "2026-12-07T23:52:29Z",
-       "home": "44%",
-       "away": "56%"
-      }
-     ]
-    },
     {
      "key": "shots",
      "label_ar": "التسديدات",
@@ -121822,7 +121901,6 @@
    "date": "2026-12-06",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "shots_off_target",
@@ -121840,6 +121918,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 43,
+     "away": 57,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6615122",
+       "read_at_utc": "2026-12-07T23:52:29Z",
+       "home": 43,
+       "away": 57
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6615122/x",
+       "read_at_utc": "2026-12-07T23:52:29Z",
+       "home": "44%",
+       "away": "56%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -122369,7 +122475,10 @@
    "fotmob_match_id": null,
    "coverage_window": "past",
    "fotmob_id_source": null,
-   "state": "no_fotmob_id"
+   "state": "left_centre_coverage",
+   "state_was": "no_fotmob_id",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-06|15:30|ys:7730|ys:10179",
@@ -122961,31 +123070,6 @@
      ]
     },
     {
-     "key": "yellow_cards",
-     "label_ar": "البطاقات الصفراء",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 2,
-     "away": 2,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5887696",
-       "read_at_utc": "2026-12-08T05:58:18Z",
-       "home": 2,
-       "away": 2
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5887696/x",
-       "read_at_utc": "2026-12-08T05:58:18Z",
-       "home": 3,
-       "away": 2
-      }
-     ]
-    },
-    {
      "key": "red_cards",
      "label_ar": "البطاقات الحمراء",
      "core": false,
@@ -123157,7 +123241,6 @@
     "corners",
     "fouls",
     "offsides",
-    "yellow_cards",
     "red_cards",
     "passes",
     "accurate_passes",
@@ -123166,6 +123249,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 2,
+     "away": 2,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5887696",
+       "read_at_utc": "2026-12-08T05:58:18Z",
+       "home": 2,
+       "away": 2
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5887696/x",
+       "read_at_utc": "2026-12-08T05:58:18Z",
+       "home": 3,
+       "away": 2
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -123176,8 +123287,11 @@
    "fotmob_match_id": "5781825",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_page_verified",
-   "state": "not_started",
-   "id_check": "verified"
+   "state": "left_centre_coverage",
+   "id_check": "verified",
+   "state_was": "not_started",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-06|16:00|ys:10014|ys:10011",
@@ -124458,10 +124572,10 @@
    "fotmob_match_id": null,
    "coverage_window": "past",
    "fotmob_id_source": "ys_only",
-   "state": "fotmob_unreadable",
-   "reason": "http 404",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T03:36:43Z",
+   "state": "left_centre_coverage",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
+   "state_was": "fotmob_unreadable",
+   "state_since_utc": "2026-12-10T01:15:28Z",
    "retry_after_utc": "2026-12-09T09:36:43Z",
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 4638377, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
@@ -125409,31 +125523,6 @@
      ]
     },
     {
-     "key": "shots_on_target",
-     "label_ar": "التسديد على المرمى",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 11,
-     "away": 4,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5881246",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": 11,
-       "away": 4
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5881246/x",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": 10,
-       "away": 4
-      }
-     ]
-    },
-    {
      "key": "shots_off_target",
      "label_ar": "التسديد بعيداً عن المرمى",
      "core": false,
@@ -125692,6 +125781,60 @@
        "away": 18
       }
      ]
+    }
+   ],
+   "read_at_utc": "2026-12-07T23:42:23Z",
+   "sources_read": {
+    "fotmob": "fetch",
+    "ysscores": "fetch",
+    "fotmob_block": true
+   },
+   "date": "2026-12-06",
+   "id_check": "verified",
+   "stats_fields_present": [
+    "possession",
+    "shots",
+    "shots_off_target",
+    "blocked_shots",
+    "xg",
+    "corners",
+    "fouls",
+    "offsides",
+    "yellow_cards",
+    "red_cards",
+    "passes",
+    "accurate_passes",
+    "pass_accuracy",
+    "tackles",
+    "interceptions",
+    "clearances"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "shots_on_target",
+     "label_ar": "التسديد على المرمى",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 11,
+     "away": 4,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5881246",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": 11,
+       "away": 4
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5881246/x",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": 10,
+       "away": 4
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
     },
     {
      "key": "keeper_saves",
@@ -125716,36 +125859,9 @@
        "home": 2,
        "away": 4
       }
-     ]
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
     }
-   ],
-   "read_at_utc": "2026-12-07T23:42:23Z",
-   "sources_read": {
-    "fotmob": "fetch",
-    "ysscores": "fetch",
-    "fotmob_block": true
-   },
-   "date": "2026-12-06",
-   "id_check": "verified",
-   "stats_fields_present": [
-    "possession",
-    "shots",
-    "shots_on_target",
-    "shots_off_target",
-    "blocked_shots",
-    "xg",
-    "corners",
-    "fouls",
-    "offsides",
-    "yellow_cards",
-    "red_cards",
-    "passes",
-    "accurate_passes",
-    "pass_accuracy",
-    "tackles",
-    "interceptions",
-    "clearances",
-    "keeper_saves"
    ]
   },
   {
@@ -125758,31 +125874,6 @@
    "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
-    {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 40,
-     "away": 60,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5795554",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": 40,
-       "away": 60
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5795554/x",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": "39%",
-       "away": "61%"
-      }
-     ]
-    },
     {
      "key": "shots",
      "label_ar": "التسديدات",
@@ -126125,7 +126216,6 @@
    "date": "2026-12-06",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "shots_off_target",
@@ -126143,6 +126233,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 40,
+     "away": 60,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5795554",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": 40,
+       "away": 60
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5795554/x",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": "39%",
+       "away": "61%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -126341,31 +126459,6 @@
      ]
     },
     {
-     "key": "yellow_cards",
-     "label_ar": "البطاقات الصفراء",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 1,
-     "away": 1,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/6833961",
-       "read_at_utc": "2026-12-08T23:58:16Z",
-       "home": 1,
-       "away": 1
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6833961/x",
-       "read_at_utc": "2026-12-08T23:58:16Z",
-       "home": 1,
-       "away": 2
-      }
-     ]
-    },
-    {
      "key": "red_cards",
      "label_ar": "البطاقات الحمراء",
      "core": false,
@@ -126536,7 +126629,6 @@
     "corners",
     "fouls",
     "offsides",
-    "yellow_cards",
     "red_cards",
     "passes",
     "accurate_passes",
@@ -126545,6 +126637,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 1,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6833961",
+       "read_at_utc": "2026-12-08T23:58:16Z",
+       "home": 1,
+       "away": 1
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6833961/x",
+       "read_at_utc": "2026-12-08T23:58:16Z",
+       "home": 1,
+       "away": 2
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -126954,31 +127074,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 25,
-     "away": 75,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/6615120",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": 25,
-       "away": 75
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/6615120/x",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": "26%",
-       "away": "74%"
-      }
-     ]
-    },
-    {
      "key": "shots",
      "label_ar": "التسديدات",
      "core": true,
@@ -127320,7 +127415,6 @@
    "date": "2026-12-06",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "shots_off_target",
@@ -127338,6 +127432,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 25,
+     "away": 75,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/6615120",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": 25,
+       "away": 75
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/6615120/x",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": "26%",
+       "away": "74%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -127350,31 +127472,6 @@
    "fotmob_id_source": "ys_number_page_verified",
    "state": "finished",
    "stats": [
-    {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 59,
-     "away": 41,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5868155",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": 59,
-       "away": 41
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5868155/x",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": "60%",
-       "away": "40%"
-      }
-     ]
-    },
     {
      "key": "shots",
      "label_ar": "التسديدات",
@@ -127533,31 +127630,6 @@
        "read_at_utc": "2026-12-07T23:42:23Z",
        "home": 5,
        "away": 4
-      }
-     ]
-    },
-    {
-     "key": "yellow_cards",
-     "label_ar": "البطاقات الصفراء",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 1,
-     "away": 1,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5868155",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": 1,
-       "away": 1
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5868155/x",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": 3,
-       "away": 1
       }
      ]
     },
@@ -127725,7 +127797,6 @@
    "date": "2026-12-06",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "shots_off_target",
@@ -127734,7 +127805,6 @@
     "corners",
     "fouls",
     "offsides",
-    "yellow_cards",
     "red_cards",
     "passes",
     "accurate_passes",
@@ -127743,6 +127813,60 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 59,
+     "away": 41,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868155",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": 59,
+       "away": 41
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5868155/x",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": "60%",
+       "away": "40%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    },
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 1,
+     "away": 1,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5868155",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": 1,
+       "away": 1
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5868155/x",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": 3,
+       "away": 1
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -130663,12 +130787,12 @@
    "fotmob_match_id": null,
    "coverage_window": "past",
    "fotmob_id_source": "ys_only",
-   "state": "fotmob_unreadable",
-   "reason": "http 404",
+   "state": "left_centre_coverage",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 4795531, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T22:19:51Z",
+   "state_was": "fotmob_unreadable",
+   "state_since_utc": "2026-12-10T01:15:28Z",
    "retry_after_utc": "2026-12-10T04:19:51Z",
    "fotmob_id_rejected": "4795531"
   },
@@ -130680,7 +130804,10 @@
    "fotmob_match_id": null,
    "coverage_window": "past",
    "fotmob_id_source": null,
-   "state": "no_fotmob_id"
+   "state": "left_centre_coverage",
+   "state_was": "no_fotmob_id",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-07|13:00|ys:78792|ys:74659",
@@ -131725,12 +131852,12 @@
    "fotmob_match_id": null,
    "coverage_window": "past",
    "fotmob_id_source": "ys_only",
-   "state": "fotmob_unreadable",
-   "reason": "http 404",
+   "state": "left_centre_coverage",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 4795529, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T22:19:51Z",
+   "state_was": "fotmob_unreadable",
+   "state_since_utc": "2026-12-10T01:15:28Z",
    "retry_after_utc": "2026-12-10T04:19:51Z",
    "fotmob_id_rejected": "4795529"
   },
@@ -131760,12 +131887,12 @@
    "fotmob_match_id": null,
    "coverage_window": "past",
    "fotmob_id_source": "ys_only",
-   "state": "fotmob_unreadable",
-   "reason": "http 404",
+   "state": "left_centre_coverage",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
    "id_check": "unchecked",
    "id_check_note": "no FotMob page exists at 4731408, so nothing could be compared; the fixture is carried by YScores under the same number (six of the 85 sampled 2026-12-08 all resolved to this fixture on ysscores.com/ar/match/<id>), so this is a YScores id with no FotMob page, not a wrong id",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T22:19:51Z",
+   "state_was": "fotmob_unreadable",
+   "state_since_utc": "2026-12-10T01:15:28Z",
    "retry_after_utc": "2026-12-10T04:19:51Z",
    "fotmob_id_rejected": "4731408"
   },
@@ -132174,31 +132301,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 59,
-     "away": 41,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5904822",
-       "read_at_utc": "2026-12-08T14:32:59Z",
-       "home": 59,
-       "away": 41
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5904822/x",
-       "read_at_utc": "2026-12-08T14:32:59Z",
-       "home": "60%",
-       "away": "40%"
-      }
-     ]
-    },
-    {
      "key": "shots",
      "label_ar": "التسديدات",
      "core": true,
@@ -132538,7 +132640,6 @@
     "fotmob_block": true
    },
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "shots_off_target",
@@ -132556,6 +132657,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 59,
+     "away": 41,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5904822",
+       "read_at_utc": "2026-12-08T14:32:59Z",
+       "home": 59,
+       "away": 41
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5904822/x",
+       "read_at_utc": "2026-12-08T14:32:59Z",
+       "home": "60%",
+       "away": "40%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -135478,31 +135607,6 @@
    "state": "finished",
    "stats": [
     {
-     "key": "possession",
-     "label_ar": "الاستحواذ",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 56,
-     "away": 44,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5749772",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": 56,
-       "away": 44
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5749772/x",
-       "read_at_utc": "2026-12-07T23:42:23Z",
-       "home": "57%",
-       "away": "43%"
-      }
-     ]
-    },
-    {
      "key": "shots",
      "label_ar": "التسديدات",
      "core": true,
@@ -136155,7 +136259,6 @@
    "date": "2026-12-07",
    "id_check": "verified",
    "stats_fields_present": [
-    "possession",
     "shots",
     "shots_on_target",
     "shots_off_target",
@@ -136173,6 +136276,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "possession",
+     "label_ar": "الاستحواذ",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 56,
+     "away": 44,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5749772",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": 56,
+       "away": 44
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5749772/x",
+       "read_at_utc": "2026-12-07T23:42:23Z",
+       "home": "57%",
+       "away": "43%"
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -136371,31 +136502,6 @@
      ]
     },
     {
-     "key": "yellow_cards",
-     "label_ar": "البطاقات الصفراء",
-     "core": true,
-     "status": "conflict",
-     "disagreement": true,
-     "home": 4,
-     "away": 0,
-     "sources": [
-      {
-       "source": "FotMob",
-       "url": "https://www.fotmob.com/match/5793997",
-       "read_at_utc": "2026-12-08T14:48:42Z",
-       "home": 4,
-       "away": 0
-      },
-      {
-       "source": "YSscores",
-       "url": "https://www.ysscores.com/ar/match/5793997/x",
-       "read_at_utc": "2026-12-08T14:48:42Z",
-       "home": 4,
-       "away": 1
-      }
-     ]
-    },
-    {
      "key": "red_cards",
      "label_ar": "البطاقات الحمراء",
      "core": false,
@@ -136566,7 +136672,6 @@
     "corners",
     "fouls",
     "offsides",
-    "yellow_cards",
     "red_cards",
     "passes",
     "accurate_passes",
@@ -136575,6 +136680,34 @@
     "interceptions",
     "clearances",
     "keeper_saves"
+   ],
+   "stats_conflicts": [
+    {
+     "key": "yellow_cards",
+     "label_ar": "البطاقات الصفراء",
+     "core": true,
+     "status": "conflict",
+     "disagreement": true,
+     "home": 4,
+     "away": 0,
+     "sources": [
+      {
+       "source": "FotMob",
+       "url": "https://www.fotmob.com/match/5793997",
+       "read_at_utc": "2026-12-08T14:48:42Z",
+       "home": 4,
+       "away": 0
+      },
+      {
+       "source": "YSscores",
+       "url": "https://www.ysscores.com/ar/match/5793997/x",
+       "read_at_utc": "2026-12-08T14:48:42Z",
+       "home": 4,
+       "away": 1
+      }
+     ],
+     "rule": "the two sources carry different numbers for this field, so the row serves no value for it; both readings and the pages they came from are kept under stats_conflicts for an audit and are not read by the screen"
+    }
    ]
   },
   {
@@ -137679,10 +137812,11 @@
    "fotmob_match_id": "18883390",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
-   "state": "not_read",
-   "state_was": "not_started",
-   "state_since_utc": "2026-12-10T01:00:03Z",
-   "state_corrected_from": "not_started"
+   "state": "left_centre_coverage",
+   "state_was": "not_read",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "state_corrected_from": "not_started",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-08|11:00|ys:1087313|ys:41311812",
@@ -137692,10 +137826,11 @@
    "fotmob_match_id": "94293153",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
-   "state": "not_read",
-   "state_was": "not_started",
-   "state_since_utc": "2026-12-10T01:00:03Z",
-   "state_corrected_from": "not_started"
+   "state": "left_centre_coverage",
+   "state_was": "not_read",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "state_corrected_from": "not_started",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-08|11:00|ys:165215|ys:4654618",
@@ -137705,10 +137840,11 @@
    "fotmob_match_id": "85853254",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
-   "state": "not_read",
-   "state_was": "not_started",
-   "state_since_utc": "2026-12-10T01:00:03Z",
-   "state_corrected_from": "not_started"
+   "state": "left_centre_coverage",
+   "state_was": "not_read",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "state_corrected_from": "not_started",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-08|11:00|ys:3694617|ys:7423661",
@@ -137718,10 +137854,11 @@
    "fotmob_match_id": "26297036",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
-   "state": "not_read",
-   "state_was": "not_started",
-   "state_since_utc": "2026-12-10T01:00:03Z",
-   "state_corrected_from": "not_started"
+   "state": "left_centre_coverage",
+   "state_was": "not_read",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "state_corrected_from": "not_started",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-08|11:00|ys:63827033|ys:101643",
@@ -137731,10 +137868,11 @@
    "fotmob_match_id": "56124906",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
-   "state": "not_read",
-   "state_was": "not_started",
-   "state_since_utc": "2026-12-10T01:00:03Z",
-   "state_corrected_from": "not_started"
+   "state": "left_centre_coverage",
+   "state_was": "not_read",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "state_corrected_from": "not_started",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-08|12:15|ys:150413|ys:1017726",
@@ -137746,7 +137884,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T01:00:24Z",
+   "read_at_utc": "2026-12-10T01:15:49Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -137764,7 +137902,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "55%",
        "away": "45%"
       }
@@ -137781,7 +137919,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 8,
        "away": 13
       }
@@ -137798,7 +137936,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 5,
        "away": 4
       }
@@ -137815,7 +137953,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 5
       }
@@ -137832,7 +137970,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 1,
        "away": 3
       }
@@ -137849,7 +137987,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/78072723/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 2,
        "away": 2
       }
@@ -137857,7 +137995,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 6,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-08|12:20|ys:1115133|ys:1652183",
@@ -137869,7 +138014,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T01:00:30Z",
+   "read_at_utc": "2026-12-10T01:15:53Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -137887,7 +138032,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "48%",
        "away": "52%"
       }
@@ -137904,7 +138049,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 9,
        "away": 14
       }
@@ -137921,7 +138066,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 5
       }
@@ -137938,7 +138083,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 4
       }
@@ -137955,7 +138100,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 3
       }
@@ -137972,7 +138117,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21325663/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 0
       }
@@ -137980,7 +138125,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 6,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-08|14:00|ys:101718|ys:101915",
@@ -137992,7 +138144,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T01:00:35Z",
+   "read_at_utc": "2026-12-10T01:15:58Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -138010,7 +138162,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "45%",
        "away": "55%"
       }
@@ -138027,7 +138179,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 9,
        "away": 8
       }
@@ -138044,7 +138196,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 5
       }
@@ -138061,7 +138213,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 5,
        "away": 3
       }
@@ -138078,7 +138230,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 2
       }
@@ -138095,7 +138247,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 6,
        "away": 0
       }
@@ -138112,7 +138264,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/77093782/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 2
       }
@@ -138120,7 +138272,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 7,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-08|14:50|ys:1523707|ys:582816",
@@ -138132,7 +138291,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T01:00:41Z",
+   "read_at_utc": "2026-12-10T01:16:03Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -138150,7 +138309,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "47%",
        "away": "53%"
       }
@@ -138167,7 +138326,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 12,
        "away": 13
       }
@@ -138184,7 +138343,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 7,
        "away": 4
       }
@@ -138201,7 +138360,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 5
       }
@@ -138218,7 +138377,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 5,
        "away": 0
       }
@@ -138235,7 +138394,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/21671197/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 2,
        "away": 3
       }
@@ -138243,7 +138402,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 6,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-08|15:00|ys:101747|ys:205190",
@@ -138626,7 +138792,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T01:00:46Z",
+   "read_at_utc": "2026-12-10T01:16:07Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -138644,7 +138810,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "61%",
        "away": "39%"
       }
@@ -138661,7 +138827,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 9,
        "away": 8
       }
@@ -138678,7 +138844,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 1,
        "away": 5
       }
@@ -138695,7 +138861,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 8,
        "away": 3
       }
@@ -138712,7 +138878,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 6,
        "away": 4
       }
@@ -138729,7 +138895,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 0,
        "away": 4
       }
@@ -138746,7 +138912,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 2
       }
@@ -138763,7 +138929,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 0,
        "away": 1
       }
@@ -138780,7 +138946,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/73972291/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 1
       }
@@ -138788,7 +138954,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 9,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-08|15:30|ys:156000|ys:203826",
@@ -138800,7 +138973,7 @@
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
    "reason": "http 404",
-   "read_at_utc": "2026-12-10T01:00:51Z",
+   "read_at_utc": "2026-12-10T01:16:12Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -138818,7 +138991,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "41%",
        "away": "59%"
       }
@@ -138835,7 +139008,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 12,
        "away": 11
       }
@@ -138852,7 +139025,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 5
       }
@@ -138869,7 +139042,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 8,
        "away": 6
       }
@@ -138886,7 +139059,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 5
       }
@@ -138903,7 +139076,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 2,
        "away": 0
       }
@@ -138920,7 +139093,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 0,
        "away": 2
       }
@@ -138937,7 +139110,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/23626948/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 1,
        "away": 1
       }
@@ -138945,7 +139118,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 8,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-08|16:00|ys:101655|ys:165184",
@@ -143053,10 +143233,10 @@
    "fotmob_match_id": "85338667",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
-   "state": "fotmob_unreadable",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T22:19:51Z",
-   "reason": "http 404",
+   "state": "left_centre_coverage",
+   "state_was": "fotmob_unreadable",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
    "retry_after_utc": "2026-12-10T04:19:51Z"
   },
   {
@@ -143067,10 +143247,10 @@
    "fotmob_match_id": "55228670",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
-   "state": "fotmob_unreadable",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T22:19:51Z",
-   "reason": "http 404",
+   "state": "left_centre_coverage",
+   "state_was": "fotmob_unreadable",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
    "retry_after_utc": "2026-12-10T04:19:51Z"
   },
   {
@@ -143081,10 +143261,10 @@
    "fotmob_match_id": "41179079",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
-   "state": "fotmob_unreadable",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T22:19:51Z",
-   "reason": "http 404",
+   "state": "left_centre_coverage",
+   "state_was": "fotmob_unreadable",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
    "retry_after_utc": "2026-12-10T04:19:51Z"
   },
   {
@@ -143095,10 +143275,10 @@
    "fotmob_match_id": "25772004",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
-   "state": "fotmob_unreadable",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T22:19:51Z",
-   "reason": "http 404",
+   "state": "left_centre_coverage",
+   "state_was": "fotmob_unreadable",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
    "retry_after_utc": "2026-12-10T04:19:51Z"
   },
   {
@@ -143109,10 +143289,10 @@
    "fotmob_match_id": "62845881",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
-   "state": "fotmob_unreadable",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T22:19:51Z",
-   "reason": "http 404",
+   "state": "left_centre_coverage",
+   "state_was": "fotmob_unreadable",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
    "retry_after_utc": "2026-12-10T04:19:51Z"
   },
   {
@@ -143124,7 +143304,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T01:00:56Z",
+   "read_at_utc": "2026-12-10T01:16:17Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -143142,7 +143322,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "53%",
        "away": "47%"
       }
@@ -143159,7 +143339,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 6,
        "away": 5
       }
@@ -143176,7 +143356,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 3
       }
@@ -143193,7 +143373,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 2
       }
@@ -143210,7 +143390,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 3
       }
@@ -143227,7 +143407,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 1,
        "away": 1
       }
@@ -143244,7 +143424,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 2
       }
@@ -143261,7 +143441,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 0,
        "away": 1
       }
@@ -143278,7 +143458,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/31942815/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 2,
        "away": 2
       }
@@ -143286,7 +143466,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 9,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-09|13:00|ys:8153|ys:2015789",
@@ -143297,7 +143484,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T01:01:01Z",
+   "read_at_utc": "2026-12-10T01:16:22Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -143315,7 +143502,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "76%",
        "away": "24%"
       }
@@ -143332,7 +143519,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 12,
        "away": 8
       }
@@ -143349,7 +143536,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 5
       }
@@ -143366,7 +143553,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 9,
        "away": 3
       }
@@ -143383,7 +143570,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 10,
        "away": 4
       }
@@ -143400,7 +143587,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 2,
        "away": 0
       }
@@ -143417,7 +143604,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 1,
        "away": 5
       }
@@ -143434,7 +143621,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/12706829/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 2,
        "away": 1
       }
@@ -143442,7 +143629,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 8,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-09|13:45|ys:1689659|ys:102101",
@@ -143797,7 +143991,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T01:01:05Z",
+   "read_at_utc": "2026-12-10T01:16:27Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -143815,7 +144009,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "51%",
        "away": "49%"
       }
@@ -143832,7 +144026,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 9,
        "away": 10
       }
@@ -143849,7 +144043,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 8
       }
@@ -143866,7 +144060,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 5,
        "away": 2
       }
@@ -143883,7 +144077,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 5,
        "away": 7
       }
@@ -143900,7 +144094,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 1,
        "away": 1
       }
@@ -143917,7 +144111,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/68668766/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 5,
        "away": 0
       }
@@ -143925,7 +144119,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 7,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-09|14:30|ys:1868635|ys:102199",
@@ -143935,10 +144136,10 @@
    "fotmob_match_id": "12526057",
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
-   "state": "fotmob_unreadable",
-   "state_was": "no_stats_on_page",
-   "state_since_utc": "2026-12-09T22:19:51Z",
-   "reason": "http 404",
+   "state": "left_centre_coverage",
+   "state_was": "fotmob_unreadable",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج.",
    "retry_after_utc": "2026-12-10T04:19:51Z"
   },
   {
@@ -143950,7 +144151,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T01:01:11Z",
+   "read_at_utc": "2026-12-10T01:16:31Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -143968,7 +144169,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "39%",
        "away": "61%"
       }
@@ -143985,7 +144186,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 1,
        "away": 8
       }
@@ -144002,7 +144203,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 1,
        "away": 3
       }
@@ -144019,7 +144220,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 0,
        "away": 5
       }
@@ -144036,7 +144237,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 5
       }
@@ -144053,7 +144254,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 1,
        "away": 4
       }
@@ -144070,7 +144271,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/49135965/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 1,
        "away": 1
       }
@@ -144078,7 +144279,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 7,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-09|16:00|ys:101748|ys:101665",
@@ -144802,7 +145010,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T01:01:16Z",
+   "read_at_utc": "2026-12-10T01:16:36Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -144820,7 +145028,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "48%",
        "away": "52%"
       }
@@ -144837,7 +145045,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 15,
        "away": 11
       }
@@ -144854,7 +145062,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 4
       }
@@ -144871,7 +145079,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 8,
        "away": 5
       }
@@ -144888,7 +145096,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 1,
        "away": 2
       }
@@ -144905,7 +145113,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/38266322/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 5,
        "away": 2
       }
@@ -144913,7 +145121,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 6,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-09|17:30|ys:101659|ys:101900",
@@ -144924,7 +145139,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T01:01:21Z",
+   "read_at_utc": "2026-12-10T01:16:40Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -144942,7 +145157,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "64%",
        "away": "36%"
       }
@@ -144959,7 +145174,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 6,
        "away": 5
       }
@@ -144976,7 +145191,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 2,
        "away": 3
       }
@@ -144993,7 +145208,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 4,
        "away": 2
       }
@@ -145010,7 +145225,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 10,
        "away": 4
       }
@@ -145027,7 +145242,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 2,
        "away": 2
       }
@@ -145044,7 +145259,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 0,
        "away": 1
       }
@@ -145061,7 +145276,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 0,
        "away": 1
       }
@@ -145078,7 +145293,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/65470576/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 2,
        "away": 3
       }
@@ -145086,7 +145301,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 9,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-09|17:45|ys:6019|ys:9728",
@@ -146620,7 +146842,7 @@
    "coverage_window": "past",
    "fotmob_id_source": "ys_number_unverified",
    "state": "ys_only",
-   "read_at_utc": "2026-12-10T01:01:26Z",
+   "read_at_utc": "2026-12-10T01:16:45Z",
    "sources_read": {
     "fotmob": "http 404",
     "ysscores": "cache",
@@ -146638,7 +146860,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": "46%",
        "away": "54%"
       }
@@ -146655,7 +146877,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 10,
        "away": 5
       }
@@ -146672,7 +146894,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 6,
        "away": 3
       }
@@ -146689,7 +146911,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 2
       }
@@ -146706,7 +146928,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 3,
        "away": 5
       }
@@ -146723,7 +146945,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 2,
        "away": 2
       }
@@ -146740,7 +146962,7 @@
       {
        "source": "YSscores",
        "url": "https://www.ysscores.com/ar/match/92960869/x",
-       "read_at_utc": "2026-12-10T01:00:03Z",
+       "read_at_utc": "2026-12-10T01:15:28Z",
        "home": 0,
        "away": 7
       }
@@ -146748,7 +146970,14 @@
     }
    ],
    "stats_state": "unverified_id",
-   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number."
+   "stats_unverified_reason": "the id on this row is the number the live feed carried in ys_match_id and no run has proved it is a FotMob match id for this fixture, so the numbers below are not confirmed for this fixture. They are kept as read and served as unavailable until a read proves the id or finds no page at that number.",
+   "stats_withheld_unproved_id": {
+    "fields": 7,
+    "sources": [
+     "YSscores"
+    ],
+    "rule": "the numbers on this row were read, and none of them is served: the fixture id is not proved by a page and no field here has a second source printing the same number. The id decides which match a number belongs to, and only a page can prove it."
+   }
   },
   {
    "match_key": "2026-12-09|20:00|ys:8466|ys:8191",
@@ -149689,7 +149918,7 @@
    "kickoff_utc": "2026-12-17T20:00:00Z",
    "home_name_ar": "ريال أفيلا",
    "away_name_ar": "ريال مدريد",
-   "fotmob_match_id": "6844006",
+   "fotmob_match_id": "1000025098",
    "coverage_window": "future",
    "fotmob_id_source": "verified_fix",
    "state": "not_started",
@@ -149700,7 +149929,7 @@
    "kickoff_utc": "2026-12-20T16:00:00Z",
    "home_name_ar": "الأهلي",
    "away_name_ar": "الرجاء الرياضي",
-   "fotmob_match_id": "60028314",
+   "fotmob_match_id": "1000022869",
    "coverage_window": "future",
    "fotmob_id_source": "verified_fix",
    "state": "not_read",
@@ -150348,7 +150577,7 @@
    "fotmob_match_id": "5943312",
    "coverage_window": "future",
    "fotmob_id_source": "ys_number_page_verified",
-   "state": "not_started",
+   "state": "left_centre_coverage",
    "h2h": {
     "meetings": [
      {
@@ -150653,7 +150882,10 @@
      }
     }
    },
-   "id_check": "verified"
+   "id_check": "verified",
+   "state_was": "not_started",
+   "state_since_utc": "2026-12-10T01:15:28Z",
+   "reason": "الماتش ده خرج من تغطية المركز: المركز مابقاش بيكيّ الصف ده، فمفيش قراية جديدة ليه ومفيش أرقام جديدة هتوصل له. الأرقام اللي على الصف (لو فيه) من آخر قراية قبل ما يخرج."
   },
   {
    "match_key": "2026-12-24|18:00|ys:608449|ys:101745",
@@ -154466,7 +154698,14 @@
   "stats_unverified_id": 59,
   "stats_two_source_rows": 45,
   "stats_two_source_fields": 256,
-  "stats_fields_withheld": 0
+  "stats_fields_withheld": 0,
+  "stats_conflict_rows": 40,
+  "stats_conflict_fields": 60,
+  "stats_conflict_rows_emptied": 0,
+  "stats_withheld_unproved_id_rows": 14,
+  "stats_withheld_unproved_id_fields": 112,
+  "stats_state_left_coverage": 30,
+  "stats_state_recomputed": 2
  },
  "dropped": {
   "no_time": {
@@ -155008,7 +155247,7 @@
   "2026-12-07|17:00|xc7ac5d|xcdc176 (no_candidate)",
   "2026-12-07|18:15|xf02653|x802c5a (no_candidate)"
  ],
- "last_read_at": "2026-12-10T01:01:26Z",
- "built_from_sha": "b969349f92d040564f1b40571ac7af83b86f6b6c",
- "updated": "2026-12-10T01:01:26Z"
+ "last_read_at": "2026-12-10T01:16:45Z",
+ "built_from_sha": "0d3135f2c4298d55308bff079ca9b300e25edac3",
+ "updated": "2026-12-10T01:16:45Z"
 }

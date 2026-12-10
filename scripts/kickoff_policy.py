@@ -838,6 +838,22 @@ def finalise_row(rec):
     return rec
 
 
+def _drop_refusal(rec):
+    """A row the table keeps does not carry the sentence from the pass that refused its time.
+
+    Pipeline parent 2026-12-10: the Premier League's 20:15 was added to the table with its evidence on 2026-12-09, and
+    five rows went on carrying kickoff_conflict {why: impossible_slot} and the Arabic note that says the announced
+    time is not one the competition plays. The verdict moved and the sentence stayed - a state that describes a moment
+    and outlives it, in the same family as score_is_current and compared_against: stale. A kept row has nothing to
+    explain, so the record of the refusal goes with the verdict.
+    """
+    rec.pop('kickoff_conflict', None)
+    if str(rec.get('kickoff_policy') or '') in SLOT_IMPOSSIBLE_OLD:
+        rec.pop('kickoff_policy', None)
+        rec.pop('kickoff_reason_ar', None)
+    return rec
+
+
 def apply(rows, slots=None, pins=None, now=None):
     """Apply corrections, then the not-announced pins, then the slot table. Mutates rows; returns the counts."""
     slots = slots or {}
@@ -953,6 +969,7 @@ def apply(rows, slots=None, pins=None, now=None):
             # given - and that the table accepts - was never adopted and the fixture stayed unreadable for good.
             if _adopt_accepted_candidate(rec, rules, None, taken):
                 rec['kickoff_slot_state'] = SLOT_KEPT
+                _drop_refusal(rec)
                 counts['kept'] += 1
                 counts['corrected_from_rejected_key'] = counts.get('corrected_from_rejected_key', 0) + 1
                 continue
@@ -977,10 +994,12 @@ def apply(rows, slots=None, pins=None, now=None):
             continue
         if any(ko.strftime('%H:%M') in r['utc'] for r in live):
             rec['kickoff_slot_state'] = SLOT_KEPT
+            _drop_refusal(rec)
             counts['kept'] += 1
             continue
         if _adopt_accepted_candidate(rec, live, ko, taken):
             rec['kickoff_slot_state'] = SLOT_KEPT
+            _drop_refusal(rec)
             counts['kept'] += 1
             counts['corrected_from_rejected_key'] = counts.get('corrected_from_rejected_key', 0) + 1
             continue

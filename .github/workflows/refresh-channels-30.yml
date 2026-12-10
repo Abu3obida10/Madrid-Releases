@@ -89,37 +89,38 @@ jobs:
           # as push_verify comparing a folder against a file and reporting a false failure for 11 hours. Every script
           # that must not fail now contributes to one exit code, and the counter runs before that exit so it prints
           # on a failed run too.
-          rc=0
-          python3 scripts/refresh_channels.py || rc=1
+          python3 scripts/lane_run_step.py --step refresh_channels -- python3 scripts/refresh_channels.py
           # 2026-12-07: data/channel_fill.json sat in the repo, correct and current, and no workflow ever ran the
           # merge, so none of its work reached a screen. It runs here, after the refresh that rewrites the file and
           # before the step that builds the broadcasts from it, so a fill in the repo is applied on every run.
-          python3 scripts/merge_channel_fill.py --write || rc=1
-          python3 scripts/build_broadcasts.py --write || rc=1
-          python3 scripts/channel_merge.py --write || rc=1
+          python3 scripts/lane_run_step.py --step merge_channel_fill -- python3 scripts/merge_channel_fill.py --write
+          python3 scripts/lane_run_step.py --step build_broadcasts -- python3 scripts/build_broadcasts.py --write
+          python3 scripts/lane_run_step.py --step channel_merge -- python3 scripts/channel_merge.py --write
           # Owner 2026-12-09 (parent): the reconcile lives in merge_channel_fill.py, which this lane runs BEFORE
           # build_broadcasts.py and channel_merge.py - so a broadcast the merge adds in this run was published
           # beside a state that still said not_yet, and the next run's reconcile excluded not_yet anyway. It runs
           # again here, on the file the last writer produced, so a row cannot ship with a channel and a state,
           # kind or note that says it has none.
-          python3 scripts/merge_channel_fill.py --reconcile-only --write || rc=1
+          python3 scripts/lane_run_step.py --step merge_channel_fill_reconcile -- python3 scripts/merge_channel_fill.py --reconcile-only --write
           # 2026-12-07: a channels row does not get its sides from the listing. The centre is what the app draws,
           # and a channel that disagrees with the row it decorates is wrong by definition: a listing published a
           # return leg's order against a first leg's date and put the channel for "home" on the other team's row.
           # This orders each row's sides, key and canon from the centre row for the same fixture, marks a row it
           # cannot match instead of guessing, and derives a canon tag from the id space (fm:102049 -> ys:102049).
-          python3 scripts/channels_side_order.py --write || rc=1
+          python3 scripts/lane_run_step.py --step channels_side_order -- python3 scripts/channels_side_order.py --write
           # Owner 2026-12-08 (parent): the centre is the authority on kickoff times, and match_channels published
           # 17:00 as a confirmed kickoff on five fixtures whose centre row says not_announced. This copies the
           # centre's contract onto the channel rows by team ids and withholds a time the centre does not confirm,
           # writing the reason in kickoff_refused. It ran only in refresh-channels-live (13 runs, 13 cancelled)
           # and in refresh-channels.yml (last run 2026-12-06 04:24Z), so no running lane applied it.
-          python3 scripts/apply_kickoff_contract.py --write || rc=1
+          python3 scripts/lane_run_step.py --step apply_kickoff_contract -- python3 scripts/apply_kickoff_contract.py --write
           # Owner 2026-12-08 (parent): 331 fixtures sat in pipeline/ys_day_layer.json and 0 of them were in
           # match_channels.json, through six green runs. The line names that number and --require-day-layer-merge
           # fails the step when the layer holds rows and none of them landed.
-          python3 scripts/lane_counters.py --max-hours 12 --require-day-layer-merge --step-rc "$rc" || rc=1
-          exit $rc
+          python3 scripts/lane_counters.py --max-hours 12 --require-day-layer-merge
+          # Pipeline parent 2026-12-10 (0236): no `exit $rc` here. The commands above record themselves in
+          # data/lane_steps/ and the post-push step reads them, so a failure is red AFTER the file is published
+          # instead of skipping the commit that publishes it. The 12:00:55Z run failed exactly that way.
       - name: The live-day readers the cancelled lane used to run
         # Owner 2026-12-09 (parent): ys_channel_layer --apply, kickoff_reread_queue --write and
         # check_layer_freshness ran only in refresh-channels-live.yml. That lane shares this group with

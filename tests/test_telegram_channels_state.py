@@ -51,10 +51,19 @@ class AChannelIsGoneNotQuiet(unittest.TestCase):
         r = T.classify('x', news, {}, {'x'}, {}, {'x': '2026-12-04'}, NOW)
         self.assertEqual(r['state'], 'read_no_yield')
 
-    def test_an_event_in_the_live_window_is_a_yield(self):
+    def test_an_event_in_the_live_window_is_not_a_channel_row(self):
+        """Owner 2026-12-10: a goal event is real and is not a channel. Calling it a yield is how six channels read
+        as working while the served file carried no channel row from any of them."""
         news = {'x': {'ok': True, 'posts': 20, 'posts_24h': 20, 'last_post_at': '2026-12-10T10:27:31Z'}}
         r = T.classify('x', news, {}, {'x'}, {'x': 52}, {}, NOW)
+        self.assertEqual(r['state'], 'news_only')
+        self.assertFalse(r['contributed_to_served_file'])
+
+    def test_a_fresh_channel_row_in_the_served_file_is_the_only_yield(self):
+        news = {'x': {'ok': True, 'posts': 20, 'posts_24h': 20, 'last_post_at': '2026-12-10T10:27:31Z'}}
+        r = T.classify('x', news, {}, {'x'}, {}, {'x': '2026-12-10'}, NOW)
         self.assertEqual(r['state'], 'yields')
+        self.assertTrue(r['contributed_to_served_file'])
 
     def test_the_recorded_pause_wins_over_a_guess_from_the_logs(self):
         paused = {'x': {'state': 'gone', 'why': 'measured elsewhere', 'measured_at': '2026-12-10'}}

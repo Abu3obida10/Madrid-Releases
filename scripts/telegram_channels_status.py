@@ -50,7 +50,13 @@ QUIET_DAYS = 7
 # a channel row counts as a current yield only when it is dated on the day of the read: a row from last week says
 # the channel once published, not that it publishes now.
 ROW_FRESH_DAYS = 1
-STATES = ('gone', 'quiet', 'read_no_yield', 'yields')
+# Owner 2026-12-10 (parent): `yields` used to mean "this channel produced something" - a news headline, a goal
+# event, or a channel row - and the three are not the same thing. Six channels were reported as yielding while the
+# served file carried no channel row from any of them: the shape was healthy and the number was wrong. `yields` now
+# means one thing only - a channel row of this channel's, on a fixture date inside ROW_FRESH_DAYS, in
+# match_channels.json. A channel whose output is headlines or goal events is `news_only`, and
+# `contributed_to_served_file` says yes or no per channel so a headline cannot be read as a channel.
+STATES = ('gone', 'quiet', 'read_no_yield', 'news_only', 'yields')
 
 # The list the owner sent, by handle. This is the only hand-written part: which names he named.
 OWNER_LIST = ['onsidear2', 'OWSR_3', 'magicoo3', 'matches_today2', 'matches_today2317260', 'infosat44',
@@ -172,8 +178,13 @@ def classify(name, news, ocr, handles, ticks, last_row_date, now, paused=None):
     elif n and posts_24h is not None and posts_24h <= 0:
         # it answers and nothing came out of it inside the window: the newest post is when it last spoke
         state = 'quiet'
-    elif (ticks.get(name) or 0) > 0 or kept > 0 or (row_age is not None and row_age <= ROW_FRESH_DAYS):
+    elif row_age is not None and row_age <= ROW_FRESH_DAYS:
+        # the only thing that counts as a yield: this channel's own row, in the served file, dated inside the window
         state = 'yields'
+    elif (ticks.get(name) or 0) > 0 or kept > 0:
+        # it produces headlines or goal events. Real, but not a channel row - and calling it a yield is how six
+        # channels read as working while the served file carried nothing from them
+        state = 'news_only'
     else:
         state = 'read_no_yield'
 
@@ -192,6 +203,9 @@ def classify(name, news, ocr, handles, ticks, last_row_date, now, paused=None):
         'ocr_readable': o.get('readable'),
         'ocr_unreadable': o.get('unreadable'),
         'ocr_contributed': o.get('contributed'),
+        # the number the report is asked for: did anything this channel produced reach the file the app reads
+        'contributed_to_served_file': bool(row_age is not None and row_age <= ROW_FRESH_DAYS),
+        'served_row_age_days': row_age,
     }
     return row
 
@@ -236,10 +250,12 @@ def build(root=ROOT):
     for name, rec in EXCLUDED.items():
         rows.append({'handle': name, 'state': rec['state'], 'in_worker': False, 'in_github_lanes': False,
                      'why': rec['why'], 'measured_at': rec['measured_at'], 'measured_by': rec['measured_by'],
-                     'platform': None, 'platform_note': 'excluded: not read at all'})
+                     'platform': None, 'platform_note': 'excluded: not read at all',
+                     'contributed_to_served_file': False})
     counts = {}
     for r in rows:
         counts[r['state']] = counts.get(r['state'], 0) + 1
+    counts['contributed_to_served_file'] = sum(1 for r in rows if r.get('contributed_to_served_file'))
     return {'schema': 'telegram-channels-status/1',
             'generated_at': now,
             'rule': 'state is measured from the lanes\' own logs; gone and quiet are the two that leave the fetch '

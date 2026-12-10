@@ -1288,9 +1288,15 @@ def label_body_kind(items, articles=None):
     from the articles that are genuinely missing a body, so the remaining number is one a fix can move.
     """
     c = articles if articles is not None else {}
-    c.setdefault('no_body_posts', 0)
-    c.setdefault('no_body_articles', 0)
-    c.setdefault('body_summary', 0)
+    # 2026-12-10: the counters are set, not accumulated. This function is called twice a build - once before the
+    # sitemap pass and once after it - and setdefault kept the first call's numbers, so every label was counted
+    # twice: the served build at 10:28Z reported 32 posts and 56 articles without a body while the file itself
+    # held 16 and 30. A count that doubles when the same code runs again is not a measurement.
+    c['no_body_posts'] = 0
+    c['no_body_articles'] = 0
+    c['no_body_unreachable'] = 0
+    c['articles_with_body'] = 0
+    c['body_summary'] = 0
     c.setdefault('publisher_list', {})
     c.setdefault('publisher_list_unprobed', {})
     for it in items or []:
@@ -1314,8 +1320,15 @@ def label_body_kind(items, articles=None):
         elif (it.get('body_ar') or '').strip():
             # a lead the outlet put in its feed is a summary, not the article; a page we read is the article
             it['body_kind'] = 'summary' if it.get('body_from') == 'feed_summary' else 'article'
+            c['articles_with_body'] += 1
             if it['body_kind'] == 'summary':
                 c['body_summary'] += 1
+        elif probe.get('article_unreachable'):
+            # the desk's own page did not answer this build, so this row cannot be filled by us at all. It stays
+            # on the strip as a headline and it leaves the body ratio, which measures what a fix could move.
+            it['body_kind'] = 'none'
+            it['body_unreachable'] = True
+            c['no_body_unreachable'] += 1
         else:
             it['body_kind'] = 'none'
             c['no_body_articles'] += 1
@@ -1327,6 +1340,12 @@ def label_body_kind(items, articles=None):
             it['body_have'] = 'image'
         elif it.get('has_image') is False:
             it['body_have'] = 'none'
+    # the ratio a reader would be told about: articles the network could reach, and how many carry a body. A
+    # channel post has no page to read and an unreachable desk has no page we can open, so neither sits in the
+    # denominator - counting them made the number look stuck at a level no fix could move.
+    base = c['articles_with_body'] + c['no_body_articles']
+    c['body_ratio_base'] = base
+    c['body_ratio'] = round(100.0 * c['articles_with_body'] / base, 1) if base else None
     return c
 
 

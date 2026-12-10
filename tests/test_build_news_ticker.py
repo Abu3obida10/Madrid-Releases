@@ -3414,6 +3414,46 @@ class TheAljazeeraDeskReadsTheFeedTheSiteDeclares(unittest.TestCase):
         self.assertIs(d['body_match'], False)
 
 
+class TheBodyCountDoesNotDouble(unittest.TestCase):
+    """Owner 2026-12-10: the served build reported 32 posts and 56 articles without a body while the file held
+    16 and 30 - label_body_kind runs twice a build and its counters accumulated instead of being set."""
+
+    def _items(self):
+        return [
+            {'source': 'kooora', 'url': 'https://www.kooora.com/a', 'body_ar': 'متن', 'body_from': 'page'},
+            {'source': 'kooora', 'url': 'https://www.kooora.com/b', 'body_ar': ''},
+            {'source': 'yallakora', 'url': 'https://www.yallakora.com/c', 'body_ar': ''},
+            {'source': 'chan', 'url': 'https://t.me/chan/1', 'body_ar': ''},
+        ]
+
+    def test_the_same_items_count_the_same_twice(self):
+        c = {'publisher_probe': {'kooora': {'code': 200}, 'yallakora': {'code': 403,
+                                                                        'article_unreachable': True}}}
+        B.label_body_kind(self._items(), c)
+        once = {k: c[k] for k in ('no_body_posts', 'no_body_articles', 'no_body_unreachable',
+                                  'articles_with_body', 'body_ratio', 'body_ratio_base')}
+        B.label_body_kind(self._items(), c)
+        twice = {k: c[k] for k in once}
+        self.assertEqual(once, twice)
+
+    def test_an_unreachable_desk_leaves_the_ratio_and_says_why(self):
+        items = self._items()
+        c = {'publisher_probe': {'kooora': {'code': 200}, 'yallakora': {'code': 403,
+                                                                        'article_unreachable': True}}}
+        B.label_body_kind(items, c)
+        self.assertEqual(c['no_body_unreachable'], 1)
+        self.assertEqual(c['no_body_articles'], 1)      # kooora's empty row, the one a fix could move
+        self.assertIs(items[2].get('body_unreachable'), True)
+        self.assertEqual(c['body_ratio_base'], 2)       # one filled article + one fillable empty one
+        self.assertEqual(c['body_ratio'], 50.0)
+
+    def test_a_post_is_not_in_the_ratio(self):
+        c = {'publisher_probe': {}}
+        B.label_body_kind([{'source': 'chan', 'url': 'https://t.me/chan/1', 'body_ar': ''}], c)
+        self.assertEqual(c['no_body_posts'], 1)
+        self.assertEqual(c['body_ratio_base'], 0)
+        self.assertIsNone(c['body_ratio'])
+
 class BodyHaveSaysWhatWeHold(unittest.TestCase):
     """`body_kind` is the source's word; `body_have` is what this build actually holds.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write expected_lineups.json: the predicted-XI source the lineup shards read.
 
-Owner 2026-12-07 (parent): the day shards read a predicted XI from expected_lineups.json and nothing in this repo
+2026-12-07: the day shards read a predicted XI from expected_lineups.json and nothing in this repo
 wrote it, so 20 of 32 fixtures on 2026-12-07 published `unavailable` with nobody to blame. This is that writer.
 
 Sources, in order: match_center.json for the fixtures (the feed's own list, never the index's), the 365scores day
@@ -78,7 +78,7 @@ def page_cache(gid):
 def read_game_page(gid, kickoff, now, refresh):
     """Read one game page, and say when it was really read.
 
-    Owner 2026-12-09 07:30 Cairo (parent): the builder asked backfill_scores.get_json for a game page, and that
+    2026-12-09 07:30 Cairo: the builder asked backfill_scores.get_json for a game page, and that
     function serves its cache file forever - it has no TTL at all - while the row was stamped `checked_at = now`.
     So the published file claimed a fresh read of a page that could be hours old, and a lineup published after the
     first cache write never appeared on the card. The rows that read as carried from a previous build were not only
@@ -121,6 +121,19 @@ BY_NAMES_AT_KICKOFF = 'names_at_kickoff'          # both names agree at that min
 BY_NAMES_COMP_OFF = 'names_at_kickoff_competition_differs'  # unique, strong names at that minute, other league label
 BY_ONE_SIDE_AT_KICKOFF = 'one_side_at_kickoff_in_same_competition'  # one name agrees, one minute, one league candidate
 BY_NAMES_SAME_DAY = 'names_same_day_kickoff_differs'  # both teams agree on the day, the source lists another minute
+
+
+def carried_rule(prev_row):
+    """The rule that resolved this fixture, from a row that already has a game id.
+
+    The previous document may only record that the id was carried (`lineup_carry.REASON`), because until now the
+    carry overwrote the rule. That string is not a rule and is not published as one: a row whose rule was never
+    recorded says `None`, and `game_id_source: previous_build` says why the id is there.
+    """
+    how = (prev_row or {}).get('resolved_by')
+    if not how or how == lineup_carry.REASON:
+        return None
+    return how
 
 
 def resolve(row, games, cross):
@@ -247,7 +260,7 @@ def sim(ours, theirs):
 def kickoff_conflict_sources(row, differs, day, now):
     """Both times on one row, each with the page it came from and when that page was read.
 
-    Owner 2026-12-08 (parent 12:13): the row that keeps its XI says on itself that the two sources disagree about the
+    2026-12-08: the row that keeps its XI says on itself that the two sources disagree about the
     minute, and names both - ours from the record the centre already carries, the source's from the day listing this
     run read. The shape is the one the centre publishes (`kickoff_sources`), so nothing new has to be learned to read
     it. Our own side is written as `unrecorded` when the centre row has no record behind it, because a value with no
@@ -271,7 +284,7 @@ def kickoff_conflict_sources(row, differs, day, now):
 def kickoff_mismatch_minutes(differs):
     """How far the source's kickoff sits from ours, in minutes, on the row that keeps its XI.
 
-    Owner 2026-12-09 05:22 Cairo (parent): the disagreement is recorded where it can be seen and is never used for
+    2026-12-09 05:22 Cairo: the disagreement is recorded where it can be seen and is never used for
     display - the app shows the centre's time, and the wrong number stays visible instead of being smoothed over.
     Positive means the source lists the game later than the centre does; `None` when one side has no time.
     """
@@ -286,7 +299,7 @@ def kickoff_mismatch_minutes(differs):
 def day_pair(row, games):
     """(candidate, None) for the one game on the fixture's own Cairo day that carries both names, or (None, why).
 
-    Owner 2026-12-09 05:22 Cairo (parent): the two clubs are the identity and the minute is only confirmation. When
+    2026-12-09 05:22 Cairo: the two clubs are the identity and the minute is only confirmation. When
     exactly one game on the day carries both names, the fixture is that game and the clock is the thing that is wrong
     - refusing here loses a real lineup to a number, which is what happened to eight fixtures when the day listing
     moved them three hours. The fence is uniqueness on the day: two games between the same clubs is a real ambiguity
@@ -322,7 +335,7 @@ COVERAGE_REASON = {
 def _reason_class(detail, coverage=None):
     """A coarse bucket for an unmapped fixture: the verdict first, the matcher's own words only as a fallback.
 
-    Owner 2026-12-09 (parent 07:32): this read the matcher's sentence alone, so five fixtures in a competition the
+    2026-12-09: this read the matcher's sentence alone, so five fixtures in a competition the
     source does not carry were published as `names_disagree_at_kickoff` - a label that sends the next reader to
     compare two club names that belong to two different competitions. `unmapped_coverage.classify` already knows
     which of the three worlds the row is in; the sentence is worth reading only when the verdict is unclassified.
@@ -347,7 +360,7 @@ def _reason_class(detail, coverage=None):
 def unmapped_reason(detail, coverage):
     """The published reason for an unmapped fixture, with the coverage verdict taking precedence.
 
-    Owner 2026-12-09 07:33 Cairo (parent): five fixtures the source does not carry at all were published as
+    2026-12-09 07:33 Cairo: five fixtures the source does not carry at all were published as
     `names_disagree_at_kickoff`, which reads as a fault in our names. No name was ever compared: the day listing
     holds no game from that competition. The two labels mean different things - a name disagreement is our defect,
     a competition the source does not carry is not - and a reader downstream builds on whichever one is published.
@@ -422,7 +435,7 @@ def lines_from_y(side):
 def place_overlay_sides(fixtures):
     """Give a side the overlay added a drawn pitch, and leave `line` absent on it.
 
-    Owner 2026-12-09 14:35 Cairo (parent): formation_pitch.place() is called inside side(), which runs before the
+    2026-12-09 14:35 Cairo: formation_pitch.place() is called inside side(), which runs before the
     overlay, and the overlay replaces the side dict - so the four sides the SofaScore payload adds carry a
     formation, eleven names and no coordinates, and the pitch screen draws an empty field for them. Those four
     sides are the two Egyptian fixtures, which the owner watches.
@@ -525,7 +538,7 @@ def attach_rows(fixtures):
 def by_source_counts(sides):
     """Sides, starters and sides with a line, counted per source the file itself names.
 
-    Owner 2026-12-09 14:30 Cairo (parent): the published counts had no key for the SofaScore payload, so the only
+    2026-12-09 14:30 Cairo: the published counts had no key for the SofaScore payload, so the only
     way to read "two sides came from the payload" was fixture by fixture. A number per source belongs in the file.
     """
     out = {}
@@ -548,7 +561,7 @@ def cairo_day(iso):
 def yard_coords(m):
     """The pitch position 365scores sends with a lineup member, or (None, None) when the page carries none.
 
-    Owner 2026-12-08 (parent): the page already carries `yardFormation` - `fieldSide` is the width, `fieldLine` the
+    2026-12-08: the page already carries `yardFormation` - `fieldSide` is the width, `fieldLine` the
     depth from the side's own goal line, both 0..100, which is exactly the card's contract. This builder used to
     write None over it, so a source that sent positions was served as if it had not. Reading it is not a guess;
     computing a pitch from the formation is the fallback for the sources that send no positions at all.
@@ -567,7 +580,7 @@ def yard_coords(m):
 def text(value):
     """A text field from the source, where an empty string is not a shorter way of saying "not known".
 
-    Owner 2026-12-09 15:12 Cairo (parent): the central guard on the published document flagged four `empty_string`
+    2026-12-09 15:12 Cairo: the central guard on the published document flagged four `empty_string`
     cases - fixtures[31] and [32], both sides, `formation` - on the 13:03Z build. That build filled those two
     fixtures for the first time (22 players, 0 -> 11 a side) and 365 sent `formation: ""`: it knew the XI and not the
     shape. `null` means "we do not know"; `""` means "we know it is empty", and this builder never knows that. The
@@ -687,7 +700,7 @@ def xi_row_state(h, aw, how_h, how_aw):
 def measured_competitions(path=COVERAGE_PATH):
     """The competitions whose own listing was read and counted, with the read recorded on the row.
 
-    Owner 2026-12-09 19:35 (parent): a registry row that says "measured" without saying when, and over how many
+    2026-12-09 19:35: a registry row that says "measured" without saying when, and over how many
     matches, is the same unevidenced claim the label used to make. So an entry without `read_at`, or without an
     integer `listing_matches`, is not a measurement: it is skipped, the competition falls back to "not checked",
     and no row ever claims the source was measured when the file does not show it.
@@ -900,7 +913,11 @@ def main():
         # re-stamping it would make an old read look like this cycle's.
         if action == 'carry':
             if _prev:
-                fixtures.append(dict(_prev))
+                # carried as it was published, except for one field that was never the rule it claimed to be
+                row_out = dict(_prev)
+                row_out['resolved_by'] = carried_rule(_prev)
+                row_out['game_id_source'] = 'previous_build'
+                fixtures.append(row_out)
             continue
         day = cairo_day(row.get('kickoff_utc'))
         if day not in days:
@@ -922,9 +939,11 @@ def main():
         # the published document already carries this fixture: its game id is carried, and a sheet is not resolved
         # a second time.
         if lineup_carry.carried(_prev):
-            resolved, how = {'id': _prev['game_365_id']}, lineup_carry.REASON
+            resolved, how = {'id': _prev['game_365_id']}, carried_rule(_prev)
+            carried_id = True
         else:
             resolved, how = resolve(row, days.get(day) or [], cross)
+            carried_id = False
         if not resolved:
             # the reason the matcher gives is one sentence over three
             # different owners - an alias the matcher can learn, a kickoff we disagree about, and a competition the
@@ -956,7 +975,12 @@ def main():
             # recorded, never acted on. The verdict is unchanged and no screen
             # reads this - it is here so the count lives in the published data instead of in a local sweep.
             base['weak_name_sides'] = game['_weak_name']
+        # `resolved_by` is the rule that resolved the fixture to a game, and nothing else. A game id reused from the
+        # previous document is not a rule, so it is recorded in `game_id_source` instead: on the published file of
+        # 2026-12-09T23:08Z every one of the 97 rows with a game id said `carried_from_previous_build`, so the
+        # buckets the resolver writes were invisible in the data and no reader could say what the crosswalk bought.
         base.update({'game_365_id': gid, 'match_score': None, 'resolved_by': how,
+                     'game_id_source': 'previous_build' if carried_id else 'matched_this_build',
                      'competition_match': {'source_competition': game.get('competitionDisplayName'),
                                            'ours': row.get('competition_ar')},
                      'competition_note': game.get('_competition_differs')})

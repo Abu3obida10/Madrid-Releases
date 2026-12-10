@@ -758,7 +758,12 @@ def main(argv=None):
     state['remaining_due'] = max(0, due_total - len(rows))
     state['limit'] = a.limit
 
-    changed, stamp = save_feed(os.path.join(a.root, CHANNELS), channels, now=now)
+    # 2026-12-10 (parent): match_channels.json carries a scope record, and save_feed refuses a write that does not
+    # declare one. This worker does not run the scope filter - it reads one row's kickoff and writes it back - so it
+    # says so: merged False is a statement about this writer, not a way past the guard. Without it every run raised
+    # ValueError before writing, and the lane has been dead since the guard landed.
+    changed, stamp = save_feed(os.path.join(a.root, CHANNELS), channels, now=now,
+                               scope={'merged': False, 'by': 'kickoff_reread_worker'})
     # Pipeline parent 2026-12-10 (0227): a recorded read changes which rows fail the provenance guard's zone rule
     # (a read that carries its zone settles a zone-less one), and the guard refuses a baseline that still names a
     # row which has stopped failing. So the number moves in the same commit as the rows, from here.

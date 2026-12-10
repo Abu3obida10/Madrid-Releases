@@ -151,3 +151,44 @@ class SaveFeedWritesTheReadClock(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AMomentStateExpires(unittest.TestCase):
+    """Parent 2026-12-10: not_announced_yet says a sentence about the future, and after kickoff there is no future.
+
+    Seven rows on matches played on 5, 6 and 7 December still carried it. The fix is in the shape: a moment state
+    carries the kickoff it is valid until and the time it was derived, and once kickoff passes it is derived again
+    from what the row knows - a read clock means somebody looked and found no name, no read clock means nobody
+    looked. Not the same value kept forever.
+    """
+
+    def _build(self):
+        import importlib
+        return importlib.import_module('build_match_center')
+
+    def test_a_state_past_its_kickoff_is_derived_again(self):
+        B = self._build()
+        rec = {'match_key': 'k', 'commentator_ar': None, 'commentator_state': 'not_announced_yet',
+               'kickoff_utc': '2026-12-05T15:00:00Z', 'read_at_utc': '2026-12-09T22:58:31Z'}
+        B.settle_commentator_page_state(rec)
+        self.assertNotIn('commentator_state', rec, 'the sentence about the future is gone once the future has passed')
+        self.assertEqual(rec['commentator_page_state'], 'page_read_no_name')
+        self.assertEqual(rec['state_valid_until'], '2026-12-05T15:00:00Z')
+        self.assertEqual(rec['state_expired'], 'not_announced_yet')
+
+    def test_no_read_clock_after_kickoff_means_nobody_looked(self):
+        B = self._build()
+        rec = {'match_key': 'k', 'commentator_ar': None, 'commentator_state': 'not_listed',
+               'kickoff_utc': '2026-12-09T19:00:00Z'}
+        B.settle_commentator_page_state(rec)
+        self.assertEqual(rec['commentator_page_state'], 'not_attempted')
+        self.assertNotIn('commentator_state', rec)
+
+    def test_a_state_before_its_kickoff_stays_and_says_how_long_it_holds(self):
+        B = self._build()
+        rec = {'match_key': 'k', 'commentator_ar': None, 'commentator_state': 'not_announced_yet',
+               'kickoff_utc': '2099-01-01T00:00:00Z'}
+        B.settle_commentator_page_state(rec)
+        self.assertEqual(rec['commentator_state'], 'not_announced_yet', 'still true, so still written')
+        self.assertEqual(rec['state_valid_until'], '2099-01-01T00:00:00Z')
+        self.assertNotIn('state_expired', rec)

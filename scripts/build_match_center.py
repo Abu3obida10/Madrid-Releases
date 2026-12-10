@@ -3372,6 +3372,40 @@ def _held_commentator_page(page_index, keys):
     return None
 
 
+MOMENT_STATES = ('not_announced_yet', 'not_listed')
+
+
+def expire_commentator_state(rec, now=None):
+    """Re-derive a state that described a moment once that moment has passed, and date the new one.
+
+    Parent 2026-12-10: `not_announced_yet` says a sentence about the future, and after kickoff the future is gone -
+    yet seven rows on matches played on 5, 6 and 7 December still carried it. A field that describes a moment and
+    stays as it was after the moment passes is the same defect as score_is_current, max_age_minutes,
+    compared_against: stale and a freshness stamp written by a fill. This fixes it in the shape, not in the value:
+    a moment state carries state_valid_until (its kickoff) and state_as_of (when it was derived), and once kickoff
+    has passed the state is derived again from what the row actually knows.
+
+    Returns 1 when the row changed.
+    """
+    state = str(rec.get('commentator_state') or '').strip()
+    if state not in MOMENT_STATES:
+        return 0
+    kickoff = str(rec.get('kickoff_utc') or rec.get('kickoff_gmt') or '').strip()
+    if kickoff:
+        rec['state_valid_until'] = kickoff
+    now = now or dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    if not kickoff or kickoff > now:
+        return 0
+    rec.pop('commentator_state', None)
+    rec['state_as_of'] = now
+    rec['state_expired'] = state
+    want = 'page_read_no_name' if str(rec.get('read_at_utc') or '').strip() else 'not_attempted'
+    if rec.get('commentator_page_state') != want:
+        rec['commentator_page_state'] = want
+        return 1
+    return 0
+
+
 def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_reads=None):
     """Say which of the eight things is true about the page behind a name, and keep the page that says it.
 
@@ -3392,13 +3426,14 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
         # say whether anybody had looked - "nobody looked" and "looked, printed nobody" were the same shape in the
         # file. A row with its own `commentator_state` already says which it is and is left alone; otherwise the
         # row's read clock decides, and a row with no read clock says `not_attempted` rather than borrowing a reason.
+        changed = expire_commentator_state(rec)
         if str(rec.get('commentator_state') or '').strip():
-            return 0
+            return changed
         want = 'page_read_no_name' if str(rec.get('read_at_utc') or '').strip() else 'not_attempted'
         if rec.get('commentator_page_state') != want:
             rec['commentator_page_state'] = want
-            return 1
-        return 0
+            changed += 1
+        return changed
     prov = rec.get('commentator_provenance')
     prov = prov if isinstance(prov, dict) else {}
     changed = 0

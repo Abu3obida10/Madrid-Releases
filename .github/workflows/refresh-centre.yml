@@ -149,7 +149,11 @@ jobs:
             python3 scripts/build_sources.py || echo "sources: build failed, the published sources.json stands"
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add match_center.json state.json data/score_backfill.json health/commentator_reads.json data/quarantine.json data/scope_dropped.json
+            # the root files are few and named on purpose; everything under health/ and data/ is added whole.
+            # A hand-written list of files inside those two directories is how a builder's new file gets written
+            # into the checkout and never committed while the commit succeeds and the run goes green.
+            git add match_center.json state.json
+            git add -A -- health data
             if [ -e sources.json ]; then git add sources.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "centre: rebuilt from match_channels + the worker's live route"

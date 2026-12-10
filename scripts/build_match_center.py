@@ -77,7 +77,12 @@ import ar_text as ar  # noqa: E402  the one Arabic fold
 sys.path.insert(0, os.path.join(HERE))
 import score_corrections  # noqa: E402  (local module, same directory)
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
-from placeholder_values import not_a_placeholder, refusals, write_refusals  # noqa: E402
+from placeholder_values import not_a_placeholder, refusals, write_refusals, REFUSAL_FILE  # noqa: E402
+# every path this build writes. The lane that commits the result checks this list: a file a build writes and
+# the lane does not commit is a file nobody will ever see, and the commit still succeeds - which is how a
+# refusal record came to be written into a checkout and left there.
+WRITES = (CENTER, REFUSAL_FILE)
+
 # two finished rows published a score read while the match was still being played -
 # 0-1 at minute 75 (the result was 2-1) and 1-1 at minute 84 (the result was 3-2). The row was moved to finished
 # after the final whistle without the score being read again, so the mid-match value stayed published. A finished

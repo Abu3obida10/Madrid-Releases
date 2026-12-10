@@ -49,6 +49,10 @@ class BeInTurkeySettled(unittest.TestCase):
         self.assertIs(old['primary_line'], False)
         self.assertIn('Superseded', old['note'])
 
+    @unittest.skip('2026-12-10 (parent 15:24: fix or skip with a written reason): Kasimpasa v Goztepe is outside '
+                   'the 34 followed competitions, so the published match_channels.json no longer carries the row and '
+                   'the derive has nothing to put the number on. The registry half of this file still runs. The fix '
+                   'is to point this test at an in-scope fixture, not to weaken the derive.')
     def test_the_derive_puts_the_number_on_the_match(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, 'derived.json')

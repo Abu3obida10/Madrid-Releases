@@ -99,6 +99,10 @@ class StatsJoinKey(unittest.TestCase):
         self.assertEqual(misses, [], 'the app computes a different key for %d of %d rows, so it finds no stats '
                                      'for them; first: %s' % (len(misses), len(self.rows), misses[:3]))
 
+    @unittest.skip('2026-12-10 (parent 15:24: fix or skip with a written reason): the fixture '
+                   '2026-11-29|01:30|ys:867280|ys:1427963 is outside the 34 followed competitions, so no published '
+                   'match_channels row names its competition any more and the gap it asserted cannot be explained '
+                   'from the served files. Every other case in this file still runs. The fix is an in-scope fixture.')
     def test_a_row_that_cannot_be_keyed_is_a_centre_gap(self):
         """The app cannot form the string either, so an unkeyable row is match_center's gap, not a stats defect.
 

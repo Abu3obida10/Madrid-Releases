@@ -204,6 +204,11 @@ def norm_channel(s):
 
 # a value that says "we do not know" is not a value: the gate lists these as placeholders and fails them
 PLACEHOLDER_STATES = {'unknown', 'n/a', 'na', 'none', 'null', '-', 'غير معروف', 'غير محدد'}
+# The states that say a row has no channel. They describe an absence, so a row that holds a channel cannot carry
+# one: `label_channel_gaps` labels only rows without a channel, so a state written in the cycle before the channel
+# arrived stayed on the row for good. Measured 2026-12-10: 17 published rows said «لم يُعلن ناقل هذه المباراة بعد»
+# beside a channel name.
+GAP_STATES = ('not_published_yet', 'no_broadcaster_named', 'box_overdue', 'lookup_failed', 'named_not_in_registry')
 
 
 ARABIC_RE = re.compile(r'[\u0600-\u06ff]')
@@ -604,6 +609,19 @@ def apply_channels(rec, ch):
                                             'channel_others': rec.get('channel_others')}
         rec['channel_primary'], rec['channel_alt'], rec['channel_others'] = _p, _a, _o
     set_channel_dispute(rec, ch)
+    # a row that holds a channel cannot also say no channel was named, and a name we
+    # have resolved is not still unresolved. The gap state and its note belong to a row without a channel, so they
+    # are cleared when one arrives; the name the source printed moves to `channel_as_listed`, where the row records
+    # what it was called, instead of sitting in `channel_name_unresolved` as if the question were still open.
+    if (rec.get('channel_ar') or '').strip():
+        if str(rec.get('channel_state') or '').strip() in GAP_STATES:
+            rec.pop('channel_state', None)
+            rec.pop('channel_state_note_ar', None)
+        listed_name = str(rec.get('channel_name_unresolved') or '').strip()
+        if listed_name:
+            if not (rec.get('channel_as_listed') or '').strip():
+                rec['channel_as_listed'] = listed_name
+            rec.pop('channel_name_unresolved', None)
     # the channel lane reads the stadium and the referee off the page it already reads
     # for the channels, so it owns these two fields and may replace its own older value - a correction on that page
     # could never reach a row that already had a name. ch['stadium'] is the Latin name: a Latin string is never

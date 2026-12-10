@@ -82,7 +82,7 @@ KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
 NA_KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|NA\|ys:(\d+)\|ys:(\d+)$')
 NOT_STARTED = '0'
 ZONE_TRAP_HOURS = (3, 11)
-# Owner 2026-12-10 (parent): one row's clock stopped the whole lane. Measured on 2026-12-09: the layer was refused
+# 2026-12-10: one row's clock stopped the whole lane. Measured on 2026-12-09: the layer was refused
 # from 13:23Z to 15:52Z, six runs in a row, and the last read the lane had was 12:18:41Z - eleven hours with no new
 # fixture, because a single row sat three hours from match_channels. The trap is real and the refusal was aimed at
 # it, but the answer is not to refuse a whole day for one row. The rows are compared to the fixtures this file already
@@ -110,7 +110,7 @@ def now_utc():
 def fetch(url, data=None, opener=None, attempts=4, backoff=1.5, sleep=None):
     """One GET (or POST) with the UA the site already answers, and the cookie the POST needs.
 
-    Owner 2026-12-08 (parent): ysscores rate-limits hard. At pace 1.0 the resolver finished and the build stage
+    2026-12-08: ysscores rate-limits hard. At pace 1.0 the resolver finished and the build stage
     after it came back no_rate_page on 429s; at pace 2.5 everything returned. A 429 is an instruction to slow
     down, not an empty answer, so it is retried with a growing wait instead of surfacing as no_page. A run that
     returns empty because it was too fast is the failure mode that looks green, and it is the one this whole
@@ -176,7 +176,7 @@ def parse_day(html):
 def listing_zone(html):
     """The IANA zone the page says it prints its clocks in, or None when the page does not say one.
 
-    Owner 2026-12-09 (parent): the same listing answered Asia/Riyadh to a plain fetch, Cairo to a browser session
+    2026-12-09: the same listing answered Asia/Riyadh to a plain fetch, Cairo to a browser session
     in Cairo, and Pacific to the session measured on 2026-12-07. A constant here is a guess about a page that
     answers differently per session, so the answer is read off the page and never invented.
     """
@@ -218,7 +218,7 @@ def pinned_listing_zone(post_html, session_page):
 def session_zone(post_html, session_page):
     """The zone a day listing's clocks are written in.
 
-    Owner 2026-12-09 (parent 11:35): the POST that returns a day is a fragment of match rows with no settings block,
+    2026-12-09: the POST that returns a day is a fragment of match rows with no settings block,
     so listing_zone() on it is None for every page - patch25 (e429a11d6, 05:47Z) read the zone from that fragment
     alone and the layer was refused from 06:00Z. The zone is the SESSION's setting, and the page that set the
     session (GET /ar/fixtures, the one that hands out the cookie) prints it in the same markup. A zone the fragment
@@ -246,7 +246,7 @@ def key_of(kickoff, ids):
 def known_pairs(feed):
     """(home id, away id) -> the kickoff_utc match_channels holds for that pair, or None when it holds no time.
 
-    Owner 2026-12-09 (parent): a key with NA in the time field was skipped here, so the pair looked new and build()
+    2026-12-09: a key with NA in the time field was skipped here, so the pair looked new and build()
     appended a second row for a fixture the file already carries - and the zone-trap guard below, which reads this
     map, never saw the pair at all. None is a real answer: the file holds the fixture and publishes no time for it,
     so build() skips the pair (hours_apart reports that it cannot compare, which is true) instead of appending it.
@@ -289,7 +289,7 @@ def signed_hours(a, b):
 def zone_shift(fetched, feed):
     """The offset most of this listing's clocks share against the fixtures already in match_channels, and the count.
 
-    Owner 2026-12-10 (parent): the zone trap is a disagreement between two responses, not a wrong clock. The label
+    2026-12-10: the zone trap is a disagreement between two responses, not a wrong clock. The label
     comes from the settings block of GET /ar/fixtures and the clocks come from POST /ar/match_date_to, which prints no
     zone of its own, so the two can be served for different zones. Measured on one box in three minutes: label
     Asia/Riyadh with Los Angeles clocks (11 hours), label America/Los_Angeles with New York clocks (3 hours), and a
@@ -318,21 +318,33 @@ def zone_shift(fetched, feed):
             compared += 1
             hours = int(round(gap))
             votes[hours] = votes.get(hours, 0) + 1
-    doc = {'rows_compared': compared, 'mode_hours': 0, 'rows_agreeing': 0, 'coverage': 0.0, 'shift': None}
+    doc = {'rows_compared': compared, 'mode_hours': 0, 'rows_agreeing': 0, 'coverage': 0.0, 'shift': None,
+           'why': None}
     if not compared:
+        # 2026-12-10: a refusal has to say which refusal it is. "the zone is unclear" and "there were
+        # not enough rows to take a majority of" lead a reader to the same dead end, and only one of them is true.
+        doc['why'] = ('no listing row could be compared with match_channels, so nothing says which zone these clocks '
+                      'are printed in')
         return doc
     mode, agreeing = max(votes.items(), key=lambda kv: (kv[1], -abs(kv[0])))
     coverage = agreeing / float(compared)
     doc.update({'mode_hours': mode, 'rows_agreeing': agreeing, 'coverage': round(coverage, 3)})
-    if coverage >= ZONE_SHIFT_COVERAGE and compared >= ZONE_SHIFT_MIN_ROWS:
-        doc['shift'] = mode
+    if compared < ZONE_SHIFT_MIN_ROWS:
+        doc['why'] = ('only %d row(s) could be compared with match_channels, fewer than the %d a majority needs: one '
+                      'row three hours out cannot be told from a moved kickoff' % (compared, ZONE_SHIFT_MIN_ROWS))
+        return doc
+    if coverage < ZONE_SHIFT_COVERAGE:
+        doc['why'] = ('the rows agree on no single offset: the largest group is %d of %d (%.1f%%), under the %.0f%% '
+                      'a shift needs' % (agreeing, compared, 100.0 * coverage, 100.0 * ZONE_SHIFT_COVERAGE))
+        return doc
+    doc['shift'] = mode
     return doc
 
 
 def apply_side_corrections(rows, doc, day, zone):
     """Swap the two sides of a listing row the match itself names the other way round.
 
-    Owner 2026-12-08 (parent 06:38Z): a listing row can print the two clubs in the opposite order to the match,
+    2026-12-08: a listing row can print the two clubs in the opposite order to the match,
     and an inverted pair does not just mislabel the fixture - it attributes every goal to the wrong team, so a
     2-1 is served as 1-2. The correction lives in data/side_corrections.json and is applied here rather than in
     parse_day(): this reader is regenerated every cycle, so a change there is a change to how the source is read,
@@ -362,7 +374,8 @@ def apply_side_corrections(rows, doc, day, zone):
     return rows
 
 
-def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corrections=None, shift=None):
+def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corrections=None, shift=None,
+          shift_why=None):
     """The layer document, its rows and every row it refused, with the reason."""
     rows, skipped, problems, needs = [], [], [], []
     pairs = known_pairs(feed)
@@ -402,10 +415,11 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 if gap is not None and round(gap) in ZONE_TRAP_HOURS and abs(gap - round(gap)) < 1 / 60.0:
                     if shift is None:
                         problems.append('%s %s v %s: this listing says %s and match_channels says %s, %.0f hours '
-                                        'apart - a zone trap between the listing (%s) and match_channels, and its rows '
-                                        'share no single offset, refusing the layer'
+                                        'apart - a zone trap between the listing (%s) and match_channels, and %s, '
+                                        'refusing the layer'
                                         % (r['comp'], r['home'], r['away'], ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
-                                           pairs[pair], gap, zone))
+                                           pairs[pair], gap, zone,
+                                           shift_why or 'its rows share no single offset'))
                     else:
                         # the layer was shifted by the offset its rows agree on, and this row still disagrees: it is
                         # published nowhere rather than with a clock the rest of the layer contradicts.
@@ -517,14 +531,14 @@ def followed_names(path=ALIAS_TABLE):
 def fixture_source(url, ko, r, day=None, read_at=None, zone=None):
     """The record of the read that produced this fixture's kickoff, in the shape the centre reads.
 
-    Owner 2026-12-08 (parent 12:10): the fixture layer used to hand the centre `clock_zone` - how the listing's
+    2026-12-08: the fixture layer used to hand the centre `clock_zone` - how the listing's
     wall-clock was turned into UTC - which is not a source and could not be named as one, so every row built here
     reached the centre with no source at all and published `unrecorded`. What the centre needs is what kind of read
     this was and where it was read: a day listing is a read, and a weaker one than the match page, so the kind says
     `listing_read` and these are the rows a re-read starts with. `clock_zone` stays as the working note it always
     was: it is the zone the page named for that read, and `kickoff_utc()` converted in it.
 
-    Owner 2026-12-08 (parent 12:45): the record also carries what the page said, before the conversion, and the
+    2026-12-08: the record also carries what the page said, before the conversion, and the
     day the conversion was done against. `value_utc` alone is this reader's arithmetic, so a row whose time is
     wrong cannot be traced back: on 2026-12-08 three `match_channels` rows carried times one day, two days and
     seventy-five minutes off their own source page, and nothing in the file said which read produced them or what
@@ -588,7 +602,7 @@ def main(argv=None):
     fetched, sources = [], {}
     far_stopped = None
     # `zone_said` is read when the layer document is written, and the --page replay below never reaches the branch
-    # that set it, so a replay crashed with UnboundLocalError before writing anything. Owner 2026-12-10: the replay is
+    # that set it, so a replay crashed with UnboundLocalError before writing anything. 2026-12-10: the replay is
     # how a saved listing is re-read without a network call, which is exactly how a refusal gets reproduced; a crash
     # on that path hid it.
     zone_said = ''
@@ -649,7 +663,7 @@ def main(argv=None):
     rows, skipped, problems, needs = build(fetched, feed, teams, comps, aliases, exclusions,
                                           side_corrections=(json.load(open(SIDE_CORRECTIONS, encoding='utf-8'))
                                                             if os.path.exists(SIDE_CORRECTIONS) else {}),
-                                          shift=shift_doc['shift'])
+                                          shift=shift_doc['shift'], shift_why=shift_doc.get('why'))
     if args.follow_only_after and fetched:
         rows, skipped = far_filter(rows, skipped, fetched[0][0], args.follow_only_after)
     doc = {
@@ -682,7 +696,8 @@ def main(argv=None):
         # offset most of them share, how many agree, and the coverage. Written every cycle, so a page whose zone moves
         # is visible in the data before its times are wrong.
         'zone_shift': {'rows_compared': shift_doc['rows_compared'], 'mode_hours': shift_doc['mode_hours'],
-                       'rows_agreeing': shift_doc['rows_agreeing'], 'coverage': shift_doc['coverage']},
+                       'rows_agreeing': shift_doc['rows_agreeing'], 'coverage': shift_doc['coverage'],
+                       'why': shift_doc.get('why')},
         # present only when a shift was applied. The rows in this file were moved by this many hours, and nothing about
         # that is silent: an 11-hour correction has to be readable in the file it was written to.
         'zone_corrected_by': ({'hours': shift_doc['shift'], 'rows_compared': shift_doc['rows_compared'],

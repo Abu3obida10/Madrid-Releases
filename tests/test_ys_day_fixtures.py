@@ -1,6 +1,6 @@
 """The day-listing reader creates fixtures from ids, never from a name.
 
-Owner 2026-12-07: eleven real men's fixtures over two days existed in no file, because the only creator of
+2026-12-07: eleven real men's fixtures over two days existed in no file, because the only creator of
 fixtures resolved a club name to a ysscores id and refused the row when the name was ambiguous (النصر,
 الأهلي, شاختار). ysscores prints both ids in the listing row, so this reader keys on the page's own ids and
 cannot put a fixture on the wrong club.
@@ -96,7 +96,7 @@ class Clock(unittest.TestCase):
         self.assertIsNone(Y.listing_zone('<html><body>no settings block</body></html>'))
 
     def test_a_listing_that_does_not_print_its_zone_publishes_its_matches_with_no_time(self):
-        # Owner 2026-12-09 (parent 12:42): the row that was right at 18:00Z got re-read to 04:00Z by a reader that
+        # 2026-12-09: the row that was right at 18:00Z got re-read to 04:00Z by a reader that
         # assumed a zone, so the clock is refused. The fixture is not: it is real, confirmed, and the only thing
         # unknown about it is the hour, so it is published with no time and says why.
         rows, skipped, problems, needs = build(html(zone=None) + row())
@@ -289,7 +289,7 @@ class WorkLists(unittest.TestCase):
 
 
 class NationalTeams(unittest.TestCase):
-    """Owner 2026-12-08: in a competition declared sides=national_teams the side is the country. No lookup, no
+    """2026-12-08: in a competition declared sides=national_teams the side is the country. No lookup, no
     invention. A club cup never declares it, so an unresolved club there is still refused."""
 
     def test_a_national_team_side_needs_no_country_entry(self):
@@ -315,7 +315,7 @@ class NationalTeams(unittest.TestCase):
 
 
 class Exclusions(unittest.TestCase):
-    """Owner 2026-12-08: an exclusion is a decision in competition_country.json, counted and named, never dropped."""
+    """2026-12-08: an exclusion is a decision in competition_country.json, counted and named, never dropped."""
 
     def test_an_undeclared_friendly_is_refused_by_the_declaration_rule_first(self):
         """The exclusion is what names it; without either, the ordinary undeclared rule still refuses it."""
@@ -338,7 +338,7 @@ class Exclusions(unittest.TestCase):
 
 
 class AnNAKeyedFixtureIsAlreadyInTheFile(unittest.TestCase):
-    """Owner 2026-12-09 (parent): known_pairs skipped `date|NA|` keys, so build() saw the pair as new and appended a
+    """2026-12-09: known_pairs skipped `date|NA|` keys, so build() saw the pair as new and appended a
     second row for a fixture match_channels already carries - and the zone-trap guard, which reads this map, never
     saw it."""
 
@@ -365,7 +365,7 @@ if __name__ == "__main__":
 
 
 class RateLimitTest(unittest.TestCase):
-    """A 429 is an instruction to slow down, not an empty answer. Owner 2026-12-08 (parent)."""
+    """A 429 is an instruction to slow down, not an empty answer. 2026-12-08."""
 
     def _opener(self, failures, body=b'{"ok":1}'):
         calls = {'n': 0}
@@ -422,7 +422,7 @@ class RateLimitTest(unittest.TestCase):
 class SideCorrections(unittest.TestCase):
     """A listing row can print the two clubs the wrong way round: the correction file swaps it, once.
 
-    Owner 2026-12-08 (parent 06:38Z): the River Plate v Rosario row printed River Plate at home while the match
+    2026-12-08: the River Plate v Rosario row printed River Plate at home while the match
     page puts Rosario Central there. An inverted pair does not just mislabel the fixture, it attributes every
     goal to the wrong team. The correction is declarative data, applied after parse_day(), and it only matches
     the orientation it names - so a listing that prints the pair the right way round is left alone.
@@ -461,7 +461,7 @@ class SideCorrections(unittest.TestCase):
 
 
 class TheLayerIsShiftedByTheOffsetItsOwnRowsAgreeOn(unittest.TestCase):
-    """Owner 2026-12-10 (parent): a whole layer was refused for eleven hours because one row's clock disagreed.
+    """2026-12-10: a whole layer was refused for eleven hours because one row's clock disagreed.
 
     The trap is a disagreement between two responses - the settings label comes from GET /ar/fixtures and the clocks
     come from POST /ar/match_date_to, which names no zone - so the label cannot be evidence of the clocks' zone. The
@@ -580,3 +580,28 @@ class TheLayerIsShiftedByTheOffsetItsOwnRowsAgreeOn(unittest.TestCase):
         doc = json.load(open(out, encoding="utf-8"))
         self.assertEqual(doc["zone_shift"]["coverage"], 1.0)
         self.assertIsNone(doc["zone_corrected_by"])
+
+    def test_a_refusal_says_which_refusal_it_is(self):
+        """2026-12-10: the reason has to name the cause, not "the zone is unclear".
+
+        Two different refusals lead a reader to the same dead end: too few rows to take a majority of, and rows that
+        share no single offset. Each says its own thing.
+        """
+        got = Y.zone_shift([(DAY, self.page(self.rows(3)), "x")], self.feed(3))
+        self.assertIsNone(got["shift"])
+        self.assertIn("only 3 row(s) could be compared", got["why"])
+        self.assertIn("fewer than the 5", got["why"])
+        feed = self.feed(4)
+        feed["matches"] += self.feed(2, kickoff="2026-12-08T20:00:00Z", first=2000)["matches"]
+        page = self.page(self.rows(4) + self.rows(2, first=2000))
+        got = Y.zone_shift([(DAY, page, "x")], feed)
+        self.assertIsNone(got["shift"])
+        self.assertIn("the rows agree on no single offset", got["why"])
+        self.assertIn("66.7%", got["why"])
+
+    def test_the_refusal_message_carries_the_reason(self):
+        _, _, problems, _ = Y.build([(DAY, self.page(self.rows(3)), "x", "America/Los_Angeles")], self.feed(3),
+                                    TEAMS, COMPS, shift=None,
+                                    shift_why=Y.zone_shift([(DAY, self.page(self.rows(3)), "x")], self.feed(3))["why"])
+        self.assertTrue(problems)
+        self.assertIn("fewer than the 5", problems[0])

@@ -22,7 +22,6 @@ of the file sees it without reading this script.
 
 Usage: set_primary_lines.py [--write] [--flags]
 """
-import datetime as dt
 import json
 import os
 import re
@@ -217,12 +216,14 @@ def main():
         print('REFUSED: a channel does not carry exactly one primary: %s' % (noprim[:5],))
         return 1
     if write:
-        # the gate reads a changed file with an unchanged updated_at as a frozen stamp, and it is right to
-        if changed or added:
-            doc['updated_at'] = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-            print('updated_at ->', doc['updated_at'])
-        json.dump(doc, open(FREQ, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-        print('written', FREQ)
+        # this tool wrote the file itself and moved `updated_at` alone, so a run left
+        # `updated` and `built_from_sha` where the last real change put them - the same divergence the 2026-12-10
+        # fix removed from the file, re-created by the first person to run the tool. A writer of a published file
+        # goes through the one stamp writer: both names carry one instant, the marker moves only when the body
+        # moves, and `built_from_sha` names the commit whose code wrote the bytes.
+        import feed_stamp
+        moved_body, stamp = feed_stamp.save_feed(FREQ, doc)
+        print('%s (%s) version marker %s' % (FREQ, 'changed' if moved_body else 'unchanged', stamp))
     return 0
 
 

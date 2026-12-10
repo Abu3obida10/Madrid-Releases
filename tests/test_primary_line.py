@@ -189,6 +189,54 @@ class Guard(unittest.TestCase):
         self.assertIn('REFUSED', r.stdout)
         self.assertIn('beinsports5', r.stdout)
         self.assertEqual(before, after, 'the refused run still changed the file')
+class OneVersionMarker(unittest.TestCase):
+    """this tool wrote the book itself and moved `updated_at` alone, so any --write put
+    the two names back out of step. A writer of a published file goes through the one stamp writer: the marker moves
+    only when the body moves, and both names carry the same instant."""
+
+    def _tree(self):
+        import shutil
+        import tempfile
+        tmp = tempfile.mkdtemp()
+        os.makedirs(os.path.join(tmp, 'scripts'))
+        for name in ('set_primary_lines.py', 'freq_sources.py', 'feed_stamp.py'):
+            shutil.copy(os.path.join(ROOT, 'scripts', name), os.path.join(tmp, 'scripts'))
+        shutil.copy(FREQ, tmp)
+        return tmp
+
+    def _run(self, tmp):
+        import subprocess
+        return subprocess.run([sys.executable, os.path.join(tmp, 'scripts', 'set_primary_lines.py'), '--write'],
+                              capture_output=True, text=True)
+
+    def _stamps(self, tmp):
+        with open(os.path.join(tmp, 'channels_frequencies.json'), encoding='utf-8') as f:
+            doc = json.load(f)
+        return doc.get('updated'), doc.get('updated_at')
+
+    def test_a_run_that_changes_nothing_keeps_both_stamps_where_they_were(self):
+        tmp = self._tree()
+        before = self._stamps(tmp)
+        self.assertIsNotNone(before[0])
+        for _ in range(2):
+            r = self._run(tmp)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(self._stamps(tmp), before, 'a no-op run moved a version marker')
+
+    def test_a_change_moves_both_names_to_one_instant(self):
+        tmp = self._tree()
+        path = os.path.join(tmp, 'channels_frequencies.json')
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+        line = next(s for c in doc['channels'] for s in c.get('satellites') or [] if s.get('frequency_tune'))
+        line.pop('frequency_tune')  # the tool fills it back from the centre, so the body moves
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+        r = self._run(tmp)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        up, up_at = self._stamps(tmp)
+        self.assertIsNotNone(up)
+        self.assertEqual(up, up_at)
 
 
 if __name__ == '__main__':

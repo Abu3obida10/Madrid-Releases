@@ -1747,7 +1747,9 @@ def guard_fields(out, prev_rows, merged_rows=(), family_keys=(), held_rows=()):
     kept | dropped_justified | unaccounted.
     """
     held_whole = [(h.get('row') or {}) for h in held_rows if h.get('match_key')]
-    for f in ('stadium_ar', 'referee_ar', 'channel_primary'):
+    # the Latin spellings are published fields too: a build that stops carrying one has dropped a name the
+    # screen can print, and that is the same loss as an Arabic field going backwards
+    for f in ('stadium_ar', 'referee_ar', 'channel_primary', 'stadium_latin', 'referee_latin'):
         before = sum(1 for r in prev_rows if r.get(f))
         after = sum(1 for r in out if r.get(f))
         allowed = sum(1 for r in merged_rows if r.get(f))
@@ -2594,11 +2596,16 @@ def apply_venue_ref(rec, vr):
     n = 0
     n += set_venue_name(rec, 'stadium_ar', vr.get('stadium_ar'), 'venue_ref', 'data/match_venue_ref.json',
                         witness=dict(page, name_source=vr.get('stadium_ar_source')))
-    n += set_venue_name(rec, 'referee_ar', vr.get('referee_ar'), 'venue_ref', 'data/match_venue_ref.json',
+    # a referee name built by rule is not published as if a page stated it: the Arabic goes on the row only when a
+    # page stated it, and the page's own Latin spelling rides along either way
+    _ref_ar = None if vr.get('referee_ar_source') == 'generated' else vr.get('referee_ar')
+    n += set_venue_name(rec, 'referee_ar', _ref_ar, 'venue_ref', 'data/match_venue_ref.json',
                         witness=dict(page, name_source=vr.get('referee_ar_source')))
     # the same page's own Latin spelling of the ground, kept so the row has something to draw when the Arabic name
     # is a rule-built transliteration that this pipeline no longer publishes
     n += set_latin_name(rec, 'stadium_latin', vr.get('stadium'), 'venue_ref', 'data/match_venue_ref.json',
+                        witness=page)
+    n += set_latin_name(rec, 'referee_latin', vr.get('referee'), 'venue_ref', 'data/match_venue_ref.json',
                         witness=page)
     return n
 
@@ -3022,6 +3029,47 @@ def annotate_competition_provenance(rec, ch=None, page=None):
         prov['renamed_from'] = rec['competition_ar_renamed_from']
     rec['competition_ar_provenance'] = prov
     return prov['source']
+
+
+def drop_generated_referee(rec):
+    """A referee name built by rule comes off the card, and the row says so where the name was.
+
+    A transliteration of the Latin name is not a name a page stated, and the referee field is read as a fact about who
+    takes the match, so a reader can build on it. The row's own provenance says which kind of name it holds
+    (`name_source: generated`); where it does, the name comes off, `referee_dropped` keeps it with that reason (the
+    shape `guard_fields` reads as a justified drop), `referee_ar_absent: not_published` stands where it was so the cell
+    does not read as "this match has no referee", and `referee_latin` carries the page's own spelling so the card still
+    has a name to print.
+
+    A row with no Latin alternative keeps its name and says on the row that the Arabic was built by rule: an empty
+    referee line is worse than a transliteration that is labelled.
+
+    Runs after `settle_referee`, which clears `referee_dropped` on a row whose field is empty - the record of a drop
+    belongs on a row that has no name, and that is the state this leaves behind.
+
+    Returns 1 when the row lost a name.
+    """
+    name = (rec.get('referee_ar') or '').strip()
+    prov = rec.get('referee_ar_provenance') or {}
+    if not name or prov.get('name_source') != 'generated':
+        return 0
+    latin = (rec.get('referee_latin') or '').strip()
+    if not latin:
+        rec['referee_generated_kept'] = 'no_latin_on_the_row'
+        return 0
+    dropped = {'reason': 'generated_name_not_published', 'value': name,
+               'named_by': prov.get('source') or 'unrecorded', 'name_source': 'generated',
+               'latin_alternative': {'where': 'row', 'field': 'referee_latin', 'value': latin}}
+    if prov.get('source_label'):
+        dropped['source_label'] = prov['source_label']
+    if prov:
+        dropped['provenance'] = dict(prov)
+    rec['referee_dropped'] = dropped
+    rec['referee_ar'] = None
+    rec.pop('referee_ar_provenance', None)
+    rec['referee_ar_absent'] = 'not_published'
+    rec.pop('referee_generated_kept', None)
+    return 1
 
 
 def apply_name_corrections(rows):
@@ -3787,6 +3835,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
           'named_in_latin_only %d' % (_ref.get('witnessed', 0), _ref.get(REFEREE_REMOVED, 0),
                                       _ref.get(REFEREE_NOT_READ, 0), _ref.get(REFEREE_PAGE_HAS_NONE, 0),
                                       _ref.get(REFEREE_LATIN_ONLY, 0)))
+    # and the name the row says was built by rule comes off, after the settle above has finished reading the field
+    _gen_ref = sum(drop_generated_referee(rec) for rec in out)
+    if _gen_ref:
+        print('referee: %d name(s) built by rule not published (the Latin spelling stays on the row)' % _gen_ref)
+    _kept_ref = sum(1 for rec in out if rec.get('referee_generated_kept'))
+    if _kept_ref:
+        print('referee generated kept for want of a Latin alternative: %d row(s)' % _kept_ref)
 
     # the round and the stadium take the same discipline: one form, and the page behind the value. Both are written
     # on the final row set, next to the referee, so no lane can leave either in the shape it arrived in.

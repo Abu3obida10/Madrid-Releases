@@ -2767,6 +2767,7 @@ def apply_commentator_absent(rec, ca):
 
 
 FILGOAL_PAGES = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
+SOURCE_PAGE_READS = os.path.join(ROOT, 'data', 'source_page_reads.json')
 
 # The letters two sites spell the same name with. `جواد بدة` and `جواد بده`,
 # `عبدالله` and `عبد الله`, `المبروكي` and `مبروكي` are one man written twice, and calling them a disagreement
@@ -2815,6 +2816,67 @@ def load_filgoal_pages():
                    'error': (e.get('error') or '').strip() if isinstance(e.get('error'), str) else bool(e.get('error')),
                    'read_from': 'data/filgoal_match_pages.json'}
     return out
+
+
+_source_page_reads = {}
+
+
+def load_source_page_reads():
+    """host -> the finding that a source's own match page carries no commentator, with the pages it was read on.
+
+    A page read in full and walked for a commentator field is a different kind of fact from a page nobody read:
+    the store keeps the size of the evidence (how many nodes the walk covered, how many keys matched, and a
+    positive control that proves the walk reached nested facts) and the fixture each page belongs to. A row
+    borrows the finding only for a fixture whose page is listed in here.
+    """
+    if 'v' in _source_page_reads:
+        return _source_page_reads['v']
+    try:
+        with open(SOURCE_PAGE_READS, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        doc = {}
+    out = {}
+    for host, f in (doc.get('findings') or {}).items():
+        if not isinstance(f, dict) or not (f.get('claim') or '').strip():
+            continue
+        pages = {}
+        for p in (f.get('pages') or []):
+            if isinstance(p, dict) and (p.get('match_key') or '').strip() and (p.get('read_at_utc') or '').strip():
+                pages[p['match_key']] = p
+        if pages:
+            out[host.lower()] = {'claim': f['claim'].strip(),
+                                 'evidence': (f.get('evidence') or '').strip(),
+                                 'pages': pages}
+    _source_page_reads['v'] = out
+    return out
+
+
+def _game_id_of(url):
+    """The 365scores game id in a page URL, so a read is tied to the page it was taken from."""
+    m = re.search(r'[?&]gameId=(\d+)', url or '', re.I)
+    return m.group(1) if m else ''
+
+
+def _source_page_read_for(rec, page_reads=None):
+    """The finding and the page read for this row's own match page, when a store holds one.
+
+    A fixture whose page is not in the store gets nothing here: the finding was measured on named pages, and a
+    row with no page read would be borrowing a claim measured on another fixture.
+    """
+    reads = page_reads if page_reads is not None else load_source_page_reads()
+    f = (reads or {}).get(_host_of(rec.get('source_url') or ''))
+    if not f or str(rec.get('status') or '') != 'finished':
+        return None, None
+    gid = _game_id_of(rec.get('source_url') or '')
+    for mk in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
+        p = f['pages'].get(mk)
+        if not p:
+            continue
+        if gid and p.get('game_id') and gid != p['game_id']:
+            continue
+        return f, p
+    return None, None
 
 
 def load_filgoal_commentators():
@@ -3180,7 +3242,7 @@ COMMENTATOR_PAGE_STATES = (
 )
 
 
-def settle_commentator_page_state(rec, page_index=None, fg_pages=None):
+def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_reads=None):
     """Say which of the eight things is true about the page behind a name, and keep the page that says it.
 
     One label - `page_not_recorded` - was saying "no page" about eight
@@ -3211,6 +3273,7 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None):
         if k and (fg_pages or {}).get(k):
             page = fg_pages[k]
             break
+    src_finding, src_page = _source_page_read_for(rec, page_reads)
     state, ev = None, {}
     # A page we actually read: it carries a time and no error. A failed attempt is not a read, and the
     # difference decides the state, because one of them says the source printed nobody and the other says
@@ -3248,6 +3311,11 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None):
         if page and page.get('error'):
             ev['page_store_error'] = page['error']
             ev['page_store_read_from'] = page.get('read_from')
+    elif src_finding:
+        state = 'source_publishes_no_commentator'
+        ev = {'source_url': rec.get('source_url'), 'read_at_utc': src_page['read_at_utc'],
+              'read_from': 'data/source_page_reads.json', 'why': src_finding['claim'],
+              'evidence': src_finding['evidence']}
     elif not (rec.get('source_url') or '').strip() and not (page or {}).get('source_url'):
         state = 'no_link'
     elif page and page.get('error'):

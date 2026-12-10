@@ -8,6 +8,8 @@ page at all all read the same. The row now carries `commentator_page_state` and 
 question "why has this match no commentator?" has an answer on the row.
 """
 import importlib.util
+import io
+import json
 import os
 import sys
 import unittest
@@ -212,6 +214,65 @@ class AFailedAttemptOnOneStoreSaysNothingAboutTheRowsOwnPage(unittest.TestCase):
         B.settle_commentator_page_state(rec, {}, {})
         self.assertEqual(rec['commentator_page_state'], 'no_page_found')
         self.assertNotIn('read_at_utc', rec['commentator_page_evidence'])
+
+
+class ASourcePageReadInFullSaysWhetherItCarriesACommentator(unittest.TestCase):
+    """A page walked in full is a stronger answer than a sample, and it is spent only on the page it read."""
+
+    STORE = 'data/source_page_reads.json'
+    URL = 'https://webws.365scores.com/web/game/?gameId=4886688'
+    KEY365 = '2026-11-29|13:00|ys:165086|ys:7866'
+
+    def reads(self, page_over=None, **finding_over):
+        page = {'match_key': self.KEY365, 'game_id': '4886688', 'source_url': self.URL,
+                'read_at_utc': WHEN, 'nodes': 1256, 'matching_keys': 0}
+        page.update(page_over or {})
+        finding = {'claim': 'the 365scores match page carries no commentator field',
+                   'evidence': '4 pages, full payload walked, 0 keys, positive control on .game.venue and .game.officials',
+                   'pages': {self.KEY365: page}}
+        finding.update(finding_over)
+        return {'webws.365scores.com': finding}
+
+    def test_the_row_names_the_page_the_time_and_the_store(self):
+        rec = row(source_url=self.URL, match_key=self.KEY365)
+        B.settle_commentator_page_state(rec, {}, {}, self.reads())
+        self.assertEqual(rec['commentator_page_state'], 'source_publishes_no_commentator')
+        ev = rec['commentator_page_evidence']
+        self.assertEqual(ev['read_from'], self.STORE)
+        self.assertEqual(ev['read_at_utc'], WHEN)
+        self.assertIn('no commentator field', ev['why'])
+        self.assertIn('positive control', ev['evidence'])
+
+    def test_a_fixture_whose_page_was_not_read_borrows_nothing(self):
+        rec = row(source_url=self.URL, match_key='2026-12-01|10:00|ys:1|ys:2')
+        B.settle_commentator_page_state(rec, {}, {}, self.reads())
+        self.assertNotEqual(rec['commentator_page_state'], 'source_publishes_no_commentator')
+
+    def test_a_read_of_another_page_on_the_same_host_does_not_apply(self):
+        rec = row(source_url='https://webws.365scores.com/web/game/?gameId=999999', match_key=self.KEY365)
+        B.settle_commentator_page_state(rec, {}, {}, self.reads())
+        self.assertNotEqual(rec['commentator_page_state'], 'source_publishes_no_commentator')
+
+    def test_a_match_that_has_not_finished_borrows_nothing(self):
+        rec = row(source_url=self.URL, match_key=self.KEY365, status='not_started')
+        B.settle_commentator_page_state(rec, {}, {}, self.reads())
+        self.assertNotEqual(rec['commentator_page_state'], 'source_publishes_no_commentator')
+
+    def test_the_store_on_disk_carries_the_size_of_its_own_evidence(self):
+        doc = json.load(io.open(os.path.join(ROOT, self.STORE), encoding='utf-8'))
+        self.assertTrue(doc['findings'])
+        for host, finding in doc['findings'].items():
+            self.assertTrue(finding.get('claim'), host)
+            self.assertIn('positive control', finding.get('evidence', ''), host)
+            self.assertTrue(finding['pages'], host)
+            for page in finding['pages']:
+                self.assertTrue(page.get('read_at_utc'), host)
+                self.assertTrue(page.get('game_id'), host)
+                self.assertEqual(page.get('matching_keys'), 0, host)
+                self.assertGreater(page.get('nodes') or 0, 0, host)
+                control = ' '.join(page.get('positive_control') or {})
+                self.assertIn('venue', control, host)
+                self.assertIn('officials', control, host)
 
 
 if __name__ == '__main__':

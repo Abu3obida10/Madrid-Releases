@@ -2645,6 +2645,144 @@ def identical_merge_leaves(doc, on_disk):
                         saved += covered * nonnull(json.loads(r))
     return saved
 
+# What a build can actually lose, and what it can only change.
+#
+# The guard counted every non-null leaf in the file and refused when the count fell. On 2026-12-09 that refused a
+# correction eighteen times in a row: AFC Champions League 2 swapped three rank-18 scorers for three rank-9 ones and
+# two assists, 20 rows in and 20 rows out in each list, and the rows that left carried a Latin name and the two
+# markers saying the source has no Arabic for them. The file looked four leaves thinner and stopped publishing at
+# 21:54:15Z, and the scorers screen showed 21:54Z for two hours. A leaf count cannot tell a list that changed its
+# members from data we failed to read.
+#
+# The rule now: a shorter list, or a row that loses its Arabic name, is a refusal. A list that keeps its length while
+# its members change is churn - it publishes, the leaves that left with those rows are accounted for, and the record
+# names who came in and who went out with the rank each of them held. Every other leaf still counts: a crest, a points
+# cell or a diagnostic list that goes missing is still refused, because those leaves belong to rows that stayed.
+ARABIC_ROW_FIELDS = ('player_ar', 'name_ar')
+
+
+def _lists_of(rec):
+    """Every list a record publishes, under the name a refusal can point at."""
+    out = {}
+    for lst in ('scorers', 'assists'):
+        out[lst] = rec.get(lst) or []
+    for i, t in enumerate(rec.get('tables') or []):
+        if isinstance(t, dict):
+            g = t.get('group_num')
+            out['table:%s' % (g if g is not None else i)] = t.get('rows') or []
+    return out
+
+
+def row_census(doc):
+    """Per competition and list: how many rows, and how many of them carry an Arabic name."""
+    lengths, cover = {}, {}
+    for name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        for lst, rows in _lists_of(rec).items():
+            key = (name, lst)
+            lengths[key] = len(rows)
+            cover[key] = sum(1 for r in rows
+                             if isinstance(r, dict) and any(r.get(f) not in (None, '', [])
+                                                            for f in ARABIC_ROW_FIELDS))
+    return lengths, cover
+
+
+def lost_rows(on_disk, doc):
+    """Every list shorter than it was, and every list that carries fewer Arabic names than it did."""
+    before_len, before_ar = row_census(on_disk)
+    after_len, after_ar = row_census(doc)
+    lost = []
+    for key, n in sorted(before_len.items()):
+        m = after_len.get(key, 0)
+        if m < n:
+            lost.append('ROWS %s / %s: %d -> %d' % (key[0], key[1], n, m))
+    for key, n in sorted(before_ar.items()):
+        m = after_ar.get(key, 0)
+        if m < n:
+            lost.append('ARABIC %s / %s: %d -> %d' % (key[0], key[1], n, m))
+    return lost
+
+
+def _who(r):
+    """A row's member: the player the row is about, not the row's bytes (its read_at moves every build)."""
+    return (r.get('player_ar') or r.get('player_en') or _row_key(r)).strip()
+
+
+def churn_leaves(doc, on_disk):
+    """Leaves that left with rows which left a list of unchanged length, and how many lists changed members.
+
+    A top twenty that keeps twenty rows while three players leave and three arrive is the source's own change. The
+    leaves those three carried went with them; they are not data this build failed to read, and counting them as a
+    thinning is what froze the file. Anything a surviving row loses is still counted, because it is not in here.
+    """
+    prev = on_disk.get('competitions') or {}
+    allowed = 0
+    changed = 0
+    for name, rec in (doc.get('competitions') or {}).items():
+        old = prev.get(name)
+        if not isinstance(rec, dict) or not isinstance(old, dict):
+            continue
+        touched = False
+        for lst in ('scorers', 'assists'):
+            now_rows = rec.get(lst) or []
+            old_rows = old.get(lst) or []
+            if not old_rows or len(now_rows) != len(old_rows):
+                continue
+            now_who = set(_who(r) for r in now_rows)
+            old_who = set(_who(r) for r in old_rows)
+            if now_who == old_who:
+                continue
+            touched = True
+            out_rows = [r for r in old_rows if _who(r) not in now_who]
+            in_rows = [r for r in now_rows if _who(r) not in old_who]
+            allowed += max(0, nonnull(out_rows) - nonnull(in_rows))
+        if touched:
+            changed += 1
+    return allowed, changed
+
+
+def record_list_churn(doc, on_disk):
+    """A list that kept its length but changed members says who came in and who went out.
+
+    A player entering or leaving a top twenty is the source's own change and is not a loss, but it is also not
+    nothing: a reader comparing two builds should see it named instead of working it out from the sizes. A member is
+    the player, not the row - the row's read_at moves on every build, and a full-row comparison named 36 lists as
+    changed when one had.
+    """
+    prev = on_disk.get('competitions') or {}
+    changed = 0
+    for name, rec in (doc.get('competitions') or {}).items():
+        old = prev.get(name)
+        if not isinstance(rec, dict) or not isinstance(old, dict):
+            continue
+        churn = {}
+        for lst in ('scorers', 'assists'):
+            now_rows = rec.get(lst) or []
+            old_rows = old.get(lst) or []
+            if not old_rows or len(now_rows) != len(old_rows):
+                continue
+            now_who = set(_who(r) for r in now_rows)
+            old_who = set(_who(r) for r in old_rows)
+            if now_who == old_who:
+                continue
+
+            def named(rows, keep_out):
+                out = []
+                for r in rows:
+                    if _who(r) in keep_out:
+                        continue
+                    out.append({'name': r.get('player_ar') or r.get('player_en'), 'rank': r.get('rank'),
+                                'team': r.get('team_ar') or r.get('team')})
+                return out[:12]
+
+            churn[lst] = {'rows': len(now_rows), 'in': named(now_rows, old_who),
+                          'out': named(old_rows, now_who)}
+        if churn:
+            rec['list_churn'] = dict(churn, at=stamp())
+            changed += 1
+    return changed
+
 
 def write(path, doc, guard=True):
     on_disk = None
@@ -2677,15 +2815,31 @@ def write(path, doc, guard=True):
     if on_disk is not None:
         before = nonnull(on_disk)
         print('%s non-null %d -> %d (%+d)' % (os.path.basename(path), before, after, after - before))
-        if after < before:
+        # a shorter list or a row that lost its Arabic name is a loss; a list that only changed members is churn
+        lost = lost_rows(on_disk, doc)
+        if lost:
             saved = identical_fold_leaves(doc, on_disk) + identical_merge_leaves(doc, on_disk)
             if saved and after + saved >= before:
                 print('%s: %d leaf/leaves lighter (%d -> %d), and %d of those belong to rows that are byte-identical '
                       'to a row the surviving entry still carries, so this is not a thinning'
                       % (os.path.basename(path), before - after, before, after, min(saved, before - after)))
             else:
+                for line in lost[:20]:
+                    print('  %s' % line)
                 record_refusal(path, doc, before, after)
                 return False
+        else:
+            churn_leaves_allowed, churn_lists = churn_leaves(doc, on_disk)
+            if (after < before and after + churn_leaves_allowed + identical_fold_leaves(doc, on_disk)
+                    + identical_merge_leaves(doc, on_disk) < before):
+                print('  a list lost more than the rows that left it carried: %d -> %d, %d accounted by churn'
+                      % (before, after, churn_leaves_allowed))
+                record_refusal(path, doc, before, after)
+                return False
+            if churn_lists:
+                named = record_list_churn(doc, on_disk)
+                print('%s: %d list(s) kept their length and changed members (%d leaf/leaves accounted for); '
+                      'named in list_churn' % (os.path.basename(path), churn_lists, churn_leaves_allowed))
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=False)

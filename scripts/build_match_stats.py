@@ -1063,6 +1063,18 @@ def serve_agreed_stats(rows, quiet=False):
     return out
 
 
+def conflict_population(rows):
+    """(rows, fields) the shipped file carries under `stats_conflicts`.
+
+    A count of what the file holds, not of what this run found. The two were the same number while every
+    disagreement was detected and published in one cycle; once the field survives a rebuild, a counter that counts
+    this run's finds reads zero over a file that still names them - measured on 2026-12-10: 4 rows held the field
+    and `counts.stats_conflict_rows` said 0.
+    """
+    rows_with = [m for m in (rows or []) if isinstance(m, dict) and m.get('stats_conflicts')]
+    return len(rows_with), sum(len(m.get('stats_conflicts') or []) for m in rows_with)
+
+
 def withhold_disagreements(rows, quiet=False):
     """A field the two sources disagree on is not served as a value; both readings are kept beside it.
 
@@ -2224,8 +2236,13 @@ def main():
     except Exception:  # noqa: BLE001 - no readable file means nothing newer to merge onto
         _disk = None
     if isinstance(_disk, dict) and isinstance(_disk.get('matches'), list):
+        # `stats_conflicts` is a record a run does not re-derive: the two readings were taken once, and the row is
+        # rebuilt without them every cycle after that. The merge carries it while the built row says nothing about
+        # it, and an explicit list (including an empty one) is the only thing that replaces or clears it - so a
+        # disagreement stays on the file until a fresh read settles it, instead of vanishing with the cycle that
+        # happens to rebuild the row.
         doc['matches'] = lineup_index_merge.merge_rows(_disk['matches'], (prev or {}).get('matches') or [],
-                                                      doc['matches'])
+                                                      doc['matches'], carry=('stats_conflicts',))
         # the merge is the last writer of a row's fields, so the labels are applied to the rows that ship: a row
         # this run did not touch comes back from the disk with the label the file carries, and it is the same rule.
         _shipped = label_ys_ids(doc['matches'], quiet=True)
@@ -2254,8 +2271,14 @@ def main():
     # 2026-12-10 (owner): after the last pass that can put a field on a row, the fields the two sources disagree on
     # leave the served list. It runs on the rows that ship, so a row this build did not touch is covered too.
     _conf = withhold_disagreements(doc['matches'])
-    doc['counts'].update({'stats_conflict_rows': _conf['rows'],
-                          'stats_conflict_fields': _conf['fields'],
+    # the counter says what the file carries, not what this run happened to look at: a row whose disagreement was
+    # detected in an earlier cycle and carried forward is a row that still holds the field, and a number that only
+    # counts this run's finds reads zero over a file that names 55 of them. This run's own finds stay beside it.
+    _conf_pop_rows, _conf_pop_fields = conflict_population(doc['matches'])
+    doc['counts'].update({'stats_conflict_rows': _conf_pop_rows,
+                          'stats_conflict_fields': _conf_pop_fields,
+                          'stats_conflict_rows_this_run': _conf['rows'],
+                          'stats_conflict_fields_this_run': _conf['fields'],
                           'stats_conflict_rows_emptied': _conf['rows_emptied']})
     # 2026-12-10 (owner): a row that holds numbers it cannot serve is not an empty row, and it says so on itself.
     _wh = mark_withheld_unproved_id(doc['matches'])

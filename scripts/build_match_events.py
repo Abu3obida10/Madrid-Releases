@@ -13,6 +13,10 @@ Rules this builder keeps:
   * stoppage time is stored as the minute plus the added minute (45 + 2), never flattened to 45.
   * the row keeps its match_key. No second key shape is invented here.
   * a match this builder could not read keeps its previous row exactly as it was; a row is never emptied.
+  * an event row carries the player's 365 id, not only his name. 365 hands it over in the same member pin the
+    name comes from (`athleteId`), and without it every grouping and merge of goals is a comparison of two
+    Arabic strings: one player written two ways in one match becomes two scorers, and two players sharing a
+    name become one. The id is what the scorer list groups on; the name is what the card prints.
 
 Usage: build_match_events.py [--hours-back 48] [--hours-ahead 0] [--limit N] [--budget-seconds S]
 """
@@ -280,7 +284,7 @@ def find_game(match, cache):
 
 
 def scorer_list(events):
-    """The two-column scorer list, rebuilt from the goal events.
+    """The two-column scorer list, rebuilt from the goal events, grouped by the player's id.
 
     2026-12-10: one match's goals are read off more than one page, and two pages spell a player's name
     two ways - «محمود عبدالعاطي» on the ysscores page and «محمود عبد العاطي» on the filgoal one - so an
@@ -289,19 +293,59 @@ def scorer_list(events):
     (2026-12-04|12:30|ys:101751|ys:178270). The comparison is the shared key form, which keeps no
     spaces: a space that moved inside a name is the same name. The team is compared exactly, because a
     side is a side, and a goal with no minute is not a scorer.
+
+    Owner 2026-12-10 (parent): the fold is still a comparison of names, and a name is not an identity.
+    365 hands over the player's own id in the member pin the name comes from, so a row that has it is
+    grouped on (team, id) and the fold is only the fallback for a row that does not. Two consequences the
+    file can be measured on: one player written two ways in one match is one scorer (grouped_by
+    player_id, the spellings kept on the row), and two players who share a name are two scorers (the
+    name-only rule would have merged them). `grouped_by` says which rule produced each row, so a reader
+    can tell an identity from a look-alike.
+
+    Owner 2026-12-10 (parent, same day, after review): a key of `id` and a key of `name` are two
+    different keys, so a match read partly with ids and partly without put ONE player in the list TWICE -
+    one row grouped by id, one by name. The id is not a fallback, it is the key: the goals that carry an
+    id are indexed by (team, folded name) first, and a goal that came without one joins its player's id
+    group when its name is that player's name. Only a goal whose name matches no id-bearing goal stays a
+    name group, and the group it joined says how many goals reached it that way (`linked_by_name`).
     """
+    goals = [r for r in events if r['type'] == 'goal' and r.get('minute') is not None]
+    # the identity index: a name only routes a goal to an id that another read already established
+    id_by_name = {}
+    for r in goals:
+        if r.get('player_id') and r.get('player_ar'):
+            id_by_name.setdefault((r['team'], ar.key(r['player_ar'])), r['player_id'])
     rows, by_key = [], {}
-    for r in events:
-        if r['type'] != 'goal' or r.get('minute') is None:
-            continue
-        k = (r['team'], ar.key(r.get('player_ar') or ''))
+    for r in goals:
+        pid = r.get('player_id')
+        linked = False
+        if not pid and r.get('player_ar'):
+            pid = id_by_name.get((r['team'], ar.key(r['player_ar'])))
+            linked = bool(pid)
+        if pid:
+            k = (r['team'], 'id', pid)
+        else:
+            k = (r['team'], 'name', ar.key(r.get('player_ar') or ''))
         s = by_key.get(k)
         if s is not None:
             s['minutes'].append(r['minute'])
+            if linked:
+                s['linked_by_name'] = s.get('linked_by_name', 0) + 1
+            name = r.get('player_ar')
+            if name and name != s.get('player_ar') and name not in s['names_seen']:
+                # the same player, written another way on another read: the list keeps the first spelling and
+                # says the rest were seen, instead of publishing him twice
+                s['names_seen'].append(name)
+                s['merged_spellings'] = len(s['names_seen']) - 1
             continue
         s = {'team': r['team'], 'player_ar': r.get('player_ar'),
              'name_state': r.get('name_state'), 'player_photo': r.get('player_photo'),
+             'player_id': pid, 'grouped_by': 'player_id' if pid else 'name',
              'minutes': [r['minute']]}
+        if linked:
+            s['linked_by_name'] = 1
+        if r.get('player_ar'):
+            s['names_seen'] = [r.get('player_ar')]
         by_key[k] = s
         rows.append(s)
     return rows
@@ -353,6 +397,13 @@ def build_row(match, game):
                'team': side, 'player_ar': name, 'name_state': state,
                'player_photo': (PHOTO % (pin.get('imageVersion'), pin.get('athleteId')))
                                if pin.get('athleteId') and pin.get('imageVersion') else None,
+               # the identity, not only the name: 365's own athlete id, from the same member pin the name and
+               # the photo come from. `player_member_id` is the id the event points at, kept beside it so the
+               # two can be told apart when a member has no athleteId.
+               'player_id': (pin.get('athleteId') or e.get('playerId')),
+               'player_id_source': ('365scores athleteId' if pin.get('athleteId')
+                                    else ('365scores event playerId' if e.get('playerId') else None)),
+               'player_member_id': e.get('playerId'),
                'source': '365scores', 'state': 'confirmed'}
         if etype == 'substitution':
             outs = [members.get(x) or {} for x in (e.get('extraPlayers') or [])]
@@ -363,6 +414,8 @@ def build_row(match, game):
                                                 else 'untranslated') if o.get('name') else 'pending'
                 if o.get('athleteId') and o.get('imageVersion'):
                     row['player_out_photo'] = PHOTO % (o.get('imageVersion'), o.get('athleteId'))
+                row['player_out_id'] = o.get('athleteId')
+                row['player_out_member_id'] = outs[0].get('id')
         events.append(row)
     events.sort(key=lambda r: (r.get('minute') or 0, r.get('added') or 0))
     # one event read twice must never become two goals: the same type, side, minute and player is one event.
@@ -370,7 +423,10 @@ def build_row(match, game):
     seen_events, deduped = set(), 0
     unique = []
     for r in events:
-        k = (r['type'], r['team'], r.get('minute'), r.get('added'), r.get('player_ar'), r.get('event_type_365'))
+        # the player is keyed by id when the row has one: the same event read twice can come back with the name
+        # spelled two ways, and the name-only key published it twice (see scorer_list).
+        k = (r['type'], r['team'], r.get('minute'), r.get('added'),
+             r.get('player_id') or r.get('player_ar'), r.get('event_type_365'))
         if k in seen_events:
             deduped += 1
             continue
@@ -405,7 +461,14 @@ def build_row(match, game):
         'ft_scorers': ft_scorers,
         'scorers': scorers,
         'counts': {'events': len(events),
+                   'events_with_player_id': sum(1 for r in events if r.get('player_id')),
                    'goals': sum(1 for r in events if r['type'] == 'goal'),
+                   'goals_with_player_id': sum(1 for r in events if r['type'] == 'goal' and r.get('player_id')),
+                   'scorer_groups': len(ft_scorers),
+                   'scorer_groups_by_player_id': sum(1 for s in ft_scorers if s.get('grouped_by') == 'player_id'),
+                   'scorer_groups_by_name': sum(1 for s in ft_scorers if s.get('grouped_by') == 'name'),
+                   'goals_linked_to_an_id_by_name': sum(s.get('linked_by_name', 0) for s in ft_scorers),
+                   'scorer_spellings_merged': sum(1 for s in ft_scorers if s.get('merged_spellings')),
                    'yellow': sum(1 for r in events if r['type'] == 'yellow_card'),
                    'red': sum(1 for r in events if r['type'] == 'red_card'),
                    'subs': sum(1 for r in events if r['type'] == 'substitution'),

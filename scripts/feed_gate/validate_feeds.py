@@ -110,7 +110,9 @@ SPECS = {
         # while every counter stayed green, because nothing counted them.
         "key_fields": ["stats", "home_name_ar", "fotmob_match_id", "read_at_utc", "sources_read"],
         "free_text": ["note", "reason"],
-        "enum": {"state", "status", "coverage_window", "fotmob_id_source", "core", "id_check"},
+        # stats_source is a one-word vocabulary: two_sources = the row serves only the stat fields both sources carry
+        # the same number for (2026-12-10). Its companion stats_fields_present is the list of keys actually served.
+        "enum": {"state", "status", "coverage_window", "fotmob_id_source", "core", "id_check", "stats_source"},
         "enum_paths": ["sources", "counts"],
         "kickoff_fields": ["kickoff_utc"],
         "max_age_min": 240,

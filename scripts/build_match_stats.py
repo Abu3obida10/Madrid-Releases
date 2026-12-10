@@ -24,6 +24,10 @@ Rules carried over from the lane that wrote the file before (parent, 2026-12-04/
     single-source (one source only) or conflict (they disagree: home/away keep the FotMob
     value, disagreement is true, and both values stay in sources[]).
   * Never derived. A stat neither source publishes has no row. A real 0 from a source stays 0.
+  * Two sources, per field (2026-12-10). A row whose match id is unproved keeps its numbers under
+    `stats_unverified`; the fields both sources carry the same value for are served in `stats` with
+    `stats_source: two_sources`, and `stats_fields_present` lists what the row really serves. A withheld
+    field is absent from `stats` - never null and never 0, because the screen prints a 0 as a measurement.
   * A finished match is read once and kept: the file already holds its stats, so a run only
     spends fetches on fixtures that still need them.
   * No key, no paid tier: both pages are public HTML.
@@ -884,6 +888,117 @@ def label_ys_ids(kept, quiet=False):
     return out
 
 
+TWO_SOURCE_AGREED = 'verified'
+TWO_SOURCE_SENTENCE = (
+    'serves the fields two independent sources carry the same number for, with stats_source: two_sources and their'
+    ' keys in stats_fields_present; the fields only one source carries, or the two sources disagree on, stay under'
+    ' stats_unverified and are absent from stats - never null and never zero - until a read proves or refutes the'
+    ' id.')
+# the sentence the served note carried before this rule, so the file stops making a claim it no longer keeps
+STALE_NO_STATS_CLAUSE = 'and serves no stats until a read proves or refutes the id.'
+
+
+def agreed_field(f):
+    """Whether two independent sources carry this field's own numbers.
+
+    Not the field's `status` alone. A field can be carried from a build older than the rule, and the guarantee the
+    served row needs is the one written in its own sources list: two different source names, both reporting the same
+    numbers as the row would print. One name repeated is one reading, and a field with a missing side is a hole.
+
+    2026-12-10: the two sources print the same percentage two ways - FotMob 61, YSscores "61%" - so the comparison
+    runs through canon_value, the same function that decided the field's status. A string comparison read that as a
+    disagreement and dropped all 31 two-source possession fields on the served file.
+    """
+    if not isinstance(f, dict) or f.get('status') != TWO_SOURCE_AGREED:
+        return False
+    if f.get('home') is None or f.get('away') is None:
+        return False
+    key = f.get('key')
+    want = (canon_value(key, f.get('home')), canon_value(key, f.get('away')))
+    if None in want:
+        return False
+    agree = set()
+    for s in (f.get('sources') or []):
+        name = (s.get('source') or '').strip()
+        if not name:
+            continue
+        if (canon_value(key, s.get('home')), canon_value(key, s.get('away'))) == want:
+            agree.add(name)
+    return len(agree) >= 2
+
+
+def contract_extras(f):
+    """The two fields the details screen reads beside a value, rebuilt for a field that arrives without them."""
+    key = f.get('key')
+    if key == 'xg' and 'xg_num' not in f:
+        comp = {}
+        for side in ('home', 'away'):
+            v = num(f.get(side))
+            if v is not None:
+                comp[side] = v
+        if len(comp) == 2:
+            f['xg_num'] = comp
+    if key == 'pass_accuracy' and 'pass_accuracy_int' not in f:
+        comp = {}
+        for side in ('home', 'away'):
+            v = pct_int(f.get(side))
+            if v is not None:
+                comp[side] = v
+        if len(comp) == 2:
+            f['pass_accuracy_int'] = comp
+    return f
+
+
+def serve_agreed_stats(rows, quiet=False):
+    """Serve the stat fields two independent sources agree on; keep every other field withheld, and say which.
+
+    `label_ys_ids` demotes a row's whole `stats` into `stats_unverified` because the match id is unproved, so one
+    unknown id withheld every number on the row - 207 fields on the served file where FotMob and YSscores printed the
+    same value. The id decides whether a number belongs to this fixture; two sources agreeing on the number decides
+    whether the number is right, and those are two questions. A field both sources carry the same numbers for moves
+    to `stats` with `stats_source: two_sources`; a single-source field, a disagreeing field and a field with a
+    missing side stay in `stats_unverified` where they were, untouched.
+
+    2026-12-10: the row keeps its fields, not only the ones the details screen calls core - five confirmed numbers
+    draw more than two, and each of them is a number two sources agreed on rather than a guess.
+
+    Absent stays absent. A withheld field is not written into `stats` as null and not as 0: the screen prints a 0 as
+    "0 shots", which is a claim, and a hole is not a claim. `stats_fields_present` lists the keys the row really
+    serves, so a reader draws what exists instead of inferring it from what is missing.
+    """
+    out = {'rows': 0, 'fields': 0, 'withheld': 0}
+    for m in rows:
+        if m.get('stats') or not m.get('stats_unverified'):
+            continue
+        agree, keep = [], []
+        for f in m['stats_unverified']:
+            (agree if agreed_field(f) else keep).append(f)
+        if not agree:
+            continue
+        m['stats'] = [contract_extras(f) for f in agree]
+        m['stats_source'] = 'two_sources'
+        if keep:
+            m['stats_unverified'] = keep
+        else:
+            # nothing is withheld any more, so the sentence explaining what was withheld goes with it
+            for _gone in ('stats_unverified', 'stats_state', 'stats_unverified_reason'):
+                m.pop(_gone, None)
+        out['rows'] += 1
+        out['fields'] += len(agree)
+        out['withheld'] += len(keep)
+    # the list is written for every row that serves stats, not only the ones this function touched: the screen reads
+    # it to know what it may draw, and a row that serves nothing carries no list at all rather than an empty one.
+    for m in rows:
+        keys = [f.get('key') for f in (m.get('stats') or []) if isinstance(f, dict) and f.get('key')]
+        if keys:
+            m['stats_fields_present'] = keys
+        else:
+            m.pop('stats_fields_present', None)
+    if not quiet:
+        print('STATS_TWO_SOURCE rows %(rows)d | fields %(fields)d | still withheld %(withheld)d' % out)
+    return out
+
+
 def main():
     live_path = os.path.join(ROOT, 'match_live.json')
     out_path = os.path.join(ROOT, 'match_stats.json')
@@ -1373,8 +1488,7 @@ def main():
                ' fixture; ys_only = there is no page at that number, so the row has no fotmob_match_id and its'
                ' numbers are YSscores\'; ys_number_unverified = the number arrived in the live feed and no run has'
                ' checked it. A row whose id is unproved keeps the numbers it was read with under stats_unverified,'
-               ' with stats_state unverified_id and a reason, and serves no stats until a read proves or refutes the'
-               ' id.')
+               ' with stats_state unverified_id and a reason, and ' + TWO_SOURCE_SENTENCE)
     id_note = (' id_check says what is known about a row\'s fotmob_match_id, from the page\'s own schema.org '
                'SportsEvent block compared with the ids the fixture is keyed by: verified = the page is this '
                'fixture; stale_team_id = the page is this fixture and one team id on the key is stale (its numbers '
@@ -1704,6 +1818,8 @@ def main():
     if _fot_fixed or _fot_refused:
         print('FOTMOB_IDS repaired %d row(s) from their own page | %d refused a team id and published it empty'
               % (_fot_fixed, _fot_refused))
+    if STALE_NO_STATS_CLAUSE in base_note:
+        base_note = base_note.replace(STALE_NO_STATS_CLAUSE, 'and ' + TWO_SOURCE_SENTENCE)
     doc = {
         'schema': 1,
         'block': 'match_stats',
@@ -1778,6 +1894,13 @@ def main():
                               'ys_only': _shipped['ys_only'],
                               'ys_number_unverified': _shipped['unverified'],
                               'stats_unverified_id': sum(1 for r in doc['matches'] if r.get('stats_unverified'))})
+    # 2026-12-10: the fields two sources agree on are served, per field, and the rest stay withheld. It runs on the
+    # rows that ship and after the last label pass, because the label pass is what demotes a row's numbers -
+    # promoting before it would hand the row straight back to `stats_unverified`.
+    _agreed = serve_agreed_stats(doc['matches'])
+    doc['counts'].update({'stats_two_source_rows': _agreed['rows'],
+                          'stats_two_source_fields': _agreed['fields'],
+                          'stats_fields_withheld': _agreed['withheld']})
     # the marker describes the content. This writer used to stamp its own clock, so five body
     # changes today went out under an unchanged stamp (d3386c4, 42bea8e, 712a037, d980172, d5313d4).
     try:

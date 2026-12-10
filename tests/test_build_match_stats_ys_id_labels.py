@@ -138,10 +138,19 @@ class ARunLeavesNoRowClaimingAnUnprovedId(unittest.TestCase):
         self.assertEqual([r for r in rows if r.get('fotmob_id_source') == 'ys_id_same_numbering'], [])
         for r in rows:
             if r.get('stats'):
-                self.assertNotEqual(r.get('stats_state'), 'unverified_id',
-                                    'a row serves stats and says they are unconfirmed: %s' % r.get('match_key'))
+                # 2026-12-10: a row may now serve the fields two independent sources agree on while its id is still
+                # unproved. What the file must never do is serve numbers and leave the reader unable to tell why, so
+                # a row serving stats under an unproved id names its source, and every field it serves is one both
+                # sources carried the same numbers for.
+                if r.get('stats_state') == 'unverified_id':
+                    self.assertEqual(r.get('stats_source'), 'two_sources',
+                                     'a row serves stats under an unproved id and does not say why: %s'
+                                     % r.get('match_key'))
+                    self.assertTrue(all(f.get('status') == 'verified' for f in r['stats']),
+                                    'a row serves a field no second source confirmed: %s' % r.get('match_key'))
+                self.assertEqual(r.get('stats_fields_present'), [f.get('key') for f in r['stats']],
+                                 'the served-key list is not the row\'s served fields: %s' % r.get('match_key'))
             if r.get('stats_unverified'):
-                self.assertNotIn('stats', r)
                 self.assertEqual(r.get('stats_state'), 'unverified_id')
         counts = doc.get('counts') or {}
         for key in ('ys_number_page_verified', 'ys_only', 'ys_number_unverified', 'stats_unverified_id'):

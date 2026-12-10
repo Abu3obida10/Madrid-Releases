@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 import prev_row  # noqa: E402  one lookup for "the row this one replaces", shared by every builder
 import feed_stamp  # noqa: E402  the save-time pass that every writer of a published file shares
+import team_id_fill  # noqa: E402  the one rule for filling a row's ys_team_id from ids the repo already holds
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, 'match_table.json')
@@ -343,11 +344,41 @@ def fill_ties_from_the_file(doc):
             ids = seen.get((r.get('name_ar') or '').strip()) or set()
             if len(ids) == 1:
                 r['ys_team_id'] = next(iter(ids))
-                r['ys_team_id_source'] = 'arabic_name'
+                r['ys_team_id_bound_by'] = ['arabic_name']
                 named += 1
     untied = sum(1 for t in doc.get('tables') or [] for r in (t.get('rows') or [])
                  if not r.get('ys_team_id') and r.get('source_competitor_id'))
     return named, untied
+
+
+def fill_ids(doc, verbose=True):
+    """Fill a row's ys_team_id from the ids this repo already holds, and only when they agree on one.
+
+    Parent 2026-12-10: a row that goes out without ys_team_id while the repo binds that club to one id is a row the
+    join loses - and the join is by id, not by name. Nothing is read from a source here: the ids come from
+    catalogues already in the repo (team_canon, crests_by_id, team_crests, team_name_map, team_names,
+    fotmob_team_ids), and a name two of them claim for two different ids stays empty on purpose. A name is not an
+    identity, and a fill that guesses is worse than a hole.
+    """
+    fill_map, ambiguous = team_id_fill.load_fill_map(ROOT)
+    filled, why_empty = 0, {}
+    for t in doc.get('tables') or []:
+        for r in (t.get('rows') or []):
+            if r.get('ys_team_id'):
+                continue
+            hit = team_id_fill.lookup(fill_map, r.get('name_ar'))
+            if hit:
+                r['ys_team_id'] = hit['team_id']
+                r['ys_team_id_bound_by'] = hit['bound_by']
+                filled += 1
+            else:
+                key = 'name two ids claim' if team_id_fill.lookup(ambiguous, r.get('name_ar')) else 'no id in the repo'
+                why_empty[key] = why_empty.get(key, 0) + 1
+    if verbose:
+        print('ys_team_id filled from ids already in the repo: %d | left empty: %s'
+              % (filled, ', '.join('%s %d' % kv for kv in sorted(why_empty.items())) or 'none'))
+    return filled
+    return filled
 
 
 def main():
@@ -358,6 +389,18 @@ def main():
     doc = json.load(open(TABLE, encoding='utf-8'))
     if '--audit' in sys.argv:
         return audit(doc)
+    if '--fill-ids' in sys.argv:
+        # A builder step, not a hand edit: the published file is changed here by the same rule the build uses,
+        # without one network read, so a table nobody re-fetches today still stops losing its id.
+        filled = fill_ids(doc)
+        if '--write' in sys.argv and filled:
+            doc['updated_at'] = stamp()
+            tmp = TABLE + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(doc, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, TABLE)
+            print('written', TABLE)
+        return 0
     lmap = json.load(open(LMAP, encoding='utf-8'))
     decided = {}
     try:
@@ -470,14 +513,24 @@ def main():
         # identity. Some are tied by the 365scores competitor id this row already carries (club_ties, then the
         # ids that file did not cover read from the source itself), and some resolve to exactly one team id by
         # their Arabic name elsewhere in this same file. The source goes on the row so the number can be checked.
-        _tied = {}
+        # The order is the parent's: the catalogues already in the repo first, because they are cheap and do not
+        # change, then the source read, because it is expensive and can fail. A row the catalogues bound is never
+        # rewritten by the read; a read that disagrees with the catalogues is counted, not applied.
+        _local = fill_ids({'tables': [{'rows': new_rows}]}, verbose=False)
+        stats['tied_by_repo_catalogues'] = stats.get('tied_by_repo_catalogues', 0) + _local
+        _tied, _disagree = {}, 0
         for _r in new_rows:
-            if _r.get('ys_team_id'):
-                continue
             _tie = ties_by_competitor().get(str(_r.get('source_competitor_id') or ''))
-            if _tie:
-                _r['ys_team_id'], _r['ys_team_id_source'] = _tie
-                _tied[_tie[1]] = _tied.get(_tie[1], 0) + 1
+            if not _tie:
+                continue
+            if _r.get('ys_team_id'):
+                if str(_r['ys_team_id']) != str(_tie[0]):
+                    _disagree += 1
+                continue
+            _r['ys_team_id'] = _tie[0]
+            _r['ys_team_id_bound_by'] = [_tie[1]]
+            _tied[_tie[1]] = _tied.get(_tie[1], 0) + 1
+        stats['disagreed_left_as_was'] = stats.get('disagreed_left_as_was', 0) + _disagree
         stats['tied_by_club_ties'] = stats.get('tied_by_club_ties', 0) + _tied.get('club_ties', 0)
         stats['tied_by_competitors_read'] = stats.get('tied_by_competitors_read', 0) + _tied.get('competitors_read', 0)
         table = {'league_id': league_id,
@@ -504,10 +557,12 @@ def main():
     stats['tied_by_arabic_name'] = _named
     stats['untied_with_a_competitor_id'] = _untied
     _rc = ties_read_counts()
-    print('ys_team_id: filled club_ties %(tied_by_club_ties)d, arabic_name %(tied_by_arabic_name)d, '
-          'competitors_read %(tied_by_competitors_read)d | ambiguous_left_empty %(amb)d, failed_read %(fail)d '
+    print('ys_team_id: filled repo_catalogues %(tied_by_repo_catalogues)d, club_ties %(tied_by_club_ties)d, '
+          'competitors_read %(tied_by_competitors_read)d, arabic_name %(tied_by_arabic_name)d | '
+          'ambiguous_left_empty %(amb)d, failed_read %(fail)d, disagreed_left_as_was %(disagreed_left_as_was)d '
           '| still untied with a competitor id %(untied_with_a_competitor_id)d'
-          % dict(stats, amb=_rc.get('ambiguous_left_empty', 0), fail=_rc.get('failed_read', 0)))
+          % dict(stats, amb=_rc.get('ambiguous_left_empty', 0), fail=_rc.get('failed_read', 0),
+                 disagreed_left_as_was=stats.get('disagreed_left_as_was', 0)))
 
     print('linked=%(linked)d unlinked=%(unlinked)d no_table=%(no_table)d refused=%(refused)d updated=%(updated)d added=%(added)d rows=%(rows)d' % stats)
     # A carry that fell back to the name is worth counting: it is the case that breaks when the source rewrites a
@@ -531,6 +586,7 @@ def main():
             return sum(nonnull(v) for v in o)
         return 0 if o is None else 1
     _named = feed_stamp.reapply_team_names_on_tables(doc)
+    fill_ids(doc)
     if _named is not None:
         # the rows of a table this run did not rebuild are carried forward, so their names are decided here too,
         # and each row is stamped with the build time of the table it came from (None when the table has none).

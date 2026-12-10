@@ -33,7 +33,7 @@ class TheFileFillsWhatItAlreadyKnows(unittest.TestCase):
         named, untied = mt.fill_ties_from_the_file(d)
         self.assertEqual(named, 1)
         self.assertEqual(d["tables"][1]["rows"][0]["ys_team_id"], "9770")
-        self.assertEqual(d["tables"][1]["rows"][0]["ys_team_id_source"], "arabic_name")
+        self.assertEqual(d["tables"][1]["rows"][0]["ys_team_id_bound_by"], ["arabic_name"])
         self.assertEqual(untied, 0, "the row is tied now, so it is not in the population that needs a read")
 
     def test_a_name_that_matches_two_ids_is_left_alone(self):
@@ -71,9 +71,9 @@ class TheFileFillsWhatItAlreadyKnows(unittest.TestCase):
         d = doc([row("نادي مقروء", competitor=cid)])
         for t in d["tables"]:
             for r in t["rows"]:
-                r["ys_team_id"], r["ys_team_id_source"] = m[str(r["source_competitor_id"])]
+                r["ys_team_id"], r["ys_team_id_bound_by"] = m[str(r["source_competitor_id"])][0], [m[str(r["source_competitor_id"])][1]]
         self.assertEqual(d["tables"][0]["rows"][0]["ys_team_id"], tid)
-        self.assertEqual(d["tables"][0]["rows"][0]["ys_team_id_source"], "competitors_read")
+        self.assertEqual(d["tables"][0]["rows"][0]["ys_team_id_bound_by"], ["competitors_read"])
 
     def test_a_club_ties_row_is_not_overwritten_by_the_read_file(self):
         m = mt.ties_by_competitor()

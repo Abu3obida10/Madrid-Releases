@@ -1,0 +1,82 @@
+"""No published standings row may go out without an id the repo already knows for that club.
+
+The failure this guards against is the one that costs the whole card: a row joins the club's block, its profile,
+its rank and its top scorer by ys_team_id, and a row that arrives without one falls back to the name - which is
+how two clubs with one name end up sharing a page (parent 2026-12-10: "الربط بالـid مش بالاسم").
+
+So the rule, not the count: a row may be empty only when the repo binds that name to no id, or to more than one.
+The test reads the same catalogues the builder fills from, so it fails the moment a row is built for a club whose
+id the repo already holds - whatever today's total happens to be.
+"""
+import json
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import club_name_key as cnk  # noqa: E402
+import team_id_fill  # noqa: E402
+
+
+def _rows():
+    with open(os.path.join(ROOT, 'match_table.json'), encoding='utf-8') as f:
+        doc = json.load(f)
+    for t in doc.get('tables') or []:
+        for r in t.get('rows') or []:
+            yield t.get('league_name_ar') or t.get('league_name_latin'), r
+
+
+class MatchTableIdsAreFilledWhenKnown(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fill, cls.ambiguous = team_id_fill.load_fill_map(ROOT)
+
+    def test_a_row_whose_club_the_repo_binds_to_one_id_carries_that_id(self):
+        empty = []
+        for league, r in _rows():
+            name = r.get('name_ar')
+            if r.get('ys_team_id') or not name:
+                continue
+            hit = team_id_fill.lookup(self.fill, name)
+            if hit:
+                empty.append('%s: %s -> %s (bound by %s)'
+                             % (league, name, hit['team_id'], ', '.join(hit['bound_by'])))
+        self.assertFalse(empty, '%d row(s) could carry an id the repo already holds and do not:\n  %s'
+                         % (len(empty), '\n  '.join(empty[:25])))
+
+    def test_a_row_never_contradicts_the_id_the_repo_binds_its_name_to(self):
+        bad = []
+        for league, r in _rows():
+            name = r.get('name_ar')
+            if not r.get('ys_team_id') or not name:
+                continue
+            hit = team_id_fill.lookup(self.fill, name)
+            if hit and str(hit['team_id']) != str(r['ys_team_id']):
+                bad.append('%s: %s carries %s, the repo binds it to %s'
+                           % (league, name, r['ys_team_id'], hit['team_id']))
+        self.assertFalse(bad, 'row(s) carry an id their own name is bound to a different id for:\n  %s'
+                         % '\n  '.join(bad[:25]))
+
+    def test_a_name_two_ids_claim_is_not_filled_by_guessing(self):
+        # The ambiguous names are the reason the fill exists rather than a name lookup. If one of them ever
+        # appears in the fill map, the rule has been broken somewhere upstream.
+        for name in self.ambiguous:
+            self.assertNotIn(name, self.fill,
+                             '%r is claimed by %d ids and must not be filled' % (name, len(self.ambiguous[name])))
+
+    def test_the_builder_keeps_the_step(self):
+        # A rule enforced only by the file today is a rule the next build undoes. The fill has to be a step of
+        # the builder that writes the file, not a script someone remembered to run.
+        import build_match_table
+        self.assertTrue(callable(getattr(build_match_table, 'fill_ids', None)),
+                        'build_match_table must expose fill_ids()')
+        with open(os.path.join(ROOT, 'scripts', 'build_match_table.py'), encoding='utf-8') as fh:
+            src = fh.read()
+        main_body = src.split('def main(', 1)[1]
+        self.assertIn('fill_ids(doc)', main_body,
+                      'the build must fill ys_team_id before it writes match_table.json')
+
+
+if __name__ == '__main__':
+    unittest.main()

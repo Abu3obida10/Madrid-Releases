@@ -32,6 +32,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2   # the producer flag compares a lane file against the commit before this one
+      - name: Tests, before any stamp is written
+        # stamp_cycle.py writes the cycle clock every other lane's freshness is judged by, and its exit code is read
+        # by the steps below as a signal (1/2 mean "changed", anything else means "nothing to do"). A wrong exit code
+        # here is a silent lane, so the module that pins the code runs before the stamp does.
+        run: |
+          set -euo pipefail
+          python3 scripts/run_tests.py \
+            tests.test_stamp_cycle_missing_lane_file \
+            tests.test_stamp_cycle_rc \
+            tests.test_workflow_build_once
       - name: Stamp lanes from their own files
         id: stamp
         run: |

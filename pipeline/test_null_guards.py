@@ -41,6 +41,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # run against bytes nothing else writes. The assertions are unchanged.
 TESTDATA = os.path.join(HERE, 'testdata')
 SCRIPTS = ['build_merge.py', 'dedupe.py', 'unk.py', 'reconcile_live.py', 'kickmap.py', 'window.py']
+# 2026-12-10: the build imports the repo's one Arabic fold from ../scripts, and inside the scratch dir
+# that relative path points nowhere, so the guard died on every run with ModuleNotFoundError: ar_text -
+# a red that says nothing about the build it is meant to judge. The module the build imports is copied
+# in with the rest of what the build reads.
+SCRIPTS_DIR = os.path.join(os.path.dirname(HERE), 'scripts')
+SHARED = ['ar_text.py']
 INPUTS = ['fg_all2.json', 'mc_live3.json', 'channel_fill.json', 'ak_days.json', 'ml_live.json',
           'ys_list_links2.json', 'ys_check1.jsonl', 'ys_check2.jsonl']
 OUT_INPUTS = ['schedule_merge_dec4_7.json', 'live_recon.json', 'added_rows.json', 'kickoff_overrides.json',
@@ -60,6 +66,7 @@ def main():
     missing = [f for f in SCRIPTS if not os.path.exists(os.path.join(HERE, f))]
     missing += [f for f in INPUTS if not os.path.exists(os.path.join(TESTDATA, f))]
     missing += [f for f in OUT_INPUTS if not os.path.exists(os.path.join(TESTDATA, 'out', f))]
+    missing += [f for f in SHARED if not os.path.exists(os.path.join(SCRIPTS_DIR, f))]
     if missing:
         print('cannot run, missing inputs:', missing)
         print('(this test needs one real pass of inputs beside it; it does not touch the network)')
@@ -72,6 +79,8 @@ def main():
     os.makedirs(os.path.join(tmp, 'out'), exist_ok=True)
     for f in SCRIPTS:
         shutil.copyfile(os.path.join(HERE, f), os.path.join(tmp, f))
+    for f in SHARED:
+        shutil.copyfile(os.path.join(SCRIPTS_DIR, f), os.path.join(tmp, f))
     for f in INPUTS:
         shutil.copyfile(os.path.join(TESTDATA, f), os.path.join(tmp, f))
     for f in OUT_INPUTS:

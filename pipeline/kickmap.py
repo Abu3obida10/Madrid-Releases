@@ -1,4 +1,7 @@
 import json, datetime as dt, os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+import ar_text as ar  # noqa: E402  the one Arabic fold
 import window
 
 d = json.load(open('out/schedule_merge_dec4_7.json'))

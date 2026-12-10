@@ -661,6 +661,17 @@ def platform_label_unified():
     return _LABEL_UNIFIED['count']
 
 
+def platform_table(doc):
+    """(index, exact) for the file's own table with this lane's additions merged in. One table, two readers."""
+    import build_broadcasts as bb  # noqa: PLC0415  (same directory, one copy of the matcher)
+    aliases = dict((doc or {}).get('platform_aliases') or {})
+    for platform, names in PLATFORM_ALIASES_ADDED.items():
+        have = [str(n) for n in (aliases.get(platform) or [])]
+        aliases[platform] = have + [n for n in names if n not in have]
+    exact = (doc or {}).get('platform_aliases_exact') or {}
+    return bb.build_platform_index(aliases, exact), exact
+
+
 def platform_from_table(channel, idx, exact):
     """(platform, how) from the file's own table: the name as written, then without a trailing number.
 
@@ -700,12 +711,7 @@ def platform_alias_fill(doc, rows):
         import build_broadcasts as bb  # noqa: PLC0415  (same directory, one copy of the matcher)
     except Exception:  # noqa: BLE001
         return 0
-    aliases = dict(doc.get('platform_aliases') or {})
-    for platform, names in PLATFORM_ALIASES_ADDED.items():
-        have = [str(n) for n in (aliases.get(platform) or [])]
-        aliases[platform] = have + [n for n in names if n not in have]
-    idx = bb.build_platform_index(aliases, doc.get('platform_aliases_exact'))
-    exact = doc.get('platform_aliases_exact') or {}
+    idx, exact = platform_table(doc)
     filled = 0
     for r in rows:
         for b in r.get('broadcasts') or []:
@@ -931,7 +937,7 @@ def platform_losses(prev_platform, rows):
 PLATFORM_KINDS_WITHOUT_ONE = ('tv', 'terrestrial')
 
 
-def reject_channel_name_platforms(rows):
+def reject_channel_name_platforms(rows, doc=None):
     """A platform that repeats the row's own channel name is not a platform.
 
     Owner 2026-12-09: five «ثمانية 2» broadcasts, a TIME Sport row and an MBC row showed a channel name in the
@@ -941,6 +947,7 @@ def reject_channel_name_platforms(rows):
     was refused rather than keeping it in the hope that it is right. An app or a stream channel is named after its own platform
     (StarzPlay, Apple TV, stc tv), so there the same name IS the platform and is kept.
     """
+    idx, exact = (platform_table(doc) if doc is not None else (None, None))
     rejected = []
     for r in rows:
         for b in r.get('broadcasts') or []:
@@ -949,6 +956,16 @@ def reject_channel_name_platforms(rows):
                 continue
             if (b.get('channel_kind') or '') not in PLATFORM_KINDS_WITHOUT_ONE:
                 continue
+            # Pipeline parent 2026-12-10 (0234b): the carry from the published row fills a platform this fill then
+            # skips, so the marker alone missed the two values it was written for - MBC and TIME Sport went out of
+            # this function empty and landed in platform_unmapped instead. The question the rejection has to ask is
+            # not who wrote the value but whether the table names it: a channel whose own name the table lists as a
+            # platform is that platform, whichever path carried it in.
+            if idx is not None:
+                named, _how = platform_from_table(b['channel'], idx, exact)
+                if named and norm(named) == norm(p):
+                    b['platform_kept_because'] = 'the alias table names this platform for this channel'
+                    continue
             if b.get('platform_from_alias'):
                 # Pipeline parent 2026-12-10 (0234): this value is the file's own table answering, not a source
                 # repeating the channel's name. MBC and TIME Sport are both - the channel is named after the
@@ -1230,7 +1247,7 @@ def main():
     print('one row per channel: %d rows -> %d | %d collapsed | %d generic parents dropped | %d ids repaired | %d kinds fixed | %d matches touched'
           % (coll['rows_before'], coll['rows_after'], coll['collapsed'], coll['parent_dropped'],
              coll['ids_repaired'], coll['kind_fixed'], coll['matches']))
-    rejected = reject_channel_name_platforms(rows)
+    rejected = reject_channel_name_platforms(rows, doc)
     if rejected:
         print('platform rejected as a channel name: %d rows | %s'
               % (len(rejected), ', '.join('%s=%s' % (x['channel'], x['platform_rejected']) for x in rejected[:5])))

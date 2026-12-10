@@ -282,20 +282,16 @@ FEEDS = [
              '%20OR%20%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83%29&hl=ar&gl=EG&ceid=EG:ar'),
      'lang': 'ar', 'publish': True, 'host': 'almasryalyoum.com', 'strip_suffix': True,
      'filter_sport': True},
-    # The same fault as elwatannews and almasryalyoum above - the plain site: query
-    # reads the whole newspaper and the strict sport filter then has nothing to keep. Measured 2026-12-09 04:57Z
-    # on the same desk, same minute, both queries side by side:
-    #   site:shorouknews.com                        30 rows, 30 inside 24h, 0 pass the strict sport test, 0 on screen
-    #   the query below                             30 rows, 16 inside 24h, 11 pass, 5 inside the 6h window
-    # The five: "أبو ريدة: أضحك من شائعات تدخل صلاح في إقالة حسام حسن", "اتحاد الكرة يعلن عن موعد اختيار حكم لقاء
-    # الزمالك وبيراميدز", "الزمالك يطلب تأجيل مباراته أمام إنبي في كأس مصر", "بعد رحلتي طيران.. الأهلي يصل بولندا",
-    # "غيابات بالجملة عن قائمة المصري أمام الزمالك بالدوري". Same word list as the other two desks, not a third
-    # pattern. filter_sport stays on: الشروق is a whole newspaper and only a row that names the sport belongs here.
+    # 2026-12-10: the site serves its own sport feed and it is read instead of the mirror. Measured at 05:24Z:
+    # https://www.shorouknews.com/sports/rss answers 200 application/rss+xml with 9 rows, every one carrying a
+    # pubDate, 9 of 9 passing the strict sport filter, and not one link on news.google.com. The mirror this
+    # replaces answered 30 rows and all 30 were news.google.com/rss/articles, so the desk kept none and published
+    # nothing while it read as a quiet desk. The site's own pages are no road: /sports answers 200 with article
+    # links that carry a date and no time of day, and sitemap.xml is 500 <loc>s of 2012-era view.aspx pages and
+    # section links. filter_sport stays on: the feed is the sport section, and a row that does not name the sport
+    # still does not belong on the strip.
     {'name': 'shorouknews', 'name_ar': 'الشروق - رياضة',
-     'url': ('https://news.google.com/rss/search?q=site%3Ashorouknews.com%20'
-             '%28%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20OR%20%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9%20OR%20'
-             '%D9%83%D8%B1%D8%A9%20%D8%A7%D9%84%D9%82%D8%AF%D9%85%20OR%20%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A'
-             '%20OR%20%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83%29&hl=ar&gl=EG&ceid=EG:ar'),
+     'url': 'https://www.shorouknews.com/sports/rss',
      'lang': 'ar', 'publish': True, 'host': 'shorouknews.com', 'strip_suffix': True,
      'filter_sport': True},
     {'name': 'elwatannews', 'name_ar': 'الوطن - رياضة',

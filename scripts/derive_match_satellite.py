@@ -115,9 +115,8 @@ def _row_label(cid, name, row):
     published as one unknown row. The row's own name, then its Arabic name, then its id, then the internal key:
     the first one that exists is the label.
     """
-    if not str(cid).startswith("unresolved:"):
-        return cid
-    for candidate in (name, row.get("channel"), row.get("channel_ar"), row.get("channel_id")):
+    for candidate in ((cid if not str(cid).startswith("unresolved:") else None),
+                      name, row.get("channel"), row.get("channel_ar"), row.get("channel_id")):
         if candidate:
             return candidate
     return str(cid)
@@ -609,7 +608,7 @@ def main():
         "coverage": coverage,
         "channels_published": len(published_channels),
         "channels_published_as_app": sorted(app_only_published),
-        "channels_published_as_unknown": sorted(unknown_published),
+        "channels_published_as_unknown": sorted(x for x in unknown_published if x),
         "channels_without_satellite_line": dropped,
         "unsourced_lines_not_published": unsourced,
         "not_printed_lines": not_printed,
@@ -680,7 +679,7 @@ def main():
         "coverage": coverage,
         "channels_published": len(published_channels),
         "channels_published_as_app": sorted(app_only_published),
-        "channels_published_as_unknown": sorted(unknown_published),
+        "channels_published_as_unknown": sorted(x for x in unknown_published if x),
         "unsourced_lines_not_published": unsourced,
         "not_printed_lines": not_printed,
         "channels_whose_lines_changed": len(stale_compared),

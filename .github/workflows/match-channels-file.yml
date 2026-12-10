@@ -29,11 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures
+        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures tests.test_a_page_is_backfilled_from_the_read
       - name: Build match_channels.json
         run: |
           MC_YS_PAGES=2 MC_YS_GAP=20 python3 scripts/refresh_channels.py
           python3 scripts/merge_channel_fill.py --write
+          # 2026-12-10: the ys lane writes a pair only when the row does not already carry the
+          # channel, so pairs written on earlier cycles keep a site label and no page while channel_ys_layer.json
+          # holds the url and fetched_at of the read that produced the name. This puts them back: only where the
+          # page is empty, only from a read that happened, and never over a page already there.
+          python3 scripts/backfill_pair_pages.py --write
           python3 scripts/build_broadcasts.py --write
           python3 scripts/channel_merge.py --write
           python3 scripts/channels_side_order.py --write

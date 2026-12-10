@@ -3237,7 +3237,7 @@ COMMENTATOR_PAGE_STATES = (
     'page_in_store_not_attached',     # a committed file holds a page for this fixture that we could not attach
     'source_publishes_no_commentator',  # the source's own page carries no commentator for a finished
                                       # match, on a sampled finding recorded in channel_ys_layer.json
-    'no_page_found',                  # the fixture has a page; nothing on it is about the name
+    'fixture_page_carries_no_name',   # the fixture's own page exists and carries no name for this row
     'no_link',                        # the fixture has no page at all
 )
 
@@ -3323,7 +3323,7 @@ def settle_commentator_page_state(rec, page_index=None, fg_pages=None, page_read
         ev = {'source_url': page['source_url'], 'read_at_utc': page['read_at_utc'],
               'error': page['error'], 'read_from': page['read_from']}
     else:
-        state = 'no_page_found'
+        state = 'fixture_page_carries_no_name'
         ev = {'source_url': rec.get('source_url')}
     # The ysscores page for a finished match carries no broadcaster at all,
     # and that is a fact about that page whichever other page answered the question. It is noted on the evidence

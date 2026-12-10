@@ -88,14 +88,14 @@ class TheEightStates(unittest.TestCase):
         B.settle_commentator_page_state(rec, {}, {})
         self.assertEqual(rec['commentator_page_state'], 'no_link')
 
-    def test_a_fixture_whose_page_says_nothing_about_the_name_says_no_page_found(self):
+    def test_a_fixture_whose_own_page_carries_no_name_says_so(self):
         rec = row(source_url='https://www.kooora.com/?m=1')
         B.settle_commentator_page_state(rec, {}, {})
-        self.assertEqual(rec['commentator_page_state'], 'no_page_found')
+        self.assertEqual(rec['commentator_page_state'], 'fixture_page_carries_no_name')
 
     def test_a_row_that_has_the_page_for_its_name_carries_no_state(self):
         rec = row(commentator_provenance={'source_url': PAGE, 'read_at_utc': WHEN},
-                  commentator_page_state='no_page_found', commentator_page_evidence={'x': 1})
+                  commentator_page_state='fixture_page_carries_no_name', commentator_page_evidence={'x': 1})
         B.settle_commentator_page_state(rec, {}, {})
         self.assertNotIn('commentator_page_state', rec)
         self.assertNotIn('commentator_page_evidence', rec)
@@ -212,7 +212,7 @@ class AFailedAttemptOnOneStoreSaysNothingAboutTheRowsOwnPage(unittest.TestCase):
     def test_the_page_the_row_carries_is_not_a_page_we_read(self):
         rec = row(source_url='https://www.kooora.com/?m=1')
         B.settle_commentator_page_state(rec, {}, {})
-        self.assertEqual(rec['commentator_page_state'], 'no_page_found')
+        self.assertEqual(rec['commentator_page_state'], 'fixture_page_carries_no_name')
         self.assertNotIn('read_at_utc', rec['commentator_page_evidence'])
 
 

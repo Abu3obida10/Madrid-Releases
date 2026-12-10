@@ -118,5 +118,43 @@ class Registry(unittest.TestCase):
         self.assertEqual(c['terrestrial'], sum(1 for x in CHANNELS if x.get('kind') == 'terrestrial'))
 
 
+class TheFourChannelsBuiltFromTheDirectory(unittest.TestCase):
+    """beIN Xtra 4-7 had a name and no line, while the KingOfSat directory this repo
+    already holds lists each of them on two transponders. The lines are built from that directory, not from a read in
+    this cycle, so every one of them says verified_in_round false and names the directory it came from."""
+
+    IDS = ('beinsportsxtra4', 'beinsportsxtra5', 'beinsportsxtra6', 'beinsportsxtra7')
+
+    def rows(self):
+        return {c['channel_id']: c for c in CHANNELS if c['channel_id'] in self.IDS}
+
+    def test_each_channel_carries_both_transponders(self):
+        got = {k: sorted(s['position'] for s in v.get('satellites') or []) for k, v in self.rows().items()}
+        want = {k: (['26.0E', '7.3W'] if k == 'beinsportsxtra4' else ['26.0E', '8.0W']) for k in self.IDS}
+        self.assertEqual(got, want)
+
+    def test_no_line_claims_a_read_this_cycle(self):
+        bad = [(c['channel_id'], s['position']) for c in self.rows().values() for s in c['satellites']
+               if s.get('verified_in_round') is not False]
+        self.assertEqual(bad, [])
+
+    def test_every_line_names_the_directory_it_came_from(self):
+        bad = [(c['channel_id'], s['position']) for c in self.rows().values() for s in c['satellites']
+               if not any('kingofsat' in x.lower() for x in s.get('sources') or [])]
+        self.assertEqual(bad, [])
+
+    def test_the_clear_line_and_the_encrypted_line_are_not_swapped(self):
+        # beIN Xtra 7 is clear on 8.0W 11012.8 H and encrypted on 26.0E 10850 V. A viewer sent to look for a key on a
+        # clear channel is worse off than one told nothing, so the two lines are pinned apart by position.
+        xtra7 = self.rows()['beinsportsxtra7']['satellites']
+        self.assertEqual({s['position']: s['encryption'] for s in xtra7},
+                         {'8.0W': 'clear', '26.0E': 'encrypted'})
+
+    def test_a_channel_with_no_line_anywhere_still_says_so(self):
+        en = [c for c in CHANNELS if c['channel_id'] == 'beinsports2en'][0]
+        self.assertEqual(en.get('satellites'), [])
+        self.assertTrue(en.get('line_not_recorded'))
+
+
 if __name__ == '__main__':
     unittest.main()

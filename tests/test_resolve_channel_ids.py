@@ -59,6 +59,19 @@ class Resolution(unittest.TestCase):
         self.assertIsNone(got)
         self.assertIn("only a", basis)
 
+    def test_a_brand_row_with_no_line_and_no_reason_is_still_only_a_name(self):
+        # بي إن سبورت is a family, not a channel: a source naming it is not naming what a viewer can watch.
+        got, basis = R.resolve({"channel": "بي إن سبورت", "channel_kind": "tv"}, self.by_name, self.by_id)
+        self.assertIsNone(got)
+        self.assertIn("only a name", basis)
+
+    def test_a_numbered_channel_that_states_why_it_has_no_line_resolves(self):
+        # beIN Xtra 5 is a channel a source names as a fixture's carrier; the book simply
+        # holds no transponder line for it and says so in line_not_recorded. That row is not hollow.
+        got, basis = R.resolve({"channel": "beIN Xtra 5", "channel_kind": "tv"}, self.by_name, self.by_id)
+        self.assertEqual(got, "beinsportsxtra5")
+        self.assertIn("exact", basis)
+
 
 class TheLiveFile(unittest.TestCase):
     def test_the_unresolved_population_only_goes_down(self):

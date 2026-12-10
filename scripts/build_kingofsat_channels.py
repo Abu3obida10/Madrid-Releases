@@ -296,8 +296,17 @@ def annotate(ours, side):
     out = json.loads(json.dumps(ours))
     for ch in out.get('channels') or []:
         rec = by_id.get(ch.get('channel_id'))
-        count = rec['source_count'] if rec else 1
-        ch['source_count'] = count
+        # a channel this directory holds no record for has no source behind it, and it was
+        # handed source_count 1 - a number nothing supports, on a row that carries no line at all. The rule the lines
+        # already follow applies to the channel too: no record, no count. The two family rows the book carries without
+        # a transponder (بي إن سبورت, إم بي سي) and the five channels added on 2026-12-10 are where it showed.
+        if rec and rec.get('source_count') is not None:
+            ch['source_count'] = rec['source_count']
+        elif ch.get('satellites'):
+            # a line exists and this directory did not confirm it: one source, which is what the field already said
+            ch['source_count'] = 1
+        else:
+            ch.pop('source_count', None)
         for s in ch.get('satellites') or []:
             hit = None
             if rec:

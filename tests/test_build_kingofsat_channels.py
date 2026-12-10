@@ -177,6 +177,42 @@ class OperatorConfirmation(unittest.TestCase):
         self.assertEqual([ln.get('source_count') for ln in lines], [1, 3, None])
 
 
+class AChannelWithNoLine(unittest.TestCase):
+    """A channel this directory holds no record for carries no source_count, not a 1.
+
+    the five channels added that day (beIN Xtra 4-7, beIN Sports 2 English) are app-only
+    rows with no transponder line, and the annotator handed each of them source_count 1 - a number nothing supports,
+    the same defect as a state with no read behind it. The lines already followed the rule; now the channel does.
+    """
+
+    def test_a_channel_with_no_record_carries_no_source_count(self):
+        ours_doc = {'channels': [{'channel_id': 'beinsportsxtra4', 'channel_ar': 'بي إن سبورت إكسترا 4',
+                                  'satellites': []}], 'counts': {}}
+        served = bkc.annotate(ours_doc, {'our_channels': []})
+        self.assertNotIn('source_count', served['channels'][0])
+        self.assertNotEqual(served['channels'][0].get('source_count'), 1)
+
+    def test_a_stale_one_on_a_row_with_no_line_is_removed(self):
+        ours_doc = {'channels': [{'channel_id': 'mbc', 'channel_ar': 'إم بي سي', 'source_count': 1,
+                                  'satellites': []}], 'counts': {}}
+        served = bkc.annotate(ours_doc, {'our_channels': []})
+        self.assertNotIn('source_count', served['channels'][0])
+
+    def test_a_channel_the_directory_holds_keeps_its_own_count(self):
+        ours_doc = {'channels': [{'channel_id': 'x', 'channel_ar': 'X', 'satellites': []}], 'counts': {}}
+        served = bkc.annotate(ours_doc, {'our_channels': [{'channel_id': 'x', 'source_count': 2, 'entries': []}]})
+        self.assertEqual(served['channels'][0]['source_count'], 2)
+        self.assertEqual(served['counts']['with_two_sources'], 1)
+
+    def test_a_channel_with_a_line_the_directory_does_not_confirm_still_says_one(self):
+        # 39 rows in the book are like this: they carry a line, this directory holds no record for them, and 1 is the
+        # fact the field already stated. Only a row with no line and no record loses it.
+        ours_doc = {'channels': [{'channel_id': 'beinsportsxtra1', 'channel_ar': 'بي إن سبورت إكسترا 1',
+                                  'satellites': [{'position': '26.0E', 'frequency': 10810.0}]}], 'counts': {}}
+        served = bkc.annotate(ours_doc, {'our_channels': []})
+        self.assertEqual(served['channels'][0]['source_count'], 1)
+
+
 class FrequencyKeyShape(unittest.TestCase):
     """A satellite entry's frequency lives under one of two keys, and a null one must never raise.
 

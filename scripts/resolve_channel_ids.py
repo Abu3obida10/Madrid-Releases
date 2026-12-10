@@ -81,13 +81,20 @@ def kind_of(by_id, cid):
 
 
 def hollow(by_id, cid):
-    """A registry row that is only a name: no satellite line and no platform.
+    """A registry row that is only a name: no satellite line, no platform, and no record of one being missing.
 
     Owner 2026-12-07: a source naming a package is not a channel. Resolving "beIN Sports" or "MBC" to a row like
     that published a name with no frequency and no way to watch, which reads as a channel rather than as a gap.
+
+    the rule was written for a brand row, and it was reading a numbered channel the same
+    way. beIN Xtra 5 is a channel a source names as a fixture's carrier; this repo simply holds no transponder line
+    for it, and the book now says so in `line_not_recorded` with the reason on the row. A row that states why it
+    carries no line is not hollow - it is a channel whose line nobody has recorded yet - and it resolves. A row that
+    says nothing (بي إن سبورت, إم بي سي) is still only a name and still does not.
     """
     row = by_id.get(cid) or {}
-    return not (row.get('satellites') or []) and not row.get('platform')
+    return (not (row.get('satellites') or []) and not row.get('platform')
+            and not row.get('line_not_recorded'))
 
 
 def resolve(entry, by_name, by_id):

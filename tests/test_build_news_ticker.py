@@ -16,6 +16,25 @@ NOW = B.dt.datetime(2026, 12, 6, 21, 30, tzinfo=B.dt.timezone.utc)
 def posts(*rows):
     return {'chan': list(rows)}
 
+
+def distinct_rows(count, minutes_from=30, step=1):
+    """Rows that survive both the id and the story dedupe, for a test that needs a full window.
+
+    A window is judged before the story dedupe runs, but a test that also looks at the served file needs lines that
+    reach it: thirty headlines from one template are one story to `dedupe_stories` and one id to `item_id`, so the
+    words differ here and a digit differs with them - a disagreeing number is a different story by the dedupe's
+    own rule.
+    """
+    subjects = ('الأهلي', 'الزمالك', 'بيراميدز', 'الإسماعيلي', 'المصري', 'سموحة', 'الجونة', 'إنبي', 'الاتحاد',
+                'المقاولون')
+    actions = ('يتعاقد مع مدرب جديد', 'يفوز على ضيفه بهدفين', 'يستعد لمواجهة قوية', 'يعلن إصابة لاعبه',
+               'يبيع نجمه للمنافس')
+    out = []
+    for i in range(count):
+        when = (NOW - B.dt.timedelta(minutes=minutes_from + i * step)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        out.append((when, 'مباراة %s %s في الدوري المصري %d' % (subjects[i % 10], actions[i // 10], i)))
+    return out
+
 # A desk that refuses us, as a fixture. 2026-12-10: alaraby_sport left FEEDS for DESKS_REMOVED, so the
 # refused_known machinery needs an entry that is not a member of the declared list to keep being tested.
 REFUSED_ENTRY = {'name': 'refused_desk', 'name_ar': 'الشروق - رياضة',
@@ -189,14 +208,13 @@ class TickerTests(unittest.TestCase):
 
     def test_the_log_keeps_the_day_the_served_file_does_not(self):
         # a strip that the two-hour tier can fill: the five-hour-old line stays in the log and off the screen.
-        # 2026-12-10: the ladder is why this needs six fresh lines - with two, the file would reach for the old
-        # one on purpose, and this test is about the log, not about the ladder.
-        fresh = [('2026-12-06T20:%02d:00Z' % i,
-                  'مباراة الأهلي والزمالك في الدوري المصري رقم %d' % i) for i in range(0, 6)]
+        # 2026-12-10: the ladder is why this needs a full floor of fresh lines - with fewer, the file reaches for
+        # the old one on purpose (that is the ladder doing its job), and this test is about the log.
+        fresh = distinct_rows(B.CONTENT_FLOOR_ITEMS)
         fresh.append(('2026-12-06T05:00:00Z', 'مباراة ريال مدريد وإشبيلية في الليغا اليوم'))
         items, log = B.build(posts(*fresh), NOW)
-        self.assertEqual(len(items), 6)
-        self.assertEqual(len(log), 7)
+        self.assertEqual(len(items), B.CONTENT_FLOOR_ITEMS)
+        self.assertEqual(len(log), B.CONTENT_FLOOR_ITEMS + 1)
         self.assertNotIn('إشبيلية', ' '.join(i['title_ar'] for i in items))
         self.assertGreater(B.age_minutes('not-a-date', NOW), 360)
 
@@ -2527,19 +2545,53 @@ class TheWindowIsFixedTest(unittest.TestCase):
         def at(minutes):
             return (now - B.dt.timedelta(minutes=minutes)).strftime('%Y-%m-%dT%H:%M:%SZ')
 
-        full = [{'published_at': at(10 + i)} for i in range(30)]
+        floor = B.CONTENT_FLOOR_ITEMS
+        full = [{'published_at': at(10 + i)} for i in range(floor)]
         self.assertEqual(B.choose_display_window(full, now)['minutes'], 120)
-        thin = [{'published_at': at(10 + i)} for i in range(3)] + [{'published_at': at(200 + i)} for i in range(9)]
+        # the fresh tier is short of the floor and the next tier holds it
+        thin = ([{'published_at': at(10 + i)} for i in range(3)]
+                + [{'published_at': at(200 + i)} for i in range(floor - 3)])
         chosen = B.choose_display_window(thin, now)
         self.assertEqual(chosen['minutes'], 360)
         self.assertEqual(chosen['first_window_items'], 3)
-        self.assertEqual(chosen['items'], 12)
+        self.assertEqual(chosen['items'], floor)
         empty = [{'published_at': at(2000 + i)} for i in range(3)]
         self.assertEqual(B.choose_display_window(empty, now)['minutes'], 1440)
 
+
+class TheStripDoesNotChangeSizeEveryBuild(unittest.TestCase):
+    """A window is kept until a narrower one holds twice the floor.
+
+    Measured 2026-12-10 04:07Z: the narrow tier held 5 lines, the gate went red on those 5, and the wider tier held
+    167 from 23 sources. With the floor at 5 and a bare comparison the strip would have flipped between the two on
+    consecutive builds as a single line aged out or arrived - a screen that changes size every five minutes.
+    """
+
+    NOW = B.dt.datetime(2026, 12, 10, 2, 0, tzinfo=B.dt.timezone.utc)
+
+    def rows(self, inside_narrow):
+        def at(minutes):
+            return (self.NOW - B.dt.timedelta(minutes=minutes)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        return [{'published_at': at(10 + i)} for i in range(inside_narrow)]
+
+    def test_a_widened_window_is_kept_while_the_narrow_one_only_just_holds_the_floor(self):
+        rows = self.rows(B.CONTENT_FLOOR_ITEMS + 5)
+        self.assertEqual(B.choose_display_window(rows, self.NOW)['minutes'], 120)
+        self.assertEqual(B.choose_display_window(rows, self.NOW, 360)['minutes'], 360)
+
+    def test_it_comes_back_when_the_narrow_window_is_really_full(self):
+        rows = self.rows(B.CONTENT_FLOOR_ITEMS * 2)
+        self.assertEqual(B.choose_display_window(rows, self.NOW, 360)['minutes'], 120)
+
+    def test_the_previous_window_is_read_from_the_file_it_publishes(self):
+        self.assertEqual(B.doc_window({'window': {'minutes': 360}}), 360)
+
+    def test_the_ladder_and_the_gate_read_one_floor(self):
+        self.assertFalse(hasattr(B, 'DISPLAY_MIN_LINES'),
+                         'the floor lives in CONTENT_FLOOR_ITEMS; a second copy is how the two answers drift')
+
     def test_the_file_states_the_window_it_used(self):
-        rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                 'مباراة الأهلي وبيراميدز في الدوري المصري رقم %d' % i) for i in range(6)]
+        rows = distinct_rows(B.CONTENT_FLOOR_ITEMS)
         stats = {}
         items, _ = B.build({'chan': rows}, NOW, stats=stats)
         self.assertTrue(items)
@@ -2562,8 +2614,7 @@ class TheWindowIsFixedTest(unittest.TestCase):
         self.assertTrue(reached[0].get('past_window'))
 
     def test_a_fed_strip_does_not_serve_the_ten_hour_old_headline(self):
-        rows = [((NOW - B.dt.timedelta(minutes=30 + i)).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                 'مباراة الأهلي وبيراميدز في الدوري المصري رقم %d' % i) for i in range(6)]
+        rows = distinct_rows(B.CONTENT_FLOOR_ITEMS)
         rows.append(((NOW - B.dt.timedelta(minutes=600)).strftime('%Y-%m-%dT%H:%M:%SZ'),
                      'مباراة ريال مدريد وإشبيلية في الليغا منذ عشرة ساعات'))
         stats = {}

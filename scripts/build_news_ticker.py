@@ -562,10 +562,11 @@ assert DISPLAY_MINUTES <= DISPLAY_MINUTES_MAX
 # The freshness window is a floor on freshness, not a licence to show an empty strip. Measured on the served
 # history (2026-12-08 14:00Z to 2026-12-09 21:00Z, hourly): the file holds 240 lines all evening and falls to
 # 199 at 03:00Z, 76 at 04:00Z and 38 at 06:00Z - so a thin screen is a real hour of the night, not a bad build.
-# The ladder only moves when the fresher tier cannot fill the strip: the first tier that holds MIN lines wins, and
-# a night with 208 lines inside two hours never leaves the first tier at all.
+# The ladder only moves when the fresher tier cannot fill the strip, and "fill" is CONTENT_FLOOR_ITEMS - the same
+# number the gate uses to decide the strip is not being fed. It is read from there instead of written here:
+# measured 2026-12-10 04:07Z, the two disagreed on the same build - the ladder stopped at the first tier holding
+# five lines and called the strip filled while the gate called those five lines empty - and a strip cannot be both.
 DISPLAY_TIERS = (120, 360, 1440)
-DISPLAY_MIN_LINES = 5
 assert DISPLAY_TIERS[0] == DISPLAY_MINUTES
 assert list(DISPLAY_TIERS) == sorted(DISPLAY_TIERS)
 assert DISPLAY_TIERS[0] <= DISPLAY_MINUTES_MAX
@@ -582,22 +583,37 @@ def display_minutes(stats=None):
     return minutes if minutes in DISPLAY_TIERS else DISPLAY_MINUTES
 
 
-def choose_display_window(items, now):
-    """The narrowest tier that puts at least DISPLAY_MIN_LINES on the screen, with what it holds.
+def choose_display_window(items, now, previous_minutes=None):
+    """The tier the strip is shown at, with what it holds.
 
-    A strip of four lines is a screen that looks broken; a strip of five lines two hours old, each one carrying
-    its age, is a screen that is honestly quiet. Widening costs freshness, so it happens only when the narrower
-    tier cannot do the job, and the tier that was used is written down in the file.
+    A window is kept while it holds CONTENT_FLOOR_ITEMS lines, widened when it cannot, and left for a narrower
+    one only when that one holds twice the floor. The floor is the gate's own number, because the question is the
+    same question: a strip the ladder calls filled and the gate calls empty is a strip that is both. Measured
+    2026-12-10 04:07Z: the narrow tier held 5 lines and the gate went red on those 5 while the ladder, whose own
+    floor was 5, called it filled - the wider tier held 167 lines from 23 sources.
+
+    The doubling is the way back, not a second floor. At the floor itself a strip hovers between tiers on
+    consecutive builds: one line ages out, it widens; one arrives, it narrows again. A screen that changes size
+    every five minutes is its own defect, so the way back needs the narrower tier to hold more than it needs to
+    stay.
     """
-    counts = {}
+    floor = CONTENT_FLOOR_ITEMS
+    counts = {m: sum(1 for it in items or () if age_minutes(it.get('published_at'), now) <= m)
+              for m in DISPLAY_TIERS}
+    start = previous_minutes if previous_minutes in DISPLAY_TIERS else DISPLAY_TIERS[0]
+    chosen = DISPLAY_TIERS[-1]
     for minutes in DISPLAY_TIERS:
-        counts[minutes] = sum(1 for it in items or ()
-                              if age_minutes(it.get('published_at'), now) <= minutes)
-        if counts[minutes] >= DISPLAY_MIN_LINES:
-            return {'minutes': minutes, 'items': counts[minutes],
-                    'first_window_items': counts[DISPLAY_MINUTES], 'tier': DISPLAY_TIERS.index(minutes)}
-    return {'minutes': DISPLAY_TIERS[-1], 'items': counts[DISPLAY_TIERS[-1]],
-            'first_window_items': counts[DISPLAY_MINUTES], 'tier': len(DISPLAY_TIERS) - 1}
+        if minutes >= start and counts[minutes] >= floor:
+            chosen = minutes
+            break
+    for minutes in DISPLAY_TIERS:
+        if minutes >= chosen:
+            break
+        if counts[minutes] >= floor * 2:
+            chosen = minutes
+            break
+    return {'minutes': chosen, 'items': counts[chosen],
+            'first_window_items': counts[DISPLAY_MINUTES], 'tier': DISPLAY_TIERS.index(chosen)}
 
 
 def doc_window(stats=None):
@@ -634,6 +650,9 @@ DEAD_AFTER_DAYS = 7
 # The floor and the freshness a strip needs before a quiet desk stops colouring the
 # gate. Both sit outside the measured range on 405 builds (in-window items min 38; newest item age max 54), so
 # they cannot fire on a healthy night and they do fire on a dead one.
+# CONTENT_FLOOR_ITEMS has two readers and one value: the gate asks whether the strip is being fed, and the display
+# ladder asks whether its window is full enough to keep. They are the same question about the same strip, so a
+# second copy of the number would only be a way for the two answers to drift apart.
 CONTENT_FLOOR_ITEMS = 30
 CONTENT_FRESH_MIN = 90
 
@@ -3481,7 +3500,7 @@ def apply_source_share(ordered, limit, share=SOURCE_SHARE, stats=None):
     return items
 
 def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(), clips=None,
-          videos=None, stats=None, graphic=None, names_ar=None, articles=None):
+          videos=None, stats=None, graphic=None, names_ar=None, articles=None, prev_window_minutes=None):
     """Pure: (items, log_items). posts_by_channel: {channel: [(published_at, text)]}.
 
     feeds: [{'name', 'publish', 'rows': [(published_at, text, url)]}] - the second layer, already fetched.
@@ -3693,7 +3712,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     deep = items
     # the window is one fixed number, and every count after this line reads it: the filter, the carry, the
     # per-desk display counts and the file's own max_age_minutes
-    window = choose_display_window(deep, now)
+    window = choose_display_window(deep, now, prev_window_minutes)
     (stats if stats is not None else {}).setdefault('window', {}).update(window)
     # The six-hour rule is enforced here as well as stated in max_age_minutes, so the
     # served file never carries a headline older than the window whether or not the app reads the field yet. The
@@ -4638,14 +4657,17 @@ def main(argv):
             now = dt.datetime.strptime(a.split('=', 1)[1], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
     prev_items = []
     prev_health = {}
+    prev_window = None
     try:
         with open(OUT, encoding='utf-8') as f:
             _prev_doc = json.load(f)
         prev_items = _prev_doc.get('items') or []
         prev_health = _prev_doc.get('source_health') or {}
+        prev_window = _prev_doc.get('window_minutes')
     except (OSError, ValueError):
         prev_items = []
         prev_health = {}
+        prev_window = None
     video_cache = load_video_cache()
     channel_cache = load_channel_cache()
     posts, per = {}, {}
@@ -4833,7 +4855,7 @@ def main(argv):
     save_video_cache(video_cache)
     items, log_items = build(posts, now, feeds=feeds, prev_items=prev_items, failed_sources=failed_sources,
                              clips=clips, videos=videos, stats=stats, graphic=graphic, names_ar=names_ar,
-                             articles=articles)
+                             articles=articles, prev_window_minutes=prev_window)
     # The list that ships is the one worth spending the body budget on. build() stays
     # pure - it fetches nothing - so the backfill sits here, after the window and the cap have decided what the
     # reader will actually be able to open.

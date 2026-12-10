@@ -503,7 +503,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
         # the page's own default clock is not a kickoff: a row whose clock is repeated down the page and is not one of
         # its competition's recorded slots is built with no time, and says which read said what.
         default_clock = {} if zone_unknown else default_clock_strips(parsed, day, zone, slots=slots, comps=comps,
-                                                                    aliases=aliases)
+                                                                    aliases=aliases, pairs=pairs)
         # the clock and the zone cannot be tied together from this response, so they are checked against each other
         # here: a page whose known fixtures all land the same non-zero offset away is a page read in another zone,
         # and none of its times is a kickoff.
@@ -512,6 +512,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
         for r in parsed:
             pair = tuple(r['ids'])
             clock_reason = default_clock.get(pair)
+            clock_guard = 'repeated_clock' if clock_reason else None
             if not clock_reason and zone_gap and pair not in pairs:
                 clock_reason = ('الصفحة اتقرت بزون يخالف %d ماتش معروف على نفس الصفحة بفرق %d ساعة — الوقت مش معلن'
                                 % (zone_checked, zone_gap))
@@ -519,6 +520,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 # the clock and the zone came from different responses on 2026-12-10 and eight rows published a
                 # time nine hours out; a derived time its own competition has never played at is not a kickoff
                 clock_reason = implausible_reason(r['comp'], kickoff_utc(day, r['clock'], zone), hours)
+                clock_guard = 'implausible' if clock_reason else clock_guard
             if zone_unknown:
                 ko = None
                 key = '%s|NA|ys:%s|ys:%s' % (day.isoformat(), r['ids'][0], r['ids'][1])
@@ -542,6 +544,7 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 if clock_reason:
                     skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
                                     'match_id': r['match_id'], 'code': 'pair_in_channels_clock_unread',
+                                    'clock_guard': clock_guard,
                                     'reason': clock_reason + ' (والزوج موجود في match_channels، فالوقت هناك من قراية '
                                               'تانية)'})
                     continue
@@ -679,7 +682,7 @@ def followed_names(path=ALIAS_TABLE):
 SLOTS_PATH = os.path.join(ROOT, 'data', 'kickoff_slots.json')
 
 
-def default_clock_strips(parsed, day, zone, slots=None, comps=None, aliases=None):
+def default_clock_strips(parsed, day, zone, slots=None, comps=None, aliases=None, pairs=None):
     """{ids tuple: reason} for the rows on one day page whose clock is the page's default, not the competition's.
 
     2026-12-10: nine La Liga fixtures reached the centre carrying 14:00Z, all nine from one read of a day page that
@@ -692,6 +695,13 @@ def default_clock_strips(parsed, day, zone, slots=None, comps=None, aliases=None
     A competition with no recorded slots is not judged: there is nothing to compare against, so its rows keep what
     the page said. That is the difference between a shared clock that is a real round (three o'clock on a Saturday)
     and one that is not.
+
+    2026-12-10 (parent): the slots table is not the only record of when a competition plays - the channel row for
+    the fixture is, and for one pair it is direct evidence. Measured over the next four days: 21 of the 53 refused
+    clocks were this rule turning down a clock the row already held to the minute (فولهام x برينتفورد printed
+    07:00 ص, which is 15:00Z in the zone the page named, and match_channels holds 15:00Z). A shared clock that
+    converts to the kickoff the file already carries is not the page's default. `pairs` is that check, and it can
+    only ever confirm a row that exists: a fixture with no row still has nothing but the slots table.
     """
     if zone is None or not parsed:
         return {}
@@ -734,6 +744,10 @@ def default_clock_strips(parsed, day, zone, slots=None, comps=None, aliases=None
                     continue
                 allowed |= rule.get('utc') or set()
             if not allowed or hhmm in allowed:
+                continue
+            own = (pairs or {}).get(tuple(r['ids']))
+            if own and str(own)[:10] == day_iso and str(own)[11:16] == hhmm:
+                # the row this pair already carries is this very minute: the shared clock is the kickoff
                 continue
             out[tuple(r['ids'])] = (
                 'الصفحة طبعت الساعة %s على %d ماتشات في نفس القراية، وهي مش من أوقات %s المسجّلة — الوقت مش معلن'

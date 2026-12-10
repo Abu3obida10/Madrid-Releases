@@ -207,6 +207,41 @@ def fresh_drop_warning(fresh, prev_fresh, carried):
             % (fresh, prev_fresh, drop, carried))
 
 
+# 2026-12-10: this builder already refused to write a total smaller than the published one. That guard was read
+# off a file whose shape it never checked, and at 13:25:49Z the published table was replaced by another writer's
+# skeleton, {"rows": [], "built": "player_names_ar.json"} - a document with no `names` key at all. This builder
+# then read "0 names published", the comparison passed, and its 13:26:30 run wrote a table with 0 names over one
+# that had held 3921. A count is only a floor when the file it was read from is the file this builder writes, so
+# the shape is checked first. The drop allowance is stated here rather than implied: 0 means any drop refuses.
+NAME_DROP_TOLERANCE = 0
+
+
+def refusal(names, published):
+    """Why this build must not write over `published`, or None when it may.
+
+    Three refusals, and each one prints the numbers it refused on:
+      * the published file is not this builder's document - no `block`, or no `names` map - so its count is not a
+        floor and writing over it would replace whatever it actually is with this build's result;
+      * this build resolves nothing while the published file carries names;
+      * the total drops by more than NAME_DROP_TOLERANCE.
+    """
+    if published is None:
+        return None
+    if not isinstance(published, dict) or published.get('block') != 'player_names_ar' \
+            or not isinstance(published.get('names'), dict):
+        block = published.get('block') if isinstance(published, dict) else type(published).__name__
+        keys = sorted(published)[:8] if isinstance(published, dict) else []
+        return ('the published file is not this builder\'s document: block=%r, keys=%s. Its names cannot be '
+                'counted, so a comparison against it proves nothing' % (block, keys))
+    before = len(published['names'])
+    if not names and before:
+        return 'this build resolves 0 names and the published file carries %d' % before
+    if len(names) < before - NAME_DROP_TOLERANCE:
+        return ('this build resolves %d names, the published file carries %d (NAME_DROP_TOLERANCE %d)'
+                % (len(names), before, NAME_DROP_TOLERANCE))
+    return None
+
+
 def carry_forward(names, prev, prev_updated_at=None):
     """Keep entries this build cannot re-derive.
 
@@ -229,6 +264,40 @@ def carry_forward(names, prev, prev_updated_at=None):
                                      'read' if v.get('read_at') else 'file_write')
             carried += 1
     return out, carried
+
+
+def write_guarded(doc, names, path, fresh=0, carried=0, unresolved=0, feed_updated=None):
+    """Write doc to path, or refuse and say what would have been written and what was kept.
+
+    2026-12-10: the refusal lived inline in main() as two lines that printed one sentence, and the run that wiped
+    the table was a run that never reached them. It is a function so a test can put a skeleton file in front of it
+    and see the refusal, the numbers, and the file left exactly as it was.
+    """
+    published = None
+    if os.path.exists(path):
+        try:
+            published = json.load(open(path, encoding='utf-8'))
+        except Exception as exc:
+            print('REFUSING to write: the published file could not be read (%s)' % exc)
+            print('  would have written: %d names (%d fresh, %d carried), %d unresolved'
+                  % (len(names), fresh, carried, unresolved))
+            print('  kept: the published file as it is')
+            return 1
+        why = refusal(names, published)
+        if why:
+            print('REFUSING to write: %s' % why)
+            print('  would have written: %d names (%d fresh, %d carried), %d unresolved, feed %s'
+                  % (len(names), fresh, carried, unresolved, feed_updated))
+            kept = published.get('names') if isinstance(published, dict) else None
+            print('  kept: the published file as it is, %d name(s)'
+                  % (len(kept) if isinstance(kept, dict) else 0))
+            return 1
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+    print('written', path)
+    return 0
 
 
 def main():
@@ -371,17 +440,8 @@ def main():
     if not write:
         print('report only (pass --write to publish)')
         return 0
-    if os.path.exists(OUT):
-        before = len(json.load(open(OUT, encoding='utf-8')).get('names') or {})
-        if len(names) < before:
-            print('REFUSING to write: this build resolves %d names, the published file has %d' % (len(names), before))
-            return 1
-    tmp = OUT + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, OUT)
-    print('written', OUT)
-    return 0
+    return write_guarded(doc, names, OUT, fresh=fresh, carried=carried,
+                         unresolved=len(unresolved), feed_updated=feed_updated)
 
 
 if __name__ == '__main__':

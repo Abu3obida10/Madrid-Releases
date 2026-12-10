@@ -2,6 +2,9 @@
 """Regenerates state.json from the real bytes of every published *.json (except state.json).
 Usage: make_state.py            rewrite state.json
        make_state.py --check    exit 1 if state.json does not match the files on disk
+       make_state.py --check --owned news.json
+                                the same check, scoped to the files this caller writes: a disagreement in a
+                                file another lane owns is printed and does not fail this caller's publish
 Row count = length of the file's main collection (see MAIN). A file with no known collection is an error,
 so a new data file cannot be published without being counted."""
 import hashlib, json, os, sys, glob, subprocess
@@ -187,6 +190,20 @@ def build():
            "conflicts": old.get("conflicts", []), "files": files}
     return carry_lane(out, old)
 
+def owned_paths(argv):
+    """The paths a `--check` is scoped to, or None when the caller named none.
+
+    2026-12-11: the news lane's publish step ran `--check` over every file in the manifest, so a file another lane
+    owns and had not republished stopped it before `git push`: six runs in a row failed at that step and the strip
+    sat frozen at 23:28:47Z while news.json itself was ready to publish. A lane answers for the files it writes.
+    `--owned` names those files; a drift anywhere else is printed and does not stop this lane.
+    """
+    for i, a in enumerate(argv):
+        if a == "--owned" and i + 1 < len(argv):
+            return {p.strip() for p in argv[i + 1].split(",") if p.strip()}
+    return None
+
+
 if __name__ == "__main__":
     # The satellite layer is derived from channels_frequencies.json and then checked against it on every build
     #. This runs before state.json is built, not after, because state.json records the sha256 of
@@ -235,6 +252,14 @@ if __name__ == "__main__":
         bad = [n for n in sorted(set(new["files"]) | set(old.get("files", {})))
                if new["files"].get(n, {}).get("sha256") != old.get("files", {}).get(n, {}).get("sha256")
                or new["files"].get(n, {}).get("rows") != old.get("files", {}).get(n, {}).get("rows")]
+        # A caller that names its own files answers for those files only. The disagreement is still printed - a
+        # file drifting on main is worth reading - it just cannot stop this lane's publish.
+        owned = owned_paths(sys.argv)
+        if owned is not None:
+            outside = [n for n in bad if n not in owned]
+            bad = [n for n in bad if n in owned]
+            if outside:
+                print("state drift outside this lane, not a publish blocker: " + ", ".join(outside))
         if bad:
             print("state.json does not match the files: " + ", ".join(bad)); sys.exit(1)
         print("state.json matches %d files" % len(new["files"])); sys.exit(0)

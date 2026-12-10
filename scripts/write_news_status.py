@@ -9,6 +9,12 @@ previous last_success_utc, which is the whole point - the gap is the evidence.
 It reads the run report build_news_ticker.py writes on every outcome, so a build that dies before reporting is recorded
 as a failed attempt with no counts rather than as no run at all.
 
+It is written twice: once before the push, which answers for the build, and once after it, which answers for the
+strip. The second write is the one the screen needs, because a build that finished and never published is not a
+success. NEWS_PUBLISH_OUTCOME carries the push step's outcome into it: success writes `published` and moves
+last_success_utc to the publish, failure writes `publish_failed` with ok false and leaves last_success_utc where it
+was. A build that did not finish keeps its own sentence; a push outcome cannot overrule it.
+
 Usage: write_news_status.py [--write] [--report PATH]
 """
 import datetime as dt
@@ -71,17 +77,31 @@ def main(argv):
     had_report = report is not None
     report = report or {}
     ok = bool(report.get('ok'))
+    reason = status_reason(ok, report if had_report else None, tests_outcome)
+    # a success is stamped with the build's own attempt time, not with the moment this step ran: the file must say
+    # when the data was built, and the two are only seconds apart until a slow step makes them minutes apart
+    last_success = (report.get('attempt_utc') or now) if ok else (previous.get('last_success_utc') or None)
+    # 2026-12-11 (parent): this file said `ok: true`, `reason: build_ok`, `last_success_utc 23:45:55Z` while the
+    # strip had not published since 23:28:47Z. It is written before the push, so it could not know. The step after
+    # the push writes it again with the push's own outcome:
+    #   success  the strip is on main: ok true, reason `published`, last_success_utc is the publish itself
+    #   failure  the build finished and nothing was published: ok false, reason `publish_failed`, last_success kept
+    # A build that did not finish keeps its own sentence; the push outcome does not overrule it.
+    publish_outcome = (os.environ.get('NEWS_PUBLISH_OUTCOME') or '').strip()
+    if ok and publish_outcome == 'success':
+        reason = 'published'
+        last_success = now
+    elif ok and publish_outcome == 'failure':
+        ok, reason, last_success = False, 'publish_failed', previous.get('last_success_utc') or None
     doc = {
         'schema': 'news-status/1',
         'note': ('Written on every ticker run including a failed one. The diagnostics screen reads this, not news.json: '
                  'a scheduler that stops firing shows up as an old last_success_utc instead of an empty strip with no '
                  'explanation.'),
         'last_attempt_utc': report.get('attempt_utc') or now,
-        # a success is stamped with the build's own attempt time, not with the moment this step ran: the file must say
-        # when the data was built, and the two are only seconds apart until a slow step makes them minutes apart
-        'last_success_utc': (report.get('attempt_utc') or now) if ok else (previous.get('last_success_utc') or None),
+        'last_success_utc': last_success,
         'ok': ok,
-        'reason': status_reason(ok, report if had_report else None, tests_outcome),
+        'reason': reason,
         'channels_read': report.get('channels_read'),
         'channels_failed': report.get('channels_failed'),
         # owner 2026-12-07 (parent): the ticker reads a second layer of outlet RSS desks, and a diagnostics

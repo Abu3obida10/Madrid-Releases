@@ -134,6 +134,7 @@ jobs:
           NEWS_TESTS_OUTCOME: ${{ steps.unit_tests.outcome }}
         run: python3 scripts/write_news_status.py --write
       - name: State, check, commit, push
+        id: publish
         if: always()
         run: |
           # 2026-12-08 (parent): the queue step above is allowed to fail (continue-on-error) and this step runs on
@@ -143,7 +144,10 @@ jobs:
           queue_ok=0
           if [ "${{ steps.queue_en.outcome }}" = "success" ]; then queue_ok=1; fi
           python3 scripts/make_state.py
-          python3 scripts/make_state.py --check
+          # 2026-12-11: the check answers for the files this lane writes. Measured: it failed on
+          # match_satellite_verified.json - another lane's file, not republished - and all five push attempts died
+          # before `git push` while news.json was ready, so the strip froze at 23:28:47Z.
+          python3 scripts/make_state.py --check --owned news.json
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
           # 2026-12-07: this loop merged on a lost race after the ticker had already been built, so a mangled merge
@@ -200,7 +204,7 @@ jobs:
               echo "news push attempt $i: lane outputs re-applied on $(git rev-parse --short HEAD), no rebuild"
             fi
             python3 scripts/make_state.py
-            python3 scripts/make_state.py --check
+            python3 scripts/make_state.py --check --owned news.json
             # Everything this lane writes under pipeline/ and data/ is staged as a directory, so a destination
             # added later cannot be left out of the commit by a list that was not updated with it
             # (pipeline/lineup_candidates.json and pipeline/graphic_reads.json were both left out that way). The
@@ -230,24 +234,34 @@ jobs:
           done
           echo "::error::news ticker lane could not push after 5 attempts"
           exit 1
-      - name: Push the status on its own when the ticker could not be published
-        # A failed build, or a state check that refuses to publish, must not hide the reason: this commits the status
-        # file and nothing else, so the diagnostics screen still says when the last success was.
-        if: always() && failure()
+      - name: News status after the push
+        # 2026-12-11 (parent): the status step above runs before the push, so it wrote `ok: true` with
+        # `last_success_utc 23:45:55Z` while the strip had not published since 23:28:47Z - a build that finished and
+        # never published read as a success. This writes the same file once more, with the push step's own outcome:
+        # ok only when the push landed, `published` or `publish_failed` as the reason, and last_success_utc moved
+        # only by a publish. A failed build keeps its own sentence, so a run that never built still says why.
+        if: always()
+        env:
+          NEWS_TESTS_OUTCOME: ${{ steps.unit_tests.outcome }}
+          NEWS_PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
         run: |
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
+          # the push step may have left a tree it could not commit; the status is written on top of main, so a file
+          # this run never published cannot ride along with it
+          git fetch -q origin main && git reset -q --hard origin/main
+          python3 scripts/write_news_status.py --write
           git add health/news_status.json
-          if git diff --cached --quiet; then echo "no status change to push"; exit 0; fi
-          git commit -qm "news: status only, the ticker run failed [skip ci]"
+          if git diff --cached --quiet; then echo "the status already says what this run did"; exit 0; fi
+          git commit -qm "news: status after the push [skip ci]"
           for i in 1 2 3; do
             if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "status pushed"; exit 0; fi
             sleep $((i*5))
             git fetch -q origin main && git reset -q --hard origin/main
-            NEWS_TESTS_OUTCOME='${{ steps.unit_tests.outcome }}' python3 scripts/write_news_status.py --write
+            python3 scripts/write_news_status.py --write
             git add health/news_status.json
             if git diff --cached --quiet; then echo "no status change to push"; exit 0; fi
-            git commit -qm "news: status only, the ticker run failed [skip ci]"
+            git commit -qm "news: status after the push [skip ci]"
           done
           echo "::error::could not push the news status"
           exit 1

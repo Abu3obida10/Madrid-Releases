@@ -22,9 +22,10 @@ CENTRE = {
 }
 
 
-def row(k, h, a, refused_h=None, refused_a=None, how='name-went-to-another-club'):
+def row(k, h, a, refused_h=None, refused_a=None, ambig_h=None, ambig_a=None, how='name-went-to-another-club'):
     return {'k': k, 'h': h, 'a': a, 'comp': 'x', 'how': how,
-            'refused_h': refused_h or [], 'refused_a': refused_a or []}
+            'refused_h': refused_h or [], 'refused_a': refused_a or [],
+            'ambig_h': ambig_h or [], 'ambig_a': ambig_a or []}
 
 
 class TheWitnessDecides(unittest.TestCase):
@@ -79,6 +80,48 @@ class TheWitnessDecides(unittest.TestCase):
                     refused_h=[{'id': 370883, 'name': 'Asyut Petroleum SC', 'ar': 'أسيوط بتروليوم إس سي'}])]
         applied, _, _ = grow.grow(rows, CENTRE, {'بترول أسيوط': [999]})
         self.assertEqual(applied, [])
+
+    def test_three_ids_for_one_club_name_are_three_candidates_not_a_choice(self):
+        """بورنموث: the search keeps three senior clubs all called Bournemouth in one club key, so the row's
+        ambiguity is three ids, not two club keys. The page names the club and cannot name which one, and the
+        entry must not be written from the one candidate that happened to be refused."""
+        rows = [row('k2', 'بورنموث', 'أرسنال', refused_h=[
+            {'id': 1109345, 'name': 'Bournemouth FC', 'ar': 'بورنموث'}],
+            ambig_h=[{'id': 60, 'name': 'Bournemouth', 'ar': 'بورنموث'},
+                     {'id': 57911, 'name': 'Bournemouth', 'ar': 'بورنموث'},
+                     {'id': 506079, 'name': 'Bournemouth FC', 'ar': 'بورنموث'}])]
+        applied, queued, empty = grow.grow(rows, CENTRE, {})
+        self.assertEqual(applied, [])
+        self.assertEqual([q['wanted'] for q in queued], ['club_fixtures'])
+
+    def test_the_page_naming_the_club_in_more_words_is_the_same_club(self):
+        """«Ajax Amsterdam» on the page, «AFC Ajax» in the search: the page adds the city, the source omits it."""
+        rows = [row('k4', 'أياكس أمستردام', 'x', refused_h=[
+            {'id': 2953, 'name': 'AFC Ajax', 'ar': 'أياكس'}])]
+        CENTRE['k4'] = {'match_key': 'k4', 'channel_provenance': {
+            'source_url': 'https://www.ysscores.com/ar/match/6000000/Ajax-Amsterdam-vs-Feyenoord'}}
+        applied, queued, _ = grow.grow(rows, CENTRE, {})
+        self.assertEqual([(e['name_ar'], e['id']) for e in applied], [('أياكس أمستردام', 2953)])
+        self.assertEqual(applied[0]['witness']['matched'], 'the page names it in more words')
+
+    def test_a_qualifier_on_the_sources_name_is_a_different_club(self):
+        """The other direction is not more detail: «Lajee Celtic» has our word plus another club's."""
+        rows = [row('k3', 'سيلتك', 'نيقوسيا',
+                    refused_h=[{'id': 1272670, 'name': 'Lajee Celtic', 'ar': 'لاجئ سيلتك'}])]
+        applied, queued, _ = grow.grow(rows, CENTRE, {})
+        self.assertEqual(applied, [])
+        self.assertEqual([q['wanted'] for q in queued], ['search_by_latin_name'])
+
+    def test_a_reserve_side_is_not_a_candidate_at_all(self):
+        """«AS Monaco» and «AS Monaco Women» are the same two words, so a level difference must not make a good
+        name look ambiguous."""
+        rows = [row('k5', 'موناكو', 'x', refused_h=[
+            {'id': 1653, 'name': 'AS Monaco', 'ar': 'موناكو'},
+            {'id': 999, 'name': 'AS Monaco Women', 'ar': 'موناكو', 'gender': 'F'}])]
+        CENTRE['k5'] = {'match_key': 'k5', 'channel_provenance': {
+            'source_url': 'https://www.ysscores.com/ar/match/6000001/AS-Monaco-vs-Lille'}}
+        applied, queued, _ = grow.grow(rows, CENTRE, {})
+        self.assertEqual([(e['name_ar'], e['id']) for e in applied], [('موناكو', 1653)])
 
 
 class ThePageAddress(unittest.TestCase):

@@ -66,9 +66,6 @@ CENTRE = os.path.join(ROOT, 'match_center.json')
 ALIASES = os.path.join(ROOT, 'data', 'ss_aliases.json')
 PROPOSAL = '/tmp/ss_alias_grow.json'   # what this pass decided; scripts/apply_ss_aliases.py merges it
 
-SIMILAR_FLOOR = 0.85   # only to recognise one club written two ways; uniqueness still decides
-
-
 # The club words the source writes in Latin. guard._DROP already carries fc/club/sc/cf/the; the page adds afc
 # («AFC Bournemouth»), which is the same club as «Bournemouth» and not a second one.
 _DROP = set(guard._DROP) | {'afc'}
@@ -107,42 +104,82 @@ def page_clubs(centre, match_key):
     return None
 
 
-def _similar(a, b):
-    import difflib
-    return difflib.SequenceMatcher(None, a, b).ratio()
-
-
 def _sorted_tokens(text):
     """The same words in any order: «Petrol Asyut» and «Asyut Petroleum SC» are one club, and the source writes
     them in the other order."""
     return ' '.join(sorted(fold(text).split()))
 
 
+# Words that say which side of a club it is, not which club: the source writes «Ferencvárosi TC senior» where the
+# page writes «Ferencvárosi TC». The level is judged by the guard, not by the witness, so the witness must not
+# treat the word as part of the club's name.
+_LEVEL_WORDS = {'senior', 'reserve', 'reserves', 'jong', 'women', 'womens', 'women\'s', 'ladies', 'b', 'ii',
+                'u13', 'u14', 'u15', 'u16', 'u17', 'u18', 'u19', 'u20', 'u21', 'u22', 'u23'}
+
+
+def _tokens(name):
+    """The club's own words: club words and level words gone."""
+    return [w for w in fold(name).split() if w not in _LEVEL_WORDS]
+
+
+def _same_word(a, b):
+    """One word, written short: «Petrol» and «Petroleum», «Lyon» and «Lyonnais»."""
+    return a == b or (len(a) >= 4 and len(b) >= 4 and (a.startswith(b) or b.startswith(a)))
+
+
+def _covers(shorter, longer, short_words=False):
+    """Every word of `shorter` is a word of `longer`, in any order: the page adds a city or the source adds a word."""
+    rest = list(longer)
+    for w in shorter:
+        hit = next((i for i, x in enumerate(rest) if (_same_word(w, x) if short_words else w == x)), None)
+        if hit is None:
+            return False
+        rest.pop(hit)
+    return True
+
+
 def pick_by_witness(page_name, candidates):
     """One candidate the witness names, or why not.
 
-    Exact club key first. Then one club written two ways, but only when exactly one candidate answers: a witness
-    that fits two clubs has not picked one.
+    Four tiers, strongest first, and a tier only decides when exactly one candidate answers it:
+
+      exact      the same club words
+      order      the same words in another order («Petrol Asyut» / «Asyut Petroleum SC»)
+      subset     one name's words are all in the other («Ferencvárosi TC» inside «Ferencvárosi TC senior»)
+      prefix     the same, allowing a word written short («Petrol» / «Petroleum», «Lyon» / «Lyonnais»)
+
+    There is no similarity score. A score says "close", and closeness is not identity: «Bournemouth» and
+    «Bournemouth Sports FC» score high and are two clubs. A tier that fits two candidates has not picked one.
     """
-    want = fold(page_name)
+    want = _tokens(page_name)
     if not want:
         return None, 'the page names nothing', []
-    exact = [c for c in candidates if fold(c.get('name')) == want]
-    if len(exact) == 1:
-        return exact[0], 'exact', []
-    if len(exact) > 1:
-        return None, 'the page name fits %d candidates' % len(exact), exact
-    want_sorted = _sorted_tokens(page_name)
-    near = [c for c in candidates if _sorted_tokens(c.get('name')) == want_sorted]
-    if len(near) == 1:
-        return near[0], 'same words in another order', near
-    if len(near) > 1:
-        return None, 'the page name fits %d candidates' % len(near), near
-    near = [c for c in candidates if _similar(_sorted_tokens(c.get('name')), want_sorted) >= SIMILAR_FLOOR]
-    if len(near) == 1:
-        return near[0], 'similar', near
-    if len(near) > 1:
-        return None, 'the page name fits %d candidates' % len(near), near
+    names = [(_tokens(c.get('name')), c) for c in candidates]
+
+    def page_says_more(have):
+        """The page names this club with more words than the source does: «Ajax Amsterdam» / «AFC Ajax».
+
+        Only this direction. Words the SOURCE adds are a different club, not more detail: «Celtic FC» is not
+        «Lajee Celtic» and not «Bournemouth Sports FC», and the source's own word is a place or a qualifier.
+        """
+        return len(want) > len(have) and bool(have) and _covers(have, want)
+
+    def written_short(have):
+        """The same words, one of them written short: «Petrol Asyut» / «Asyut Petroleum»."""
+        return len(have) == len(want) and _covers(want, have, short_words=True)
+
+    tiers = (
+        ('exact', lambda have: have == want),
+        ('same words in another order', lambda have: sorted(have) == sorted(want)),
+        ('the page names it in more words', page_says_more),
+        ('one word written short', written_short),
+    )
+    for label, test in tiers:
+        fitted = [c for have, c in names if have and test(have)]
+        if len(fitted) == 1:
+            return fitted[0], label, fitted
+        if len(fitted) > 1:
+            return None, 'the page name fits %d candidates' % len(fitted), fitted
     return None, 'no candidate answers to %r' % page_name, []
 
 
@@ -184,7 +221,11 @@ def grow(rows, centre, aliases):
         for side, ours in (('h', row.get('h')), ('a', row.get('a'))):
             if not ours:
                 continue
-            candidates = side_candidates(row, side)
+            # The level rule is not a name rule, so it runs before the witness: a reserve or women's side is not a
+            # candidate at all, and leaving it in the pool lets it fit the page's name and make a good name look
+            # ambiguous («AS Monaco» and «AS Monaco Women» are the same two words).
+            candidates = [c for c in side_candidates(row, side)
+                          if not guard.level_verdict(ours, _entity(c))[0]]
             if not candidates:
                 continue
             if ours in aliases:
@@ -201,11 +242,13 @@ def grow(rows, centre, aliases):
                 continue
             # Our home/away is not the page's home/away: a fixture of ours can be listed the other way round,
             # so both names on the page are witnesses for either side and the one that picks a candidate is it.
-            picks = []
+            picks, widest = [], []
             for page_name in (page['home'], page['away']):
                 picked, why, fitted = pick_by_witness(page_name, candidates)
                 if picked:
                     picks.append((picked, why, page_name))
+                elif len(fitted) > len(widest):
+                    widest = fitted      # the page named a club several candidates answer to: an ambiguity, not a miss
             entry['witness']['page_club'] = picks[0][2] if picks else entry['witness']['page_club']
             entry['witness']['matched'] = picks[0][1] if picks else why
             if len(picks) == 1:
@@ -225,7 +268,7 @@ def grow(rows, centre, aliases):
                 entry['verdict'] = 'ambiguous_on_page'
                 entry['wanted'] = 'club_fixtures'
                 queued.append(entry)
-            elif len(fitted) > 1:
+            elif len(widest) > 1:
                 entry['verdict'] = 'ambiguous_on_page'
                 entry['wanted'] = 'club_fixtures'   # the candidate's own league decides, as بورنموث did
                 queued.append(entry)

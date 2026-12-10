@@ -128,7 +128,9 @@ async function teamInfo(name) {
   // The ambiguity is carried on the row the same way a refusal is, so the map can be grown from evidence.
   teamCache[name] = {ids: ids, names: kept.map(t => t.name), refused: refused, searched: r.s === 200,
                      ambiguous: clubs.length > 1 ? clubs : null,
-                     ambig: clubs.length > 1 ? kept : []};
+                     // kept.length, not clubs.length: three clubs called Bournemouth fold to one club key, so the
+                     // ambiguity is three ids answering to our name, and the witness has to separate them.
+                     ambig: kept.length > 1 ? kept : []};
   return teamCache[name];
 }
 

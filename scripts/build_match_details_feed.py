@@ -2025,6 +2025,36 @@ def h2h_label_verdict(label, home_id, away_id):
     return 'contradicted', why
 
 
+def h2h_block_stated(block):
+    """An empty head-to-head block says why it is empty, in one sentence, and never in two.
+
+    `matches: []` beside nothing else reads as "there are meetings and the build failed to print them". Three facts
+    are different and each gets its own sentence: the two clubs have never met; the source states meetings that name
+    only one side, so no row can be printed; the source counts finished meetings this build could not read a row
+    from. A block that already carries a sentence is returned unchanged - `unreadable_reason` counts as one - and a
+    block carrying two is cut back to one, because two sentences for one empty list can contradict each other.
+    """
+    if not isinstance(block, dict) or (block.get('matches') or []):
+        return block
+    unreadable = int(block.get('unreadable_rows') or 0)
+    finished = int(block.get('finished_matches') or 0)
+    if unreadable:
+        state, reason = 'rows_unreadable', ('%d مواجهة سابقة في المصدر باسم فريق واحد بس، فالصف مش بينشر'
+                                            % unreadable)
+    elif finished:
+        state, reason = 'not_read', ('المصدر بيقول فيه %d ماتش خلصت، ومقدرناش نقرا منهم ولا صف' % finished)
+    else:
+        state, reason = 'no_rows', 'مفيش مواجهات سابقة'
+    block['state'] = block.get('state') or state
+    said = [k for k in ('no_meetings_ar', 'reason_ar', 'unreadable_reason') if block.get(k)]
+    if said:
+        for k in said[1:]:
+            block.pop(k, None)
+        return block
+    block['no_meetings_ar' if state == 'no_rows' else 'reason_ar'] = reason
+    return block
+
+
 def h2h_block(h):
     """The head-to-head block the screen prints, or None when nothing was read for this fixture.
 
@@ -2037,9 +2067,10 @@ def h2h_block(h):
     if not h:
         return None
     if str(h.get('state') or '') == 'no_rows' and not (h.get('matches') or []):
-        return {'matches': [], 'finished_matches': h.get('finished_matches') or 0,
-                'no_meetings_ar': 'مفيش مواجهات سابقة', 'state': 'no_rows', 'source': S_H2H,
-                'source_url': h.get('source_url'), 'read_at_utc': h.get('read_at_utc')}
+        return h2h_block_stated({'matches': [], 'finished_matches': h.get('finished_matches') or 0,
+                                 'state': 'no_rows', 'source': S_H2H,
+                                 'source_url': h.get('source_url'), 'read_at_utc': h.get('read_at_utc'),
+                                 'unreadable_rows': h.get('unreadable_rows')})
     if h.get('state') != 'ok' or not h.get('matches'):
         return None
     # A meeting whose competition name was removed by evidence is not printed. The
@@ -2095,7 +2126,7 @@ def h2h_block(h):
                                     % unreadable)
     if h.get('summary_published') and h.get('summary'):
         out['summary'] = h['summary']
-    return out
+    return h2h_block_stated(out)
 
 
 def h2h_absent_reason(read_now, page_published, has_h2h, row_probed=False):
@@ -5275,6 +5306,7 @@ def main():
             # room, so the script rule has to reach it here as well as on a rebuilt row: the value moves to the
             # field for the script it is written in, or the field it should not be in is emptied with a reason.
             a_field_states_the_language_it_is_in(doc)
+            doc['h2h'] = h2h_block_stated(doc.get('h2h'))
             doc['written_at'] = _stamp
             _name = slug(mk) + '.json'
             _wrote.add(_name)
@@ -5366,6 +5398,11 @@ def main():
                 _shadowed += 1
             if a_field_states_the_language_it_is_in(_d)['moved'] or _d.get('name_language_fixes'):
                 _changed = True
+            if 'h2h' in _d:
+                _h2h_before = json.dumps(_d['h2h'], sort_keys=True, ensure_ascii=False)
+                _d['h2h'] = h2h_block_stated(_d['h2h'])
+                if json.dumps(_d['h2h'], sort_keys=True, ensure_ascii=False) != _h2h_before:
+                    _changed = True
             if _changed:
                 with open(_p, 'w', encoding='utf-8') as f:
                     json.dump(_d, f, ensure_ascii=False, indent=1)

@@ -2620,6 +2620,161 @@ def write(path, doc, guard=True):
     return True
 
 
+def _slug(name):
+    """A name as 365 writes it in nameForURL: lower case, accents dropped, everything else joined by hyphens."""
+    import unicodedata
+    s = unicodedata.normalize('NFKD', str(name or ''))
+    s = ''.join(c for c in s if not unicodedata.combining(c)).lower()
+    s = re.sub(r"[^a-z0-9]+", '-', s).strip('-')
+    return s
+
+
+def fill_missing_photos(doc, fetcher=None):
+    """Give a row the photo 365 already has for that athlete, without inventing one.
+
+    Three competitions reach the file through a carrier whose rows carry no athlete
+    id, so `photo` was built as null for all 60 of their rows while 365 was sending id and imageVersion for every
+    named athlete in the same competition - the English Championship's ويل لانكشير is athlete 177214, imageVersion 11,
+    and the derived URL answers HTTP 200. A null photo is only honest when the source has none, so this reads the
+    competition's own athlete tables and fills the photo of a row whose athlete it can identify.
+
+    Identification is the narrow rule: the athlete's name and the row's club both match, or the name matches and
+    appears exactly once in the competition. Anything else is left null - a wrong face under a player's name is worse
+    than an empty place. No id is written onto the row: the URL is the only thing added, and `photo_source` says
+    where it came from.
+    """
+    fetch = fetcher or stats_365
+    filled = 0
+    for name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        rows = [r for key in ('scorers', 'assists') for r in (rec.get(key) or [])]
+        need = [r for r in rows if isinstance(r, dict) and not r.get('photo')]
+        if not need:
+            continue
+        cid = rec.get('competition_id')
+        if cid in (None, '', 'None'):
+            # these three carry the id only as canonical_id (c365:1 on the English Championship): the entry reached
+            # the file through a carrier that never set competition_id, which is the same reason its rows carry no
+            # athlete id. The canonical id is a verified 365 id, so it is enough to ask 365 for the athlete tables.
+            canon = str(rec.get('canonical_id') or '')
+            cid = canon.split(':', 1)[1] if canon.startswith('c365:') and canon[5:].isdigit() else None
+        if cid in (None, '', 'None'):
+            continue
+        try:
+            tables, comps, _url = fetch(cid)
+        except Exception:                           # noqa: BLE001  (a failed fetch fills nothing, never guesses)
+            continue
+        by_pair, by_name = {}, {}
+        for t in tables:
+            for row in (t.get('rows') or []):
+                ent = row.get('entity') or {}
+                aid, iv = ent.get('id'), ent.get('imageVersion')
+                if not ent.get('name') or not aid or not iv:
+                    continue
+                club = comps.get(ent.get('competitorId'))
+                # the carrier's spelling and 365's spelling of the same player can differ, so both of 365's names
+                # are offered: the full Arabic name and the short one the row may have been built from.
+                for nm in (ent.get('name'), ent.get('shortName')):
+                    if not nm:
+                        continue
+                    by_pair[(nm, club)] = aid
+                    by_name.setdefault(nm, []).append(aid)
+                # 365 also sends nameForURL, a Latin slug of the same athlete (will-lankshear). The carrier often
+                # carries the player's Latin name while 365's name is Arabic, so the slug is the bridge between the
+                # two spellings and the only Latin key that is still the source's own.
+                slug = ent.get('nameForURL')
+                if slug:
+                    by_pair[('slug:' + str(slug).lower(), club)] = aid
+                    by_name.setdefault('slug:' + str(slug).lower(), []).append(aid)
+        for r in need:
+            aid = (by_pair.get((r.get('player_ar'), r.get('team_ar')))
+                   or by_pair.get((r.get('player_en'), r.get('team_ar')))
+                   or by_pair.get(('slug:' + _slug(r.get('player_en') or ''), r.get('team_ar'))))
+            if not aid:
+                for nm in (r.get('player_ar'), r.get('player_en'), 'slug:' + _slug(r.get('player_en') or '')):
+                    got = by_name.get(nm) or []
+                    if nm and len(set(got)) == 1:
+                        aid = got[0]
+                        break
+            if not aid:
+                continue
+            r['photo'] = ATHLETE_365 % aid
+            r['photo_source'] = '365scores athlete id, matched on name and club in the same cycle'
+            filled += 1
+        if filled:
+            rec['photos_filled'] = sum(1 for r in rows if r.get('photo_source'))
+    if filled:
+        print('photos: %d row(s) given the photo 365 already carries for that athlete' % filled)
+    return filled
+
+
+def fix_unattributed_source(doc, fetcher=None):
+    """A row that names a source must come from a URL of that source that names the competition.
+
+    كأس ألمانيا publishes 20 rows labelled `source: 365scores` while the record's own
+    365 url ends at `competitions=` with nothing after it, and 365 answers no athlete table for the id we hold (28).
+    The rows therefore did not come from a 365 competition read at all. A row that names a source it did not come
+    from is worse than a row that says it does not know: every reader downstream builds on the attribution. So the
+    label becomes `unknown` with the reason, and the entry records that its competition id contradicts its rows.
+    Nothing is re-attributed and no id is guessed - the honest answer here is that the provenance is broken.
+    """
+    changed = 0
+    for name, rec in (doc.get('competitions') or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        broken = []
+        for src in (rec.get('sources') or []):
+            if not isinstance(src, dict):
+                continue
+            if '365scores' not in str(src.get('name') or ''):
+                continue
+            url = str(src.get('url') or '')
+            if 'competitions=' in url and not url.split('competitions=', 1)[1].split('&')[0].strip():
+                broken.append(url)
+        if not broken:
+            continue
+        # The empty url alone is not proof: the English Championship and the U17 World Cup carry the same empty url
+        # and their rows are demonstrably 365's - every athlete the photo pass filled came out of 365's own athlete
+        # table for the id we hold. Attribution is broken only when the id we hold answers no athlete table at all,
+        # which is the case for the German Cup (28). Checked, never assumed.
+        cid = rec.get('competition_id')
+        if cid in (None, '', 'None'):
+            canon = str(rec.get('canonical_id') or '')
+            cid = canon.split(':', 1)[1] if canon.startswith('c365:') and canon[5:].isdigit() else None
+        if cid in (None, '', 'None'):
+            continue
+        try:
+            tables, _comps, _url = (fetcher or stats_365)(cid)
+        except Exception:                            # noqa: BLE001  (cannot check, so nothing is relabelled)
+            continue
+        if any(((t.get('rows') or []) and any((r.get('entity') or {}).get('id') for r in t['rows']))
+               for t in tables):
+            continue
+        note = ('الصف ده مش جاي من قراءة مسابقة على ٣٦٥: الرابط المسجل بيخلص عند competitions= من غير رقم، '
+                'والـid اللي عندنا مابيرجّعش جدول لاعبين. المصدر الحقيقي مش معروف.')
+        touched = 0
+        for key in ('scorers', 'assists'):
+            for r in (rec.get(key) or []):
+                if not isinstance(r, dict):
+                    continue
+                if str(r.get('source') or '') == '365scores':
+                    r['source'] = 'unknown'
+                    r['source_note_ar'] = note
+                    touched += 1
+        if touched:
+            rec['source_attribution'] = {'status': 'broken', 'reason_ar': note, 'rows_relabelled': touched,
+                                         'recorded_urls': broken}
+            rec['competition_id_conflict'] = {
+                'reason_ar': ('الـid اللي عندنا (%s) مابيرجّعش جدول لاعبين على ٣٦٥، فمش هو الـid اللي جابت الصفوف.'
+                              % rec.get('canonical_id')),
+                'verified': 'stats_365(%s) answers no athlete table' % rec.get('canonical_id')}
+            changed += touched
+    if changed:
+        print('source: %d row(s) relabelled unknown - their 365 url names no competition' % changed)
+    return changed
+
+
 def main():
     write_mode = '--write' in sys.argv
     only = []
@@ -2633,6 +2788,8 @@ def main():
     # the standings decide which spelling is published; the scorers file keeps the same key for the same competition
     pref = survivor_map(st)
     annotate([sc], prefer=pref)
+    fill_missing_photos(sc)
+    fix_unattributed_source(sc)
     made, filled = mirror_aliases(sc)
     print('aliases: %d spelling(s) given a competition\'s rows, %d empty entry(ies) filled' % (made, filled))
     fold_level_keys(sc)

@@ -10,7 +10,7 @@ Those blocks record reads that already happened, so they cannot be rebuilt: a ro
 block, but a row nobody re-reads would carry the old name for ever. This migration renames the key in place, once.
 
 Owner 2026-12-11: a block that carries both names keeps both. The new name is the one the last build wrote and stays
-the primary field; the old name stays beside it; `name_conflict` records that the block holds two, so the state is
+the primary field; the old name stays beside it; `name_duplicated` records that the block holds two, so the state is
 visible instead of resolved by a guess.
 
 Why a depth cap instead of a free stack: a generic `while stack` walk over this file grew without bound and was
@@ -30,7 +30,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OLD = 'clock_zone'
 NEW = 'source_display_zone'
 KIND = 'source_display_zone_kind'
-CONFLICT = 'name_conflict'
+CONFLICT = 'name_duplicated'
 MAX_DEPTH = 64
 
 

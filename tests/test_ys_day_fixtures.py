@@ -655,3 +655,31 @@ class DefaultClockTest(unittest.TestCase):
         got = Y.default_clock_strips(self.rows(9), dt.date(2027, 6, 1), "America/Chicago", slots=self.SLOTS,
                                      comps={"الدوري الإسباني": {}})
         self.assertEqual(got, {}, "the recorded slots are a winter table and say nothing about June")
+
+
+class ATimeItsCompetitionNeverPlaysAt(unittest.TestCase):
+    """2026-12-10 (parent): eight rows published 05:30Z for Bundesliga fixtures - half past six in the morning in
+    Germany - because the clock and the zone came from different responses. A derived time its own competition has
+    never played at is not a kickoff, and the row says the time is not known instead.
+    """
+
+    HOURS = {"الدوري الألماني": ["10:30", "14:30", "16:30", "17:30", "18:30", "19:30"]}
+
+    def ko(self, h, m=0):
+        return dt.datetime(2026, 12, 12, h, m, tzinfo=dt.timezone.utc)
+
+    def test_a_time_no_other_match_of_the_competition_plays_at_is_refused(self):
+        why = Y.implausible_reason("الدوري الألماني", self.ko(5, 30), self.HOURS)
+        self.assertIsNotNone(why)
+        self.assertIn("الدوري الألماني", why)
+        self.assertIn("مش معلن", why)
+
+    def test_the_real_slot_is_kept(self):
+        self.assertIsNone(Y.implausible_reason("الدوري الألماني", self.ko(14, 30), self.HOURS))
+
+    def test_a_competition_with_fewer_than_five_recorded_times_is_not_judged(self):
+        thin = {"الدوري الألماني": ["10:30", "14:30"]}
+        self.assertIsNone(Y.implausible_reason("الدوري الألماني", self.ko(5, 30), thin))
+
+    def test_an_unknown_competition_is_not_judged(self):
+        self.assertIsNone(Y.implausible_reason("دوري مش معروف", self.ko(5, 30), self.HOURS))

@@ -374,8 +374,52 @@ def apply_side_corrections(rows, doc, day, zone):
     return rows
 
 
+CENTRE = os.path.join(ROOT, 'match_center.json')
+
+
+def centre_hours(path=CENTRE):
+    """{competition_ar: sorted [HH:MM, ...]} - the kickoff times the centre already carries for that competition.
+
+    2026-12-10 (parent): eight rows published a Bundesliga fixture at 05:30Z - half past six in the morning in
+    Germany - because the day listing was read in one zone (Asia/Riyadh) while the page had printed its clocks in
+    another (America/Chicago, where the same `08:30 ص` is 14:30Z). The zone and the clock have to come from the same
+    response; when they do not, the derived time is not a kickoff and the row must say the time is not known.
+
+    The base for "is this time plausible" is the centre's own record for the same competition, not a table of
+    opinions: a competition that has played at 13:30, 15:30, 17:30 and 20:00 does not play at 05:30, and a
+    competition with fewer than five recorded times is not judged at all.
+    """
+    try:
+        doc = json.load(open(path, encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for m in doc.get('matches') or []:
+        comp = m.get('competition_ar')
+        ko = m.get('kickoff_utc')
+        if not comp or not ko or len(str(ko)) < 16:
+            continue
+        out.setdefault(comp, []).append(str(ko)[11:16])
+    return {k: sorted(set(v)) for k, v in out.items()}
+
+
+def implausible_reason(comp, ko, hours):
+    """Why this derived kickoff is outside every time its competition is recorded playing, or None."""
+    known = (hours or {}).get(comp) or []
+    if len(known) < 5:
+        return None
+    hhmm = ko.strftime('%H:%M')
+    def mins(t):
+        return int(t[:2]) * 60 + int(t[3:5])
+    near = min(known, key=lambda t: abs(mins(t) - mins(hhmm)))
+    if abs(mins(near) - mins(hhmm)) <= 90:
+        return None
+    return ('الوقت المستنتج %sZ بره كل أوقات %s المسجّلة في السنتر (%d وقت، أقربهم %sZ) — الوقت مش معلن'
+            % (ko.strftime('%Y-%m-%dT%H:%M'), comp, len(known), near))
+
+
 def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corrections=None, shift=None,
-          shift_why=None, slots=None):
+          shift_why=None, slots=None, hours=None):
     """The layer document, its rows and every row it refused, with the reason."""
     rows, skipped, problems, needs = [], [], [], []
     pairs = known_pairs(feed)
@@ -396,6 +440,10 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
         for r in parsed:
             pair = tuple(r['ids'])
             clock_reason = default_clock.get(pair)
+            if not clock_reason and not zone_unknown and r.get('clock'):
+                # the clock and the zone came from different responses on 2026-12-10 and eight rows published a
+                # time nine hours out; a derived time its own competition has never played at is not a kickoff
+                clock_reason = implausible_reason(r['comp'], kickoff_utc(day, r['clock'], zone), hours)
             if zone_unknown:
                 ko = None
                 key = '%s|NA|ys:%s|ys:%s' % (day.isoformat(), r['ids'][0], r['ids'][1])
@@ -523,7 +571,8 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
             if clock_reason:
                 row['kickoff_time_unknown'] = True
                 row['kickoff_reason_ar'] = clock_reason
-                row['kickoff_source_kind'] = 'listing_default_clock'
+                row['kickoff_source_kind'] = ('listing_default_clock' if 'طبعت الساعة' in clock_reason
+                                                else 'listing_implausible_time')
                 row['source']['slot_state'] = 'not_announced'
             if zone_unknown:
                 # the three fields the merge and the publish gate read before they accept an NA key
@@ -751,7 +800,8 @@ def main(argv=None):
     rows, skipped, problems, needs = build(fetched, feed, teams, comps, aliases, exclusions,
                                           side_corrections=(json.load(open(SIDE_CORRECTIONS, encoding='utf-8'))
                                                             if os.path.exists(SIDE_CORRECTIONS) else {}),
-                                          shift=shift_doc['shift'], shift_why=shift_doc.get('why'))
+                                          shift=shift_doc['shift'], shift_why=shift_doc.get('why'),
+                                          hours=centre_hours())
     if args.follow_only_after and fetched:
         rows, skipped = far_filter(rows, skipped, fetched[0][0], args.follow_only_after)
     doc = {

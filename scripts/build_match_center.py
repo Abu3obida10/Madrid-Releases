@@ -3778,6 +3778,124 @@ def settle_round_line(rec):
     return ROUND_ABSENT_REMOVED
 
 
+# The two coach cells on the centre row. Until 2026-12-10 the row had no coach field at all: the names were built by
+# the details lane into match_details/*.json under coaches.home / coaches.away, and a screen drawing the centre could
+# never find one. Measured on the served centre at tip 28c16cfa (699 rows, 1398 sides): 422 sides carried a coach with
+# the page and the read time behind the name, 527 said `not_published`, 121 said `missing`, and 328 had never been read.
+COACH_FIELDS = (('home', 'coach_home_ar'), ('away', 'coach_away_ar'))
+
+
+def load_match_details_coaches():
+    """match_key -> the two coaches the details lane read, each with the page and the read time behind the name."""
+    out = {}
+    try:
+        names = sorted(os.listdir(MATCH_DETAILS_DIR))
+    except OSError:
+        return out
+    for fn in names:
+        if not fn.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(MATCH_DETAILS_DIR, fn), encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        k = d.get('match_key')
+        c = d.get('coaches')
+        if not k or not isinstance(c, dict):
+            continue
+        sides = {}
+        for side, _field in COACH_FIELDS:
+            one = c.get(side) if isinstance(c.get(side), dict) else {}
+            pv = (one.get('provenance') or {}).get('name_ar') or {}
+            _src = one.get('name_ar_source')
+            _name = (one.get('name_ar') or '').strip() or None
+            _absent = one.get('name_ar_absent')
+            if _src != 'source':
+                # only a name a page stated is carried. The details row's own marker says what it found instead:
+                # `missing` when the page was read and named nobody, `not_published` when the name it had was not
+                # one this file prints (built by rule).
+                _name = None
+                if not _absent and _src == 'missing':
+                    _absent = 'missing'
+                if not _absent and _src == 'generated':
+                    _absent = 'not_published'
+            sides[side] = {'name_ar': _name,
+                           'name_ar_source': _src,
+                           'absent': _absent,
+                           'source_url': pv.get('source_url'), 'read_at_utc': pv.get('read_at_utc'),
+                           'source': pv.get('source'),
+                           'source_label': 'match_details/%s' % fn}
+        out[k] = sides
+    return out
+
+
+def coach_witnessed(rec, field):
+    """A coach name is witnessed when the row says which page it was read off and when that read happened."""
+    prov = rec.get(field + '_provenance') or {}
+    return bool(prov.get('source_url') and prov.get('read_at_utc'))
+
+
+def apply_details_coaches(rec, dc):
+    """Both coaches the details lane read off a page, where the row has none of its own.
+
+    Only a name the details row says a page stated, and only with the page and the read time recorded beside it: the
+    settle below would take an unbacked name off the cell again, so it is never carried in the first place.
+    """
+    n = 0
+    for side, field in COACH_FIELDS:
+        one = (dc or {}).get(side) or {}
+        if (rec.get(field) or '').strip():
+            continue
+        name = one.get('name_ar')
+        if not name or one.get('name_ar_source') != 'source' or not ARABIC_RE.search(name):
+            continue
+        if not (one.get('source_url') and one.get('read_at_utc')):
+            continue
+        rec[field] = name
+        rec[field + '_provenance'] = {'source': 'match_details', 'source_label': one.get('source_label'),
+                                      'source_url': one['source_url'], 'read_at_utc': one['read_at_utc']}
+        rec.pop(field + '_absent', None)
+        n += 1
+    return n
+
+
+def settle_coach_line(rec, dc):
+    """What each coach cell shows: a name a page stated, or a state that says why there is none.
+
+    Same rule as the referee and the round: a name nobody can re-check comes off the cell and stays on the row in
+    `<field>_dropped`. A side the details lane never read says `not_read`; a side it marked `missing` or
+    `not_published` keeps that word, because those are different answers about different matches.
+    """
+    states = {}
+    for side, field in COACH_FIELDS:
+        name = (rec.get(field) or '').strip()
+        if name and coach_witnessed(rec, field):
+            rec.pop(field + '_absent', None)
+            states[side] = 'named'
+            continue
+        if name:
+            prov = rec.get(field + '_provenance') or {}
+            rec[field + '_dropped'] = {'reason': REFEREE_ABSENT_REMOVED, 'value': name,
+                                       'named_by': prov.get('source') or 'unrecorded',
+                                       'provenance': dict(prov)}
+            rec[field] = None
+            rec.pop(field + '_provenance', None)
+            rec[field + '_absent'] = REFEREE_ABSENT_REMOVED
+            states[side] = REFEREE_ABSENT_REMOVED
+            continue
+        one = (dc or {}).get(side) or {}
+        if one.get('absent'):
+            state = one['absent']
+        elif one.get('name_ar'):
+            state = REFEREE_ABSENT_REMOVED
+        else:
+            state = 'not_read'
+        rec[field + '_absent'] = state
+        states[side] = state
+    return states
+
+
 def stadium_latin_alternative(rec, dv=None):
     """The Latin name the screen can print where the Arabic came off, when it is on the row the screen draws.
 
@@ -4953,6 +5071,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
 
     _rnd, _rnd_line, _stad, _comp = {}, {}, {}, {}
     _dv_by_key = load_match_details_venues()
+    _dc_by_key = load_match_details_coaches()
 
     def dv_of(rec):
         for k in [rec.get('match_key')] + list(rec.get('legacy_keys') or []):
@@ -4971,6 +5090,9 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _s = settle_stadium(rec, [p for p in (vr_of(rec), ys_of(rec), lv_of(rec), _page) if isinstance(p, dict)],
                             latin=stadium_latin_alternative(rec, dv_of(rec)))
         _stad[_s] = _stad.get(_s, 0) + 1
+        _dc = _dc_by_key.get(rec.get('match_key'))
+        apply_details_coaches(rec, _dc)
+        settle_coach_line(rec, _dc)
         _s = annotate_competition_provenance(rec, ch_of(rec), _page)
         _comp[_s] = _comp.get(_s, 0) + 1
     print('round: named %d (page behind it %d) | not_read %d | page_has_no_round %d | named_in_latin_only %d'
@@ -5141,6 +5263,19 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         print('placeholder values refused: %d field(s) on the served centre' % _scrubbed)
     doc = dict(prev_doc)
     doc['matches'] = out
+    # the coach line is printed here, on the rows that are about to be published: the loop above settles every
+    # candidate the lanes offered, and the rows that lose their place before the file is written would otherwise
+    # be counted in a line a reader takes for the served centre.
+    _cpub, _cfill = {}, 0
+    for _rec in out:
+        for _side, _st in settle_coach_line(_rec, _dc_by_key.get(_rec.get('match_key'))).items():
+            _cpub[_st] = _cpub.get(_st, 0) + 1
+        _cfill += sum(1 for _s, _f in COACH_FIELDS
+                      if ((_rec.get(_f + '_provenance') or {}).get('source') == 'match_details'))
+    print('coach on the published rows: named %d (from the details lane %d) | removed_unwitnessed %d | '
+          'not_published %d | missing %d | not_read %d'
+          % (_cpub.get('named', 0), _cfill, _cpub.get(REFEREE_ABSENT_REMOVED, 0),
+             _cpub.get('not_published', 0), _cpub.get('missing', 0), _cpub.get('not_read', 0)))
     _carried = carry_published_read(out, prev_rows)
     doc['carried_no_read'] = carry_mark.no_read_block(out)
     doc['carried_stale'] = carry_mark.stale_block(out)

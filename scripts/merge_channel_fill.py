@@ -232,6 +232,11 @@ def load_commentator_notes():
 
 PENDING_STATES = ('not_published_yet', 'pending', 'pending_announcement', 'for_announcement')
 
+# The words that say a commentator has not been named yet. A row that carries a name cannot use one of them: the
+# name is on the row, so the row is not waiting for it. `not_announced_yet` is the word the fill writes and the one
+# this rule is about; the four above are the same statement in the other spellings the lanes use.
+WAITING_FOR_A_NAME = ('not_announced_yet',) + PENDING_STATES
+
 
 
 # 2026-12-09: `pairs` and `broadcasts` are written by different lanes and nothing joined them, so a row could
@@ -242,11 +247,11 @@ PENDING_STATES = ('not_published_yet', 'pending', 'pending_announcement', 'for_a
 # One row says one thing. The row's own channel list is the truth, and every field a reader switches on is derived
 # from it - never the other way round.
 def one_truth_per_row(doc):
-    """Make each row's broadcasts, channel_state and channel_kind agree with its own pairs.
+    """Make each row's broadcasts, channel_state, channel_kind and commentator_state agree with its own pairs.
 
     Returns the counts so the run says what it changed instead of changing it silently.
     """
-    derived = stated = kinded = unresolved = notes_dropped = 0
+    derived = stated = kinded = unresolved = notes_dropped = commentator_stated = 0
     for m in doc.get('matches') or []:
         pairs = [p for p in (m.get('pairs') or []) if str(p.get('channel') or '').strip()]
         boots = [b for b in (m.get('broadcasts') or []) if str(b.get('channel') or '').strip()]
@@ -275,6 +280,18 @@ def one_truth_per_row(doc):
         if str(m.get('channel_state') or '').strip().lower() in ('', 'none', 'not_yet'):
             m['channel_state'] = 'announced'
             stated += 1
+        # 2026-12-10: the same rule one field over. A row that carries a commentator and a state saying nobody has
+        # been named yet contradicts itself, and the reader switches on the state. Four published rows read
+        # `not_announced_yet` with the name on the row: the fill wrote the state off its own row, which carries no
+        # name, onto a row another lane had already named. The name stays and the state follows it, whichever field
+        # the name arrived in. A row with no name at all keeps the word it has, so "nothing announced" is still
+        # something a row can say.
+        names = [str(m.get('commentator_ar') or '').strip()]
+        names += [str(b.get('commentator_ar') or '').strip() for b in boots]
+        names += [str(p.get('commentator') or '').strip() for p in pairs]
+        if any(names) and str(m.get('commentator_state') or '').strip().lower() in WAITING_FOR_A_NAME:
+            m['commentator_state'] = 'announced'
+            commentator_stated += 1
         if str(m.get('channel_kind') or '').strip().lower() in ('', 'none'):
             kinds = sorted({str(b.get('channel_kind') or '').strip().lower() for b in boots
                             if str(b.get('channel_kind') or '').strip()})
@@ -290,7 +307,7 @@ def one_truth_per_row(doc):
             m.pop('channel_note', None)
             notes_dropped += 1
     return {'derived': derived, 'stated': stated, 'kinded': kinded, 'kind_unresolved': unresolved,
-            'notes_dropped': notes_dropped}
+            'notes_dropped': notes_dropped, 'commentator_stated': commentator_stated}
 
 
 def record_page(pair, src, r):
@@ -460,7 +477,15 @@ def main():
         if (r.get('commentator_ar') or '').strip():
             m['commentator_state'] = 'announced'
         elif r.get('commentator_state'):
-            m['commentator_state'] = r['commentator_state']
+            # 2026-12-10: this line wrote the fill's word onto a row it had never looked at. When the row already
+            # names a commentator - on the row or on a pair - a word saying nobody has been named yet is false on
+            # that row, so it is not written. The fill row is a statement about the fill, not about the row.
+            named = str(m.get('commentator_ar') or '').strip() or any(
+                str(p.get('commentator') or '').strip() for p in (m.get('pairs') or []))
+            if named and str(r['commentator_state']).strip().lower() in WAITING_FOR_A_NAME:
+                m['commentator_state'] = 'announced'
+            else:
+                m['commentator_state'] = r['commentator_state']
         filled += 1
         if pair.get('channel_id') and pair['channel_id'] not in ids:
             m['channel_id_note'] = 'fill offered an id channels_frequencies.json does not hold; kept as channel_id_unresolved'
@@ -507,9 +532,10 @@ def main():
         # reconcile runs here, in the writer, before the single save.
         _one = one_truth_per_row(doc)
         print('one truth per row: %d rows had a channel in pairs and no broadcast | %d states set from the channel '
-              'list | %d kinds derived | %d rows carry more than one kind | %d stale notes dropped'
+              'list | %d kinds derived | %d rows carry more than one kind | %d stale notes dropped | %d '
+              'commentator states set from the name on the row'
               % (_one['derived'], _one['stated'], _one['kinded'], _one['kind_unresolved'],
-                 _one['notes_dropped']))
+                 _one['notes_dropped'], _one['commentator_stated']))
         try:
             import refresh_channels as _rc
             _k = _rc.reconcile_channel_kinds(doc)

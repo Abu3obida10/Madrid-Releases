@@ -40,9 +40,11 @@ class Inputs(unittest.TestCase):
         # strings and the followed entry now resolve to دوري الدرجة الأولى الإنجليزي, and rule 5 says so.
         # Anyone who edits the table moves this number on purpose, with the reason in the commit; nobody edits it
         # to make a failing test pass. It became 9be50fa3bb49 on 2026-12-10 when the scope table gained
-        # كأس السوبر السعودي and كأس السوبر الإيطالي as show.
+        # كأس السوبر السعودي and كأس السوبر الإيطالي as show. It became f4f87b3c6cf0 the same day when كأس عاصمة
+        # مصر got its row (it was in .followed and had none, so it resolved by fold) and the nine names on his
+        # list got theirs, eight of them with rows: 0 so the table reads as complete rather than as fixtures.
         with open(ALIAS, "rb") as f:
-            self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "9be50fa3bb49")
+            self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "f4f87b3c6cf0")
         with open(CLUBS, "rb") as f:
             self.assertEqual(hashlib.sha256(f.read()).hexdigest()[:12], "1490c31b199a")
 
@@ -133,7 +135,7 @@ class Stamp(unittest.TestCase):
     def test_the_stamp_names_both_inputs_and_reconciles(self):
         d = doc(row("k", "الدوري الإنجليزي"), row("j", "دوري غير متابع"))
         stamp = ff.apply(d, ALIAS, CLUBS)
-        self.assertEqual(stamp["alias_table_sha256"][:12], "9be50fa3bb49")
+        self.assertEqual(stamp["alias_table_sha256"][:12], "f4f87b3c6cf0")
         self.assertEqual(stamp["clubs_sha256"][:12], "1490c31b199a")
         self.assertEqual(stamp["counts"]["followed"] + stamp["counts"]["not_followed"], stamp["counts"]["rows"])
         self.assertEqual(stamp["counts"]["unclassified"], 0)

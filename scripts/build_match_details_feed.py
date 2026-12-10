@@ -810,6 +810,42 @@ def strip_build_stamps(doc):
 
 
 
+def stop_names_a_field_the_document_publishes(doc):
+    """Take out of a document's stop every name the document itself publishes a value for, and say which went.
+
+    The stop is built from a comparison against the previous document, and a stopped row keeps the block the build
+    that stopped it wrote. When the field comes back - a block that was empty is read again, a meeting list arrives -
+    the document carries the value and the stop still says it has none. Measured on the served set at
+    2026-12-10T09:54:14Z: 64 of the 129 stopped documents name at least one path they publish a value for, 275 names
+    in all - `h2h.no_meetings_ar` on 27 documents, whose block carries "مفيش مواجهات سابقة", and
+    `teams.<side>.next_match.date` on 9, whose block carries a date, a competition and a match url.
+
+    A stop that names a field the same file prints is a sentence the file contradicts, and a reader who checks one
+    stops trusting the block. The names go and the removal is written in `stopped_removed`, so the block shrinks
+    visibly. A stop left with no name is not a stop, and the block goes with its last field.
+    """
+    st = (doc or {}).get('stopped')
+    if not isinstance(st, dict):
+        return []
+    fields = st.get('fields') or []
+    if not fields:
+        return []
+    values = field_values(doc)
+    gone = [f for f in fields if str(values.get(f) or '').strip()]
+    if not gone:
+        return []
+    keep = [f for f in fields if f not in gone]
+    if keep:
+        st['fields'] = keep
+        if isinstance(st.get('reasons'), dict):
+            st['reasons'] = {k: v for k, v in st['reasons'].items() if k in keep}
+    else:
+        doc.pop('stopped', None)
+    doc['stopped_removed'] = dict(doc.get('stopped_removed') or {},
+                                  **{f: 'the_document_publishes_a_value_at_this_path' for f in gone})
+    return gone
+
+
 def is_a_build_stamp(field):
     """True when the path names something this build wrote, not something a page states."""
     return field.split('.')[0] in BUILD_METADATA
@@ -4413,6 +4449,7 @@ def main():
     stamps_dropped_from_docs = 0
     provenance_id_reads = 0
     stop_names_rejected = 0
+    stops_cleared = 0
     unwitnessed_refused = 0
     probed_unread_examples = []
     unread_indexed = 0
@@ -5585,6 +5622,7 @@ def main():
     for _mk, _doc in docs.items():
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         strip_build_stamps(_doc)
+        stops_cleared += len(stop_names_a_field_the_document_publishes(_doc))
         stop_names_rejected += len(reject_non_field_names(_doc, published_doc(_mk)))
         stale_absent_dropped(_doc, _doc.get('absent'))
         unwitnessed_refused += len(_doc.get('unwitnessed_return_refused') or {})

@@ -86,12 +86,10 @@ import ar_text as ar  # noqa: E402  the one Arabic fold
 sys.path.insert(0, os.path.join(HERE))
 import score_corrections  # noqa: E402  (local module, same directory)
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
-from placeholder_values import (not_a_placeholder, is_a_time, refusals, write_refusals,  # noqa: E402
-                                REFUSAL_FILE)
+from placeholder_values import not_a_placeholder, is_a_time  # noqa: E402
 # every path this build writes. The lane that commits the result checks this list: a file a build writes and
-# the lane does not commit is a file nobody will ever see, and the commit still succeeds - which is how a
-# refusal record came to be written into a checkout and left there.
-WRITES = (CENTER, REFUSAL_FILE)
+# the lane does not commit is a file nobody will ever see, and the commit still succeeds.
+WRITES = (CENTER,)
 
 # two finished rows published a score read while the match was still being played -
 # 0-1 at minute 75 (the result was 2-1) and 1-1 at minute 84 (the result was 3-2). The row was moved to finished
@@ -584,8 +582,7 @@ def apply_channels(rec, ch):
                 scrubbed.append(_entry)
                 continue
             _e = dict(_entry)
-            if _e.get('commentator_ar') and not not_a_placeholder(
-                    _e.get('commentator_ar'), field='commentator_ar', match_key=rec.get('match_key')):
+            if _e.get('commentator_ar') and not not_a_placeholder(_e.get('commentator_ar')):
                 _e['commentator_ar'] = None
             scrubbed.append(_e)
         rec['commentators'] = scrubbed
@@ -608,8 +605,7 @@ def apply_channels(rec, ch):
         rec['commentator_source_state'] = 'source_not_currently_readable'
     elif rec.get('commentator_source_state') == 'source_not_currently_readable':
         rec.pop('commentator_source_state', None)
-    named_commentator = not_a_placeholder(rec.get('commentator_ar'), field='commentator_ar',
-                                          match_key=rec.get('match_key'))
+    named_commentator = not_a_placeholder(rec.get('commentator_ar'))
     if named_commentator:
         rec['commentator_state'] = 'announced'
     else:
@@ -2614,7 +2610,7 @@ def set_commentator(rec, value, source, source_label, witness=None):
     Returns 1 when the value moved, 0 when it did not.
     """
     # a word for having nothing is not a name: «غير مدرج» counted as a commentator in nine served rows
-    value = not_a_placeholder(value, field='commentator_ar', match_key=rec.get('match_key'), lane=source)
+    value = not_a_placeholder(value)
     if not value:
         return 0
     cur = (rec.get('commentator_ar') or '').strip()
@@ -2705,7 +2701,7 @@ def set_venue_name(rec, field, value, source, source_label, witness=None):
     the source's own id for the thing it named. A name without them is still written - the lane did read it - and
     `settle_referee` is where the file decides whether a name nobody can re-check belongs on the card.
     """
-    value = not_a_placeholder(value, field=field, match_key=rec.get('match_key'), lane=source)
+    value = not_a_placeholder(value)
     if not value or not ARABIC_RE.search(value):
         return 0
     cur = (rec.get(field) or '').strip()
@@ -5471,7 +5467,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     for _rec in out:
         for _f in TEXT_FIELDS:
             if isinstance(_rec.get(_f), str):
-                _v = not_a_placeholder(_rec[_f], field=_f, match_key=_rec.get('match_key'))
+                _v = not_a_placeholder(_rec[_f])
                 if _v is None:
                     _rec.pop(_f, None)
                     _scrubbed += 1
@@ -5841,12 +5837,8 @@ def main(argv=None):
     want_array = bool(args.channels_array or CHANNELS_ARRAY)
     doc, summary = build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, now_utc(),
                          channels_array=want_array)
-    # the barrier refuses a word for absence on its way to a field. Every refusal goes to a file with the word that
-    # caused it and whether a later read can undo it, written here because a run that changes nothing still read
-    # the sources and still refused what it refused. The file is written on a run that refused nothing too: a record
-    # that only exists when something went wrong cannot tell "nothing was refused" from "nobody wrote the record".
-    _refused = refusals()
-    print('placeholder refusals: %d value(s) recorded in %s' % (len(_refused), write_refusals()))
+    # the barrier refuses a word for absence on its way to a field. It keeps no record any more: the row's own
+    # state is the record, and it is the one a reader opens.
     for rec in doc['matches']:
         strip_channel_descriptors(rec)
     _renamed = apply_name_corrections(doc['matches'])

@@ -73,10 +73,6 @@ class TheLaneCommitsWhatTheBuildWrites(unittest.TestCase):
             self.assertTrue(covered(self.rel(path), self.names, self.dirs),
                             '%s is written by the build and not committed by the lane' % self.rel(path))
 
-    def test_the_refusal_record_is_committed(self):
-        self.assertIn('health', self.dirs)
-        self.assertTrue(covered('health/placeholder_refusals.json', self.names, self.dirs))
-
     def test_the_two_directories_the_builders_write_into_are_added_whole(self):
         for d in ('health', 'data'):
             self.assertIn(d, self.dirs, '%s is added file by file, so a new file there is lost' % d)

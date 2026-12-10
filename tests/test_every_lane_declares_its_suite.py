@@ -28,7 +28,6 @@ WORKFLOWS = os.path.join(ROOT, '.github', 'workflows')
 # the test fails if a name here has started declaring.
 NOT_YET_DECLARED = { 'feed-gate.yml', 'kickoff-map.yml', 'kickoff-reread.yml', 'mirror-alerts.yml',
     'read-ys-match-pages.yml',
-    'refresh-channels-live.yml',
     'refresh-competition-tables.yml', 'refresh-league-scorers-ar.yml', 'refresh-live-news.yml',
     'refresh-match-table.yml', 'refresh-player-stats.yml', 'refresh-satellite.yml', 'refresh-stats.yml',
     'refresh-team-crests.yml', 'refresh-team-numbers.yml', 'stamp-full-audit.yml',

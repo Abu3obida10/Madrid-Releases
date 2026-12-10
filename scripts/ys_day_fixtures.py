@@ -82,6 +82,17 @@ KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})\|ys:(\d+)\|ys:(\d+)$')
 NA_KEY = re.compile(r'^(\d{4}-\d{2}-\d{2})\|NA\|ys:(\d+)\|ys:(\d+)$')
 NOT_STARTED = '0'
 ZONE_TRAP_HOURS = (3, 11)
+# Owner 2026-12-10 (parent): one row's clock stopped the whole lane. Measured on 2026-12-09: the layer was refused
+# from 13:23Z to 15:52Z, six runs in a row, and the last read the lane had was 12:18:41Z - eleven hours with no new
+# fixture, because a single row sat three hours from match_channels. The trap is real and the refusal was aimed at
+# it, but the answer is not to refuse a whole day for one row. The rows are compared to the fixtures this file already
+# holds, the offset most of them share is the listing's own error, and the layer is shifted by it and says so in
+# `zone_corrected_by`. A layer whose rows do not agree on one offset is still refused, because that is a mixture and
+# no single shift is true of it.
+ZONE_SHIFT_COVERAGE = 0.9
+# Below this many compared rows there is nothing to take a majority of: one row three hours out is as likely a moved
+# kickoff as a zone trap, and shifting on it would move a real fixture.
+ZONE_SHIFT_MIN_ROWS = 5
 
 # NOT a conversion zone. `kickoff_utc()` takes the zone the page named for that read, and a listing whose page names
 # none is refused. This constant survives for one job only: choosing WHICH day page to open before anything has been
@@ -265,6 +276,59 @@ def hours_apart(a, b):
     return delta / 3600.0
 
 
+def signed_hours(a, b):
+    """How many hours `a` sits from `b`, signed: positive means `a` is later. None when either is unreadable."""
+    try:
+        da = dt.datetime.strptime(str(a)[:19], '%Y-%m-%dT%H:%M:%S')
+        db = dt.datetime.strptime(str(b)[:19], '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return None
+    return (da - db).total_seconds() / 3600.0
+
+
+def zone_shift(fetched, feed):
+    """The offset most of this listing's clocks share against the fixtures already in match_channels, and the count.
+
+    Owner 2026-12-10 (parent): the zone trap is a disagreement between two responses, not a wrong clock. The label
+    comes from the settings block of GET /ar/fixtures and the clocks come from POST /ar/match_date_to, which prints no
+    zone of its own, so the two can be served for different zones. Measured on one box in three minutes: label
+    Asia/Riyadh with Los Angeles clocks (11 hours), label America/Los_Angeles with New York clocks (3 hours), and a
+    run where both were Los Angeles and all 58 rows agreed. The label is not evidence of the clocks' zone; the
+    fixtures this file already holds are.
+
+    Returns the comparison as data - rows compared, the offset the majority shares, how many rows agree, the coverage,
+    and `shift`: the hours to subtract from every clock, 0 when the majority already agrees, and None when there is no
+    majority worth trusting (too few rows, or the rows do not agree). None is the caller's signal to refuse.
+    """
+    pairs = known_pairs(feed)
+    votes = {}
+    compared = 0
+    for entry in fetched:
+        day, page = entry[0], entry[1]
+        zone = entry[3] if len(entry) > 3 else listing_zone(page)
+        if not zone:
+            continue
+        for r in parse_day(page):
+            pair = tuple(r['ids'])
+            if pair not in pairs:
+                continue
+            gap = signed_hours(kickoff_utc(day, r['clock'], zone).strftime('%Y-%m-%dT%H:%M:%SZ'), pairs[pair])
+            if gap is None:
+                continue
+            compared += 1
+            hours = int(round(gap))
+            votes[hours] = votes.get(hours, 0) + 1
+    doc = {'rows_compared': compared, 'mode_hours': 0, 'rows_agreeing': 0, 'coverage': 0.0, 'shift': None}
+    if not compared:
+        return doc
+    mode, agreeing = max(votes.items(), key=lambda kv: (kv[1], -abs(kv[0])))
+    coverage = agreeing / float(compared)
+    doc.update({'mode_hours': mode, 'rows_agreeing': agreeing, 'coverage': round(coverage, 3)})
+    if coverage >= ZONE_SHIFT_COVERAGE and compared >= ZONE_SHIFT_MIN_ROWS:
+        doc['shift'] = mode
+    return doc
+
+
 def apply_side_corrections(rows, doc, day, zone):
     """Swap the two sides of a listing row the match itself names the other way round.
 
@@ -298,7 +362,7 @@ def apply_side_corrections(rows, doc, day, zone):
     return rows
 
 
-def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corrections=None):
+def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corrections=None, shift=None):
     """The layer document, its rows and every row it refused, with the reason."""
     rows, skipped, problems, needs = [], [], [], []
     pairs = known_pairs(feed)
@@ -318,6 +382,10 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                 key = '%s|NA|ys:%s|ys:%s' % (day.isoformat(), r['ids'][0], r['ids'][1])
             else:
                 ko = kickoff_utc(day, r['clock'], zone)
+                if shift:
+                    # the listing's clocks are off by one offset that most of its own rows share against the fixtures
+                    # this file already holds; the caller measured it and the layer says so in zone_corrected_by.
+                    ko = ko - dt.timedelta(hours=shift)
                 key = key_of(ko, r['ids'])
             if r['status'] != NOT_STARTED:
                 skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
@@ -332,10 +400,19 @@ def build(fetched, feed, teams, comps, aliases=None, exclusions=None, side_corre
                     continue
                 gap = hours_apart(ko.strftime('%Y-%m-%dT%H:%M:%SZ'), pairs[pair])
                 if gap is not None and round(gap) in ZONE_TRAP_HOURS and abs(gap - round(gap)) < 1 / 60.0:
-                    problems.append('%s %s v %s: this listing says %s and match_channels says %s, %.0f hours apart - '
-                                    'a zone trap between the listing (%s) and match_channels, refusing the layer'
-                                    % (r['comp'], r['home'], r['away'], ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
-                                       pairs[pair], gap, zone))
+                    if shift is None:
+                        problems.append('%s %s v %s: this listing says %s and match_channels says %s, %.0f hours '
+                                        'apart - a zone trap between the listing (%s) and match_channels, and its rows '
+                                        'share no single offset, refusing the layer'
+                                        % (r['comp'], r['home'], r['away'], ko.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                                           pairs[pair], gap, zone))
+                    else:
+                        # the layer was shifted by the offset its rows agree on, and this row still disagrees: it is
+                        # published nowhere rather than with a clock the rest of the layer contradicts.
+                        skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
+                                        'match_id': r['match_id'],
+                                        'reason': 'the clock is still %.0f hours from match_channels after the zone '
+                                                  'shift' % gap})
                 else:
                     skipped.append({'comp': r['comp'], 'home_ar': r['home'], 'away_ar': r['away'],
                                     'match_id': r['match_id'], 'match_key': key,
@@ -510,6 +587,12 @@ def main(argv=None):
 
     fetched, sources = [], {}
     far_stopped = None
+    # `zone_said` is read when the layer document is written, and the --page replay below never reaches the branch
+    # that set it, so a replay crashed with UnboundLocalError before writing anything. Owner 2026-12-10: the replay is
+    # how a saved listing is re-read without a network call, which is exactly how a refusal gets reproduced; a crash
+    # on that path hid it.
+    zone_said = ''
+    zone_used = None
     if args.page:
         if not args.day:
             print('--page needs --day'); return 2
@@ -518,6 +601,10 @@ def main(argv=None):
         fetched.append((day, html, 'file://' + os.path.abspath(args.page)))
         sources[str(day)] = {'url': 'file://' + os.path.abspath(args.page),
                              'sha256': hashlib.sha256(html.encode('utf-8')).hexdigest()}
+        # a replayed page is the same evidence as a fetched one, so it says the same things in the layer document:
+        # the zone it names is the zone its clocks are read in, and an empty one is a page that named none.
+        zone_used = listing_zone(html)
+        zone_said = zone_used or ''
     else:
         import http.cookiejar
         opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
@@ -527,7 +614,6 @@ def main(argv=None):
         except Exception as e:  # noqa: BLE001 - no session cookie, the POST below will refuse and say so
             print('the fixtures page did not answer: %s' % e); return 2
         today = dt.date.today()
-        zone_said = ''
         zone_refused = False
         for n in range(args.days):
             day = today + dt.timedelta(days=n)
@@ -559,9 +645,11 @@ def main(argv=None):
                                  'sha256': hashlib.sha256(html.encode('utf-8')).hexdigest(),
                                  'fetched_at': now_utc(), 'listing_zone': zone_used}
 
+    shift_doc = zone_shift(fetched, feed)
     rows, skipped, problems, needs = build(fetched, feed, teams, comps, aliases, exclusions,
                                           side_corrections=(json.load(open(SIDE_CORRECTIONS, encoding='utf-8'))
-                                                            if os.path.exists(SIDE_CORRECTIONS) else {}))
+                                                            if os.path.exists(SIDE_CORRECTIONS) else {}),
+                                          shift=shift_doc['shift'])
     if args.follow_only_after and fetched:
         rows, skipped = far_filter(rows, skipped, fetched[0][0], args.follow_only_after)
     doc = {
@@ -590,6 +678,16 @@ def main(argv=None):
         # today, because listing_zone() cannot tell the two apart; when it can, 'page_unreadable' is added here and
         # the pin stops being read as a statement the page made.
         'listing_zone_reason': 'page_said' if zone_said else 'page_silent',
+        # the listing's clocks against the fixtures this file already holds: how many rows could be compared, the
+        # offset most of them share, how many agree, and the coverage. Written every cycle, so a page whose zone moves
+        # is visible in the data before its times are wrong.
+        'zone_shift': {'rows_compared': shift_doc['rows_compared'], 'mode_hours': shift_doc['mode_hours'],
+                       'rows_agreeing': shift_doc['rows_agreeing'], 'coverage': shift_doc['coverage']},
+        # present only when a shift was applied. The rows in this file were moved by this many hours, and nothing about
+        # that is silent: an 11-hour correction has to be readable in the file it was written to.
+        'zone_corrected_by': ({'hours': shift_doc['shift'], 'rows_compared': shift_doc['rows_compared'],
+                               'rows_agreeing': shift_doc['rows_agreeing'], 'coverage': shift_doc['coverage'],
+                               'zone_page_said': zone_used or ''} if shift_doc['shift'] else None),
         'rows_without_a_time': sum(1 for r in rows if not r.get('kickoff_utc')),
         'sources': sources,
         'counts': {'rows': len(rows), 'skipped': len(skipped),

@@ -458,3 +458,125 @@ class SideCorrections(unittest.TestCase):
         entries = {(str(c["home_team_id"]), str(c["away_team_id"]), c["date"]) for c in doc["corrections"]}
         self.assertIn(("10076", "10084", "2026-12-12"), entries)
         self.assertTrue(all(c.get("evidence") for c in doc["corrections"]), "a correction with no evidence is a guess")
+
+
+class TheLayerIsShiftedByTheOffsetItsOwnRowsAgreeOn(unittest.TestCase):
+    """Owner 2026-12-10 (parent): a whole layer was refused for eleven hours because one row's clock disagreed.
+
+    The trap is a disagreement between two responses - the settings label comes from GET /ar/fixtures and the clocks
+    come from POST /ar/match_date_to, which names no zone - so the label cannot be evidence of the clocks' zone. The
+    fixtures already in match_channels are. Measured on one box in three minutes: label Asia/Riyadh with Los Angeles
+    clocks (11 hours), label America/Los_Angeles with New York clocks (3 hours), and one run where both were Los
+    Angeles and all 58 rows agreed.
+    """
+
+    def page(self, rows, zone="America/Los_Angeles"):
+        return html("".join(rows), zone=zone)
+
+    def rows(self, n, clock=("12", "00", "م"), first=1000):
+        return [row(ids=(str(first + i), str(first + 500 + i)), mid=str(7000 + i), clock=clock) for i in range(n)]
+
+    def feed(self, n, kickoff="2026-12-08T17:00:00Z", first=1000):
+        return {"matches": [{"match_key": "2026-12-08|17:00|ys:%d|ys:%d" % (first + i, first + 500 + i),
+                             "kickoff_utc": kickoff} for i in range(n)]}
+
+    def test_rows_that_share_one_offset_are_shifted(self):
+        # 12:00 in Los Angeles is 20:00Z; match_channels holds 17:00Z for the same pairs, so the listing is 3 ahead.
+        got = Y.zone_shift([(DAY, self.page(self.rows(6)), "x")], self.feed(6))
+        self.assertEqual(got["rows_compared"], 6)
+        self.assertEqual(got["mode_hours"], 3)
+        self.assertEqual(got["coverage"], 1.0)
+        self.assertEqual(got["shift"], 3)
+
+    def test_the_shift_is_what_puts_the_row_on_the_published_kickoff(self):
+        # six known pairs carry the offset, and a seventh fixture is new: shifted, it lands on 17:00Z, the time the
+        # rest of the layer agrees with. Unshifted the same page is the trap, and it is refused.
+        page = self.page(self.rows(7))
+        feed = self.feed(6)
+        teams = dict(TEAMS)
+        teams["1006"] = {"country": "إسبانيا", "club": "فالنسيا"}
+        teams["1506"] = {"country": "إنجلترا", "club": "إيفرتون"}
+        _, _, problems, _ = build(page, feed=feed, teams=teams, zone="America/Los_Angeles")
+        self.assertTrue(problems, "unshifted, the same page is the trap and the layer is refused")
+        rows, _, problems, _ = Y.build([(DAY, page, "x", "America/Los_Angeles")], feed, teams, COMPS, shift=3)
+        self.assertEqual(problems, [])
+        self.assertEqual([r["kickoff_utc"] for r in rows], ["2026-12-08T17:00:00Z"])
+
+    def test_a_layer_that_agrees_needs_no_shift(self):
+        got = Y.zone_shift([(DAY, self.page(self.rows(6)), "x")], self.feed(6, kickoff="2026-12-08T20:00:00Z"))
+        self.assertEqual((got["mode_hours"], got["coverage"], got["shift"]), (0, 1.0, 0))
+
+    def test_rows_that_do_not_agree_are_refused_rather_than_averaged(self):
+        # four rows three hours out, two on the published time: no single offset is true of this layer.
+        feed = self.feed(4)
+        feed["matches"] += self.feed(2, kickoff="2026-12-08T20:00:00Z", first=2000)["matches"]
+        page = self.page(self.rows(4) + self.rows(2, first=2000))
+        got = Y.zone_shift([(DAY, page, "x")], feed)
+        self.assertEqual(got["rows_compared"], 6)
+        self.assertEqual(got["coverage"], 0.667)
+        self.assertIsNone(got["shift"])
+
+    def test_too_few_rows_is_not_a_majority(self):
+        # one row three hours out is as likely a moved kickoff as a zone trap.
+        got = Y.zone_shift([(DAY, self.page(self.rows(3)), "x")], self.feed(3))
+        self.assertEqual(got["rows_compared"], 3)
+        self.assertIsNone(got["shift"])
+
+    def test_the_written_layer_says_what_it_was_shifted_by(self):
+        import tempfile, shutil
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        page_path = os.path.join(tmp, "page.html")
+        with open(page_path, "w", encoding="utf-8") as fh:
+            fh.write(self.page(self.rows(6)))
+        channels = os.path.join(tmp, "channels.json")
+        with open(channels, "w", encoding="utf-8") as fh:
+            json.dump(self.feed(6), fh)
+        teams = os.path.join(tmp, "teams.json")
+        with open(teams, "w", encoding="utf-8") as fh:
+            json.dump({"teams": {str(1000 + i): {"country": "إسبانيا"} for i in range(12)}}, fh)
+        comps = os.path.join(tmp, "comps.json")
+        with open(comps, "w", encoding="utf-8") as fh:
+            json.dump({"competitions": {"دوري أبطال أوروبا": {"kind": "continental"}}}, fh)
+        out = os.path.join(tmp, "layer.json")
+        saved = (Y.CHANNELS, Y.TEAM_COUNTRY, Y.COMP_COUNTRY)
+        Y.CHANNELS, Y.TEAM_COUNTRY, Y.COMP_COUNTRY = channels, teams, comps
+        try:
+            rc = Y.main(["--page", page_path, "--day", "2026-12-08", "--out", out])
+        finally:
+            Y.CHANNELS, Y.TEAM_COUNTRY, Y.COMP_COUNTRY = saved
+        self.assertEqual(rc, 0)
+        doc = json.load(open(out, encoding="utf-8"))
+        self.assertEqual(doc["zone_shift"]["mode_hours"], 3)
+        self.assertEqual(doc["zone_shift"]["rows_compared"], 6)
+        self.assertEqual(doc["zone_corrected_by"]["hours"], 3)
+        self.assertEqual(doc["zone_corrected_by"]["coverage"], 1.0)
+        self.assertEqual(doc["zone_corrected_by"]["zone_page_said"], "America/Los_Angeles")
+
+    def test_a_layer_with_no_shift_carries_no_correction(self):
+        import tempfile, shutil
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        page_path = os.path.join(tmp, "page.html")
+        with open(page_path, "w", encoding="utf-8") as fh:
+            fh.write(self.page(self.rows(6)))
+        channels = os.path.join(tmp, "channels.json")
+        with open(channels, "w", encoding="utf-8") as fh:
+            json.dump(self.feed(6, kickoff="2026-12-08T20:00:00Z"), fh)
+        teams = os.path.join(tmp, "teams.json")
+        with open(teams, "w", encoding="utf-8") as fh:
+            json.dump({"teams": {str(1000 + i): {"country": "إسبانيا"} for i in range(12)}}, fh)
+        comps = os.path.join(tmp, "comps.json")
+        with open(comps, "w", encoding="utf-8") as fh:
+            json.dump({"competitions": {"دوري أبطال أوروبا": {"kind": "continental"}}}, fh)
+        out = os.path.join(tmp, "layer.json")
+        saved = (Y.CHANNELS, Y.TEAM_COUNTRY, Y.COMP_COUNTRY)
+        Y.CHANNELS, Y.TEAM_COUNTRY, Y.COMP_COUNTRY = channels, teams, comps
+        try:
+            rc = Y.main(["--page", page_path, "--day", "2026-12-08", "--out", out])
+        finally:
+            Y.CHANNELS, Y.TEAM_COUNTRY, Y.COMP_COUNTRY = saved
+        self.assertEqual(rc, 0)
+        doc = json.load(open(out, encoding="utf-8"))
+        self.assertEqual(doc["zone_shift"]["coverage"], 1.0)
+        self.assertIsNone(doc["zone_corrected_by"])

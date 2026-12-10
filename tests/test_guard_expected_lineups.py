@@ -214,6 +214,16 @@ class Centre(unittest.TestCase):
         self.assertFalse(rec['ok'])
         self.assertTrue(any('--centre-prev' in r for r in rec['reasons']))
 
+    def test_an_empty_previous_centre_is_refused_rather_than_read_as_zero_fixtures(self):
+        """The workflow writes `{}` when `git show HEAD:match_center.json` fails. Read as zero fixtures, a failed
+        read is a green run: 88 is not less than 0."""
+        code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)),
+                                 '--centre', self.write(self.centre('a')),
+                                 '--centre-prev', self.write({}))
+        self.assertEqual(code, 1)
+        self.assertFalse(rec['ok'])
+        self.assertTrue(any('carries no matches' in r for r in rec['reasons']))
+
     def test_an_unreadable_previous_centre_is_refused_rather_than_checked_blind(self):
         code, rec = Record.guard(self, doc(), doc(fx('a', self.KICK)),
                                  '--centre', self.write({'matches': []}),

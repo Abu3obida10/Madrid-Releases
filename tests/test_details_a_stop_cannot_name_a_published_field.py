@@ -73,9 +73,12 @@ class ItRunsWhereEveryDocumentPasses(unittest.TestCase):
     def test_the_pass_sits_in_the_funnel_before_the_write(self):
         with open(os.path.join(ROOT, 'scripts', 'build_match_details_feed.py'), encoding='utf-8') as f:
             source = f.read()
-        call = source.index('stops_cleared += len(stop_names_a_field_the_document_publishes(_doc))')
-        self.assertLess(source.index('strip_build_stamps(_doc)\n        stops_cleared'), call + 200)
-        self.assertLess(call, source.index('for mk, doc in docs.items():'))
+        # amended when the funnel became one function both the built and the carried documents go through: the call
+        # now sits inside `_document_passes`, and what this test pins is that it runs there, before the write.
+        passes = source.index('def _document_passes(')
+        tail = source[passes:passes + 1200]
+        self.assertIn('stop_names_a_field_the_document_publishes(_doc)', tail)
+        self.assertLess(passes, source.index('for mk, doc in docs.items():'))
 
 
 if __name__ == '__main__':

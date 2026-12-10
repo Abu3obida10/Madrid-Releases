@@ -5620,13 +5620,42 @@ def main():
 
     # one funnel for every document that reaches disk: a value and a reason it is missing never both stand,
     # whichever branch built the row (read, carried, or stopped).
-    for _mk, _doc in docs.items():
+    def _document_passes(_mk, _doc):
+        """Every rule that runs on the document that ships, in one place, so no branch can skip it."""
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         strip_build_stamps(_doc)
-        stops_cleared += len(stop_names_a_field_the_document_publishes(_doc))
-        stop_names_rejected += len(reject_non_field_names(_doc, published_doc(_mk)))
+        cleared = len(stop_names_a_field_the_document_publishes(_doc))
+        rejected = len(reject_non_field_names(_doc, published_doc(_mk)))
         stale_absent_dropped(_doc, _doc.get('absent'))
+        return cleared, rejected
+
+    for _mk, _doc in docs.items():
+        _cleared, _rejected = _document_passes(_mk, _doc)
+        stops_cleared += _cleared
+        stop_names_rejected += _rejected
         unwitnessed_refused += len(_doc.get('unwitnessed_return_refused') or {})
+    # A carried row keeps the file the last build wrote, and that file never passes the funnel again - so every rule
+    # in it stops reaching the row the day it is carried. The file is what ships, so a carried document is put
+    # through the same passes here and handed to the write loop when a pass changed something: nothing is published
+    # that the funnel has not seen, and a document no pass touched is not rewritten.
+    carried_through_funnel = 0
+    for _mk in carried:
+        if _mk in docs:
+            continue
+        _doc = published_doc(_mk)
+        if not isinstance(_doc, dict):
+            continue
+        _before = json.dumps(_doc, sort_keys=True, ensure_ascii=False)
+        _cleared, _rejected = _document_passes(_mk, _doc)
+        if json.dumps(_doc, sort_keys=True, ensure_ascii=False) == _before:
+            continue
+        stops_cleared += _cleared
+        stop_names_rejected += _rejected
+        docs[_mk] = _doc
+        carried_through_funnel += 1
+    if carried_through_funnel:
+        print('funnel: %d carried document(s) carried a rule the last build did not apply; they are rewritten'
+              % carried_through_funnel)
     if write:
         out = os.path.join(ROOT, OUT_DIR)
         os.makedirs(out, exist_ok=True)

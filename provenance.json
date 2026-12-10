@@ -1,31 +1,30 @@
 {
   "schema": 1,
-  "apk_file": "arda-v0.1.110-210-3bfbc30.apk",
-  "version_name": "0.1.110",
-  "version_code": 210,
+  "apk_file": "arda-v0.1.111-211-2422e77.apk",
+  "version_name": "0.1.111",
+  "version_code": 211,
   "application_id": "com.uobidah.madridlauncher",
   "source_repo": "Abu3obida10/Real-TV",
   "source_ref": "trial-1882",
-  "build_commit": "3bfbc30ada6d4e26f04eb7dff657a7a660df5876",
-  "code_commit": "3bfbc30ada6d4e26f04eb7dff657a7a660df5876",
-  "parent_commit": "95f69d4a969d453e9e973c12ff56a9f90ffa6762",
+  "build_commit": "2422e77c0a5da35e0a711e65233742988c53afe7",
+  "code_commit": "2422e77c0a5da35e0a711e65233742988c53afe7",
+  "parent_commit": "3bfbc30ada6d4e26f04eb7dff657a7a660df5876",
   "signed": {
-    "sha256": "83698c05931e9feb15b12b4f80f6751a9fa9219f59ae679e3e25c5ad3b93072f",
+    "sha256": "55d699548e841862f9bf30bd5cdbf3a12514a727326e138136c4f682fcaa7ab7",
     "byte_size": 5040989
   },
   "signer_sha256": "a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a",
   "signer_dn": "CN=Arda Launcher, OU=Launcher, O=Mostafa Hassan, L=Alexandria, C=EG",
-  "built_at_utc": "2026-12-10T04:36:32Z",
+  "built_at_utc": "2026-12-10T05:02:28Z",
   "changes": [
-    "match card: each team name is measured with rememberTextMeasurer before it is drawn and takes the largest size on a 36/34/32/30/28/26sp ladder that fits its column; the row stays 43dp and the ellipsis is the last resort only",
-    "match card: the competition, state and venue rows are wrapped with wrapContentHeight(Alignment.CenterVertically, unbounded = true), the ScoreBand pattern, so their ink is no longer cut by the row height"
+    "match card: the bottom strip (commentator left, channel right) takes the body's own horizontal frame, padX = 26dp * sx, instead of a fixed 18dp, so its first and last glyph are inside the card (measured on the 212 render: ink x 1..1917 of 1920; on this build: 67..1850)"
   ],
   "verification": {
-    "dex": "classes.dex sha256 7cf91dce11c627bf5442aedaf9ca7ade6316211fc4a031d39513e6800ac7903e, differs from 209's 4041824b7a4e41f36d37b16643ef69c6",
-    "badging": "versionCode 210, versionName 0.1.110, minSdk 24, targetSdk 30",
+    "dex": "classes.dex sha256 16cd43991d31d79899e0c965f5daaa00dd667d9a3f5dd79743cdeb9484a05ac3, differs from 212's 7cf91dce11c627bf5442aedaf9ca7ade6316211fc4a031d39513e6800ac7903e",
+    "badging": "versionCode 211, versionName 0.1.111, minSdk 24, targetSdk 30",
     "signer": "apksigner verify ok, certificate a848150a",
     "installed_on_device": false,
     "render_1920x1080": true
   },
-  "notes": "Byte size equals 209's 5040989 exactly; the dex hash differs, so this is a different build. The names were rendered at 1920x1080 from the shipped composables (LongNameCardRenderTest, 8 pictures at the full row width and at the favourites width) and all eight names are whole with no ellipsis. No emulator or device exists in this environment, so the APK was never installed or launched on Android. The commentator/channel strip still touches both card edges; that is the 213 item."
+  "notes": "Byte size equals 212's 5040989 exactly; the dex hash differs. CardStripEdgeTest renders the card at 1920 and at 951, finds the strip's own ink and fails if the first column is under 24 or the last over 1920-25; it passes at both widths. The card is drawn 1.02x by its focus scale (Focusables.kt focusedScale), so every measurement on a forceFocused card carries that 1%, and the strip sits at 67..1850 of 1920. No emulator or device exists here, so the APK was never installed or launched on Android."
 }

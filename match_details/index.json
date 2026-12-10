@@ -1,15 +1,15 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-10T04:31:36Z",
- "centre_updated_at": "2026-12-10T04:25:26Z",
+ "updated_at": "2026-12-10T04:46:24Z",
+ "centre_updated_at": "2026-12-10T04:40:49Z",
  "source_stamps": {
-  "match_center.json": "2026-12-10T04:25:26Z",
+  "match_center.json": "2026-12-10T04:40:49Z",
   "ys_match_page.json": "2026-12-05T12:33:12Z",
   "fotmob_match_ids.json": "2026-12-10T02:37:57Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of four states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_probed (no page was read for this fixture, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the four up per field; only missing is a defect count.",
- "centre_age_min": 6,
+ "centre_age_min": 5,
  "coverage_counts": {
   "venue": {
    "present": 795,
@@ -108,8 +108,8 @@
    "no_source": 2
   },
   "players": {
-   "probed_empty": 3,
-   "removed_unwitnessed": 31,
+   "probed_empty": 2,
+   "removed_unwitnessed": 32,
    "no_source": 161,
    "not_read_this_cycle": 4
   }
@@ -1568,10 +1568,12 @@
    },
    "stopped": {
     "fields": [
+     "h2h.no_meetings_ar",
      "stats"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (no source at all) do not state it",
      "stats": "this build rebuilt stats and had no value at this path; the sources read this cycle (no source at all) do not state it"
     }
    },
@@ -3731,7 +3733,27 @@
     "goals": "present",
     "teams": "present",
     "players": "checked_absent"
-   }
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page) do not state it"
+    }
+   },
+   "score": {
+    "home": 0,
+    "away": 2,
+    "source": "ysscores",
+    "side_basis": "ys_team_ids",
+    "as_of": "2026-12-05T23:06:52Z",
+    "ticks_agree": null,
+    "verified_url": "https://www.ysscores.com/ar/match/31162584/x",
+    "verified_at": "2026-12-04T19:21:26Z"
+   },
+   "competition_full_ar": null
   },
   "2026-12-02|18:00|ys:4701|ys:9783": {
    "competition_ar": "كأس ملك إسبانيا",
@@ -5611,7 +5633,27 @@
     "goals": "present",
     "teams": "present",
     "players": "present"
-   }
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it"
+    }
+   },
+   "score": {
+    "home": 0,
+    "away": 2,
+    "source": "ysscores",
+    "side_basis": "ys_team_ids",
+    "as_of": "2026-12-09T22:58:31Z",
+    "ticks_agree": true,
+    "verified_url": null,
+    "verified_at": null
+   },
+   "competition_full_ar": null
   },
   "2026-12-03|16:00|ys:6585|ys:120233": {
    "competition_ar": "كأس العالم تحت 17 سنة",
@@ -5688,7 +5730,27 @@
     "goals": "present",
     "teams": "present",
     "players": "present"
-   }
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+    }
+   },
+   "score": {
+    "home": 3,
+    "away": 0,
+    "source": "ysscores",
+    "side_basis": "ys_team_ids",
+    "as_of": "2026-12-09T22:58:31Z",
+    "ticks_agree": true,
+    "verified_url": null,
+    "verified_at": null
+   },
+   "competition_full_ar": null
   },
   "2026-12-03|18:00|ys:1394299|ys:8302": {
    "competition_ar": "كأس ملك إسبانيا",
@@ -6455,6 +6517,7 @@
    "competition_full_ar": null,
    "dropped": {
     "fields": [
+     "h2h.no_meetings_ar",
      "round",
      "venue.name_ar"
     ],
@@ -6463,6 +6526,15 @@
    },
    "absent_reason": {
     "round": "the previous build published this and no page read this cycle states it, so it is not restated"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+    }
    }
   },
   "2026-12-04|16:00|ys:78792|ys:78797": {
@@ -7092,7 +7164,16 @@
     "side_basis": "match_key",
     "source_url_source": "ysscores"
    },
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+    }
+   }
   },
   "2026-12-08|20:00|ys:10260|ys:178475": {
    "competition_ar": "دوري أبطال أوروبا",
@@ -8267,6 +8348,7 @@
    "competition_full_ar": null,
    "dropped": {
     "fields": [
+     "h2h.no_meetings_ar",
      "referee",
      "venue.name_ar"
     ],
@@ -8275,6 +8357,15 @@
    },
    "absent_reason": {
     "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
+    }
    }
   },
   "2026-12-05|12:30|ys:8455|ys:8650": {
@@ -9696,6 +9787,7 @@
     "fields": [
      "goals_witness.rule",
      "goals_witness.state",
+     "h2h.no_meetings_ar",
      "players",
      "venue.name_ar"
     ],
@@ -9708,6 +9800,15 @@
    "absent_dropped": {
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+    }
    }
   },
   "2026-12-05|19:00|ys:102043|ys:102769": {
@@ -9764,6 +9865,7 @@
     "fields": [
      "goals_witness.rule",
      "goals_witness.state",
+     "h2h.no_meetings_ar",
      "players",
      "venue.name_ar"
     ],
@@ -9776,6 +9878,15 @@
    "absent_dropped": {
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+    }
    }
   },
   "2026-12-05|13:00|ys:102134|ys:164856": {
@@ -9833,6 +9944,7 @@
     "fields": [
      "goals_witness.rule",
      "goals_witness.state",
+     "h2h.no_meetings_ar",
      "players",
      "venue.name_ar"
     ],
@@ -9845,6 +9957,15 @@
    "absent_dropped": {
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
+    }
    }
   },
   "2026-12-05|13:00|ys:1171766|ys:101633": {
@@ -9970,6 +10091,7 @@
     "fields": [
      "goals_witness.rule",
      "goals_witness.state",
+     "h2h.no_meetings_ar",
      "players",
      "venue.name_ar"
     ],
@@ -9982,6 +10104,15 @@
    "absent_dropped": {
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+    }
    }
   },
   "2026-12-05|15:00|ys:9786|ys:8680": {
@@ -11710,7 +11841,16 @@
     "side_basis": "match_key",
     "source_url_source": "ysscores"
    },
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+    }
+   }
   },
   "2026-12-06|14:00|ys:10242|ys:9748": {
    "competition_ar": "الدوري الفرنسي",
@@ -11911,12 +12051,22 @@
    "competition_full_ar": null,
    "dropped": {
     "fields": [
+     "h2h.no_meetings_ar",
      "players",
      "round",
      "venue.name_ar"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+    }
    }
   },
   "2026-12-06|16:00|ys:1799393|ys:101668": {
@@ -11971,7 +12121,16 @@
     "side_basis": "match_key",
     "source_url_source": "ysscores"
    },
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page, probe page) do not state it"
+    }
+   }
   },
   "2026-12-06|16:00|ys:164919|ys:517894": {
    "competition_ar": "دوري أبطال أفريقيا",
@@ -12027,6 +12186,7 @@
     "fields": [
      "goals_witness.rule",
      "goals_witness.state",
+     "h2h.no_meetings_ar",
      "round",
      "venue.name_ar"
     ],
@@ -12041,6 +12201,15 @@
     "h2h": "removed_unwitnessed",
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+    }
    }
   },
   "2026-12-06|19:00|ys:1111245|ys:8153": {
@@ -12095,6 +12264,7 @@
     "fields": [
      "goals_witness.rule",
      "goals_witness.state",
+     "h2h.no_meetings_ar",
      "players"
     ],
     "allowed": [],
@@ -12108,6 +12278,15 @@
     "h2h": "removed_unwitnessed",
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+    }
    }
   },
   "2026-12-06|13:00|ys:1379116|ys:101628": {
@@ -12154,6 +12333,7 @@
    },
    "stopped": {
     "fields": [
+     "h2h.no_meetings_ar",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
      "teams.away.next_match.date",
@@ -12184,6 +12364,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
@@ -12226,6 +12407,7 @@
     "fields": [
      "goals_witness.rule",
      "goals_witness.state",
+     "h2h.no_meetings_ar",
      "round",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
@@ -12310,6 +12492,7 @@
    },
    "stopped": {
     "fields": [
+     "h2h.no_meetings_ar",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
      "teams.away.next_match.date",
@@ -12341,6 +12524,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -12768,11 +12952,13 @@
    },
    "stopped": {
     "fields": [
-     "goals"
+     "goals",
+     "h2h.no_meetings_ar"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    },
    "score": {
@@ -12789,6 +12975,7 @@
     "fields": [
      "goals_witness.rule",
      "goals_witness.state",
+     "h2h.no_meetings_ar",
      "players",
      "round",
      "venue.name_ar"
@@ -13139,6 +13326,7 @@
     "fields": [
      "goals_witness.rule",
      "goals_witness.state",
+     "h2h.no_meetings_ar",
      "players"
     ],
     "allowed": [],
@@ -13153,6 +13341,15 @@
     "form": "no_fotmob_team_id",
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+    }
    }
   },
   "2026-11-29|13:00|ys:165086|ys:7866": {
@@ -13781,7 +13978,7 @@
    "has_city": false,
    "absent": {
     "goals": "no_goals_in_a_0_0",
-    "players": "probed_empty",
+    "players": "removed_unwitnessed",
     "venue.city": "probed_empty",
     "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
     "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented"
@@ -13789,7 +13986,8 @@
    "conflicts": 0,
    "probed": true,
    "absent_reason": {
-    "goals": "the score is 0-0, so there are no goals to list"
+    "goals": "the score is 0-0, so there are no goals to list",
+    "players": "the previous build published this and no page read this cycle states it, so it is not restated"
    },
    "key_mismatch": [],
    "file": "match_details/2026_11_29_16_00_ys_101668_ys_1111245.json",
@@ -13804,6 +14002,35 @@
     "goals": "checked_absent",
     "teams": "present",
     "players": "checked_absent"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page, probe page) do not state it"
+    }
+   },
+   "score": {
+    "home": 0,
+    "away": 0,
+    "source": "ysscores",
+    "side_basis": "page_side_order",
+    "as_of": "2026-12-07T01:10:03Z",
+    "verified_url": "https://webws.365scores.com/web/game/?gameId=4886692",
+    "verified_at": "2026-12-07T01:10:03Z",
+    "ticks_agree": null,
+    "verified_source": "365scores"
+   },
+   "competition_full_ar": null,
+   "dropped": {
+    "fields": [
+     "h2h.no_meetings_ar",
+     "players"
+    ],
+    "allowed": [],
+    "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    }
   },
   "2026-11-29|16:00|ys:102106|ys:1379116": {
@@ -13847,6 +14074,7 @@
    },
    "stopped": {
     "fields": [
+     "h2h.no_meetings_ar",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
      "teams.away.next_match.date",
@@ -13877,6 +14105,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -14424,11 +14653,21 @@
    "competition_full_ar": null,
    "dropped": {
     "fields": [
+     "h2h.no_meetings_ar",
      "players",
      "venue.name_ar"
     ],
     "allowed": [],
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+    }
    }
   },
   "2026-11-29|19:00|ys:101628|ys:1426272": {
@@ -14475,6 +14714,7 @@
    },
    "stopped": {
     "fields": [
+     "h2h.no_meetings_ar",
      "teams.away.city",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
@@ -14506,6 +14746,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.city": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
@@ -14551,6 +14792,7 @@
     "fields": [
      "goals_witness.rule",
      "goals_witness.state",
+     "h2h.no_meetings_ar",
      "round",
      "teams.away.city",
      "teams.away.next_match.away",
@@ -15723,6 +15965,7 @@
     "fields": [
      "goals_witness.rule",
      "goals_witness.state",
+     "h2h.no_meetings_ar",
      "stats",
      "status_365.status_id",
      "status_365.value"
@@ -15740,6 +15983,15 @@
     "form": "no_fotmob_team_id",
     "absent_reason.goals_witness.rule": "the previous build published this field and this cycle read no source that states it",
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+    }
    }
   },
   "2026-12-07|13:45|ys:102141|ys:176352": {
@@ -16835,7 +17087,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-10T04:25:25.530Z",
+    "as_of": "2026-12-10T04:40:47.036Z",
     "source": "live-lane/365scores"
    },
    "competition_full_ar": null,
@@ -23624,6 +23876,7 @@
    "dropped": {
     "fields": [
      "first_read.why",
+     "h2h.no_meetings_ar",
      "referee",
      "status_365.status_id",
      "status_365.value",
@@ -23638,6 +23891,15 @@
    },
    "absent_dropped": {
     "h2h": "not_read_this_cycle"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page) do not state it"
+    }
    }
   },
   "2026-12-10|13:00|ys:6585|ys:1068865": {
@@ -25560,6 +25822,7 @@
    "dropped": {
     "fields": [
      "first_read.why",
+     "h2h.no_meetings_ar",
      "players",
      "referee",
      "status_365.status_id",
@@ -25578,6 +25841,15 @@
     "coaches": "no_source",
     "form": "no_fotmob_team_id",
     "h2h": "not_read_this_cycle"
+   },
+   "stopped": {
+    "fields": [
+     "h2h.no_meetings_ar"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "h2h.no_meetings_ar": "this build rebuilt h2h and had no value at this path; the sources read this cycle (no source at all) do not state it"
+    }
    }
   },
   "2026-12-12|12:30|ys:8411|ys:8549": {
@@ -26851,7 +27123,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "venue.name_latin": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "h2h": "not_read_this_cycle"
@@ -27161,7 +27434,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "venue.name_latin": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "h2h": "not_read_this_cycle"
@@ -27948,7 +28222,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "venue.name_latin": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "h2h": "not_read_this_cycle"
@@ -28263,7 +28538,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "venue.name_latin": "the previous build published this field and this cycle read no source that states it"
    }
   },
   "2026-12-16|14:45|ys:101916|ys:1699505": {
@@ -28568,7 +28844,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "venue.name_latin": "the previous build published this field and this cycle read no source that states it"
    },
    "absent_dropped": {
     "h2h": "not_read_this_cycle"
@@ -30323,7 +30600,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "venue.name_latin": "the previous build published this field and this cycle read no source that states it"
    }
   },
   "2026-12-18|19:30|ys:9823|ys:8697": {
@@ -33108,7 +33386,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "venue.name_latin": "the previous build published this field and this cycle read no source that states it"
    }
   },
   "2026-12-20|17:30|ys:9866|ys:10268": {
@@ -34703,7 +34982,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "venue.name_latin": "the previous build published this field and this cycle read no source that states it"
    }
   },
   "2026-12-26|12:30|ys:8657|ys:8549": {
@@ -35141,7 +35421,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "venue.name_latin": "the previous build published this field and this cycle read no source that states it"
    }
   },
   "2026-12-26|15:00|ys:10194|ys:9841": {
@@ -35203,7 +35484,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "venue.name_latin": "the previous build published this field and this cycle read no source that states it"
    }
   },
   "2026-12-26|15:00|ys:8654|ys:9850": {
@@ -38167,7 +38449,8 @@
     "reason": "the previous build published these and no source read this cycle states them; nothing here restates a value it cannot prove"
    },
    "absent_reason": {
-    "referee": "the previous build published this and no page read this cycle states it, so it is not restated"
+    "referee": "the previous build published this and no page read this cycle states it, so it is not restated",
+    "venue.name_latin": "the previous build published this field and this cycle read no source that states it"
    }
   },
   "2027-01-02|11:30|ys:8529|ys:10233": {

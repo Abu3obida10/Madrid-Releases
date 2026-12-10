@@ -1,34 +1,32 @@
 {
  "schema": 1,
- "apk_file": "arda-v0.1.114-214-a61abdf.apk",
- "version_name": "0.1.114",
- "version_code": 214,
+ "apk_file": "arda-v0.1.115-215-5dea445.apk",
+ "version_name": "0.1.115",
+ "version_code": 215,
  "application_id": "com.uobidah.madridlauncher",
  "source_repo": "Abu3obida10/Real-TV",
  "source_ref": "qr-transfer-2422e77",
- "build_commit": "a61abdf6e8ca2283dc35cd41b68d9a50bda86393",
- "code_commit": "a61abdf6e8ca2283dc35cd41b68d9a50bda86393",
- "parent_commit": "1eedbaf",
+ "build_commit": "5dea445a89205e66bb8799d3096debfd92cace8e",
+ "code_commit": "5dea445a89205e66bb8799d3096debfd92cace8e",
+ "parent_commit": "a61abdf",
  "signed": {
-  "sha256": "98da6f680c5cc6994413528837c96d11e0f981cc355c8d3f793afc76e4324143",
-  "byte_size": 5073885
+  "sha256": "60fd469c56196b4cf866e0b7047d08b51f57e155456adc0d8331fe57790f839b",
+  "byte_size": 5073881
  },
  "signer_sha256": "a848150ad72ff68964d1e062d4b372ee5770939afb311d302373a470b63e733a",
  "signer_dn": "CN=Arda Launcher, OU=Launcher, O=Mostafa Hassan, L=Alexandria, C=EG",
- "built_at_utc": "2026-12-10T08:34:28Z",
+ "built_at_utc": "2026-12-10T08:46:59Z",
  "changes": [
-  "quran readers door: the deen section opens the readers screen (quran_readers_door)",
-  "readers open recitations: the reciter card opens its recitations (readers_open_recitations)",
-  "orphan test call sites: NoOrphanComposablesTest names the call sites it expects (orphan_test_call_sites)",
-  "iptv: IptvScreen takes an EpgSource so a dump can hand it a fixed schedule; the default is the book, so the device is unchanged",
-  "tests only: DrawerOnScaffoldTest asks for the title size by name (AppType.Title) instead of the literal 44.sp"
+  "deen: the surah row asks its scroll container to bring it into view when it takes focus (deen_tvrow_bring_into_view v3, with @OptIn(ExperimentalFoundationApi::class))",
+  "favourites: the next-two rule for a club column (0206_nexttwo_one_rule)",
+  "feed numbers: versionCode, minute, symbol rate, frequency, station id and the stats counters are read as numbers whether the worker sends them as a number or as text; a missing field is null, never 0 (JsonNumbers.kt + Updater, MatchJson, ChannelsBook, RadioStations, RadioPrefs, TeamBlock)"
  ],
  "verification": {
-  "dex": "classes.dex sha256 256a7e6981f1f9012413329c6c6a97f0819d81f249971d1166c8e624f34184a8",
-  "badging": "versionCode 214, versionName 0.1.114",
+  "dex": "classes.dex sha256 903591c2cd9880fb4cf5261603a541ea3ec6aaebe6dbf61319080b7528c11950",
+  "badging": "versionCode 215, versionName 0.1.115",
   "signer": "apkverify pending",
   "installed_on_device": false,
   "render_1920x1080": false
  },
- "notes": "Not installed or launched on any Android device or emulator - no device exists in this environment. No 1920x1080 render was taken from this build. Not in this build: deen_tvrow_bring_into_view (0213 - it applied byte-exact but failed compileDebugKotlin with 6 'This foundation API is experimental' errors on DeenCommon bringIntoViewRequester; needs @OptIn(ExperimentalFoundationApi::class) from the deen lane), 0206_nexttwo_one_rule (compiled green, held back because this build was ordered as 0208+0210v2+0212), p15_v4, p17, p18, qr_pair_transfer, the two ibtihalat patches, and the four live-card fixes (Updater versionCode, LiveClock feedAt, MatchJson.intOrNull, followedSlots) which are not written yet."
+ "notes": "Not installed or launched on any Android device or emulator - no device exists in this environment. No 1920x1080 render was taken from this build. META-INF/version-control-info.textproto still says NO_VALID_GIT_FOUND; the commit is in classes.dex as BuildConfig.GIT_REVISION. Not in this build: p15_v4, p17, p18, qr_pair_transfer, the two ibtihalat patches, LiveClock feedAt (the late label is still dead: feedAt is never passed to HomeScreen), the Kodi row layout fix, the 12 zero-assert dump tests, and the screen-settings.png rename."
 }

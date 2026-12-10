@@ -506,6 +506,33 @@ def platform_names():
     return out
 
 
+def platform_alias_fill(doc, rows):
+    """Fill a broadcast's platform from the file's own platform_aliases, with build_broadcasts' matcher.
+
+    build_broadcasts.py names a platform from platform_aliases (a name-token index) and writes
+    it on the broadcast. channel_merge.py then rebuilds broadcasts[] from pairs[], which carry no platform, and
+    its own fill read channel_alias_ar.json by channel_id instead - a different table, keyed by an id a merged row
+    need not be listed under. So the rebuild dropped 28 platforms the build had already named. One table, one
+    matcher: both steps now read the same index through the same function.
+    """
+    try:
+        import build_broadcasts as bb  # noqa: PLC0415  (same directory, one copy of the matcher)
+    except Exception:  # noqa: BLE001
+        return 0
+    idx = bb.build_platform_index(doc.get('platform_aliases'), doc.get('platform_aliases_exact'))
+    exact = doc.get('platform_aliases_exact') or {}
+    filled = 0
+    for r in rows:
+        for b in r.get('broadcasts') or []:
+            if b.get('platform') or not b.get('channel'):
+                continue
+            got = bb.platform_of(b['channel'], idx, exact)
+            if got:
+                b['platform'] = got
+                filled += 1
+    return filled
+
+
 def pick_platform(cid, channel, plats):
     """The label the alias table gives this channel: its own name when it has one, else the shortest."""
     names = plats.get(cid or '', [])
@@ -674,6 +701,11 @@ def platform_losses(prev_platform, rows):
         for b in r.get('broadcasts') or []:
             k = row_key(r.get('match_key'), b)
             was = prev_platform.get(k)
+            if not was and b.get('channel'):
+                # 2026-12-10: the id first, the exact normalised name as the fallback - the previous row and this
+                # one need not both carry an id, and a row whose only change is that it now has one was reading
+                # as a lost platform and stopping the file.
+                was = prev_platform.get((r.get('match_key'), ('name', norm(b['channel']))))
             if not was or b.get('platform'):
                 continue
             item = {'match_key': r.get('match_key'), 'channel': b.get('channel'),
@@ -879,6 +911,13 @@ def main():
     for m in rows:
         for b in m.get('broadcasts') or []:
             prev_platform[row_key(m['match_key'], b)] = b.get('platform')
+            # 2026-12-10: the id is the identity, but the two sides of this run need not carry one for the same
+            # row: build_broadcasts.py writes a broadcast with no channel_id, the merge's rebuild gives that row
+            # one, and every carry and every per-row check then looks under a key the previous row was never
+            # filed under. The name is registered as a second key, only ever as a fallback, and only for the
+            # exact normalised name - the same criterion the platform fill above already uses for a channel.
+            if b.get('channel'):
+                prev_platform.setdefault((m['match_key'], ('name', norm(b['channel']))), b.get('platform'))
             prev_merged[(row_key(m['match_key'], b), norm(b.get('platform')))] = \
                 (b.get('channel'), b.get('commentator_ar'))
             # owner 2026-12-07: the card reads these, so a rewrite carries them forward instead of dropping
@@ -952,6 +991,9 @@ def main():
                 if got:
                     b['platform'] = got
                     filled += 1
+    # 2026-12-10: the table build_broadcasts.py fills from, applied before the channel-name rejection below.
+    alias_filled = platform_alias_fill(doc, rows)
+    filled += alias_filled
     # Owner 2026-12-07: one row per (match, channel). Done here, before the platform checks, because a
     # duplicate row is the class he catches by eye: the same channel twice, a generic parent beside its own
     # specific channel, or a satellite channel rendered as an app.
@@ -966,15 +1008,17 @@ def main():
     # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
     # platform). An added row may carry no platform; a platform the file already carried may not be lost.
     entries, value, null = platform_counts(rows)
-    print('platform: entries %d value %d null %d (value floor %d, measured on the file this run replaces)'
-          % (entries, value, null, prev_value))
-    refusal = platform_refusal(entries, value, null, prev_value)
+
+    recorded, blocking = platform_losses(prev_platform, rows)
+    floor = None if prev_value is None else prev_value - len(recorded)
+    print('platform: entries %d value %d null %d (value floor %d: %d on the file this run replaces, less %d the '
+          'rules dropped)' % (entries, value, null, floor, prev_value, len(recorded)))
+    refusal = platform_refusal(entries, value, null, floor)
     if refusal:
         print(refusal)
         return 1
-    recorded, blocking = platform_losses(prev_platform, rows)
-    print('platform filled from the alias table: %d | platform would go empty on %d rows: recorded on %d TV rows, '
-          'still blocking %d' % (filled, len(recorded) + len(blocking), len(recorded), len(blocking)))
+    print('platform filled from the alias table: %d (%d from platform_aliases) | platform would go empty on %d rows: recorded on %d TV rows, '
+          'still blocking %d' % (filled, alias_filled, len(recorded) + len(blocking), len(recorded), len(blocking)))
     for k2 in recorded[:5]:
         print('platform dropped on a TV row', k2['match_key'], k2['channel'], k2['platform'])
     if blocking and write:

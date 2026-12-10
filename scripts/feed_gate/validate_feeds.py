@@ -820,6 +820,11 @@ REPORTING_CHECKS = frozenset({
     # nothing. `floor_not_met` is that sentence. The two witness counters are the same kind of statement: a row that
     # says nothing witnessed its round is a fact the feed should keep publishing, not a placeholder to erase.
     "floor_not_met", "round_ar_without_a_witness", "referee_ar_without_a_witness",
+    # The same sentence as the two above, from the same `add_warning` loop in check_placeholders. It arrived later
+    # only because the referee witness fill gave this side a longer prefix (`referee_dropped.provenance.`) than the
+    # two names that were already here. A name we refused to print because we could not witness it is the guard
+    # working, not a defect in the served file: it reports, it never blocks a publish.
+    "referee_dropped.provenance.witness_without_a_witness",
     # The fotmob column is a promise that the number is a match id. A number that is one
     # of the fixture's own team ids breaks that promise on a row a reader trusts, so it is an error. An id that
     # resolves to nothing is counted and named, not failed: ambiguity is not a lie. `input_missing` is a check that

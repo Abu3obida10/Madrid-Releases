@@ -24,6 +24,12 @@ fails teaches everyone to ignore the one that matters. So the verdict is about c
   not served        the worker answered and refused a file that is committed - published and invisible (failure)
   live snapshot     a file rebuilt every few minutes, fresh enough: its age is the measure, not its content
   snapshot stale    a live file older than its own ceiling: the writer stopped (failure)
+  lane flag fresh   match_live.json says its own lane read the sources recently (not a failure)
+  lane flag stale   the file is served and its lane is not reading: the flag says so (failure)
+  lane flag disagrees   the flag contradicts the lane_state and lane_age_s printed beside it (failure)
+  lane flag missing match_live.json carries lane_stale: null: the worker cannot say whether the lane is alive (failure)
+  lane flag not deployed   the served file still carries content_stale and no lane_stale: the worker change that
+                    derives the flag is not published yet (not a failure)
   derived by the route   the route builds this file itself, so its content is not the question (not a failure)
   repo copy stale   a route-derived file's repo copy is older than 24 hours: a lane stopped writing it (warning)
   unparseable       one side is not JSON, so nothing can be compared (failure)
@@ -73,7 +79,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKER = os.environ.get('MADRID_WORKER', 'https://madrid-live.mostafahassan1582000.workers.dev').rstrip('/')
 UA = {'User-Agent': 'madrid-served-check'}
 from stamp_fields import STAMP_FIELDS
-FAILING = ('content lost', 'unparseable', 'not served', 'snapshot stale', 'payload drift')
+FAILING = ('content lost', 'unparseable', 'not served', 'snapshot stale', 'payload drift',
+           'lane flag stale', 'lane flag disagrees', 'lane flag missing')
 
 # Owner 2026-12-09 (parent): a live file changes every few minutes by definition, so comparing its content says
 # nothing and says it every run - and a warning that fires forever teaches the reader to ignore the one that
@@ -83,6 +90,14 @@ FAILING = ('content lost', 'unparseable', 'not served', 'snapshot stale', 'paylo
 #   match_live.json and cycle_stamp.json  move with the cycle, so an hour of silence is a stopped writer.
 # A live file whose ceiling nobody has established gets an hour rather than being compared by content.
 LIVE_SNAPSHOTS = {'live_ticks.json': 10, 'match_live.json': 60, 'cycle_stamp.json': 60}
+
+# 2026-12-10: the one live file whose age cannot answer the question its name asks. match_live.json's updated_at
+# moves whenever the mirror commits the file, so its age says the file is being written - it says nothing about
+# whether the lane behind it read a source. Measured today: updated_at 07:36:39Z, content_stale true, and the base
+# the rows came from last read at 2026-12-09T22:58:31Z, 9.6 hours earlier, on a green file. The worker now derives
+# lane_state, lane_age_s and lane_stale from the lane's own stamp; this reads that flag instead of the file's age.
+LANE_FLAG_FILE = 'match_live.json'
+LANE_STALE_S = 300
 
 # Owner 2026-12-09 (parent): two files exist twice under one name - the repo's copy and the one the route builds
 # from live state. The worker's own comment says which: "derived files the app already parses (ys_lineups.json,
@@ -380,11 +395,56 @@ def snapshot_age_minutes(doc, now):
     return (now - when).total_seconds() / 60.0
 
 
+def lane_flag_verdict(path, served, sizes):
+    """What match_live.json says about the lane behind it, or None for every other file.
+
+    A file that is rebuilt on every request carries a fresh updated_at whatever the lane did, so the age rule
+    above cannot fail on it: the stamp moves with the mirror, not with the read. The flag the worker derives from
+    the lane's own stamp is the only thing in this file that can say the lane stopped, and it is read here rather
+    than trusting the file's age. Two shapes are accepted while the worker change is in flight: the old one is
+    named and is not a failure, so this guard does not go red for a deploy it cannot control.
+    """
+    if os.path.basename(path) != LANE_FLAG_FILE or not isinstance(served, dict):
+        return None
+    state = served.get('lane_state')
+    age = served.get('lane_age_s')
+    beside = 'lane_state %s, lane_age_s %s' % (
+        state if isinstance(state, str) else 'absent',
+        age if isinstance(age, (int, float)) and not isinstance(age, bool) else 'absent')
+    if 'lane_stale' not in served:
+        return (path, 'lane flag not deployed',
+                '%s; the served file carries content_stale and no lane_stale, so the worker that derives the lane '
+                'flag is not published yet, and the flag it does carry is about base_updated_at - a stamp that '
+                'stopped when the scheduled read stopped, not the lane' % sizes)
+    said = served.get('lane_stale')
+    if said is None:
+        return (path, 'lane flag missing',
+                '%s; the file carries lane_stale: null with %s, so the deployed worker cannot say whether the lane '
+                'is alive' % (sizes, beside))
+    if isinstance(state, str):
+        expected = state != 'live'
+    elif isinstance(age, (int, float)) and not isinstance(age, bool):
+        expected = age > LANE_STALE_S
+    else:
+        expected = None
+    if expected is not None and bool(said) != expected:
+        return (path, 'lane flag disagrees',
+                '%s; lane_stale is %s while %s, so the flag and the numbers printed beside it cannot both be right'
+                % (sizes, json.dumps(said), beside))
+    if said:
+        return (path, 'lane flag stale',
+                '%s; the file is served and the lane behind it is not reading: %s' % (sizes, beside))
+    return (path, 'lane flag fresh', '%s; %s' % (sizes, beside))
+
+
 def live_verdict(path, served, committed, sizes, now=None):
     """The verdict for a live file: how fresh it is, not whether its content moved. None for every other file."""
     ceiling = live_ceiling(path)
     if ceiling is None:
         return None
+    flagged = lane_flag_verdict(path, served, sizes)
+    if flagged is not None and flagged[1] in FAILING:
+        return flagged
     now = now or datetime.datetime.now(datetime.timezone.utc)
     ages = {}
     for side, doc in (('served', served), ('committed', committed)):
@@ -397,6 +457,9 @@ def live_verdict(path, served, committed, sizes, now=None):
     if stale:
         return (path, 'snapshot stale', '%s; %s past the %d-minute ceiling: the writer stopped, the file did not '
                 'change' % (detail, ' and '.join(stale), ceiling))
+    if flagged is not None:
+        return (flagged[0], flagged[1], '%s; and the file itself is fresh, so the age rule cannot fail here: %s'
+                % (flagged[2], said))
     return (path, 'live snapshot', detail)
 
 

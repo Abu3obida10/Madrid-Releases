@@ -59,24 +59,53 @@ class EveryCorrectionCarriesAReason(unittest.TestCase):
     def test_a_new_time_comes_with_the_read_that_gave_it(self):
         # Owner 2026-12-09 (parent 07:45): a name alone would authorise a write, so `replaced_by_newer_read` is only
         # allowed together with a complete new source record on the same op - the time and its evidence move together.
-        plan = W.plan([ROW], listing(('08', '45', 'م')))
+        # Pipeline parent 2026-12-10: the fixture moved from 08:45 to 08:15 on purpose. A read exactly one hour from
+        # the row's previous reading is now refused as a display zone, so the correction path is exercised with a
+        # half-hour gap - the shape a moved kickoff actually has.
+        plan = W.plan([ROW], listing(('08', '15', 'م')))
         self.assertEqual(len(plan['corrections']), 1)
         c = plan['corrections'][0]
-        self.assertEqual(c['kickoff_utc'], '2026-12-10T18:45:00Z')
+        self.assertEqual(c['kickoff_utc'], '2026-12-10T18:15:00Z')
         self.assertEqual(c['reason'], KP.REASON_REPLACED_BY_NEWER_READ)
-        self.assertEqual(c['entry']['value_utc'], '2026-12-10T18:45:00Z')
+        self.assertEqual(c['entry']['value_utc'], '2026-12-10T18:15:00Z')
         row = W.correction_patch(c)['corrections'][0]['row']
         self.assertEqual(row['kickoff_policy'], 'replaced_by_newer_read')
-        self.assertEqual([x['value_utc'] for x in row['kickoff_sources']], ['2026-12-10T18:45:00Z'])
+        self.assertEqual([x['value_utc'] for x in row['kickoff_sources']], ['2026-12-10T18:15:00Z'])
 
     def test_a_new_time_without_a_complete_source_record_is_refused(self):
         # the read that produced the clock is what makes the correction checkable; without it there is nothing to move
-        broken = listing(('08', '45', 'م'))
+        broken = listing(('08', '15', 'م'))
         broken['2026-12-10']['read_at_utc'] = ''
         plan = W.plan([ROW], broken)
         self.assertEqual(plan['corrections'], [])
         self.assertEqual(len(plan['refused']), 1)
         self.assertIn('move together or neither moves', plan['refused'][0]['why'])
+
+    def test_two_reads_of_one_page_a_whole_number_of_hours_apart_are_refused(self):
+        """The 2026-12-10 case, as a test: the row's previous read says 19:30Z in America/Los_Angeles and the same
+        page printed 01:30 م under a label of Asia/Riyadh, nine hours from the published time. Nine is not in
+        ZONE_TRAP_HOURS, which is why the old rule let it through."""
+        row = {'match_key': '2026-12-11|10:30|ys:9790|ys:10189', 'kickoff_utc': '2026-12-11T19:30:00Z',
+               'fixture_layer_source': {'kind': 'listing_read', 'url': 'u1', 'read_at_utc': '2026-12-08T12:32:24Z',
+                                        'value_utc': '2026-12-11T19:30:00Z', 'clock_zone': 'America/Los_Angeles',
+                                        'raw_clock': '11:30 ص'}}
+        got = {'2026-12-11': {'rows': [{'ids': ['9790', '10189'], 'clock': ('01', '30', 'م')}], 'url': 'u1',
+                              'read_at_utc': '2026-12-10T10:50:27Z', 'zone': 'Asia/Riyadh'}}
+        plan = W.plan([row], got)
+        self.assertEqual(plan['corrections'], [])
+        self.assertEqual(1, len(plan['refused']))
+        why = plan['refused'][0]['why']
+        self.assertIn('two reads of the same page are 9 hours apart', why)
+        self.assertIn('America/Los_Angeles', why)
+        self.assertIn('Asia/Riyadh', why)
+        self.assertEqual(9, plan['refused'][0]['zone_offset_hours'])
+
+    def test_a_whole_hour_is_enough_and_a_half_hour_is_a_moved_kickoff(self):
+        self.assertTrue(W.is_a_zone_shift(1.0))
+        self.assertTrue(W.is_a_zone_shift(-9.0))
+        self.assertFalse(W.is_a_zone_shift(0.5))
+        self.assertFalse(W.is_a_zone_shift(0.0))
+        self.assertFalse(W.is_a_zone_shift(None))
 
     def test_a_listing_that_agrees_records_the_read_and_moves_nothing(self):
         plan = W.plan([ROW], listing(('09', '45', 'م')))

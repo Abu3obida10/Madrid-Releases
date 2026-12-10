@@ -166,6 +166,50 @@ def read_entry(url, read_at, value_utc, zone=None, clock=None, day=None):
     return out
 
 
+def is_a_zone_shift(gap_hours):
+    """True when two reads of one fixture sit exactly a whole number of hours apart: a zone, not a time.
+
+    Pipeline parent 2026-12-10: `ydf.ZONE_TRAP_HOURS = (3, 11)` named two sizes of the display-zone trap and the trap
+    came back at 9. One read at 2026-12-10T10:50:27Z printed `01:30 م` for هامبورغ × شالكة under a label of
+    Asia/Riyadh while the same page had printed `11:30 ص` (America/Los_Angeles) to another session eight days
+    earlier, and twelve rows moved 2026-12-11 19:30Z -> 10:30Z in that one read (commit f0c9fc52). A list of sizes
+    cannot keep up with a page whose clock follows the session, so the test is the shape of the gap, not its size:
+    every pair of zones differs by a whole or a half hour.
+
+    A real reschedule that lands on exactly a whole hour cannot be told from a conversion by this rule, and it is
+    refused out loud with both readings named instead of being written. That is the intended direction: a wrong clock
+    on the card is worse than a stale one, and the refusal is visible in `data/kickoff_reread_worker.json`.
+    """
+    if gap_hours is None:
+        return False
+    whole = round(gap_hours)
+    return whole != 0 and abs(gap_hours - whole) < 1 / 60.0
+
+
+def previous_read(row):
+    """The row's own last recorded read of a listing: the reading a new read has to be compared with.
+
+    Pipeline parent 2026-12-10: `plan()` compared the new read with the row's published `kickoff_utc`, which is the
+    value a seed put there and may never have been read at all - so a read that agreed with the seed and a read that
+    agreed with an earlier read of the same page were the same evidence. The row carries the read it was built from
+    (`fixture_layer_source`, on 654 of the 1064 published rows) and every read it has recorded since
+    (`kickoff_sources[]`). The newest of those is the previous reading, and the trap is two readings of one url that
+    disagree by a zone: only the pair shows it.
+    """
+    cands = []
+    fl = row.get('fixture_layer_source')
+    if isinstance(fl, dict) and fl.get('value_utc'):
+        cands.append(fl)
+    for s in row.get('kickoff_sources') or []:
+        if isinstance(s, dict) and s.get('value_utc'):
+            cands.append(s)
+    best = None
+    for c in cands:
+        if best is None or str(c.get('read_at_utc') or '') > str(best.get('read_at_utc') or ''):
+            best = c
+    return best
+
+
 def plan(rows, listings):
     """What this run would do with each row, decided before anything is written.
 
@@ -199,21 +243,44 @@ def plan(rows, listings):
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
                                    'why': 'the listing clock could not be read: %s' % e})
             continue
+        entry = read_entry(got['url'], got['read_at_utc'], ko, zone=zone, clock=hit.get('clock'), day=day)
+        if ko == r.get('kickoff_utc'):
+            out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry})
+            continue
+        # The guard runs only where the time would move: a read that agrees with the published time
+        # is a record of a confirming read and converts nothing onto the row.
+        #
         # Owner 2026-12-09 (parent 05:23): the listing prints one instant in two display zones - the same fixture
         # read 09:45 Pacific on 2026-12-08 and 12:45 Eastern on 2026-12-09, both 2026-12-10T17:45:00Z. Reading the
-        # second clock with the first read's zone put 20:45Z on twelve rows. A gap of exactly the zone-trap hours is
-        # that trap, not a moved kickoff: refuse the correction and keep the row, the same rule the layer applies.
+        # second clock with the first read's zone put 20:45Z on twelve rows.
+        #
+        # Pipeline parent 2026-12-10: the guard above named two sizes of that trap and the trap came back at nine.
+        # The comparison that shows it is the new read against the row's own previous reading of the same page, and
+        # the rule is the shape of the gap: a whole number of hours between two reads of one url is a zone.
         _gap = ydf.hours_apart(ko, r.get('kickoff_utc'))
-        if (_gap is not None and round(_gap) in ydf.ZONE_TRAP_HOURS
-                and abs(_gap - round(_gap)) < 1 / 60.0):
+        _prev = previous_read(r)
+        _read_gap = ydf.hours_apart(ko, _prev.get('value_utc')) if _prev else None
+        if is_a_zone_shift(_read_gap):
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+                                   'why': ('two reads of the same page are %.0f hours apart: %s was read as %s at %s '
+                                           'in %s, and this listing prints it as %s in %s at %s - a whole number of '
+                                           'hours is a display zone, not a moved kickoff, so the earlier reading '
+                                           'stands and nothing is written'
+                                           % (abs(_read_gap), _prev.get('raw_clock') or _prev.get('value_utc'),
+                                              _prev.get('value_utc'), _prev.get('read_at_utc'),
+                                              _prev.get('clock_zone') or 'no recorded zone',
+                                              '%s:%s %s' % tuple(hit['clock']) if isinstance(hit.get('clock'), (tuple, list))
+                                              else hit.get('clock'), zone, got['read_at_utc'])),
+                                   'zone_offset_hours': round(_read_gap)})
+            continue
+        # A row with no earlier reading has no pair to compare, so the older net stays for it: a gap of exactly the
+        # zone-trap sizes is that trap, not a moved kickoff.
+        if _prev is None and _gap is not None and round(_gap) in ydf.ZONE_TRAP_HOURS \
+                and abs(_gap - round(_gap)) < 1 / 60.0:
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
                                    'why': 'this listing says %s and the row says %s, %.0f hours apart - the '
                                           'display-zone trap, not a moved kickoff; the row is kept'
                                           % (ko, r.get('kickoff_utc'), _gap)})
-            continue
-        entry = read_entry(got['url'], got['read_at_utc'], ko, zone=zone, clock=hit.get('clock'), day=day)
-        if ko == r.get('kickoff_utc'):
-            out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry})
             continue
         # Pipeline parent 2026-12-10 (0227): inside the publish window, a row whose published time has a source
         # behind it keeps that time. Two readings, neither above the other: the read is recorded, the time does not
@@ -494,6 +561,45 @@ def move_downstream(root, patches, now=None):
     return moved
 
 
+MOVED_HOURS = 6.0
+MOVED_WINDOW_HOURS = 24
+
+
+def moved_over_six_hours(channels, now=None):
+    """Rows whose published time moved more than six hours on a read made in the last 24 hours.
+
+    Pipeline parent 2026-12-10: this is the number that says whether the display-zone trap is closed, and it is read
+    off the rows as they are published rather than kept in a history file, so it cannot go stale and needs no second
+    writer. A corrected row carries the time it replaced (`kickoff_corrected_from`) and the moment of the read that
+    replaced it (`kickoff_sources[].read_at_utc`), so the pair is on the row.
+    """
+    now = now or dt.datetime.utcnow()
+    since = now - dt.timedelta(hours=MOVED_WINDOW_HOURS)
+    n = 0
+    sample = []
+    for row in channels.get('matches') or []:
+        was = row.get('kickoff_corrected_from')
+        if not was:
+            continue
+        read_at = None
+        for src in row.get('kickoff_sources') or []:
+            if not isinstance(src, dict):
+                continue
+            try:
+                t = dt.datetime.strptime(str(src.get('read_at_utc') or '')[:19], '%Y-%m-%dT%H:%M:%S')
+            except ValueError:
+                continue
+            if read_at is None or t > read_at:
+                read_at = t
+        if read_at is None or read_at < since:
+            continue
+        g = ydf.hours_apart(row.get('kickoff_utc'), was)
+        if g is not None and abs(g) > MOVED_HOURS:
+            n += 1
+            sample.append('%s %+0.1fh' % (row.get('match_key'), g))
+    return n, sample
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--root', default=ROOT)
@@ -557,6 +663,13 @@ def main(argv=None):
     layer = json.load(open(os.path.join(a.root, LAYER), encoding='utf-8'))
     counts, refusals, landed = apply_plan(plan_out, channels, layer, now=now)
     counts['moved_downstream'] = move_downstream(a.root, landed, now=now)
+    # Pipeline parent 2026-12-10: the number that says the trap is closed, printed every run. A row that moved more
+    # than six hours on a read from the last day is a conversion that got through, not a reschedule.
+    _moved, _moved_sample = moved_over_six_hours(channels, now)
+    counts['moved_over_six_hours_24h'] = _moved
+    if _moved:
+        print('moved over six hours on a read in the last 24h: %d (%s)'
+              % (_moved, ', '.join(_moved_sample[:5])), file=sys.stderr)
 
     for r in refusals:
         state.setdefault('refused', {})[r['match_key']] = {'why': r['why'], 'at': r['at'], 'date': r['date']}

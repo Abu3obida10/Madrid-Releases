@@ -149,12 +149,13 @@ class TheWindowIsReadNotApplied(unittest.TestCase):
                                'read_at_utc': '2026-12-09T00:00:00Z',
                                'zone': w.ydf.listing_zone(html)}}
 
-    def published_row(self, ko='2026-12-11T03:45:00Z', source=True):
+    def published_row(self, ko='2026-12-11T03:45:00Z', source=True, prev=None):
         """A row inside the publish window. `source` says whether the published time has anything behind it: with a
         source a disagreement is a conflict (nobody is above the other), without one it is a seed nobody read and
         the read corrects it."""
         sources = [{'kind': 'listing_read', 'url': 'https://old', 'read_at_utc': '2026-12-08T00:00:00Z',
-                    'value_utc': ko, 'clock_zone': 'America/Los_Angeles', 'raw_clock': '07:45 \u0645'}] if source else None
+                    'value_utc': prev or ko, 'clock_zone': 'America/Los_Angeles',
+                    'raw_clock': '07:45 \u0645'}] if source else None
         row = dict(qrow('2026-12-11|03:45|ys:3|ys:4', ko, -1), window='published')
         if sources:
             row['kickoff_sources'] = sources
@@ -162,7 +163,10 @@ class TheWindowIsReadNotApplied(unittest.TestCase):
         return row
 
     def test_a_disagreement_inside_the_window_is_a_conflict_not_a_correction(self):
-        out = w.plan([self.published_row()], self.listings())
+        # Pipeline parent 2026-12-10: the previous read sits 04:15Z, two and a half hours from this listing's 01:45Z,
+        # because a whole-hour gap between two reads of one page is now refused as a display zone before it can
+        # become a conflict. The conflict path is what this test is about.
+        out = w.plan([self.published_row(prev='2026-12-11T04:15:00Z')], self.listings())
         self.assertEqual([], out['corrections'], 'inside the window nothing re-keys and no time moves')
         self.assertEqual(1, len(out['conflicts']))
         c = out['conflicts'][0]
@@ -205,7 +209,7 @@ class TheWindowIsReadNotApplied(unittest.TestCase):
         self.assertTrue(w.has_a_source(row))
 
     def test_the_conflict_lands_on_the_row_and_the_time_does_not_move(self):
-        row = self.published_row()
+        row = self.published_row(prev='2026-12-11T04:15:00Z')
         channels = {'matches': [row]}
         layer = {'rows': [{'match_key': row['match_key'], 'source': {}}]}
         c = w.plan([dict(row)], self.listings())['conflicts'][0]

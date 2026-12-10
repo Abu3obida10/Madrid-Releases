@@ -138,6 +138,36 @@ class TheChannelFileFollowsTheCentre(unittest.TestCase):
         self.assertEqual(dropped, [])
         self.assertIn('scope_unresolved', kept[0])
 
+    def test_a_competition_the_table_shows_is_never_called_unclassified(self):
+        """كأس العالم تحت 17 سنة: in his 34, render show, and the centre carries none of it.
+
+        The row was kept (right) and flagged "not in his 34 and the alias table has never classified it" (wrong):
+        the filter only asked whether the string was hidden, and `show` is not hidden. A flag that describes the
+        filter's own gap as the row's is the same defect as a refusal that names the wrong reason.
+        """
+        rows = [{'match_key': '2026-12-10|13:30|ys:6585|ys:1068865', 'competition': SHOWN}]
+        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN})
+        self.assertEqual([r['match_key'] for r in kept], ['2026-12-10|13:30|ys:6585|ys:1068865'])
+        self.assertEqual(dropped, [])
+        self.assertNotIn('scope_unresolved', kept[0])
+
+    def test_a_name_his_list_carries_is_shown_even_when_the_index_says_hide(self):
+        rows = [{'match_key': 'k5', 'competition': SHOWN}]
+        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(),
+                                       hidden={SHOWN, HIDDEN})
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(dropped, [])
+        self.assertNotIn('scope_unresolved', kept[0])
+
+    def test_the_three_states_are_three_outcomes(self):
+        rows = [{'match_key': 'a', 'competition': SHOWN}, {'match_key': 'b', 'competition': HIDDEN},
+                {'match_key': 'c', 'competition': UNKNOWN}]
+        kept, dropped = M.scope_filter(rows, centre_keys=set(), shown={SHOWN}, fav_ids=set(), hidden={HIDDEN})
+        self.assertEqual([r['match_key'] for r in kept], ['a', 'c'])
+        self.assertEqual([r['match_key'] for r in dropped], ['b'])
+        self.assertNotIn('scope_unresolved', kept[0])
+        self.assertIn('scope_unresolved', kept[1])
+
 
 if __name__ == '__main__':
     unittest.main()

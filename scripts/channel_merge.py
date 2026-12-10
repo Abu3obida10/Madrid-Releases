@@ -744,6 +744,12 @@ def scope_filter(rows, centre_keys=None, shown=None, fav_ids=(), path=None, hidd
     this file kept (or the other way round) is worse than the extra bytes. The decision is the centre's: a row the
     centre still carries is kept whatever its own competition string says, and a row the centre does not carry is
     kept only when its competition is one his list shows or the fixture is one of his three clubs.
+
+    Three states, three different sentences. `show` is a competition the table has classified and his list carries,
+    so there is nothing unresolved about it and it says nothing. `hidden` is a competition the table has classified
+    as out of scope. Only a string the table has never classified is unresolved, and only that one is flagged: a row
+    on his own list was being told "not in his 34 and the alias table has never classified it" while the table said
+    `show` about the same string - the flag was describing the filter's own gap, not the row's.
     """
     if hidden is None:
         hidden = set()
@@ -785,6 +791,10 @@ def scope_filter(rows, centre_keys=None, shown=None, fav_ids=(), path=None, hidd
         key = row.get('match_key')
         comp = (row.get('competition') or row.get('competition_ar') or '').strip()
         if key in centre_keys or (fav_ids & set(str(key or '').split('|'))):
+            kept.append(row)
+            continue
+        if comp in shown:
+            # classified as one his list shows: kept, and nothing about it is unresolved
             kept.append(row)
             continue
         if comp not in hidden:

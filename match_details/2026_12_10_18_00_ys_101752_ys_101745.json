@@ -6,17 +6,19 @@
  "competition_full_ar": null,
  "home_ar": "غزل المحلة",
  "away_ar": "الأهلي المصري",
- "status": "live",
+ "status": "finished",
  "score": {
   "home": 1,
-  "away": 1,
-  "as_of": "2026-12-10T19:21:28.725Z",
+  "away": 2,
+  "as_of": "2026-12-10T20:43:34Z",
   "source": "live-lane/365scores",
   "side_basis": "match_key"
  },
  "absent": {
   "stats": "removed_unwitnessed",
   "events": "no_events_row_for_this_fixture",
+  "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
+  "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
   "stopped_removed.data_as_of_absent.h2h": "not_read_this_cycle",
   "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
@@ -32,7 +34,8 @@
   "stopped_removed.teams.home.next_match.date": "not_read_this_cycle",
   "stopped_removed.teams.home.next_match.home": "not_read_this_cycle",
   "stopped_removed.teams.home.next_match.is_home": "not_read_this_cycle",
-  "stopped_removed.teams.home.next_match.match_url": "not_read_this_cycle"
+  "stopped_removed.teams.home.next_match.match_url": "not_read_this_cycle",
+  "goals": "goals_fewer_than_score"
  },
  "round": {
   "value": "الجولة 10",
@@ -898,7 +901,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-10T19:37:31Z",
+ "written_at": "2026-12-10T21:03:24Z",
  "shadowed_by": "2026-12-10|NA|ys:101752|ys:101745",
  "shadowed_reason": "the centre keys this fixture on 2026-12-10 as 2026-12-10|NA|ys:101752|ys:101745 with no kickoff time, and this file says 2026-12-10T18:00:00Z: the centre is the authority, so this file is not the served row and the time here is not adopted",
  "absent_dropped": {
@@ -927,9 +930,11 @@
   "teams.home.next_match.home": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
   "teams.home.next_match.is_home": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
   "teams.home.next_match.match_url": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
-  "goals": "no_goals_in_a_0_0"
+  "goals": "goals_fewer_than_score",
+  "goals_witness.rule": "not_read_this_cycle",
+  "goals_witness.state": "not_read_this_cycle"
  },
- "value_changed_at": "2026-12-10T19:37:31Z",
+ "value_changed_at": "2026-12-10T21:03:24Z",
  "referee": {
   "name_latin": "Tarek Magdy",
   "provenance": {
@@ -1538,35 +1543,20 @@
  "data_as_of": "2026-12-05T12:33:12Z",
  "data_as_of_absent": {
   "h2h": "states_no_read_time: the block carries a value and states no read time at all",
-  "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
- "absent_reason": {},
- "goals": [
-  {
-   "minute": 11,
-   "team": "home",
-   "player_ar": "احمد شوشة",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/60410",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
-  },
-  {
-   "minute": 15,
-   "team": "away",
-   "player_ar": "علي محمود",
-   "player_photo": "https://imagecache.365scores.com/image/upload/v12/Athletes/197117",
-   "type": "goal",
-   "assist_ar": null,
-   "state": null,
-   "source_urls": []
-  }
- ],
- "goals_witness": {
-  "state": "none",
-  "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
+ "absent_reason": {
+  "goals": "the goal list on this row says 1-1 and the score says 1-2, so the list is dropped and the score stands; the fixture is read again next build"
  },
- "score_at_validation": "1-1"
+ "goals_stale_dropped": {
+  "expected": {
+   "home": 1,
+   "away": 2
+  },
+  "found": {
+   "home": 1,
+   "away": 1
+  },
+  "rule": "a goal list that disagrees with its own score is not published, and the next build reads the fixture again rather than carrying the list"
+ }
 }

@@ -40,6 +40,11 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   exit 1
 fi
 
+# The tree is clean at this point (a dirty one was refused above), so this snapshot is the reference the checks are
+# held to after they run. Taken here and not next to the comparison: a snapshot taken after the suite has already
+# run would compare the pollution with itself and pass.
+TREE_BEFORE=$(git status --porcelain --untracked-files=all)
+
 mkdir -p "$RECEIPT_DIR"
 receipt="$RECEIPT_DIR/$sha.json"
 
@@ -92,6 +97,31 @@ else
 JSON
   echo "receipt written for $sha"
 fi
+
+# 2026-12-10 (parent): the suite runs inside the tree, and every lane commits with `git add -A`, so anything a test
+# writes becomes production data. That is not a theory: a fixture marker reached match_details/m1.json, and commit
+# 88727faa3 replaced four tracked data files with fixture content. Chasing the tests one by one misses the ones not
+# written yet; this catches all of them, including the next one.
+#
+# It compares a snapshot taken before the checks with one taken after, rather than demanding an empty `git status`.
+# An untracked file that was already sitting there is not this run's doing, and a guard that refuses on it would be
+# a guard nobody can pass - the same reason the dirty-tree check above looks only at tracked files. A file the
+# checks create or rewrite is a different thing, and it is named.
+snapshot_tree() {
+  git status --porcelain --untracked-files=all
+}
+
+refuse_if_the_checks_wrote_anything() {
+  after=$(snapshot_tree)
+  if [ "$after" != "$TREE_BEFORE" ]; then
+    echo "refusing to push: the suite or the gate changed the tree, and a lane's \`git add -A\` would commit it" >&2
+    printf '%s\n' "$after" | sed 's/^/  after:  /' >&2
+    printf '%s\n' "$TREE_BEFORE" | sed 's/^/  before: /' >&2
+    exit 1
+  fi
+}
+
+refuse_if_the_checks_wrote_anything
 
 if [ -z "$PUSH_CMD" ]; then
   echo "checks passed; PUSH_CMD is empty so nothing was pushed" >&2

@@ -151,7 +151,62 @@ def reapply_team_names_on_tables(doc):
     return changed, stamped, len(touched)
 
 
-def save_feed(path, doc, now=None, content=None, fields=None, read_at=None):
+# A generated file whose rows a scope rule can drop keeps a record of what the write dropped, beside it, in the
+# same commit. Owner 2026-12-10 (parent): "one writer" was a comment in the code and the file had thirteen writers,
+# because a rule that lives in a comment is not a rule. The declaration is required where the write happens: a call
+# that writes one of these files says what it did to the scope, so no write is silent, and a lane that adds a
+# fourteenth writer cannot skip it by not knowing about it.
+SCOPE_PAIRS = {'match_channels.json': os.path.join('data', 'scope_dropped_channels.json')}
+
+
+def scope_for(path, by, merged=False, dropped=None):
+    """The declaration for a write to `path`: None when the file carries no scope record.
+
+    A helper that writes several feeds says the right thing for each without a branch of its own - and the file that
+    carries a record cannot be written through that helper without one.
+    """
+    if os.path.basename(str(path)) not in SCOPE_PAIRS:
+        return None
+    scope = {'merged': bool(merged), 'by': by}
+    if dropped is not None:
+        scope['dropped'] = list(dropped)
+    return scope
+
+
+def _declare_scope(root, rel, scope, stamp):
+    """Record who wrote the paired file and what it said about the scope. The rows stay with the writer that owns them.
+
+    `merged: True` means the caller ran the scope filter and wrote its own rows into the record; this only says who
+    and when. `merged: False` means the caller did not touch the scope, and the record still moves - the commit that
+    moves the file has to carry its record, or the guard cannot tell a quiet write from a silent one.
+    """
+    path = os.path.join(root, rel)
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        doc = {}
+    if not isinstance(doc, dict):
+        doc = {}
+    doc.setdefault('schema', 1)
+    doc.setdefault('note', '')
+    doc.setdefault('rows', [])
+    dropped = list(scope.get('dropped') or [])
+    if scope.get('merged') and dropped:
+        # the caller ran the filter and these are the rows it removed; a cycle that removed nothing leaves the
+        # record standing rather than writing an empty one over the last set of rows
+        doc['rows'] = dropped
+        doc['generated_at'] = stamp
+    doc['last_write'] = {'at': stamp, 'by': str(scope.get('by') or 'unstated'),
+                         'merged': bool(scope.get('merged')),
+                         'dropped_by_this_write': len(dropped)}
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=True)
+        f.write('\n')
+
+
+def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scope=None):
     """Write doc to path, moving the version marker if and only if the content changed.
 
     `content` narrows what counts as content: a callable applied to the body of both documents before they are
@@ -170,7 +225,18 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None):
     bytes, and a reader cannot tell them apart. It is written on every call and is not part of the body, so it
     never moves the marker.
 
+    `scope` is required for a file listed in SCOPE_PAIRS and refused without it: `{"merged": True, "by": ...}` when
+    the caller ran the scope filter, `{"merged": False, "by": ...}` when it did not touch it. Either way the record
+    beside the file moves, so the commit that moves the file always carries its record.
+
     Returns (changed, stamp)."""
+    pair = SCOPE_PAIRS.get(os.path.basename(str(path)))
+    if pair and scope is None:
+        raise ValueError(
+            'save_feed(%s): this file carries a scope record (%s) and a write must declare its scope. Pass '
+            'scope={"merged": True, "by": "<writer>"} when the caller ran the scope filter, or '
+            'scope={"merged": False, "by": "<writer>"} when it did not touch it.'
+            % (os.path.basename(str(path)), pair))
     now = now or dt.datetime.utcnow()
     if read_at is not None:
         doc[READ_CLOCK_FIELD] = (read_at if isinstance(read_at, str)
@@ -220,6 +286,8 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None):
         json.dump(doc, f, ensure_ascii=False, indent=1)
         f.write("\n")
     os.replace(tmp, path)
+    if pair:
+        _declare_scope(os.path.dirname(os.path.abspath(str(path))), pair, scope, stamp)
     return changed, stamp
 
 

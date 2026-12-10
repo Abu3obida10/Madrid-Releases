@@ -186,7 +186,7 @@ def main(argv):
     # for every pair that holds an id the book knows.
     cleaned = correct_stale_id_states(doc, by_id)
     if write and (fixed or cleaned):
-        changed, stamp = feed_stamp.save_feed(CH, doc)
+        changed, stamp = feed_stamp.save_feed(CH, doc, scope={'merged': False, 'by': 'resolve_channel_ids'})
         print('match_channels.json written, version marker %s (%s)' % (stamp, 'moved' if changed else 'unchanged'))
     print('resolved %d entries into a registry id | %d names stay unresolved | %d stale id states corrected'
           % (fixed, len(unresolved), cleaned))

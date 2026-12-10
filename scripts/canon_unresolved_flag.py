@@ -24,6 +24,7 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -109,7 +110,10 @@ def main(argv=None):
             r["canon_unresolved"] = o["set_canon_unresolved"]
             applied += 1
         if applied:
-            json.dump(doc, open(a.channels, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import feed_stamp
+            feed_stamp.save_feed(a.channels, doc,
+                                 scope=feed_stamp.scope_for(a.channels, 'canon_unresolved_flag'))
         print("canon_unresolved_flag: %d flag(s) rewritten, %d refused (canon moved since the report)" % (applied, refused))
     return 0
 

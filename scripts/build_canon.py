@@ -24,6 +24,7 @@ import difflib, json, os, re, sys, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import club_alias_365  # noqa: E402  (documented spellings: evidence confirms, similarity only proposes)
 import match_identity  # noqa: E402
+import feed_stamp  # noqa: E402
 
 MC = '/downloads/match_channels.json'
 CE = '/downloads/match_center.json'
@@ -380,7 +381,7 @@ def main():
         print('stub rows added: %d' % added)
 
     if write or stubs:
-        json.dump(mc, open(MC, 'w'), ensure_ascii=False, indent=1)
+        feed_stamp.save_feed(MC, mc, scope={'merged': False, 'by': 'build_canon'})
             # merge the published table under the freshly built one: a team another lane taught us is kept,
         # and names/fotmob ids accumulate instead of being dropped by the rebuild
         # merge over what is PUBLISHED, not over a local snapshot: PREV went two

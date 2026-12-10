@@ -178,7 +178,7 @@ def main(argv):
     _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from feed_stamp import save_feed
     for _path, _doc in ((ch_path, ch), (ct_path, ct)):
-        _changed, _marker = save_feed(_path, _doc)
+        _changed, _marker = save_feed(_path, _doc, scope={'merged': False, 'by': 'apply_alias_ids'})
         print('marker %s -> %s (changed %s)' % (os.path.basename(_path), _marker, _changed))
     if crest_added:
         json.dump(crests, open(cr_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

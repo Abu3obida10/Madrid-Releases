@@ -22,6 +22,11 @@ import feed_stamp  # noqa: E402
 import validate_feeds  # noqa: E402
 
 
+# a write to match_channels.json declares what it did to the scope; these tests are about the marker, so they say
+# the one true thing about themselves: they did not touch the scope.
+SCOPE = {'merged': False, 'by': 'test_feed_stamp'}
+
+
 def write(path, doc):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
@@ -39,7 +44,7 @@ class SaveFeed(unittest.TestCase):
         write(self.path, {"updated_at": "2026-12-07T00:14:06Z", "updated": "2026-12-07T00:14:06Z", "matches": []})
         doc = json.load(open(self.path))
         doc["matches"] = [{"match_key": "k"}]
-        changed, stamp = feed_stamp.save_feed(self.path, doc)
+        changed, stamp = feed_stamp.save_feed(self.path, doc, scope=SCOPE)
         self.assertTrue(changed)
         self.assertEqual(json.load(open(self.path))["updated_at"], stamp)
         self.assertNotEqual(stamp, "2026-12-07T00:14:06Z")
@@ -47,7 +52,7 @@ class SaveFeed(unittest.TestCase):
     def test_a_no_op_write_keeps_the_marker_it_found(self):
         write(self.path, {"updated_at": "2026-12-07T00:14:06Z", "updated": "2026-12-07T00:14:06Z", "matches": []})
         doc = json.load(open(self.path))
-        changed, _stamp = feed_stamp.save_feed(self.path, doc)
+        changed, _stamp = feed_stamp.save_feed(self.path, doc, scope=SCOPE)
         self.assertFalse(changed)
         self.assertEqual(json.load(open(self.path))["updated_at"], "2026-12-07T00:14:06Z")
 
@@ -143,16 +148,16 @@ class WhichCodeWroteIt(unittest.TestCase):
     def test_the_field_names_the_commit_that_wrote_the_file(self):
         write(self.path, {"updated_at": "2026-12-09T00:00:00Z", "matches": []})
         sha = self._commit("one")
-        feed_stamp.save_feed(self.path, json.load(open(self.path)), now=dt.datetime(2026, 12, 9, 1, 0, 0))
+        feed_stamp.save_feed(self.path, json.load(open(self.path)), scope=SCOPE, now=dt.datetime(2026, 12, 9, 1, 0, 0))
         self.assertEqual(json.load(open(self.path))["built_from_sha"], sha)
 
     def test_a_code_only_change_names_the_new_writer_and_leaves_the_marker(self):
         write(self.path, {"updated_at": "2026-12-09T00:00:00Z", "matches": [1]})
         self._commit("one")
-        feed_stamp.save_feed(self.path, json.load(open(self.path)), now=dt.datetime(2026, 12, 9, 1, 0, 0))
+        feed_stamp.save_feed(self.path, json.load(open(self.path)), scope=SCOPE, now=dt.datetime(2026, 12, 9, 1, 0, 0))
         first = json.load(open(self.path))
         second_sha = self._commit("two: a change to code, not to this file")
-        feed_stamp.save_feed(self.path, json.load(open(self.path)), now=dt.datetime(2026, 12, 9, 2, 0, 0))
+        feed_stamp.save_feed(self.path, json.load(open(self.path)), scope=SCOPE, now=dt.datetime(2026, 12, 9, 2, 0, 0))
         second = json.load(open(self.path))
         self.assertEqual(second["updated_at"], first["updated_at"])
         self.assertEqual(second["built_from_sha"], second_sha)

@@ -112,7 +112,7 @@ def main():
     if a.write and counts['filled']:
         sys.path.insert(0, os.path.join(ROOT, 'scripts'))
         import feed_stamp
-        changed, stamp = feed_stamp.save_feed(a.channels, channels)
+        changed, stamp = feed_stamp.save_feed(a.channels, channels, scope={'merged': False, 'by': 'backfill_pair_pages'})
         print('wrote %s, version marker %s (%s)'
               % (os.path.basename(a.channels), stamp, 'moved' if changed else 'unchanged'))
     return 0

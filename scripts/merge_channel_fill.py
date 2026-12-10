@@ -362,7 +362,7 @@ def main():
         print('reconcile only: %d states set | %d kinds derived | %d notes dropped | %d kind unresolved'
               % (_one['stated'], _one['kinded'], _one['notes_dropped'], _one['kind_unresolved']))
         if write:
-            changed, stamp = feed_stamp.save_feed(CH, doc)
+            changed, stamp = feed_stamp.save_feed(CH, doc, scope={'merged': False, 'by': 'merge_channel_fill'})
             print('wrote match_channels.json, version marker %s (%s)'
                   % (stamp, 'moved' if changed else 'unchanged: the write changed nothing'))
         return 0
@@ -543,7 +543,7 @@ def main():
                   % (_k.get('changed', 0), len(_k.get('unresolved') or [])))
         except Exception as e:
             print('channel_kind reconcile after fill failed: %s' % e)
-        changed, stamp = feed_stamp.save_feed(CH, doc)
+        changed, stamp = feed_stamp.save_feed(CH, doc, scope={'merged': False, 'by': 'merge_channel_fill'})
         print('wrote match_channels.json, version marker %s (%s)'
               % (stamp, 'moved' if changed else 'unchanged: the write changed nothing'))
     return 0

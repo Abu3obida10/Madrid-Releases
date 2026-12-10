@@ -129,7 +129,7 @@ def apply(patch, root, dry_run=False, with_untimed_centre=False):
                 for add in patch.get('centre_additions') or []]
 
     if not dry_run:
-        save_feed(ch_path, ch)
+        save_feed(ch_path, ch, scope={'merged': False, 'by': 'apply_channel_key_repair'})
         if added:
             save_feed(ce_path, ce)
     return dict(moved=len(moved), added=len(added), skipped=len(skipped), refused=refused, moved_list=moved[:3],

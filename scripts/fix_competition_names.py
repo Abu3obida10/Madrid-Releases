@@ -10,6 +10,7 @@ Known pairs are mapped explicitly; everything else falls back to the cut, and ev
 can record it in cycle_decisions.
 """
 import json
+import os
 import re
 import sys
 
@@ -100,7 +101,9 @@ def main():
         print('fix_competition_names: no separator in any competition')
         open(NOTES, 'w', encoding='utf-8').write('')
         return 0
-    json.dump(doc, open(CH, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import feed_stamp
+    feed_stamp.save_feed(CH, doc, scope=feed_stamp.scope_for(CH, 'fix_competition_names'))
     print('fix_competition_names: %d row(s) renamed' % len(notes))
     for n in notes:
         print('   ' + n)

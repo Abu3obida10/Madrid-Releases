@@ -45,7 +45,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from feed_stamp import save_feed            # noqa: E402  the one place a feed's marker moves
+from feed_stamp import save_feed, scope_for  # noqa: E402  the one place a feed's marker moves
 from match_identity import drop_self_keys   # noqa: E402  the one owner of "a key is not its own retired key"
 
 CHANNELS = 'match_channels.json'
@@ -332,7 +332,7 @@ def main():
         print('dry run: nothing written')
         return 0
     if any(res.values()):
-        save_feed(path, doc)
+        save_feed(path, doc, scope=scope_for(path, 'repair_row_provenance'))
         print('wrote %s' % path)
     else:
         print('nothing to repair: the file already says where every row came from')

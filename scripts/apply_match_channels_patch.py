@@ -303,7 +303,7 @@ def main(argv):
     sys.path.insert(0, os.path.join(a.root, 'scripts'))
     from feed_stamp import save_feed
     if res['rekeyed'] or res['appended']:
-        changed, stamp = save_feed(p, feed)
+        changed, stamp = save_feed(p, feed, scope={'merged': False, 'by': 'apply_match_channels_patch'})
         print('channels changed:', changed, '| marker', stamp)
     else:
         print('channels already carry the patch')

@@ -1796,7 +1796,7 @@ def write_feed(doc, path=None):
         match_identity.date_from_key(_row)
     with io.open(path, encoding='utf-8') as fh:
         was = feed_stamp.marker(json.load(fh))
-    changed, marker = feed_stamp.save_feed(path, doc)
+    changed, marker = feed_stamp.save_feed(path, doc, scope=feed_stamp.scope_for(path, 'build_match_scorers'))
     if changed and marker == was:
         raise SystemExit('refusing to publish: the content changed but the marker did not move (%s)' % marker)
     return changed, was, marker

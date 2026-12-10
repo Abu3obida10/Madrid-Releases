@@ -164,7 +164,7 @@ def main():
               % (before_ids, after_ids, len(added), len(rows)))
         return 1
     doc['matches'] = rows
-    changed, stamp = feed_stamp.save_feed(CH, doc)
+    changed, stamp = feed_stamp.save_feed(CH, doc, scope={'merged': False, 'by': 'fill_channels_from_centre'})
     print('fill_channels_from_centre: %d row(s) added | identities %d -> %d | rows %d -> %d'
           % (len(added), before_ids, after_ids, before_rows, len(rows)))
     for x in added:

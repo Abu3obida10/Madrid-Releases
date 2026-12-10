@@ -84,6 +84,13 @@ class DetailsPushLoop(unittest.TestCase):
                      'json.dump({"generated_at": "x"}, open(p, "w"))\n')
         with open(os.path.join(self.work, 'scripts', 'push_verify.py'), 'w', encoding='utf-8') as fh:
             fh.write(noop)
+        # the step pushes through scripts/push.sh. The guard itself (suite, gate, receipt) is proved in
+        # tests/test_push_script.py; this harness is about the retry loop, and the real guard would run the whole
+        # suite inside a fixture repo that has no tests. So the fixture carries a guard that does the one thing the
+        # loop depends on: run the command it was given, and fail when that fails.
+        with open(os.path.join(self.work, 'scripts', 'push.sh'), 'w', encoding='utf-8') as fh:
+            fh.write('#!/usr/bin/env bash\n'
+                     'bash -c "$PUSH_CMD"\n')
         with open(os.path.join(self.work, 'data', 'filgoal_match_pages.json'), 'w', encoding='utf-8') as fh:
             fh.write('{"pages": []}\n')
         # the step now carries these two id files through the reset (KEEP) and stamps

@@ -28,6 +28,7 @@ import re
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import feed_stamp  # noqa: E402
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -188,11 +189,7 @@ def main():
     if prev_resolved and resolved < prev_resolved * 0.9:
         sys.exit("refusing to write: crests resolved fell %d -> %d (source outage?)" % (prev_resolved, resolved))
 
-    tmp = CH + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
-        f.write("\n")
-    os.replace(tmp, CH)
+    feed_stamp.save_feed(CH, doc, scope={'merged': False, 'by': 'add_crests_to_channels'})
 
     slots = len(matches) * 2
     print("crests: %d/%d slots filled (%.1f%%) over %d fixtures; tiers %s; unique-name dups skipped %s"

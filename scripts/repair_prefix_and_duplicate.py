@@ -20,6 +20,7 @@ repair.
 """
 import argparse
 import json
+import feed_stamp
 import os
 import sys
 
@@ -113,9 +114,7 @@ def main(argv):
         print('dry run: nothing written')
         return 0
     doc['matches'] = out
-    with open(a.channels, 'w', encoding='utf-8') as fh:
-        json.dump(doc, fh, ensure_ascii=False, indent=1)
-        fh.write('\n')
+    feed_stamp.save_feed(a.channels, doc, scope={'merged': False, 'by': 'repair_prefix_and_duplicate'})
     print('written %s' % a.channels)
     return 0
 

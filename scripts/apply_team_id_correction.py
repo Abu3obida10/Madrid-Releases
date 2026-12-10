@@ -48,8 +48,8 @@ def dump(path, doc):
     # the marker must describe the body this applier just changed. publish_stamp.touch() set it to the
     # clock on every write, which moves it when nothing changed and is the same lie in the other direction.
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from feed_stamp import save_feed
-    changed, marker = save_feed(path, doc)
+    from feed_stamp import save_feed, scope_for
+    changed, marker = save_feed(path, doc, scope=scope_for(path, 'apply_team_id_correction'))
     print('marker %s (changed %s)' % (marker, changed))
 
 

@@ -20,7 +20,7 @@ def stamp(path, checked_at=None):
     with open(path, encoding='utf-8') as f:
         doc = json.load(f)
     doc['checked_at'] = checked_at or feed_stamp.now_z()
-    return feed_stamp.save_feed(path, doc)
+    return feed_stamp.save_feed(path, doc, scope=feed_stamp.scope_for(path, 'stamp_feed_freshness'))
 
 
 def fetch_round_ok(path=None):

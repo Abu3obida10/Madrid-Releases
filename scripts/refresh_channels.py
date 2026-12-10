@@ -768,7 +768,7 @@ def main(argv):
         for _side in ('home', 'away'):
             if m.get(_side + '_name_ar'):
                 m[_side] = m[_side + '_name_ar']
-    _changed, _stamp = _save_feed(path, feed)
+    _changed, _stamp = _save_feed(path, feed, scope={'merged': False, 'by': 'refresh_channels'})
     print('match_channels.json written, version marker %s (%s)' % (_stamp, 'moved' if _changed else 'unchanged'))
     # ORDER IS LOAD-BEARING (owner's contract): write -> apply the ys channel layer -> fill channel_kind on the    # pairs the layer just added -> rebuild the alias/satellite layer -> publish. All in this one process, so the
     # published file has exactly one writer and nothing downstream reads a half-built file.
@@ -811,7 +811,7 @@ def main(argv):
                   'centre, %d qualified' % (_names_again['from_table'], _names_again['from_centre'],
                                             _names_again['qualified']))
         filled, corrected = fill_channel_kinds(feed)
-        _changed, _stamp = _save_feed(path, feed)
+        _changed, _stamp = _save_feed(path, feed, scope={'merged': False, 'by': 'refresh_channels'})
         print('channel_kind filled on %d pairs, corrected on %d, version marker %s' % (filled, corrected, _stamp))
     except Exception as e:
         print('channel_kind fill failed: %s' % e)
@@ -875,7 +875,7 @@ def main(argv):
     return layer_exit_code(LAYER_FAILURES)
 
 
-def _save_feed(path, feed):
+def _save_feed(path, feed, scope=None):
     """Write match_channels.json, and say when this cycle read its sources.
 
     Owner 2026-12-09 (parent 12:52): `updated_at` on this file is a content stamp, so a cycle that found nothing new
@@ -884,7 +884,7 @@ def _save_feed(path, feed):
     marker still moves only when the rows do, because the comparison is narrowed to leave the read time out of it.
     """
     feed['last_read_at'] = feed_stamp.now_z()
-    return feed_stamp.save_feed(path, feed,
+    return feed_stamp.save_feed(path, feed, scope=scope,
                                 content=lambda d: {k: v for k, v in d.items() if k != 'last_read_at'})
 
 

@@ -1378,7 +1378,8 @@ def main():
                       'platform_entries': entries, 'platform_value': value, 'platform_null': null},
            'changes': (prev.get('changes') or [])[-200:] + changes}
     if write:
-        changed, stamp = feed_stamp.save_feed(MC, doc)
+        changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',
+                                                                     'dropped': _scope_dropped})
         json.dump(log, open(LOG, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         print('written', MC, '(version marker %s, %s) and' % (stamp, 'moved' if changed else 'unchanged'),
               LOG)

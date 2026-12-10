@@ -57,6 +57,11 @@ class CompetitionTablesPushLoop(unittest.TestCase):
                      'json.dump({"generated_at": "x", "files": {"n": 1}}, open(p, "w"))\n')
         with open(os.path.join(self.work, 'scripts', 'push_verify.py'), 'w', encoding='utf-8') as fh:
             fh.write('import sys\nsys.exit(0)\n')
+        # the step pushes through scripts/push.sh; the guard itself is proved in tests/test_push_script.py, and this
+        # harness is about the loop, so the fixture carries a guard that runs the command it is given.
+        with open(os.path.join(self.work, 'scripts', 'push.sh'), 'w', encoding='utf-8') as fh:
+            fh.write('#!/usr/bin/env bash\n'
+                     'bash -c "$PUSH_CMD"\n')
         for name in BUILT:
             with open(os.path.join(self.work, name), 'w', encoding='utf-8') as fh:
                 fh.write('{"rows": [], "built": "%s"}\n' % name)

@@ -17,6 +17,7 @@ Rules taken from the parent's message:
 Usage: build_broadcasts.py [--write]     (default: report only)
 """
 import json
+import feed_stamp
 import os
 import re
 import sys
@@ -374,7 +375,7 @@ def main():
         if _prev_null is not None and _new_null > _prev_null:
             print('REFUSED: platform null would grow %d -> %d. Fix the build, do not publish.' % (_prev_null, _new_null))
             return 1
-        json.dump(doc, open(MC, 'w'), ensure_ascii=False, indent=1)
+        feed_stamp.save_feed(MC, doc, scope={'merged': False, 'by': 'build_broadcasts'})
         os.makedirs(os.path.dirname(side), exist_ok=True)
         json.dump({'schema': 'channels-notes/1',
                    'updated_at': __import__('time').strftime('%Y-%m-%dT%H:%M:%SZ', __import__('time').gmtime()),

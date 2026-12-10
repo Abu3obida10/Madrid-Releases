@@ -1206,7 +1206,11 @@ PUBLISHER_PROBE = {
     'kooora': 'https://www.kooora.com/sitemap/google-news.xml',
     'yallakora': 'https://www.yallakora.com/feed/sitemap?type=egyptnews&count=200&page=1',
     'btolat': 'https://www.btolat.com/rss',
-    'almasryalyoum': 'https://www.almasryalyoum.com/sitemap.xml',
+    # 2026-12-10: the sitemap is not the page a reader would read. Its 200 says nothing about section/index/8,
+    # which is the address that lists articles with minute times (measured 10-12-2026 07:18 in a real browser,
+    # and 403 to a plain GET from a second network). Asking the sitemap and reporting it as the desk's answer is a
+    # green number for a page nothing reads, so this probe asks the page the reader would ask for.
+    'almasryalyoum': 'https://www.almasryalyoum.com/section/index/8',
     'alarabiya_sport': 'https://www.alarabiya.net/sport/sitemap.xml',
     'filgoal': 'https://www.filgoal.com/',
     'shorouknews': 'https://www.shorouknews.com/',

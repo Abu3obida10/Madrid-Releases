@@ -108,6 +108,15 @@ def players(rows):
 def row_state(r):
     ls = r.get('ls')
     n = sum(len((r.get(s) or {}).get('players') or []) for s in ('home', 'away'))
+    # Asked or not, before anything else: a search that never answered leaves no `ev`, exactly like a fixture the
+    # source does not carry, and only the payload can tell the two apart. Without this, a blocked run publishes
+    # «not in the source» for every fixture it never reached. Measured 2026-12-10: the API answered 403 to the
+    # resolver's machine for every endpoint, and this is the label that would have carried it to the screen.
+    if 'could_not_ask' in (r.get('state_h'), r.get('state_a')):
+        return 'unreachable'
+    searched = r.get('searched') or {}
+    if searched.get('h') is False or searched.get('a') is False:
+        return 'unreachable'
     if not r.get('ev'):
         return 'not_in_source'
     if ls == 404 or (ls == 200 and n == 0):

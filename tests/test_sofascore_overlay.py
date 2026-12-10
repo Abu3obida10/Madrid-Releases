@@ -133,6 +133,17 @@ class WhatTheRowSays(unittest.TestCase):
         self.assertEqual(self.state_of(ss_row(home=[], away=[], ls=500)), 'unreachable')
         self.assertEqual(self.state_of(dict(ss_row(home=[], away=[]), ev=None)), 'not_in_source')
 
+    def test_a_search_that_never_answered_is_unreachable_not_absent(self):
+        """A 403 leaves no `ev`, so without this the published row says the source does not carry the fixture.
+        `unreachable` is the only word for "we could not ask", and it has to win over "not in the source"."""
+        self.assertEqual(self.state_of(dict(ss_row(home=[], away=[]), ev=None,
+                                            searched={'h': False, 'a': True})), 'unreachable')
+        self.assertEqual(self.state_of(dict(ss_row(home=[], away=[]), ev=None,
+                                            state_h='could_not_ask', state_a='could_not_ask')), 'unreachable')
+        # both sides answered and there is no fixture: still absent, not unreachable
+        self.assertEqual(self.state_of(dict(ss_row(home=[], away=[]), ev=None,
+                                            searched={'h': True, 'a': True})), 'not_in_source')
+
     def test_a_row_the_payload_does_not_mention_is_left_alone(self):
         f = fx(key='other')
         so.apply([f], payload(ss_row()), 'applied', 10)

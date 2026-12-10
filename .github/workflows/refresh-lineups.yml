@@ -56,9 +56,17 @@ on:
   # fell into: it triggers on everything except this workflow's own files, which in a repository where six lanes
   # commit every minute is a queue that restarts. Lineups change on their own schedule, and this lane already has
   # one (every 15 minutes).
+# 2026-12-10 (parent): cancel-in-progress was true, and that is why nothing finished. refresh-centre completes
+# about every three minutes and every completion fires this lane, so each fire killed the build that was reading
+# pages 62 seconds apart: run 48551245521 was cancelled 3m33s into "Read those XIs, rebuild today and tomorrow",
+# after checkout, the window gate, the cache and the unit tests had all passed. Eight runs cancelled, one success
+# at 12:36:55Z, and expected_lineups.json frozen at 12:32:58Z because of it. A queued fire is the cheaper cost:
+# with nothing cancelled, the eight-minute success gate exits a queued run in seconds instead of killing the run
+# that would have published. cancel-in-progress: true cannot sit beside that gate - the cancel happens when the
+# run is queued, before any step of the new run can look at what is already running.
 concurrency:
   group: lineups-near-kickoff
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:

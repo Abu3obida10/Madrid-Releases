@@ -213,8 +213,13 @@ def side_candidates(row, side):
 
 
 def grow(rows, centre, aliases):
-    """What the evidence supports: entries to write, and the cases a person has to decide."""
-    applied, queued, empty = [], [], []
+    """What the evidence supports: entries to write, and the cases a person has to decide.
+
+    `unasked` is its own bucket and not a queue item: a row whose search never answered says nothing about the
+    source, so there is nothing to decide and nothing to write. Reading it as "the source has no such club" is
+    how a wrong number gets believed.
+    """
+    applied, queued, empty, unasked = [], [], [], []
     for row in rows or []:
         k = row.get('k')
         page = page_clubs(centre, k)
@@ -230,6 +235,11 @@ def grow(rows, centre, aliases):
                 continue
             if ours in aliases:
                 continue                      # already decided; nothing to grow
+            if row.get('state_' + side) == 'could_not_ask':
+                unasked.append({'name_ar': ours, 'match_key': k, 'side': side,
+                                'competition': row.get('comp'),
+                                'why': 'the search never answered for this side'})
+                continue
             entry = {'name_ar': ours, 'match_key': k, 'side': side, 'competition': row.get('comp'),
                      'how': row.get('how'), 'candidates': candidates,
                      'witness': {'type': 'match_page', 'page': (page or {}).get('url'),
@@ -276,7 +286,7 @@ def grow(rows, centre, aliases):
                 entry['verdict'] = 'page_names_a_club_the_search_did_not_return'
                 entry['wanted'] = 'search_by_latin_name'
                 queued.append(entry)
-    return applied, queued, empty
+    return applied, queued, empty, unasked
 
 
 def main(argv):
@@ -289,10 +299,10 @@ def main(argv):
     centre = {r['match_key']: r for r in centre_rows if r.get('match_key')}
     aliases = json.load(open(opt('--aliases', ALIASES), encoding='utf-8'))
 
-    applied, queued, empty = grow(rows, centre, aliases)
+    applied, queued, empty, unasked = grow(rows, centre, aliases)
     with open(PROPOSAL, 'w', encoding='utf-8') as fh:
         json.dump({'read_at': rows_doc.get('read_at'), 'applied': applied, 'queued': queued,
-                   'no_witness': empty}, fh, ensure_ascii=False, indent=1)
+                   'no_witness': empty, 'could_not_ask': unasked}, fh, ensure_ascii=False, indent=1)
         fh.write('\n')
 
     print('entries a witness settled: %d' % len(applied))
@@ -305,6 +315,9 @@ def main(argv):
     print('no witness at all, left empty on purpose: %d' % len(empty))
     for e in empty:
         print('  %s' % e['name_ar'])
+    print('the search never answered, so nothing was decided: %d' % len(unasked))
+    for e in unasked:
+        print('  %-16s %s' % (e['name_ar'], e['why']))
     print('\nproposal: %s' % PROPOSAL)
     print('to write the settled entries into the map: python3 scripts/apply_ss_aliases.py')
     return 0

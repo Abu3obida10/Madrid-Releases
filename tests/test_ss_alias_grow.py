@@ -32,7 +32,7 @@ class TheWitnessDecides(unittest.TestCase):
     def test_a_page_in_another_word_order_is_the_same_club(self):
         rows = [row('k1', 'بترول أسيوط', 'زد',
                     refused_h=[{'id': 370883, 'name': 'Asyut Petroleum SC', 'ar': 'أسيوط بتروليوم إس سي'}])]
-        applied, queued, empty = grow.grow(rows, CENTRE, {})
+        applied, queued, empty, unasked = grow.grow(rows, CENTRE, {})
         self.assertEqual([(e['name_ar'], e['id']) for e in applied], [('بترول أسيوط', 370883)])
         self.assertEqual(queued, [])
         self.assertEqual(empty, [])
@@ -40,7 +40,7 @@ class TheWitnessDecides(unittest.TestCase):
     def test_the_entry_carries_the_page_it_came_from(self):
         rows = [row('k1', 'بترول أسيوط', 'زد',
                     refused_h=[{'id': 370883, 'name': 'Asyut Petroleum SC', 'ar': 'أسيوط بتروليوم إس سي'}])]
-        applied, _, _ = grow.grow(rows, CENTRE, {})
+        applied, _, _, _ = grow.grow(rows, CENTRE, {})
         self.assertIn('Petrol-Asyut', applied[0]['witness']['page'])
         self.assertEqual(applied[0]['witness']['type'], 'match_page')
 
@@ -50,7 +50,7 @@ class TheWitnessDecides(unittest.TestCase):
         rows = [row('k2', 'بورنموث', 'أرسنال', refused_h=[
             {'id': 60, 'name': 'Bournemouth', 'ar': 'بورنموث'},
             {'id': 57911, 'name': 'Bournemouth', 'ar': 'بورنموث'}])]
-        applied, queued, empty = grow.grow(rows, CENTRE, {})
+        applied, queued, empty, unasked = grow.grow(rows, CENTRE, {})
         self.assertEqual(applied, [])
         self.assertEqual([q['wanted'] for q in queued], ['club_fixtures'])
         self.assertEqual(empty, [])
@@ -60,7 +60,7 @@ class TheWitnessDecides(unittest.TestCase):
         rows = [row('k9', 'بئر السبع', 'x',
                     refused_h=[{'id': 5202, 'name': "Hapoel Be'er Sheva", 'ar': 'ه. بئر السبع'},
                                {'id': 36273, 'name': 'Maccabi Beer Sheva', 'ar': 'م بئر السبع'}])]
-        applied, queued, empty = grow.grow(rows, CENTRE, {})
+        applied, queued, empty, unasked = grow.grow(rows, CENTRE, {})
         self.assertEqual(applied, [])
         self.assertEqual(queued, [])
         self.assertEqual([e['verdict'] for e in empty], ['no_witness'])
@@ -70,15 +70,25 @@ class TheWitnessDecides(unittest.TestCase):
         searching the Latin name. The pass records that as the next step instead of picking a candidate."""
         rows = [row('k3', 'سيلتك', 'نيقوسيا',
                     refused_h=[{'id': 1272670, 'name': 'Lajee Celtic', 'ar': 'لاجئ سيلتك'}])]
-        applied, queued, empty = grow.grow(rows, CENTRE, {})
+        applied, queued, empty, unasked = grow.grow(rows, CENTRE, {})
         self.assertEqual(applied, [])
         self.assertEqual([q['wanted'] for q in queued], ['search_by_latin_name'])
         self.assertIn('Celtic', queued[0]['witness']['page'])
 
+    def test_a_row_whose_search_never_answered_decides_nothing(self):
+        """could_not_ask is not source_has_no_entry: a 403 says nothing about the source, so the name goes in its
+        own bucket and the map is not touched."""
+        r = row('k1', 'بترول أسيوط', 'زد',
+                refused_h=[{'id': 370883, 'name': 'Asyut Petroleum SC', 'ar': 'أسيوط بتروليوم إس سي'}])
+        r['state_h'] = 'could_not_ask'
+        applied, queued, empty, unasked = grow.grow([r], CENTRE, {})
+        self.assertEqual((applied, queued, empty), ([], [], []))
+        self.assertEqual([u['name_ar'] for u in unasked], ['بترول أسيوط'])
+
     def test_a_name_already_mapped_is_not_touched(self):
         rows = [row('k1', 'بترول أسيوط', 'زد',
                     refused_h=[{'id': 370883, 'name': 'Asyut Petroleum SC', 'ar': 'أسيوط بتروليوم إس سي'}])]
-        applied, _, _ = grow.grow(rows, CENTRE, {'بترول أسيوط': [999]})
+        applied, _, _, _ = grow.grow(rows, CENTRE, {'بترول أسيوط': [999]})
         self.assertEqual(applied, [])
 
     def test_three_ids_for_one_club_name_are_three_candidates_not_a_choice(self):
@@ -90,7 +100,7 @@ class TheWitnessDecides(unittest.TestCase):
             ambig_h=[{'id': 60, 'name': 'Bournemouth', 'ar': 'بورنموث'},
                      {'id': 57911, 'name': 'Bournemouth', 'ar': 'بورنموث'},
                      {'id': 506079, 'name': 'Bournemouth FC', 'ar': 'بورنموث'}])]
-        applied, queued, empty = grow.grow(rows, CENTRE, {})
+        applied, queued, empty, unasked = grow.grow(rows, CENTRE, {})
         self.assertEqual(applied, [])
         self.assertEqual([q['wanted'] for q in queued], ['club_fixtures'])
 
@@ -100,7 +110,7 @@ class TheWitnessDecides(unittest.TestCase):
             {'id': 2953, 'name': 'AFC Ajax', 'ar': 'أياكس'}])]
         CENTRE['k4'] = {'match_key': 'k4', 'channel_provenance': {
             'source_url': 'https://www.ysscores.com/ar/match/6000000/Ajax-Amsterdam-vs-Feyenoord'}}
-        applied, queued, _ = grow.grow(rows, CENTRE, {})
+        applied, queued, _, _ = grow.grow(rows, CENTRE, {})
         self.assertEqual([(e['name_ar'], e['id']) for e in applied], [('أياكس أمستردام', 2953)])
         self.assertEqual(applied[0]['witness']['matched'], 'the page names it in more words')
 
@@ -108,7 +118,7 @@ class TheWitnessDecides(unittest.TestCase):
         """The other direction is not more detail: «Lajee Celtic» has our word plus another club's."""
         rows = [row('k3', 'سيلتك', 'نيقوسيا',
                     refused_h=[{'id': 1272670, 'name': 'Lajee Celtic', 'ar': 'لاجئ سيلتك'}])]
-        applied, queued, _ = grow.grow(rows, CENTRE, {})
+        applied, queued, _, _ = grow.grow(rows, CENTRE, {})
         self.assertEqual(applied, [])
         self.assertEqual([q['wanted'] for q in queued], ['search_by_latin_name'])
 
@@ -120,7 +130,7 @@ class TheWitnessDecides(unittest.TestCase):
             {'id': 999, 'name': 'AS Monaco Women', 'ar': 'موناكو', 'gender': 'F'}])]
         CENTRE['k5'] = {'match_key': 'k5', 'channel_provenance': {
             'source_url': 'https://www.ysscores.com/ar/match/6000001/AS-Monaco-vs-Lille'}}
-        applied, queued, _ = grow.grow(rows, CENTRE, {})
+        applied, queued, _, _ = grow.grow(rows, CENTRE, {})
         self.assertEqual([(e['name_ar'], e['id']) for e in applied], [('موناكو', 1653)])
 
 

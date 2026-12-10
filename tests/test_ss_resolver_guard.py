@@ -49,6 +49,7 @@ const TOURS = [
      fieldTranslations: {nameTranslation: {ar: 'الدوري الروماني الممتاز'}}}}]}],
 ];
 global.fetch = async (u) => { const p = String(u);
+  if (global.__REFUSE_TEAMS__ && p.indexOf('/search/teams?q=') >= 0) return {ok: false, status: 403, json: async () => ({})};
   for (const [k, v] of TEAMS) if (p.indexOf('/search/teams?q=' + k) >= 0) return {ok: true, status: 200, json: async () => v};
   for (const [k, v] of TOURS) if (p.indexOf('/search/all?q=' + k) >= 0) return {ok: true, status: 200, json: async () => v};
   return {ok: true, status: 200, json: async () => ({events: [], seasons: [], results: []})}; };
@@ -78,10 +79,11 @@ def _js_source(cands):
     return body.replace('__CANDS__', json.dumps(cands, ensure_ascii=False)).replace('__ALIAS__', '{}')
 
 
-def _run(cands):
+def _run(cands, refuse_teams=False):
     src = _js_source(cands)
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as fh:
-        fh.write(HARNESS.replace('__SRC__', json.dumps(src)))
+        fh.write(HARNESS.replace('__SRC__', json.dumps(src)).replace(
+            'const ENC =', 'global.__REFUSE_TEAMS__ = %s;\nconst ENC =' % ('true' if refuse_teams else 'false')))
         path = fh.name
     try:
         out = subprocess.run(['node', path], capture_output=True, text=True, timeout=60)
@@ -138,6 +140,15 @@ class TheGuardInsideTheResolver(unittest.TestCase):
         refused = [c['id'] for c in row['refused_comps']]
         self.assertEqual(refused, [10536])
         self.assertNotIn(808, refused)   # the premier league is kept, the second division is not
+
+    def test_a_search_that_never_answered_does_not_claim_the_source_is_empty(self):
+        """A 403 is not "the source has no club by that name". The row carries the difference per side, and the
+        row-level `how` says could_not_ask instead of searched-and-absent."""
+        row = _run([BILBAO], refuse_teams=True)['rows'][0]
+        self.assertEqual(row['how'], 'could_not_ask')
+        self.assertEqual(row['state_h'], 'could_not_ask')
+        self.assertEqual(row['state_a'], 'could_not_ask')
+        self.assertEqual(row['searched'], {'h': False, 'a': False})
 
 
 class TheScope(unittest.TestCase):

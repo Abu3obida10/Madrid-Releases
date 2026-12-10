@@ -312,8 +312,41 @@ def read_goal_com(rows):
         return {}, {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:120])}
 
 
-TG = ['OWSR_3', 'magicoo3', 'matches_today2', 'matches_today2317260', 'infosat44',
-      'AlwanSports', 'sport_news_6', 'Offsideahdaff']
+# Every channel the owner named. A name leaves the fetch list only with the measurement that took it out, kept
+# here rather than deleted, so a source that stopped answering is a recorded fact and not a name that vanished.
+# Owner 2026-12-10 (parent): ten of the sixteen channels he listed returned nothing, and a dead channel was
+# still being fetched every cycle. A channel is paused, never silently dropped: TG_PAUSED carries the date, the
+# measurement and who took it, and `skipped` in the log below prints it on every run.
+TG_ALL = ['OWSR_3', 'magicoo3', 'matches_today2', 'matches_today2317260', 'infosat44',
+          'AlwanSports', 'sport_news_6', 'Offsideahdaff']
+
+TG_PAUSED = {
+    'matches_today2317260': {
+        'state': 'gone',
+        'why': 'the account does not exist: t.me/s/<name> answers 302 with no subscriber count and no post, so '
+               'every cycle read nothing',
+        'last_post_at': None,
+        'measured_at': '2026-12-10',
+        'measured_by': 'channel lane, one GET on t.me/s/matches_today2317260',
+    },
+    'infosat44': {
+        'state': 'quiet',
+        'why': 'readable and not posting: the preview carried 3 posts and none inside 24 hours',
+        'last_post_at': '2026-12-08T20:07:40Z',
+        'measured_at': '2026-12-10T11:35:23Z',
+        'measured_by': 'news lane, pipeline/news_ticker_log.json',
+    },
+    'AlwanSports': {
+        'state': 'quiet',
+        'why': 'readable and not posting for 12 days: the preview carried 4 posts, none inside 24 hours',
+        'last_post_at': '2026-11-28T20:42:39Z',
+        'measured_at': '2026-12-10T11:35:23Z',
+        'measured_by': 'news lane, pipeline/news_ticker_log.json',
+    },
+}
+
+# Putting a name back in the fetch list is the whole of bringing it back: delete its TG_PAUSED entry.
+TG = [c for c in TG_ALL if c not in TG_PAUSED]
 TG_UA = 'Mozilla/5.0 (compatible; madrid-live-bot; read-only, one GET per page)'
 
 
@@ -366,6 +399,12 @@ def telegram_records(posts_by_channel, rows, labels):
     return out, contributed, used_posts
 
 
+def paused_health():
+    """The paused channels as the merge log prints them. A fetch that stops has to say so, on every run."""
+    return {n: {'state': v.get('state'), 'last_post_at': v.get('last_post_at'), 'why': v.get('why'),
+                'measured_at': v.get('measured_at')} for n, v in TG_PAUSED.items()}
+
+
 def read_telegram(rows):
     """t.me/s/<channel> is the public web preview: newest posts first, no account needed.
 
@@ -413,8 +452,12 @@ def read_telegram(rows):
     failed = sorted(n for n, v in per.items() if not v.get('ok'))
     picture = sorted(n for n, v in per.items() if v.get('schedule_is_a_picture'))
     truncated = sorted(n for n, v in per.items() if v.get('truncated_posts'))
+    # A paused channel is printed on every run: a fetch that stops has to say so, or the next reader believes
+    # the list was always this short.
+    skipped = paused_health()
     health = {'ok': ok, 'channels_read': sum(1 for v in per.values() if v.get('ok')),
               'channels_failed': failed, 'picture_only': picture,
+              'skipped': skipped, 'channels_skipped': sorted(skipped),
               'truncated_channels': truncated,
               'truncated_posts': sum(v.get('truncated_posts') or 0 for v in per.values()),
               'posts_mentioning_channel': got_text, 'rows_contributed': contributed,

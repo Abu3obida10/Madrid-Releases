@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""One recorded state per Telegram channel the owner named, from what the lanes already measured.
+
+Owner 2026-12-10 (parent): of the sixteen channels he listed, ten returned nothing, and nobody could say which
+was dead, which was quiet, which was read and simply never publishes a fixture. This file is the answer to that
+question, and it is built from the lanes' own logs rather than from a person's memory of them:
+
+  * `pipeline/news_ticker_log.json`  posts, posts inside 24 hours, and the newest post time per channel;
+  * `pipeline/telegram_ocr.json`     whether the schedule picture could be read at all;
+  * `worker/madrid-live.deployed`    the handles the deployed worker fetches (the payload as deployed, byte exact);
+  * `live_ticks.json`                goal events attributed to the channel in the live window;
+  * `match_channels.json`            the newest fixture a channel/commentator row of that channel is dated on.
+
+A channel is one of STATES. The state is a fact with a date on it, never a verdict on the channel's worth:
+  gone      the public preview does not answer (302 or no post at all) - the account is not there
+  quiet     it answers and its newest post is older than QUIET_DAYS
+  read_no_yield   it posts inside the window and no row and no event came out of it
+  yields    it produced at least one row or one event
+
+Nothing is deleted here. A channel that leaves the fetch list does so in channel_merge.TG_PAUSED, with the same
+measurement written on it.
+
+Usage: telegram_channels_status.py [--write]
+"""
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'data', 'telegram_channels_status.json')
+WORKER = os.path.join(ROOT, 'worker', 'madrid-live.deployed')
+
+QUIET_DAYS = 7
+# a channel row counts as a current yield only when it is dated on the day of the read: a row from last week says
+# the channel once published, not that it publishes now.
+ROW_FRESH_DAYS = 1
+STATES = ('gone', 'quiet', 'read_no_yield', 'yields')
+
+# The list the owner sent, by handle. This is the only hand-written part: which names he named.
+OWNER_LIST = ['onsidear2', 'OWSR_3', 'magicoo3', 'matches_today2', 'matches_today2317260', 'infosat44',
+              'AlwanSports', 'sport_news_6', 'Offsideahdaff', 'connecttechnologyplus', 'Europaking_md26',
+              'YSMSPRZ72', 'Koortk_Goals', 'FASTERGOALEGYY', 'OffsideOffside1', 'MEDIAYSMSPORTS1']
+
+
+def load(path, default=None):
+    p = path if os.path.isabs(path) else os.path.join(ROOT, path)
+    try:
+        with open(p, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def worker_handles(path=WORKER):
+    """The handles inside the deployed payload's sources.js. The payload is multipart, so the module is found by
+    its part header and read to the next boundary; nothing is reformatted."""
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            payload = f.read()
+    except Exception:  # noqa: BLE001
+        return set()
+    part = re.search(r'name="sources\.js".*?\n(.*?)\n--', payload, re.S)
+    body = part.group(1) if part else ''
+    return set(re.findall(r'"handle"\s*:\s*"([^"]+)"', body))
+
+
+def days_between(now_iso, then_iso):
+    import datetime as dt
+    if not then_iso:
+        return None
+    try:
+        a = dt.datetime.strptime(now_iso[:19], '%Y-%m-%dT%H:%M:%S')
+        b = dt.datetime.strptime(then_iso[:19], '%Y-%m-%dT%H:%M:%S')
+    except (TypeError, ValueError):
+        return None
+    return round((a - b).total_seconds() / 86400.0, 2)
+
+
+def classify(name, news, ocr, handles, ticks, last_row_date, now, paused=None):
+    """The state of one channel, from the measurements. Pure: every input is a value, none is read here.
+
+    `paused` is channel_merge.TG_PAUSED: a channel that already left the fetch list carries its own recorded
+    state and that state wins, because it was measured by the lane that stopped fetching it.
+    """
+    n = (news or {}).get(name) or {}
+    o = (ocr or {}).get(name) or {}
+    in_worker = name in handles
+    last_post = n.get('last_post_at')
+    posts_24h = n.get('posts_24h')
+    posts = n.get('posts')
+    age_days = days_between(now, last_post) if last_post else None
+    kept = n.get('items_kept') or 0
+    row_age = days_between(now, (last_row_date.get(name) or '') + 'T00:00:00') if last_row_date.get(name) else None
+
+    if paused and name in paused:
+        state = (paused.get(name) or {}).get('state') or 'quiet'
+    elif not n and not o and not in_worker:
+        state = 'not_in_any_lane'
+    elif n and n.get('ok') and not (posts or 0) and not last_post:
+        state = 'gone'
+    elif n and posts_24h is not None and posts_24h <= 0:
+        # it answers and nothing came out of it inside the window: the newest post is when it last spoke
+        state = 'quiet'
+    elif (ticks.get(name) or 0) > 0 or kept > 0 or (row_age is not None and row_age <= ROW_FRESH_DAYS):
+        state = 'yields'
+    else:
+        state = 'read_no_yield'
+
+    row = {
+        'handle': name,
+        'state': state,
+        'in_worker': in_worker,
+        'in_github_lanes': bool(n) or bool(o),
+        'posts_on_preview': posts,
+        'posts_24h': posts_24h,
+        'last_post_at': last_post,
+        'post_age_days': age_days,
+        'news_items_kept': kept,
+        'goal_events_in_live_window': ticks.get(name) or 0,
+        'newest_channel_row_date': last_row_date.get(name),
+        'ocr_readable': o.get('readable'),
+        'ocr_unreadable': o.get('unreadable'),
+        'ocr_contributed': o.get('contributed'),
+    }
+    return row
+
+
+def tick_counts(doc):
+    """How many times a handle is named in the live window's own body. A channel is credited by the event rows
+    that carry it, so counting its name in the served body is the measurement the worker leaves behind."""
+    raw = json.dumps(doc or {}, ensure_ascii=False)
+    return {h: raw.count(h) for h in OWNER_LIST}
+
+
+def newest_row_date(doc):
+    """The newest fixture date a channel/commentator row of that channel is dated on."""
+    out = {}
+    for r in (doc or {}).get('matches') or []:
+        d = r.get('date')
+        for p in r.get('pairs') or []:
+            for s in p.get('sources') or []:
+                k = str(s).strip()
+                if k in OWNER_LIST and d and (out.get(k) is None or d > out[k]):
+                    out[k] = d
+    return out
+
+
+def build(root=ROOT):
+    news = (load('pipeline/news_ticker_log.json', {}) or {})
+    ocr = (load('pipeline/telegram_ocr.json', {}) or {}).get('health') or {}
+    now = news.get('run_at') or (load('pipeline/telegram_ocr.json', {}) or {}).get('run_at') or ''
+    rows = []
+    handles = worker_handles(os.path.join(root, 'worker', 'madrid-live.deployed'))
+    ticks = tick_counts(load('live_ticks.json', {}))
+    last_row = newest_row_date(load('match_channels.json', {}))
+    paused = getattr(channel_merge(), 'TG_PAUSED', {})
+    names = {h: ((news.get('channels') or {}).get(h) or {}).get('name_ar') for h in OWNER_LIST}
+    plats = platforms_for(names)
+    for name in OWNER_LIST:
+        row = classify(name, news.get('channels'), ocr, handles, ticks, last_row, now, paused)
+        row['platform'] = plats.get(name)
+        row['platform_note'] = ('the alias table names this channel as a platform' if row['platform']
+                                else 'no platform in the alias table names this channel')
+        rows.append(row)
+    counts = {}
+    for r in rows:
+        counts[r['state']] = counts.get(r['state'], 0) + 1
+    return {'schema': 'telegram-channels-status/1',
+            'generated_at': now,
+            'rule': 'state is measured from the lanes\' own logs; gone and quiet are the two that leave the fetch '
+                    'list, and they leave it in channel_merge.TG_PAUSED with the same measurement on them',
+            'quiet_days': QUIET_DAYS,
+            'states': list(STATES),
+            'counts': counts,
+            'channels': rows}
+
+
+def platforms_for(handles_names, doc=None):
+    """handle -> the platform label the file's alias table gives it, or None.
+
+    Most of these channels are channels, not platforms, and None is the answer for them. It is recorded per channel
+    because the platform work and this state are read together: a channel that IS a platform (an app feed named
+    like «شاهد» or «StarzPlay») has to be placeable without a second table.
+    """
+    import importlib.util
+    path = os.path.join(ROOT, 'scripts', 'build_broadcasts.py')
+    spec = importlib.util.spec_from_file_location('build_broadcasts_for_status', path)
+    bb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bb)
+    doc = doc or (load('match_channels.json', {}) or {})
+    idx = bb.build_platform_index(doc.get('platform_aliases'), doc.get('platform_aliases_exact'))
+    exact = doc.get('platform_aliases_exact') or {}
+    out = {}
+    for handle, name_ar in handles_names.items():
+        out[handle] = bb.platform_of(handle, idx, exact) or bb.platform_of(name_ar or '', idx, exact)
+    return out
+
+
+def channel_merge():
+    """The merge module, for TG_PAUSED. One source of truth for which names are paused and why."""
+    import importlib.util
+    path = os.path.join(ROOT, 'scripts', 'channel_merge.py')
+    spec = importlib.util.spec_from_file_location('channel_merge_for_status', path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def summary(doc):
+    c = doc.get('counts') or {}
+    return 'telegram channels: %d listed, ' % len(doc.get('channels') or []) + ', '.join(
+        '%s %d' % (k, c[k]) for k in sorted(c))
+
+
+def main(argv):
+    doc = build()
+    print(summary(doc))
+    for r in doc['channels']:
+        print('  %-24s %-16s worker=%-5s gh=%-5s posts24h=%-4s last=%s rows=%s events=%s'
+              % (r['handle'], r['state'], r['in_worker'], r['in_github_lanes'], r['posts_24h'],
+                 r['last_post_at'], r['newest_channel_row_date'], r['goal_events_in_live_window']))
+    if '--write' in argv:
+        os.makedirs(os.path.dirname(OUT), exist_ok=True)
+        with open(OUT, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+        print('written', os.path.relpath(OUT, ROOT))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

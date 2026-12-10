@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 import build_news_ticker as B  # noqa: E402
@@ -626,16 +627,27 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertTrue(now_day)
 
     def test_a_refused_known_desk_counts_its_days_too(self):
-        # 2026-12-10: alaraby_sport left FEEDS, so this list is empty until the next desk refuses us. The rule
-        # stays and comes back with the first refusal.
-        if not B.REFUSED_KNOWN_NAMES:
-            self.skipTest('no desk is refused today')
-        name = B.REFUSED_KNOWN_NAMES[0]
-        h = self.block({}, self.feeds(**{name: {'ok': False, 'error': 'x'}}))
+        # 2026-12-10: the refused list is empty today, so a test that reads it skips and the rule stops being
+        # covered. The refusal is a fixture instead: a declared desk answering 403 is put on the refused list
+        # for the length of this test, so the days counter runs whether or not a real desk is refusing us.
+        name = B.DECLARED_FEEDS[0]
+        with unittest.mock.patch.object(B, 'REFUSED_KNOWN_NAMES', (name,)):
+            h = self.block({}, self.feeds(**{name: {'ok': False, 'error': '403 Access Denied'}}))
         row = [r for r in h['refused_known'] if r['name'] == name][0]
-        self.assertIn('blocked_days', [r for r in h['not_read'] if r['name'] == name][0])
+        self.assertEqual(row['state'], 'refused_known')
         self.assertIsInstance(row['blocked_days'], int)
         self.assertIn('review_due', row)
+        self.assertTrue(h['ok'], 'a desk that refuses access is not a failure of the build')
+        self.assertTrue(h['degraded'])
+        self.assertEqual([r['name'] for r in h['not_read'] if r['name'] == name and r['state'] == 'failed'], [])
+
+    def test_a_source_that_refuses_access_says_so_on_its_own_row(self):
+        # The row is built from the source record, not from the refused list, so the word survives a day when
+        # no desk is on that list. REFUSED_ENTRY is a fixture source, not a member of FEEDS.
+        row = B.feed_source_row(REFUSED_ENTRY, {'ok': False, 'error': '403 Access Denied (Akamai)'})
+        self.assertEqual(row['state'], 'refused_known')
+        self.assertEqual(row['name'], REFUSED_ENTRY['name'])
+        self.assertFalse(row['publish'])
 
     def test_a_since_that_cannot_be_read_is_due_for_review_not_guessed(self):
         self.assertEqual(B._days_blocked('garbage')['review_due'], True)

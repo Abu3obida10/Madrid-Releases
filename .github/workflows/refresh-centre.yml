@@ -113,6 +113,13 @@ jobs:
             # built, and it is deliberately NOT `|| echo`-guarded: it reads only local files, so a failure
             # here is a hole in this repo, not a source having a bad day.
             python3 scripts/write_commentator_absent.py
+            # Pipeline parent 2026-12-10: the past days are read beside the day listing. A finished row publishes
+            # no kickoff time at all (finished_row_no_clock) instead of a guessed one, and a live row publishes an
+            # upper bound, so the layer states what it knows and nothing more. It is a measurement first: it names
+            # the fixtures a source carries that the centre does not have, which is the gap nobody could see. The
+            # first 403 ends the reader by design, so a stopped reader leaves the published layer standing rather
+            # than failing the centre - the centre is what the app reads.
+            python3 scripts/ys_past_days.py --days-past 3 || echo "past days: reader stopped, the published ys_past_layer.json stands"
             # 2026-12-09 (parent): the reason a row carries for "no commentator" is gated on a read taken inside
             # that fixture's own window, and the gate records how many reasons still stand without one. On 08
             # December all eleven reads in pipeline/commentator_absent.json sat outside their windows - seven
@@ -155,6 +162,7 @@ jobs:
             git add match_center.json state.json
             git add -A -- health data
             if [ -e sources.json ]; then git add sources.json; fi
+            if [ -e pipeline/ys_past_layer.json ]; then git add pipeline/ys_past_layer.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "centre: rebuilt from match_channels + the worker's live route"
             # 2026-12-07 06:54Z: this loop rebased the commit onto the new main with -X theirs and pushed a

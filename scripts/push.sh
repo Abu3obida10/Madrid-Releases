@@ -35,8 +35,12 @@ if ! sha=$(git rev-parse HEAD 2>/dev/null); then
   echo "refusing to push: not a git tree" >&2
   exit 1
 fi
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+dirty=$(git status --porcelain --untracked-files=no)
+if [ -n "$dirty" ]; then
+  # 2026-12-10: the message named no file, and a lane failed five attempts in a row without saying why - the reader
+  # had to guess that a write beside the staged file had been left uncommitted. Name every dirty path.
   echo "refusing to push: the working tree has uncommitted changes, so no sha describes what would be pushed" >&2
+  echo "refusing to push: uncommitted: $(printf '%s\n' "$dirty" | awk '{print $2}' | paste -sd' ' -)" >&2
   exit 1
 fi
 

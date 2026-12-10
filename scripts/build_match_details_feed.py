@@ -3540,6 +3540,47 @@ CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'n
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
               'teams', 'players')
 
+# Blocks a stopped row carries when this build read them from a published source. `HAS_FIELDS` is the ten blocks
+# the stop rule judges; these are the blocks that arrived beside them, and a stop that withheld them would be
+# dropping a value the build is holding, not guarding against an invention.
+CARRIED_BLOCKS = ('player_stats', 'lineups', 'channel', 'commentators', 'standings', 'scorers')
+TEAM_CARRIED_BLOCKS = ('table_full', 'team_rating', 'top_scorer', 'assists_leader')
+
+
+def team_blocks_carried(kept_teams, built_teams):
+    """The per-side team blocks this build read, added to a stopped row that does not carry them yet.
+
+    `teams` is one of the ten blocks a stopped row keeps, so a side the published row already has wins the merge
+    and only the blocks it is missing are filled. Each of these blocks states its own source and read time, so
+    carrying one adds a stated value and never overwrites a value the published row carries.
+    """
+    if not isinstance(kept_teams, dict) or not isinstance(built_teams, dict):
+        return None, []
+    out = dict(kept_teams)
+    carried = []
+    for side, block in built_teams.items():
+        if not isinstance(block, dict):
+            continue
+        have = out.get(side)
+        if not isinstance(have, dict):
+            out[side] = block
+            carried.extend((k, side) for k in TEAM_CARRIED_BLOCKS if block.get(k))
+            continue
+        missing = {k: block[k] for k in TEAM_CARRIED_BLOCKS if block.get(k) and not have.get(k)}
+        if not missing:
+            continue
+        merged = dict(have)
+        merged.update(missing)
+        provenance = dict(have.get('provenance') or {})
+        for key in missing:
+            if (block.get('provenance') or {}).get(key):
+                provenance[key] = block['provenance'][key]
+        if provenance:
+            merged['provenance'] = provenance
+        out[side] = merged
+        carried.extend((k, side) for k in missing)
+    return (out if carried else None), carried
+
 
 def has_counts(index_rows):
     """How many rows serve each block, counted off the rows as they are served.
@@ -6239,6 +6280,17 @@ def main():
             # published file never gained it, every later build threw it away again. It is not published here
             # (that is a change to what the screen shows and it gets its own patch), but the row now says so
             # instead of calling it a value nobody witnessed leaving.
+            # A block this build read from a published source is a value we have, not an invention, so a stopped
+            # row carries it: the stop withholds what it cannot prove, and dropping a block the build just read is
+            # loss rather than caution. Each carried block names its own source and read time, nothing here
+            # overwrites a value the published row already carries, and the reason that called it missing goes.
+            _extra = {k: doc[k] for k in CARRIED_BLOCKS if doc.get(k) and not _kept.get(k)}
+            _kept.update(_extra)
+            _team_extra, _team_carried = team_blocks_carried(_kept.get('teams'), doc.get('teams'))
+            if _team_extra:
+                _kept['teams'] = _team_extra
+            for _f in list(_extra) + ['%s_%s' % (k, side) for k, side in _team_carried]:
+                _absent_eff.pop(_f, None)
             _held_by_stop = {_f: 'held_by_stop' for _f in HAS_FIELDS
                              if doc.get(_f) and not _kept.get(_f)}
             _absent_eff.update(_held_by_stop)

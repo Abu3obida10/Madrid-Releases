@@ -179,6 +179,33 @@ except (IOError, OSError, ValueError):
     pass
 
 
+# A competition 365 does not carry at all can never get an id, and publishing it as unreachable says the wrong thing:
+# unreachable means we could not confirm an id, while these were checked and the source has no such competition. The
+# record lives in a data file with the source answer that was read, so a later reader can re-check it.
+NO_TABLE_NAMES = {}
+try:
+    _nt = json.load(open(os.path.join(ROOT, 'data', 'competition_no_table_names.json'), encoding='utf-8'))
+    for _e in (_nt.get('entries') or []):
+        if _e.get('name'):
+            NO_TABLE_NAMES[_e['name']] = _e.get('why') or 'the source does not carry this competition'
+except (IOError, OSError, ValueError):
+    pass
+
+
+def empty_state_for(name, unreachable_reason):
+    """The state an empty competition publishes with.
+
+    A competition the source does not carry is not the same thing as a competition
+    whose id we could not confirm. Both have no rows, but only one of them is our gap, and a screen that says "we could
+    not reach it" about a competition that does not exist in the source tells the viewer to wait for something that
+    will never arrive. So a name recorded in data/competition_no_table_names.json publishes as no_table, and everything
+    else keeps the unreachable state it had.
+    """
+    if name in NO_TABLE_NAMES:
+        return 'no_table', NO_TABLE_NAMES[name]
+    return 'unreachable', unreachable_reason
+
+
 # scorers file competition names -> the feed's competition string
 # Two competitions have no scorer stats page at all. The English list once carried rows under their keys
 # anyway - stale copies from a build that republished what it could not refetch, which is how the Egyptian
@@ -740,7 +767,8 @@ def build_standings(only):
     for name, reason in UNREACHABLE.items():
         if only and name not in only:
             continue
-        doc['competitions'].setdefault(name, {'status': 'unreachable', 'reason': reason,
+        _state, _reason = empty_state_for(name, reason)
+        doc['competitions'].setdefault(name, {'status': _state, 'reason': _reason,
                                               'source_url': None, 'tables': []})
     return doc
 

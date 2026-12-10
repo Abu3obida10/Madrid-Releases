@@ -80,3 +80,8 @@ class TheFrequenciesPatchMovesTheStamp(unittest.TestCase):
             self.assertFalse(result['written']['changed'])
             self.assertEqual(twice['generated_at'], once['generated_at'])
             self.assertEqual(twice['updated_at'], once['updated_at'])
+            # 2026-12-10: the reason this test used to fail in a full run and pass alone. `patch_applied.applied_at`
+            # is a clock inside the body save_feed compares, so the second run always looked like a change and the
+            # test passed only when both runs landed inside the same second. The block the last real change wrote
+            # stays put when nothing moved.
+            self.assertEqual(twice['patch_applied'], once['patch_applied'])

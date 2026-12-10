@@ -189,7 +189,17 @@ def main(argv=None):
         # carried a generated_at older than its own content ever since - the gate found it on 2026-12-09 as a frozen
         # stamp. save_feed moves every write stamp the file carries and moves them only when the body changed, which
         # is the rule every other writer in this repo already follows.
-        changed, stamp = feed_stamp.save_feed(a.file, doc)
+        # The instant the patch was applied is not the patch's content: two runs of the same patch are the same
+        # content, and a body that carries a clock says the file moved when nothing did. Measured 2026-12-10 on
+        # `test_a_patch_that_changes_nothing_keeps_the_stamps_where_they_were`: it passed when both runs landed in
+        # the same second and failed when the clock ticked between them, because `patch_applied.applied_at` is
+        # inside the body `save_feed` compares. It is excluded here, and the block the last real change wrote is
+        # put back below when nothing changed.
+        def _content(d):
+            d = dict(d)
+            d.pop('patch_applied', None)
+            return feed_stamp.body(d)
+        changed, stamp = feed_stamp.save_feed(a.file, doc, content=_content)
         if changed:
             # `generated_at` is this file's second name for the same fact, and save_feed moves only the marker it
             # owns (`updated_at`); it strips `generated_at` from the body as a mirror, never writes it. So the mirror
@@ -199,6 +209,13 @@ def main(argv=None):
                 written = json.load(fh)
             written['generated_at'] = stamp
             feed_stamp.save_feed(a.file, written)
+        else:
+            # nothing moved, so the record of when the content last moved stays where it was
+            with open(a.file, encoding='utf-8') as fh:
+                prev = json.load(fh)
+            if prev.get('patch_applied') and doc.get('patch_applied') != prev.get('patch_applied'):
+                doc['patch_applied'] = prev['patch_applied']
+                feed_stamp.save_feed(a.file, doc, content=_content)
         out['written'] = {'changed': changed, 'stamp': stamp}
     if a.json:
         print(json.dumps(out, ensure_ascii=False, indent=1))

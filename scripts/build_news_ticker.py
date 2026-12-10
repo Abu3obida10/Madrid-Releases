@@ -384,17 +384,11 @@ FEEDS = [
     # address reports country-code: US). Open question for whoever can run it inside Actions.
     # Content: newest item on the wire 2026-12-07T21:46:23Z and zero items inside the 6h display window, so the
     # desk contributes nothing today. That is why its row reads stale, not ok and not failed.
-    # Owner 2026-12-08 (parent): decided today - off the published list, still on the sources screen saying
-    # why. The site refuses access (403 Access Denied from Akamai from this address, a 301 redirect loop on the
-    # runner) and every /rss path on it answers the same way, so there is no address to fix. A Google News
-    # mirror is not the same desk: site:alaraby.co.uk answers with general news (Gaza camps, Ebola), and the
-    # /sport query answers with diffah.alaraby.co.uk rows from another section. So: not published, not fetched,
-    # and not silent - `off` and its `feed_sources` row both carry the refusal and the address that refused.
-    {'name': 'alaraby_sport', 'name_ar': 'العربي الجديد - رياضة',
-     'url': 'https://www.alaraby.co.uk/rss/sport', 'lang': 'ar', 'publish': False, 'fetch': False,
-     'off_reason': 'source_refuses_access', 'decided': '2026-12-08',
-     'reason': 'المصدر رافض الوصول: 403 Access Denied (Akamai) على /rss/sport و/rss و/feed و/sport/rss، '
-               'و301 redirect loop عند الرنر. الرابط اللي اتجرب: https://www.alaraby.co.uk/rss/sport'},
+    # العربي الجديد - رياضة: removed 2026-12-10 (parent). It refuses us at the door: 403 Access Denied (Akamai) on
+    # /rss/sport and /rss and /feed and /sport/rss, a 301 redirect loop on the runner, robots.txt with no AI rule
+    # to read, news-sitemap 404, and a sitemap frozen at 2024-05-23. A source that answers 403 on every path is
+    # not a source, and its row was the one line in `feeds_failed` every build while it never fetched anything.
+    # The record lives in DESKS_REMOVED with the address; one entry in this list puts it back if the site opens.
     # الشرق الأوسط: its sport-section feed is stale (newest 26 November), the paper's own feed is live, so the
     # paper is read whole and only a row that names the sport is published.
     {'name': 'aawsat_sport', 'name_ar': 'الشرق الأوسط - رياضة',
@@ -515,6 +509,12 @@ FEED_CAP = 30
 # reader sees a repair where there was a deletion. Every desk removed from FEEDS is listed here with the date and
 # the measured reason, and it is published in the served file.
 DESKS_REMOVED = [
+    {'name': 'alaraby_sport', 'name_ar': 'العربي الجديد - رياضة',
+     'decided': '2026-12-10',
+     'reason': 'the site refuses access on every feed path: 403 Access Denied (Akamai) on /rss/sport and /rss and '
+               '/feed and /sport/rss, a 301 redirect loop on the runner, robots.txt with no AI rule, news-sitemap '
+               '404, and a sitemap frozen at 2024-05-23. The address that refused: '
+               'https://www.alaraby.co.uk/rss/sport. One entry in FEEDS puts it back if the site opens.'},
     {'name': 'bbc_arabic_sport', 'name_ar': '\u0628\u064a \u0628\u064a \u0633\u064a \u0639\u0631\u0628\u064a - \u0631\u064a\u0627\u0636\u0629',
      'decided': '2026-12-07',
      'reason': 'the address serves the general Arabic feed, not a sport section: 23 rows and the first was a '

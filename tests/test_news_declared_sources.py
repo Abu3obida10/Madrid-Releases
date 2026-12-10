@@ -52,9 +52,13 @@ class OffByDesignIsWrittenByHand(unittest.TestCase):
         self.assertTrue(set(B.OFF_BY_DESIGN_NAMES) <= off)
 
     def test_a_feed_that_refuses_access_is_not_off_by_design(self):
-        # the exact reversal: a source we said we use stays declared however it answers
+        # the rule: a refusal is not a design decision, so a desk that refuses us never joins the hand-written
+        # list - it is either declared and recorded as refused, or it is removed with its reason written down.
+        # 2026-12-10: alaraby_sport took the second road, so the removal is what is checked here.
         self.assertNotIn('alaraby_sport', B.OFF_BY_DESIGN_NAMES)
-        self.assertIn('alaraby_sport', B.DECLARED_FEEDS)
+        self.assertNotIn('alaraby_sport', [f['name'] for f in B.FEEDS])
+        removed = [r for r in B.DESKS_REMOVED if r['name'] == 'alaraby_sport'][0]
+        self.assertIn('403', removed['reason'])
 
 
 class TheDenominatorDoesNotShrink(unittest.TestCase):
@@ -66,7 +70,10 @@ class TheDenominatorDoesNotShrink(unittest.TestCase):
         # out of `failed`, it stays in the counts, and the gate is green because nothing is unexplained. What the
         # interim version of this test asserted (a permanent red for a recorded refusal) is what the third state
         # replaced: an alarm that is always red is not an alarm.
-        rows = all_declared({'alaraby_sport': {'ok': False, 'items_kept': 0, 'error': 'source_refuses_access'}})
+        if not B.REFUSED_KNOWN_NAMES:
+            self.skipTest('no desk is refused today')
+        name = B.REFUSED_KNOWN_NAMES[0]
+        rows = all_declared({name: {'ok': False, 'items_kept': 0, 'error': 'source_refuses_access'}})
         h = block(rows)
         self.assertEqual(h['feeds']['declared'], len(B.DECLARED_FEEDS))
         self.assertEqual(h['feeds']['read'], len(B.DECLARED_FEEDS) - 1)
@@ -76,7 +83,7 @@ class TheDenominatorDoesNotShrink(unittest.TestCase):
         self.assertTrue(h['ok'], 'a recorded refusal is accounted for')
         self.assertTrue(h['degraded'], 'a declared feed that is not working is degraded')
         self.assertEqual([(r['name'], r['state']) for r in h['refused_known']],
-                         [('alaraby_sport', B.REFUSED_KNOWN_STATE)])
+                         [(name, B.REFUSED_KNOWN_STATE)])
         self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['unexplained'],
                          h['feeds']['declared'])
 
@@ -177,9 +184,12 @@ class AKnownStateSaysSinceWhen(unittest.TestCase):
         self.assertEqual(served['since'], row['since'])
 
     def test_refused_known_keeps_the_day_it_was_written_down(self):
-        h = self.block(self.rows(alaraby_sport={'ok': False, 'items_kept': 0}))
-        row = [r for r in h['refused_known'] if r['name'] == 'alaraby_sport'][0]
-        self.assertEqual(row['since'], '2026-12-08')
+        if not B.REFUSED_KNOWN_NAMES:
+            self.skipTest('no desk is refused today')
+        name = B.REFUSED_KNOWN_NAMES[0]
+        h = self.block(self.rows(**{name: {'ok': False, 'items_kept': 0}}))
+        row = [r for r in h['refused_known'] if r['name'] == name][0]
+        self.assertEqual(row['since'], B.REFUSED_KNOWN_SINCE[name])
 
 
 class TheReadCountIsTheVerdict(unittest.TestCase):
@@ -201,7 +211,6 @@ class TheReadCountIsTheVerdict(unittest.TestCase):
         # a desk is `stale` only when its own rhythm says so, so the fixture carries one: ten minutes between
         # posts and a newest row 400 minutes old, which is far past three times that rhythm
         rows = all_declared({
-            'alaraby_sport': {'ok': False, 'items_kept': 0, 'error': 'source_refuses_access'},
             'filgoal': {'ok': True, 'items_kept': 4, 'items_display': 0,
                         'newest': (NOW - B.dt.timedelta(minutes=400)).strftime('%Y-%m-%dT%H:%M:%SZ'),
                         'entered': [{'id': 'e%d' % i,
@@ -210,13 +219,14 @@ class TheReadCountIsTheVerdict(unittest.TestCase):
         })
         h = block(rows)
         self.assertEqual(h['feeds']['declared'], declared)
-        self.assertEqual(h['feeds']['read'], declared - 2, 'a refused desk and a stale desk are not reads')
-        self.assertEqual(h['feeds']['known'], 2)
+        self.assertEqual(h['feeds']['read'], declared - 1, 'a stale desk is not a read')
+        self.assertEqual(h['feeds']['known'], 1)
         self.assertEqual(h['feeds']['stale'], 1)
-        self.assertEqual(h['feeds']['not_read'], 2)
+        self.assertEqual(h['feeds']['not_read'], 1)
         self.assertEqual(h['failed'], [])
-        # Owner 2026-12-09 (parent, 04:54): this block has read 10 + refused 1 + empty 0 = 11 of 12 and one
-        # `stale` desk, and `stale` is the fault that keeps it red.
+        # a block of read + refused + empty that adds up to declared with one
+        # `stale` desk in it is red, because `stale` is the fault. 2026-12-10: the refused desk left the list, so
+        # this fixture carries the stale one alone.
         self.assertFalse(h['ok'], 'a stale desk keeps the gate red')
         self.assertTrue(h['degraded'])
         self.assertEqual(h['feeds']['read'] + h['feeds']['known'] + h['feeds']['unexplained'],

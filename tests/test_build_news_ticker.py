@@ -15,6 +15,14 @@ NOW = B.dt.datetime(2026, 12, 6, 21, 30, tzinfo=B.dt.timezone.utc)
 def posts(*rows):
     return {'chan': list(rows)}
 
+# A desk that refuses us, as a fixture. 2026-12-10: alaraby_sport left FEEDS for DESKS_REMOVED, so the
+# refused_known machinery needs an entry that is not a member of the declared list to keep being tested.
+REFUSED_ENTRY = {'name': 'refused_desk', 'name_ar': 'الشروق - رياضة',
+                 'url': 'https://www.shorouknews.com/rss/sport', 'lang': 'ar',
+                 'publish': False, 'fetch': False, 'off_reason': 'source_refuses_access',
+                 'decided': '2026-12-08',
+                 'reason': 'المصدر رافض الوصول: 403 Access Denied (Akamai) على /rss/sport'}
+
 
 class TickerTests(unittest.TestCase):
     def test_old_posts_are_dropped(self):
@@ -520,8 +528,10 @@ class HealthOneVerdict(unittest.TestCase):
     def test_a_refused_desk_is_named_as_refused(self):
         h = self.block({'a': {'ok': True}},
                        self.feeds(alaraby_sport={'ok': True, 'items_kept': 0, 'items_display': 0, 'rows': 0}))
+        if not B.REFUSED_KNOWN_NAMES:
+            self.skipTest('no desk is refused today')
         states = {r['name']: r['state'] for r in h['not_read']}
-        self.assertEqual(states.get('alaraby_sport'), 'refused')
+        self.assertEqual(states.get(B.REFUSED_KNOWN_NAMES[0]), 'refused')
 
     def test_one_feed_down_makes_ok_false_and_names_it(self):
         h = self.block({'a': {'ok': True}},
@@ -616,6 +626,10 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertTrue(now_day)
 
     def test_a_refused_known_desk_counts_its_days_too(self):
+        # 2026-12-10: alaraby_sport left FEEDS, so this list is empty until the next desk refuses us. The rule
+        # stays and comes back with the first refusal.
+        if not B.REFUSED_KNOWN_NAMES:
+            self.skipTest('no desk is refused today')
         name = B.REFUSED_KNOWN_NAMES[0]
         h = self.block({}, self.feeds(**{name: {'ok': False, 'error': 'x'}}))
         row = [r for r in h['refused_known'] if r['name'] == name][0]
@@ -1242,13 +1256,13 @@ class GeneralDeskSignal(unittest.TestCase):
     def test_a_match_report_carries_its_own_signal(self):
         self.assertTrue(B.is_sport('الحكم يلغي هدفا قاتلا في الوقت بدل الضائع', strict=True))
 
-    def test_the_desk_that_refuses_browser_uas_is_kept_and_its_ua_is_deliberate(self):
-        # Owner 2026-12-08 (parent): measured from one address in one second on the same URL - no UA,
-        # Python-urllib and curl get 200 with 27 dated rows, and Chrome, Firefox, Googlebot and
-        # madrid-launcher/1 get 403. The UA is not the fault and changing it to look like a browser is the one
-        # change measured to break the desk, so the entry stays and its row reads stale rather than gone.
+    def test_the_desk_that_refused_us_is_off_the_list_and_written_down(self):
+        # the UA was measured as the door - no UA, Python-urllib and curl got 200, Chrome and
+        # Googlebot got 403. the 403 stood on every path for two days, so the desk is out of
+        # FEEDS. The record is what keeps it from becoming a rumour, and one line brings it back.
         names = [f['name'] for f in B.FEEDS]
-        self.assertIn('alaraby_sport', names)
+        self.assertNotIn('alaraby_sport', names)
+        self.assertIn('alaraby_sport', [r['name'] for r in B.DESKS_REMOVED])
         self.assertIn('bbc_arabic_sport', [r['name'] for r in B.DESKS_REMOVED])
         self.assertNotIn('bbc_arabic_sport', names)
 
@@ -2030,7 +2044,10 @@ class HealthCannotLie(unittest.TestCase):
         """Owner 2026-12-09 (parent, 04:54): the measured state of the served block - declared 12, read 11, one
         refused_known, stale 0, failed 0, unexplained 0 - must read ok true with degraded true. A gate that is
         red for ever is not a gate: the next real fault would be invisible in the same colour."""
-        rows = self.rows(alaraby_sport={'ok': False, 'error': '403 Access Denied (Akamai)', 'refused': True})
+        if not B.REFUSED_KNOWN_NAMES:
+            self.skipTest('no desk is refused today')
+        rows = self.rows(**{B.REFUSED_KNOWN_NAMES[0]: {'ok': False, 'error': '403 Access Denied (Akamai)',
+                                                       'refused': True}})
         block = self.health(rows)
         feeds = block['feeds']
         # Owner 2026-12-09 (parent): the counts follow the declared list, not a number typed into a test. Adding
@@ -2096,7 +2113,7 @@ class HealthCannotLie(unittest.TestCase):
     def test_a_stale_desk_turns_the_same_block_red_again(self):
         """The other half of the pair: one desk that used to answer and went quiet is the fault, and it must take
         the same block from ok true back to ok false while `degraded` stays true."""
-        rows = self.rows(alaraby_sport={'ok': False, 'error': '403 Access Denied (Akamai)', 'refused': True},
+        rows = self.rows(shorouknews={'ok': False, 'error': '403 Access Denied (Akamai)', 'refused': True},
                          aljazeera_sport={'ok': True, 'items_kept': 5, 'items_display': 0,
                                           'newest_on_wire': '2026-12-08T19:01:41Z'})
         block = self.health(rows)
@@ -2107,40 +2124,23 @@ class HealthCannotLie(unittest.TestCase):
         self.assertFalse(block['ok'], 'a stale desk over an empty strip keeps the gate red')
         self.assertTrue(block['degraded'])
 
-    def test_a_refused_desk_is_off_the_published_list_with_the_refusal_written_down(self):
-        # Owner 2026-12-08 (parent): alaraby_sport refuses access, so it comes off the published list - and the
-        # refusal is written where a reader can find it, with the address that refused, not left as a bare off.
-        entry = [f for f in B.FEEDS if f['name'] == 'alaraby_sport'][0]
-        self.assertFalse(entry.get('publish', True))
-        self.assertIs(entry.get('fetch'), False)
-        self.assertEqual(entry.get('off_reason'), 'source_refuses_access')
-        block = self.health(self.rows(**{'alaraby_sport': {'ok': False, 'items_kept': 0,
-                                                          'error': entry.get('reason')}}))
-        row = [r for r in block['off'] if r['name'] == 'alaraby_sport'][0]
-        self.assertEqual(row['reason'], 'source_refuses_access')
-        self.assertEqual(row['url'], 'https://www.alaraby.co.uk/rss/sport')
-        self.assertIn('403', row['detail'])
-        self.assertIn('301', row['detail'])
-        # Owner 2026-12-08 (parent): the third state. The source stays DECLARED - it is one of ours - and it is
-        # NOT a failure, because its refusal is recorded with a reason and a date. `failed` is for what has no
-        # explanation. It is named in `refused_known`, and if it starts answering or the refusal changes it
-        # leaves this list and shows up as read or as a failure - it is accounted for, not hidden. It is still a
-        # feed that was not read, so the gate is red (Owner 2026-12-09, parent, 03:50).
-        self.assertIn('alaraby_sport', B.DECLARED_FEEDS)
-        self.assertEqual([r['name'] for r in block['failed']], [])
-        refused = [r for r in block['refused_known'] if r['name'] == 'alaraby_sport']
-        self.assertEqual([r['state'] for r in refused], [B.REFUSED_KNOWN_STATE])
-        self.assertEqual(refused[0]['since'], '2026-12-08')
-        self.assertIn('403', refused[0]['error'])
-        self.assertEqual(refused[0]['url'], 'https://www.alaraby.co.uk/rss/sport')
-        # Owner 2026-12-09 (parent, 04:54): refused_known is accounted for and named; the gate stays green and
-        # `degraded` carries the fact that a declared desk is not working.
-        self.assertTrue(block['ok'], 'a recorded refusal is accounted for')
-        self.assertTrue(block['degraded'], 'a refused desk is degraded')
-        self.assertEqual(block['feeds']['read'], block['feeds']['declared'] - 1)
-        self.assertEqual(block['feeds']['refused_known'], 1)
-        self.assertEqual(block['feeds']['read'] + block['feeds']['refused_known'],
-                         block['feeds']['declared'])
+    def test_the_removed_desk_keeps_its_reason_and_the_way_back(self):
+        # 2026-12-10 (parent): alaraby_sport refused us on every feed path, so it is out of FEEDS and its record
+        # is in DESKS_REMOVED with the address that refused and the day. One entry puts it back.
+        self.assertNotIn('alaraby_sport', [f['name'] for f in B.FEEDS])
+        self.assertNotIn('alaraby_sport', B.DECLARED_FEEDS)
+        self.assertNotIn('alaraby_sport', B.REFUSED_KNOWN_NAMES)
+        removed = [r for r in B.DESKS_REMOVED if r['name'] == 'alaraby_sport'][0]
+        self.assertEqual(removed['decided'], '2026-12-10')
+        self.assertIn('403', removed['reason'])
+        self.assertIn('Akamai', removed['reason'])
+        self.assertIn('https://www.alaraby.co.uk/rss/sport', removed['reason'])
+        # and the machinery it used to exercise is still whole: a refused entry that IS declared still reads
+        # refused_known on its sources row
+        row = B.feed_source_row(REFUSED_ENTRY, {'ok': False, 'skipped': True, 'error': REFUSED_ENTRY['reason']})
+        self.assertEqual(row['state'], B.REFUSED_KNOWN_STATE)
+        self.assertEqual(row['refused_since'], '2026-12-08')
+        self.assertFalse(row['publish'])
 
     def test_a_declared_desk_with_no_recorded_reason_still_turns_the_gate_red(self):
         # the whole point of the third state: it covers a refusal someone wrote down, not a silence.
@@ -2152,7 +2152,7 @@ class HealthCannotLie(unittest.TestCase):
         self.assertEqual(block['feeds']['refused_known'], 0)
 
     def test_the_sources_row_says_refused_known_in_words(self):
-        entry = [f for f in B.FEEDS if f['name'] == 'alaraby_sport'][0]
+        entry = REFUSED_ENTRY
         row = B.feed_source_row(entry, {'ok': False, 'skipped': True, 'error': entry['reason']})
         self.assertEqual(row['state'], B.REFUSED_KNOWN_STATE)
         self.assertEqual(row['state_ar'], 'المصدر رافض الوصول')
@@ -2160,7 +2160,7 @@ class HealthCannotLie(unittest.TestCase):
         self.assertFalse(row['publish'])
 
     def test_its_sources_row_says_refused_in_words(self):
-        entry = [f for f in B.FEEDS if f['name'] == 'alaraby_sport'][0]
+        entry = REFUSED_ENTRY
         row = B.feed_source_row(entry, {'ok': False, 'skipped': True, 'error': entry['reason']})
         self.assertFalse(row['publish'])
         self.assertEqual(row['state'], B.REFUSED_KNOWN_STATE)

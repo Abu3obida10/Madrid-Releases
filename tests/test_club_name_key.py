@@ -194,7 +194,13 @@ class ItIsOneFunctionWaitingForOneCaller(unittest.TestCase):
         imports = re.findall(r'^\s*(?:import|from)\s+([\w.]+)', src, re.M)
         self.assertEqual(sorted(imports), ['re', 'unicodedata'])
 
-    def test_no_builder_imports_it_yet(self):
+    def test_one_builder_imports_it_and_nothing_else_joins_it(self):
+        """The centre landed: team_id_fill.py is the one caller, and a second one is still two copies of the rule.
+
+        2026-12-10 (parent): this guard used to prove that no builder imported the key yet. team_id_fill.py now
+        does, which is the state the guard was waiting for, so it names that one importer instead of forbidding
+        all of them. The rule has not moved: exactly one builder holds it.
+        """
         users = []
         for name in sorted(os.listdir(SCRIPTS)):
             if not name.endswith('.py') or name == 'club_name_key.py':
@@ -202,7 +208,15 @@ class ItIsOneFunctionWaitingForOneCaller(unittest.TestCase):
             with open(os.path.join(SCRIPTS, name), encoding='utf-8') as f:
                 if 'club_name_key' in f.read():
                     users.append(name)
-        self.assertEqual(users, [])
+        self.assertEqual(users, ['team_id_fill.py'], 'the key has one caller, and it is the fill')
+
+    def test_the_one_caller_uses_it_in_the_fill_path(self):
+        """An import that nothing calls is not a caller: the fill has to reach the key's compare on its own path."""
+        src = open(os.path.join(SCRIPTS, 'team_id_fill.py'), encoding='utf-8').read()
+        self.assertIn('cnk.compare(', src, 'the fill decides "same club" with the key, not with a second copy')
+        build = open(os.path.join(SCRIPTS, 'build_match_table.py'), encoding='utf-8').read()
+        self.assertIn('team_id_fill.lookup(', build, 'the builder reaches the fill through lookup()')
+        self.assertIn('def fill_ids(', build, 'and fill_ids is the step that does it')
 
 
 if __name__ == '__main__':

@@ -64,6 +64,10 @@ jobs:
         working-directory: pipeline
         run: python3 test_null_guards.py
 
+      - name: Unit tests
+        # 2026-12-10 (parent): the lane ran a guard script and two builders and no tests. These two modules test the
+        # two scripts it runs after the build - the key binding and the body comparison - and existed already.
+        run: python3 scripts/run_tests.py tests.test_bind_kickoff_map_keys tests.test_kickoff_map_body
       - name: Build the map
         working-directory: pipeline
         run: python3 cycle_all.py
@@ -148,7 +152,7 @@ jobs:
               exit 0
             fi
             git commit -m "kickoff_map: build ${GEN} sha256 ${SHA}, ${ROWS} rows, updated_at ${UPD}"
-            if PUSH_CMD='git push' bash scripts/push.sh; then
+            if PUSH_CMD='git push' SUITE_CMD='python3 scripts/run_tests.py tests.test_bind_kickoff_map_keys tests.test_kickoff_map_body' bash scripts/push.sh; then
               exit 0
             fi
           done

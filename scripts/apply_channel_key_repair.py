@@ -27,7 +27,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from feed_stamp import save_feed  # noqa: E402
-from match_identity import postponed_key, rejected_key  # noqa: E402
+from match_identity import drop_self_keys, postponed_key, rejected_key  # noqa: E402
 
 
 def apply(patch, root, dry_run=False, with_untimed_centre=False):
@@ -81,6 +81,12 @@ def apply(patch, root, dry_run=False, with_untimed_centre=False):
                             'why': 'retired by a channel key repair to %s; the old key named another fixture'
                                    % str(new)})
             row['rejected_legacy_keys'] = rej
+        # Pipeline parent 2026-12-10 (0224): the key is final here, and a row may not name its own live key as a
+        # retired one. 47 published rows did: a kickoff correction retires key A when it moves the row to B, a
+        # later re-key brings the row back onto A, and A's retirement stays on the row. drop_self_keys is the one
+        # function that clears it and scripts/apply_match_channels_patch.py already calls it after every
+        # correction; this lane is the one that did not, which is how 26 rows came to call their live key dead.
+        drop_self_keys(row)
         moved.append((old, new))
 
     added = []

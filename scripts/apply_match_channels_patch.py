@@ -37,7 +37,12 @@ CORRECTED = ('date', 'kickoff_utc', 'kickoff_gmt', 'match_key', 'canon', 'key_ba
              'kickoff_state', 'kickoff_source_agreement', 'kickoff_conflict', 'kickoff_conflict_source',
              # a not-announced row publishes no time, so the statement of that has to move with the key
              'kickoff_time_unknown', 'kickoff_reason_ar', 'kickoff_evidence', 'kickoff_source_time',
-             'kickoff_policy', 'kickoff_slot_unusual')
+             'kickoff_policy', 'kickoff_slot_unusual',
+             # Pipeline parent 2026-12-10 (0224): a corrected time is a change, and the row has to carry the value
+             # it left or the reading it refused. The contract lane has written these three since 2026-12-07
+             # (scripts/apply_kickoff_contract.py:105-112); a correction that arrives through this applier was
+             # dropped here, so the row published the new time and nothing said the old one existed.
+             'kickoff_corrected_from', 'kickoff_corrected_source', 'kickoff_corrected_note')
 
 
 def _pair(key):

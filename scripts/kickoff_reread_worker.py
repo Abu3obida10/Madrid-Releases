@@ -206,6 +206,11 @@ def plan(rows, listings):
             continue
         out['corrections'].append({'retired_key': r.get('match_key'), 'new_key': key_of(ko, home, away),
                                    'kickoff_utc': ko, 'entry': entry, 'date': ko[:10],
+                                   # Pipeline parent 2026-12-10 (0224): the reads the row already carries travel
+                                   # with the correction, so a source that states another time is recorded as
+                                   # the refusal it is instead of being overwritten by the new entry.
+                                   'row_sources': [s for s in (r.get('kickoff_sources') or [])
+                                                   if isinstance(s, dict)],
                                    'reason': kp.SLOT_RESTORED if backed else kp.REASON_REPLACED_BY_NEWER_READ})
     return out
 
@@ -237,6 +242,14 @@ def record_on_row(row, entry):
     return before != after
 
 
+def retired_time(key):
+    """The time a retired key carries: `date|HH:MM|ys:home|ys:away` is the kickoff the row is leaving."""
+    parts = str(key or '').split('|')
+    if len(parts) == 4 and re.match(r'^\d{2}:\d{2}$', parts[1]):
+        return '%sT%s:00Z' % (parts[0], parts[1])
+    return None
+
+
 def correction_patch(c):
     """A correction in the shape apply_match_channels_patch.py reads: the time moves and the record moves with it."""
     ko = c['kickoff_utc']
@@ -246,6 +259,24 @@ def correction_patch(c):
            # the applier refuses a moved time with no reason (scripts/apply_match_channels_patch.py), and the reason
            # names come from scripts/kickoff_policy.py - this lane carries the one it decided, never its own word
            'kickoff_policy': c.get('reason') or ''}
+    # Pipeline parent 2026-12-10 (0224): the row is moving off a time, and that time is on the key it retires. The
+    # value it left is written in the shape the contract lane already uses, so a reader a month later can see that
+    # the time changed and what it was, instead of finding a row whose published time no source on it agrees with.
+    old = retired_time(c['retired_key'])
+    if old and old != ko:
+        row['kickoff_corrected_from'] = old
+        row['kickoff_corrected_source'] = c['entry']['url']
+        row['kickoff_corrected_note'] = ('the row published %s under %s; the read of %s at %s states %s'
+                                         % (old, c['retired_key'], c['entry']['url'],
+                                            c['entry']['read_at_utc'], ko))
+    # A read the row already carries that states a different time is a refusal, not a silent replacement: the new
+    # entry replaces the list on the row, and without this the only record of the other reading would be gone.
+    other = [s for s in (c.get('row_sources') or [])
+             if str(s.get('value_utc') or '') and s.get('value_utc') != ko]
+    if other:
+        row['kickoff_conflict'] = {'rejected_reading': dict(other[0]),
+                                   'why': 'source_states_another_time',
+                                   'kept_time_utc': ko}
     # 2026-12-10: this used to write an explicit None when it had no reason, which is the second of the three
     # shapes the centre carried for one field. A row leaves here through the same function the builder uses, so
     # "no reason" is the value `unrecorded` and never a blank.

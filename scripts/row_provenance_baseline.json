@@ -4,7 +4,8 @@
  "measured": {
   "on": "origin/main 4d67c5b3",
   "at": "2026-12-10T09:30:00Z",
-  "by": "check_row_provenance.py"
+  "by": "check_row_provenance.py",
+  "after_0224": "the repair lane ran on the tree this baseline was measured on: self_key 47 cleared, restoration 13 recorded (11 kickoff_corrected_from, 2 kickoff_conflict), 9 null records dropped"
  },
  "files": {
   "match_channels.json": {
@@ -12,7 +13,7 @@
    "accepted": {
     "change_recorded": {
      "reason": "the row publishes a time that no source on it agrees with and records no change. 11 of these are the rows whose kickoff_policy says restored_from_source, which 0224 records; the other 62 publish a time that moved with nothing on the row saying so - the same class, measured on 2026-12-10, named here and not yet repaired.",
-     "count": 73,
+     "count": 62,
      "keys": [
       "2026-12-04|12:30|ys:1786755|ys:2097026",
       "2026-12-05|19:45|ys:8588|ys:9746",
@@ -75,103 +76,7 @@
       "2027-01-03|15:15|ys:8633|ys:8305",
       "2026-12-24|15:00|ys:101766|ys:585662",
       "2026-12-10|15:00|ys:139526|ys:585662",
-      "2026-12-10|18:00|ys:316504|ys:205189",
-      "2026-12-10|17:45|ys:8592|ys:9910",
-      "2026-12-10|17:45|ys:9851|ys:10156",
-      "2026-12-10|17:45|ys:8635|ys:8226",
-      "2026-12-10|17:45|ys:9754|ys:9885",
-      "2026-12-10|17:45|ys:866109|ys:8464",
-      "2026-12-10|20:00|ys:10013|ys:10247",
-      "2026-12-10|17:45|ys:8468|ys:10264",
-      "2026-12-10|17:45|ys:9752|ys:7758",
-      "2026-12-10|20:00|ys:10154|ys:10202",
-      "2026-12-10|20:00|ys:10039|ys:439132",
-      "2026-12-10|19:00|ys:6353|ys:45655"
-     ]
-    },
-    "record_value": {
-     "reason": "kickoff_corrected_from is present and holds null, which scripts/apply_kickoff_contract.py writes when the row had no time to correct from. A null in a record field is a record of nothing. The 0224 repair lane drops it and the writer stops writing it.",
-     "count": 9,
-     "keys": [
-      "2026-12-10|18:00|ys:101752|ys:101745",
-      "2026-12-13|14:00|ys:8430|ys:9850",
-      "2026-12-29|20:15|ys:8668|ys:8456",
-      "2026-12-29|18:00|ys:9841|ys:8655",
-      "2026-12-29|20:15|ys:8466|ys:8654",
-      "2026-12-30|20:15|ys:10252|ys:8650",
-      "2026-12-30|20:15|ys:9902|ys:8455",
-      "2027-01-05|20:15|ys:8472|ys:8650",
-      "2027-01-06|20:15|ys:8463|ys:8456"
-     ]
-    },
-    "restoration": {
-     "reason": "kickoff_policy says restored_from_source and the row carries neither the value it was restored from nor the reading it refused. Every row here is also counted under change_recorded; the 0224 repair lane writes kickoff_corrected_from on them.",
-     "count": 11,
-     "keys": [
-      "2026-12-10|17:45|ys:8592|ys:9910",
-      "2026-12-10|17:45|ys:9851|ys:10156",
-      "2026-12-10|17:45|ys:8635|ys:8226",
-      "2026-12-10|17:45|ys:9754|ys:9885",
-      "2026-12-10|17:45|ys:866109|ys:8464",
-      "2026-12-10|20:00|ys:10013|ys:10247",
-      "2026-12-10|17:45|ys:8468|ys:10264",
-      "2026-12-10|17:45|ys:9752|ys:7758",
-      "2026-12-10|20:00|ys:10154|ys:10202",
-      "2026-12-10|20:00|ys:10039|ys:439132",
-      "2026-12-10|19:00|ys:6353|ys:45655"
-     ]
-    },
-    "self_key": {
-     "reason": "a row names its own live match_key as a retired key (26 in rejected_legacy_keys, 21 in legacy_keys, 3 in rekeyed_from). match_identity.drop_self_keys is the one function that clears it and scripts/apply_channel_key_repair.py never calls it after the key is final. Cleared by the 0224 repair lane; every key here is listed, not counted.",
-     "count": 47,
-     "keys": [
-      "2026-11-29|16:00|ys:101745|ys:101667",
-      "2026-11-29|16:30|ys:191820|ys:101655",
-      "2026-11-29|19:00|ys:102769|ys:164919",
-      "2026-11-30|14:20|ys:178837|ys:101714",
-      "2026-11-30|15:30|h3aa82c0e|h94b11d17",
-      "2026-12-02|23:00|ys:10077|ys:10089",
-      "2026-12-04|12:45|h2dd7acbe|h5ec90146",
-      "2026-12-04|16:35|ys:101714|ys:101718",
-      "2026-12-05|15:00|ys:10260|ys:8669",
-      "2026-12-06|10:30|ys:281467|ys:1569",
-      "2026-12-06|13:00|ys:7800|ys:4681",
-      "2026-12-06|15:30|ys:1074320|ys:9764",
-      "2026-12-10|18:00|ys:101752|ys:101745",
-      "2026-12-20|16:00|ys:101745|ys:102049",
-      "2026-12-10|17:45|ys:10229|ys:10014",
-      "2026-12-10|17:45|ys:8592|ys:9910",
-      "2026-12-10|17:45|ys:9851|ys:10156",
-      "2026-12-10|17:45|ys:8635|ys:8226",
-      "2026-12-10|17:45|ys:4622|ys:8638",
-      "2026-12-10|17:45|ys:1957|ys:9826",
-      "2026-12-10|17:45|ys:8044|ys:9925",
-      "2026-12-10|17:45|ys:9754|ys:9885",
-      "2026-12-10|17:45|ys:866109|ys:8464",
-      "2026-12-10|20:00|ys:10013|ys:10247",
-      "2026-12-10|17:45|ys:624924|ys:8524",
-      "2026-12-10|17:45|ys:480291|ys:8687",
-      "2026-12-10|17:45|ys:8358|ys:10200",
-      "2026-12-10|17:45|ys:8391|ys:7896",
-      "2026-12-10|17:45|ys:8305|ys:10050",
-      "2026-12-10|17:45|ys:1693|ys:10144",
-      "2026-12-10|17:45|ys:545012|ys:8113",
-      "2026-12-10|17:45|ys:8468|ys:10264",
-      "2026-12-10|17:45|ys:9752|ys:7758",
-      "2026-12-10|20:00|ys:10154|ys:10202",
-      "2026-12-10|20:00|ys:10039|ys:439132",
-      "2026-12-10|17:30|ys:1787233|ys:582749",
-      "2026-12-10|19:00|ys:6353|ys:45655",
-      "2026-12-13|14:00|ys:8430|ys:9850",
-      "2026-12-14|16:35|ys:101718|ys:101710",
-      "2026-12-14|15:00|ys:585662|ys:103017",
-      "2026-12-29|20:15|ys:8668|ys:8456",
-      "2026-12-29|18:00|ys:9841|ys:8655",
-      "2026-12-29|20:15|ys:8466|ys:8654",
-      "2026-12-30|20:15|ys:10252|ys:8650",
-      "2026-12-30|20:15|ys:9902|ys:8455",
-      "2027-01-05|20:15|ys:8472|ys:8650",
-      "2027-01-06|20:15|ys:8463|ys:8456"
+      "2026-12-10|18:00|ys:316504|ys:205189"
      ]
     },
     "source_entry": {

@@ -77,6 +77,19 @@ def record_has_a_value(row):
     return None
 
 
+def record_travels_together(row):
+    """A correction record is one record: the value it left, the page that states the new one, and the note.
+
+    A note or a source on its own describes a change whose value is not on the row, and nine rows carried exactly
+    that - `kickoff_corrected_from: null` beside a note saying the key was generated from a corrected time.
+    """
+    if not (text(row.get('kickoff_corrected_note')) or text(row.get('kickoff_corrected_source'))):
+        return None
+    if iso(row.get('kickoff_corrected_from')):
+        return None
+    return 'a correction note or source with no kickoff_corrected_from to describe'
+
+
 def source_entry_is_a_record(row):
     """kickoff_sources is the row's own list of the reads behind its time: each entry is one of those reads."""
     for s in row.get('kickoff_sources') or []:
@@ -146,12 +159,14 @@ def kickoff_block(row):
 CHANNEL_RULES = (('identity', identity_channels),
                  ('self_key', names_its_own_key),
                  ('record_value', record_has_a_value),
+                 ('record_together', record_travels_together),
                  ('source_entry', source_entry_is_a_record),
                  ('change_recorded', change_is_recorded),
                  ('restoration', restoration_names_its_source))
 CENTER_RULES = (('identity', identity_center),
                 ('self_key', names_its_own_key),
                 ('record_value', record_has_a_value),
+                ('record_together', record_travels_together),
                 ('source_entry', source_entry_is_a_record),
                 ('change_recorded', change_is_recorded),
                 ('restoration', restoration_names_its_source),

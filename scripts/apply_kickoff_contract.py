@@ -103,7 +103,10 @@ is not `date|HH:MM|home|away` is left alone rather than guessed at.
     if 'kickoff_gmt' in row:
         row['kickoff_gmt'] = new_gmt
     row['canon'] = new_canon
-    if old_time != ko:
+    # Pipeline parent 2026-12-10 (0224): this wrote `kickoff_corrected_from: null` on a row that had no time to
+    # correct from - a record field present with nothing in it, which reads as a recorded correction and is not
+    # one. Nine rows carried it. A row with no old time has nothing to record here.
+    if old_time and old_time != ko:
         row['kickoff_corrected_from'] = old_time
         row['kickoff_corrected_source'] = centre_row.get('kickoff_source')
         row['kickoff_corrected_agreement'] = centre_row.get('kickoff_source_agreement')

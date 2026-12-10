@@ -41,19 +41,30 @@ class AYouthNameIsOnlyPrintedOnAYouthMatch(unittest.TestCase):
         competition_of = {r.get('match_key'): (r.get('competition_ar') or '') for r in centre}
         checked = 0
         senior = []
+        unknown = []
         for name in ('match_center.json', 'match_stats.json', 'match_scorers.json'):
             d = json.load(open(os.path.join(ROOT, name), encoding='utf-8'))
             rows = d.get('matches') or d.get('rows') or []
             for r in rows:
-                if not (_ys_ids(r.get('match_key')) & YOUTH_IDS):
+                key = r.get('match_key')
+                if not (_ys_ids(key) & YOUTH_IDS):
                     continue
                 checked += 1
                 # the competition comes from the centre by key: match_stats has no competition field at all
-                comp = competition_of.get(r.get('match_key'), '')
+                if key not in competition_of:
+                    # the centre does not carry this key, so nothing here can say whether the match is a youth
+                    # one. Skipping it would let the one case that matters through: a youth name whose row lost
+                    # or changed its key. Proven by putting a youth id on a senior row with a key the centre does
+                    # not carry - the earlier version of this test stayed green on it.
+                    unknown.append((name, key))
+                    continue
+                comp = competition_of[key]
                 if comp and not _is_youth(comp):
-                    senior.append((name, r.get('match_key'), comp))
+                    senior.append((name, key, comp))
         self.assertGreater(checked, 0, 'no row carries a youth id, so this test proves nothing')
         self.assertEqual(senior, [], 'a youth name is printed on a match the centre says is not a youth competition')
+        self.assertEqual(unknown, [], 'a row carrying a youth id has a match_key the centre does not carry, so '
+                                      'nothing can say whether that match is a youth one: %r' % (unknown[:1],))
 
 
 if __name__ == '__main__':

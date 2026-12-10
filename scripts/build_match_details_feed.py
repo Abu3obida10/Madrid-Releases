@@ -2713,6 +2713,60 @@ def form_absent_reason(home_id, away_id, team_blocks):
     return 'team_page_without_form'
 
 
+FORM_SIDE_ABSENT = {
+    'home': 'no_block_for_home_side',
+    'away': 'no_block_for_away_side',
+    'both': 'no_block_for_both_sides',
+}
+
+
+def form_sides_missing(doc):
+    """The sides of the form block that carry no last-five rows."""
+    form = doc.get('form') or {}
+    return [side for side in ('home', 'away') if not ((form.get(side) or {}).get('last5'))]
+
+
+def form_absence(doc, home_id, away_id, team_blocks):
+    """Why a row has no form, whichever side of it is missing, or None when both sides carry one.
+
+    The reason was written only when the whole block was missing, so a row whose
+    form came for one side and not the other published with no `absent.form` at all - the reader saw an empty
+    half and no state, and could not tell a data gap from a branch nobody covers. Measured on the published
+    tree at 9bbe56fc: 117 rows carried form for one side only and none of them said why; every row missing the
+    whole block (439) did. The three states of a missing block are still named by form_absent_reason(); a block
+    that is present and short one side says which side it is short of.
+    """
+    form = doc.get('form') or {}
+    missing = form_sides_missing(doc)
+    if not missing:
+        return None
+    if not form:
+        return form_absent_reason(home_id, away_id, team_blocks)
+    return FORM_SIDE_ABSENT['both' if len(missing) == 2 else missing[0]]
+
+
+def apply_form_absence(doc):
+    """Make the row's own `absent.form` agree with the block it is about to publish.
+
+    A stopped row publishes the last published block, which can carry one side while
+    the build that stopped it had both - so the reason written against the built row describes a block that is
+    not the one shipping. This runs on the document that actually gets written, last, so the state and the block
+    come from the same place. A block that is present and short a side names the side; a row with no block keeps
+    the reason the build gave it.
+    """
+    absent = doc.get('absent')
+    if not isinstance(absent, dict):
+        absent = {}
+        doc['absent'] = absent
+    missing = form_sides_missing(doc)
+    if not missing:
+        absent.pop('form', None)
+        return None
+    if doc.get('form'):
+        absent['form'] = FORM_SIDE_ABSENT['both' if len(missing) == 2 else missing[0]]
+    return absent.get('form')
+
+
 def absent_reason(read_now, can_state=True, probed=False):
     """Why a field is absent, told by the source that owns the field rather than by the fixture.
 
@@ -2973,7 +3027,14 @@ def stale_absent_dropped(doc, absent):
         # A block is a value only when it carries something a screen can print, so the same test that decides
         # `has` decides here: a coaches block holding a photograph and no name is not a reason to drop the reason
         # the row gives for not serving a coach.
-        if block_has_value(f, doc.get(f)) and (absent or {}).get(f):
+        has = block_has_value(f, doc.get(f))
+        if f == 'form':
+            # `form` answers for each side, not for the block: a block carrying one side is not a value that
+            # denies the row's account of the side it is missing. This line dropped the reason
+            # `form_absence()` had just written on every one-side row, which is why 117 published rows carried
+            # a half block and no state.
+            has = not form_sides_missing(doc)
+        if has and (absent or {}).get(f):
             gone[f] = absent.pop(f)
     # The loop above read only the eight top-level block names, so a reason at a
     # nested path stood beside the value it denied - `referee.name_latin`, `status_365.value`,
@@ -4545,10 +4606,15 @@ def main():
             if doc.get(fname):
                 pub[fname]['pages_with'] += 1
             else:
-                if fname == 'form':
-                    doc['absent'][fname] = form_absent_reason(_hid, _aid, team_blocks)
-                else:
+                if fname != 'form':
                     doc['absent'][fname] = absent_reason(field_reads[fname], field_can.get(fname), probed)
+        # `form` answers for each side, not for the block: a block present with one side missing is still a
+        # gap, and the row has to say which side it is short of.
+        _form_why = form_absence(doc, _hid, _aid, team_blocks)
+        if _form_why:
+            doc['absent']['form'] = _form_why
+        else:
+            doc['absent'].pop('form', None)
         if goals_absent_reason:
             doc['absent']['goals'] = goals_absent_reason
         if not doc.get('h2h'):
@@ -5308,6 +5374,7 @@ def main():
             # field for the script it is written in, or the field it should not be in is emptied with a reason.
             a_field_states_the_language_it_is_in(doc)
             doc['h2h'] = h2h_block_stated(doc.get('h2h'))
+            apply_form_absence(doc)
             doc['written_at'] = _stamp
             _name = slug(mk) + '.json'
             _wrote.add(_name)

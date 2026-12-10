@@ -11,13 +11,21 @@ The API does not return a single script. It returns multipart form-data with one
 would mean the repo file and the deployed payload could differ while both look right, which is the
 failure this file exists to prevent. So it is stored as the payload, unmodified.
 
+A module's hash in `madrid-live.meta.json` is taken over its part body with the closing multipart delimiter
+removed. The boundary string is random in every response, so a hash that includes the delimiter moves on every
+pull of unchanged code - which is how `worker.js`, the one module a deploy replaces, was recorded under a hash no
+fresh pull could match.
+
 ## Deploy rule
 
 1. Start from this file, never from a local copy someone happens to have.
 2. A change that has not been deployed is a patch in `worker/pending/`, against this payload, **additions
    only**: it may add names and change lines, and it may not remove a name the live worker has. The test
    `tests/test_live_worker_payload_is_the_live_one.py` fails if a pending patch removes one, and fails if
-   the committed payload is a payload the meta already recorded as superseded.
+   the committed payload is a payload the meta already recorded as superseded. Every patch must also apply on top
+   of the others, in filename order, because a deploy applies the stack and not one patch at a time; the same test
+   fails when the stack does not apply, and fails when a module here is not the module the live worker returns (it
+   skips that comparison only where no Cloudflare token exists to ask).
 3. Deploy the payload with every pending patch applied, using the Cloudflare API token in the vault, then
    take a fresh copy from the API, commit it here, move the now-deployed patch out of `pending/`, and
    update `madrid-live.meta.json` (`sha256`, `bytes`, `modules`, `taken_at_utc`, and the superseded entry).

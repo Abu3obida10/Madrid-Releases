@@ -34,8 +34,9 @@
   },
   {
    "name": "worker.js",
-   "sha256": "147e6be9151da119bf4bebb9d171ee9da435ce5c9135a56f7d1f5b0bcc94addd",
-   "bytes": 188774
+   "sha256": "eddc63c2096fbaaeaa606d6badaf3782296b6f773e95ba4aea53a6706e1fc54a",
+   "bytes": 188707,
+   "note": "corrected 2026-12-10 15:05Z (publisher): the hash recorded here was 147e6be9 / 188,774 bytes and could never be reproduced from a fresh pull of the same worker. The module hash was taken over the part body with the closing multipart delimiter still inside it, and that delimiter carries a random boundary string, so the one module a deploy replaces was the one module the record could not check. Recomputed from the part body with the closing delimiter and trailing CRLF removed: eddc63c2 / 188,707 bytes, which is what the live worker returns today and what the file committed here holds."
   }
  ],
  "superseded": [
@@ -52,5 +53,6 @@
    "note": "the fork that was committed as the deployed payload; kept in worker/attic/"
   }
  ],
- "deployment_source": "api"
+ "deployment_source": "api",
+ "module_hash_rule": "sha256 of the part body, with the closing multipart delimiter and its trailing CRLF removed. The boundary string is random in every response, so a hash taken with the delimiter inside it moves on every pull of unchanged code."
 }

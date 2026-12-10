@@ -54,8 +54,16 @@ def source(with_pending=True):
     return payload(with_pending).decode('utf-8', 'replace')
 
 
+CLOSING = rb'\r?\n--[0-9a-zA-Z]{20,}--\s*$'
+
+
 def parts(data):
-    """[(module name, sha256 of its bytes)] for a multipart worker payload, the way the meta was computed."""
+    """[(module name, sha256 of its bytes)] for a multipart worker payload, the way the meta is computed.
+
+    The closing delimiter rides on the last part, and its boundary string is random in every response. Left in, the
+    last module's hash moves on every pull of the same code - so the recorded hash could never be compared with the
+    worker, and the one module that matters most (worker.js) was the one nobody could check.
+    """
     out = []
     for chunk in re.split(rb'(?m)^--[0-9a-zA-Z]{20,}\r?\n', data):
         if b'name="' not in chunk:
@@ -64,7 +72,8 @@ def parts(data):
         nm = re.search(rb'name="([^"]+)"', head)
         if not nm:
             continue
-        out.append((nm.group(1).decode(), hashlib.sha256(body.rstrip(b'\r\n')).hexdigest()))
+        body = re.sub(CLOSING, b'', body).rstrip(b'\r\n')
+        out.append((nm.group(1).decode(), hashlib.sha256(body).hexdigest()))
     return out
 
 

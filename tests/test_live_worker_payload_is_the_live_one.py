@@ -21,6 +21,8 @@ import subprocess
 import tempfile
 import unittest
 
+from tests import pending_worker
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKER = os.path.join(ROOT, 'worker', 'madrid-live.deployed')
 META = os.path.join(ROOT, 'worker', 'madrid-live.meta.json')
@@ -33,8 +35,16 @@ def names(src):
             | set(re.findall(r'(?:^|\n)const ([A-Za-z_$][\w$]*)\s*=', src)))
 
 
+CLOSING = rb'\r?\n--[0-9a-zA-Z]{20,}--\s*$'
+
+
 def parts(payload):
-    """[(module name, sha256 of its bytes)] for a multipart worker payload, the way the meta was computed."""
+    """[(module name, sha256 of its bytes)] for a multipart worker payload, the way the meta is computed.
+
+    The closing delimiter rides on the last part, and its boundary string is random in every response. Left in, the
+    last module's hash moves on every pull of the same code - which is how `worker.js`, the one module a deploy
+    replaces, ended up recorded under a hash no fresh pull could ever match.
+    """
     out = []
     for chunk in re.split(rb'(?m)^--[0-9a-zA-Z]{20,}\r?\n', payload):
         if b'name="' not in chunk:
@@ -43,8 +53,27 @@ def parts(payload):
         nm = re.search(rb'name="([^"]+)"', head)
         if not nm:
             continue
-        out.append((nm.group(1).decode(), hashlib.sha256(body.rstrip(b'\r\n')).hexdigest()))
+        body = re.sub(CLOSING, b'', body).rstrip(b'\r\n')
+        out.append((nm.group(1).decode(), hashlib.sha256(body).hexdigest()))
     return out
+
+
+def live_payload():
+    """The payload the worker is running right now, or None when this box holds no Cloudflare token."""
+    import urllib.request
+    token = os.environ.get('CLOUDFLARE_API_TOKEN')
+    if not token:
+        vault = os.path.expanduser('~/.vault/cloudflare-api-token-677521/password')
+        if os.path.exists(vault):
+            with open(vault, encoding='utf-8') as fh:
+                token = fh.read().strip()
+    if not token:
+        return None
+    with open(META, encoding='utf-8') as fh:
+        meta = json.load(fh)
+    req = urllib.request.Request(meta['taken_from'], headers={'Authorization': 'Bearer ' + token})
+    with urllib.request.urlopen(req, timeout=90) as r:
+        return r.read()
 
 
 def patches():
@@ -96,6 +125,28 @@ class TheCommittedPayloadIsTheLiveOne(unittest.TestCase):
                                  'a superseded payload is recorded as newer than the current one')
 
 
+class TheCommittedPayloadIsStillWhatTheWorkerRuns(unittest.TestCase):
+    """Fails when the payload here is older than the worker: a patch against a stale copy lands nowhere.
+
+    Measured 2026-12-10: the record was taken at 13:55Z and the live script was modified at 14:06Z with identical
+    code, so a modified time alone proves nothing - the modules themselves are compared. Without a Cloudflare token
+    on this box the comparison cannot run and the test skips with that reason rather than passing as if it had.
+    """
+
+    def test_every_module_matches_the_live_worker(self):
+        running = live_payload()
+        if running is None:
+            self.skipTest('no Cloudflare API token on this box: the live worker was not compared')
+        with open(WORKER, 'rb') as fh:
+            committed = dict(parts(fh.read()))
+        live = dict(parts(running))
+        self.assertEqual(sorted(committed), sorted(live), 'the live worker carries a different set of modules')
+        for name in sorted(committed):
+            self.assertEqual(committed[name], live[name],
+                             '%s is not what the live worker runs: the payload committed here is older than the worker'
+                             % name)
+
+
 class APendingPatchMayOnlyAdd(unittest.TestCase):
     def setUp(self):
         with open(WORKER, 'rb') as fh:
@@ -116,10 +167,40 @@ class APendingPatchMayOnlyAdd(unittest.TestCase):
         p = os.path.join(PENDING, 'row-read-age.patch')
         self.assertTrue(os.path.exists(p), 'the per-row read age patch is missing')
         text = apply_patch(self.payload, p).decode('utf-8', 'replace')
-        self.assertIn('read_at_utc:m.read_at_utc??m.lastSeenAt??null', text)
-        self.assertIn('mm.read_at_utc=new Date(t).toISOString()', text)
-        self.assertIn('score_read_age_s=(__r.read_at_utc?', text)
+        # lastSeenAt is the stamp every read sets and the one the row's own stale flag thresholds at 180 s. It is a
+        # number of ms, so the row has to carry it as an ISO string: a raw number in an ISO field parses to NaN and
+        # the row loses its age without saying so.
+        self.assertIn('read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null)', text)
+        self.assertIn('const __t=__r.read_at_utc?Date.parse(__r.read_at_utc):NaN;', text)
+        self.assertIn('__r.score_read_age_s=(isNaN(__t)?null:Math.max(0,Math.round((now-__t)/1000)));', text)
+        self.assertNotIn('read_at_utc:m.read_at_utc??m.lastSeenAt??null', text)
         self.assertNotIn('score_read_age_s=(__r.minute_at?', text)
+
+    def test_the_read_age_patch_puts_the_field_on_every_row(self):
+        p = os.path.join(PENDING, 'row-read-age.patch')
+        text = apply_patch(self.payload, p).decode('utf-8', 'replace')
+        # the loop runs over every row of the served map, not only over the rows that happen to carry a stamp
+        self.assertIn("for(const __k of Object.keys(ms)){ const __r=ms[__k]; if(!__r||typeof __r!=='object') continue;",
+                      text)
+        # the loop is the only place the field is written, so a row with no read behind it gets null, never a missing key
+        self.assertEqual(text.count('score_read_age_s='), 1, 'the age must be written in one place, over every row')
+
+    def test_the_pending_patches_apply_together_as_a_stack(self):
+        # a deploy applies every pending patch to the payload in order. Each patch applying on its own proves nothing:
+        # two patches that touch neighbouring lines compose into a failure nobody sees until the deploy.
+        data = pending_worker.payload()
+        self.assertIn(b'score_read_age_s', data)
+        self.assertIn(b'schedule row dropped after 120 min', data)
+
+    def test_no_pending_patch_removes_any_identifier_the_live_worker_has(self):
+        # the top-level name check above is the shape the drift was measured in; a patch can also drop a field from a
+        # row it rewrites, which no top-level name would show. Every identifier in the live payload must survive.
+        ids = lambda src: set(re.findall(r'[A-Za-z_$][\w$]*', src))
+        live = ids(self.payload.decode('utf-8', 'replace'))
+        for p in patches():
+            after = ids(apply_patch(self.payload, p).decode('utf-8', 'replace'))
+            gone = sorted(live - after)
+            self.assertEqual(gone, [], '%s removes identifiers the live worker has: %s' % (os.path.basename(p), gone))
 
     def test_the_pending_directory_holds_patches_only(self):
         if not os.path.isdir(PENDING):

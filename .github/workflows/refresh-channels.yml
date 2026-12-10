@@ -64,9 +64,12 @@ jobs:
           python3 scripts/stamp_only_files.py --drop
           # the fetch round writes the layer and its own log/state; without them staged the round runs and
           # leaves no trace on main, which is the silent-stop failure this lane is being fixed for
-          git add match_channels.json state.json channel_ys_layer.json \
+          # data/scope_dropped_channels.json is written by save_feed beside match_channels.json
+          # (feed_stamp._declare_scope). Left unstaged it makes the tree dirty, and push.sh refuses a dirty tree -
+          # the lane would then fail only on the runs that actually dropped a channel, which is the run that matters.
+          git add match_channels.json state.json channel_ys_layer.json data/scope_dropped_channels.json \
                   pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json \
-                  2>/dev/null || git add match_channels.json state.json channel_ys_layer.json
+                  2>/dev/null || git add match_channels.json state.json channel_ys_layer.json data/scope_dropped_channels.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "channels: refreshed from goal.com/ar daily table"
           # land it on the newest main without rebuilding: retries cost seconds, not another fetch round

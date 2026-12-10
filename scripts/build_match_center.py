@@ -1520,7 +1520,7 @@ def split_legacy_keys(rows):
     how a referee disappeared from the 12-20 row. So a key that disagrees on date or time leaves legacy_keys and is
     kept, with its value and the reason, in rejected_legacy_keys. Nothing is deleted without a record of it.
     """
-    kept = rejected = 0
+    kept = rejected = dropped_own = 0
     for rec in rows:
         keys = list(rec.get('legacy_keys') or [])
         if not keys:
@@ -1535,7 +1535,17 @@ def split_legacy_keys(rows):
         names_no_kickoff = not od and not ot
         own_date = str(rec.get('date') or '')[:10]
         keep, reject = [], []
+        own_key = str(rec.get('match_key') or '')
+        own_prefix = '|'.join(own_key.split('|')[:2])
         for k in keys:
+            # 2026-12-10 (owner): the row's own current key is not a legacy key. 595 of 699 rows carried their own
+            # key inside `legacy_keys` - a list whose name says "the keys this row used to have" claiming the key it
+            # has now. Nothing downstream broke on it (same_fixture_key matches the own key first), which is exactly
+            # why it survived: a field that describes one thing and describes another is only found by asking what
+            # the field is for. It is dropped here and the count is printed.
+            if k == own_key:
+                dropped_own += 1
+                continue
             kd, kt = key_kickoff(k)
             if names_no_kickoff:
                 if kd and kd == own_date:
@@ -1546,6 +1556,11 @@ def split_legacy_keys(rows):
                                           "%s is not the row's %s" % (kd or '(none)', own_date)})
                 continue
             if kd == od and kt == ot:
+                # 2026-12-10 (owner): the ISO shape stays. `key_kickoff` reads it as the same kickoff, so the key
+                # is a truthful alias and `centre_legacy_map` can still resolve a reader holding it. It is NOT
+                # reachable through `same_fixture_key`, which compares the raw `date|HH:MM` prefix - two keys on
+                # the served centre are in that state, and the gate counts them (legacy_key_unmatchable) instead of
+                # the builder deleting a resolution path to make one reader's comparison look clean.
                 keep.append(k)
             else:
                 reject.append({'key': k,
@@ -1560,7 +1575,7 @@ def split_legacy_keys(rows):
             rec['rejected_legacy_keys'] = reject
         else:
             rec.pop('rejected_legacy_keys', None)
-    return kept, rejected
+    return kept, rejected, dropped_own
 
 
 def no_team_id_rows(rows):
@@ -3809,7 +3824,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     out, merged_keys, merged_rows = dedupe_matches(out)
     # the id pair is the identity the app computes; a slug key is a legacy key on the same row
     rekeyed_to_ids = rekey_to_id_pair(out)
-    legacy_kept, legacy_rejected = split_legacy_keys(out)
+    legacy_kept, legacy_rejected, legacy_own_dropped = split_legacy_keys(out)
+    if legacy_own_dropped:
+        print('LEGACY_KEYS a row\'s own current key dropped from legacy_keys: %d (a legacy key is a key the row used '
+              'to have, not the one it has)' % legacy_own_dropped)
 
     # the served vocabulary is the app's four values, applied last so no path can write another word into it
     try:
@@ -4104,6 +4122,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                    ids_refused=refused_ids, kickoff_labels_moved=statuses['labels_moved'],
                    status_unresolved=len(statuses['unresolved']),
                    legacy_keys_kept=legacy_kept, legacy_keys_rejected=legacy_rejected,
+                   legacy_keys_own_key_dropped=legacy_own_dropped,
                    rekeyed_to_ids=rekeyed_to_ids)
     return doc, summary
 

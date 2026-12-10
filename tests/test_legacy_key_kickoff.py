@@ -23,7 +23,7 @@ def row(key, legacy):
 class SplitLegacyKeys(unittest.TestCase):
     def test_a_key_with_the_same_kickoff_stays(self):
         r = row('2026-12-06|13:00|al-ahly|zamalek', ['2026-12-06|13:00|ys:1|ys:2'])
-        kept, rejected = B.split_legacy_keys([r])
+        kept, rejected, own_dropped = B.split_legacy_keys([r])
         self.assertEqual((kept, rejected), (1, 0))
         self.assertEqual(r['legacy_keys'], ['2026-12-06|13:00|ys:1|ys:2'])
         self.assertNotIn('rejected_legacy_keys', r)
@@ -32,23 +32,24 @@ class SplitLegacyKeys(unittest.TestCase):
         bad = '2027-01-08|17:00|raja-club-athletic|al-ahly-egypt'
         r = row('2026-12-20|16:00|ys:101745|ys:102049',
                 ['2026-12-20|16:00|ys:101745|ys:102049', bad])
-        kept, rejected = B.split_legacy_keys([r])
-        self.assertEqual((kept, rejected), (1, 1))
-        self.assertNotIn(bad, r['legacy_keys'])
+        kept, rejected, own_dropped = B.split_legacy_keys([r])
+        self.assertEqual((kept, rejected, own_dropped), (0, 1, 1))
+        # the own key left without a record and the bad key left with one, so the list itself is gone
+        self.assertNotIn('legacy_keys', r)
         self.assertEqual([j['key'] for j in r['rejected_legacy_keys']], [bad])
         self.assertIn('2027-01-08', r['rejected_legacy_keys'][0]['why'])
 
     def test_a_key_with_the_same_date_and_another_time_leaves_the_row(self):
         bad = '2026-12-05|16:35|ys:10260|ys:8669'
         r = row('2026-12-05|15:00|ys:10260|ys:8669', [bad])
-        kept, rejected = B.split_legacy_keys([r])
+        kept, rejected, own_dropped = B.split_legacy_keys([r])
         self.assertEqual((kept, rejected), (0, 1))
         self.assertNotIn('legacy_keys', r)
         self.assertEqual(r['rejected_legacy_keys'][0]['key'], bad)
 
     def test_a_key_with_no_time_leaves_the_row(self):
         r = row('2026-12-06|13:00|a|b', ['2026-12-06'])
-        kept, rejected = B.split_legacy_keys([r])
+        kept, rejected, own_dropped = B.split_legacy_keys([r])
         self.assertEqual((kept, rejected), (0, 1))
 
     def test_an_iso_form_key_naming_the_same_kickoff_stays(self):
@@ -57,10 +58,35 @@ class SplitLegacyKeys(unittest.TestCase):
         good = '2026-12-07T18:15:00Z|ys:101614|n:نيفتشيفرغانه'
         bad = '2026-12-07T17:00:00Z|ys:101614|n:نيفتشيفرغانه'
         r = row('2026-12-07|18:15|ys:101614|ys:102145', [good, bad])
-        kept, rejected = B.split_legacy_keys([r])
+        kept, rejected, own_dropped = B.split_legacy_keys([r])
         self.assertEqual((kept, rejected), (1, 1))
         self.assertEqual(r['legacy_keys'], [good])
         self.assertEqual(r['rejected_legacy_keys'][0]['key'], bad)
+
+    def test_the_rows_own_key_is_not_a_legacy_key(self):
+        # 2026-12-10 (owner): 595 of 699 served rows carried their current key inside legacy_keys - a list named
+        # "the keys this row used to have" holding the key it has now. Nothing broke on it, which is why it lived.
+        own = '2026-12-06|13:00|ys:8315|ys:8633'
+        r = row(own, [own, '2026-12-06|13:00|al-ahly|zamalek'])
+        kept, rejected, own_dropped = B.split_legacy_keys([r])
+        self.assertEqual((kept, rejected, own_dropped), (1, 0, 1))
+        self.assertEqual(r['legacy_keys'], ['2026-12-06|13:00|al-ahly|zamalek'])
+        self.assertNotIn('rejected_legacy_keys', r)
+
+    def test_a_row_whose_only_legacy_key_is_its_own_loses_the_list(self):
+        own = '2026-12-06|13:00|ys:8315|ys:8633'
+        r = row(own, [own])
+        kept, rejected, own_dropped = B.split_legacy_keys([r])
+        self.assertEqual((kept, rejected, own_dropped), (0, 0, 1))
+        self.assertNotIn('legacy_keys', r)
+
+    def test_the_dropped_own_key_is_not_written_into_the_rejected_list(self):
+        # a rejected key is an alias the row refuses; the own key is not an alias at all, so recording it there
+        # would be the same mistake in a second field
+        own = '2026-12-06|13:00|ys:8315|ys:8633'
+        r = row(own, [own])
+        B.split_legacy_keys([r])
+        self.assertNotIn('rejected_legacy_keys', r)
 
     def test_a_second_run_is_stable(self):
         r = row('2026-12-06|13:00|a|b', ['2026-12-07|13:00|c|d'])

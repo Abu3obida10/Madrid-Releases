@@ -742,6 +742,10 @@ REPORTING_CHECKS = frozenset({
     "goals_missing", "h2h_missing", "in_play_no_clock", "integer_range", "item_outside_window",
     "kickoff_date_outside_window", "kickoff_date_window_missing", "legacy_key_crosslink",
     "legacy_key_other_date", "legacy_key_time_differs", "lineup_side_missing",
+    # The same family, two more members - the row's own key inside legacy_keys, and a
+    # legacy key in a notation no comparison can match. Both report as errors beside the three above, and both read
+    # 0 once the centre stops writing them.
+    "legacy_key_is_the_own_key", "legacy_key_unmatchable",
     "live_fixture_field_dropped", "match_details_baseline", "metric_worse", "name_missing",
     # Owner 2026-12-09 (parent): the satellite file copies its match key from the centre, so it answers the
     # membership question and not the shape one. A key the centre does not publish is the centre's missing fixture,
@@ -2327,6 +2331,30 @@ def check_legacy_keys(res, rows, ctx):
     add_warning(res, "legacy_key_time_differs", len(time_only),
                 "a legacy key shares the kickoff date but not the kickoff time: a corrected kickoff looks "
                 "like this, and so does a same-day swap", time_only)
+    # 2026-12-10 (owner): two more ways a legacy key stops being a legacy key, both measured on the served centre.
+    # A list named "the keys this row used to have" carried the row's current key on 595 of 699 rows, and two keys
+    # named their kickoff in a notation no comparison can match. Neither broke a join, which is why both lived:
+    # the field described the present under a name that promises the past.
+    own_key, unmatchable = [], []
+    for k, r in rows:
+        mk = str(r.get("match_key") or k or "")
+        own_prefix = "|".join(mk.split("|")[:2])
+        for lk in (r.get("legacy_keys") or []):
+            if str(lk) == mk:
+                own_key.append(k)
+                continue
+            lp, mp = key_kickoff(lk), key_kickoff(mk)
+            if lp and mp and lp == mp and "|".join(str(lk).split("|")[:2]) != own_prefix:
+                unmatchable.append("%s -> %s" % (k, lk))
+    add_error(res, "legacy_key_is_the_own_key", len(own_key),
+              "a row lists its own current match_key inside legacy_keys: the list names the keys the row used to "
+              "have and here holds the one it has now. A reader comparing keys matches the own key first, so "
+              "nothing broke on it - the field simply claimed a provenance that is not there", own_key)
+    add_warning(res, "legacy_key_unmatchable", len(unmatchable),
+                "a legacy key names its row's kickoff in the ISO notation: `key_kickoff` reads it as the same "
+                "kickoff and centre_legacy_map can still resolve a reader holding it, but a comparison on the raw "
+                "`date|HH:MM` prefix (same_fixture_key) cannot match it. Kept on purpose; counted so the number is "
+                "visible rather than discovered", unmatchable)
 
 
 def check_lineups(res, rows, ctx):

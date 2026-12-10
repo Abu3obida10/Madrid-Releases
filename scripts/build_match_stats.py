@@ -1325,6 +1325,15 @@ def apply_competition_labels(rows, centre):
 
 
 def main():
+    # 2026-12-11 (parent): the guards in this builder call the one attempt record, and it was called without being
+    # imported - NameError on both refusal paths and on the line before save_feed, so match_stats.json could not be
+    # written at all. Imported where the guards that call it are, the shape build_match_center.py uses.
+    try:
+        from write_attempt import nonnull, record_refusal, write_attempt
+    except ImportError:  # running from another cwd
+        import sys as _sys
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from write_attempt import nonnull, record_refusal, write_attempt
     live_path = os.path.join(ROOT, 'match_live.json')
     out_path = os.path.join(ROOT, 'match_stats.json')
     live = json.load(open(live_path, encoding='utf-8'))

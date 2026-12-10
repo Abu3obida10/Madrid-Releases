@@ -2197,6 +2197,14 @@ def rekey_non_id_keys(doc, channels=None):
 
 
 def main():
+    # 2026-12-11 (parent): the same attempt record, called without an import - NameError on the refusal paths and
+    # on the line before write_feed, so match_scorers.json could not be written at all. Imported where it is called.
+    try:
+        from write_attempt import nonnull, record_refusal, write_attempt
+    except ImportError:  # running from another cwd
+        import sys as _sys
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from write_attempt import nonnull, record_refusal, write_attempt
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--only')

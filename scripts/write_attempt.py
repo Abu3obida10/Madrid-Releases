@@ -128,6 +128,6 @@ def record_refusal(path, doc, before, after, why=None, keep_refused=False, drops
             print('  the refused document is kept at %s' % kept)
         except OSError as e:                                     # noqa: BLE001 - a kept copy is not the guard
             print('  could not keep the refused document: %s' % e)
-    print('  refusal recorded on %s: %d -> %d, attempt %d since %s'
+    print('  refusal recorded on %s: %s -> %s, attempt %d since %s'
           % (os.path.basename(path), before, after, refusals, since))
     return on_disk

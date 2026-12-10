@@ -6416,6 +6416,18 @@ def kickoff_conflict_counts(rows, rule_breaks):
 
 
 def main(argv=None):
+    # The attempt record lives in one module because sixteen guards write it now. This builder called it without
+    # importing it, so the call at the end of main raised NameError and the file was never written: at 237c11d33 a
+    # plain `python3 scripts/build_match_center.py` exits 1 on an undefined name, after the whole build has run.
+    # 2026-12-11 (parent): the same break came back the other way round - the refusal near the top of this function
+    # calls record_refusal and nonnull, and this import sat below it, so the refusal path raised NameError while the
+    # success path worked. It is imported at the top of the function now, before the first call.
+    try:
+        from write_attempt import nonnull, record_refusal, write_attempt
+    except ImportError:  # running from another cwd
+        import sys as _sys
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from write_attempt import nonnull, record_refusal, write_attempt
     ap = argparse.ArgumentParser()
     ap.add_argument('--no-network', action='store_true', help='use the repo copies only (tests, offline runs)')
     ap.add_argument('--print-summary', action='store_true')
@@ -6700,15 +6712,6 @@ def main(argv=None):
         import sys as _sys
         _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from feed_stamp import save_feed
-    # The attempt record lives in one module because sixteen guards write it now. This builder called it without
-    # importing it, so the call at the end of main raised NameError and the file was never written: at 237c11d33 a
-    # plain `python3 scripts/build_match_center.py` exits 1 on an undefined name, after the whole build has run.
-    try:
-        from write_attempt import nonnull, write_attempt
-    except ImportError:  # running from another cwd
-        import sys as _sys
-        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        from write_attempt import nonnull, write_attempt
     nc, na = settle_channel_provenance(doc)
     print('channel_ar: %d rows say not_checked | %d say none_available' % (nc, na))
     fresh, stale, no_read = settle_referee_reading(doc, now_utc())

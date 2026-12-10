@@ -219,3 +219,35 @@ def not_a_placeholder(value, field=None, match_key=None, lane=None, log=None):
             (log or REFUSALS).record(value, field, match_key, lane)
         return None
     return value
+
+
+_OFFSET_WITHOUT_COLON = re.compile(r'([+-]\d{2})(\d{2})$')
+
+
+def is_a_time(value):
+    """True when the value is a moment, `False` when it is a sentence, a word, or nothing.
+
+    A field named for a moment promises one, and two rows carried a sentence in `read_at_utc` instead
+    («منصتان على نفس الماتش بنفس المعلق؛ لا قناة أرضية معلنة»). A non-empty string is truthy, so every
+    condition written as `if row.get('read_at_utc')` read the sentence as the time the page was read, and the
+    join that should have replaced it skipped the row because the field looked full.
+
+    ISO 8601 accepts an offset written `+0200` as well as `+02:00`, so both are a time here; Python 3.10's
+    `fromisoformat` refuses the first, and a check that refused it would report 27 good values as defects.
+    `2026-12-05 10:30 Cairo` is not a time: a zone name is not an offset.
+    """
+    if not isinstance(value, str):
+        return False
+    s = value.strip()
+    if not s:
+        return False
+    if s.endswith('Z'):
+        s = s[:-1] + '+00:00'
+    m = _OFFSET_WITHOUT_COLON.search(s)
+    if m and ':' not in s[-6:]:
+        s = s[:m.start()] + m.group(1) + ':' + m.group(2)
+    try:
+        datetime.fromisoformat(s)
+        return True
+    except ValueError:
+        return False

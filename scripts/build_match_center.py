@@ -77,7 +77,8 @@ import ar_text as ar  # noqa: E402  the one Arabic fold
 sys.path.insert(0, os.path.join(HERE))
 import score_corrections  # noqa: E402  (local module, same directory)
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
-from placeholder_values import not_a_placeholder, refusals, write_refusals, REFUSAL_FILE  # noqa: E402
+from placeholder_values import (not_a_placeholder, is_a_time, refusals, write_refusals,  # noqa: E402
+                                REFUSAL_FILE)
 # every path this build writes. The lane that commits the result checks this list: a file a build writes and
 # the lane does not commit is a file nobody will ever see, and the commit still succeeds - which is how a
 # refusal record came to be written into a checkout and left there.
@@ -2565,11 +2566,19 @@ def channel_commentator_witness(src):
     # Where only the page's moment exists it is still published - the read happened - and the provenance says which
     # of the two it is, so nobody counts a page's clock as the moment the name was learned.
     read_at = src.get('commentator_read_at_utc')
+    if read_at and not is_a_time(read_at):
+        # the same shape check as everywhere else: a sentence in a field named for a moment is a note, and the
+        # provenance must not publish it as the moment the name was learned
+        out['read_at_note'] = read_at
+        read_at = ''
     if read_at:
         out['read_at_utc'] = read_at
         out['read_at_source'] = 'commentator_read_at_utc'
     else:
         read_at = src.get('checked_at') or src.get('read_time') or src.get('read_at_utc')
+        if read_at and not is_a_time(read_at):
+            out.setdefault('read_at_note', read_at)
+            read_at = ''
         if read_at:
             out['read_at_utc'] = read_at
             out['read_at_source'] = 'page_checked_at'
@@ -3050,7 +3059,14 @@ def load_commentator_page_index():
         name = (name or '').strip() if isinstance(name, str) else ''
         page = (page or '').strip() if isinstance(page, str) else ''
         when = (when or '').strip() if isinstance(when, str) else ''
-        if not (mk and page and when):
+        # 2026-12-10: the door every store walks through. A field named for a moment can hold a sentence - two
+        # rows carried «منصتان على نفس الماتش…» in `checked_at` - and this line used to accept it because a
+        # non-empty string is truthy. The page is kept (the read happened) and the text is kept as the note it
+        # really is; the field that promises a moment stays empty so nothing downstream can read it as a time.
+        note = ''
+        if when and not is_a_time(when):
+            note, when = when, ''
+        if not (mk and page and (when or note)):
             return
         # `page_kind` says which question the page was fetched to answer, because the same store holds both and
         # an empty name does not tell them apart. A channel file is read for the channel question, so its entries
@@ -3059,7 +3075,8 @@ def load_commentator_page_index():
         if page_kind == 'channel' and name:
             page_kind = 'commentator'
         # an empty name is kept, as the record that a check happened and printed nobody - never as a page for a name
-        out.setdefault(mk, []).append((fold_person_name(name) if name else '', page, when, label, kind, page_kind))
+        out.setdefault(mk, []).append((fold_person_name(name) if name else '', page, when, label, kind, page_kind,
+                                      note))
 
     for r in (load(EVIDENCE_FILE).get('channels') or []):
         if isinstance(r, dict):
@@ -3137,6 +3154,14 @@ def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
             pair = p
             break
     changed = 0
+    # 2026-12-10: a row published before this check carries the sentence in `read_at_utc`, and because the field
+    # is truthy the join below never replaced it - the sentence outlived every rebuild. A value that is not a
+    # time is not a read time: it is kept as the note it is, the field is dropped, and the join then fills the
+    # moment from the file that has one. Nothing is lost and the row stops claiming a time it never had.
+    if prov.get('read_at_utc') and not is_a_time(prov.get('read_at_utc')):
+        prov.setdefault('read_at_note', prov['read_at_utc'])
+        prov.pop('read_at_utc', None)
+        changed += 1
     said, absent = commentator_said_by(pair)
     if said:
         if prov.get('said_by') != said:
@@ -3161,22 +3186,36 @@ def settle_commentator_provenance(rec, ch, page_index=None, fg=None):
                     continue
                 shown = (entry.get('name') or '').strip()
                 url, when = (entry.get('url') or '').strip(), (entry.get('read_at') or '').strip()
-                if shown and url and when and fold_person_name(shown) == want:
-                    page = (url, when, 'pairs[].commentator_evidence.' + str(src))
+                note = ''
+                if when and not is_a_time(when):
+                    note, when = when, ''
+                if shown and url and (when or note) and fold_person_name(shown) == want:
+                    page = (url, when, 'pairs[].commentator_evidence.' + str(src), note)
                     break
         if page is None:
             for cand in (page_index or {}).get(rec.get('match_key') or '', []):
                 # a page that printed the same name is a confirmation, not the page the name came from
                 if cand[0] == want and (len(cand) < 5 or cand[4] != 'confirmation'):
-                    page = (cand[1], cand[2], cand[3])
+                    page = (cand[1], cand[2], cand[3], cand[6] if len(cand) > 6 else '')
                     break
         if page:
-            prov['source_url'], prov['read_at_utc'] = page[0], page[1]
-            prov['read_at_source'] = 'joined_from_' + page[2]
-            prov['page_joined_from'] = page[2]
-            prov.pop('page_not_recorded', None)
-            prov.pop('name_checked_no_name', None)
-            changed += 1
+            # each field on its own, so a page whose moment is only a note does not read as a change every cycle
+            for k, v in (('source_url', page[0]), ('read_at_source', 'joined_from_' + page[2]),
+                         ('page_joined_from', page[2])):
+                if prov.get(k) != v:
+                    prov[k] = v
+                    changed += 1
+            if page[1] and prov.get('read_at_utc') != page[1]:
+                prov['read_at_utc'] = page[1]
+                changed += 1
+            note = page[3] if len(page) > 3 else ''
+            if note and prov.get('read_at_note') != note:
+                prov['read_at_note'] = note
+                changed += 1
+            for k in ('page_not_recorded', 'name_checked_no_name'):
+                if k in prov:
+                    prov.pop(k, None)
+                    changed += 1
         else:
             # 65 of the 225 names have a page that was read and printed no
             # commentator. The row said `said_by_absent` - "nobody said this name" - which reads the same as

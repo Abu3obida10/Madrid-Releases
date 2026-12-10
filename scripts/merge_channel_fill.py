@@ -25,6 +25,7 @@ Usage: merge_channel_fill.py [--write]
 import json
 import feed_stamp
 from build_broadcasts import short_source
+from placeholder_values import is_a_time  # noqa: E402
 import os
 import sys
 import unicodedata
@@ -304,6 +305,12 @@ def record_page(pair, src, r):
     if not want or norm(pair.get('commentator') or '') != want:
         return 0
     url, at = src.get('url'), src.get('checked_at')
+    # 2026-12-10: `checked_at` is when the page was read. Two rows carried a sentence there, and this line
+    # copied it onto the pair as the name's read time. A value that is not a time is a note; it goes beside the
+    # page and never into the field that promises a moment.
+    note = ''
+    if at and not is_a_time(at):
+        note, at = at, None
     if not url:
         return 0
     n = 0
@@ -311,6 +318,8 @@ def record_page(pair, src, r):
         pair['source_url'] = url
         if at:
             pair['checked_at'] = at
+        if note:
+            pair['read_at_note'] = note
         n = 1
     elif pair.get('source_url') != url:
         conf = pair.setdefault('commentator_confirmed_by', [])

@@ -44,6 +44,7 @@ import hashlib
 import json
 import os
 import re
+from zoneinfo import ZoneInfo
 import sys
 import unicodedata
 import urllib.request
@@ -811,6 +812,82 @@ def merge_score(rec, lv):
     rec['score'] = s
 
 
+def clock_in_zone_to_utc(raw, zone, near_utc=None):
+    """A clock a page printed, read in the zone it was read in, as the UTC instant it names.
+
+    The centre carries the read that backs a kickoff, and it has to be able to ask the one question that decides
+    whether a record's value or its clock is the field that moved. `near_utc` is the instant the answer is expected
+    near - the row's own kickoff - because a clock alone carries no date and a fixed day would put every answer in
+    January. The nearest of the three candidate days is returned, so a clock that crosses midnight in UTC still lands
+    on the right one.
+
+    Returns None when it cannot answer - no clock, no zone, a zone this box does not know, a clock it cannot parse -
+    and a None is never treated as agreement. The feed gate asks the same question of the same fields
+    (`check_clock_zone`), so this is the same arithmetic; a test holds the two to each other on the real rows.
+    """
+    if not raw or not zone:
+        return None
+    s = str(raw).strip()
+    low = s.lower()
+    if low == 'noon':
+        minutes = 12 * 60
+    elif low == 'midnight':
+        minutes = 0
+    else:
+        m = re.match(r'^(\d{1,2}):(\d{2})\s*(ص|م|AM|PM|am|pm)?$', s)
+        if not m:
+            return None
+        h, mi = int(m.group(1)), int(m.group(2))
+        ap = m.group(3)
+        if ap in ('م', 'PM', 'pm') and h != 12:
+            h += 12
+        if ap in ('ص', 'AM', 'am') and h == 12:
+            h = 0
+        minutes = h * 60 + mi
+    try:
+        tz = ZoneInfo(str(zone))
+    except Exception:
+        return None
+    anchor = None
+    if near_utc:
+        try:
+            anchor = dt.datetime.fromisoformat(str(near_utc).replace('Z', '+00:00'))
+        except ValueError:
+            anchor = None
+    anchor = anchor or dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+    best = None
+    for shift in (-1, 0, 1):
+        day = (anchor + dt.timedelta(days=shift)).date()
+        local = dt.datetime(day.year, day.month, day.day, tzinfo=tz) + dt.timedelta(minutes=minutes)
+        cand = local.astimezone(dt.timezone.utc)
+        if best is None or abs((cand - anchor).total_seconds()) < abs((best - anchor).total_seconds()):
+            best = cand
+    return best.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def settle_carried_sources(rec):
+    """Correct a carried record whose own clock proves its value moved. Returns True when one moved.
+
+    Only the provable case: the entry's clock, read in the entry's zone, is the kickoff the row publishes while the
+    value beside it is something else. Then the value is the field that is wrong and the correction is arithmetic on
+    the row's own record, with the old value kept so the correction can be checked. A read whose clock and value agree
+    with each other and not with the row is a disagreement between sources, and it is left exactly as it stands.
+    """
+    moved = False
+    out = []
+    for x in (rec.get('kickoff_sources') or []):
+        if isinstance(x, dict) and x.get('value_utc') and rec.get('kickoff_utc') \
+                and str(x['value_utc']) != str(rec['kickoff_utc']):
+            conv = clock_in_zone_to_utc(x.get('raw_clock'), x.get('clock_zone'), rec.get('kickoff_utc'))
+            if conv and conv == str(rec['kickoff_utc']):
+                x = dict(x, value_utc=conv, value_utc_was=x['value_utc'])
+                moved = True
+        out.append(x)
+    if moved:
+        rec['kickoff_sources'] = out
+    return moved
+
+
 def carry_fixture_source(rec, src):
     """Move the record of the read behind this kickoff from the lane's row onto the centre row.
 
@@ -828,7 +905,10 @@ def carry_fixture_source(rec, src):
     as `disagree` so the number is visible rather than silent.
     """
     if rec.get('kickoff_sources'):
-        return 'kept'
+        # A row that already carries a list is the one a later rule never reaches: `prev_doc` carries it forward and
+        # this function returns before it looks at it, so a value the row's own clock proves wrong would sit there
+        # for good. Settle what the row carries, every build, and say when a value moved.
+        return 'kept_corrected' if settle_carried_sources(rec) else 'kept'
     fl = (src or {}).get('fixture_layer_source')
     if isinstance(fl, dict) and fl.get('url') and fl.get('read_at_utc'):
         value = fl.get('value_utc') or (src or {}).get('kickoff_utc')
@@ -844,7 +924,27 @@ def carry_fixture_source(rec, src):
         return 'carried'
     listed = (src or {}).get('kickoff_sources')
     if isinstance(listed, list):
-        kept = [x for x in listed if isinstance(x, dict) and x.get('url') and x.get('read_at_utc')]
+        # The list path is the sibling of the single-record path above, and it carried every entry with a url and a
+        # read time without ever comparing the value - so the agreement rule that guards one branch did not guard
+        # this one. Six rows carried a record whose value_utc sat 9 h from the kickoff they publish, five of them
+        # with a clock and zone that convert to that kickoff exactly, and the gate named the six as a conversion
+        # that does not convert.
+        kept = []
+        for x in listed:
+            if not (isinstance(x, dict) and x.get('url') and x.get('read_at_utc')):
+                continue
+            v = x.get('value_utc')
+            if v and rec.get('kickoff_utc') and str(v) != str(rec['kickoff_utc']):
+                conv = clock_in_zone_to_utc(x.get('raw_clock'), x.get('clock_zone'), rec.get('kickoff_utc'))
+                if conv and conv == str(rec['kickoff_utc']):
+                    # The page's own clock, read in the zone it was read in, is the kickoff the row publishes: the
+                    # value beside it is the field that is wrong, and the correction is arithmetic on the row's own
+                    # record, not a new read. The old value is kept so the correction can be checked.
+                    x = dict(x, value_utc=conv, value_utc_was=v)
+                # Else the clock and the value agree with each other and not with the row: this read says the row's
+                # time came from somewhere else. That is evidence of a disagreement, not an arithmetic slip, and
+                # dropping it here would destroy the only record of it. Kept as it stands; counted, not corrected.
+            kept.append(x)
         if kept:
             rec['kickoff_sources'] = kept
             return 'carried'

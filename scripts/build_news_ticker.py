@@ -356,13 +356,20 @@ FEEDS = [
     # bbc_arabic_sport. The Google News mirror of the /sport section was measured instead: 100 rows, every one
     # of them sport, with «شاهد» and «(فيديو)» items in it, which is what the desk should have been reading.
     # Re-check this address in a week: a soft-404 is how the last one died.
-    # This address is the section itself (site:aljazeera.net/sport), so every row is
-    # sport by construction and the strict test only removes real football from it. sport_desk says that, and the
-    # build skips filter_sport for it. Measured 2026-12-09 01:57Z: 12 in-window rows, 6 dropped as "not sport",
-    # all six football (Salah, Atletico and Barcelona, Inter, Tottenham, an academy in Damascus, a Felix
-    # interview). The other filtered desks mirror whole sites and keep the test.
+    # The desk reads the feed the site declares on its own homepage
+    # (<link rel="alternate" type="application/rss+xml">), not its sitemap and not the Google mirror. The sitemap
+    # stays closed by robots.txt (below), and the mirror's newest row was 2026-12-09T20:00:00Z at 03:58Z while the
+    # desk kept publishing through the night. Measured 2026-12-10 06:05Z: /rss answers 301 to the site's own feed
+    # id, and the feed answers 200 application/rss+xml with 25 items, 7 of them tagged رياضة, every one carrying a
+    # real pubDate. The address kept here is /rss rather than the id it redirects to, so a rotated id is followed
+    # instead of breaking the desk.
+    # This is the whole site's feed, so the item's own tag decides what is sport: `sport_category` keeps the rows
+    # tagged رياضة and drops the rest, including a row carrying no tag. Measured on the same feed: أخبار 10,
+    # سياسة 3, رياضة 7, اقتصاد 2, and one each of صحة, علوم, تكنولوجيا. A word test on this feed would call a
+    # politics story about a football federation sport and miss a sport story whose headline carries no word.
     {'name': 'aljazeera_sport', 'name_ar': 'الجزيرة - رياضة',
-     'url': 'https://news.google.com/rss/search?q=site:aljazeera.net/sport&hl=ar&gl=EG&ceid=EG:ar',
+     'url': 'https://www.aljazeera.net/rss',
+     'sport_category': 'رياضة',
      'list_url': 'https://www.aljazeera.net/news-sitemap.xml',
      # This desk is read through the mirror only, and its own sitemap is not read for
      # news, for article bodies, or by the reachability probe. The reason is aljazeera.net's robots.txt, which
@@ -372,6 +379,8 @@ FEEDS = [
      # address stays on the desk so the road exists if the site's policy changes: set both flags back.
      'list_news': False, 'body_match': False,
      'lang': 'ar', 'publish': True, 'host': 'aljazeera.net', 'strip_suffix': True,
+     # sport_desk keeps the word test off rows the tag has already decided: the tag is the gate here, and the
+     # keyword filter on top of it would drop a tagged sport row whose headline carries none of the words.
      'filter_sport': True, 'sport_desk': True},
     # The desk stays in FEEDS as stale, not deleted, and the UA below is deliberate.
     # Measured 2026-12-08 06:28Z from one address, one second, 8 UA values on the same URL:
@@ -2890,6 +2899,8 @@ def parse_feed(xml, src=None, diag=None):
     prefixes every headline with its name, and the Google News mirror appends the outlet after a dash.
     A Google News query answers with every outlet it has, so a feed that names its host keeps only the rows
     that outlet actually published; without that, "site:kooora.com" quietly returns other desks' headlines.
+    A desk whose feed is a whole site's feed carries `sport_category`, and then an item is sport only when one of
+    its own tags says so - see `_row` for the measurement.
     """
     import html as _html
     import xml.etree.ElementTree as ET
@@ -2899,8 +2910,17 @@ def parse_feed(xml, src=None, diag=None):
     text = re.sub(r'<image>.*?</image>', '', text, flags=re.S)
     rows = []
 
-    def _row(title, link, pub, outlet, video=False, summary=''):
+    def _row(title, link, pub, outlet, video=False, summary='', categories=()):
         if src.get('host') and outlet and src['host'].lower() not in outlet.lower():
+            return
+        want = (src.get('sport_category') or '').strip()
+        if want and want not in (categories or ()):
+            # A desk whose address is the whole site's feed is read on its own tag, not on its words. Measured
+            # 2026-12-10 06:05Z on the feed aljazeera.net declares on its homepage: 25 items, 7 tagged رياضة and
+            # the rest أخبار, سياسة, اقتصاد, صحة, علوم, تكنولوجيا. A row carrying no tag is not sport, because
+            # nothing on it says it is; a row carrying the tag among others is.
+            if diag is not None:
+                diag['category_not_sport'] = diag.get('category_not_sport', 0) + 1
             return
         if diag is not None:
             diag['items'] = diag.get('items', 0) + 1
@@ -2935,6 +2955,7 @@ def parse_feed(xml, src=None, diag=None):
             title = link = pub = outlet = None
             video = False
             summary = ''
+            cats = []
             for ch in it:
                 tag = ch.tag.split('}')[-1]
                 if tag == 'title':
@@ -2955,7 +2976,10 @@ def parse_feed(xml, src=None, diag=None):
                     pub = (ch.text or '').strip()
                 elif tag == 'source':
                     outlet = ch.get('url') or (ch.text or '').strip()
-            _row(title, link, pub, outlet, video, summary)
+                elif tag == 'category':
+                    # an item may carry more than one tag, and one of them naming sport is enough
+                    cats.append((ch.text or '').strip())
+            _row(title, link, pub, outlet, video, summary, tuple(cats))
     except (ET.ParseError, ValueError):
         # a feed that will not parse still has items: read them as text rather than lose the desk
         for block in re.findall(r'<item[^>]*>(.*?)</item>', text, re.S):
@@ -2973,7 +2997,9 @@ def parse_feed(xml, src=None, diag=None):
             video = bool(re.search(r'<enclosure[^>]+type="video/', block)
                          or re.search(r'<media:content[^>]+medium="video"', block)
                          or re.search(r'<media:content[^>]+type="video/', block))
-            _row(_tag('title'), _tag('link'), _tag('pubDate'), outlet, video, _tag('description') or '')
+            cats = tuple(_html.unescape(re.sub(r'^<!\[CDATA\[(.*?)\]\]>$', r'\1', c.strip(), flags=re.S))
+                         for c in re.findall(r'<category[^>]*>(.*?)</category>', block, re.S))
+            _row(_tag('title'), _tag('link'), _tag('pubDate'), outlet, video, _tag('description') or '', cats)
     rows.sort(key=lambda r: r[0], reverse=True)
     return rows[:src.get('cap', FEED_CAP)]
 

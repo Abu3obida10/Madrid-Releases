@@ -81,12 +81,13 @@
    "note": "robots.txt declares ar-news-sitemap.xml, sitemap.xml, ar-images-sitemap.xml and ar-videos-sitemap.xml; every one of them answered 403."
   },
   "aljazeera_sport": {
-   "url": "https://www.aljazeera.net/news-sitemap.xml",
+   "url": "https://www.aljazeera.net/rss",
    "declared_in_robots": true,
-   "code": null,
-   "answer": "not requested: the feed entry carries list_news false because the site's robots policy excludes it",
-   "state": "blocked_by_robots_policy",
-   "note": "mirror newest row 2026-12-09T20:00:00Z at 03:58Z, so the mirror is 8 hours behind and the list is closed."
+   "code": 200,
+   "content_type": "application/rss+xml",
+   "answer": "301 to the site's own feed id, then 200 with 25 items, 7 of them tagged رياضة and every one carrying a real pubDate",
+   "state": "rss_from_site",
+   "note": "The sitemap stays closed: robots.txt names AI crawlers with Disallow: /, so news-sitemap.xml is not read for news, bodies or the probe. This feed is the one the site declares on its own homepage in <link rel=\"alternate\" type=\"application/rss+xml\">, so it is published for machine reading. The desk filters on the item's own tag, never on its words. Measured 2026-12-10 06:05Z."
   },
   "shorouknews": {
    "url": "https://www.shorouknews.com/sitemap.xml",

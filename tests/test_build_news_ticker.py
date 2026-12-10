@@ -3150,3 +3150,61 @@ class GraphicReadsFileTest(unittest.TestCase):
             self.assertEqual([r['post'] for r in rows], ['a/2', 'a/3', 'a/4'])
         finally:
             shutil.rmtree(d, ignore_errors=True)
+
+class TheSportDeskIsReadOnItsOwnTag(unittest.TestCase):
+    """A desk that reads a whole site's feed is gated by the item's own tag, not by its words.
+
+    aljazeera.net publishes one feed for the whole site: measured 2026-12-10 06:05Z, 25 items, 7 tagged رياضة and
+    the rest أخبار, سياسة, اقتصاد, صحة, علوم, تكنولوجيا. A word test would call a politics story about a football
+    federation sport and miss a sport story whose headline carries none of the words, so the tag decides and a row
+    with no tag is not sport.
+    """
+
+    def feed(self, *items):
+        return '<rss><channel>' + ''.join(items) + '</channel></rss>'
+
+    def item(self, title, cat=None, hour=15):
+        tag = '<category>%s</category>' % cat if cat else ''
+        return ('<item><title>%s</title><link>https://www.aljazeera.net/news/%d</link>'
+                '<pubDate>Mon, 07 Dec 2026 %02d:00:00 GMT</pubDate>%s</item>' % (title, hour, hour, tag))
+
+    def rows(self, *items, **kw):
+        src = {'name': 'aljazeera_sport', 'sport_category': 'رياضة'}
+        src.update(kw)
+        return B.parse_feed(self.feed(*items), src)
+
+    def test_only_the_tagged_row_survives(self):
+        rows = self.rows(self.item('خبر رياضي', 'رياضة', 15),
+                         self.item('خبر سياسي', 'سياسة', 14),
+                         self.item('خبر بلا تصنيف', None, 13))
+        self.assertEqual([r[1] for r in rows], ['خبر رياضي'])
+
+    def test_a_row_with_no_tag_is_not_sport(self):
+        self.assertEqual(self.rows(self.item('خبر بلا تصنيف', None)), [])
+
+    def test_one_sport_tag_among_several_is_enough(self):
+        xml = ('<item><title>خبر</title><link>u</link><pubDate>Mon, 07 Dec 2026 15:00:00 GMT</pubDate>'
+               '<category>أخبار</category><category>رياضة</category></item>')
+        self.assertEqual([r[1] for r in self.rows(xml)], ['خبر'])
+
+    def test_a_desk_without_the_setting_drops_nothing(self):
+        items = (self.item('خبر سياسي', 'سياسة'), self.item('خبر بلا تصنيف', None))
+        rows = B.parse_feed(self.feed(*items), {'name': 'some_desk'})
+        self.assertEqual(len(rows), 2)
+
+    def test_the_drops_are_counted(self):
+        diag = {}
+        B.parse_feed(self.feed(self.item('رياضي', 'رياضة'), self.item('سياسي', 'سياسة'),
+                               self.item('بلا تصنيف', None)),
+                     {'name': 'aljazeera_sport', 'sport_category': 'رياضة'}, diag)
+        self.assertEqual(diag.get('category_not_sport'), 2)
+
+
+class TheAljazeeraDeskReadsTheFeedTheSiteDeclares(unittest.TestCase):
+    def test_the_address_is_the_feed_the_site_publishes(self):
+        d = next(f for f in B.FEEDS if f['name'] == 'aljazeera_sport')
+        self.assertEqual(d['url'], 'https://www.aljazeera.net/rss')
+        self.assertEqual(d['sport_category'], 'رياضة')
+        # the sitemap stays closed by robots.txt: the feed is the road, the crawl is still not
+        self.assertIs(d['list_news'], False)
+        self.assertIs(d['body_match'], False)

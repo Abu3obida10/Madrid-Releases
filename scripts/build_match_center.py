@@ -6226,6 +6226,32 @@ def settle_channel_provenance(doc):
     return not_checked, none_available
 
 
+def kickoff_conflict_counts(rows, rule_breaks):
+    """The kickoff_source block's numbers, each named for the question it answers.
+
+    Owner 2026-12-11 (parent): the block published one number called `count`, and a reader took it for "rows that
+    conflict". It counted the rows that break the source-versus-kind rule, and a row whose kind is `conflicted`
+    passes that rule by definition, so a row reading 1 beside a counter reading 0 was two different questions being
+    read as one lie. Both are published here, each with what it counts, and nothing is called `count` on its own.
+    """
+    kind_conflicted = [r for r in rows or [] if r.get('kickoff_source_kind') == kickoff_policy.KIND_CONFLICTED]
+    breaks = rule_breaks or []
+    return {
+        'rule_breaks': {
+            'count': len(breaks),
+            'first': breaks[:5],
+            'counts': 'rows whose kickoff_source does not match its kickoff_source_kind',
+        },
+        'kind_conflicted': {
+            'count': len(kind_conflicted),
+            'first': [{'match_key': r.get('match_key'), 'kickoff_source_kind': r.get('kickoff_source_kind')}
+                      for r in kind_conflicted[:5]],
+            'counts': 'rows whose kickoff_source_kind is conflicted: the sources disagreed, which is a recorded '
+                      'answer and not a rule break',
+        },
+    }
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--no-network', action='store_true', help='use the repo copies only (tests, offline runs)')
@@ -6367,9 +6393,10 @@ def main(argv=None):
     # and the count goes into the file. Two rows were served with a sentence where a page belongs; a rule that only
     # prints a warning is a rule nobody reads.
     _src_conflicts = kickoff_policy.source_kind_conflicts(doc['matches'])
-    doc['kickoff_source_conflicts'] = {'count': len(_src_conflicts), 'first': _src_conflicts[:5]}
-    print('kickoff_source vs kickoff_source_kind: %d row(s) break the rule%s'
-          % (len(_src_conflicts),
+    doc['kickoff_source_conflicts'] = kickoff_conflict_counts(doc['matches'], _src_conflicts)
+    print('kickoff_source vs kickoff_source_kind: %d row(s) break the rule, %d row(s) are kind=conflicted%s'
+          % (doc['kickoff_source_conflicts']['rule_breaks']['count'],
+             doc['kickoff_source_conflicts']['kind_conflicted']['count'],
              (' - ' + '; '.join('%s %s' % (c['match_key'], c['why']) for c in _src_conflicts[:5]))
              if _src_conflicts else ''))
 

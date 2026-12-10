@@ -1164,6 +1164,62 @@ def settle_row_states(rows, centre_keys, quiet=False):
     return out
 
 
+def build_h2h_meetings(path=None):
+    """match_key -> the meetings the source holds, in the shape the screen reads.
+
+    This block used to be copied from the previous published file and never rebuilt, so a meeting the source
+    added or repaired after the first cycle never reached the screen. Measured on 2026-12-10: 174 of the
+    centre's 699 rows carried meetings while match_h2h.json held them for far more.
+
+    A meeting whose two sides the source does not name is not printed: one side is not a meeting.
+    """
+    p = path or os.path.join(ROOT, 'match_h2h.json')
+    try:
+        with open(p, encoding='utf-8') as f:
+            doc = json.load(f)
+    except FileNotFoundError:
+        return {}
+    except Exception as e:
+        print('WARN match_h2h.json unreadable (%s): the h2h block is carried, not built' % e)
+        return {}
+    out = {}
+    for fixture in doc.get('fixtures') or []:
+        key = fixture.get('match_key')
+        if not key:
+            continue
+        rows = []
+        for m in fixture.get('matches') or []:
+            home, away = m.get('home_ar'), m.get('away_ar')
+            if not (home and away):
+                continue
+            rows.append({'dateUtc': m.get('utc'), 'competition': m.get('league_ar'),
+                         'home': home, 'away': away,
+                         'homeGoals': m.get('score_home'), 'awayGoals': m.get('score_away')})
+        if rows:
+            out[key] = rows
+    return out
+
+
+def merge_h2h(built, previous, carried_from):
+    """The source's meetings, plus the ones it no longer holds, marked with where they came from.
+
+    A rebuild alone would have taken 215 meeting rows off the screen: measured on 2026-12-10, the published
+    block held 1,108 rows and the source reproduced 893 of them, and 209 of the rest were older meetings the
+    source no longer lists. A row a viewer can see is not deleted by a change of source.
+    """
+    built = built or []
+    have = {(m.get('dateUtc'), m.get('home'), m.get('away')) for m in built}
+    carried = []
+    for m in previous or []:
+        if (m.get('dateUtc'), m.get('home'), m.get('away')) in have:
+            continue
+        kept = dict(m)
+        kept['carried'] = True
+        kept['carried_from'] = carried_from
+        carried.append(kept)
+    return built + carried, len(carried)
+
+
 def main():
     live_path = os.path.join(ROOT, 'match_live.json')
     out_path = os.path.join(ROOT, 'match_stats.json')
@@ -1172,6 +1228,10 @@ def main():
         prev = json.load(open(out_path, encoding='utf-8'))
     except Exception:
         prev = {'schema': 1, 'block': 'match_stats', 'matches': []}
+    h2h_built = build_h2h_meetings()
+    h2h_built_rows = 0
+    h2h_carried_rows = 0
+    prev_stamp = 'match_stats.json@%s' % (prev.get('updated_at') or 'unknown')
     have = {m.get('match_key'): m for m in (prev.get('matches') or [])}
     # 2026-12-06 (parent 03:31Z): match_channels.json is the match list, so it is this file's key
     # space. A row whose key is not in match_channels is not deleted and not re-keyed: it leaves
@@ -1448,8 +1508,14 @@ def main():
             entry['read_at_utc'] = old['read_at_utc']
         if old.get('sources_read'):
             entry['sources_read'] = old['sources_read']
-        if old.get('h2h'):
-            entry['h2h'] = old['h2h']
+        # the block is built from the source now, not copied: a copy freezes whatever the first cycle saw, and
+        # 525 of the centre's 699 rows were telling a viewer there was no meeting while the source held them.
+        _h2h_rows, _h2h_carried = merge_h2h(h2h_built.get(key), (old.get('h2h') or {}).get('meetings'),
+                                           prev_stamp)
+        if _h2h_rows:
+            entry['h2h'] = {'meetings': _h2h_rows}
+        h2h_built_rows += len(h2h_built.get(key) or [])
+        h2h_carried_rows += _h2h_carried
         if old.get('teamInfo'):
             entry['teamInfo'] = old['teamInfo']
         have[key] = entry
@@ -2088,7 +2154,13 @@ def main():
         print('WARN match_center.json gave no keys: out-of-coverage is measured against match_channels.json this run')
     _settled = settle_row_states(doc['matches'], _centre_keys, quiet=True)
     doc['counts'].update({'stats_state_left_coverage': _settled['left_coverage'],
-                          'stats_state_recomputed': _settled['recomputed']})
+                          'stats_state_recomputed': _settled['recomputed'],
+                          # a carried meeting is a meeting the source stopped holding: the number has to be on the
+                          # file, or a block that freezes again looks exactly like a block that is being rebuilt.
+                          'h2h_meeting_rows_built': h2h_built_rows,
+                          'h2h_meeting_rows_carried': h2h_carried_rows})
+    print('H2H_MEETINGS built %d row(s) from match_h2h.json | carried %d the source no longer holds'
+          % (h2h_built_rows, h2h_carried_rows))
     # the marker describes the content. This writer used to stamp its own clock, so five body
     # changes today went out under an unchanged stamp (d3386c4, 42bea8e, 712a037, d980172, d5313d4).
     try:

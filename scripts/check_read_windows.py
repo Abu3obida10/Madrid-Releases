@@ -47,8 +47,10 @@ import os
 import json
 import sys
 
+# `not_published` is a page-based claim like the others: it says a read found no page for this fixture, so it
+# needs a read behind it exactly the way a page that printed nothing does. .
 PAGE_REASONS = ('page_has_no_broadcast_block', 'channel_listed_commentator_not_listed',
-                'source_says_not_announced_yet')
+                'source_says_not_announced_yet', 'not_published')
 NO_READ_REASONS = ('not_read_in_window', 'outside_the_34')
 WINDOW_OPEN_MIN = 30
 WINDOW_CLOSE_MIN = 10

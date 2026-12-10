@@ -126,7 +126,31 @@ class ShippedFileTest(unittest.TestCase):
             doc = json.load(f)
         allowed = set(doc['reasons'])
         for r in doc['rows']:
+            # the file now carries a row for every match, including the ones that
+            # have a commentator. A named row states no reason on purpose - a reason beside a name is a
+            # contradiction - so only the rows that make a claim have to name an allowed reason.
+            if r.get('state') == 'named':
+                self.assertNotIn('reason', r, r['match_key'])
+                continue
             self.assertIn(r['reason'], allowed, r['match_key'])
+
+
+class OurOwnGapIsNotACardSentence(unittest.TestCase):
+    """A page we read printed a name and the row lacks it: that is our gap, never the card's words."""
+
+    def test_read_not_delivered_never_lands_on_the_row(self):
+        rec = {'match_key': 'a', 'commentator_ar': ''}
+        n = B.apply_commentator_absent(rec, {'match_key': 'a', 'reason': 'read_not_delivered',
+                                             'provenance': {'source': 'filgoal'}})
+        self.assertEqual(n, 0)
+        self.assertNotIn('commentator_absent_reason', rec)
+        self.assertNotIn('commentator_absent_provenance', rec)
+
+    def test_a_source_claim_still_lands_on_the_row(self):
+        rec = {'match_key': 'a', 'commentator_ar': ''}
+        n = B.apply_commentator_absent(rec, dict(ABSENT))
+        self.assertEqual(n, 1)
+        self.assertEqual(rec['commentator_absent_reason'], 'page_has_no_broadcast_block')
 
 
 CHANNELS_ROW = {

@@ -62,6 +62,10 @@ VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
 VENUE_FILL = os.path.join(ROOT, 'pipeline', 'venue_fill.json')
 REFEREE_FILL = os.path.join(ROOT, 'pipeline', 'referee_fill.json')
 COMMENTATOR_ABSENT = os.path.join(ROOT, 'pipeline', 'commentator_absent.json')
+# `read_not_delivered` is our own gap - a page this repo read printed a name the row
+# does not carry. It says nothing about the commentator, so it never becomes the card's sentence: a card reading
+# "not announced yet" while a page in this repo names him is a lie the file itself disproves.
+NOT_A_ROW_REASON = ('read_not_delivered', 'read_no_commentator_field')
 SCORERS = os.path.join(ROOT, 'match_scorers.json')
 YS_LAYER = os.path.join(ROOT, 'channel_ys_layer.json')
 YS_MATCH_PAGE = os.path.join(ROOT, 'ys_match_page.json')
@@ -2632,7 +2636,7 @@ def apply_commentator_absent(rec, ca):
     if (rec.get('commentator_ar') or '').strip():
         return 0
     reason = (ca.get('reason') or '').strip()
-    if not reason:
+    if not reason or reason in NOT_A_ROW_REASON:
         return 0
     rec['commentator_absent_reason'] = reason
     prov = ca.get('provenance') or {}

@@ -106,6 +106,12 @@ jobs:
             git fetch -q origin main && git reset -q --hard origin/main
             python3 scripts/backfill_scores.py || echo "score backfill: reader failed, the published scores stand"
             python3 scripts/build_match_center.py
+            # 52): pipeline/commentator_absent.json stopped at 2026-12-09T00:33
+            # because nothing in this repo wrote it, and a match missing from it reads as "nobody asked" -
+            # the worst state, not the quietest. It now carries one state for every match the centre just
+            # built, and it is deliberately NOT `|| echo`-guarded: it reads only local files, so a failure
+            # here is a hole in this repo, not a source having a bad day.
+            python3 scripts/write_commentator_absent.py
             # 2026-12-09 (parent): the reason a row carries for "no commentator" is gated on a read taken inside
             # that fixture's own window, and the gate records how many reasons still stand without one. On 08
             # December all eleven reads in pipeline/commentator_absent.json sat outside their windows - seven

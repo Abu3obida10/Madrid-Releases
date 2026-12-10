@@ -7,8 +7,10 @@ referee beside the whistle icon, and both coaches beside their teams. Its labels
 values are read out of the `#match-aux` block by position, and every page keeps its own URL and
 read time as the evidence.
 
-The channel and the commentator are on the same block and are deliberately NOT written here: that
-half belongs to the channel lane.
+The channel and the commentator are on that same block, and both are read: the commentator goes out as
+`commentator_ar` beside the page it was read from and the moment it was read, because the name was already
+being parsed into `aux` and then left there, unread by anything. The channel stays with the channel lane,
+which owns channel_ar and the registry ids behind it.
 
 Matching a filgoal page to our fixture: same Cairo date, kickoff within 20 minutes, and the slug's
 team names overlapping ours. A page that matches nothing is counted, never guessed onto a fixture.
@@ -234,6 +236,11 @@ def page_facts(fid, refresh=False):
             text = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', span)).strip()
             if icon and text and icon.group(1) in icons:
                 facts['aux'][icons[icon.group(1)]] = text
+        # the commentator was parsed into `aux` on every read and never
+        # promoted, so a name the page printed was in hand and reached no reader. Promoted here, with the page
+        # and the read time already on the entry, so the row can be asked what it holds.
+        if (facts.get('aux') or {}).get('commentator'):
+            facts['commentator_ar'] = facts['aux']['commentator']
     # the venue: the aux span is the clean form ("استاد توتنام هوتسبر (إنجلترا)"); the JSON-LD Place
     # sometimes carries only the word "استاد" with the real name in its address, so it is the fallback
     if (facts.get('aux') or {}).get('stadium'):
@@ -386,9 +393,10 @@ def main():
 
     out = {'schema': 'filgoal-match-pages/1', 'generated_at': None,
            'note': 'filgoal match page facts: competition+round from the header, venue+country from the '
-                   'JSON-LD Place, referee and the coaches from the #match-aux block and the two team '
-                   'blocks. channel/commentator are on the same page and are NOT written here (channel '
-                   'lane owns them). A page is attached to a fixture only on same Cairo date + kickoff '
+                   'JSON-LD Place, referee, channel and commentator from the #match-aux block and the coaches '
+                   'from the two team blocks. The commentator is written as commentator_ar with the page and '
+                   'its read time; the channel is read and not published here (the channel lane owns '
+                   'channel_ar and its registry ids). A page is attached to a fixture only on same Cairo date + kickoff '
                    'within 20 minutes + a slug name match; unmatched pages are counted. Every entry carries '
                    'last_attempt_at and recheck_after: a fixture inside %d hours of kickoff is read again once '
                    'its attempt is %d hours old, and an entry that says error is due the same way, so no row '
@@ -513,6 +521,7 @@ def main():
         'fixtures': len(rows),
         'pages': len(have),
         'with_referee': sum(1 for v in have if (v.get('aux') or {}).get('referee')),
+        'with_commentator': sum(1 for v in have if v.get('commentator_ar')),
         'with_venue': sum(1 for v in have if v.get('venue_ar')),
         'with_round': sum(1 for v in have if v.get('competition_round_ar')),
         'with_both_coaches': sum(1 for v in have if len(v.get('coaches') or []) == 2),

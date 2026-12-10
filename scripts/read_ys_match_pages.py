@@ -86,6 +86,25 @@ def _after_label(html, label):
     return re.sub(r'\s+', ' ', v).strip() or None
 
 
+def recount(doc):
+    """The summary block is counted from the pages on every write, never carried over.
+
+    Pipeline parent 2026-12-10 (15:23): the file arrived with `counts: {pages: 222, with_stadium: 129,
+    with_referee: 74, with_pairs: 146}` while the pages underneath carried 219 stadiums and 154 referees - the block
+    described an older read of the same file, which is the same defect as a label naming a read that never happened.
+    Nothing reads it; a number that is wrong on its own file is still a number that will be believed.
+    """
+    pages = doc.get('pages') or {}
+
+    def carries(field):
+        return sum(1 for v in pages.values()
+                   if isinstance(v, dict) and v.get(field) not in (None, '', [], {}))
+
+    doc['counts'] = {'pages': len(pages), 'with_stadium': carries('stadium'),
+                     'with_referee': carries('referee'), 'with_pairs': carries('pairs')}
+    return doc['counts']
+
+
 def parse_page(html):
     """What the page states, in the shape ys_match_page.json holds: comp, round, stadium, referee, pairs."""
     out = {
@@ -197,6 +216,7 @@ def main():
         doc['pages'] = pages
         doc['generated_at'] = now_utc()
         doc['ingested_at'] = doc.get('ingested_at') or doc['generated_at']
+        recount(doc)
         with open(STORE, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
 

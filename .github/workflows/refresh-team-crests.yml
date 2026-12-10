@@ -54,7 +54,7 @@ jobs:
             fi
             git add team_crests.json
             git commit -q -m "crests: daily refresh of the team crest map" || true
-            if git push; then
+            if PUSH_CMD='git push' bash scripts/push.sh; then
               echo "pushed the refreshed crest map on attempt $attempt"
               exit 0
             fi

@@ -148,7 +148,7 @@ jobs:
               exit 0
             fi
             git commit -m "kickoff_map: build ${GEN} sha256 ${SHA}, ${ROWS} rows, updated_at ${UPD}"
-            if git push; then
+            if PUSH_CMD='git push' bash scripts/push.sh; then
               exit 0
             fi
           done

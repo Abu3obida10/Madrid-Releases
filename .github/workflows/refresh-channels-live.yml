@@ -161,7 +161,7 @@ jobs:
             git add -A
             if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish on attempt $i"; exit $REFRESH_RC; fi
             git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
-            if git push origin HEAD:main; then echo "CHANNELS LANE: pushed on attempt $i"; exit $REFRESH_RC; fi
+            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "CHANNELS LANE: pushed on attempt $i"; exit $REFRESH_RC; fi
             echo "CHANNELS LANE: push raced, rebuilding on the newest main in $((i*5))s"
             sleep $((i*5))
           done

@@ -53,7 +53,7 @@ jobs:
               continue
             fi
             python3 scripts/make_state.py && python3 scripts/make_state.py --check && git add state.json && (git diff --cached --quiet || git commit --amend --no-edit)
-            if git push origin HEAD:main; then echo "pushed on attempt $i"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "pushed on attempt $i"; exit 0; fi
             echo "push raced, retrying in $((i*5))s"
             sleep $((i*5))
           done

@@ -55,6 +55,6 @@ jobs:
           # rebase before every push: a rebuild pushed from a stale base is how the lineups index
           # kept losing its aggregate fields (refresh-lineups retry loop, 2026-12-07)
           for i in 1 2 3; do
-            git pull --rebase --autostash origin main && git push && break
+            git pull --rebase --autostash origin main && PUSH_CMD='git push' bash scripts/push.sh && break
             sleep 5
           done

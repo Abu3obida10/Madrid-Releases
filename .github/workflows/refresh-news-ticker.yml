@@ -176,7 +176,7 @@ jobs:
             fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "news: home-screen ticker refresh [skip ci]"
-            if git push origin HEAD:main; then
+            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files news.json state.json health/news_status.json
               if [ "$i" -gt 1 ] && ! check_lane_writes; then exit 1; fi
               exit 0
@@ -195,7 +195,7 @@ jobs:
           if git diff --cached --quiet; then echo "no status change to push"; exit 0; fi
           git commit -qm "news: status only, the ticker run failed [skip ci]"
           for i in 1 2 3; do
-            if git push origin HEAD:main; then echo "status pushed"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "status pushed"; exit 0; fi
             sleep $((i*5))
             git fetch -q origin main && git reset -q --hard origin/main
             python3 scripts/write_news_status.py --write

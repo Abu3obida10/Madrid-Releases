@@ -262,7 +262,7 @@ jobs:
             git add lineups lineups_index.json team_blocks team_blocks_index.json data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json expected_lineups.json state.json
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
-            if git push origin HEAD:main; then
+            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files lineups_index.json state.json
               if [ "${GUARD_REFUSED:-0}" = "1" ]; then
                 echo "::error::expected_lineups.json build REFUSED, the served file is frozen: $(python3 -c 'import json; r = json.load(open("/tmp/guard_record.json")); print("kept %s of %s, lost %s since %s" % (r["kept"], r["expected"], len(r["lost"]), r["at"]))')"

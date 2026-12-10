@@ -180,7 +180,7 @@ jobs:
             # this YAML block scalar, and python will not take a leading indent on its first statement.
             msg=$(python3 -c 'import json;h=json.load(open("health/health.json"));rf=h.get("reason_fields") or [];f=([r for r in rf if r.get("blocking")] or rf or [{}])[0];s=h.get("summary") or {};print("feed-gate: health %s %s blocking=%d reasons=%d first=%s" % ((h.get("commit") or "unknown")[:7], "ok" if h.get("ok") else "not-ok", s.get("blocking", 0), len(rf), ("%s|%s|%s" % (f.get("file"), f.get("check"), f.get("count"))) if f else "none"))')
             git commit -qm "$msg"
-            if git push origin HEAD:main; then exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then exit 0; fi
             echo "push raced, retrying in $((i*4))s"
             # 2026-12-07 06:54Z: this used to rebase with -X theirs. A generated file has no merge. health.json is
             # written for the commit this run judged and must never be regenerated here, so it is carried across

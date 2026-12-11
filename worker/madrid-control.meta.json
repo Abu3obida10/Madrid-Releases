@@ -1,0 +1,36 @@
+{
+ "script": "madrid-control",
+ "account": "152e50622e6cb8efa873c4d36203078d",
+ "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-control",
+ "taken_at_utc": "2026-12-11T10:44:51Z",
+ "sha256": "e4323186690e78f0add36c837e8fa2821f7f6e82b9ab3c0a091e37eda0dc39f9",
+ "bytes": 12606,
+ "modules": [
+  {
+   "name": "worker.js",
+   "sha256": "e4323186690e78f0add36c837e8fa2821f7f6e82b9ab3c0a091e37eda0dc39f9"
+  }
+ ],
+ "compatibility_date": "2026-12-04",
+ "bindings": [
+  {
+   "name": "ADMIN_TOKEN",
+   "type": "secret_text"
+  },
+  {
+   "name": "KV",
+   "type": "kv_namespace",
+   "namespace_id": "15cb2f7c6d5c4af0bc9b17640ca130f4"
+  },
+  {
+   "name": "OPENSUBTITLES_KEY",
+   "type": "secret_text"
+  },
+  {
+   "name": "SUBDL_KEY",
+   "type": "secret_text"
+  }
+ ],
+ "deploy": "PUT https://api.cloudflare.com/client/v4/accounts/<account>/workers/scripts/madrid-control?keep_bindings=secret_text with multipart form-data: metadata {\"main_module\":\"worker.js\",\"compatibility_date\":\"2026-12-04\",\"bindings\":[{\"type\":\"kv_namespace\",\"name\":\"KV\",\"namespace_id\":\"15cb2f7c6d5c4af0bc9b17640ca130f4\"}]} and the part worker.js (type application/javascript+module, filename worker.js). Omitting keep_bindings drops the secret bindings; omitting the KV binding in metadata detaches the namespace, which the /version \"storage\" flag then reports as false.",
+ "note": "Why one readable module and not the multipart payload that worker/madrid-live.deployed keeps: this Worker has exactly one module, so the API's payload carries no information the module does not, and the file below is the module byte for byte as uploaded. The sha256 pins it. Nothing in this repo deploys it; it changes only through the Cloudflare API with the token in the vault. Secrets are Cloudflare secrets and are never values in this file. Behaviour: OpenSubtitles answers first; SubDL answers when OpenSubtitles errors or has no Arabic row for the title, and when it refuses a download (401/403/406/429). Every subtitle response carries source and fallback_from so diagnostics can say which served a download; /subs/stats counts them per source."
+}

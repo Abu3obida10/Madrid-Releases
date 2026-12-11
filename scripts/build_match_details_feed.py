@@ -5673,6 +5673,30 @@ def backfill_block_reasons(index_rows, docs):
             if not d_absent.get('team_rating'):
                 d_absent['team_rating'] = TEAM_RATING_ABSENT
         filled.append(mk)
+    # `table_full` lives under the two sides of `teams`. A row whose teams block is absent cannot carry a table,
+    # and the reason it cannot is the reason the block is absent - one fact, one level up. Measured on the served
+    # index at 2026-12-11T07:16:18Z: 15 rows, all written 2026-12-09T22:57, all with an empty `teams` and
+    # `absent.teams` stating `not_probed` (13) or `no_source` (2), and none of them saying anything about the
+    # table. The reason is copied, never invented: a row whose block is absent with no stated reason stays as
+    # it is, and so does a row that states its own.
+    for mk, row in (index_rows or {}).items():
+        if not isinstance(row, dict) or (row.get('has') or {}).get('table_full'):
+            continue
+        absent = row.get('absent') if isinstance(row.get('absent'), dict) else {}
+        if absent.get('table_full'):
+            continue
+        doc = (docs or {}).get(mk)
+        if not isinstance(doc, dict):
+            continue
+        teams = doc.get('teams')
+        if isinstance(teams, dict) and teams:
+            continue
+        teams_why = (doc.get('absent') or {}).get('teams')
+        if not str(teams_why or '').strip():
+            continue
+        absent['table_full'] = teams_why
+        doc.setdefault('absent', {})['table_full'] = teams_why
+        filled.append(mk)
     return filled
 
 
@@ -8489,7 +8513,10 @@ def main():
             # itself is published.
             _served = docs.get(_mk) if isinstance(docs.get(_mk), dict) else None
             for _f in [k for k in HAS_FIELDS if k in _abs]:
-                _carries = (block_has_value(_f, _served.get(_f)) if _served is not None
+                # `field_present`, not `block_has_value`: `table_full` lives under the two sides of `teams`,
+                # and asking the document for a top-level `table_full` read `None` on every row. The loop then
+                # said the row did not carry a block the file carries, and it undid the reconcile above.
+                _carries = (field_present(_f, _served) if _served is not None
                             else bool((_r.get('has') or {}).get(_f)))
                 if not _carries:
                     if (_r.get('has') or {}).get(_f):
@@ -8497,9 +8524,20 @@ def main():
                     continue
                 _why = _abs.pop(_f)
                 _r['absent_dropped'] = dict(_r.get('absent_dropped') or {}, **{_f: _why})
+                # A reason that disappears without a trace teaches nobody anything. The old reason stays, and
+                # beside it the fact that ended it: the document carries the block. A reader who finds "we said
+                # there was no table, and there was" learns where the classifier went wrong.
+                _r['absent_dropped_because'] = dict(
+                    _r.get('absent_dropped_because') or {},
+                    **{_f: 'the served document carries this block; the reason was written for a read that has '
+                           'been replaced'})
                 if _served is not None and isinstance(_served.get('absent'), dict):
                     _served['absent'].pop(_f, None)
                     _served['absent_dropped'] = dict(_served.get('absent_dropped') or {}, **{_f: _why})
+                    _served['absent_dropped_because'] = dict(
+                        _served.get('absent_dropped_because') or {},
+                        **{_f: 'the served document carries this block; the reason was written for a read that '
+                               'has been replaced'})
                 _r.setdefault('has', {})[_f] = True
         _d = _r.get('dropped')
         if isinstance(_d, dict):

@@ -114,6 +114,35 @@ class HasReconcileTest(unittest.TestCase):
         self.assertFalse(rows['k']['has']['table_full'])
 
 
+class TableFullReasonTest(unittest.TestCase):
+    """`table_full` sits under the two sides of `teams`, and its reason is the block's own reason."""
+
+    def test_the_invariant_asks_the_document_the_same_question_coverage_does(self):
+        doc = {'teams': {'home': {'table_full': {'position': 1, 'points': 6}}}}
+        self.assertTrue(b.field_present('table_full', doc))
+        # the call the loop used to make: it looked for a top-level key the document never has
+        self.assertFalse(b.block_has_value('table_full', doc.get('table_full')))
+
+    def test_table_full_inherits_the_reason_its_block_is_absent_for(self):
+        rows = {'k': {'has': {'table_full': False, 'team_rating': False}, 'absent': {'team_rating': 'x'}}}
+        docs = {'k': {'teams': {}, 'absent': {'teams': 'not_probed'}}}
+        b.backfill_block_reasons(rows, docs)
+        self.assertEqual('not_probed', rows['k']['absent']['table_full'])
+        self.assertEqual('not_probed', docs['k']['absent']['table_full'])
+
+    def test_a_block_absent_with_no_stated_reason_is_left_alone(self):
+        rows = {'k': {'has': {'table_full': False, 'team_rating': False}, 'absent': {'team_rating': 'x'}}}
+        docs = {'k': {'teams': {}, 'absent': {}}}
+        b.backfill_block_reasons(rows, docs)
+        self.assertNotIn('table_full', rows['k']['absent'])
+
+    def test_a_row_that_carries_the_table_gets_no_reason(self):
+        rows = {'k': {'has': {'table_full': True, 'team_rating': False}, 'absent': {'team_rating': 'x'}}}
+        docs = {'k': {'teams': {}, 'absent': {'teams': 'not_probed'}}}
+        b.backfill_block_reasons(rows, docs)
+        self.assertNotIn('table_full', rows['k']['absent'])
+
+
 class PublishedTreeTest(unittest.TestCase):
     """The condition the next build has to meet, checked on whatever tree it runs on."""
 

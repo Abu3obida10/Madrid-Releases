@@ -5530,6 +5530,11 @@ READ_ACT_TOKENS = frozenset({
     'not_probed', 'not_read_this_cycle', 'not_read', 'unrecorded', 'source_unreachable',
     'read_budget_exhausted',
 })
+# The third family, and it is the reason this counter exists. `removed_unwitnessed` says a value the last build
+# published was not witnessed leaving: not a read we never made and not a source that answered no. It had no
+# bucket of its own for one build, and `reason_bucket` refused it loudly at the index-writing step rather than
+# filing it under a word nobody chose - which is the behaviour this file wants from a counter.
+LOSS_TOKENS = frozenset({'removed_unwitnessed'})
 # `removed_unwitnessed` was in that set for a day and it does not belong there: every other token in it says
 # something about the reading - the page was not read, the read did not come back, the budget ran out - while
 # `removed_unwitnessed` says a value the last build published was not witnessed leaving. That is a loss, the one
@@ -5930,6 +5935,8 @@ def reason_bucket(reason, where=''):
         raise ValueError('%s: a checked absence with no reason cannot be bucketed' % (where or 'coverage'))
     if token in READ_ACT_TOKENS:
         return 'unknown'
+    if token in LOSS_TOKENS:
+        return 'lost'
     if token in SOURCE_ANSWER_TOKENS:
         return 'absent'
     raise ValueError('%s: reason token %r is in neither the read-act nor the source-answer list; add it to the '
@@ -5937,16 +5944,17 @@ def reason_bucket(reason, where=''):
 
 
 def coverage_buckets(index_rows):
-    """`present` / `absent` / `unknown` per field, and the three must add up to the rows.
+    """`present` / `absent` / `unknown` / `lost` per field, and the four must add up to the rows.
 
     `present` is the row publishing the block. A `checked_absent` row is bucketed by the token it wrote: a source
-    that answered "no" is `absent`, a read that never happened is `unknown`. `not_probed` and `missing` are
-    `unknown`, because a row nothing explains is a row we do not know about - and that is the whole point of
-    keeping it out of the number a reader takes for loss.
+    that answered "no" is `absent`, a read that never happened is `unknown`, and a value that was published by an
+    earlier build and did not come back is `lost`. `not_probed` and `missing` are `unknown`, because a row nothing
+    explains is a row we do not know about - and that is the whole point of keeping it out of the number a reader
+    takes for loss.
     """
     out = {}
     for field in COVERAGE_FIELDS:
-        buckets = {'present': 0, 'absent': 0, 'unknown': 0}
+        buckets = {'present': 0, 'absent': 0, 'unknown': 0, 'lost': 0}
         for mk, row in (index_rows or {}).items():
             state = ((row.get('coverage') or {}).get(field) or 'missing')
             if state == 'present':

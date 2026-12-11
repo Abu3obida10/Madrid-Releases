@@ -32,7 +32,7 @@ class CoverageBuckets(unittest.TestCase):
             cls.index = json.load(f)
         cls.rows = rows_of(cls.index)
 
-    def test_the_three_buckets_add_up_to_the_rows(self):
+    def test_the_buckets_add_up_to_the_rows(self):
         self.assertTrue(self.rows, 'the index carries no rows')
         buckets = feed.coverage_buckets(self.rows)
         for field, b in buckets.items():
@@ -89,6 +89,31 @@ class CoverageBuckets(unittest.TestCase):
             feed.reason_bucket('')
         with self.assertRaises(ValueError):
             feed.reason_bucket(None)
+
+    def test_every_token_the_build_can_write_has_a_bucket(self):
+        """The writer's literal and the reader's literal, in one assertion.
+
+        `field_state` decides a `checked_absent` row from its reason, and `reason_bucket` then has to file that same
+        reason. When `removed_unwitnessed` left the read-act family it had no bucket, and the build refused the
+        whole index at the writing step with "reason token 'removed_unwitnessed' is in neither the read-act nor the
+        source-answer list". The lists are asserted against each other here so a token can never be taught to the
+        writer and forgotten by the reader.
+        """
+        families = {'unknown': feed.READ_ACT_TOKENS, 'absent': feed.SOURCE_ANSWER_TOKENS,
+                    'lost': feed.LOSS_TOKENS}
+        for expected, tokens in families.items():
+            for token in tokens:
+                self.assertEqual(expected, feed.reason_bucket(token), token)
+                self.assertEqual(expected, feed.reason_bucket(token + ': with a sentence after it'), token)
+        self.assertTrue(set().union(*families.values()), 'no token is taught to the counter at all')
+
+    def test_a_lost_value_gets_its_own_bucket(self):
+        rows = {'a': {'coverage': {'h2h': 'checked_absent'}, 'absent': {'h2h': 'removed_unwitnessed'}},
+                'b': {'coverage': {'h2h': 'checked_absent'}, 'absent': {'h2h': 'no_meetings'}},
+                'c': {'coverage': {'h2h': 'not_probed'}, 'absent': {'h2h': 'not_read'}}}
+        b = feed.coverage_buckets(rows)['h2h']
+        self.assertEqual({'present': 0, 'absent': 1, 'unknown': 1, 'lost': 1}, b)
+        self.assertEqual(sum(b.values()), 3)
 
     def test_the_two_buckets_are_decided_by_the_rule(self):
         self.assertEqual(feed.reason_bucket('source_unreachable'), 'unknown')

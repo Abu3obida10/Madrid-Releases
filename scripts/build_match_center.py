@@ -6682,6 +6682,70 @@ def kickoff_conflict_counts(rows, rule_breaks):
     }
 
 
+# 2026-12-11 (parent): three states that must not render the same. A field that does not apply yet, a field that does
+# not apply at all, and a field nobody knows are three different facts about a row, and one blank covering all three
+# is the defect the THIN table had been printing for weeks without a verdict.
+NOT_STARTED = 'does not apply yet: the match has not started'
+NOT_ENDED = 'does not apply: the match has not ended'
+NO_CHANNEL = 'nobody knows: no channel is known for this fixture'
+CHANNEL_NO_SCOPE = 'the channel is known and no source states a scope'
+
+# Measured on the served centre at 2026-12-11T13:30Z, 806 rows: these are populated on exactly the finished rows and
+# on nothing else, so their absence is the match state and not a gap.
+END_GATED = ('score_home', 'score_away', 'score_read_before_end', 'score_read_minutes', 'score_source_state')
+# Populated once the whistle has gone: 338 rows, 2 of them not finished.
+START_GATED = ('kickoff_passed_s',)
+# The reasons this function owns, so a value that arrives later clears its own reason and nothing else's.
+STATE_REASONS = (NOT_STARTED, NOT_ENDED, NO_CHANNEL, CHANNEL_NO_SCOPE)
+
+
+def _empty(v):
+    return v is None or v == '' or v == [] or v == {}
+
+
+def mark_state_gated_absence(doc):
+    """Say why a state-gated field is empty, in the row's own `absent` map, and clear the reason when a value arrives.
+
+    `read_at_utc` is deliberately not here. It is a read clock, and a read clock that is missing is a statement about
+    the source rather than about the match: "does not apply yet" would be a claim this build cannot support.
+    """
+    changed = 0
+    for rec in (doc.get('matches') or []):
+        if not isinstance(rec, dict):
+            continue
+        status = rec.get('status')
+        stated = rec.get('absent') if isinstance(rec.get('absent'), dict) else {}
+        for field in END_GATED:
+            if _empty(rec.get(field)) and status != 'finished':
+                # a reason this function does not own is a fact about the field that came from somewhere that knows
+                # more than the match state does, and overwriting it would replace evidence with a guess
+                if field in stated and stated[field] not in STATE_REASONS:
+                    continue
+                if stated.get(field) != NOT_ENDED:
+                    _set_absent(rec, field, NOT_ENDED); changed += 1
+            elif not _empty(rec.get(field)) and (rec.get('absent') or {}).get(field) in STATE_REASONS:
+                _clear_absent(rec, field); changed += 1
+        for field in START_GATED:
+            if _empty(rec.get(field)) and status == 'not_started':
+                if field in stated and stated[field] not in STATE_REASONS:
+                    continue
+                if stated.get(field) != NOT_STARTED:
+                    _set_absent(rec, field, NOT_STARTED); changed += 1
+            elif not _empty(rec.get(field)) and (rec.get('absent') or {}).get(field) in STATE_REASONS:
+                _clear_absent(rec, field); changed += 1
+        if _empty(rec.get('broadcast_scope')):
+            has_channel = bool(rec.get('channel_ar') or rec.get('channel_primary') or rec.get('channel')
+                               or rec.get('channel_alt'))
+            want = CHANNEL_NO_SCOPE if has_channel else NO_CHANNEL
+            if 'broadcast_scope' in stated and stated['broadcast_scope'] not in STATE_REASONS:
+                pass
+            elif stated.get('broadcast_scope') != want:
+                _set_absent(rec, 'broadcast_scope', want); changed += 1
+        elif (rec.get('absent') or {}).get('broadcast_scope') in STATE_REASONS:
+            _clear_absent(rec, 'broadcast_scope'); changed += 1
+    return changed
+
+
 def main(argv=None):
     # The attempt record lives in one module because sixteen guards write it now. This builder called it without
     # importing it, so the call at the end of main raised NameError and the file was never written: at 237c11d33 a
@@ -6983,6 +7047,10 @@ def main(argv=None):
     print('channel_ar: %d rows say not_checked | %d say none_available' % (nc, na))
     fresh, stale, no_read = settle_referee_reading(doc, now_utc())
     print('referee_ar: %d read for this build | %d older | %d with no read time' % (fresh, stale, no_read))
+    _stated = mark_state_gated_absence(doc)
+    if _stated:
+        print('absence: %d row field(s) now say whether they do not apply yet, do not apply, or are not known'
+              % _stated)
     write_attempt(doc, nonnull(doc), False)
     # 2026-12-11 (owner): a claim's reference on a forbidden host is replaced at the write, and the row says what it
     # held. Measured before this: 535 provenance references in this file cited a FotMob page. Scrubbing at the write

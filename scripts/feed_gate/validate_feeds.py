@@ -378,10 +378,13 @@ SPECS.update({
     "match_alerts.json": {"records": "alerts", "required": []},
     "match_channels.json": {"records": "matches", "required": []},
     "match_events.json": {"records": "matches", "required": []},
-    "match_h2h.json": {"records": "fixtures", "required": []},
+    "match_h2h.json": {"records": "fixtures", "required": [], "key": "match_key"},
     "match_live.json": {"records": "rows", "required": []},
     "match_table.json": {"records": "tables", "required": []},
-    "match_team_numbers.json": {"records": "matches", "required": []},
+    # A row per centre fixture: the centre is what every reader starts from, so a fixture it publishes today
+    # and this file does not carry is a lost row, whatever the count says. The key is declared so a baseline
+    # records the fixture instead of its position in the list.
+    "match_team_numbers.json": {"records": "matches", "required": [], "key": "match_key", "centre_rows": True},
     "mobile_channels.json": {"records": "platforms", "required": []},
     "sat_frequencies.json": {"records": "transponders", "required": []},
     "schedule_merge_dec4_7.json": {"records": "matches", "required": []},
@@ -945,6 +948,7 @@ REPORTING_CHECKS = frozenset({
     "kickoff_map_not_compared", "metric_diluted", "metric_dropped_explained",
     "metric_dropped_field", "metric_no_baseline", "metric_ratio_up",
     "record_became_empty", "records_dropped", "records_merged",
+    "records_narrowed", "stale_key_still_published",
     "records_moved_in_window", "stamp_unread", "window_change_unchecked",
     "window_not_declared",
     # A round cell that names no page was read off, emitted by the `round_dropped` block the round cell writes. It
@@ -5084,7 +5088,125 @@ def _renamed_baseline(cov):
     return out
 
 
-def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_margin=None):
+# A row that leaves a file is not a loss until its fixture has left the product, and the gate printed one number
+# for all of them: "records 1063 -> 799, 264 row(s) are gone". The four classes are the whole of the difference, and
+# all four are printed beside that number so a reader sees the split instead of a total.
+#
+#   rekeyed      the same two teams are published today under a different key, so the row moved instead of leaving
+#   played       its kickoff is behind this run, and a file that carries what is ahead stops carrying it
+#   out_of_scope nothing the centre publishes today names it, so it left with its competition and not on its own
+#   lost         the centre still publishes it and this file does not carry it - the only class that fails
+RECORD_CLASSES = ("rekeyed", "played", "out_of_scope", "lost")
+CENTRE_NAME_FIELDS = ("home_ar", "away_ar", "competition_ar", "competition_full_ar")
+_CENTRE_CACHE = {}
+
+
+def centre_vocabulary(dirpath):
+    """What the published centre names today: its match keys, the team pair behind each key, and its names.
+
+    The centre is the file every reader starts from, so it is the authority on whether a fixture is still in the
+    product. A directory with no readable centre returns empty sets, and the caller reads that as "cannot classify",
+    never as "nothing was lost".
+    """
+    path = os.path.join(dirpath, "match_center.json")
+    cached = _CENTRE_CACHE.get(path)
+    if cached is not None:
+        return cached
+    out = {"keys": set(), "pairs": {}, "names": set()}
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        _CENTRE_CACHE[path] = out
+        return out
+    for row in doc.get("matches") or []:
+        if not isinstance(row, dict):
+            continue
+        key = str(row.get("match_key") or "")
+        if not key:
+            continue
+        out["keys"].add(key)
+        parts = key.split("|")
+        if len(parts) == 4:
+            out["pairs"].setdefault((parts[2], parts[3]), set()).add(key)
+        for field in CENTRE_NAME_FIELDS:
+            value = row.get(field)
+            if isinstance(value, str) and value.strip():
+                out["names"].add(value.strip())
+    _CENTRE_CACHE[path] = out
+    return out
+
+
+def _key_parts(key):
+    """date|time|home|away, or None for a key that names something other than a fixture."""
+    parts = str(key).split("|")
+    if len(parts) == 4 and parts[0][:4].isdigit():
+        return parts
+    return None
+
+
+def classify_missing_records(missing, centre, now):
+    """{class: [keys]} for the rows a baseline carried and this build does not.
+
+    A baseline written before the row key was declared on the file records rows by index - #0, #1, ... - and an index
+    is not an identity: it cannot be classified. Those are counted under `unclassifiable` so the caller says that,
+    instead of reading every one of them as gone.
+    """
+    out = {name: [] for name in RECORD_CLASSES}
+    out["unclassifiable"] = 0
+    today = now.strftime("%Y-%m-%d")
+    for key in missing:
+        k = str(key)
+        if k.startswith("#") and k[1:].isdigit():
+            out["unclassifiable"] += 1
+            continue
+        parts = _key_parts(k)
+        if parts is None:
+            # A name or a competition rather than a fixture: the centre naming it today is the whole test.
+            out["lost" if k.strip() in centre["names"] else "out_of_scope"].append(k)
+            continue
+        published = centre["pairs"].get((parts[2], parts[3]))
+        if published and k not in published:
+            out["rekeyed"].append(k)
+        elif k in centre["keys"]:
+            out["lost"].append(k)
+        elif parts[0] < today:
+            out["played"].append(k)
+        else:
+            out["out_of_scope"].append(k)
+    return out
+
+
+def _class_counts(classes):
+    return ", ".join("%d %s" % (len(classes[name]), name.replace("_", " ")) for name in RECORD_CLASSES)
+
+
+def check_stale_keys(keys, centre):
+    """A row published under a key nothing looks up: the fixture moved and the old key stayed behind.
+
+    After a rekey the row has to be served under the key the centre now uses, and the old key has to leave every
+    served file. A file that keeps the old key publishes a row no reader reaches - the same defect as a missing row,
+    except the row sits in the file looking present. The count is the measure and the keys are named.
+    """
+    stale = []
+    for key in keys:
+        parts = _key_parts(key)
+        if parts is None:
+            continue
+        published = centre["pairs"].get((parts[2], parts[3]))
+        if published and str(key) not in published:
+            stale.append(str(key))
+    if not stale:
+        return []
+    stale.sort()
+    return [{"check": "stale_key_still_published",
+             "detail": "%d row(s) are published under a key the centre no longer uses, so no reader looks them up: "
+                       "%s%s" % (len(stale), ", ".join(stale[:6]),
+                                 (" (+%d more)" % (len(stale) - 6)) if len(stale) > 6 else "")}]
+
+
+def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_margin=None,
+                      centre=None, centre_rows=False, now=None):
     """A refresh that keeps every record valid can still ship less data. Compare the counts.
 
     Fields gate on the number of records carrying the field, not on the ratio. A file that grows with
@@ -5096,6 +5218,8 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
     out, reports = [], []
     if not base:
         return {"regressions": out, "reports": reports, "ratchet": {}}
+    centre = centre if centre is not None else {"keys": set(), "pairs": {}, "names": set()}
+    now = now or now_utc()
     metric_margin = metric_margin or {}
     now_cov, base_cov = coverage_of(res), _renamed_baseline(base)
     b_rec = base_cov.get("coverage_rows") or base_cov.get("records") or 0
@@ -5148,9 +5272,68 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                           "reachable - %d key(s) that no longer carry their own row are named in "
                                           "another row's legacy_keys" % (b_rec, n_rec, b_rec, lost, merged)})
             else:
-                out.append({"check": "records_dropped",
-                            "detail": "records %d -> %d (baseline %d): only %d key(s) are accounted for by a merge, "
-                                      "so %d row(s) are gone" % (b_rec, n_rec, b_rec, merged, lost - merged)})
+                # The count fell. Which rows left decides whether that is a loss, and the four classes are printed
+                # beside the number so the split is visible instead of a single total.
+                n_all = set((now_cov.get("sets") or {}).get("rows") or [])
+                gone = sorted(set((base_cov.get("sets") or {}).get("rows") or []) - n_all)
+                classes = classify_missing_records(gone, centre, now)
+                if classes["lost"]:
+                    out.append({"check": "records_dropped",
+                                "detail": "records %d -> %d (baseline %d): %d row(s) the centre still publishes are "
+                                          "not in this file - %s - %s%s"
+                                          % (b_rec, n_rec, b_rec, len(classes["lost"]), _class_counts(classes),
+                                             ", ".join(classes["lost"][:6]),
+                                             (" (+%d more)" % (len(classes["lost"]) - 6))
+                                             if len(classes["lost"]) > 6 else "")})
+                elif classes["unclassifiable"]:
+                    # A baseline that records rows by index cannot name what left. On a file that carries one row per
+                    # centre fixture the live file answers the question the baseline cannot: the number of fixtures
+                    # the centre publishes today that this file does not carry.
+                    # A fixture the centre publishes under a key this file does not use, while the file carries the
+                    # same two teams under a key the centre dropped, is a row published where nothing looks: the
+                    # stale-key check below is the one that names it, and counting it as missing would report one
+                    # defect twice and in the wrong place.
+                    carried = {}
+                    for _k in n_all:
+                        _p = _key_parts(_k)
+                        if _p:
+                            carried.setdefault((_p[2], _p[3]), set()).add(str(_k))
+                    moved = []
+                    gap = []
+                    if centre_rows:
+                        for _k in sorted(set(centre["keys"]) - n_all):
+                            _p = _key_parts(_k)
+                            under = carried.get((_p[2], _p[3])) if _p else None
+                            if under and _k not in under:
+                                moved.append(_k)
+                            else:
+                                gap.append(_k)
+                    gap_classes = classify_missing_records(gap, centre, now) if centre_rows else None
+                    if gap_classes is not None and gap_classes["lost"]:
+                        out.append({"check": "records_dropped",
+                                    "detail": "records %d -> %d (baseline %d): %d fixture(s) the centre publishes "
+                                              "today are not in this file - %s"
+                                              % (b_rec, n_rec, b_rec, len(gap_classes["lost"]),
+                                                 ", ".join(gap_classes["lost"][:6]))})
+                    elif gap_classes is not None:
+                        reports.append({"check": "records_narrowed",
+                                        "detail": "records %d -> %d (baseline %d): the baseline records rows by "
+                                                  "index, so the %d row(s) that left cannot be named by key; nothing "
+                                                  "the centre publishes today is missing from this file (%d of its "
+                                                  "fixtures are carried under a key it no longer uses, and the "
+                                                  "stale-key check names them)"
+                                                  % (b_rec, n_rec, b_rec, lost, len(moved))})
+                    else:
+                        out.append({"check": "records_dropped",
+                                    "detail": "records %d -> %d (baseline %d): the baseline records rows by index "
+                                              "(#0..#%d), so the %d row(s) that left cannot be named or classified "
+                                              "here - the row key is declared on this file now, and the next "
+                                              "baseline will name them"
+                                              % (b_rec, n_rec, b_rec, max(0, b_rec - 1), lost)})
+                else:
+                    reports.append({"check": "records_narrowed",
+                                    "detail": "records %d -> %d (baseline %d): none of the %d row(s) that left is "
+                                              "lost - %s" % (b_rec, n_rec, b_rec, len(gone), _class_counts(classes))})
     b_cr, n_cr = base_cov.get("complete_ratio") or 0.0, now_cov["complete_ratio"]
     # one row is 1/records of a ratio: on a 36-row file two rows move it 5.6%, so the allowance is
     # whichever is larger, the flat margin or two and a half rows' worth of the file
@@ -6714,6 +6897,9 @@ def main(argv=None):
             prev_files = {}
     ctx["prev_files"] = prev_files
 
+    # What the centre publishes today, read once: it is the authority the record classifier and the stale-key check
+    # both read, and it is the same file for every row in this run.
+    centre = centre_vocabulary(a.dir)
     results, regressions, reports = {}, [], []
     for name in wanted:
         spec_path = os.path.join(a.dir, SPECS[name].get("path") or name)
@@ -6731,11 +6917,16 @@ def main(argv=None):
         if res["status"] != "absent":
             verdict = check_regression(res, (base_doc.get("files") or {}).get(name),
                                        margin, record_margin, min_rows,
-                                       limits.get("metric_margin"))
+                                       limits.get("metric_margin"),
+                                       centre=centre, now=ctx["now"],
+                                       centre_rows=bool(SPECS[name].get("centre_rows")))
             for r in verdict["regressions"]:
                 r["file"] = name
                 regressions.append(r)
             for r in verdict["reports"]:
+                r["file"] = name
+                reports.append(r)
+            for r in check_stale_keys((res.get("sets") or {}).get("rows") or [], centre):
                 r["file"] = name
                 reports.append(r)
             if verdict.get("ratchet") and base_doc:

@@ -306,5 +306,129 @@ class TheReasonReaderKnowsWhereAReasonCanBeWritten(unittest.TestCase):
         self.assertIn('stopped.reasons', detail)
 
 
+def served(records, keys, **over):
+    res = {'status': 'ok', 'records': records, 'content_records': records, 'complete_ratio': 1.0,
+           'sets': {'rows': list(keys)}, 'fields': {}, 'metrics': {}}
+    res.update(over)
+    return res
+
+
+def baseline_of(records, keys):
+    return {'records': records, 'content_records': records, 'complete_ratio': 1.0,
+            'sets': {'rows': list(keys)}, 'fields': {}, 'metrics': {}}
+
+
+def centre_vocab(*keys):
+    out = {'keys': set(), 'pairs': {}, 'names': set()}
+    for k in keys:
+        out['keys'].add(k)
+        parts = k.split('|')
+        if len(parts) == 4:
+            out['pairs'].setdefault((parts[2], parts[3]), set()).add(k)
+    return out
+
+
+NOW = V.dt.datetime(2026, 12, 11, 0, 30, tzinfo=V.dt.timezone.utc)
+
+
+class ARecordThatLeftIsClassifiedBeforeItIsCalledLost(unittest.TestCase):
+    """Four classes, named in the code, and only one of them fails.
+
+    Owner (parent): the gate counted records and printed one number, so a baseline that had moved a row to a new key
+    read exactly like a file that had thrown the row away. The count is not the finding; which row left is. The four
+    classes are written down here and in the gate under the same names, because a class the reader has to guess at is
+    a class nobody checks.
+
+    Only `lost` fails: the centre still publishes the fixture and the file does not carry it. A row that moved to a
+    new key, a fixture whose kickoff has passed, and a fixture the centre does not name at all are reported with
+    their count beside the number that used to stand alone.
+    """
+
+    def test_the_four_classes_are_the_ones_the_gate_prints(self):
+        self.assertEqual(V.RECORD_CLASSES, ('rekeyed', 'played', 'out_of_scope', 'lost'))
+
+    def test_a_row_published_under_another_key_is_rekeyed_not_lost(self):
+        key = '2026-12-16|20:00|ys:494050|ys:9867'
+        classes = V.classify_missing_records([key], centre_vocab('2026-12-17|18:00|ys:494050|ys:9867'), NOW)
+        self.assertEqual(classes['rekeyed'], [key])
+        self.assertEqual(classes['lost'], [])
+
+    def test_a_fixture_whose_kickoff_has_passed_is_played_not_lost(self):
+        key = '2026-12-01|19:00|ys:8005|ys:494050'
+        classes = V.classify_missing_records([key], centre_vocab(), NOW)
+        self.assertEqual(classes['played'], [key])
+        self.assertEqual(classes['lost'], [])
+
+    def test_a_fixture_the_centre_still_publishes_is_lost(self):
+        key = '2026-12-28|15:00|ys:585662|ys:205189'
+        classes = V.classify_missing_records([key], centre_vocab(key), NOW)
+        self.assertEqual(classes['lost'], [key])
+
+    def test_a_future_fixture_nothing_names_is_out_of_scope(self):
+        key = '2026-12-20|15:00|ys:1|ys:2'
+        classes = V.classify_missing_records([key], centre_vocab(), NOW)
+        self.assertEqual(classes['out_of_scope'], [key])
+        self.assertEqual(classes['lost'], [])
+
+    def test_a_name_the_centre_still_uses_is_lost_and_one_it_does_not_is_scope(self):
+        centre = centre_vocab()
+        centre['names'] = {'الأهلي'}
+        classes = V.classify_missing_records(['الأهلي', 'إلتشي'], centre, NOW)
+        self.assertEqual(classes['lost'], ['الأهلي'])
+        self.assertEqual(classes['out_of_scope'], ['إلتشي'])
+
+    def test_a_real_loss_still_fails_the_record_check(self):
+        key = '2026-12-28|15:00|ys:585662|ys:205189'
+        verdict = V.check_regression(served(1, ['2026-12-27|15:00|ys:1|ys:2']),
+                                     baseline_of(2, ['2026-12-27|15:00|ys:1|ys:2', key]),
+                                     0.0, 0.0, 0, centre=centre_vocab(key), now=NOW)
+        details = [r['detail'] for r in verdict['regressions'] if r['check'] == 'records_dropped']
+        self.assertEqual(len(details), 1)
+        self.assertIn('1 row(s) the centre still publishes', details[0])
+        self.assertIn(key, details[0])
+
+    def test_rows_that_only_aged_out_report_instead_of_failing(self):
+        old = '2026-12-01|19:00|ys:8005|ys:494050'
+        verdict = V.check_regression(served(1, ['2026-12-27|15:00|ys:1|ys:2']),
+                                     baseline_of(2, ['2026-12-27|15:00|ys:1|ys:2', old]),
+                                     0.0, 0.0, 0, centre=centre_vocab(), now=NOW)
+        self.assertEqual([r['check'] for r in verdict['regressions']], [])
+        details = [r['detail'] for r in verdict['reports'] if r['check'] == 'records_narrowed']
+        self.assertEqual(len(details), 1)
+        self.assertIn('1 played', details[0])
+        self.assertIn('0 lost', details[0])
+
+    def test_a_baseline_that_records_rows_by_index_is_named_not_counted(self):
+        now_keys = ['2026-12-27|15:00|ys:1|ys:2', '2026-12-28|15:00|ys:3|ys:4']
+        verdict = V.check_regression(served(2, now_keys), baseline_of(3, ['#0', '#1', '#2']),
+                                     0.0, 0.0, 0, centre=centre_vocab(*now_keys), now=NOW, centre_rows=True)
+        self.assertEqual([r['check'] for r in verdict['regressions']], [])
+        details = [r['detail'] for r in verdict['reports'] if r['check'] == 'records_narrowed']
+        self.assertEqual(len(details), 1)
+        self.assertIn('records rows by index', details[0])
+
+    def test_a_fixture_carried_under_a_dropped_key_is_not_counted_missing(self):
+        # The live shape on the served files: the centre moved the fixture to 15:00, the file still carries it under
+        # 18:00. Counting it as missing would report one defect twice, and in the file that has the row.
+        centre_key = '2026-12-14|15:00|ys:585662|ys:103017'
+        stale_key = '2026-12-14|18:00|ys:585662|ys:103017'
+        verdict = V.check_regression(served(2, [stale_key, '2026-12-27|15:00|ys:1|ys:2']),
+                                     baseline_of(3, ['#0', '#1', '#2']), 0.0, 0.0, 0,
+                                     centre=centre_vocab(centre_key, '2026-12-27|15:00|ys:1|ys:2'),
+                                     now=NOW, centre_rows=True)
+        self.assertEqual([r['check'] for r in verdict['regressions']], [])
+        details = [r['detail'] for r in verdict['reports'] if r['check'] == 'records_narrowed']
+        self.assertIn('1 of its fixtures are carried under a key it no longer uses', details[0])
+
+    def test_a_row_under_a_key_the_centre_dropped_is_reported(self):
+        reports = V.check_stale_keys(['2026-12-14|18:00|ys:585662|ys:103017'],
+                                     centre_vocab('2026-12-14|15:00|ys:585662|ys:103017'))
+        self.assertEqual(reports[0]['check'], 'stale_key_still_published')
+        self.assertIn('2026-12-14|18:00|ys:585662|ys:103017', reports[0]['detail'])
+
+    def test_a_row_under_the_key_the_centre_uses_is_not_stale(self):
+        self.assertEqual(V.check_stale_keys(['2026-12-14|15:00|ys:585662|ys:103017'],
+                                            centre_vocab('2026-12-14|15:00|ys:585662|ys:103017')), [])
+
 if __name__ == '__main__':
     unittest.main()

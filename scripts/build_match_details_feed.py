@@ -3868,13 +3868,34 @@ def apply_goals_absence(doc):
 def stats_block(st):
     if not st or not st.get('stats'):
         return None
-    rows = [{'key': s.get('key'), 'label_ar': s.get('label_ar'), 'home': s.get('home'),
-             'away': s.get('away'), 'state': s.get('status'),
-             'sources': [{'source': x.get('source'), 'url': x.get('url'),
-                          'read_at_utc': x.get('read_at_utc'), 'home': x.get('home'),
-                          'away': x.get('away')} for x in (s.get('sources') or [])]}
-            for s in st['stats']]
-    return {'rows': rows, 'source': S_STATS, 'read_at_utc': st.get('updated_at')}
+    def shaped(s):
+        return {'key': s.get('key'), 'label_ar': s.get('label_ar'), 'home': s.get('home'),
+                'away': s.get('away'), 'state': s.get('status'),
+                'sources': [{'source': x.get('source'), 'url': x.get('url'),
+                             'read_at_utc': x.get('read_at_utc'), 'home': x.get('home'),
+                             'away': x.get('away')} for x in (s.get('sources') or [])]}
+    rows = [shaped(s) for s in st['stats']]
+    block = {'rows': rows, 'source': S_STATS, 'read_at_utc': st.get('updated_at')}
+    # A field whose two readings disagree leaves `stats` and lands in `stats_conflicts` with both readings and the
+    # pages they came from. This block used to stop at `stats`, so the record of the disagreement was written into
+    # match_stats.json and never reached the document the screen reads: the tab showed an empty field and the file it
+    # was read from said `kله تمام`. Measured on the served pair 2026-12-11: match_stats.json carried 10 conflicted
+    # fields on 9 rows, and 0 of the 1,454 published documents carried `stats_conflicts` anywhere. The conflict is
+    # carried now, with its rule, and the field stays out of `rows` - no side is chosen here, because a choice made
+    # by the builder would be the same erasure with a nicer shape.
+    conflicts = [shaped(s) for s in (st.get('stats_conflicts') or [])]
+    if conflicts:
+        for c in conflicts:
+            c['rule'] = next((s.get('rule') for s in (st.get('stats_conflicts') or [])
+                              if s.get('key') == c.get('key') and s.get('rule')), None)
+            c['served'] = None
+            c['why_served_nothing'] = ('the two readings disagree, so the field is published as a conflict with both '
+                                       'of them and no value is drawn for it')
+        block['conflicts'] = conflicts
+    unverified = [shaped(s) for s in (st.get('stats_unverified') or [])]
+    if unverified:
+        block['unverified'] = unverified
+    return block
 
 
 FOTMOB_MATCH_URL = re.compile(r'fotmob\.com/match/(\d+)')

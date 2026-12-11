@@ -28,7 +28,13 @@ HAND_WRITTEN = {'lineup_alias_evidence.json', 'served_readers_evidence.json', 'l
 
 
 def _names(node, consts):
-    """The .json names a call or expression names, resolving module constants one level deep."""
+    """The .json names a call or expression names, resolving module constants one level deep.
+
+    2026-12-12 (parent): `consts` now also carries `name = CONST` and `name = other_name` assignments from
+    anywhere in the module, not only its top level. `build_player_names_ar.py` writes
+    `os.replace(tmp, path)` with `path = OUT` two lines up, and a scan that read only module constants called the
+    file's writer unknown - the ledger then reported a file rebuilt every cycle as written outside the repo.
+    """
     out = []
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         if node.value.endswith('.json'):
@@ -47,6 +53,11 @@ def _names(node, consts):
 
 
 WRITERS = {'write', 'write_json', 'save', 'save_feed', 'dump_json', 'write_text', 'write_doc', 'publish'}
+# 2026-12-12 (parent): writing a temporary file and moving it into place is the correct way to publish one - a
+# reader never sees half a file. A scan that only knows open(..., 'w') calls that writer's output "written outside
+# the repo": player_names_ar.json is rebuilt every cycle and the ledger called it external. The destination is the
+# second argument of os.replace / os.rename / shutil.move.
+ATOMIC_MOVES = {'replace', 'rename', 'move'}
 
 
 def scan(root=ROOT):
@@ -64,8 +75,15 @@ def scan(root=ROOT):
         except (OSError, UnicodeDecodeError, SyntaxError):
             continue
         consts = {}
-        for node in tree.body:
+        # every assignment in the module, not only the top level: `path = OUT` two lines above
+        # `os.replace(tmp, path)` is where the destination actually lives.
+        for node in ast.walk(tree):
             if not isinstance(node, ast.Assign):
+                continue
+            if isinstance(node.value, ast.Name) and node.value.id in consts:
+                for t in node.targets:
+                    if isinstance(t, ast.Name):
+                        consts.setdefault(t.id, consts[node.value.id])
                 continue
             value = node.value
             name = None
@@ -106,6 +124,9 @@ def scan(root=ROOT):
                 kind = 'writers' if 'w' in mode or 'a' in mode else 'readers'
             elif fname in WRITERS:
                 names = _names(node.args[0], consts) if node.args else []
+                kind = 'writers'
+            elif fname in ATOMIC_MOVES:
+                names = _names(node.args[1], consts) if len(node.args) > 1 else []
                 kind = 'writers'
             else:
                 names = []

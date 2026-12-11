@@ -607,7 +607,14 @@ def main():
                  'mapped. Since 2026-12-11 a third input is read: the squad names in team_blocks/, searched by the '
                  'same rule and tied to the Arabic club name the centre prints for that team id. Those names are '
                  'counted under team_page_* and listed in data/player_names_worklist.json, not in unresolved, '
-                 'which stays the list of names the feed itself could not resolve.'),
+                 'which stays the list of names the feed itself could not resolve. '
+                 'A reader that joins on a name may take the Arabic rendering of a Latin string from here and '
+                 'nothing else: محمد صلاح is the correct Arabic for "Mohamed Salah" whichever Salah the row '
+                 'belongs to. The moment a reader takes a club, a position, a nationality or a shirt number from '
+                 'here it is claiming an identity, and it must join on the 365 athlete id - which the star rows do '
+                 'not carry, because the page that prints them is FotMob\'s and its player ids are its own '
+                 '(measured 2026-12-11: 1,026 star rows, every one with an id, none of them in this map). A row '
+                 'matched on a name says so in name_ar_matched_by.'),
         'counts': {
             'latin_names': len(latin),
             'latin_names_in_scorer_file': len(extra),

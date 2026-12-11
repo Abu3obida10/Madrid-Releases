@@ -7070,12 +7070,37 @@ def team_info_block(side, tid, club_profile, tb, crests, now=None):
 
 
 def player_entry(p, names, tb):
-    """One player: his Arabic name only when a source states it, his numbers only when the page carries them."""
+    """One player: his Arabic name only when a source states it, his numbers only when the page carries them.
+
+    2026-12-11 (parent): what this join may supply is the Arabic rendering of a Latin string, and nothing else.
+    `محمد صلاح` is the correct Arabic for "Mohamed Salah" whichever Salah he is, so a name match here is not a claim
+    about which man the row belongs to - it is answering how this string is written in Arabic. The identity-bearing
+    thing was the numbers, and the numbers come off the row this page printed, never off the map.
+
+    The id is still tried first, because where an id exists it is strictly better and costs nothing: the row's
+    `player_id` is the id of the source that printed it (FotMob), the map's `athlete_id` is 365's, and measured on
+    2026-12-11 the two spaces share nothing at all - 1,026 star rows, every one with an id, none of them in the map.
+    So the id branch is a door that is closed today and correct the day it opens. The name branch labels itself with
+    `name_ar_matched_by`, the same way the scorers lane does.
+
+    The moment this function starts supplying a club, a position, a nationality or a shirt number, it is claiming an
+    identity and it must have an id. That line is the whole point of the distinction.
+    """
     pid = str(p.get('player_id') or '')
     e = {}
-    exact, by_norm = names if isinstance(names, tuple) else (names or {}, {})
+    if isinstance(names, tuple):
+        exact, by_norm = (names + ({}, {}))[:2]
+        by_id = names[2] if len(names) > 2 else {}
+    else:
+        exact, by_norm, by_id = (names or {}), {}, {}
     latin = str(p.get('name_latin') or '')
-    cur = exact.get(latin) or by_norm.get(norm(latin))
+    cur, how = None, None
+    if pid and pid in by_id:
+        cur, how = by_id[pid], 'athlete_id'
+    elif latin in exact:
+        cur, how = exact[latin], 'exact_name'
+    elif by_norm.get(norm(latin)):
+        cur, how = by_norm[norm(latin)], 'folded_name'
     cur_ar = None
     if isinstance(cur, dict):
         cur_ar = cur.get('ar') or cur.get('name_ar')
@@ -7085,6 +7110,7 @@ def player_entry(p, names, tb):
         e['name_ar'] = cur_ar
         e['name_ar_source'] = 'source'
         e['name_ar_source_url'] = (cur.get('source_url') if isinstance(cur, dict) else None) or None
+        e['name_ar_matched_by'] = how
     elif p.get('name_ar') and p.get('name_ar_source') == 'curated':
         e['name_ar'] = p['name_ar']
         e['name_ar_source'] = 'curated'
@@ -7672,7 +7698,15 @@ def main():
         _n = norm(_k)
         if _n:
             _pn_norm.setdefault(_n, []).append(_v)
-    player_names_ar = (_pn, {k: v[0] for k, v in _pn_norm.items() if len(v) == 1})
+    # 2026-12-11 (parent): the athlete id is the join. The map carries `athlete_id` on 4,290 of its 4,291 entries, and
+    # the team page states the same id on the row, so a star row can be matched on the id it already carries instead
+    # of on a display name that two men share. Indexed here rather than in the caller so every reader of this map
+    # gets the same one.
+    _pn_id = {}
+    for _v in _pn.values():
+        if isinstance(_v, dict) and _v.get('athlete_id') is not None:
+            _pn_id.setdefault(str(_v['athlete_id']), _v)
+    player_names_ar = (_pn, {k: v[0] for k, v in _pn_norm.items() if len(v) == 1}, _pn_id)
     lineups = {}
     ldir = os.path.join(ROOT, 'lineups')
     if os.path.isdir(ldir):

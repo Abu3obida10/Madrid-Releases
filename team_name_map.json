@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_at": "2026-12-11T00:33:06Z",
- "scope_date": "2026-12-11,2026-12-12",
+ "generated_at": "2026-12-11T00:53:24Z",
+ "scope_date": "--write",
  "name_layer": "every name match_center.json publishes, not only the scope dates",
  "rule": "name -> team_id when exactly one id carries that normalised name, or when match_center itself uses the name beside exactly one id (the other ids are written as refused, and the name is listed in unresolved with them). Ambiguous or unknown names with no centre use stay unresolved with their candidates. team_id is the id used by team_crests.json ys_team_id and by match_table.json rows.",
  "resolved": {
@@ -3451,11 +3451,7 @@
     "match_table",
     "team_canon"
    ],
-   "independent_sources": 6,
-   "decided_by": "match_center carries this name beside this team id",
-   "refused": {
-    "189689": "the centre publishes this name under 8524 on its own match rows"
-   }
+   "independent_sources": 6
   },
   "أودينيزي": {
    "team_id": "8600",
@@ -4900,11 +4896,7 @@
     "match_channels",
     "match_live"
    ],
-   "independent_sources": 3,
-   "decided_by": "match_center carries this name beside this team id",
-   "refused": {
-    "8633": "the centre publishes this name under 8127 on its own match rows"
-   }
+   "independent_sources": 3
   },
   "بافوس": {
    "team_id": "2137",
@@ -5039,16 +5031,6 @@
    "status": "refused_centre_use"
   },
   {
-   "name": "أتالانتا",
-   "candidates": [
-    "189689"
-   ],
-   "refused_because": {
-    "189689": "the centre publishes this name under 8524 on its own match rows"
-   },
-   "status": "refused_centre_use"
-  },
-  {
    "name": "بلاك بولز",
    "candidates": [
     "102106"
@@ -5092,16 +5074,6 @@
    "name": "تشيلي",
    "candidates": [],
    "status": "unresolved"
-  },
-  {
-   "name": "ميالبي",
-   "candidates": [
-    "8633"
-   ],
-   "refused_because": {
-    "8633": "the centre publishes this name under 8127 on its own match rows"
-   },
-   "status": "refused_centre_use"
   }
  ],
  "ambiguous_names_in_index": {
@@ -5221,17 +5193,9 @@
    "102106",
    "1379116"
   ],
-  "أتالانتا": [
-   "189689",
-   "8524"
-  ],
   "الهلال السعودي": [
    "102769",
    "2529"
-  ],
-  "ميالبي": [
-   "8127",
-   "8633"
   ],
   "Al Hilal": [
    "102769",
@@ -6452,5 +6416,21 @@
    "proposed_name_ar": null
   }
  },
- "index_teams": 825
+ "index_teams": 825,
+ "joins_refused": [
+  {
+   "source": "kickoff_map",
+   "match_key": "2026-12-17|20:00|ys:189689|ys:8633",
+   "row_home": "أتالانتا",
+   "row_away": "ميالبي",
+   "centre_home": "ريال أفيلا",
+   "centre_away": "ريال مدريد",
+   "centre_ids": [
+    189689,
+    8633
+   ],
+   "reason": "the row's home name is tied to 8524 elsewhere in this index, and the centre row it joined by key carries 189689 at home"
+  }
+ ],
+ "joins_refused_rule": "a row another lane joins to the centre by match_key contributes its names only when those names fit the centre row: a name this index already ties to another team id is a contradiction and the row is refused with the reason written here, never silently dropped"
 }

@@ -23,7 +23,9 @@ def load(p):
 
 
 def norm(s):
-    s = ''.join(ch for ch in (s or '').lower() if ch.isalnum() or ch == ' ')
+    # `BeIN Sport Max 4` and `beIN Sports Max 4` are one channel spelled two ways; without folding the plural the
+    # layer row looked absent and the channel was reported as a capture gap while a capture carried it.
+    s = ''.join(ch for ch in (s or '').lower() if ch.isalnum() or ch == ' ').replace('sports', 'sport')
     for w in (' hd', ' arabic', ' uhd', ' 4k'):
         s = s.replace(w, '')
     return ' '.join(s.split())
@@ -34,8 +36,9 @@ def main():
     layer = load('channel_sat_map.json')
     freqs = load('sat_frequencies.json')
     in_layer = {c['id'] for c in layer['channels']}
-    by_name = {}
+    by_name, by_name_all = {}, {}
     for c in layer['channels']:
+        by_name_all.setdefault(norm(c['name']), []).append(c['id'])
         by_name.setdefault(norm(c['name']), c)
         if c.get('name_ar'):
             by_name.setdefault(norm(c['name_ar']), c)
@@ -74,6 +77,18 @@ def main():
         # Owner 2026-12-11: merge only what has all three legs - name, frequency, country. A twin whose names differ
         # only by the 4K token is a different feed, not the same channel under two ids, so it stays separate.
         merge, merge_evidence = None, []
+        ambiguous = [i for i in by_name_all.get(norm(c.get('ledger_name') or c['channel_id']), []) if i != c['channel_id']]
+        if twin and len(ambiguous) > 1:
+            # two layer ids fold to one name (`beinsportsmax5` and `beinsportsmax5arabic`): the registry row does not
+            # say which feed it is, so picking one by dict order would be a guess dressed as a merge.
+            rows.append({'channel_id': c['channel_id'], 'channel_ar': c.get('channel_ar'),
+                         'ledger_name': c.get('ledger_name') or c['channel_id'], 'kind': c.get('kind'),
+                         'in_layer_under_another_id': None, 'in_layer_transponders': [],
+                         'merge_into': None, 'ambiguous_with': sorted(ambiguous), 'capture_gap': None,
+                         'merge_evidence': ['two layer ids fold to this name: %s - the registry row does not say '
+                                            'which feed it is' % ', '.join(sorted(ambiguous))],
+                         'registry_lines': detail, 'why': sorted(set(reasons))})
+            continue
         if twin:
             four_k = (('4k' in (c.get('ledger_name') or '').lower().replace(' ', '')) !=
                       ('4k' in (twin['name'] or '').lower().replace(' ', '')))
@@ -113,7 +128,8 @@ def main():
            'groups': {'merge_into_a_layer_id': sum(1 for r in rows if r['merge_into']),
                       'keep_separate_after_checking': sum(1 for r in rows if r['in_layer_under_another_id'] and not r['merge_into']),
                       'capture_gap': sum(1 for r in rows if r['capture_gap']),
-                      'platform_row_not_a_gap': sum(1 for r in rows if not r['registry_lines'])},
+                      'platform_row_not_a_gap': sum(1 for r in rows if not r['registry_lines']),
+                      'ambiguous_needs_the_registry_to_say': sum(1 for r in rows if r.get('ambiguous_with'))},
            'channels': sorted(rows, key=lambda r: r['channel_id'])}
     if '--write' in sys.argv:
         json.dump(doc, open(OUT, 'w', encoding='utf8'), ensure_ascii=False, indent=1)

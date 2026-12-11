@@ -1,13 +1,14 @@
 {
  "schema": "registry-channels-not-in-layer/1",
- "generated_at": "2026-12-11T01:26:38Z",
+ "generated_at": "2026-12-11T01:26:50Z",
  "rule": "A channel is in the layer only when a capture places it on a transponder. The layer guard refuses a row with no captured transponder and sat_frequencies.json takes a frequency only from a capture, so these stay out until a capture covers them. No exception is allowed for one of them: the exception is the door the false \"verified\" field came through.",
  "count": 28,
  "groups": {
-  "merge_into_a_layer_id": 6,
+  "merge_into_a_layer_id": 5,
   "keep_separate_after_checking": 2,
-  "capture_gap": 4,
-  "platform_row_not_a_gap": 16
+  "capture_gap": 3,
+  "platform_row_not_a_gap": 16,
+  "ambiguous_needs_the_registry_to_say": 2
  },
  "channels": [
   {
@@ -232,11 +233,17 @@
    "channel_ar": "بي إن ماكس 4",
    "ledger_name": "beIN Sports Max 4",
    "kind": "tv",
-   "in_layer_under_another_id": null,
-   "in_layer_transponders": [],
-   "merge_into": null,
-   "merge_evidence": [],
-   "capture_gap": "the registry has a frequency and no capture has a transponder there carrying this channel",
+   "in_layer_under_another_id": "beinsportsmax4",
+   "in_layer_transponders": [
+    "astra-1n-123247v",
+    "es-hail-2-108500h",
+    "eutelsat-8-west-b-126045h"
+   ],
+   "merge_into": "beinsportsmax4",
+   "merge_evidence": [
+    "name matches 'BeIN Sport Max 4'; frequency 26.0E 10850.0 matches a captured transponder of the layer row; country ['France', 'Qatar']"
+   ],
+   "capture_gap": null,
    "registry_lines": [
     {
      "satellite": "Es'hail-2",
@@ -265,16 +272,17 @@
    "channel_ar": "بي إن ماكس 5",
    "ledger_name": "beIN Sports Max 5",
    "kind": "tv",
-   "in_layer_under_another_id": "beinsportsmax5arabic",
-   "in_layer_transponders": [
-    "es-hail-2-108500h",
-    "eutelsat-8-west-b-110542h"
-   ],
-   "merge_into": "beinsportsmax5arabic",
-   "merge_evidence": [
-    "name matches 'beIN Sports Max 5 Arabic'; frequency 26.0E 10850.0 matches a captured transponder of the layer row; country ['Qatar']"
+   "in_layer_under_another_id": null,
+   "in_layer_transponders": [],
+   "merge_into": null,
+   "ambiguous_with": [
+    "beinsportsmax5",
+    "beinsportsmax5arabic"
    ],
    "capture_gap": null,
+   "merge_evidence": [
+    "two layer ids fold to this name: beinsportsmax5, beinsportsmax5arabic - the registry row does not say which feed it is"
+   ],
    "registry_lines": [
     {
      "satellite": "Es'hail-2",
@@ -303,16 +311,17 @@
    "channel_ar": "بي إن ماكس 6",
    "ledger_name": "beIN Sports Max 6",
    "kind": "tv",
-   "in_layer_under_another_id": "beinsportsmax6arabic",
-   "in_layer_transponders": [
-    "es-hail-2-108100v",
-    "eutelsat-7-west-a-122452v"
-   ],
-   "merge_into": "beinsportsmax6arabic",
-   "merge_evidence": [
-    "name matches 'beIN Sports Max 6 Arabic'; frequency 26.0E 10810.0 matches a captured transponder of the layer row; country ['Qatar']"
+   "in_layer_under_another_id": null,
+   "in_layer_transponders": [],
+   "merge_into": null,
+   "ambiguous_with": [
+    "beinsportsmax6",
+    "beinsportsmax6arabic"
    ],
    "capture_gap": null,
+   "merge_evidence": [
+    "two layer ids fold to this name: beinsportsmax6, beinsportsmax6arabic - the registry row does not say which feed it is"
+   ],
    "registry_lines": [
     {
      "satellite": "Es'hail-2",

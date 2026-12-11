@@ -189,7 +189,12 @@ class PublishedTreeTest(unittest.TestCase):
     # a number here may only go down, and the build that lowers one lowers the number in this table with it.
     # The reason this is a ratchet and not a zero: the lane's own workflow runs this file before it builds, so a
     # strict zero on a tree the last build already published blocks the build that would satisfy it.
-    MISSING_CEILING = {'form': 41, 'h2h': 469, 'goals': 13, 'table_full': 604, 'team_rating': 257}
+    # Lowered on 2026-12-11 with the cycle that moved them, which is the rule this ceiling was shipped under:
+    # whoever improves the number lowers it in the same commit. Measured on the served index at
+    # 2026-12-11T07:55:41Z, 1,063 rows: form 0 (was 41), h2h 9 (was 469), team_rating 0 (was 257),
+    # table_full 257 (was 604, and 0 once the rebuild pass lands), goals 13 (unchanged - work not done, not a
+    # reason missing).
+    MISSING_CEILING = {'form': 0, 'h2h': 9, 'goals': 13, 'table_full': 257, 'team_rating': 0}
 
     def _missing_from_index(self):
         """Per field, the rows the served index counts as `missing`, read from the file the owner quotes.

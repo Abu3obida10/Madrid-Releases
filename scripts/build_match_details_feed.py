@@ -1040,6 +1040,85 @@ INTERNAL_STOP_MARKERS = ('the_document_publishes_a_value_at_this_path',
                          'reason_for_a_field_the_stop_does_not_name')
 
 
+UNVERIFIED_SCORE_REASON = 'score_unverified'
+
+
+def drop_an_unverified_score(doc, centre_row):
+    """A score nobody can prove is not published, and the document says so instead.
+
+    Measured on the served centre at 2026-12-11T11:03:12Z: 291 rows `sourced`, 45 `unverified`, 470 with no score.
+    All 45 unverified rows are finished matches - they carry a score and name no page it was read from, which is what
+    `score_source_state` means. One of them, `2026-12-10|17:45|ys:9752|ys:7758`, published 0-1 for a match the
+    source it names (365scores game 4828859) ended 2-0: two goals for the home side at 34' and 90+2. A wrong score on
+    the hero is the worst number this file can carry, because a reader has no way to doubt it and every other block
+    on the screen is read in its light. A document with no score is a smaller problem than a document with the wrong
+    one, so the value goes and the reason stays.
+    """
+    if not isinstance(doc, dict):
+        return 0
+    score = doc.get('score')
+    if not isinstance(score, dict) or score.get('home') is None:
+        return 0
+    # A document with no centre row is a different defect (a ghost, or a fixture outside the centre's coverage) and
+    # its score is not this function's to judge: 226 of the 271 rows a first pass dropped were rows the centre does
+    # not carry, not rows the centre cannot prove. Only a row the centre carries and cannot back is dropped here.
+    if not isinstance(centre_row, dict):
+        return 0
+    if centre_row.get('score_source_state') == 'sourced':
+        return 0
+    if score.get('verified_url'):
+        return 0
+    doc.pop('score', None)
+    doc.pop('score_at_validation', None)
+    absent = doc.get('absent')
+    if not isinstance(absent, dict):
+        absent = {}
+        doc['absent'] = absent
+    absent['score'] = ('%s: the row carries a score and names no page it was read from, so nothing can check it; '
+                       'a score nobody can prove is not published' % UNVERIFIED_SCORE_REASON)
+    return 1
+
+
+def drop_banned_player_numbers(doc):
+    """The numbers beside a player's name go when the page they were read off is one this project refuses.
+
+    Measured over the 1,454 served documents at 2026-12-11T10:28:23Z: 4,401 star rows, and every one of them
+    carries `value_source_banned_host: www.fotmob.com` beside a `numbers` block - the season goals, assists and
+    rating that the screen prints as the match's top players. Knowing and publishing anyway is the worst version of
+    this: the file records its own violation and nothing acts on it. 365scores, the source this lane is allowed to
+    read, publishes no rating at all (0 rating fields in its game payload), so the honest state is that we do not
+    have ratings and the screen says so.
+    """
+    dropped = 0
+    players = (doc or {}).get('players')
+    if not isinstance(players, dict):
+        return 0
+    absent = doc.get('absent')
+    if not isinstance(absent, dict):
+        absent = {}
+        doc['absent'] = absent
+    for side in ('home', 'away'):
+        block = players.get(side)
+        if not isinstance(block, dict):
+            continue
+        rows = block.get('stars') or []
+        for i, r in enumerate(rows):
+            if not isinstance(r, dict):
+                continue
+            banned = r.get('value_source_banned_host') or (r.get('source_url') == 'not_permitted_source')
+            if not banned or 'numbers' not in r:
+                continue
+            r.pop('numbers', None)
+            dropped += 1
+            absent['players.%s.stars.%d.numbers' % (side, i)] = (
+                'not_permitted_source: the numbers beside this name were read from a page this project refuses to '
+                'publish, and the permitted source states no rating for any player')
+        if not any(isinstance(r, dict) and 'numbers' in r for r in rows) and rows:
+            block['numbers_absent'] = ('not_permitted_source: the permitted source publishes no rating, and the '
+                                       'page that carried one is excluded')
+    return dropped
+
+
 def drop_internal_stop_markers(doc):
     """Take the two internal markers out of `stopped_removed`, and out of the file.
 
@@ -7622,6 +7701,8 @@ def main():
     stop_names_rejected = 0
     stops_cleared = 0
     reasons_tokenised = 0
+    ratings_dropped = 0
+    _centre_by_key = {r.get('match_key'): r for r in (centre.get('matches') or []) if isinstance(r, dict)}
     unwitnessed_refused = 0
     probed_unread_examples = []
     unread_indexed = 0
@@ -9037,6 +9118,8 @@ def main():
         rejected = len(reject_non_field_names(_doc, published_doc(_mk)))
         stale_absent_dropped(_doc, _doc.get('absent'))
         cleared += drop_internal_stop_markers(_doc)
+        cleared += drop_an_unverified_score(_doc, _centre_by_key.get(_mk))
+        ratings_dropped += drop_banned_player_numbers(_doc)
         tokenised = tokenise_reason_values(_doc)
         return cleared, rejected, tokenised
 

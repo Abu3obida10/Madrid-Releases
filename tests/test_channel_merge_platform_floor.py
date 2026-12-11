@@ -55,6 +55,20 @@ class TheFloorIsMeasured(unittest.TestCase):
         self.assertIsNotNone(line)
         self.assertIn('arithmetic', line)
 
+    def test_the_floor_does_not_count_a_terrestrial_row(self):
+        # a terrestrial channel sits on no platform by definition, so its row can never contribute a value to a
+        # floor and must not be able to hold one above what the file can carry (parent 2026-12-11)
+        rows = rows_with(201, 3) + [{'match_key': 'k2', 'broadcasts': [
+            {'platform': 'beIN', 'channel': 'الوطنية (بث أرضي)', 'channel_kind': 'terrestrial'}]}]
+        self.assertEqual(cm.platform_floor(rows), 201)
+
+    def test_the_run_is_counted_on_the_floor_s_own_basis(self):
+        # the two sides of the comparison are made the same way: a value on a terrestrial row is not a value
+        rows = [{'match_key': 'k', 'broadcasts': [{'platform': 'beIN', 'channel_kind': 'terrestrial'}]}]
+        self.assertEqual(cm.platform_value(rows), 0)
+        line = cm.platform_refusal(1, 1, 0, 1, cm.platform_value(rows))
+        self.assertIsNotNone(line, 'a terrestrial value satisfied a floor it does not count toward')
+
     def test_a_real_drop_in_a_row_is_still_blocking(self):
         # the per-row check is untouched: a platform that was filled and would go empty still refuses the write
         prev_platform = {cm.row_key('k', {'channel': 'beIN 1', 'channel_id': 'beinsports1'}): 'beIN'}

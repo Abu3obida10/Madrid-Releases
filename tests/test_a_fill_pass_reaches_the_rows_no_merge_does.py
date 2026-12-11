@@ -33,6 +33,29 @@ def row(key, channels, scope='hidden', **extra):
 
 
 class AFillOnlyPassReachesEveryRow(unittest.TestCase):
+    def test_a_hidden_row_gets_the_platform_the_table_names_for_its_channel(self):
+        # 2026-12-11: the platform fills ran on `rows` while the file publishes `rows + hidden_rows`, so five
+        # hidden rows carried no platform while visible rows naming the same channel carried one.
+        doc = {'platform_aliases_exact': {'Thmanyah': ['ثمانية', 'تطبيق ثمانية', 'قنوات ثمانية']}}
+        rows = [row('m1', ['قنوات ثمانية'])]
+        filled, alias_filled = CM.fill_platforms(rows, doc, {}, {})
+        self.assertEqual(alias_filled, 1)
+        self.assertEqual(rows[0]['broadcasts'][0]['platform'], 'Thmanyah')
+
+    def test_a_platform_the_tables_do_not_name_stays_null(self):
+        doc = {'platform_aliases_exact': {'Thmanyah': ['قنوات ثمانية']}}
+        rows = [row('m1', ['المغربية الرياضية'])]
+        self.assertEqual(CM.fill_platforms(rows, doc, {}, {}), (0, 0))
+        self.assertIsNone(rows[0]['broadcasts'][0].get('platform'),
+                          'a platform invented for a name no table holds is a value with nothing behind it')
+
+    def test_a_value_already_there_is_not_rewritten(self):
+        doc = {'platform_aliases_exact': {'Thmanyah': ['قنوات ثمانية']}}
+        rows = [{'match_key': 'm1', 'scope': 'hidden', 'broadcasts': [
+            {'channel': 'قنوات ثمانية', 'platform': 'beIN'}]}]
+        CM.fill_platforms(rows, doc, {}, {})
+        self.assertEqual(rows[0]['broadcasts'][0]['platform'], 'beIN')
+
     def test_a_hidden_row_gets_the_id_its_name_already_resolves_to(self):
         rows = [row('m1', ['المغربية الرياضية'])]
         filled = CM.fill_channel_ids_on_every_row(rows, REGISTRY)

@@ -1203,6 +1203,39 @@ def platform_alias_fill(doc, rows):
     return filled
 
 
+def fill_platforms(rows, doc, plats, prev_by_name):
+    """The three platform fill rules, in order, on whatever rows it is given. Returns (filled, alias_filled).
+
+    2026-12-11 (parent): these rules ran on `rows` - the visible rows - while the file publishes
+    `file_rows = rows + hidden_rows`. Measured on the served file: five hidden rows carried no platform
+    («المغربية الرياضية» twice, «Thmanyah منصة ثمانية» twice, «Thmanyah 2») while visible rows naming the same
+    channel carried one, and 245 of the 1051 published rows were visited by no pass at all. A pass that only
+    fills may run on every row in the published file - it writes a value where none exists and merges, deletes
+    and rewrites nothing - so main() hands it every row.
+
+    The order is the one that was in main(): the published row for the same channel name, then platform_names()
+    by id and by name, then the file's own platform_aliases table through build_broadcasts' matcher. `filled`
+    counts the last two, as the line it prints always has; a carry from the same channel name is not counted.
+    """
+    filled = 0
+    for r in rows:
+        for b in r.get('broadcasts') or []:
+            if not b.get('platform'):
+                got = (prev_by_name.get((r['match_key'], norm(b.get('channel'))))
+                       or prev_by_name.get((None, norm(b.get('channel')))))
+                if got:
+                    b['platform'] = got
+    for r in rows:
+        for b in r.get('broadcasts') or []:
+            if not b.get('platform'):
+                got = pick_platform(b.get('channel_id'), b.get('channel'), plats)
+                if got:
+                    b['platform'] = got
+                    filled += 1
+    alias_filled = platform_alias_fill(doc, rows)
+    return filled, alias_filled
+
+
 def platform_unmapped(rows):
     """The channel names nothing in the table can name, with how many records each carries.
 
@@ -1535,9 +1568,30 @@ def merge_match(recs_by_source, ids):
 # it. The floor is now measured on the file this run replaces, the way build_match_table compares non-null values
 # before and after. platform_losses() stays the check that decides; the count only catches a drop the per-row view
 # cannot name.
+# 2026-12-11 (parent): a terrestrial channel sits on no platform by definition, so it can never contribute a
+# value to a floor and it must not be able to hold one above what the file can carry. The floor counts the rows
+# that should carry a platform; the count it is compared against is made the same way, so the two numbers mean
+# one thing. platform_counts() is untouched: the numbers the log publishes are the whole file's.
+FLOOR_KINDS_WITHOUT_ONE = ('terrestrial',)
+
+
+def platform_value(rows, kinds_without_one=FLOOR_KINDS_WITHOUT_ONE):
+    """Broadcasts that carry a platform, over the rows that can carry one."""
+    value = 0
+    for r in (rows or []):
+        for b in (r.get('broadcasts') or []):
+            if b.get('platform') and (b.get('channel_kind') or '') not in kinds_without_one:
+                value += 1
+    return value
+
+
 def platform_floor(prev_rows):
-    """The floor is the file this run replaces, measured - never a number in code."""
-    return platform_counts(prev_rows)[1]
+    """The floor is the file this run replaces, measured - never a number in code.
+
+    Measured over the rows that should carry a platform: a terrestrial row is null because the channel has no
+    platform, not because a value was lost, so it cannot raise the floor a run has to reach.
+    """
+    return platform_value(prev_rows)
 
 
 def platform_losses(prev_platform, rows):
@@ -1634,19 +1688,26 @@ def reject_channel_name_platforms(rows, doc=None):
 platform_counts = merge_log_identity.platform_counts
 
 
-def platform_refusal(entries, value, null, floor=None):
+def platform_refusal(entries, value, null, floor=None, comparable=None):
     """Return the refusal line, or None when the file may be published.
 
     A row may be added without a platform. A value the file already carried may not disappear. `floor` is the
     value count of the file this run replaces (platform_floor); with no floor the count alone never refuses.
+
+    `comparable` is this run's own count on the same basis as the floor - the valued broadcasts over the rows
+    that can carry a platform (platform_value). It defaults to `value`, the whole file's count. The two sides of
+    the comparison are always made the same way: comparing a count that includes terrestrial rows against a floor
+    that does not would let one kind of row decide a number about another.
     """
     if entries != null + value:
         return ('REFUSED: the platform arithmetic does not close: %d entries, %d value, %d null. Every entry '
                 'is either valued or null, so these counts disagree with the file.' % (entries, value, null))
-    if floor is not None and value < floor:
+    if comparable is None:
+        comparable = value
+    if floor is not None and comparable < floor:
         return ('REFUSED: platform value would fall to %d from the %d this file already carries: %d entries, '
                 '%d null. A row may be added without a platform; a value may not be lost.'
-                % (value, floor, entries, null))
+                % (comparable, floor, entries, null))
     return None
 
 
@@ -1954,24 +2015,10 @@ def main():
                 prev_by_name.setdefault((_m['match_key'], norm(_b['channel'])), _b['platform'])
                 prev_by_name.setdefault((None, norm(_b['channel'])), _b['platform'])
     plats = platform_names()
-    filled = 0
-    for r in rows:
-        for b in r.get('broadcasts') or []:
-            if not b.get('platform'):
-                got = (prev_by_name.get((r['match_key'], norm(b.get('channel'))))
-                       or prev_by_name.get((None, norm(b.get('channel')))))
-                if got:
-                    b['platform'] = got
-    for r in rows:
-        for b in r.get('broadcasts') or []:
-            if not b.get('platform'):
-                got = pick_platform(b.get('channel_id'), b.get('channel'), plats)
-                if got:
-                    b['platform'] = got
-                    filled += 1
-    # 2026-12-10: the table build_broadcasts.py fills from, applied before the channel-name rejection below.
-    alias_filled = platform_alias_fill(doc, rows)
-    filled += alias_filled
+    # 2026-12-11 (parent): the fills run on every row in the published file. The rows a merge pass may rewrite
+    # stay `rows`; these three only write a platform where none exists. The hidden rows are already in the file
+    # this run replaces, so the floor counts them - a row the floor counts must be a row the fills may reach.
+    filled, alias_filled = fill_platforms(rows + hidden_rows, doc, plats, prev_by_name)
     # Owner 2026-12-07: one row per (match, channel). Done here, before the platform checks, because a
     # duplicate row is the class he catches by eye: the same channel twice, a generic parent beside its own
     # specific channel, or a satellite channel rendered as an app.
@@ -1999,11 +2046,18 @@ def main():
         print('channel ids filled on rows no merge pass reaches: %d' % _ids_filled)
     entries, value, null = platform_counts(file_rows)
     recorded, blocking = platform_losses(prev_platform, file_rows)
-    floor = None if prev_value is None else prev_value - len(recorded)
+    # 2026-12-11: the floor and this run's own count are made over the same rows - the ones that can carry a
+    # platform. A terrestrial row cannot lose a value it cannot have, so it is not subtracted from the floor
+    # either; subtracting it there while excluding it here would lower the floor by a row the count never held.
+    _dropped = sum(1 for x in recorded
+                   if (x.get('channel_kind') or '') not in FLOOR_KINDS_WITHOUT_ONE)
+    floor = None if prev_value is None else prev_value - _dropped
+    comparable = platform_value(file_rows)
     print('platform (the guard\'s basis, measured before the write): entries %d value %d null %d '
-          '(value floor %d: %d on the file this run replaces, less %d the rules dropped)'
-          % (entries, value, null, floor, prev_value, len(recorded)))
-    refusal = platform_refusal(entries, value, null, floor)
+          '(value floor %d: %d on the file this run replaces, less %d the rules dropped; this run %d on the same '
+          'basis, terrestrial rows excluded)'
+          % (entries, value, null, floor, prev_value, _dropped, comparable))
+    refusal = platform_refusal(entries, value, null, floor, comparable)
     if refusal:
         print(refusal)
         # Parent 2026-12-11: a run that refuses records the attempt, so a log with no identity can be read as "ran
@@ -2025,7 +2079,9 @@ def main():
                 'a platform that was filled would become empty on %d row(s): %s'
                 % (len(blocking), ', '.join('%s/%s' % (k2.get('match_key'), k2.get('channel')) for k2 in blocking[:3])))
         return 1
-    unmapped = platform_unmapped(rows)
+    # 2026-12-11: the names are counted from every row in the published file, the same rows the platform counts
+    # above are measured on, so a name a hidden row carries cannot go unreported.
+    unmapped = platform_unmapped(file_rows)
     if unmapped:
         # Owner 2026-12-10 (parent): every name, not the first five. A name the user sees on the card and no
         # platform can place is a question he asks himself, so it belongs in the report, not in a counter.

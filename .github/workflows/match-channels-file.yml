@@ -157,14 +157,17 @@ jobs:
       - name: State, commit, push
         if: steps.gate.outputs.fresh == 'yes'
         run: |
-          python3 scripts/make_state.py
-          python3 scripts/make_state.py --check || true
+          # 2026-12-11 (parent 14:00Z): make_state.py is gone from this lane, and state.json with it. Every lane
+          # rewrites state.json, so committing it here guaranteed a rebase conflict on a moving main: run
+          # 48777632534 built the file, then died on `CONFLICT (content): Merge conflict in state.json` on push
+          # attempt 1, and run 48765999855 died the same way at 10:41Z. A generated index is not this lane's to
+          # publish, and a commit that always conflicts is a publish that never happens.
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
           # -A takes whatever the build left in the tree, which is what this lane wants - except the lineup
           # candidate list, rewritten every cycle and ignored on purpose: the ignore is the rule, and this is
           # the belt for the day someone removes it.
-          git add -A -- . ':(exclude)pipeline/lineup_candidates.json'
+          git add -A -- . ':(exclude)pipeline/lineup_candidates.json' ':(exclude)state.json'
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "channels: the served file, built in its own lane"
           # 2026-12-11 (parent): the merge log and the file it describes are compared after the push, reading

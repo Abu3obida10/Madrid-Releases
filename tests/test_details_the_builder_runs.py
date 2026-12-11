@@ -38,7 +38,11 @@ class TheBuilderRunsToTheEndOnASmallRoot(unittest.TestCase):
                 'matches': [{'match_key': KEY, 'date': '2026-12-05', 'kickoff_utc': '2026-12-05T18:00:00Z',
                              'competition_ar': 'الدوري المصري', 'home_ar': 'الأهلي', 'away_ar': 'الزمالك',
                              'home_team_id': 'ys:1', 'away_team_id': 'ys:2', 'status': 'finished',
-                             'score': {'home': 2, 'away': 1}, 'state': 'finished', 'followed': True,
+                             # 2026-12-11 (`bb62188e`): the builder now drops a score the centre cannot back, so a
+                             # fixture row that carries one has to say it is sourced - otherwise the row loses the
+                             # score it published last build and is stopped for it.
+                             'score': {'home': 2, 'away': 1}, 'score_source_state': 'sourced',
+                             'state': 'finished', 'followed': True,
                              'follow_reason': 'test'}]})
             write(os.path.join(root, 'match_details', '2026_12_05_18_00_ys_1_ys_2.json'), {
                 'match_key': KEY, 'status': 'finished', 'written_at': '2026-12-04T00:00:00Z',

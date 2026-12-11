@@ -72,12 +72,15 @@ class TheRowIsWrittenFromThatReason(unittest.TestCase):
         feed.apply_goals_absence(doc)
         self.assertEqual(doc["absent"]["goals"], "probed_empty")
 
-    def test_the_two_gap_states_are_counted_as_defects(self):
-        # not a coverage statement: field_state has to report these as `missing`, which is what the index and the
-        # gate count as a defect
-        self.assertEqual(feed.field_state(False, "scored_match_without_goal_list"), "missing")
-        self.assertEqual(feed.field_state(False, "goals_fewer_than_score"), "missing")
-        self.assertEqual(feed.field_state(False, "no_goals_in_a_0_0"), "checked_absent")
+    def test_the_gap_states_are_separated_by_what_the_row_says(self):
+        # 2026-12-11 (`1191ef06`): the three source-answer tokens used to split, two as `missing` and one as
+        # `checked_absent`, because a second vocabulary accepted only the third. One list now, and the split that
+        # still matters is between a row that states a reason and a row that says nothing: a bare sentence with no
+        # token is not a state, so it stays a defect. That contrast is the point of the test, and it is kept.
+        for token in ("scored_match_without_goal_list", "goals_fewer_than_score", "no_goals_in_a_0_0"):
+            self.assertEqual(feed.field_state(False, token), "checked_absent", token)
+        self.assertEqual(feed.field_state(False, "the goals are somewhere else"), "missing")
+        self.assertEqual(feed.field_state(False, None), "missing")
 
 
 class TheCentrePublishesWhatThisBuildDoesNot(unittest.TestCase):
@@ -119,9 +122,12 @@ class TheCentrePublishesWhatThisBuildDoesNot(unittest.TestCase):
         feed._CENTRE_GOAL_COUNTS = {self.KEY: 3}
         self.assertEqual(feed.goals_absence_from_score(score(0, 0), None, self.KEY), 'no_goals_in_a_0_0')
 
-    def test_the_block_is_still_counted_as_missing_here(self):
-        # the details document really has no block; the reason is honest, the absence is still a gap of this file
-        self.assertEqual(feed.field_state(False, 'goals_published_in_centre'), 'missing')
+    def test_a_reason_that_names_the_centre_is_the_source_answering(self):
+        # 2026-12-11: this asserted `missing` until `1191ef06` folded the second vocabulary into the first. A row
+        # that says the centre publishes the goals has been answered by a source; it is a coverage statement, not a
+        # defect, and only `missing` is a defect count. The contrast is kept below, where a bare sentence with no
+        # token is still missing.
+        self.assertEqual(feed.field_state(False, 'goals_published_in_centre'), 'checked_absent')
 
 
 if __name__ == "__main__":

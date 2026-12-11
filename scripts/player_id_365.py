@@ -34,7 +34,6 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from net_url import quote_url  # noqa: E402  a url that carries text is quoted before it reaches the network
-import player_name_guard as names_guard  # noqa: E402  the name map, asked before a row falls back to Latin
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CROSS = os.path.join(ROOT, 'data', 'player_ids_365.json')
@@ -158,21 +157,13 @@ def resolve(latin, position, cache=None, now=None):
 
 
 def arabic_for(player, crosswalk):
-    """(Arabic name, source) for one published player row: by id, then by the name the map holds.
-
-    The crosswalk is the id link; `player_names_ar.json` is the name link, and it is asked before the
-    row falls back to its Latin spelling. A player whose id we never stored is not a player 365scores
-    has no Arabic for: measured on the published lineups 2026-12-11, 71 rows carried the Latin name
-    while the map held the Arabic the source prints for that exact spelling.
-    """
+    """(Arabic name, source) for one published player row: by id, or (None, None) when there is no link."""
     pid = str(player.get('player_id') or '')
-    if pid.startswith('ss:'):
-        entry = (crosswalk or {}).get(pid)
-        if entry and entry.get('name_ar') and ARABIC.search(entry['name_ar']):
-            return entry['name_ar'], '365scores'
-    ar = names_guard.arabic_from_map(player.get('name_latin'))
-    if ar and ARABIC.search(ar):
-        return ar, 'curated'
+    if not pid.startswith('ss:'):
+        return None, None
+    entry = (crosswalk or {}).get(pid)
+    if entry and entry.get('name_ar') and ARABIC.search(entry['name_ar']):
+        return entry['name_ar'], '365scores'
     return None, None
 
 

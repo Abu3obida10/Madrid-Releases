@@ -760,39 +760,6 @@ def scrub_generated_names(matches):
     return counts
 
 
-def scrub_team_block_names(doc):
-    """A team block publishes an Arabic name only when a source stated it.
-
-    The same rule the details feed already applies to a coach, a referee and a ground, and the same reason:
-    «سامي إيلسوداني» for Samy Elsoudany is not a worse spelling of his name, it is a name that does not exist,
-    printed in the type a reader takes for the name a source published. A block written before the rule was closed
-    keeps its `generated` value until something rewrites the file - on 2026-12-11 that was 404 of 410 blocks, every
-    one of them read before the closure - so the write itself withdraws it, wherever in the block it sits
-    (`players`, `stars`, `top_players`, the coach).
-
-    Returns how many names were withdrawn.
-    """
-    withdrawn = [0]
-
-    def walk(node):
-        if isinstance(node, dict):
-            if node.get('name_ar_source') == 'generated':
-                node['name_ar'] = None
-                node['name_ar_source'] = 'missing'
-                node['name_ar_absent'] = ('not_stated_by_sources: no source states an Arabic name for this name; '
-                                          'a spelling built by rule is not published')
-                node.pop('name_ar_country', None)
-                withdrawn[0] += 1
-            for v in node.values():
-                walk(v)
-        elif isinstance(node, list):
-            for v in node:
-                walk(v)
-
-    walk(doc)
-    return withdrawn[0]
-
-
 def main():
     write = '--write' in sys.argv
     reindex = '--reindex' in sys.argv
@@ -1195,13 +1162,9 @@ def main():
             os.remove(stale)
     for k, doc in lineups.items():
         write_if_changed(os.path.join(ROOT, LINEUP_DIR, lineup_name(k, named) + '.json'), doc, stamp='read_at_utc')
-    withdrawn = 0
     for t, v in teams.items():
         v.pop('positions', None)
-        withdrawn += scrub_team_block_names(v)
         write_if_changed(os.path.join(ROOT, TEAM_DIR, '%s.json' % t), v, stamp='read_at_utc')
-    if withdrawn:
-        print('team blocks: %d Arabic name(s) built by rule withdrawn from this run\'s writes' % withdrawn)
     # the marker is the content, not the clock. This index carried the build second on
     # every run, so a 15-minute lane that rebuilt today's shard from it restamped the shard every quarter of an
     # hour while nothing in the XI had changed. The marker now moves only when the entries do.

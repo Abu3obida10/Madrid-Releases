@@ -103,6 +103,21 @@ So the two numbers that matter: 48 of the 1,469 Arab-country squad names now com
 have no decision. At 200 searches a run the lane walks the rest in about seven cycles. `data/player_names_worklist.json`
 is the list it walks (1,274 distinct names, 1,566 nodes, each with the club it was seen at).
 
+### Running the builder by hand
+
+`build_player_names_ar.py` is a step inside `.github/workflows/refresh-competition-tables.yml`: a `23 * * * *` cron as
+a fallback, a `workflow_run` on `refresh-centre` completing (every ten minutes), and a freshness guard that skips
+the build unless the oldest of `competition_standings.json` / `competition_scorers.json` / `player_names_ar.json` is
+40+ minutes old. So the map is rebuilt about every 40 minutes, and a manual run is always racing that schedule:
+expect the lane to write the file within forty minutes of a hand-run build, and expect `carry_forward()` to put the
+hand-run entries back on its next pass. That is not a lost run - it is one cycle of delay.
+
+**When the two copies conflict, do not pick a side by size.** On 2026-12-11 a hand run and a lane run of the same
+script wrote the map in the same minute; the hand copy happened to be a strict superset (48 extra names, 0 keys with
+a different Arabic), and taking it was right that time. It will be wrong the first time the lane has a fresher feed
+and a name the hand copy lacks. The rule is: take the newer build, re-run the builder or the rebuild on the rebased
+tree, and let the numbers be computed on the newest inputs instead of merged.
+
 ## Are the 10,381 wrong, or merely unrecorded?
 
 A stratified sample of 150 names, drawn proportionally across the 150 files that carry the population (seed

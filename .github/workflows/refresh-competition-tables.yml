@@ -116,6 +116,15 @@ jobs:
         # 2026-12-10 (parent): the marker is the only proof this run produced the map. The push step copies the
         # files it finds in the working tree, and on 13:44Z it copied a map a different, failed run had written
         # and pushed it green over a restored table. A file this run did not build is not this run's to publish.
+        #
+        # 2026-12-11 (parent): the map now reads the team pages as a third input and resolves squad names by
+        # searching 365scores, which costs one request per name. The budget is 400 a run: measured on the first
+        # run, 60 searches took 19 seconds of the step (~0.3s each), so 400 is about two minutes, and this job's
+        # last twelve runs have a median of 4.1 minutes against a 30-minute timeout. The parent chose 400 over
+        # 600 deliberately: the standings and the scorers publish in this same job, and a wrong Arabic name is
+        # noticed once where a late table is noticed every day.
+        env:
+          TEAM_SEARCH_BUDGET: 400
         run: |
           set -euo pipefail
           python3 scripts/build_player_names_ar.py --write

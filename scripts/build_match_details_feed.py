@@ -5566,6 +5566,11 @@ def field_state(has_value, absent_state):
     read for the fixture at all, or the read happened and this field's page was not read this cycle, which is
     what `READ_ACT_TOKENS` collects; missing is everything else, a value this build threw away included.
     `not_probed` and `checked_absent` are coverage statements; only `missing` is a defect count.
+
+    2026-12-11 (parent), for the next reader: a block total that holds while its parts move is the normal case -
+    `venue` read 970/21/72 on the 09:07Z build and 973/20/70 on the 10:28Z one, with the sum at 1,063 both times,
+    because the rows' content changed between the two. A total that holds while its parts move in the WRONG direction
+    is the alarm, and that is the one worth chasing.
     """
     if has_value:
         return 'present'

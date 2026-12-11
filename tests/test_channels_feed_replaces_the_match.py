@@ -79,13 +79,23 @@ class TheFeedReplacesWhatTheMatchCarried(unittest.TestCase):
         self.assertEqual(sum(1 for m in found for c in m['channels'] if c.get('state') == 'app_only') > 0, True)
         for m in notfound:
             self.assertTrue(m.get('sources_read'), m['match_key'])   # a written reason, never an empty row
-        # every satellite line keeps its witnesses, and every commentator is Arabic, not mojibake
+        # every satellite line keeps its witnesses
         for m in found:
             for c in m['channels']:
-                if c.get('commentator'):
-                    self.assertNotIn('Ø', c['commentator'], m['match_key'])
                 for s in c.get('satellites') or []:
                     self.assertTrue(s.get('witnesses'), m['match_key'])
+
+    def test_a_feed_with_broken_encoding_is_refused_rather_than_repaired_in_the_way(self):
+        """Owner 2026-12-11 (parent): the pass repairs its own writer and fails its build on mojibake. This side does
+        not repair it on the way in - a file that arrives double-encoded is refused, because a silent repair here
+        would keep a broken writer alive on the other side."""
+        raw = open(os.path.join(ROOT, 'pipeline', 'channels_freq_feed.json'), encoding='utf-8').read()
+        for marker in ('Ø', 'Ã', 'â€'):
+            self.assertNotIn(marker, raw, 'the feed file carries broken encoding; refuse it and report it')
+        d = json.loads(raw)
+        for m in d['matches']:
+            for c in m.get('channels') or []:
+                self.assertNotIn('commentator_encoding_note', c, m['match_key'])
 
 
 if __name__ == '__main__':

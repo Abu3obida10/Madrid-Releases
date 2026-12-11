@@ -23,6 +23,100 @@ The second rule is the real fix: a lane that owns one field has no business repu
 import datetime as dt
 import json
 import os
+from urllib.parse import urlsplit
+
+
+# ---- sources our policy does not permit ------------------------------------------------
+#
+# Owner 2026-12-11: the centre row `2026-12-14|18:00|ys:585662|ys:103017` published
+# `kickoff_source: https://www.fotmob.com/match/5996784`, and the correction that moved that row off
+# 15:00Z rested on the same page - whose stored evidence said 15:00 UTC all along. The row carried a
+# source we are not allowed to read, so the value it carried had no permitted page behind it and nobody
+# could see that from the file.
+#
+# Two jobs, both at the write:
+#   * `scrub_banned_sources` walks the document and replaces every value that is a URL on a banned host
+#     with NOT_PERMITTED_SOURCE, returning where it was, so a published row never keeps one;
+#   * `assert_no_banned_sources` raises, naming the file and the host, if any survives. The scrubber
+#     only reaches the shapes it knows about; the assert is what turns a shape it missed into a failed
+#     run instead of a quiet leak.
+BANNED_HOSTS = ('fotmob.com',)
+NOT_PERMITTED_SOURCE = 'not_permitted_source'
+
+
+class BannedSource(RuntimeError):
+    """A document about to be published still carries a URL on a host the policy forbids."""
+
+
+def _host(url):
+    if not isinstance(url, str) or '://' not in url:
+        return ''
+    try:
+        return (urlsplit(url).hostname or '').lower()
+    except ValueError:
+        return ''
+
+
+def is_banned_source(url):
+    """Whether this value is a URL on a banned host. A bare host is not a URL and is left alone."""
+    host = _host(url)
+    if not host:
+        return False
+    return any(host == b or host.endswith('.' + b) for b in BANNED_HOSTS)
+
+
+def _walk(node, path, hits):
+    if isinstance(node, dict):
+        for k, v in list(node.items()):
+            _walk(v, '%s.%s' % (path, k) if path else str(k), hits)
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            _walk(v, '%s[%d]' % (path, i), hits)
+    elif is_banned_source(node):
+        hits.append({'path': path, 'host': _host(node), 'was': node})
+
+
+def find_banned_sources(doc):
+    """Every path in the document that holds a URL on a banned host, as `a.b[0].c`."""
+    hits = []
+    _walk(doc, '', hits)
+    return hits
+
+
+def scrub_banned_sources(doc):
+    """Replace every banned URL in the document with NOT_PERMITTED_SOURCE, in place.
+
+    Returns the list of what was replaced, so the caller can print it: a removal nobody can see is a
+    removal that gets argued about a week later.
+    """
+    hits = find_banned_sources(doc)
+
+    def walk(node):
+        if isinstance(node, dict):
+            for k, v in list(node.items()):
+                if is_banned_source(v):
+                    node[k] = NOT_PERMITTED_SOURCE
+                else:
+                    walk(v)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                if is_banned_source(v):
+                    node[i] = NOT_PERMITTED_SOURCE
+                else:
+                    walk(v)
+
+    if hits:
+        walk(doc)
+    return hits
+
+
+def assert_no_banned_sources(doc, path=None):
+    """Refuse to publish a document that still carries a banned source. Names the file and the host."""
+    hits = find_banned_sources(doc)
+    if hits:
+        first = hits[0]
+        raise BannedSource('%s: %d value(s) from a source the policy does not permit, first at %s (%s)'
+                           % (path or 'document', len(hits), first['path'], first['host']))
 
 
 class StaleWrite(RuntimeError):
@@ -57,6 +151,11 @@ def assert_not_stale(path, new_doc):
 
 def write_json(path, doc):
     assert_not_stale(path, doc)
+    # A banned source is removed before the write and refused after it: the scrub keeps the row, the
+    # assert catches whatever shape the scrub did not reach. Both run on every write for that reason.
+    for hit in scrub_banned_sources(doc):
+        print('source scrubbed: %s was a URL on %s' % (hit['path'], hit['host']))
+    assert_no_banned_sources(doc, path)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)

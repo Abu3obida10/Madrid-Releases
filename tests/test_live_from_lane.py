@@ -709,3 +709,94 @@ class ReadStampVsContentStamp(unittest.TestCase):
             got = json.load(f)
         self.assertEqual(got['updated_at'], 'OLD')
         self.assertEqual(got['rows'][0]['read_at_utc'], 'T2')
+
+
+class AGoalTheLaneStatesReachesTheRow(unittest.TestCase):
+    """2026-12-11 12:23Z: Al-Qadsiah x Al-Fateh live at 1-1, and the outer card drew no scorers.
+
+    The lane carried both goals - minute 27 home 'ماتيو ريتيجي' assisted by 'ناتشو فيرنانديز', minute 40 away
+    'مراد باتنا' assisted by 'عبدالعزيز الفواز', each with a photo - and match_live.json had no goals field at all,
+    in any of its 438 rows. The row now carries the list in the shape the per-match documents publish.
+    """
+
+    TICK = {'status': 'LIVE', 'minute_text': "43'", 'home_goals': 1, 'away_goals': 1,
+            'confidence': {'score': 'single'}, 'status_source': '365scores',
+            'events': [
+                {'seq': 1, 'type': 'goal', 'minute': 27, 'team': 'home', 'player_name': 'ماتيو ريتيجي',
+                 'player_photo': 'https://imagecache.365scores.com/image/upload/v36/Athletes/64506',
+                 'assist_name': 'ناتشو فيرنانديز', 'state': 'unconfirmed'},
+                {'seq': 2, 'type': 'goal', 'minute': 40, 'team': 'away', 'player_name': 'مراد باتنا',
+                 'player_photo': 'https://imagecache.365scores.com/image/upload/v22/Athletes/54099',
+                 'assist_name': 'عبدالعزيز الفواز', 'state': 'unconfirmed'},
+            ]}
+
+    def _apply(self, tick, live_row=None):
+        live = {'rows': [live_row or row('a', status='live', minute="39'")]}
+        apply_lane(live, {'generated_utc': 'Z', 'matches': {'a': tick}}, 'N')
+        return live['rows'][0]
+
+    def test_both_goals_arrive_with_minute_side_name_assist_and_photo(self):
+        g = self._apply(self.TICK)['goals']
+        self.assertEqual([(x['minute'], x['team'], x['player_ar'], x['assist_ar']) for x in g],
+                         [(27, 'home', 'ماتيو ريتيجي', 'ناتشو فيرنانديز'),
+                          (40, 'away', 'مراد باتنا', 'عبدالعزيز الفواز')])
+        self.assertTrue(g[0]['player_photo'].endswith('/Athletes/64506'))
+        self.assertEqual(g[1]['state'], 'unconfirmed')
+
+    def test_the_shape_is_the_one_the_details_documents_publish(self):
+        g = self._apply(self.TICK)['goals'][0]
+        self.assertEqual(sorted(g), ['assist_ar', 'minute', 'player_ar', 'player_photo', 'source', 'source_urls',
+                                     'state', 'team', 'type'])
+        self.assertEqual((g['type'], g['source_urls']), ('goal', []))
+
+    def test_an_empty_event_list_is_a_list_and_not_a_gap(self):
+        r = self._apply({'status': 'LIVE', 'home_goals': 0, 'away_goals': 0, 'confidence': {'score': 'single'},
+                         'status_source': '365scores', 'events': []})
+        self.assertEqual(r['goals'], [])
+        self.assertNotIn('goals_absent', r)
+
+    def test_no_event_list_is_recorded_as_a_gap_and_does_not_erase_an_earlier_list(self):
+        first = self._apply(self.TICK)
+        self.assertEqual(len(first['goals']), 2)
+        r = self._apply({'status': 'LIVE', 'home_goals': 1, 'away_goals': 1, 'confidence': {'score': 'single'},
+                         'status_source': '365scores'}, live_row=first)
+        self.assertEqual(len(r['goals']), 2)          # the lane not saying is not the match having none
+        self.assertIn('no events list', r['goals_absent'])
+
+    def test_a_goal_with_no_minute_or_no_side_is_not_published_at_minute_zero(self):
+        r = self._apply({'status': 'LIVE', 'home_goals': 1, 'away_goals': 0, 'confidence': {'score': 'single'},
+                         'status_source': '365scores',
+                         'events': [{'type': 'goal', 'minute': None, 'team': 'home', 'player_name': 'X'},
+                                    {'type': 'goal', 'minute': 12, 'team': None, 'player_name': 'Y'},
+                                    {'type': 'goal', 'minute': 30, 'team': 'away', 'player_name': 'Z'}]})
+        self.assertEqual([(x['minute'], x['team']) for x in r['goals']], [(30, 'away')])
+
+    def test_a_goal_the_lane_did_not_name_is_still_a_goal(self):
+        g = self._apply({'status': 'LIVE', 'home_goals': 1, 'away_goals': 0, 'confidence': {'score': 'single'},
+                         'status_source': '365scores',
+                         'events': [{'type': 'goal', 'minute': 61, 'team': 'home', 'player_name': None}]})['goals']
+        self.assertEqual(len(g), 1)
+        self.assertIsNone(g[0]['player_ar'])
+
+    def test_a_card_or_a_substitution_is_not_a_goal(self):
+        g = self._apply({'status': 'LIVE', 'home_goals': 0, 'away_goals': 0, 'confidence': {'score': 'single'},
+                         'status_source': '365scores',
+                         'events': [{'type': 'yellow_card', 'minute': 20, 'team': 'home'},
+                                    {'type': 'substitution', 'minute': 60, 'team': 'away'}]})['goals']
+        self.assertEqual(g, [])
+
+    def test_a_new_goal_moves_the_content_stamp(self):
+        first = self._apply(self.TICK)
+        first['changed_at_utc'] = 'T1'
+        tick = dict(self.TICK)
+        tick['events'] = self.TICK['events'] + [
+            {'seq': 3, 'type': 'goal', 'minute': 51, 'team': 'home', 'player_name': 'ثالث'}]
+        tick.update({'home_goals': 2, 'away_goals': 1})
+        r = self._apply(tick, live_row=first)
+        self.assertEqual(len(r['goals']), 3)
+        self.assertEqual(r['changed_at_utc'], 'N')
+
+    def test_a_row_the_lane_does_not_carry_keeps_no_goal_list(self):
+        live = {'rows': [row('a', status='live', minute="39'")]}
+        apply_lane(live, {'generated_utc': 'Z', 'matches': {'other': self.TICK}}, 'N')
+        self.assertNotIn('goals', live['rows'][0])

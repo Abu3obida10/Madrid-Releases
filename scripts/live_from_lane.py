@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Mirror the live lane (Cloudflare worker live_ticks.json) into live_ticks.json and match_live.json.
 
-Only status, minute and score fields of match_live.json rows are written, and only for rows whose match_key the lane
+Only status, minute, score and goals of match_live.json rows are written, and only for rows whose match_key the lane
 carries. channel_ar, commentator_ar, stadium, referee and every other field are left exactly as they are.
+
+The goals are here because the lane states them and nothing published them. On 2026-12-11 12:23Z Al-Qadsiah x Al-Fateh
+was live at 1-1 with both goals in the lane's own events - minute, side, Arabic name, assist, photo - and the outer
+card drew no scorers, because this file had no goals field for it to draw and no other writer put one there. The row
+carries the list in the same shape match_details publishes, so a reader sees one shape for a goal wherever it is read,
+and a row the lane gave no event list keeps no list rather than an empty one that reads as "no goals".
 Rules (nothing guessed):
   - lane FT            -> status finished, minute null
   - lane LIVE / HT     -> status live, minute "43'" (HT -> "HT")
@@ -360,6 +366,43 @@ def goals(v):
     if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
         return v
     return None
+
+
+# The shape a goal is published in, taken from the per-match documents rather than invented here: minute, team,
+# player_ar, player_photo, type, assist_ar, state, source_urls. A second shape for the same fact on a second screen
+# is how two screens end up disagreeing about who scored.
+GOALS_NO_EVENTS = 'the lane carried no events list for this fixture'
+
+
+def lane_goals(t):
+    """(goals, None) as this tick states them, or (None, why it states none).
+
+    A goal needs a whole-number minute and a side, because a row in this list is placed on one of two teams at one
+    instant; anything the lane carries without both is dropped here rather than published at minute 0 or on the wrong
+    side. A name is copied when the lane has one and left null when it does not - the row is still a goal that
+    happened, and 'who' is a separate question from 'whether'.
+    """
+    ev = (t or {}).get('events')
+    if not isinstance(ev, list):
+        return None, GOALS_NO_EVENTS
+    out = []
+    for e in ev:
+        if not isinstance(e, dict) or e.get('type') != 'goal':
+            continue
+        m, team = e.get('minute'), e.get('team')
+        if not isinstance(m, int) or isinstance(m, bool) or team not in ('home', 'away'):
+            continue
+        nm = e.get('player_name') or e.get('player')
+        asst = e.get('assist_name') or e.get('assist')
+        out.append({'minute': m, 'team': team,
+                    'player_ar': nm.strip() if isinstance(nm, str) and nm.strip() else None,
+                    'player_photo': (e.get('player_photo') or None) if isinstance(e.get('player_photo'), str) else None,
+                    'type': 'goal',
+                    'assist_ar': asst.strip() if isinstance(asst, str) and asst.strip() else None,
+                    'state': e.get('state') or None,
+                    'source_urls': [],
+                    'source': 'live-lane/' + str(t.get('status_source') or 'unstated')})
+    return out, None
 
 
 # Owner 2026-12-07 (parent): a shootout is a number a source publishes, never one this file computes. The lane's
@@ -902,6 +945,17 @@ def apply_lane(live, lane, now_iso):
             # the last kick decides the state: a shootout with a winner means finished, whatever the status says
             if shot['home'] != shot['away']:
                 row['status'], row['minute'] = 'finished', None
+        # The goals the lane states, in the shape the per-match documents publish. A tick that carries no events list
+        # says so on the row instead of leaving an empty list, and does not erase a list an earlier tick gave: the lane
+        # not saying is a gap in the lane, not a statement that the match has no goals.
+        gs, gwhy = lane_goals(t)
+        if gs is not None:
+            row['goals'] = gs
+            row.pop('goals_absent', None)
+        else:
+            # the lane saying nothing is recorded on the row either way: a row with no list has a gap, and a row
+            # keeping an earlier list says on its face that the list is not from this tick.
+            row['goals_absent'] = gwhy
         # Owner 2026-12-09 (parent 05:26Z): the row's read stamp and its content stamp are two different facts.
         # read_at_utc moves on every cycle for every row the lane carried - the row was looked at, whether or not
         # the numbers moved - and changed_at_utc is the only one that says the content changed. The file's

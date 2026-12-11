@@ -1985,3 +1985,73 @@ class ACarriedHeadToHeadKeepsItsCitation(unittest.TestCase):
         d = self.doc({'matches': [{'utc': 'x'}], 'source_url': None})
         self.assertFalse(b.carry_h2h_provenance(d, {'read_at_utc': 't'}))
         self.assertIsNone(d['h2h']['source_url'])
+
+
+class AGoalsReasonIsReadFromAReadThisBuildPublishes(unittest.TestCase):
+    """Owner 2026-12-11 (parent): a reason must come from a read equal to or newer than the score in the same
+    document. `2026-12-11|11:40|ys:101919|ys:177356` published `no_goals_in_a_0_0` on a document with no score at
+    all, for a match that was 1-1, because the reason was inherited from a build whose score was 0-0.
+    """
+
+    def test_a_document_with_no_score_does_not_restate_an_inherited_zero_zero(self):
+        doc = {'absent': {'goals': 'no_goals_in_a_0_0'},
+               'absent_reason': {'goals': 'the score is 0-0, so there are no goals to list'}}
+        self.assertEqual(b.apply_goals_absence(doc), 'goals_not_checked')
+        self.assertEqual(doc['absent']['goals'], 'goals_not_checked')
+        self.assertIn('publishes no score', doc['absent_reason']['goals'])
+        self.assertNotIn('0-0, so there are no goals', doc['absent_reason']['goals'])
+
+    def test_every_score_derived_reason_is_replaced_when_the_score_is_gone(self):
+        for tok in ('no_goals_in_a_0_0', 'scored_match_without_goal_list', 'goals_missing',
+                    'goals_fewer_than_score', 'goals_more_than_score', 'goals_published_in_centre'):
+            doc = {'absent': {'goals': tok}}
+            self.assertEqual(b.apply_goals_absence(doc), 'goals_not_checked', tok)
+            self.assertEqual(doc['absent']['goals'], 'goals_not_checked', tok)
+
+    def test_a_reason_that_is_not_about_a_score_is_left_alone(self):
+        doc = {'absent': {'goals': 'not_permitted_source: the club rating is read only from a page we may not read'}}
+        self.assertIsNone(b.apply_goals_absence(doc))
+        self.assertTrue(doc['absent']['goals'].startswith('not_permitted_source'))
+
+    def test_a_document_that_publishes_0_0_still_says_no_goals_in_a_0_0(self):
+        doc = {'score': {'home': 0, 'away': 0}, 'absent': {}}
+        self.assertEqual(b.apply_goals_absence(doc), 'no_goals_in_a_0_0')
+        self.assertEqual(doc['absent']['goals'], 'no_goals_in_a_0_0')
+        self.assertIn('0-0', doc['absent_reason']['goals'])
+
+    def test_a_published_0_0_keeps_its_reason_with_an_empty_list(self):
+        # an empty list on a 0-0 is the same statement as the reason, and the reason is the one a screen reads
+        doc = {'score': {'home': 0, 'away': 0}, 'goals': [], 'absent': {'goals': 'no_goals_in_a_0_0'}}
+        self.assertEqual(b.apply_goals_absence(doc), 'no_goals_in_a_0_0')
+        self.assertEqual(doc['absent']['goals'], 'no_goals_in_a_0_0')
+
+    def test_a_list_with_no_score_drops_the_reason_rather_than_claiming_absence(self):
+        doc = {'goals': [{'minute': 27, 'team': 'home', 'player_ar': 'ماتيو ريتيجي'}],
+               'absent': {'goals': 'no_goals_in_a_0_0'}}
+        self.assertIsNone(b.apply_goals_absence(doc))
+        self.assertNotIn('goals', doc['absent'])
+
+
+class TheLiveRowIsWhereALiveFixturesGoalsAre(unittest.TestCase):
+    """The details screen for a live fixture drew a score with no scorers under it while match_live.json held both
+    goals with names, minutes, assists and photos. The list and the score it is checked against come from the same
+    read, or a fresh list is dropped for disagreeing with a stale score."""
+
+    def test_a_live_list_and_its_score_agree_so_the_list_survives(self):
+        live_goals = [{'minute': 27, 'team': 'home', 'player_ar': 'ماتيو ريتيجي', 'player_photo': None,
+                       'type': 'goal', 'assist_ar': 'ناتشو فيرنانديز', 'state': 'unconfirmed', 'source_urls': []},
+                      {'minute': 40, 'team': 'away', 'player_ar': 'مراد باتنا', 'player_photo': None,
+                       'type': 'goal', 'assist_ar': 'عبدالعزيز الفواز', 'state': 'unconfirmed', 'source_urls': []}]
+        live_score = {'home': 1, 'away': 1, 'source': 'live-lane/365scores'}
+        kept, why = b.goals_reconcile(live_goals, live_score)
+        self.assertEqual(len(kept), 2)
+        self.assertIsNone(why)
+
+    def test_the_same_list_against_the_stale_centre_score_would_be_dropped(self):
+        # this is the defect: the centre said 0-0 twenty minutes earlier, so a list that agrees with the live score
+        # would have been thrown away for disagreeing with a score nobody was looking at
+        live_goals = [{'minute': 27, 'team': 'home', 'player_ar': 'x'},
+                      {'minute': 40, 'team': 'away', 'player_ar': 'y'}]
+        kept, why = b.goals_reconcile(live_goals, {'home': 0, 'away': 0})
+        self.assertIsNone(kept)
+        self.assertIn('0-0', why)

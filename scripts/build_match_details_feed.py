@@ -3611,7 +3611,17 @@ def goals_absence_from_score(score, goals, match_key=None):
     return None
 
 
+# Reasons that are a statement about a score. Only these may be replaced when the document publishes no score:
+# a reason naming a source we may not read is not a statement about a score and stands on its own.
+SCORE_DERIVED_GOALS_REASONS = frozenset((
+    'no_goals_in_a_0_0', 'scored_match_without_goal_list', 'goals_missing', 'source_does_not_cover',
+    'goals_published_in_centre', 'goals_fewer_than_score', 'goals_more_than_score'))
+
+
 GOALS_ABSENT_SENTENCES = {
+    'goals_not_checked': ('this build publishes no score for this fixture, so it cannot say why the goal list is '
+                          'absent: a reason carried from an earlier build was written against a score this document '
+                          'no longer states, and absence is not checked from nothing'),
     'no_goals_in_a_0_0': 'the score is 0-0, so there are no goals to list',
     'scored_match_without_goal_list': ('the score says %d-%d and no page read for this fixture states the goal '
                                        'list, so the block is absent and the gap is ours'),
@@ -3641,6 +3651,16 @@ def apply_goals_absence(doc):
         absent = {}
         doc['absent'] = absent
     why = goals_absence_from_score(doc.get('score'), doc.get('goals'), doc.get('match_key'))
+    if why is None and not doc.get('goals') and goals_wanted(doc.get('score')) is None:
+        # Owner 2026-12-11 (parent): a reason for the goals must be written from a read equal to or newer than the
+        # score in the same document. A document that publishes no score has no read to state absence from, and the
+        # reason it inherited describes a match that no longer exists: `2026-12-11|11:40|ys:101919|ys:177356`
+        # published `no_goals_in_a_0_0` with no score in the document at all, while the match was 1-1 and the lane
+        # held both goals with names and minutes. The old reason is not restated and not deleted; it is replaced by
+        # a token that says the check was not made.
+        _tok = str(absent.get('goals') or '').split(':', 1)[0].strip()
+        if _tok in SCORE_DERIVED_GOALS_REASONS:
+            why = 'goals_not_checked'
     if not why:
         if doc.get('goals'):
             absent.pop('goals', None)
@@ -3650,7 +3670,10 @@ def apply_goals_absence(doc):
     absent['goals'] = why
     want = goals_wanted(doc.get('score'))
     sentence = GOALS_ABSENT_SENTENCES.get(why)
-    if sentence and want is not None:
+    # `goals_not_checked` is the one reason that exists because there is no score, so it is the one reason whose
+    # sentence must be written without one. Without this the inherited sentence stood while the token said the check
+    # was never made - the token and the sentence disagreeing on the same document.
+    if sentence and (want is not None or why == 'goals_not_checked'):
         if why == 'scored_match_without_goal_list':
             sentence = sentence % (want[0], want[1])
         elif why in ('goals_fewer_than_score', 'goals_more_than_score'):
@@ -8274,9 +8297,22 @@ def main():
         # 0c12b306 deleted this line with the block above it and left the
         # consumer behind, so `gb` was unbound and every run of this builder - the 3-hourly workflow included -
         # died on the first centre row with UnboundLocalError. Restored.
-        gb = goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'), rec.get('match_key'))
+        # The live lane states the goals on the row it also states the score on, and until now no reader of this
+        # builder looked at them: the details screen for a live fixture drew a score with no scorers under it while
+        # match_live.json held both goals with names, minutes, assists and photos. A list and the score it is checked
+        # against must come from the same read, or a fresh list is dropped for disagreeing with a stale score.
+        _live_row = live.get(rec.get('match_key')) or {}
+        _live_goals = _live_row.get('goals') if isinstance(_live_row.get('goals'), list) and _live_row.get('goals') \
+            else None
+        gb = _live_goals or goals_block((pick(events, rec) or {}).get('events'), rec.get('scorers'),
+                                        rec.get('match_key'))
+        if _live_goals:
+            doc['goals_basis'] = {'source': 'match_live.json', 'read_at_utc': _live_row.get('read_at_utc'),
+                                  'note': 'the goal list and the score it is checked against are the same read of '
+                                          'the live lane'}
         gb, merged_rows = goals_merge(gb)
-        kept, goals_absent_reason = goals_reconcile(gb, rec.get('score'))
+        kept, goals_absent_reason = goals_reconcile(
+            gb, (_live_row.get('score') if _live_goals else None) or rec.get('score'))
         goals_corrected = bool(goals_absent_reason)
         if kept:
             doc['goals'] = kept

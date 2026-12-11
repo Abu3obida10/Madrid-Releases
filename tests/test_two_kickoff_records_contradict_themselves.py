@@ -138,34 +138,61 @@ class TheDeclaredRekeyIsFollowed(unittest.TestCase):
         self.assertEqual(R.follow_declared_rekey(centre, channels), [])
 
 
-class ThePinFollowsTheLaterRead(unittest.TestCase):
-    def pins(self):
+class ThePinWeighsPagesNotRecency(unittest.TestCase):
+    """A pin is retired by more pages than it states, never by a newer read.
+
+    The rule changed in 0096d and this class was written on the one before it: a read dated later than the pin
+    retired it. That made the newest read the strongest, which is how a day listing's repeated slot could outvote two
+    pages that agreed. A pin's strength is the number of independent pages it states - the page it was read from plus
+    each corroboration - and the row's is the number of its own page reads that state the row's time. The pin stands
+    unless the row has more, and a tie is not more.
+    """
+
+    KEY = '2026-12-14|18:00|ys:585662|ys:103017'
+    PAGE = 'https://www.ysscores.com/ar/match/5996784/x'
+
+    def pins(self, corroborated_by=()):
         return {'corrections': [{'home_team_id': 585662, 'away_team_id': 103017, 'date': '2026-12-14',
                                  'kickoff_utc': '2026-12-14T15:00:00Z',
-                                 'evidence': {'read_at_utc': '2026-12-08T04:31:00Z', 'source_url': 'fotmob'}}],
+                                 'evidence': {'read_at_utc': '2026-12-08T04:31:00Z', 'source_url': 'fotmob',
+                                              'corroborated_by': list(corroborated_by)}}],
                 'not_announced': []}
 
-    def centre(self):
-        return {'matches': [{'match_key': '2026-12-14|18:00|ys:585662|ys:103017',
-                             'home_team_id': 585662, 'away_team_id': 103017, 'date': '2026-12-14',
-                             'kickoff_utc': '2026-12-14T18:00:00Z',
-                             'kickoff_sources': [{'url': 'https://www.ysscores.com/ar/match/5996784/x',
-                                                  'read_at_utc': '2026-12-10T22:49:36Z',
-                                                  'value_utc': '2026-12-14T18:00:00Z'}]}]}
+    def centre(self, reads=1):
+        sources = [{'url': self.PAGE if n == 0 else self.PAGE.replace('/x', '/page%d' % n),
+                    'read_at_utc': '2026-12-10T22:49:36Z' if n == 0 else '2026-12-11T00:10:46Z',
+                    'value_utc': '2026-12-14T18:00:00Z'} for n in range(reads)]
+        return {'matches': [{'match_key': self.KEY, 'home_team_id': 585662, 'away_team_id': 103017,
+                             'date': '2026-12-14', 'kickoff_utc': '2026-12-14T18:00:00Z',
+                             'kickoff_sources': sources}]}
 
-    def test_a_pin_a_later_read_contradicts_is_retired(self):
+    def test_one_page_against_one_page_keeps_the_pin(self):
         pins = self.pins()
-        got = R.retire_contradicted_pins(pins, self.centre(), [{'to': '2026-12-14|18:00|ys:585662|ys:103017'}])
+        got = R.retire_contradicted_pins(pins, self.centre(), [{'to': self.KEY}])
+        self.assertEqual(got, [])
+        self.assertEqual(len(pins['corrections']), 1)
+        self.assertNotIn('retired', pins)
+
+    def test_two_pages_against_one_pin_retire_it_and_name_both_readings(self):
+        pins = self.pins()
+        got = R.retire_contradicted_pins(pins, self.centre(reads=2), [{'to': self.KEY}])
         self.assertEqual(len(got), 1)
         self.assertEqual(pins['corrections'], [])
         self.assertEqual(pins['retired'][0]['kickoff_utc'], '2026-12-14T15:00:00Z')
         self.assertIn('2026-12-10T22:49:36Z', pins['retired'][0]['retired_why'])
+        self.assertIn('2026-12-14T15:00:00Z', pins['retired'][0]['retired_why'])
+
+    def test_two_pages_against_a_pin_that_states_two_keep_it(self):
+        pins = self.pins(corroborated_by=['https://www.ysscores.com/ar/match/5996784/z'])
+        got = R.retire_contradicted_pins(pins, self.centre(reads=2), [{'to': self.KEY}])
+        self.assertEqual(got, [])
+        self.assertEqual(len(pins['corrections']), 1)
 
     def test_a_pin_with_no_later_read_stays(self):
         pins = self.pins()
         centre = self.centre()
         centre['matches'][0]['kickoff_sources'][0]['read_at_utc'] = '2026-12-01T00:00:00Z'
-        got = R.retire_contradicted_pins(pins, centre, [{'to': '2026-12-14|18:00|ys:585662|ys:103017'}])
+        got = R.retire_contradicted_pins(pins, centre, [{'to': self.KEY}])
         self.assertEqual(got, [])
         self.assertEqual(len(pins['corrections']), 1)
 

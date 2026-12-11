@@ -3131,6 +3131,27 @@ def h2h_absence(block):
     return 'no_meetings'
 
 
+def carry_h2h_provenance(doc, feed_entry):
+    """A carried head-to-head block takes the provenance the feed carries for it. Returns True when it moved.
+
+    2026-12-11 (parent 12:21Z). Measured on 2026-12-14|18:00|ys:101745|ys:139526: the published block carried its
+    row and `source: match_h2h.json` with source_url null and read_at_utc null, while the feed entry for the same key
+    carried https://www.fotmob.com/match/5996785 read at 12:03:08Z. The document was carried, not rebuilt, and a
+    carried document keeps its old block - so a citation the feed has held since the copy line landed never reached
+    the screen. A head-to-head that says where its rows came from and not which page is the one question a reader
+    asks of it, so the two fields are filled and nothing else about the block moves. A block with no rows, or one
+    that already names its page, is left alone.
+    """
+    block = (doc or {}).get('h2h')
+    if not isinstance(block, dict) or not block.get('matches'):
+        return False
+    if block.get('source_url') or not isinstance(feed_entry, dict) or not feed_entry.get('source_url'):
+        return False
+    block['source_url'] = feed_entry.get('source_url')
+    block['read_at_utc'] = feed_entry.get('read_at_utc')
+    return True
+
+
 def h2h_block(h):
     """The head-to-head block the screen prints, or None when nothing was read for this fixture.
 
@@ -9250,6 +9271,15 @@ def main():
         rejected = len(reject_non_field_names(_doc, published_doc(_mk)))
         stale_absent_dropped(_doc, _doc.get('absent'))
         cleared += drop_internal_stop_markers(_doc)
+        # 2026-12-11 (parent 12:21Z): a carried head-to-head block takes the provenance the feed carries for it.
+        # Measured on 2026-12-14|18:00|ys:101745|ys:139526: the published block carried its row, `source:
+        # match_h2h.json`, and source_url null / read_at_utc null, while the feed entry for the same key carried
+        # https://www.fotmob.com/match/5996785 read at 12:03:08Z. The document was carried, not rebuilt, and a
+        # carried document keeps its old block - so a citation the feed has held since the copy line landed never
+        # reached the screen. A head-to-head that says where its rows came from and not which page is the one
+        # question a reader asks of it, so the two fields are filled here and nothing else about the block moves.
+        if carry_h2h_provenance(_doc, (h2h or {}).get(_mk)):
+            cleared += 1
         cleared += drop_an_unverified_score(_doc, _centre_by_key.get(_mk))
         star_rows_from_365 += star_block_from_365(_doc)['rows']
         star_portraits_attached += attach_star_photo_from_lineup(_doc)

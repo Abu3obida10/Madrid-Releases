@@ -1944,3 +1944,44 @@ class ARowDoesNotStateTwoThingsAboutOneValue(unittest.TestCase):
         for node in (doc['venue'], doc['teams']['home']):
             self.assertFalse(node.get('city_ar') and node.get('city_ar_absent'),
                              'a row states the name and states that it has none')
+
+
+class ACarriedHeadToHeadKeepsItsCitation(unittest.TestCase):
+    """2026-12-11: a carried block said where its rows came from and not which page.
+
+    Measured on 2026-12-14|18:00|ys:101745|ys:139526: the published block carried its row and
+    `source: match_h2h.json` with source_url null and read_at_utc null, while the feed entry for the same key carried
+    the page and a read time from 12:03:08Z. The document was carried, not rebuilt, so the citation the feed held
+    never reached the screen.
+    """
+
+    FEED = {'source_url': 'https://www.fotmob.com/match/5996785', 'read_at_utc': '2026-12-11T12:03:08Z'}
+
+    def doc(self, block):
+        return {'match_key': 'k', 'h2h': block}
+
+    def test_a_carried_block_takes_the_page_and_the_read_time(self):
+        d = self.doc({'matches': [{'utc': 'x'}], 'source': 'match_h2h.json', 'source_url': None, 'read_at_utc': None})
+        self.assertTrue(b.carry_h2h_provenance(d, self.FEED))
+        self.assertEqual(d['h2h']['source_url'], self.FEED['source_url'])
+        self.assertEqual(d['h2h']['read_at_utc'], self.FEED['read_at_utc'])
+
+    def test_it_moves_nothing_the_second_time(self):
+        d = self.doc({'matches': [{'utc': 'x'}], 'source_url': None, 'read_at_utc': None})
+        b.carry_h2h_provenance(d, self.FEED)
+        self.assertFalse(b.carry_h2h_provenance(d, self.FEED))
+
+    def test_a_block_that_already_names_its_page_is_left_alone(self):
+        d = self.doc({'matches': [{'utc': 'x'}], 'source_url': 'https://a/b', 'read_at_utc': 't'})
+        self.assertFalse(b.carry_h2h_provenance(d, self.FEED))
+        self.assertEqual(d['h2h']['source_url'], 'https://a/b')
+
+    def test_a_block_with_no_rows_is_not_given_a_citation(self):
+        d = self.doc({'matches': [], 'source_url': None})
+        self.assertFalse(b.carry_h2h_provenance(d, self.FEED))
+        self.assertIsNone(d['h2h']['source_url'])
+
+    def test_a_feed_entry_with_no_page_fills_nothing(self):
+        d = self.doc({'matches': [{'utc': 'x'}], 'source_url': None})
+        self.assertFalse(b.carry_h2h_provenance(d, {'read_at_utc': 't'}))
+        self.assertIsNone(d['h2h']['source_url'])

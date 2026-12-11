@@ -5911,6 +5911,12 @@ def coverage_counts(index_rows):
     A page nobody read is not a defect: counting `not_probed` inside `missing` made the defect number a
     statement about which fixtures have a readable page, and a number that moves for that reason stops being
     read. The two are counted side by side, and `missing` keeps only the rows nothing explains.
+
+    2026-12-11 (parent): `coverage_counts` and `coverage_buckets` are two vocabularies for one fact, and the reader
+    has to be told so, or the same field looks like two different numbers. Referee at the 10:28:23Z build read
+    present 526 / checked_absent 284 / not_probed 253 / missing 0 in the counts, and present 526 / absent 257 /
+    unknown 253 / lost 27 in the buckets. `checked_absent` is `absent` plus `lost`, `unknown` is `not_probed`;
+    both sum to 1,063. Neither is wrong and neither may be reported against the other without saying which is which.
     """
     out = {}
     for field in COVERAGE_FIELDS:
@@ -6202,6 +6208,12 @@ def layer_read_is_from_the_match_day(row, match_key):
 
 def fill_referee_from_the_live_layer(doc, row, match_key=None):
     """Write the referee the lane read onto a row this build read nothing for, and write nothing else.
+
+    2026-12-11 (parent), so nobody reopens this looking for a code path: the referee number is a DATA limit now,
+    not wiring. Measured on the served index at 10:28:23Z: 526 referee blocks present, 352 carrying an Arabic name.
+    `channel_ys_layer.json` names 60 referees, 51 of those rows already publish a name, 9 do not, and 7 of the 9
+    are refused because the page was read before the day of the match - so the layer can fill 2 rows today. The fix
+    is opening those pages closer to kickoff, not another reader.
 
     A followed fixture nothing has been read for is in the index with every block absent `not_probed` and
     `probed` false, because this build did not open a page for it. The channel lane did open one, and that page

@@ -18,11 +18,15 @@ on the existing workflow. That file is not touched by this procedure.
    `pos-8W`, `pos-26E`, `pos-13E`, `pos-16E`, `pos-19.2E`, `pos-0.8W`, `pos-23.5E`, `pos-28.2E`, `pos-42E`,
    `pos-36E`, `pos-30W`, `pos-7E`, `pos-25.5E`.
    The path has no `.php` suffix; `pos-7W.php` returns "Page not found".
-2. On each page run this extraction (it returns every transponder that carries at least one sport channel, with its
-   channels):
+2. On each page run this extraction (it returns every transponder that carries at least one sport channel, plus any
+   transponder that carries a channel the published map already knows, with its channels):
 
 ```js
-const SP=/sport|bein|ssc|dubai|abu dhabi|ad sport|ahly|ahli|nile|kass|arena|canal\+|eleven|dazn|sky sport|nova sport|polsat sport|bt sport|tnt sport|espn|fox sport|alhayat|match!/i;
+// CARRY: every channel name in the current channel_sat_map.json, normalised (lowercase, no trailing "hd").
+// Without it a channel KingOfSat files under Entertainment (MBC Action) disappears from the map on the next refresh.
+const CARRY=new Set([...]);
+const norm=s=>(s||'').normalize('NFKC').toLowerCase().replace(/\s+hd$/,'').replace(/\s+/g,' ').trim();
+const SP=/sport|thmanyah|mbc|bein|ssc|dubai|abu dhabi|ad sport|ahly|ahli|nile|kass|arena|canal\+|eleven|dazn|sky sport|nova sport|polsat sport|bt sport|tnt sport|espn|fox sport|alhayat|match!/i;
 const heads=[...document.querySelectorAll('table.kos-frequency-header')];
 const out=[];
 for(const h of heads){
@@ -34,7 +38,7 @@ for(const h of heads){
   }
   if(!det) continue;
   const rows=[...det.querySelectorAll('tr')].slice(1).map(r=>[...r.querySelectorAll('td')].map(x=>x.innerText.replace(/\s+/g,' ').trim()));
-  const hits=rows.filter(r=>(r[3]||'').match(/sport/i)||SP.test(r[1]||''));
+  const hits=rows.filter(r=>(r[3]||'').match(/sport/i)||SP.test(r[1]||'')||CARRY.has(norm(r[1])));
   if(hits.length) out.push({hdr:txt,ch:hits.map(r=>({n:r[1],c:r[2],cat:r[3],pkg:r[4],enc:r[5],sid:r[6]}))});
 }
 return JSON.stringify({n:out.length,out});

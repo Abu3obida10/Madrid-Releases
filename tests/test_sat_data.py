@@ -62,13 +62,18 @@ class Layer(unittest.TestCase):
         cls.ch = {c['id']: c for c in cls.map['channels']}
 
     def test_every_transponder_carries_its_source(self):
+        # The date a row carries is the date its own page was read, never a date typed in by hand: each capture's
+        # fetched_at decides it, and positions captured on different days keep their different dates.
+        read_on = {c['source_url']: (c.get('fetched_at') or '')[:10] for c in raw().values()}
         for t in self.freqs['transponders']:
             # A capture row names its KingOfSat position page. A row merged from pipeline/sat_verified_extra.json
             # comes from another source and must name that source, so every row still says where it came from.
             kingofsat = t['source']['url'].startswith('https://en.kingofsat.net/pos-')
             named = bool(t['source'].get('name')) and t['source']['url'].startswith('https://')
             self.assertTrue(kingofsat or named, t['id'])
-            self.assertEqual(t['source']['verified_at'], '2026-12-06')
+            if kingofsat:
+                self.assertIn(t['source']['url'], read_on, t['id'])
+                self.assertEqual(t['source']['verified_at'], read_on[t['source']['url']], t['id'])
 
     def test_no_transponder_is_written_twice(self):
         keys = [(t['satellite_id'], t['frequency_mhz'], t['polarity']) for t in self.freqs['transponders']]

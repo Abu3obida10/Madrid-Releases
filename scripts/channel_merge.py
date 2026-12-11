@@ -613,6 +613,43 @@ def read_early_page_verdicts():
                  'named_no_channel': len(out), 'verdict_with_no_time': no_time}
 
 
+SOON_HOURS = 48
+
+
+def soon_without_a_channel(rows, now=None):
+    """Rows whose kickoff is inside the next SOON_HOURS and still say `not_yet`.
+
+    Pipeline parent 2026-12-11: `not_yet` is not a defect by itself - a match a month away has no announced
+    channel and that is normal. What is a defect is a match inside the window the viewer is about to watch, with
+    no channel behind it: he opens the card and finds nothing. The count is measured from each row's own
+    kickoff, never typed, and it splits the rows nobody ever tried to read from the rows that were read and named
+    nothing - "nobody looked" is not the same fact as "we looked and found none".
+    """
+    now = now or dt.datetime.utcnow()
+    edge = now + dt.timedelta(hours=SOON_HOURS)
+    out = {'window_hours': SOON_HOURS, 'soon': 0, 'soon_not_yet': 0, 'soon_not_yet_no_attempt': 0,
+           'soon_not_yet_keys': [], 'soon_not_yet_no_attempt_keys': []}
+    for r in rows:
+        k = str(r.get('kickoff_utc') or '')
+        try:
+            kick = dt.datetime.strptime(k, '%Y-%m-%dT%H:%M:%SZ')
+        except Exception:  # noqa: BLE001
+            continue
+        if not (now <= kick <= edge):
+            continue
+        out['soon'] += 1
+        if str(r.get('channel_state') or '') != 'not_yet':
+            continue
+        out['soon_not_yet'] += 1
+        out['soon_not_yet_keys'].append(r.get('match_key'))
+        if not r.get('read_attempted_at'):
+            out['soon_not_yet_no_attempt'] += 1
+            out['soon_not_yet_no_attempt_keys'].append(r.get('match_key'))
+    out['soon_not_yet_keys'] = [k for k in out['soon_not_yet_keys'] if k]
+    out['soon_not_yet_no_attempt_keys'] = [k for k in out['soon_not_yet_no_attempt_keys'] if k]
+    return out
+
+
 def apply_read_state(row, verdict):
     """The row's channel state, decided at the row rather than inherited from the file it was seeded with.
 
@@ -624,6 +661,10 @@ def apply_read_state(row, verdict):
     Returns the state this call wrote, or '' when it wrote none.
     """
     state = str(row.get('channel_state') or '').strip()
+    # Pipeline parent 2026-12-11: a row a lane read says so, whether or not the read named a channel. "Nobody
+    # looked" and "we looked and found none" are two different facts and the file has to tell them apart.
+    if verdict and verdict.get('read_at_utc') and not row.get('read_attempted_at'):
+        row['read_attempted_at'] = verdict['read_at_utc']
     if row.get('broadcasts'):
         if state in ('', 'not_yet', NOT_LISTED):
             row['channel_state'] = 'announced'
@@ -1657,6 +1698,11 @@ def main():
         elif _wrote == 'announced':
             wrote_announced += 1
     print('merged rows %d | disputed rows %d | changes %d' % (merged_rows, len(disputed), len(changes)))
+    _soon = soon_without_a_channel(file_rows if 'file_rows' in dir() else rows)
+    print('soon: kickoff inside %dh %d row(s) | of them not_yet %d (must be 0) | of those, no read attempt ever %d'
+          % (_soon['window_hours'], _soon['soon'], _soon['soon_not_yet'], _soon['soon_not_yet_no_attempt']))
+    for _k in _soon['soon_not_yet_keys'][:10]:
+        print('  soon and not_yet:', _k)
     print('rows no lane named this run: %d kept what the file carries (silence is not a retraction) | '
           'rows a lane named: %d' % (kept_without_a_lane, len(spoken)))
     _ev = early_verdict_health or {}

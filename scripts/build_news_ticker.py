@@ -4146,6 +4146,33 @@ def apply_source_share(ordered, limit, share=SOURCE_SHARE, stats=None):
                                  'sources_on_screen': len({it.get('source') for it in items})}
     return items
 
+def drop_unread_picture_rows(items, body_candidates=None, stats=None):
+    """Drop a line whose only content is a picture nobody read, and count it.
+
+    2026-12-11 (parent): a row whose only content is a picture is a caption, not the news, and the owner asked for
+    the story behind a picture rather than the picture's label on the strip. Measured on the served file at 00:56Z:
+    3 rows carried `body_have: image` and no `body_ar` at all, so the reader saw a line it could not open. The row
+    leaves the file before the body budget and the per-desk counts spend anything on it, and the number is written
+    so the loss is visible instead of the rows going quiet. Reading the picture into a real lineup is its own piece
+    of work; this is the half that needs no new reader.
+
+    The fact is the item's own - a picture, no text, no lineup read off that picture - because `body_have` is a
+    label the report path writes later, and the build has already filled `has_image` and `lineup_ar` by here.
+    """
+    items = list(items or [])
+    unread = [it for it in items
+              if it.get('has_image') is True and not (it.get('body_ar') or '').strip()
+              and not it.get('lineup_ar')]
+    if unread:
+        gone = {id(it) for it in unread}
+        items = [it for it in items if id(it) not in gone]
+        if body_candidates is not None:
+            body_candidates = [pair for pair in body_candidates if id(pair[0]) not in gone]
+    if stats is not None:
+        stats.setdefault('body', {})['unread_pictures'] = len(unread)
+    return items, body_candidates
+
+
 def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(), clips=None,
           videos=None, stats=None, graphic=None, names_ar=None, articles=None, prev_window_minutes=None,
           body_candidates=None):
@@ -5833,6 +5860,7 @@ def main(argv):
                              clips=clips, videos=videos, stats=stats, graphic=graphic, names_ar=names_ar,
                              articles=articles, prev_window_minutes=prev_window,
                              body_candidates=body_candidates)
+    items, body_candidates = drop_unread_picture_rows(items, body_candidates, stats)
     fill_bodies_newest_first(body_candidates, articles, in_window=items)
     # The list that ships is the one worth spending the body budget on. build() stays
     # pure - it fetches nothing - so the backfill sits here, after the window and the cap have decided what the

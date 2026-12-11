@@ -3038,6 +3038,31 @@ class BodyBudgetFollowsTheClock(unittest.TestCase):
         self.assertEqual(c.get('attempted', 0), 0)
         self.assertEqual(c.get('with_body', 0), 0)
 
+    def test_a_line_whose_only_content_is_an_unread_picture_is_not_served(self):
+        # 2026-12-11 (parent): measured on the served file at 00:56Z - 3 rows carried `body_have: image` and no
+        # `body_ar` at all, so the strip showed a caption for a picture nobody had read. The row leaves the file
+        # and the number is written, so the loss is visible instead of the rows going quiet.
+        row = {'id': 'x1', 'title_ar': 'تشكيلة الأهلي أمام الزمالك في الدوري المصري',
+               'published_at': '2026-12-06T21:00:00Z', 'has_image': True}
+        kept, _ = B.drop_unread_picture_rows([row], [], {})
+        self.assertEqual(kept, [])
+
+    def test_a_picture_that_was_read_into_a_lineup_stays(self):
+        row = {'id': 'x2', 'title_ar': 'تشكيلة الأهلي أمام الزمالك في الدوري المصري',
+               'published_at': '2026-12-06T21:00:00Z', 'has_image': True,
+               'body_ar': 'التشكيلة من الرسم: محمد الشناوي، محمد هاني'}
+        stats = {}
+        kept, _ = B.drop_unread_picture_rows([row], [], stats)
+        self.assertEqual(kept, [row])
+        self.assertEqual((stats.get('body') or {}).get('unread_pictures'), 0)
+
+    def test_the_dropped_row_is_counted(self):
+        row = {'id': 'x3', 'title_ar': 'صور من مران الأهلي اليوم', 'published_at': '2026-12-06T21:00:00Z',
+               'has_image': True}
+        stats = {}
+        B.drop_unread_picture_rows([row], [], stats)
+        self.assertEqual((stats.get('body') or {}).get('unread_pictures'), 1)
+
     def test_build_collects_candidates_and_fetches_nothing(self):
         # build() must stay pure: the request belongs to the pass that can see the whole build's candidates
         rows = [('2026-12-10T11:00:00Z', 'خبر كوورة جديد عن الأهلي والزمالك', 'https://www.kooora.com/1')]

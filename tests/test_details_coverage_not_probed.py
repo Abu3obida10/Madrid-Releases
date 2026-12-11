@@ -37,13 +37,15 @@ class APageNobodyReadIsItsOwnState(unittest.TestCase):
         self.assertEqual(feed.coverage_states(feed.field_coverage(doc)),
                          {"venue": "not_probed", "referee": "checked_absent", "round": "missing",
                           "coaches": "missing", "form": "missing", "h2h": "missing",
-                          "stats": "missing", "goals": "missing", "teams": "missing", "players": "missing"})
+                          "stats": "missing", "goals": "missing", "teams": "missing", "players": "missing",
+                          "table_full": "missing", "team_rating": "missing"})
 
 
 class TheCounterKeepsThemApart(unittest.TestCase):
     def test_every_field_reports_the_four_answers(self):
         counts = feed.coverage_counts({})
-        self.assertEqual(sorted(counts), ["coaches", "form", "goals", "h2h", "referee", "round", "stats", "venue"])
+        self.assertEqual(sorted(counts), ["coaches", "form", "goals", "h2h", "players", "referee", "round",
+                                          "stats", "table_full", "team_rating", "teams", "venue"])
         for field, c in counts.items():
             self.assertEqual(sorted(c), ["checked_absent", "missing", "not_probed", "present"], field)
             self.assertEqual(sum(c.values()), 0, field)

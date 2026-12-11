@@ -5415,8 +5415,11 @@ def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
     prev_rows = (prev_idx.get('matches') or {}) if isinstance(prev_idx, dict) else {}
     new_rows = (new_idx.get('matches') or {}) if isinstance(new_idx, dict) else {}
     ghosts = set(ghosts_dropped or {})
-    for field, pv in (prev_idx.get('coverage_counts') or {}).items():
-        nv = (new_idx.get('coverage_counts') or {}).get(field) or {}
+    prev_counts = prev_idx.get('coverage_counts') or {}
+    new_counts = new_idx.get('coverage_counts') or {}
+    for field in COVERAGE_GATED_FIELDS:
+        pv = prev_counts.get(field) or {}
+        nv = new_counts.get(field) or {}
         p, n = int(pv.get('present') or 0), int(nv.get('present') or 0)
         removed = sum(1 for mk in ghosts if (((prev_rows.get(mk) or {}).get('has') or {}).get(field)))
         p = max(0, p - removed)
@@ -5617,15 +5620,25 @@ def coach_photo_only_rows(index_rows, docs):
     return fixed
 
 
+# 2026-12-11 (parent): the published counter covered 8 of the 12 fields this file computes, so a row could go
+# missing on `teams`, `players`, `table_full` or `team_rating` and the summary said nothing about it. A counter
+# that reports on work it never looked at is worse than no counter, because the number gets quoted. It counts
+# the whole vocabulary now. The loss guard below stays on the eight it judged before: its per-row explanation
+# reads a `has` map that does not carry the two team fields the same way, so widening the gate in the same
+# change would refuse writes for a drop nothing can explain yet. Widening the summary is a measurement;
+# widening the refusal is a decision with its own measurement behind it.
+COVERAGE_GATED_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')
+
+
 def coverage_counts(index_rows):
-    """The four coverage states added up, per field, for the fields the gate counts.
+    """The four coverage states added up, per field, for every field in the vocabulary.
 
     A page nobody read is not a defect: counting `not_probed` inside `missing` made the defect number a
     statement about which fixtures have a readable page, and a number that moves for that reason stops being
     read. The two are counted side by side, and `missing` keeps only the rows nothing explains.
     """
     out = {}
-    for field in ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals'):
+    for field in COVERAGE_FIELDS:
         counts = {'present': 0, 'checked_absent': 0, 'not_probed': 0, 'missing': 0}
         for row in (index_rows or {}).values():
             state = ((row.get('coverage') or {}).get(field) or 'missing')

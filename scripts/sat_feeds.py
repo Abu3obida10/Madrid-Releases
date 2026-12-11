@@ -10,7 +10,17 @@ from net_url import quote_url  # a url that carries text is quoted before it rea
 URL = "https://live-feed.net/tv-guide"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# Owner 2026-12-11 (parent): this page is retired as a source. Nothing fetches it any more - not this script, not
+# the satellite workflow - and sat_feeds.json is no longer rebuilt from it. The file stays where it is with the
+# dates it already carries; a value with a date on it can be judged, a deleted one cannot.
+RETIRED = True
+RETIRED_NOTE = ("sat_feeds.py is retired: the listing page it read is no longer a source we use "
+                "(owner decision 2026-12-11). Nothing was fetched.")
+
+
 def fetch():
+    if RETIRED:
+        raise SystemExit(RETIRED_NOTE)
     req = urllib.request.Request(quote_url(URL), headers={"User-Agent": "MadridTV-data/1.0 (+https://github.com/Abu3obida10/Madrid-Releases)"})
     return urllib.request.urlopen(req, timeout=30).read().decode("utf8")
 

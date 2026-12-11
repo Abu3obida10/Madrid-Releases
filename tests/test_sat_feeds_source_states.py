@@ -75,8 +75,22 @@ class TheStatesAreSeparate(unittest.TestCase):
         with open(os.path.join(ROOT, '.github', 'workflows', 'refresh-satellite.yml'), encoding='utf8') as fh:
             yml = fh.read()
         self.assertIn('if: always()', yml)
-        self.assertEqual(yml.count('if: always()'), 3)
+        # Two steps carry `if: always()` since owner 2026-12-11 retired the listing lane: the two that used to
+        # fetch and rebuild sat_feeds.json are gone, and the capture-built layer plus the commit behind it stay.
+        self.assertEqual(yml.count('if: always()'), 2)
         self.assertIn('python3 scripts/build_sat_data.py', yml)
+
+    def test_the_workflow_no_longer_fetches_the_retired_page(self):
+        with open(os.path.join(ROOT, '.github', 'workflows', 'refresh-satellite.yml'), encoding='utf8') as fh:
+            yml = fh.read()
+        self.assertNotIn('python3 scripts/sat_feeds.py', yml)
+        self.assertNotIn('python3 scripts/build_match_satellite.py', yml)
+
+    def test_the_fetch_itself_refuses(self):
+        self.assertTrue(getattr(sat_feeds, 'RETIRED', False))
+        with self.assertRaises(SystemExit) as caught:
+            sat_feeds.fetch()
+        self.assertIn('retired', str(caught.exception))
 
 
 if __name__ == '__main__':

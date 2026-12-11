@@ -1,6 +1,7 @@
 name: refresh-satellite
-# Every 3 h: sat_feeds.json from https://live-feed.net/tv-guide (the page the owner gave).
-# One GET per run, honest UA (scripts/sat_feeds.py). Stops, leaving the file unchanged, if the page layout changed.
+# Owner 2026-12-11 (parent): the listing page this lane used to read is retired, so this workflow no longer fetches
+# it and no longer rebuilds sat_feeds.json or match_satellite.json from it. What is left is the layer that is built
+# from the KingOfSat captures: satellites.json, sat_frequencies.json and channel_sat_map.json.
 on:
   schedule:
     - cron: '13,43 * * * *'
@@ -26,15 +27,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Refresh sat_feeds.json
-        run: python3 scripts/sat_feeds.py
-      # 2026-12-10 (parent): "الخطوة التانية متبقاش رهينة الأولى ... يوم فاضي ما يوقفش تحديث حاجة تانية خالص."
-      # A day the source publishes nothing is a quiet day, and it must not stop the live-feed refresh or the commit
-      # behind it. The job still goes red when a step fails: a step that runs under `always()` does not clear the
-      # failure above it.
-      - name: Refresh the live-feed part of match_satellite.json
-        if: always()
-        run: python3 scripts/build_match_satellite.py
       # 2026-12-10 (parent): this script had no workflow at all. `satellites.json`, `sat_frequencies.json` and
       # `channel_sat_map.json` are written by it, and the only build anyone could point at was a manual one on
       # 2026-12-06 - which is why they read 3.5 and 4 days old while the lane above them was running.
@@ -54,16 +46,15 @@ jobs:
           for i in 1 2 3; do
             if [ "$i" -gt 1 ]; then
               git fetch -q origin main && git reset -q --hard origin/main
-              python3 scripts/sat_feeds.py
-              python3 scripts/build_match_satellite.py
+              python3 scripts/build_sat_data.py
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add -A
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
-            git commit -qm "satellite: sat_feeds.json + match_satellite.json live-feed refresh"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_sat_data tests.test_sat_feeds_source_states tests.test_satellite_source_freshness tests.test_save_feed_scope_declaration' bash scripts/push.sh; then
-              python3 scripts/push_verify.py --files sat_feeds.json match_satellite.json state.json
+            git commit -qm "satellite: satellites.json + sat_frequencies.json + channel_sat_map.json from the captures"
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_sat_data tests.test_satellite_source_freshness tests.test_save_feed_scope_declaration' bash scripts/push.sh; then
+              python3 scripts/push_verify.py --files satellites.json sat_frequencies.json channel_sat_map.json state.json
               exit 0
             fi
             sleep 5

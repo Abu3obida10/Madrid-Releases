@@ -180,7 +180,14 @@ jobs:
           # stayed green. The carry is read off the tree, not off a hand-written list - a diff cannot miss a file a
           # list can - with one deliberate exclusion: match_channels.json is the generated output, and the retry
           # rebuilds it from these layers on the new base instead of overwriting the newer base with our copy.
-          keep=$(git status --porcelain | awk '{print $2}' | grep -v '^match_channels\.json$' || true)
+          # 2026-12-11: `git status` lists only what is dirty, so a file this run already COMMITTED in an attempt
+          # whose push was lost is clean - it is not in the list, `git reset --hard` then discards the commit that
+          # held it, and the content is gone. That is how nine data/lane_steps records written at 08:24:22-30 were
+          # absent from the commit at 08:24:53: the retry's rebase names a local commit f20b594 it could not apply.
+          # The carry is now the dirty files PLUS everything the unpushed commits changed.
+          keep=$( { git status --porcelain | awk '{print $2}'
+                    git diff --name-only origin/main..HEAD 2>/dev/null; } \
+                  | grep -v '^match_channels\.json$' | sort -u || true)
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           for f in $keep; do
             if [ -e "$f" ]; then mkdir -p "/tmp/keep/$(dirname "$f")"; cp -a "$f" "/tmp/keep/$f"; fi

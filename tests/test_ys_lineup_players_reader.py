@@ -4,8 +4,10 @@ The markup below is the shape of the real page https://www.ysscores.com/ar/lineu
 two containers, each a list of `inline-player-item` links with the Arabic name in an <h5>.
 """
 import datetime as dt
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -103,18 +105,67 @@ class WhatItRefuses(unittest.TestCase):
 
 
 class WhichFixturesAreRead(unittest.TestCase):
-    TODAY = dt.date(2026, 12, 10)
+    # 2026-12-12 (parent): the window is the fixture's own kickoff, not the calendar day. ROW kicks off 14:45Z.
+    KICKOFF = dt.datetime(2026, 12, 10, 14, 45)
+    NOW = KICKOFF - dt.timedelta(hours=1)
 
-    def test_a_followed_fixture_within_a_day_with_a_proven_id_is_read(self):
-        self.assertEqual([m for _r, m in L.targets({}, [ROW], self.TODAY)], ['5970218'])
+    def test_a_followed_fixture_near_its_kickoff_with_a_proven_id_is_read(self):
+        self.assertEqual([m for _r, m in L.targets({}, [ROW], self.NOW)], ['5970218'])
+
+    def test_a_fixture_six_hours_out_is_left_to_the_run_that_reaches_it(self):
+        # the state that cost the lane its whole run on 2026-12-11: the page exists, its lineups do not yet
+        self.assertEqual(L.targets({}, [ROW], self.KICKOFF - dt.timedelta(hours=6)), [])
+
+    def test_a_fixture_whose_match_has_just_finished_is_still_read(self):
+        self.assertEqual([m for _r, m in L.targets({}, [ROW], self.KICKOFF + dt.timedelta(hours=2))], ['5970218'])
+        self.assertEqual(L.targets({}, [ROW], self.KICKOFF + dt.timedelta(hours=4)), [])
 
     def test_a_stored_unfollowed_or_distant_fixture_is_not(self):
-        self.assertEqual(L.targets({KEY: {}}, [ROW], self.TODAY), [])
-        self.assertEqual(L.targets({}, [dict(ROW, followed=False)], self.TODAY), [])
-        self.assertEqual(L.targets({}, [ROW], dt.date(2026, 12, 20)), [])
+        self.assertEqual(L.targets({KEY: {}}, [ROW], self.NOW), [])
+        self.assertEqual(L.targets({}, [dict(ROW, followed=False)], self.NOW), [])
+        self.assertEqual(L.targets({}, [ROW], dt.datetime(2026, 12, 20)), [])
+        self.assertEqual(L.targets({}, [ROW], dt.date(2026, 12, 10)), [])
 
     def test_the_page_is_never_read_for_a_row_with_no_proven_id(self):
-        self.assertEqual(L.targets({}, [dict(ROW, kickoff_sources=[])], self.TODAY), [])
+        self.assertEqual(L.targets({}, [dict(ROW, kickoff_sources=[])], self.NOW), [])
+
+
+class APageWhoseLineupsAreNotOut(unittest.TestCase):
+    """2026-12-12 (parent): the state every fixture passes through before its teams are announced."""
+
+    def test_it_is_named_as_not_published_rather_than_as_a_failure(self):
+        bare = PAGE.split('<a href=')[0]
+        entry, why = L.entry_for(ROW, '5970218', bare, 'T')
+        self.assertIsNone(entry)
+        self.assertEqual(why, L.NOT_PUBLISHED)
+
+    def test_five_of_them_in_a_row_do_not_stop_the_run(self):
+        # five fixtures inside the read window, so the run reaches all five and none of them has a lineup yet
+        kickoff = dt.datetime.utcnow() + dt.timedelta(hours=1)
+        ko = kickoff.strftime('%Y-%m-%dT%H:%M:00Z')
+        rows = []
+        for i in range(5):
+            mid = str(6000000 + i)
+            rows.append({'match_key': '%s|%02d:%02d|ys:%d|ys:%d' % (kickoff.strftime('%Y-%m-%d'),
+                                                                   kickoff.hour, i, 200 + i, 300 + i),
+                         'kickoff_utc': ko, 'followed': True,
+                         'kickoff_sources': [{'kind': 'listing_read', 'match_id': mid, 'value_utc': ko}]})
+        tmp = tempfile.mkdtemp(prefix='ys-lineups-')
+        old = (L.STORE, L.CENTRE, L.read_one, L.entry_for, sys.argv)
+        L.STORE = os.path.join(tmp, 'store.json')
+        L.CENTRE = os.path.join(tmp, 'centre.json')
+        with open(L.CENTRE, 'w', encoding='utf-8') as f:
+            json.dump({'matches': rows}, f, ensure_ascii=False)
+        L.read_one = lambda mid, timeout: (200, '<html></html>')
+        L.entry_for = lambda rec, mid, html, at: (None, L.NOT_PUBLISHED)
+        sys.argv = ['read_ys_lineup_players.py', '--delay', '0']
+        try:
+            code = L.main()
+        finally:
+            L.STORE, L.CENTRE, L.read_one, L.entry_for, sys.argv = old
+        # nothing stored, nothing blocked: exit 2 is the lane's "read, nothing new" and never a stop
+        self.assertEqual(code, 2)
+        self.assertFalse(os.path.exists(os.path.join(tmp, 'store.json')))
 
 
 if __name__ == '__main__':

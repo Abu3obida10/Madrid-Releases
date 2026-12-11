@@ -14,7 +14,8 @@ proves, and the kickoff in its structured data equals the row's own kickoff. Oth
 reason is printed.
 
 Reads one page per fixture, `--delay` seconds apart. Stops on 403, 429, a challenge page or five failures, writes what
-it has, and never retries a blocked request.
+it has, and never retries a blocked request. A page that proves the fixture but prints no formation lists yet is not a
+failure: its lineups are not out, it is counted as `not published yet` and read again on the next run.
 
 Usage:
   read_ys_lineup_players.py                    # followed fixtures within a day of now whose page is not stored yet
@@ -41,6 +42,14 @@ BLOCK_STATUS = (403, 429)
 CHALLENGE_WORDS = ('captcha', 'cf-challenge', 'just a moment', 'access denied', 'are you a robot',
                    'unusual traffic')
 SCHEMA = 'ys-lineup-players/1'
+# 2026-12-12 (parent): a page that proves this fixture and prints no formation lists is a page whose lineups are
+# not out yet - the state every fixture passes through for the hours before its teams are announced. The reader
+# counted it as a failure: at 13:16Z it read eight fixtures kicking off six hours later, hit five of these in a
+# row, printed STOPPED: five failures in a row, stored nothing and exited 3, and the store has not grown since
+# 2026-12-11T01:32Z. A reader that stops on the normal state of a page cannot populate a store. It is named,
+# counted and left for the next run; only a page that fails to prove the fixture, a wrong kickoff, a redirect, an
+# HTTP error or a challenge counts toward the stop.
+NOT_PUBLISHED = 'the page printed no player links'
 
 
 def now_utc():
@@ -132,13 +141,43 @@ def entry_for(rec, mid, html, read_at):
     players = parse_players(html)
     n = len(players['A']) + len(players['B'])
     if not n:
-        return None, 'the page printed no player links'
+        return None, NOT_PUBLISHED
     return {'ys_match_id': mid, 'match_key': rec['match_key'], 'source_url': URL % mid, 'read_at_utc': read_at,
             'kickoff_utc_read': said, 'containers': players,
             'counts': {'A': len(players['A']), 'B': len(players['B']), 'players': n}}, None
 
 
-def targets(store_pages, centre_rows, today, match_key=None):
+# 2026-12-12 (parent): the window was +/- one day, so the reader went to a page six hours before kickoff, found the
+# state every fixture passes through - the page is there, the formation lists are not - and burned its whole run on
+# it. Lineups are published close to the whistle. A followed fixture is read from two hours before its kickoff until
+# three hours after it: early enough to catch the announcement, late enough that a lane which ran while the match was
+# being played still stores the lineup it played, and a fixture further out is left to the run that reaches it.
+READ_BEFORE = datetime.timedelta(hours=2)
+READ_AFTER = datetime.timedelta(hours=3)
+
+
+def _kickoff_at(rec):
+    v = str(rec.get('kickoff_utc') or '')
+    for fmt in ('%Y-%m-%dT%H:%M:%SZ', '%Y-%m-%dT%H:%M:%S+00:00'):
+        try:
+            return datetime.datetime.strptime(v, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def in_read_window(rec, now):
+    """Whether this fixture is close enough to its kickoff that its lineup page is worth a request."""
+    ko = _kickoff_at(rec)
+    if ko is None:
+        return False
+    return ko - READ_BEFORE <= now <= ko + READ_AFTER
+
+
+def targets(store_pages, centre_rows, now, match_key=None):
+    """The fixtures to read now. `now` is a UTC datetime (a date is read as midnight UTC)."""
+    if not isinstance(now, datetime.datetime):
+        now = datetime.datetime(now.year, now.month, now.day)
     out = []
     for rec in centre_rows:
         if match_key and rec.get('match_key') != match_key:
@@ -146,8 +185,7 @@ def targets(store_pages, centre_rows, today, match_key=None):
         if not match_key:
             if not rec.get('followed'):
                 continue
-            day = datetime.datetime.strptime(rec['kickoff_utc'][:10], '%Y-%m-%d').date() if rec.get('kickoff_utc') else None
-            if day is None or abs((day - today).days) > 1:
+            if not in_read_window(rec, now):
                 continue
         mid = proven_match_id(rec)
         if mid and rec['match_key'] not in store_pages:
@@ -165,13 +203,13 @@ def main():
     doc = load(STORE, {}) or {}
     pages = doc.get('pages') or {}
     centre = (load(CENTRE, {}) or {}).get('matches') or []
-    todo = targets(pages, centre, datetime.datetime.utcnow().date(), args.match_key)
+    todo = targets(pages, centre, datetime.datetime.utcnow(), args.match_key)
     print('stored: %d | to read: %d' % (len(pages), len(todo)))
     if args.dry_run:
         for rec, mid in todo:
             print('would read %s for %s' % (mid, rec['match_key']))
         return 0
-    ok = failures = 0
+    ok = failures = pending = 0
     stopped = None
     for i, (rec, mid) in enumerate(todo):
         if i:
@@ -200,6 +238,11 @@ def main():
             stopped = 'challenge page on %s' % mid
             break
         entry, why = entry_for(rec, mid, html, now_utc())
+        if entry is None and why == NOT_PUBLISHED:
+            # not a failure and not a reset: the page answered, its lineups are simply not out yet
+            pending += 1
+            print('  %s -> lineups not published yet' % mid)
+            continue
         if entry is None:
             failures += 1
             print('  %s -> not stored: %s' % (mid, why))
@@ -217,7 +260,7 @@ def main():
         os.makedirs(os.path.dirname(STORE), exist_ok=True)
         with open(STORE, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
-    print('stored %d page(s) this run' % ok)
+    print('stored %d page(s) this run | not published yet: %d' % (ok, pending))
     if stopped:
         print('STOPPED: %s' % stopped)
         return 3

@@ -25,6 +25,8 @@ Usage:
 import argparse
 import datetime as dt
 import json
+
+import pitch_coords
 import os
 import re
 import sys
@@ -69,18 +71,14 @@ def position_of(player):
 
 
 def pitch_xy(player):
-    """(x, y) in the 0-100 space the app draws, or (None, None) when the shard has no usable position.
+    """(x, y) in the card's contract, or (None, None) when the pair cannot be placed on it.
 
-    A shard mixes two sources: the FotMob rows carry 0-1 coordinates where x is the depth from the side's own goal,
-    and the 365 rows carry their own convention. Only the first is converted, because it is the one this file can
-    convert without a guess - `has_field_positions` then says whether the side can be drawn on a pitch at all.
+    Pipeline parent 2026-12-11: this carried its own copy of the unit-square test, and the copy was narrower than
+    the shared one - it returned (None, None) for a pair already on 0..100, so a 365-style position was dropped
+    here while `pitch_coords.normalise` would have kept it. One function, one place: the conversion lives in
+    `pitch_coords`, and this asks it.
     """
-    x, y = player.get('x'), player.get('y')
-    if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
-        return None, None
-    if 0.0 <= x <= 1.0 and 0.0 <= y <= 1.0:
-        return round(y * 100), round(x * 100)
-    return None, None
+    return pitch_coords.normalise((player or {}).get('x'), (player or {}).get('y'))
 
 
 def player_row(p):
@@ -158,7 +156,10 @@ def side_from_shard(side, team_name_ar, read_at):
         'status_label_ar': 'مؤكدة',
         'source': SOURCE,
         'source_url': side.get('source_url'),
-        'has_field_positions': all(isinstance(p.get('x'), int) for p in starters),
+        # 2026-12-11: `normalise` returns a rounded float, so an int-only test would call a converted side
+        # undrawable. A number is a position; the conversion has already refused anything else.
+        'has_field_positions': all(isinstance(p.get('x'), (int, float)) and not isinstance(p.get('x'), bool)
+                                    for p in starters),
         'name_script': script,
         'first_seen_utc': read_at,
         'rows': None,       # written by the builder's own rule below, never computed a second way here

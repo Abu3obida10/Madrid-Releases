@@ -21,6 +21,8 @@ prints: confirmed sheets=N new=N rewritten=N current=N kept_from_another_source=
 """
 import json
 import os
+
+import pitch_coords
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -52,7 +54,17 @@ def now_utc():
 
 
 def player(p):
-    return {k: (p or {}).get(k) for k in PLAYER_FIELDS}
+    """One player in the shape the app reads, with x/y in the card's contract.
+
+    Pipeline parent 2026-12-11: this copied `x`/`y` verbatim, so whatever convention the shard used reached the
+    published file untouched. Measured on the served `lineups/`: enetpulse 340 of 340 sides and optaSdapi 282 of
+    282 carried a unit square with the depth in x, while the card reads x as the width and y as depth from the
+    side's own goal line on 0..100. `pitch_coords.normalise` is the one function that converts, and this writer
+    never asked it. A pair that cannot be placed comes back (None, None) and the row says so rather than guessing.
+    """
+    row = {k: (p or {}).get(k) for k in PLAYER_FIELDS}
+    row['x'], row['y'] = pitch_coords.normalise((p or {}).get('x'), (p or {}).get('y'))
+    return row
 
 
 def side_block(side):

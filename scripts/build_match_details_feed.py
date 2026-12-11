@@ -3781,6 +3781,63 @@ def table_full_from_standings(block, why):
     return out, None
 
 
+def scorers_from_competition(rec, scorers_doc):
+    """The competition's scorer and assist lists, with this fixture's two clubs marked inside them.
+
+    The block is NOT "the club's top scorer": it is the competition's list, and the club's own players are marked
+    inside it. The old block named one player and called him the club's scorer, which is a different claim and a
+    false one when the club's best man is ninth in the league. Each side's block carries the competition's top
+    three, the rank this side's best player holds in the list, and how many of this side's players are in it; the
+    block says in words which list it is.
+
+    `competition_scorers.json` is our own file, read from the 365scores tables, so the block is `derived: true`
+    with `as_of` and no `read_at_utc`: the read time belongs to the list, not to a computation on it. A side with
+    no player in the twenty-row list is `player_not_in_scorers` and publishes no block at all - an empty column is
+    worse than a named absence.
+    """
+    competition = str(rec.get('competition_ar') or '').strip()
+    entry = competition_entry(scorers_doc, competition)
+    if not isinstance(entry, dict):
+        return {}, {'top_scorer': 'no_scorers_for_competition',
+                    'assists_leader': 'no_scorers_for_competition'}
+    out, why = {}, {}
+    for key, field in (('top_scorer', 'scorers'), ('assists_leader', 'assists')):
+        rows = [r for r in (entry.get(field) or []) if isinstance(r, dict)]
+        if not rows:
+            why[key] = 'no_scorers_for_competition'
+            continue
+        reads = sorted(str(r.get('read_at')) for r in rows if r.get('read_at'))
+        as_of = reads[-1] if reads else None
+        sides = {}
+        for side in ('home', 'away'):
+            name = rec.get('%s_ar' % side)
+            mine = [r for r in rows
+                    if club_name_key.compare(name, r.get('team_ar') or '') in (club_name_key.SAME,
+                                                                              club_name_key.AMBIGUOUS)]
+            if not mine:
+                why[key + '_' + side] = 'player_not_in_scorers'
+                continue
+            best = min(mine, key=lambda r: (r.get('rank') is None, r.get('rank')))
+            sides[side] = {
+                'kind': 'competition_top',
+                'player': best.get('player_ar') or best.get('player_en'),
+                'player_latin': best.get('player_en'),
+                'rank': best.get('rank'),
+                'value': best.get('value'),
+                'club_players_in_the_list': len(mine),
+                'top': [{'rank': r.get('rank'), 'player_ar': r.get('player_ar'), 'player_en': r.get('player_en'),
+                         'team_ar': r.get('team_ar'), 'value': r.get('value')} for r in rows[:3]],
+                'list_scope': ('the competition list, not the club scorer: the three rows above are the '
+                               'competition top three and this side players are marked inside it'),
+                'source': 'competition_scorers',
+                'as_of': as_of,
+                'derived': True,
+            }
+        if sides:
+            out[key] = sides
+    return out, why
+
+
 def events_block(rec, events_doc):
     """The goals, cards and substitutions the events file carries for this fixture, in the order they happened.
 
@@ -5958,42 +6015,19 @@ def lineups_carried(lineup_entry, absent):
 
 
 def stats_carried(rec, srow, absent):
-    """The numbers the stats lane already publishes for this fixture, per side, with the page that states them.
+    """Nothing is carried out of `match_stats.json` any more.
 
-    Nothing here is worked out: each block names the file it was copied from, the page that file names, the time
-    that page was read, and `computed: false`, so a reader can tell a number a source states from a number we
-    produced. A field the source does not state leaves no key, and the reason is written rather than a zero.
+    The four blocks this function used to copy - the full table, the club rating, the top scorer and the assist
+    leader - all came out of `teamInfo`, and every one of the 244 sides in that block was read on 2026-12-04T22:43
+    from a FotMob team page whose `source_url` the publish guard has since replaced with `not_permitted_source`.
+    The table is now computed from `competition_standings.json` (`table_full_from_standings`), the scorer blocks
+    from `competition_scorers.json` (`scorers_from_competition`), and the club rating has no permitted source at
+    all, so the row names it instead of publishing it.
 
-    Two blocks that used to be carried here are not any more. `table_full` is computed from
-    `competition_standings.json` (`table_full_from_standings`) because the only copy `match_stats` ever held came
-    from a FotMob team page read on 2026-12-04 whose source the owner excludes, and `team_rating` has no source
-    but that one, so it is named `not_permitted_source` on every row and never published. What is left - the
-    club's top scorer and assist leader - is still a copy of the same read, and its provenance says so.
+    The name stays and returns nothing: the row loop and the tests reach it by name, and a name that answers
+    "nothing" is a better thing to leave behind than a deleted one.
     """
-    srow = srow or {}
-    out = {}
-    if not srow:
-        for key in ('top_scorer', 'assists_leader'):
-            absent[key] = 'not_in_match_stats: match_stats.json does not carry this fixture'
-        return out
-    for side in ('home', 'away'):
-        ti = (srow.get('teamInfo') or {}).get(side) or {}
-        block = {}
-        read = ti.get('read_at_utc')
-        for key in ('top_scorer', 'assists_leader'):
-            value = ti.get(key)
-            if not isinstance(value, dict) or not value:
-                absent[key + '_' + side] = 'not_stated_in_match_stats'
-                continue
-            carried = {k: v for k, v in value.items() if k != 'read_at_utc'}
-            carried['source'] = '%s -> teamInfo.%s.%s' % (S_STATS_FILE, side, key)
-            carried['stated_by'] = value.get('source') or 'FotMob'
-            carried['read_at_utc'] = value.get('read_at_utc') or read
-            carried['computed'] = False
-            block[key] = carried
-        if block:
-            out[side] = block
-    return out
+    return {}
 
 
 def form_opponent_ar(doc, rec, srow):
@@ -7241,6 +7275,19 @@ def main():
         # value is published: the same treatment the form block already gets, in the same words.
         _absent['team_rating'] = ('not_permitted_source: the club rating is read only from a FotMob team page and '
                                   'that source is excluded, so the block is not published')
+        # the scorer and assist blocks come from our own competition lists, with the club's players marked inside
+        # them: a player's rank in the league, never presented as the club's own top scorer
+        _sc, _sc_why = scorers_from_competition(rec, scorers_doc)
+        for _key, _sides in _sc.items():
+            for _side, _b in _sides.items():
+                _team = (doc.get('teams') or {}).get(_side)
+                if not isinstance(_team, dict):
+                    _absent[_key + '_' + _side] = 'no_team_block: this side has no club profile or team page'
+                    continue
+                _team[_key] = _b
+                _team.setdefault('provenance', {})[_key] = pv('competition_scorers', None, None, computed=True)
+        for _key, _why in _sc_why.items():
+            _absent[_key] = _why
         # the scorers table's rows for these two sides, or the reason the document cannot say: the league's list
         # is published with the two sides named inside it, never as if its twenty men played this match
         _scorers, _scorers_why = scorers_sides(rec, scorers_doc)

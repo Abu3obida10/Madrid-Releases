@@ -98,44 +98,74 @@ class TestStarters(unittest.TestCase):
         self.assertTrue(absent['lineups'].startswith('not_in_expected_lineups'))
 
 
-class TestTableRatingScorers(unittest.TestCase):
-    def test_the_full_table_carries_the_six_columns_the_team_page_omits(self):
-        block = feed.stats_carried(REC, stats_row(), {})['home']['table_full']
-        for k, v in (('wins', 2), ('draws', 3), ('losses', 4), ('goal_difference', -5),
-                     ('goals_for', 8), ('goals_against', 13)):
-            self.assertEqual(v, block[k], k)
-        self.assertEqual(14, block['position'])
-        self.assertEqual(9, block['played'])
+class TestTheTableAndTheScorersAreOurs(unittest.TestCase):
+    """The two blocks the screen asks for on the club, and where they come from now.
 
-    def test_every_carried_block_names_its_file_and_is_marked_stated(self):
-        block = feed.stats_carried(REC, stats_row(), {})
-        for side in ('home', 'away'):
-            for key, value in block[side].items():
-                self.assertIn('match_stats.json -> teamInfo.%s' % side, value['source'], key)
-                self.assertFalse(value['computed'], key)
-                self.assertEqual('FotMob', value['stated_by'], key)
-                self.assertEqual('2026-12-10T09:36:39Z', value['read_at_utc'], key)
+    They used to be copied out of `match_stats.json`'s `teamInfo`, and every side of that block was a FotMob team
+    page read on 2026-12-04 whose source the owner excludes. The table is computed from our standings file and the
+    scorer blocks from our competition lists; the club rating has no permitted source and is named, not published.
+    """
 
-    def test_rating_and_scorers_are_named_fields(self):
-        home = feed.stats_carried(REC, stats_row(), {})['home']
-        self.assertEqual(6.72, home['team_rating']['value'])
-        self.assertEqual(12, home['team_rating']['rank'])
-        self.assertEqual('محمد حمدي', home['top_scorer']['name'])
-        self.assertEqual('أحمد الشناوي', home['assists_leader']['name'])
-
-    def test_a_field_the_source_does_not_state_leaves_no_key_and_a_reason(self):
+    def test_nothing_is_carried_out_of_match_stats_any_more(self):
         absent = {}
-        absent = {}
-        block = feed.stats_carried(REC, stats_row(), absent)
-        self.assertNotIn('team_rating', block['away'])
-        self.assertTrue(absent['team_rating_away'].startswith('not_stated'))
-        self.assertTrue(absent['top_scorer_away'].startswith('not_stated'))
-
-    def test_a_fixture_with_no_stats_row_says_so_for_each_block(self):
-        absent = {}
+        self.assertEqual({}, feed.stats_carried(REC, stats_row(), absent))
         self.assertEqual({}, feed.stats_carried(REC, {}, absent))
-        for key in ('table_full', 'team_rating', 'top_scorer', 'assists_leader'):
-            self.assertTrue(absent[key].startswith('not_in_match_stats'), key)
+
+    def test_the_table_is_computed_from_the_standings_file(self):
+        block = {'competition_ar': 'الدوري المصري', 'as_of': '2026-12-11T04:07:51Z',
+                 'sides': {'home': {'rank': 3, 'team_ar': 'الأهلي المصري', 'played': 12, 'won': 8, 'drawn': 3,
+                                    'lost': 1, 'goals_for': 19, 'goals_against': 9, 'points': 27}}}
+        out, why = feed.table_full_from_standings(block, None)
+        self.assertIsNone(why)
+        home = out['home']
+        self.assertEqual((3, 27, 12, 8, 3, 1, 19, 9, 10),
+                         (home['position'], home['points'], home['played'], home['wins'], home['draws'],
+                          home['losses'], home['goals_for'], home['goals_against'], home['goal_difference']))
+        self.assertEqual('competition_standings', home['source'])
+        self.assertTrue(home['derived'])
+        self.assertTrue(home['current_table'])
+        self.assertEqual('2026-12-11T04:07:51Z', home['as_of'])
+        self.assertNotIn('read_at_utc', home)
+
+    def test_the_scorer_block_is_the_competition_list_with_the_club_marked(self):
+        doc = {'competitions': {'الدوري المصري': {
+            'scorers': [{'rank': 1, 'player_ar': 'لاعب آخر', 'team_ar': 'الزمالك', 'value': 12,
+                         'read_at': '2026-12-10T20:58:59Z'},
+                        {'rank': 2, 'player_ar': 'محمد حمدي', 'team_ar': 'الأهلي المصري', 'value': 9,
+                         'read_at': '2026-12-10T20:58:59Z'}],
+            'assists': [{'rank': 1, 'player_ar': 'أحمد الشناوي', 'team_ar': 'الأهلي المصري', 'value': 7,
+                         'read_at': '2026-12-10T20:58:59Z'}]}}}
+        rec = dict(REC, competition_ar='الدوري المصري', home_ar='الأهلي المصري', away_ar='الزمالك')
+        out, why = feed.scorers_from_competition(rec, doc)
+        home = out['top_scorer']['home']
+        self.assertEqual('محمد حمدي', home['player'])
+        self.assertEqual(2, home['rank'])
+        self.assertEqual('competition_top', home['kind'])
+        self.assertEqual('competition_scorers', home['source'])
+        self.assertTrue(home['derived'])
+        self.assertEqual('2026-12-10T20:58:59Z', home['as_of'])
+        self.assertNotIn('read_at_utc', home)
+        self.assertIn('not the club scorer', home['list_scope'])
+        self.assertEqual(2, len(home['top']))
+        self.assertEqual('لاعب آخر', home['top'][0]['player_ar'])
+        self.assertEqual('لاعب آخر', out['top_scorer']['away']['player'])
+        self.assertEqual(1, out['top_scorer']['away']['rank'])
+        self.assertEqual('أحمد الشناوي', out['assists_leader']['home']['player'])
+
+    def test_a_club_with_no_player_in_the_list_publishes_no_block(self):
+        doc = {'competitions': {'الدوري المصري': {
+            'scorers': [{'rank': 1, 'player_ar': 'لاعب', 'team_ar': 'الزمالك', 'value': 12,
+                         'read_at': '2026-12-10T20:58:59Z'}]}}}
+        rec = dict(REC, competition_ar='الدوري المصري', home_ar='الأهلي المصري', away_ar='الزمالك')
+        out, why = feed.scorers_from_competition(rec, doc)
+        self.assertNotIn('home', out.get('top_scorer') or {})
+        self.assertEqual('player_not_in_scorers', why['top_scorer_home'])
+
+    def test_a_competition_with_no_list_says_so(self):
+        out, why = feed.scorers_from_competition(dict(REC, competition_ar='دوري لا نعرفه'), {'competitions': {}})
+        self.assertEqual({}, out)
+        self.assertEqual('no_scorers_for_competition', why['top_scorer'])
+        self.assertEqual('no_scorers_for_competition', why['assists_leader'])
 
 
 class TestArabicOpponent(unittest.TestCase):

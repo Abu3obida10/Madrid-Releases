@@ -1,6 +1,14 @@
 name: match-channels-file
 # The served match_channels.json gets its own lane: read the sources, write the file, push it.
 #
+# 2026-12-11 (parent): this is the ONLY lane that publishes match_channels.json. Six workflows used to rebuild it and
+# commit it on their own schedules, in two different concurrency groups, so each one lost the rebase against another
+# one's copy of the exact file it was rebuilding - run 24 built the file correctly at 10:43Z, logged "name corrections
+# applied: 5 value(s)", and then failed eight consecutive rebases on it. The other lanes build it for their own
+# guards and hand what they read over in the layer files this lane consumes: channel_ys_layer.json,
+# fixture_layer.json, pipeline/ys_day_layer.json, pipeline/channel_listing_layer.json. A lane that stages
+# match_channels.json again fails tests/test_one_lane_publishes_match_channels.py, which names it.
+#
 # Measured on refresh-channels-30 run 48343589567 (2026-12-09 16:00:55Z): the job spent 34.0 of its 45 minutes in
 # its Channels step - 20.8 in forward_walk.py, the rest in the page fetch - and match_channels.json stood at
 # 15:53:37Z while the cadence is 30 minutes. That lane keeps the walk and the 12-page budget; this one skips the
@@ -29,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures tests.test_a_page_is_backfilled_from_the_read tests.test_one_spelling_per_channel
+        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures tests.test_a_page_is_backfilled_from_the_read tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels
       - name: Build match_channels.json
         run: |
           MC_YS_PAGES=2 MC_YS_GAP=20 python3 scripts/refresh_channels.py
@@ -42,6 +50,11 @@ jobs:
           python3 scripts/build_broadcasts.py --write
           python3 scripts/channel_merge.py --write
           python3 scripts/channels_side_order.py --write
+          # 2026-12-11 (parent): this lane is the file's only publisher, so every step that changes it has to run
+          # here. refresh-channels-30.yml ran apply_kickoff_contract.py over the same file; that lane now builds the
+          # file for its own guards and publishes nothing of it, so the step moves here rather than leaving the
+          # kickoff contract to a lane whose copy is discarded.
+          python3 scripts/apply_kickoff_contract.py --write
       - name: Say when the file was last looked at
         run: python3 scripts/stamp_feed_freshness.py
       - name: State, commit, push
@@ -61,7 +74,7 @@ jobs:
           # same collision, so the wait is jittered, and every rejection is printed - a silent retry that finally
           # gives up looks the same on the run page as a lane that never tried.
           for i in $(seq 1 8); do
-            if PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel' bash scripts/push.sh; then exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel' bash scripts/push.sh; then exit 0; fi tests.test_one_lane_publishes_match_channels
             echo "::warning::match-channels-file: push attempt $i rejected: $(head -1 /tmp/push.err)"
             sleep $(( (RANDOM % 4) + 1 ))
             git fetch -q origin main && git rebase -q origin/main || exit 1

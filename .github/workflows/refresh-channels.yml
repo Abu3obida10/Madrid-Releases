@@ -67,9 +67,17 @@ jobs:
           # data/scope_dropped_channels.json is written by save_feed beside match_channels.json
           # (feed_stamp._declare_scope). Left unstaged it makes the tree dirty, and push.sh refuses a dirty tree -
           # the lane would then fail only on the runs that actually dropped a channel, which is the run that matters.
-          git add match_channels.json state.json channel_ys_layer.json data/scope_dropped_channels.json \
+          # 2026-12-11 (parent): match_channels.json is published by match-channels-file.yml only, so this lane
+          # stages everything it writes except that file. It has no schedule; the exclusion is here so a manual run
+          # cannot start the rebase race again.
+          # 2026-12-11 (parent): match_channels.json is published by match-channels-file.yml and by nothing else.
+          # This lane builds it because its own guards and fills read it, and then puts the served copy back: two
+          # lanes committing one generated file lost the rebase eight times in a row on the file they were rebuilding.
+          # What this lane reads reaches the file through the layer files it does publish.
+          git checkout -- match_channels.json
+          git add state.json channel_ys_layer.json data/scope_dropped_channels.json \
                   pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json \
-                  2>/dev/null || git add match_channels.json state.json channel_ys_layer.json data/scope_dropped_channels.json
+                  2>/dev/null || git add state.json channel_ys_layer.json data/scope_dropped_channels.json
           # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
           if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
           if git diff --cached --quiet; then echo "no change"; exit 0; fi

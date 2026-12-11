@@ -51,7 +51,14 @@ jobs:
           git config user.email "madrid-live-bot@users.noreply.github.com"
           # stage only what this lane owns; a correction also moves match_center.json and match_stats.json, because
           # the app joins the detail screen to the centre on the same key
-          git add match_channels.json fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || git add match_channels.json fixture_layer.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json
+          # 2026-12-11 (parent): match_channels.json is published by match-channels-file.yml and by nothing else, so
+          # this lane puts the served copy back and publishes its correction in the files it does own. The correction
+          # is not lost: the worker writes the same corrected kickoff into match_center.json (the centre is the
+          # authority), and that lane's apply_kickoff_contract.py copies the contract onto the channel row from the
+          # centre, by team ids, on its next run every 30 minutes. Publishing a whole JSON blob from two lanes is what
+          # lost eight rebases in a row on 2026-12-11, whatever part of it each one changed.
+          git checkout -- match_channels.json
+          git add fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || git add fixture_layer.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json
           if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing to publish"; exit 0; fi
           git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
           # actions/checkout is a depth-1 clone, so a rebase replays this commit as add/add on every file. Rebuild
@@ -66,10 +73,10 @@ jobs:
             for f in $keep; do
               if [ -e "/tmp/keep/$f" ]; then mkdir -p "$(dirname "$f")"; cp -a "/tmp/keep/$f" "$f"; fi
             done
-            git add match_channels.json fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || true
+            git add fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || true
             if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing left to publish on attempt $i"; exit 0; fi
             git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_kickoff_reread_worker' bash scripts/push.sh; then echo "KICKOFF REREAD: pushed on attempt $i"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_kickoff_reread_worker' bash scripts/push.sh; then echo "KICKOFF REREAD: pushed on attempt $i"; exit 0; fi tests.test_one_lane_publishes_match_channels
             echo "KICKOFF REREAD: push raced, rebuilding on the newest main in $((i*5))s"
             sleep $((i*5))
           done

@@ -44,9 +44,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unit tests
         run: |
-          python3 scripts/run_tests.py tests.test_fixture_layer_merge
-          python3 scripts/run_tests.py tests.test_ys_day_fixtures
-          python3 scripts/run_tests.py tests.test_apply_match_channels_patch
+          python3 scripts/run_tests.py tests.test_fixture_layer_merge tests.test_one_lane_publishes_match_channels
+          python3 scripts/run_tests.py tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels
+          python3 scripts/run_tests.py tests.test_apply_match_channels_patch tests.test_one_lane_publishes_match_channels
       - name: Channels lane (its own workflow so it shares the match-channels group)
         # 2026-12-06 08:19Z: this step used to sit before the state/commit/push step, so a stale-layer failure
         # would have taken ys_cards, stadium and referee down with it for a reason that has nothing to do with
@@ -137,7 +137,12 @@ jobs:
           # all of it. A diff cannot miss a file; a list can.
           # a stamp that moved over a body that did not is not a change; drop those and keep the real ones
           python3 scripts/stamp_only_files.py --drop
-          git add -A
+          # 2026-12-11 (parent): match_channels.json is published by match-channels-file.yml and by nothing else.
+          # This lane builds it because its own guards and fills read it, and then puts the served copy back: two
+          # lanes committing one generated file lost the rebase eight times in a row on the file they were rebuilding.
+          # What this lane reads reaches the file through the layer files it does publish.
+          git checkout -- match_channels.json
+          git add -A -- . ':(exclude)match_channels.json'
           if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish"; exit $REFRESH_RC; fi
           git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
           # 2026-12-08 (parent): the carry across the reset below was a hand-written list of four files, and a
@@ -169,10 +174,10 @@ jobs:
             python3 scripts/make_state.py >/dev/null 2>&1
             # stage everything this iteration wrote, for the reason above: a list is what lost five files
             python3 scripts/stamp_only_files.py --drop
-            git add -A
+            git add -A -- . ':(exclude)match_channels.json'
             if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish on attempt $i"; exit $REFRESH_RC; fi
             git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_apply_match_channels_patch' bash scripts/push.sh; then echo "CHANNELS LANE: pushed on attempt $i"; exit $REFRESH_RC; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_apply_match_channels_patch' bash scripts/push.sh; then echo "CHANNELS LANE: pushed on attempt $i"; exit $REFRESH_RC; fi tests.test_one_lane_publishes_match_channels
             echo "CHANNELS LANE: push raced, rebuilding on the newest main in $((i*5))s"
             sleep $((i*5))
           done

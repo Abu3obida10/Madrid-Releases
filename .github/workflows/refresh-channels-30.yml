@@ -46,7 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures
+        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels
       - name: Channels
         run: |
           # 2026-12-08 (parent): fixtures are born in the lane that owns match_channels.json. These two readers
@@ -167,9 +167,14 @@ jobs:
         # Owner 2026-12-07: the gate runs on the file the build just produced, before anything is committed,
         # so a channel_id outside the registry or a name carrying two ids that disagree fails the publish and
         # names the row instead of reaching a screen. channel_merge.py is the last writer, so this is after it.
-        run: python3 scripts/run_tests.py tests.test_channel_id_registry
+        run: python3 scripts/run_tests.py tests.test_channel_id_registry tests.test_one_lane_publishes_match_channels
       - name: State, check, commit, push
         run: |
+          # 2026-12-11 (parent): match_channels.json is published by match-channels-file.yml and by nothing else.
+          # This lane builds it because its own guards and fills read it, and then puts the served copy back: two
+          # lanes committing one generated file lost the rebase eight times in a row on the file they were rebuilding.
+          # What this lane reads reaches the file through the layer files it does publish.
+          git checkout -- match_channels.json
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
@@ -219,7 +224,7 @@ jobs:
             python3 scripts/make_state.py --check
             # a stamp that moved over a body that did not is not a change; drop those and keep the real ones
             python3 scripts/stamp_only_files.py --drop
-            git add -A
+            git add -A -- . ':(exclude)match_channels.json'
             # 2026-12-11: the merge log reached main twice recording a file the commit did not carry. The log and
             # the file it describes go in together or the run goes red before the push.
             python3 scripts/log_and_file_ship_together.py
@@ -228,7 +233,7 @@ jobs:
             python3 scripts/lane_counters.py
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "channels: 30-minute channels/commentators refresh"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures' bash scripts/push.sh; then tests.test_one_lane_publishes_match_channels
               python3 scripts/push_verify.py --files match_channels.json state.json
               exit 0
             fi

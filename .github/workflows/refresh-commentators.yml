@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_commentator_job
+        run: python3 scripts/run_tests.py tests.test_commentator_job tests.test_one_lane_publishes_match_channels
       # Owner 2026-12-09 (parent): the page each fixture may be read from is resolved BEFORE its window opens, so
       # the window is spent on the one read that matters. Without this step the candidate file only exists on the
       # machine that ran prep, the queue's candidate_url is always empty, and every fixture the live file does not
@@ -43,6 +43,10 @@ jobs:
       - name: Commit and push
         run: |
           head -c 3000 /tmp/commentator_run.json || true
+          # 2026-12-11 (parent): match_channels.json is published by match-channels-file.yml and by nothing else.
+          # This lane's commentator fill reaches the file through pipeline/commentator_fill.json, which it does
+          # publish and which that lane's merge_channel_fill.py reads on its next run every 30 minutes.
+          git checkout -- match_channels.json
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"
@@ -55,10 +59,10 @@ jobs:
           for i in 1 2 3; do
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add -A
+            git add -A -- . ':(exclude)match_channels.json'
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "live: commentator_ar refresh"
-            if PUSH_CMD="git push origin $B" SUITE_CMD='python3 scripts/run_tests.py tests.test_commentator_job' bash scripts/push.sh; then
+            if PUSH_CMD="git push origin $B" SUITE_CMD='python3 scripts/run_tests.py tests.test_commentator_job' bash scripts/push.sh; then tests.test_one_lane_publishes_match_channels
               python3 scripts/push_verify.py --files state.json
               exit 0
             fi

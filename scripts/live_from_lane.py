@@ -375,13 +375,16 @@ def goals(v):
 GOALS_NO_EVENTS = 'the lane carried no events list for this fixture'
 
 
-def lane_goals(t):
+def lane_goals(t, home_ar=None, away_ar=None):
     """(goals, None) as this tick states them, or (None, why it states none).
 
     A goal needs a whole-number minute and a side, because a row in this list is placed on one of two teams at one
     instant; anything the lane carries without both is dropped here rather than published at minute 0 or on the wrong
-    side. A name is copied when the lane has one and left null when it does not - the row is still a goal that
-    happened, and 'who' is a separate question from 'whether'.
+    side. A name is copied when the lane has one. When it has none the row still says who scored, by the team: "هدف
+    <team>" - a goal with no name at all reads as a broken screen, and a goal with the team's name reads as a source
+    that has not named the scorer yet. The two are different things to the person reading it, and only one of them
+    looks like a fault. The fallback keeps the field's own shape - one goal row has one key set, shared with the
+    per-match documents - and carries its meaning in the text: it starts with "هدف", which no player name does.
     """
     ev = (t or {}).get('events')
     if not isinstance(ev, list):
@@ -395,8 +398,11 @@ def lane_goals(t):
             continue
         nm = e.get('player_name') or e.get('player')
         asst = e.get('assist_name') or e.get('assist')
+        nm = nm.strip() if isinstance(nm, str) and nm.strip() else None
+        team_ar = home_ar if team == 'home' else away_ar
+        fallback = None if nm else (('هدف %s' % team_ar) if isinstance(team_ar, str) and team_ar.strip() else None)
         out.append({'minute': m, 'team': team,
-                    'player_ar': nm.strip() if isinstance(nm, str) and nm.strip() else None,
+                    'player_ar': nm or fallback,
                     'player_photo': (e.get('player_photo') or None) if isinstance(e.get('player_photo'), str) else None,
                     'type': 'goal',
                     'assist_ar': asst.strip() if isinstance(asst, str) and asst.strip() else None,
@@ -949,7 +955,7 @@ def apply_lane(live, lane, now_iso):
         # The goals the lane states, in the shape the per-match documents publish. A tick that carries no events list
         # says so on the row instead of leaving an empty list, and does not erase a list an earlier tick gave: the lane
         # not saying is a gap in the lane, not a statement that the match has no goals.
-        gs, gwhy = lane_goals(t)
+        gs, gwhy = lane_goals(t, row.get('home_ar'), row.get('away_ar'))
         if gs is not None:
             row['goals'] = gs
             row.pop('goals_absent', None)

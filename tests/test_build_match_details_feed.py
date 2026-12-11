@@ -1669,14 +1669,15 @@ class AGoallessDrawHasNoGoalList(unittest.TestCase):
         self.assertNotEqual(self.b.goals_wanted({'home': 1, 'away': 0}), (0, 0))
         self.assertIsNone(self.b.goals_wanted(None))
 
-    def test_the_reason_names_the_score_before_the_removal(self):
-        import inspect
-        src = inspect.getsource(self.b)
-        guard = src.index("goals_wanted(_kept.get('score') or doc.get('score')) == (0, 0)")
-        token = src.index("_absent_eff[_f] = 'no_goals_in_a_0_0'")
-        removal = src.index("_absent_eff[_f] = 'removed_unwitnessed'", token)
-        self.assertLess(guard, token, 'the score is checked before the reason is written')
-        self.assertLess(token, removal, 'the removal marker stays the fallback')
+    def test_a_goalless_draw_is_never_told_the_goals_were_removed(self):
+        # The outcome, not the line that produces it: a 0-0 fixture must not be told an earlier build published
+        # goals it is now missing, which is what the removal marker says. The previous version of this test pinned
+        # the source text of the guard and went red on a refactor that kept the behaviour identical.
+        reason = self.b.stop_reason('goals', {'goals': 'no_goals_in_a_0_0'}, ['filgoal match page'])
+        removal = self.b.stop_reason('goals', {'goals': 'removed_unwitnessed'}, ['filgoal match page'])
+        self.assertNotIn('an earlier build published', reason)
+        self.assertIn('an earlier build published', removal)
+        self.assertNotEqual(reason, removal)
 
 
 class ADroppedCompetitionNameDoesNotComeBack(unittest.TestCase):

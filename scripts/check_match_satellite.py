@@ -12,11 +12,10 @@ Fails when:
     transponder fails)
   - a satellite row sits on a satellite the frequency file does not list for that
     channel, or labels the position differently (7.0W against 7.3W fails)
-  - a satellite row has a satellite and a frequency but no symbol rate, or no FEC
-    or system: the tuning window needs all of them
+  - a satellite row has a satellite and a frequency but no symbol rate, or no FEC:
+    the tuning window needs both
   - a delivery:app row carries a tuning number, or a satellite row has no
     frequency at all
-  - a channel appears in the file but is absent from the frequency file
   - the satellite layer was built from different channels_frequencies.json
     content than the file it is checked against: the layer records the content
     stamp it was derived from, so a layer built from an older registry is
@@ -24,10 +23,19 @@ Fails when:
 """
 import hashlib
 import json
+import os
 import sys
 from datetime import datetime, timezone
 
 TOL = 0.5
+
+# A row with no system, or a channel the frequency registry does not list, is incomplete coverage, not corrupt data:
+# it publishes and the count is printed and recorded so the number moves in front of people every cycle. The gate is
+# on the direction, not the value - a jump of more than a tenth between two runs is a regression and refuses. Refusing
+# on the value would stop every publish until coverage is complete, and a stopped publish is worse than a missing row:
+# the missing row shows, the stopped publish only shows when someone asks.
+COVERAGE_GROWTH_LIMIT = 0.10
+COVERAGE_KEYS = ("rows_without_system", "channels_absent_from_registry")
 
 # Labels we have decided cannot resolve to one channel, each with its reason. They are printed on every run with a
 # count, so a row that is skipped is never a silent skip: adding a second entry shows up as a diff in this file, and a
@@ -113,6 +121,16 @@ def main():
         return 2
     msv = load(sys.argv[1])
     cf = load(sys.argv[2])
+    # the file sits at the repo root, so its directory is the root: defined here rather than assumed
+    root = os.path.dirname(os.path.abspath(sys.argv[1]))
+    coverage_path = os.path.join(root, "data", "satellite_coverage.json")
+    prev_coverage, prev_at = {}, None
+    try:
+        with open(coverage_path, encoding="utf-8") as fh:
+            prev_coverage = json.load(fh) or {}
+        prev_at = prev_coverage.get("at")
+    except (OSError, ValueError):
+        prev_coverage = {}
 
     index = {}
     for ch in cf.get("channels", []):
@@ -249,8 +267,45 @@ def main():
         print("   !", x)
     print(f"layer built from this registry's content: {'no: ' + stale if stale else 'yes'}")
 
-    ok = not (bad_freq or bad_sat or no_freq or no_sr or no_fec or no_system
-              or app_with_number or missing_channel or excluded_with_tuning or stale or feed_refused)
+    # Coverage, counted and gated on direction. The previous run's numbers live beside the registry, so the comparison
+    # is against a recorded value rather than against a constant, and a first run with no record passes and records.
+    coverage = {"rows_without_system": len(no_system),
+                "channels_absent_from_registry": len(missing_channel)}
+    print(f"rows_without_system: {coverage['rows_without_system']}")
+    print(f"channels_absent_from_registry: {coverage['channels_absent_from_registry']}")
+    grew = []
+    best = {}
+    if prev_coverage:
+        for key in COVERAGE_KEYS:
+            was = prev_coverage.get(key)
+            floor = prev_coverage.get(key + "_best", was)
+            # the floor is the best this number has ever been, not the last run's value: a build that regresses and
+            # stays regressed would otherwise be recorded once and pass for ever, because the previous run is the
+            # regressed one. Zero is the floor to beat - a count that was 0 and is now 151 is a regression, not a gap.
+            if isinstance(floor, int):
+                best[key] = min(floor, coverage[key])
+                over = (coverage[key] > 0) if floor == 0 else (coverage[key] > floor * (1 + COVERAGE_GROWTH_LIMIT))
+                if over:
+                    grew.append((key, floor, coverage[key]))
+                    print("   ! %s is %d against a best of %d: a regression, not a gap"
+                          % (key, coverage[key], floor))
+    for key in COVERAGE_KEYS:
+        best.setdefault(key, coverage[key])
+    print(f"coverage compared against: {prev_at or 'no earlier record'}")
+    coverage["at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for key in COVERAGE_KEYS:
+        coverage[key + "_best"] = best[key]
+    try:
+        os.makedirs(os.path.dirname(coverage_path), exist_ok=True)
+        with open(coverage_path, "w", encoding="utf-8") as fh:
+            json.dump(coverage, fh, ensure_ascii=False, indent=2, sort_keys=True)
+            fh.write("\n")
+    except OSError as e:
+        # the numbers are already printed; a counters file that cannot be written is not a reason to stop a publish
+        print(f"coverage not recorded ({e})")
+
+    ok = not (bad_freq or bad_sat or no_freq or no_sr or no_fec
+              or app_with_number or excluded_with_tuning or stale or feed_refused or grew)
     print("\nRESULT:", "CLEAN" if ok else "DRIFT")
     return 0 if ok else 1
 

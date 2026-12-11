@@ -255,6 +255,12 @@ def feed_broadcasts(fm):
                 "channel": name, "channel_source_name": c.get("channel"), "channel_id": c.get("channel_id"),
                 "access": "app" if state == "app_only" or str(c.get("access")) == "app" else "unknown",
                 "access_evidence": "channels_freq_feed.json: %s" % (state or "unstated"),
+                # The feed path published its unknown rows with no note at all, so seven rows (DAZN 1/2 POR, Sport TV
+                # 1/2/5) reached the card saying nothing while the registry path said the one wording. Same wording,
+                # same rule: a channel that is known and simply not on a satellite keeps no note.
+                "note_ar": (None if ("app_only" in state or str(c.get("access")) == "app"
+                                     or "terrestrial" in state)
+                            else "مش معروف البث على أي قناة"),
                 "channel_id_source": "channels_freq_feed.json",
                 "channel_kind_conflict": None, "channel_id_conflict": None,
                 "satellite": None, "position": None, "frequency_mhz": None, "polarity": None,

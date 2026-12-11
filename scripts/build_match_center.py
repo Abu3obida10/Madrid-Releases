@@ -1892,8 +1892,8 @@ def _keep_rekeyed(rec):
     is named, with the row's kickoff as the reason it no longer resolves.
     """
     rekeyed = str(rec.get('rekeyed_from') or '').strip()
-    if not rekeyed:
-        return
+    if not rekeyed or rekeyed == str(rec.get('match_key') or '').strip():
+        return      # a row that says it was rekeyed to itself names no move, and its own key is not a dead one
     have = match_identity.rejected_keys(rec)
     if rekeyed in have:
         return
@@ -1901,6 +1901,33 @@ def _keep_rekeyed(rec):
              'why': "the row was rekeyed to %s: this key names the kickoff before the correction (%s)"
                     % (rec.get('match_key'), rec.get('kickoff_corrected_from') or 'the corrected time')}
     rec['rejected_legacy_keys'] = list(rec.get('rejected_legacy_keys') or []) + [entry]
+    match_identity.drop_self_keys(rec)   # the one owner of "a key is not its own retired key"
+
+
+def drop_keys_a_row_calls_dead(rows):
+    """A key equal to the row's own match_key is the key, not a dead one and not one the row used to have.
+
+    2026-12-11 (Pipeline parent): measured on the served centre, 11 rows named their own live key inside
+    `rejected_legacy_keys` and 20 carried `rekeyed_from` equal to their own key - a row saying its live key was
+    retired while it sat on it. The gate's `legacy_key_is_the_own_key` reads `legacy_keys` only, so neither shape
+    was ever counted. `match_identity.drop_self_keys` owns the rule; nothing in this builder called it, so the
+    contradiction survived every build. Returns the number of rows it changed.
+    """
+    changed = 0
+    for rec in rows:
+        mk = str(rec.get('match_key') or '')
+        if not mk:
+            continue
+        before = (tuple(sorted(str(k) for k in (rec.get('rejected_legacy_keys') or []))),
+                  tuple(sorted(str(k) for k in (rec.get('legacy_keys') or []))),
+                  str(rec.get('rekeyed_from') or ''))
+        match_identity.drop_self_keys(rec)
+        after = (tuple(sorted(str(k) for k in (rec.get('rejected_legacy_keys') or []))),
+                 tuple(sorted(str(k) for k in (rec.get('legacy_keys') or []))),
+                 str(rec.get('rekeyed_from') or ''))
+        if before != after:
+            changed += 1
+    return changed
 
 
 def no_team_id_rows(rows):
@@ -5686,6 +5713,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # the id pair is the identity the app computes; a slug key is a legacy key on the same row
     rekeyed_to_ids = rekey_to_id_pair(out)
     legacy_kept, legacy_rejected, legacy_own_dropped = split_legacy_keys(out)
+    legacy_self_dropped = drop_keys_a_row_calls_dead(out)
+    if legacy_self_dropped:
+        print('a row named its own live key as dead or as a legacy alias: %d row(s) cleared (the key a row sits on '
+              'is not a retired key and not a key it used to have)' % legacy_self_dropped)
     if legacy_own_dropped:
         print('LEGACY_KEYS a row\'s own current key dropped from legacy_keys: %d (a legacy key is a key the row used '
               'to have, not the one it has)' % legacy_own_dropped)

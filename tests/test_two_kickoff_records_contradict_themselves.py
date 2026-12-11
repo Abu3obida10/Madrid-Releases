@@ -272,3 +272,69 @@ class TheBuildKeepsTheRefusalItCannotRecompute(unittest.TestCase):
         rows = [{'match_key': ZED_NEW, 'date': '2026-12-14', 'legacy_keys': []}]
         B.split_legacy_keys(rows)
         self.assertNotIn('rejected_legacy_keys', rows[0])
+
+
+def record_v2(value='2026-12-10T04:00:00Z', raw='05:30 ص', zone='America/Los_Angeles', **extra):
+    """The shape the served files carry since 2026-12-08: the zone is `source_display_zone`."""
+    out = {'kind': 'restore', 'url': 'https://www.ysscores.com/ar/match_date_to?December 10,2026',
+           'read_at_utc': '2026-12-10T16:18:34Z', 'value_utc': value, 'raw_clock': raw,
+           'source_display_zone': zone, 'source_display_zone_kind': 'reader_locale'}
+    out.update(extra)
+    return out
+
+
+class TheZoneFieldTheServedFilesCarry(unittest.TestCase):
+    """`clock_zone` was renamed to `source_display_zone` (+ `source_display_zone_kind`). A repair that only reads the
+    old name finds nothing on the served files and reports zero records, which reads exactly like "nothing to fix"."""
+
+    def test_a_record_that_names_source_display_zone_is_repaired(self):
+        doc = {'matches': [row(sources=[record_v2()])]}
+        self.assertEqual(len(R.repair_record_values(doc)), 1)
+        self.assertEqual(doc['matches'][0]['kickoff_sources'][0]['value_utc'], '2026-12-10T13:30:00Z')
+
+    def test_the_record_says_which_field_the_zone_was_read_from(self):
+        doc = {'matches': [row(sources=[record_v2()])]}
+        R.repair_record_values(doc)
+        self.assertEqual(doc['matches'][0]['kickoff_sources'][0]['zone_field_read'], 'source_display_zone')
+
+    def test_the_old_name_still_converts_and_says_so(self):
+        doc = {'matches': [row(sources=[record()])]}
+        R.repair_record_values(doc)
+        src = doc['matches'][0]['kickoff_sources'][0]
+        self.assertEqual(src['value_utc'], '2026-12-10T13:30:00Z')
+        self.assertEqual(src['zone_field_read'], 'clock_zone')
+
+    def test_the_new_name_wins_when_both_are_present(self):
+        doc = {'matches': [row(sources=[record_v2(clock_zone='Asia/Riyadh')])]}
+        R.repair_record_values(doc)
+        self.assertEqual(doc['matches'][0]['kickoff_sources'][0]['zone_field_read'], 'source_display_zone')
+
+
+class ARowDoesNotCallItsOwnKeyDead(unittest.TestCase):
+    """The gate's `legacy_key_is_the_own_key` reads `legacy_keys` only, so a row naming its own live key inside
+    `rejected_legacy_keys`, or carrying `rekeyed_from` equal to its own key, was never counted. Measured on the
+    served centre: 11 and 20."""
+
+    def test_a_row_rekeyed_to_itself_writes_no_refusal(self):
+        import build_match_center as B
+        rows = [{'match_key': ZED_NEW, 'date': '2026-12-14', 'rekeyed_from': ZED_NEW, 'legacy_keys': []}]
+        B.split_legacy_keys(rows)
+        self.assertNotIn('rejected_legacy_keys', rows[0])
+
+    def test_the_own_key_leaves_both_lists_and_the_self_rekey(self):
+        import build_match_center as B
+        rows = [{'match_key': ZED_NEW, 'rekeyed_from': ZED_NEW,
+                 'rejected_legacy_keys': [{'key': ZED_NEW, 'why': 'says the live key is dead'}],
+                 'legacy_keys': [ZED_NEW]}]
+        self.assertEqual(B.drop_keys_a_row_calls_dead(rows), 1)
+        self.assertNotIn('rejected_legacy_keys', rows[0])
+        self.assertNotIn('legacy_keys', rows[0])
+        self.assertNotIn('rekeyed_from', rows[0])
+
+    def test_a_row_that_names_another_key_is_untouched(self):
+        import build_match_center as B
+        rows = [{'match_key': ZED_NEW, 'rekeyed_from': ZED_OLD,
+                 'rejected_legacy_keys': [{'key': ZED_OLD, 'why': 'the old time'}]}]
+        self.assertEqual(B.drop_keys_a_row_calls_dead(rows), 0)
+        self.assertEqual([x['key'] for x in rows[0]['rejected_legacy_keys']], [ZED_OLD])
+        self.assertEqual(rows[0]['rekeyed_from'], ZED_OLD)

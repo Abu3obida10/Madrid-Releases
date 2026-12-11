@@ -87,9 +87,27 @@ def _key_of(entry):
     return str(entry or '').strip()
 
 
+# The served files renamed this field on 2026-12-08: `clock_zone` claimed the venue's zone while holding the zone
+# the page printed its clocks in, so it is `source_display_zone` with `source_display_zone_kind` now, and the gate
+# fails a source that still carries the old name. A repair reading only `clock_zone` finds nothing on the served
+# files and reports zero records - which reads exactly like "nothing to fix". Both names are read here, the new one
+# first, and every repaired record says which one its zone came from.
+ZONE_FIELDS = ('source_display_zone', 'clock_zone')
+
+
+def zone_of(entry):
+    """(zone, field) this record's clock was printed in, or ('', '') when it names none."""
+    for field in ZONE_FIELDS:
+        zone = str((entry or {}).get(field) or '').strip()
+        if zone:
+            return zone, field
+    return '', ''
+
+
 def own_conversion(entry, near_utc):
     """The UTC instant this record's own clock names in its own zone, or None when it cannot say."""
-    return centre.clock_in_zone_to_utc(entry.get('raw_clock'), entry.get('clock_zone'), near_utc)
+    zone, _field = zone_of(entry)
+    return centre.clock_in_zone_to_utc(entry.get('raw_clock'), zone, near_utc)
 
 
 def repair_record_values(doc):
@@ -104,7 +122,8 @@ def repair_record_values(doc):
         for entry in row.get('kickoff_sources') or []:
             if not isinstance(entry, dict):
                 continue
-            if not (entry.get('value_utc') and entry.get('raw_clock') and entry.get('clock_zone')):
+            zone, field = zone_of(entry)
+            if not (entry.get('value_utc') and entry.get('raw_clock') and zone):
                 continue
             if entry.get('value_rule'):
                 continue      # a declared correction is not a record contradicting its own arithmetic
@@ -112,11 +131,12 @@ def repair_record_values(doc):
             if not conv or conv == str(entry['value_utc']):
                 continue
             changed.append({'match_key': row.get('match_key'), 'was': entry['value_utc'], 'now': conv,
-                            'raw_clock': entry.get('raw_clock'), 'clock_zone': entry.get('clock_zone'),
+                            'raw_clock': entry.get('raw_clock'), 'zone': zone, 'zone_field': field,
                             'url': entry.get('url')})
             entry['value_utc_was'] = entry['value_utc']
             entry['value_utc'] = conv
             entry['value_rule'] = CLOCK
+            entry['zone_field_read'] = field
     return changed
 
 
@@ -214,6 +234,9 @@ KEY_RECORD_FILES = {
     os.path.join('data', 'score_backfill.json'):
         'a list of rows that pass skipped, under the key they were skipped at',
     os.path.join('health', 'health.json'): 'the gate run that measured the old key',
+    os.path.join('health', 'history.json'):
+        'the gate\'s own run history: the key sits inside the detail of a past finding '
+        '(centre_key_missing_from_channels), which is the record of this defect, not a key a reader resolves',
     os.path.join('health', 'baseline.json'): 'the accepted baseline that measured the old key',
     os.path.join('scripts', 'row_provenance_baseline.json'): 'the measurement of the old key',
 }
@@ -434,8 +457,8 @@ def main(argv=None):
 
     print('record values: %d record(s) replaced with their own clock-in-zone conversion' % len(values))
     for v in values:
-        print('  %s | %s (%s in %s) | %s -> %s' % (v['match_key'], v['url'], v['raw_clock'], v['clock_zone'],
-                                                   v['was'], v['now']))
+        print('  %s | %s (%s in %s, read from %s) | %s -> %s'
+              % (v['match_key'], v['url'], v['raw_clock'], v['zone'], v['zone_field'], v['was'], v['now']))
     print('keys: %d row(s) changed' % len(keys))
     for k in keys:
         print('  %s | unrefused %s | moved to refused %s' % (k['match_key'], k['unrefused'] or '-', k['moved'] or '-'))

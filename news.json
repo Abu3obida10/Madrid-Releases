@@ -1,12 +1,12 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-11T12:05:15Z",
- "refreshed_at": "2026-12-11T12:05:15Z",
- "built_from_sha": "1c138968bcc13464e9898c7daa32c84f47b538fc",
- "newest_item_at": "2026-12-11T12:05:27Z",
- "oldest_item_at": "2026-12-11T10:07:00Z",
- "oldest_item_age_minutes": 118,
+ "updated_at": "2026-12-11T12:08:49Z",
+ "refreshed_at": "2026-12-11T12:08:49Z",
+ "built_from_sha": "9b59721898c1a9de6423487b20646e5a5d73e0a0",
+ "newest_item_at": "2026-12-11T12:07:44Z",
+ "oldest_item_at": "2026-12-11T10:08:44Z",
+ "oldest_item_age_minutes": 120,
  "displayed_past_window": 0,
  "displayed_outside_fresh": 0,
  "fresh_window_minutes": 240,
@@ -30,48 +30,42 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-11T12:05:15Z",
+  "checked_at": "2026-12-11T12:08:49Z",
   "mirror_cache": {
    "elwatannews": {
     "checked_at": "2026-12-11T11:51:16Z",
     "newest": "2026-12-11T10:40:39Z",
     "publishable_newest": null,
-    "builds_since": 3
+    "builds_since": 4
    },
    "yallakora": {
     "checked_at": "2026-12-11T11:51:16Z",
     "newest": "2026-12-11T11:05:00Z",
     "publishable_newest": null,
-    "builds_since": 3
+    "builds_since": 4
    },
    "kooora": {
     "checked_at": "2026-12-11T11:51:16Z",
     "newest": "2026-12-11T11:33:16Z",
     "publishable_newest": null,
-    "builds_since": 3
+    "builds_since": 4
    },
    "btolat": {
     "checked_at": "2026-12-11T11:51:16Z",
     "newest": "2026-12-11T11:20:37Z",
     "publishable_newest": null,
-    "builds_since": 3
-   },
-   "alarabiya_sport": {
-    "checked_at": "2026-12-11T12:05:15Z",
-    "newest": "2026-12-10T22:55:00Z",
-    "publishable_newest": null,
-    "builds_since": 0
+    "builds_since": 4
    }
   },
   "x_cache": {
    "checked_at": "2026-12-11T11:51:16Z",
-   "builds_since": 3,
+   "builds_since": 4,
    "attempts": 14,
    "first_seen": "2026-12-11T06:16:23Z",
    "last_seen": "2026-12-11T11:51:16Z",
    "error": "HTTPError: HTTP Error 403: Forbidden"
   },
-  "ok": true,
+  "ok": false,
   "degraded": true,
   "degraded_counts": {
    "refused_known": 0,
@@ -82,7 +76,7 @@
    "blocked": 0,
    "blocked_channels": 0,
    "preview_off": 0,
-   "not_publishable": 1,
+   "not_publishable": 0,
    "channel_silent": 5,
    "paused": 2
   },
@@ -90,21 +84,34 @@
    "no_body_posts": 1,
    "no_body_articles": 12,
    "no_body_unreachable": 0,
-   "articles_with_body": 49,
+   "articles_with_body": 48,
    "body_summary": 7,
-   "body_ratio": 80.3
+   "body_ratio": 80.0
   },
   "content": {
-   "items_in_window": 101,
-   "newest_item_age_min": 0,
+   "items_in_window": 99,
+   "newest_item_age_min": 1,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": true
   },
-  "failed": [],
+  "failed": [
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   }
+  ],
   "not_carried": [],
   "dead_sources": [],
   "not_read": [
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   },
    {
     "name": "aljazeera_sport",
     "kind": "feed",
@@ -133,22 +140,11 @@
   ],
   "quiet_on_display": [],
   "cadence_unknown": [],
-  "mirror_only": [
-   {
-    "name": "alarabiya_sport",
-    "kind": "feed",
-    "state": "not_publishable",
-    "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30",
-    "mirror_rows": 30,
-    "since": "2026-12-11T12:05:15Z"
-   }
-  ],
+  "mirror_only": [],
   "mirror_only_desks": {
-   "count": 1,
-   "names": [
-    "alarabiya_sport"
-   ],
-   "line": "mirror_only_desks: 1 (alarabiya_sport)"
+   "count": 0,
+   "names": [],
+   "line": "mirror_only_desks: 0"
   },
   "channel_silent": [
    {
@@ -157,7 +153,7 @@
     "state": "channel_silent",
     "posts_24h": 3,
     "last_post_at": "2026-12-10T18:49:01Z",
-    "since": "2026-12-11T12:05:15Z"
+    "since": "2026-12-11T12:08:49Z"
    },
    {
     "name": "GOOL53",
@@ -165,7 +161,7 @@
     "state": "channel_silent",
     "posts_24h": 17,
     "last_post_at": "2026-12-10T17:18:51Z",
-    "since": "2026-12-11T12:05:15Z"
+    "since": "2026-12-11T12:08:49Z"
    },
    {
     "name": "Milan_Arabic",
@@ -173,7 +169,7 @@
     "state": "channel_silent",
     "posts_24h": 20,
     "last_post_at": "2026-12-11T05:56:56Z",
-    "since": "2026-12-11T12:05:15Z"
+    "since": "2026-12-11T12:08:49Z"
    },
    {
     "name": "d_s29",
@@ -181,7 +177,7 @@
     "state": "channel_silent",
     "posts_24h": 5,
     "last_post_at": "2026-12-10T22:43:42Z",
-    "since": "2026-12-11T12:05:15Z"
+    "since": "2026-12-11T12:08:49Z"
    },
    {
     "name": "magicoo3",
@@ -189,7 +185,7 @@
     "state": "channel_silent",
     "posts_24h": 19,
     "last_post_at": "2026-12-10T23:56:40Z",
-    "since": "2026-12-11T12:05:15Z"
+    "since": "2026-12-11T12:08:49Z"
    }
   ],
   "paused": [
@@ -200,7 +196,7 @@
     "posts_24h": 0,
     "last_post_at": "2026-11-28T20:42:39Z",
     "silent_hours": 303.4,
-    "since": "2026-12-11T12:05:15Z"
+    "since": "2026-12-11T12:08:49Z"
    },
    {
     "name": "infosat44",
@@ -209,10 +205,10 @@
     "posts_24h": 0,
     "last_post_at": "2026-12-08T20:07:40Z",
     "silent_hours": 64.0,
-    "since": "2026-12-11T12:05:15Z"
+    "since": "2026-12-11T12:08:49Z"
    }
   ],
-  "mirror_only_note": "1 ديسكات مصدرها مرايا بس — مستثناة",
+  "mirror_only_note": null,
   "redirected": [],
   "channels": {
    "declared": 21,
@@ -247,7 +243,7 @@
    "total": 16,
    "publishing": 13,
    "off_by_design": 3,
-   "failed": 0,
+   "failed": 1,
    "refused_known": 0,
    "stale": 1,
    "empty": 0,
@@ -496,7 +492,7 @@
     "blocked_streak": 14
    }
   ],
-  "carried": 8,
+  "carried": 9,
   "graphic": {
    "attempted": 12,
    "tried": [
@@ -508,12 +504,6 @@
      "named": 0,
      "arabic": 30,
      "arabic_mapped": 0
-    },
-    {
-     "post": "sport_news_6/552131",
-     "image": "https://cdn4.telesco.pe/file/ALUjh6LA3oIbFDgc78LivSuOIKGOGfam80dAvGXMnJ6ORVrJjTKUq3MJRjb91D3M8Z7jU43KhXaMiDOv-GtxZtXMx-bF0gK7--mYyPfpqXo3KLdedUEO9YxAPezm0dR5XnJAmQpD-diXLVyS7jfySHmn-ahpy0DFJhF4S8CyqHSrQVyQNJ_fZaUjWEv0ssZ1y2kbDmTVJwBpN8SzPtwdOwqAyRgc65_DTmIO7VV-3Zx0GGEK0pCZ1C_PH5N9ZG5cynfpp6pyNaWithazE-L0I9KtPt-yQy3oBnnQhBeAFnvgzqHdYp8fvAz2Ztaq5cn5bUcks1PntpuLdj4gaoyhLg.jpg",
-     "team": "ys:101766",
-     "roster": 0
     },
     {
      "post": "sport_news_6/552141",
@@ -571,68 +561,68 @@
    "arabic_mapped_total": 0,
    "arabic_weak": 1,
    "too_few": 2,
-   "absent": 8,
-   "no_image": 2,
+   "no_image": 3,
+   "absent": 7,
    "asked": 5
   },
   "articles": {
    "no_container_desk": 93,
-   "in_window_with_container": 41,
+   "in_window_with_container": 40,
    "attempted": 40,
    "with_body": 40,
-   "backfilled": 1,
-   "backfill_attempted": 1,
+   "backfilled": 0,
+   "backfill_attempted": 0,
    "publisher_probe": {
     "elwatannews": {
      "code": 200,
-     "checked_at": "2026-12-11T12:05:15Z"
+     "checked_at": "2026-12-11T12:08:49Z"
     },
     "kooora": {
      "code": 200,
-     "checked_at": "2026-12-11T12:05:15Z"
+     "checked_at": "2026-12-11T12:08:49Z"
     },
     "yallakora": {
      "code": 200,
-     "checked_at": "2026-12-11T12:05:15Z"
+     "checked_at": "2026-12-11T12:08:49Z"
     },
     "btolat": {
      "code": 403,
-     "checked_at": "2026-12-11T12:05:15Z",
+     "checked_at": "2026-12-11T12:08:49Z",
      "article_unreachable": true
     },
     "almasryalyoum": {
      "code": 200,
-     "checked_at": "2026-12-11T12:05:15Z"
+     "checked_at": "2026-12-11T12:08:49Z"
     },
     "alarabiya_sport": {
      "code": 403,
-     "checked_at": "2026-12-11T12:05:15Z",
+     "checked_at": "2026-12-11T12:08:49Z",
      "article_unreachable": true
     },
     "filgoal": {
      "code": 200,
-     "checked_at": "2026-12-11T12:05:15Z"
+     "checked_at": "2026-12-11T12:08:49Z"
     },
     "shorouknews": {
      "code": 200,
-     "checked_at": "2026-12-11T12:05:15Z"
+     "checked_at": "2026-12-11T12:08:49Z"
     }
    },
    "no_body_posts": 1,
    "no_body_articles": 12,
    "no_body_unreachable": 0,
-   "articles_with_body": 49,
+   "articles_with_body": 48,
    "body_summary": 7,
    "publisher_list": {
     "shorouknews": 14,
-    "filgoal": 8
+    "filgoal": 6
    },
    "publisher_list_unprobed": {
     "btolat": 16,
     "almasryalyoum": 14
    },
-   "body_ratio_base": 61,
-   "body_ratio": 80.3,
+   "body_ratio_base": 60,
+   "body_ratio": 80.0,
    "sitemap_matched": 0,
    "sitemap_missing": 1,
    "sitemap_ambiguous": 0,
@@ -640,10 +630,10 @@
    "sitemap_no_body": 5,
    "unknown_desk": 5
   },
-  "clips_dropped": 30,
-  "videos_dropped": 33,
-  "story_dupes": 9,
-  "items_before_dedupe": 142,
+  "clips_dropped": 31,
+  "videos_dropped": 32,
+  "story_dupes": 10,
+  "items_before_dedupe": 144,
   "filtered_short": 7,
   "filtered_short_by_source": {
    "magicoo3": 1,
@@ -709,20 +699,20 @@
    }
   ],
   "dropped_by_reason": {
-   "outside_window": 883,
-   "not_sport": 489,
-   "video": 33,
+   "outside_window": 884,
+   "not_sport": 485,
+   "video": 32,
    "short_title": 7,
-   "not_news": 7,
+   "not_news": 8,
    "seen_title": 15,
    "phase": 4,
+   "score": 1,
    "dup_key": 6,
    "archive": 5,
    "listing": 7,
    "goal_alert": 1,
    "fixture": 2,
-   "watch": 12,
-   "mirror_link": 30
+   "watch": 12
   }
  },
  "sources": [
@@ -733,8 +723,8 @@
    "kind": "telegram",
    "ok": true,
    "posts": 20,
-   "items": 13,
-   "newest": "2026-12-11T12:02:06Z",
+   "items": 14,
+   "newest": "2026-12-11T12:05:17Z",
    "error": null
   },
   {
@@ -822,7 +812,7 @@
    "ok": true,
    "posts": 14,
    "items": 9,
-   "newest": "2026-12-11T11:55:11Z",
+   "newest": "2026-12-11T12:07:05Z",
    "error": null
   },
   {
@@ -831,9 +821,9 @@
    "url": "https://t.me/s/PSG_Arabic_3",
    "kind": "telegram",
    "ok": true,
-   "posts": 12,
-   "items": 7,
-   "newest": "2026-12-11T12:02:32Z",
+   "posts": 13,
+   "items": 8,
+   "newest": "2026-12-11T12:06:14Z",
    "error": null
   },
   {
@@ -843,8 +833,8 @@
    "kind": "telegram",
    "ok": true,
    "posts": 18,
-   "items": 10,
-   "newest": "2026-12-11T12:02:06Z",
+   "items": 11,
+   "newest": "2026-12-11T12:06:11Z",
    "error": null
   },
   {
@@ -855,7 +845,7 @@
    "ok": true,
    "posts": 20,
    "items": 9,
-   "newest": "2026-12-11T11:55:19Z",
+   "newest": "2026-12-11T12:07:51Z",
    "error": null
   },
   {
@@ -954,7 +944,7 @@
    "ok": true,
    "posts": 16,
    "items": 10,
-   "newest": "2026-12-11T12:03:33Z",
+   "newest": "2026-12-11T12:07:44Z",
    "error": null
   }
  ],
@@ -1032,7 +1022,7 @@
    "newest": "2026-12-11T12:00:00Z",
    "newest_on_wire": "2026-12-11T12:00:00Z",
    "oldest_displayed": "2026-12-11T10:30:00Z",
-   "oldest_displayed_age_minutes": 95,
+   "oldest_displayed_age_minutes": 98,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1056,7 +1046,7 @@
    "newest": "2026-12-11T10:43:55Z",
    "newest_on_wire": "2026-12-11T11:33:22Z",
    "oldest_displayed": "2026-12-11T10:43:55Z",
-   "oldest_displayed_age_minutes": 81,
+   "oldest_displayed_age_minutes": 84,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1080,7 +1070,7 @@
    "newest": "2026-12-11T12:02:00Z",
    "newest_on_wire": "2026-12-11T12:05:00Z",
    "oldest_displayed": "2026-12-11T11:28:00Z",
-   "oldest_displayed_age_minutes": 37,
+   "oldest_displayed_age_minutes": 40,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site"
@@ -1103,7 +1093,7 @@
    "newest": "2026-12-11T11:32:16Z",
    "newest_on_wire": "2026-12-11T11:32:16Z",
    "oldest_displayed": "2026-12-11T10:51:18Z",
-   "oldest_displayed_age_minutes": 73,
+   "oldest_displayed_age_minutes": 77,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1121,21 +1111,21 @@
    "videos_dropped": 0,
    "clips_dropped": 2,
    "dropped_by_reason": {
-    "not_sport": 414,
+    "not_sport": 413,
     "listing": 2,
-    "outside_window": 541
+    "outside_window": 542
    },
    "newest": "2026-12-11T11:07:19Z",
    "newest_on_wire": "2026-12-11T11:19:44Z",
    "oldest_displayed": "2026-12-11T10:15:06Z",
-   "oldest_displayed_age_minutes": 110,
+   "oldest_displayed_age_minutes": 113,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
-   "list_rows_in_window": 25,
+   "list_rows_in_window": 24,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T12:05:15Z"
+    "checked_at": "2026-12-11T12:08:49Z"
    }
   },
   {
@@ -1158,14 +1148,14 @@
    "newest": "2026-12-11T12:00:47Z",
    "newest_on_wire": "2026-12-11T12:00:47Z",
    "oldest_displayed": "2026-12-11T10:16:57Z",
-   "oldest_displayed_age_minutes": 108,
+   "oldest_displayed_age_minutes": 111,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 6,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T12:05:15Z"
+    "checked_at": "2026-12-11T12:08:49Z"
    }
   },
   {
@@ -1177,7 +1167,7 @@
    "ok": true,
    "state": "ok",
    "items": 10,
-   "items_display": 4,
+   "items_display": 3,
    "videos_dropped": 0,
    "clips_dropped": 2,
    "dropped_by_reason": {
@@ -1186,8 +1176,8 @@
    },
    "newest": "2026-12-11T11:50:00Z",
    "newest_on_wire": "2026-12-11T11:50:00Z",
-   "oldest_displayed": "2026-12-11T10:07:00Z",
-   "oldest_displayed_age_minutes": 118,
+   "oldest_displayed": "2026-12-11T11:30:00Z",
+   "oldest_displayed_age_minutes": 38,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site"
@@ -1212,14 +1202,14 @@
    "newest": "2026-12-11T12:02:23Z",
    "newest_on_wire": "2026-12-11T12:02:23Z",
    "oldest_displayed": "2026-12-11T10:52:59Z",
-   "oldest_displayed_age_minutes": 72,
+   "oldest_displayed_age_minutes": 75,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 11,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T12:05:15Z"
+    "checked_at": "2026-12-11T12:08:49Z"
    }
   },
   {
@@ -1241,14 +1231,14 @@
    "newest": "2026-12-11T12:05:27Z",
    "newest_on_wire": "2026-12-11T12:05:27Z",
    "oldest_displayed": "2026-12-11T10:27:19Z",
-   "oldest_displayed_age_minutes": 97,
+   "oldest_displayed_age_minutes": 101,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 8,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T12:05:15Z"
+    "checked_at": "2026-12-11T12:08:49Z"
    }
   },
   {
@@ -1258,26 +1248,19 @@
    "lang": "ar",
    "publish": true,
    "ok": false,
-   "state": "not_publishable",
+   "state": "failed",
    "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "dropped_by_reason": {
-    "mirror_link": 30
-   },
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-10T22:55:00Z",
+   "newest_on_wire": null,
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 30 rows and kept none in 24h: the filters took them all - 30 mirror_link",
-   "served_by": "mirror",
-   "since": "2026-12-11T12:05:15Z",
-   "mirror_rows": 30,
-   "state_ar": "كل صفوفه مرايا — مقروء ومش بينشر",
-   "degraded": true,
-   "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30",
+   "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable",
+   "state_ar": "المصدر مش راد",
    "retried": true
   },
   {
@@ -1321,7 +1304,7 @@
    "newest": "2026-12-11T11:39:13Z",
    "newest_on_wire": "2026-12-11T12:00:19Z",
    "oldest_displayed": "2026-12-11T11:08:54Z",
-   "oldest_displayed_age_minutes": 56,
+   "oldest_displayed_age_minutes": 59,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1342,7 +1325,7 @@
    "newest": "2026-12-11T11:51:49Z",
    "newest_on_wire": "2026-12-11T11:51:49Z",
    "oldest_displayed": "2026-12-11T10:28:23Z",
-   "oldest_displayed_age_minutes": 96,
+   "oldest_displayed_age_minutes": 100,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1416,6 +1399,18 @@
  ],
  "items": [
   {
+   "id": "67bdc5e9fffe",
+   "title_ar": "من الطبيعي أنه كلما زاد عدد اللاعبين الهجوميين، أو لنقل بالأحرى اللاعبين الذين يغطون المساحات ويغلقون كل خط عودة...",
+   "published_at": "2026-12-11T12:06:11Z",
+   "source": "RealMadRIdArabic18",
+   "url": "https://t.me/RealMadrIdArabic18/385437",
+   "has_image": true,
+   "body_ar": "من الطبيعي أنه كلما زاد عدد اللاعبين الهجوميين، أو لنقل بالأحرى اللاعبين الذين يغطون المساحات ويغلقون كل خط عودة للخلف، فهذا أمر واضح، خاصةً عندما تكون متقدمًا في النتيجة. ثم بعد ذلك، إذا كان لديك ديوماندي ومبابي في الملعب، فمن الواضح أن إشراك لاعب إضافي، لا بديلًا، بل إضافيًا، يأتي على حساب العمل الدفاعي. بالطبع يمنحك ذلك أيضًا بعض التنفّس وخيارات أكثر للهجمات المرتدة، لكن عليك في النهاية أن توازن وتحدد ما الذي تحتاجه في تلك اللحظة.",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 2
+  },
+  {
    "id": "3ceccf472808",
    "title_ar": "فيفا يغير طريقة إعلان جوائز \"ذا بيست\" لأفضل لاعبي ومدربي العالم في 2026",
    "published_at": "2026-12-11T12:05:27Z",
@@ -1426,7 +1421,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": -1
+   "age_minutes": 3
   },
   {
    "id": "4f21e70c8258",
@@ -1438,7 +1433,7 @@
    "body_ar": "فليك: ليس من السهل التعاقد مع لاعب في الشتاء، لقد خضنا 22 مباراة وفزنا في 20 منها رغم الإصابات، فكيف يمكنني القول إنني لست مقتنعًا بهذا الفريق؟ أنا سعيد جدًا وفخور بفريقي، وأعتقد أن الجميع سيعودون بحلول نهاية العام، نحن هادئون بشأن سوق الانتقالات لأننا نعرف حجم الجودة التي نمتلكها.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 1
+   "age_minutes": 5
   },
   {
    "id": "91c3bbd27e69",
@@ -1451,7 +1446,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 2
+   "age_minutes": 5
   },
   {
    "id": "3b93881bc4a1",
@@ -1464,7 +1459,19 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 2
+   "age_minutes": 6
+  },
+  {
+   "id": "c369d17d6a68",
+   "title_ar": "أحمد شوبير: الملعب امبارح كان مكتمل العدد بالجماهير، ودايمًا الأهلي في المحلة جماهيره بتزحف من الوجه البحري...",
+   "published_at": "2026-12-11T12:02:06Z",
+   "source": "Ahly_News72",
+   "url": "https://t.me/Ahly_News72/174805",
+   "has_image": true,
+   "body_ar": "أحمد شوبير: الملعب امبارح كان مكتمل العدد بالجماهير، ودايمًا الأهلي في المحلة جماهيره بتزحف من الوجه البحري، من المحلة وطنطا وكفر الشيخ ودمياط والمنوفية والبحيرة، بل والبعض بييجي من إسكندرية. أنا مبسوط جدًا بشكل جمهور الأهلي، وأتمنى إنه يبقى على طول بالشكل ده.",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 6
   },
   {
    "id": "9a53edbf7388",
@@ -1474,7 +1481,7 @@
    "url": "https://www.almasryalyoum.com/news/details/4435220",
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 3
+   "age_minutes": 6
   },
   {
    "id": "15c10cb4c037",
@@ -1484,7 +1491,7 @@
    "url": "https://www.almasryalyoum.com/news/details/4435219",
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 3
+   "age_minutes": 6
   },
   {
    "id": "c50c3cdf366d",
@@ -1497,7 +1504,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 3
+   "age_minutes": 6
   },
   {
    "id": "e20b3e1f4b7d",
@@ -1507,7 +1514,7 @@
    "url": "https://www.yallakora.com/egyptian-league/3031/news/577427/%d8%aa%d9%81%d9%88%d9%82-%d9%83%d8%a7%d8%b3%d8%ad-%d9%81%d9%8a-%d8%a7%d9%84%d8%ab%d9%86%d8%a7%d8%a6%d9%8a%d8%a7%d8%aa-%d8%a3%d8%b4%d8%b1%d9%81-%d8%af%d8%a7%d8%b1%d9%8a-%d9%8a%d8%b3%d8%aa%d8%b9%d9%8a%d8%af-%d8%a8%d8%b1%d9%8a%d9%82%d9%87-%d9%85%d8%b9-%d8%a7%d9%84%d8%a3%d9%87%d9%84%d9%8a-%d8%aa%d8%ad%d9%84%d9%8a%d9%84-%d8%b1%d9%82%d9%85%d9%8a-",
    "publisher_list": true,
    "body_kind": "none",
-   "age_minutes": 4
+   "age_minutes": 8
   },
   {
    "id": "894a356c7b64",
@@ -1519,7 +1526,29 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 5
+   "age_minutes": 8
+  },
+  {
+   "id": "fd9a70a616f9",
+   "title_ar": "فليك: سيتدرب تشافي إسبارت معنا يوم الاثنين.",
+   "published_at": "2026-12-11T12:07:44Z",
+   "source": "sport_news_6",
+   "url": "https://t.me/sport_news_6/552153",
+   "has_image": false,
+   "body_ar": "بيدري، بعد ريال سرقسطة قد يكونون مستعدين للمباراة الأخيرة من العام، لكننا لن نخاطر أيضاً",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 1
+  },
+  {
+   "id": "ca9e8a665e46",
+   "title_ar": "ترتيب الدوري السعودي قبل مباريات الجمعة.. فرصة الهلال للابتعاد",
+   "published_at": "2026-12-11T12:01:00Z",
+   "source": "almasryalyoum",
+   "url": "https://www.almasryalyoum.com/news/details/4435218",
+   "publisher_list": null,
+   "body_kind": "none",
+   "age_minutes": 7
   },
   {
    "id": "49a35348e60b",
@@ -1532,7 +1561,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 32
+   "age_minutes": 36
   },
   {
    "id": "3fe450002ca2",
@@ -1542,32 +1571,10 @@
    "url": "https://www.yallakora.com/egyptian-league/3031/news/577423/%d9%8a%d9%84%d8%a7-%d9%83%d9%88%d8%b1%d8%a9-%d9%8a%d9%83%d8%b4%d9%81-%d8%b3%d8%b1-%d8%aa%d8%a3%d8%ae%d8%b1-%d8%aa%d9%82%d9%86%d9%8a%d8%a9-%d8%a7%d9%84%d9%81%d9%8a%d8%af%d9%8a%d9%88-%d9%81%d9%8a-%d9%85%d8%a8%d8%a7%d8%b1%d8%a7%d8%a9-%d8%a7%d9%84%d8%a3%d9%87%d9%84%d9%8a-%d9%88%d8%ba%d8%b2%d9%84-%d8%a7%d9%84%d9%85%d8%ad%d9%84%d8%a9",
    "publisher_list": true,
    "body_kind": "article",
-   "age_minutes": 59,
-   "carried_at": "2026-12-11T12:05:15Z",
+   "age_minutes": 62,
+   "carried_at": "2026-12-11T12:08:49Z",
    "body_ar": "كشف مصدر داخل لجنة الحكام بالاتحاد المصري لكرة القدم سبب تأخر مراجعة بعض الحالات عبر تقنية الفيديو خلال مباراة الأهلي وغزل المحلة التي أقيمت أمس، في بطولة الدوري الممتاز.",
    "body_have": "text"
-  },
-  {
-   "id": "c369d17d6a68",
-   "title_ar": "أحمد شوبير: الملعب امبارح كان مكتمل العدد بالجماهير، ودايمًا الأهلي في المحلة جماهيره بتزحف من الوجه البحري...",
-   "published_at": "2026-12-11T12:02:06Z",
-   "source": "Ahly_News72",
-   "url": "https://t.me/Ahly_News72/174805",
-   "has_image": true,
-   "body_ar": "أحمد شوبير: الملعب امبارح كان مكتمل العدد بالجماهير، ودايمًا الأهلي في المحلة جماهيره بتزحف من الوجه البحري، من المحلة وطنطا وكفر الشيخ ودمياط والمنوفية والبحيرة، بل والبعض بييجي من إسكندرية. أنا مبسوط جدًا بشكل جمهور الأهلي، وأتمنى إنه يبقى على طول بالشكل ده.",
-   "body_kind": "post",
-   "body_have": "text",
-   "age_minutes": 3
-  },
-  {
-   "id": "ca9e8a665e46",
-   "title_ar": "ترتيب الدوري السعودي قبل مباريات الجمعة.. فرصة الهلال للابتعاد",
-   "published_at": "2026-12-11T12:01:00Z",
-   "source": "almasryalyoum",
-   "url": "https://www.almasryalyoum.com/news/details/4435218",
-   "publisher_list": null,
-   "body_kind": "none",
-   "age_minutes": 4
   },
   {
    "id": "9f4c48141fd1",
@@ -1580,7 +1587,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 64
+   "age_minutes": 68
   },
   {
    "id": "54c0d9f5c202",
@@ -1593,7 +1600,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 7
+   "age_minutes": 10
   },
   {
    "id": "b40fa6f136cf",
@@ -1603,7 +1610,7 @@
    "url": "https://www.yallakora.com/african-champions-league/3050/news/577426/%d8%a7%d8%b3%d8%aa%d9%82%d8%a8%d8%a7%d9%84-%d8%b4%d8%b9%d8%a8%d9%8a-%d9%88%d9%85%d9%86%d8%b9-%d8%a7%d9%84%d8%b2%d9%8a%d8%a7%d8%b1%d8%a7%d8%aa-%d8%a7%d9%84%d9%87%d9%84%d8%a7%d9%84-%d9%8a%d8%ad%d8%af%d8%af-%d8%aa%d8%b1%d8%aa%d9%8a%d8%a8%d8%a7%d8%aa-%d9%85%d8%a8%d8%a7%d8%b1%d8%a7%d8%aa%d9%87-%d8%a3%d9%85%d8%a7%d9%85-%d8%a8%d9%8a%d8%b1%d8%a7%d9%85%d9%8a%d8%af%d8%b2-%d8%a8%d8%af%d9%88%d8%b1%d9%8a-%d8%a7%d9%84%d8%a3%d8%a8%d8%b7%d8%a7%d9%84",
    "publisher_list": true,
    "body_kind": "none",
-   "age_minutes": 8
+   "age_minutes": 11
   },
   {
    "id": "f430217fda6e",
@@ -1615,7 +1622,7 @@
    "body_ar": "حسام غالي: أنا بشفق على الكابتن سامي قمصان، لأنه شايل مسؤولية كبيرة وفي وقت صعب، وإنك ترجع اللعيبة الكبيرة لمستواها وسط ماتشات ورا بعض مش موضوع سهل. أكيد عودة النجوم لمستواهم هتفيد سامي قمصان والفرقة، لكن الموضوع محتاج مجهود كبير وإجابات من اللعيبة نفسها، هي عايزة ترجع ولا مش عايزة ترجع؟ حاسة باللي هي فيه ولا مش حاسة؟ سامي قمصان جاي يمسك الأهلي في ظروف صعبة، مع هبوط في المستوى الجماعي للفرقة ومستوى الأفراد والنجوم، ومطلوب منه يرجع كل ده في وقت قليل وينافس على الدوري وياخده. الراجل مش معاه عصاية سحرية، وعشان كده أنا بشفق عليه. ما نحملش الراجل فوق طاقته، مش هو اللي باني الفرقة دي، هو ماسك دلوقتي",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 10
+   "age_minutes": 13
   },
   {
    "id": "f164b6ccffe9",
@@ -1628,7 +1635,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 10
+   "age_minutes": 13
   },
   {
    "id": "6b67bdc84e85",
@@ -1636,12 +1643,12 @@
    "published_at": "2026-12-11T11:54:08Z",
    "source": "btolat",
    "url": "https://www.btolat.com/news/417708",
-   "body_ar": "لعب لامين يامال نجم برشلونة دوراً مهماً في فوز منتخب إسبانيا بكأس العالم 2026، على الرغم من أنه سجل هدفا واحدا فقط خلال 8 مباريات. وحقق منتخب إسبانيا فوزه بكأس العالم بعد تغلبه على الأرجنتين بهدف نظيف، والتي صعدت للنهائي على حساب منتخب مصر في ربع النهائي بثلاثية لهدفين وإنجلترا في نصف النهائي بهدفين لهدف. وحرص لامين يامال على متابعة لقاء الأرجنتين و مصر في لقاء دور ال16 من كأس العالم والذي جذب أنظار واهتمام العديد من المتابعين في مختلف أنحاء العالم. اقرا أيضاً.. لابورتا يوضح موقف برشلونة من التعاقد مع هالاند.. ويؤكد: ما يفعله ريال مدريد يعجبني وتداول نشطاء على وسائل التواصل الاجتماعي عبر موقع \"آكس\" ظهور لامين يامال مع لاعبي منتخب إسبانيا في فيديو وثائقي يتابعون لقاء مصر والأرجنتين. وقال لامين يامال بعد تسجيل الأرجنتين الهدف الثالث أمام مصر: \"آمل أن يصل ليونيل إلى نهائي كأس العالم\". @freddymdna1 @chaaliiykay This clip shows Spanish commentators reacting live to Argentina’s dramatic comeback against Egypt,... Now ready with English captions. https://t.co/6R4py6KR1l More videos: reply with @TranslateMom + your target language. Video translation on iPhone: https://t.co/heywYeGnmf https://t.co/UYDwxAy0Tw — TranslateMom (@TranslateMom) December 11, 2026 وظهر لاعبو منتخب إسبانيا يتساءلون عن النتيجة بعد تسجيل مصطفى زيكو هدف منتخب مصر الثاني في شباك الأرجنتين، قبل أن يتساءلون مرة أخرى عن هدف الأرجنتين الثالث والذي سجله إنزو فرنانديز في شباك الفراعنة. فيجو يختار ثنائي برشلونة وريال مدريد: جاهزان لوراثة عرش رونالدو وميسي أبو ريدة يكشف سبب رحيل حسام حسن عن المنتخب.. ويصرح: محمد صلاح طلب مني زيارته في تركيا هل يقترب لامين يامال من الإصابة بالرباط الصليبي؟ خاص | هل سيُحرم منتخب مصر من 3 لاعبين أمام أنجولا في تصفيات أمم إفريقيا؟ خاص | حقيقة حجب استفتاء كاف عن حسام حسن بعد رحيله عن منتخب مصر صور | بحضور وزير الرياضة.. اتحاد تنس الطاولة يُكرم هنا جودة وسيد يوسف رقم سلبي يطارد برشلونة في غياب لامين يامال إنييستا: لامين يامال ليس لاعبًا عاديًا.. وينتظره تحدٍ مستمر منتخب مصر الارجنتين اسبانيا مصر كاس العالم 2026 لامين يامال شارك الخبر أحدث الأخبار المزيد فيفا يغير طريقة إعلان جوائز \"ذا بيست\" لأفضل لاعبي ومدربي العالم في 2026 موقف الزمالك وبيراميدز من طلب حكم أجنبي.. وموعد المهلة الأخيرة فيديو | رد فعل مفاجئ من لامين يامال أثناء متابعة مباراة مصر والأرجنتين في كأس العالم \"تطورات جديدة\".. ماذا حدث لـ محمد صلاح بعد مباراة طرابزون ويابلونك في دوري المؤتمر الأوروبي؟ صحفي إسباني: لاعب ريال مدريد على رادار أندية في الشرق الأوسط",
+   "body_ar": "لعب لامين يامال نجم برشلونة دوراً مهماً في فوز منتخب إسبانيا بكأس العالم 2026، على الرغم من أنه سجل هدفا واحدا فقط خلال 8 مباريات. وحقق منتخب إسبانيا فوزه بكأس العالم بعد تغلبه على الأرجنتين بهدف نظيف، والتي صعدت للنهائي على حساب منتخب مصر في ربع النهائي بثلاثية لهدفين وإنجلترا في نصف النهائي بهدفين لهدف. وحرص لامين يامال على متابعة لقاء الأرجنتين و مصر في لقاء دور ال16 من كأس العالم والذي جذب أنظار واهتمام العديد من المتابعين في مختلف أنحاء العالم. اقرا أيضاً.. لابورتا يوضح موقف برشلونة من التعاقد مع هالاند.. ويؤكد: ما يفعله ريال مدريد يعجبني وتداول نشطاء على وسائل التواصل الاجتماعي عبر موقع \"آكس\" ظهور لامين يامال مع لاعبي منتخب إسبانيا في فيديو وثائقي يتابعون لقاء مصر والأرجنتين. وقال لامين يامال عن الأرجنتين بعد تسجيلهم الهدف الثالث أمام مصر: \"آمل أن يصلوا إلى نهائي كأس العالم\". La réaction des joueurs de la Roja après le retournement de situation de l'Argentine 🤩 🗣 Lamine Yamal : « J'espère qu'ils iront jusqu'en finale. » — Més Blaugrana (@MesBlaugrana) December 11, 2026 وظهر لاعبو منتخب إسبانيا يتساءلون عن النتيجة بعد تسجيل مصطفى زيكو هدف منتخب مصر الثاني في شباك الأرجنتين، قبل أن يتساءلون مرة أخرى عمن سجل هدف الأرجنتين الثالث والذي كان ببصمة إنزو فرنانديز في شباك الفراعنة. فيجو يختار ثنائي برشلونة وريال مدريد: جاهزان لوراثة عرش رونالدو وميسي أبو ريدة يكشف سبب رحيل حسام حسن عن المنتخب.. ويصرح: محمد صلاح طلب مني زيارته في تركيا هل يقترب لامين يامال من الإصابة بالرباط الصليبي؟ خاص | هل سيُحرم منتخب مصر من 3 لاعبين أمام أنجولا في تصفيات أمم إفريقيا؟ خاص | حقيقة حجب استفتاء كاف عن حسام حسن بعد رحيله عن منتخب مصر صور | بحضور وزير الرياضة.. اتحاد تنس الطاولة يُكرم هنا جودة وسيد يوسف رقم سلبي يطارد برشلونة في غياب لامين يامال إنييستا: لامين يامال ليس لاعبًا عاديًا.. وينتظره تحدٍ مستمر منتخب مصر الارجنتين اسبانيا مصر كاس العالم 2026 لامين يامال شارك الخبر أحدث الأخبار المزيد فيفا يغير طريقة إعلان جوائز \"ذا بيست\" لأفضل لاعبي ومدربي العالم في 2026 موقف الزمالك وبيراميدز من طلب حكم أجنبي.. وموعد المهلة الأخيرة فيديو | رد فعل مفاجئ من لامين يامال أثناء متابعة مباراة مصر والأرجنتين في كأس العالم \"تطورات جديدة\".. ماذا حدث لـ محمد صلاح بعد مباراة طرابزون ويابلونك في دوري المؤتمر الأوروبي؟ صحفي إسباني: لاعب ريال مدريد على رادار أندية في الشرق الأوسط",
    "body_from": "page",
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 11
+   "age_minutes": 14
   },
   {
    "id": "2fd31cc06b48",
@@ -1654,7 +1661,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 12
+   "age_minutes": 16
   },
   {
    "id": "d19411812449",
@@ -1662,11 +1669,11 @@
    "published_at": "2026-12-11T11:51:49Z",
    "source": "almountakhab",
    "url": "https://www.almountakhab.com/node/16233932",
-   "body_ar": "وضعت العصبة الوطنية لكرة القدم الاحترافية اللمسات الأخيرة على برنامج استكمال منافسات الموسم الكروي، من خلال تحديد موعد إسدال الستار على مرحلة الذهاب، إلى جانب موعد استئناف مباريات كأس العرش، في إطار سعيها إلى احترام المواعيد المحددة لإنهاء البطولة. وقررت العصبة برمجة استئناف منافسات كأس العرش خلال شهر رمضان المقبل، الذي يرتقب أن يحل يوم 8 فبراير، على أن تجرى مباريات ثمن النهائي مباشرة بعد نهاية مرحلة الذهاب من البطولة الاحترافية. وحددت العصبة يوم 30 يناير المقبل موعدا لاختتام الشطر الأول، بعدما فرضت المباريات المؤجلة لأندية المغرب الفاسي ونهضة بركان والرجاء الرياضي والجيش الملكي تمديد هذه المرحلة إلى نهاية الشهر. وفي المقابل، تتجه العصبة إلى اعتماد برمجة مكثفة خلال مرحلة الإياب، من خلال إجراء بعض الجولات وسط الأسبوع، تفاديا لأي تأخير في إنهاء المنافسات، إذ تستهدف إنهاء البطولة الاحترافية في منتصف شهر ماي المقبل. وتأتي هذه التدابير تحسبا للاستحقاق القاري المقبل، وفسح المجال أمام المنتخب الوطني للاستعداد والمشاركة في نهائيات كأس إفريقيا للأمم، المقررة في يونيو ويوليوز المقبلين، بكل من أوغندا وتنزانيا وكينيا. أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة الرجاء يفاضل بين ثلاثة أسماء لاختيار مدير رياضي جديد منذ 14 ساعة 3.3 تغيير ملعب مباراة وداد تمارة والفتح منذ 15 ساعة البطولة الاحترافية للقسم الأول.. برنامج الدورة العاشرة منذ 21 ساعة 2.8 الوداد يحصّن جبهته الدفاعية.. محمد مفيد مستمر إلى غاية 2028 منذ 22 ساعة 5.0 حصريا ل\"المنتخب\"..إيسوفو دايو: أتمنى العيش في المغرب إلى الأبد منذ 23 ساعة 3.6 البطولة الاحترافية 1.. المحمدي يُهدي نهضة بركان فوزا ثمينا على الجيش منذ يوم 3.0 سفراء الأدغال الإفريقية يسددون فاتورة البرمجة منذ يوم 1.5 سرقة هاتف النابي بالدار البيضاء تستنفر أمن المعاريف منذ يوم 2.9 المهدي الحرار يمدد عقده مع الرجاء الرياضي لثلاثة مواسم إضافية منذ يوم 4.0 إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
+   "body_ar": "وضعت العصبة الوطنية لكرة القدم الاحترافية اللمسات الأخيرة على برنامج استكمال منافسات الموسم الكروي، من خلال تحديد موعد إسدال الستار على مرحلة الذهاب، إلى جانب موعد استئناف مباريات كأس العرش، في إطار سعيها إلى احترام المواعيد المحددة لإنهاء البطولة. وقررت العصبة برمجة استئناف منافسات كأس العرش خلال شهر رمضان المقبل، الذي يرتقب أن يحل يوم 8 فبراير، على أن تجرى مباريات ثمن النهائي مباشرة بعد نهاية مرحلة الذهاب من البطولة الاحترافية. وحددت العصبة يوم 30 يناير المقبل موعدا لاختتام الشطر الأول، بعدما فرضت المباريات المؤجلة لأندية المغرب الفاسي ونهضة بركان والرجاء الرياضي والجيش الملكي تمديد هذه المرحلة إلى نهاية الشهر. وفي المقابل، تتجه العصبة إلى اعتماد برمجة مكثفة خلال مرحلة الإياب، من خلال إجراء بعض الجولات وسط الأسبوع، تفاديا لأي تأخير في إنهاء المنافسات، إذ تستهدف إنهاء البطولة الاحترافية في منتصف شهر ماي المقبل. وتأتي هذه التدابير تحسبا للاستحقاق القاري المقبل، وفسح المجال أمام المنتخب الوطني للاستعداد والمشاركة في نهائيات كأس إفريقيا للأمم، المقررة في يونيو ويوليوز المقبلين، بكل من أوغندا وتنزانيا وكينيا. أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة الرجاء يفاضل بين ثلاثة أسماء لاختيار مدير رياضي جديد منذ 15 ساعة 3.3 تغيير ملعب مباراة وداد تمارة والفتح منذ 15 ساعة البطولة الاحترافية للقسم الأول.. برنامج الدورة العاشرة منذ 21 ساعة 2.8 الوداد يحصّن جبهته الدفاعية.. محمد مفيد مستمر إلى غاية 2028 منذ 22 ساعة 5.0 حصريا ل\"المنتخب\"..إيسوفو دايو: أتمنى العيش في المغرب إلى الأبد منذ 23 ساعة 3.6 البطولة الاحترافية 1.. المحمدي يُهدي نهضة بركان فوزا ثمينا على الجيش منذ يوم 3.0 سفراء الأدغال الإفريقية يسددون فاتورة البرمجة منذ يوم 1.5 سرقة هاتف النابي بالدار البيضاء تستنفر أمن المعاريف منذ يوم 2.9 المهدي الحرار يمدد عقده مع الرجاء الرياضي لثلاثة مواسم إضافية منذ يوم 4.0 إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 13
+   "age_minutes": 17
   },
   {
    "id": "462a9ca2c064",
@@ -1679,7 +1686,7 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 15
+   "age_minutes": 18
   },
   {
    "id": "04b6511690e2",
@@ -1691,7 +1698,7 @@
    "body_ar": "باريس سان جيرمان: 104 انتصارات أولمبيك ليون: 58 انتصارًا موناكو: 36 انتصارًا 4 ⃣ أولمبيك مارسيليا: 28 انتصارًا 5 ⃣ ليل: 16 انتصارًا 6 ⃣ جيروندان بوردو: 15 انتصارًا 7 ⃣ لانس: 8 انتصارات 8 ⃣ أوكسير: 7 انتصارات 8 ⃣ نانت: 7 انتصارات بريست: 4 انتصارات",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 17
+   "age_minutes": 21
   },
   {
    "id": "eba3355750de",
@@ -1703,7 +1710,7 @@
    "body_ar": "علاء ميهوب: تصدي مصطفى شوبير بعد الدقيقة 80 كان نقطة تحول في اللقاء، الكورة صعبة جدًا وأرضية الملعب مش حلوة وفيها مية، ومصطفى مكنش شايف الكورة بسبب الزحمة. مصطفى شوبير بالبراعة والتركيز اللي تعامل بيهم مع الكورة هو اللي رجّعلك ال3 نقط، ولو الهدف دخل في التوقيت ده الموضوع كان انتهى. أحلى ميزة في مصطفى إنه طول الوقت مركز وطول الوقت عايز يبقى كويس. فرحة مصطفى بعد الماتش مش فرحة لعيب وخلاص، دي فرحة جمهور، واحد أهلاوي وفرحان من قلبه إن فريقه كسب ماتش صعب. مهما مصطفى بيوصل بيقول أنا لسه عايز، وأنا بعشق الدماغ دي في لعيب الكورة. أتمنى إن كل فريق النادي الأهلي يبقى عنده نفس تفكير مصطفى شوبير.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 24
+   "age_minutes": 28
   },
   {
    "id": "e2b8bdd1ef2c",
@@ -1715,7 +1722,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 25
+   "age_minutes": 28
   },
   {
    "id": "2318ef135c3b",
@@ -1727,7 +1734,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 26
+   "age_minutes": 29
   },
   {
    "id": "c6769e26b040",
@@ -1739,7 +1746,7 @@
    "body_ar": "ستقام المباريات في يومي 2 و 3 من شهر فبراير القادم.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 27
+   "age_minutes": 31
   },
   {
    "id": "22c5da140b32",
@@ -1751,7 +1758,7 @@
    "body_ar": "لاعب الشهر من رابطة المحترفين PFA اسيست أمام ايفرتون هدف + اسيست أمام مانشستر يونايتد هدف + اسيست أمام كريستال بالاس 5 مساهمات تهديفية خلال 4 مباريات!",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 28
+   "age_minutes": 31
   },
   {
    "id": "cf283ad300b1",
@@ -1764,7 +1771,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 28
+   "age_minutes": 31
   },
   {
    "id": "013b0bb34817",
@@ -1777,7 +1784,7 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 29
+   "age_minutes": 32
   },
   {
    "id": "147af7b92e90",
@@ -1789,7 +1796,7 @@
    "body_ar": "محمود شوقي: أشرف داري من وجهة نظري هو مفاجأة الموسم حتى الآن، لاعب واثق من نفسه وجسمه كويس وبيتمرن كويس، لكن الإصابات عطلته كتير. لو أشرف داري استمر على الوضع ده، وارد جدًا يكون من نجوم الموسم ويجبر إدارة الأهلي على التفكير في التجديد ليه. أشرف داري بيحصل حاليًا على دعم كبير جدًا من الكابتن وائل جمعة، اللي شايف إن داري لاعب كبير، وهو بالفعل لاعب كبير.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 30
+   "age_minutes": 33
   },
   {
    "id": "2bf51f2fc3b8",
@@ -1799,7 +1806,7 @@
    "url": "https://www.almasryalyoum.com/news/details/4435200",
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 31
+   "age_minutes": 34
   },
   {
    "id": "8a411e9b539b",
@@ -1812,7 +1819,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 31
+   "age_minutes": 35
   },
   {
    "id": "63b2cabcefbe",
@@ -1825,7 +1832,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 32
+   "age_minutes": 35
   },
   {
    "id": "9577cb5c4faf",
@@ -1837,7 +1844,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 32
+   "age_minutes": 36
   },
   {
    "id": "9ed222afe0f6",
@@ -1850,7 +1857,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 33
+   "age_minutes": 36
   },
   {
    "id": "ee08a8ec8737",
@@ -1860,7 +1867,7 @@
    "url": "https://www.almasryalyoum.com/news/details/4435199",
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 33
+   "age_minutes": 36
   },
   {
    "id": "d1afa194df60",
@@ -1872,7 +1879,7 @@
    "body_ar": "كريم رمزي: أحمد العش راح ناحية جمهور الأهلي ويبدو إنه كان بيستفز الجمهور، ودي حركة يُلام عليها، وأشرف بن شرقي راح يعاتبه. أنا مش واقف عند الخناقة، أنا واقف عند شخصية أشرف بن شرقي اللي اتطورت كتير جدًا في النادي الأهلي. بن شرقي بيتعامل دلوقتي في الأهلي على إنه قائد، وكأنه واحد من أبناء النادي الأهلي، وكأنه عايش في النادي من زمان. أنا دايمًا بحترم اللاعب اللي عنده الروح والحمية دي، مش بقول يتخانق، لكن يبقى مركز وشايل هم فريقه وجمهوره.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 33
+   "age_minutes": 37
   },
   {
    "id": "7b47d5f33345",
@@ -1885,7 +1892,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 33
+   "age_minutes": 37
   },
   {
    "id": "e3b4fd544dfc",
@@ -1895,7 +1902,7 @@
    "url": "https://www.almasryalyoum.com/news/details/4435197",
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 35
+   "age_minutes": 38
   },
   {
    "id": "a6d2eb37c369",
@@ -1908,7 +1915,7 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 35
+   "age_minutes": 38
   },
   {
    "id": "ab56ec43b483",
@@ -1921,7 +1928,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 35
+   "age_minutes": 39
   },
   {
    "id": "5f9bdd2ea94b",
@@ -1931,7 +1938,7 @@
    "url": "https://www.almasryalyoum.com/news/details/4435196",
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 37
+   "age_minutes": 40
   },
   {
    "id": "3cd4bc7ade3f",
@@ -1943,7 +1950,7 @@
    "body_ar": "SPORT: بند خاص في عقد أندرياس كريستنسن مع برشلونة! يمتلك النادي حق إنهاء عقد المدافع الدنماركي خلال الصيف المقبل، إذا لم يشارك في 30% على الأقل من مباريات الفريق الرسمية خلال الموسم. برشلونة وضع هذا الشرط لحماية نفسه من تكرار مشكلة الإصابات وغياب اللاعب عن المباريات. مستقبل كريستنسن سيعتمد بدرجة كبيرة على قدرته على المشاركة بانتظام",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 37
+   "age_minutes": 41
   },
   {
    "id": "c0ba1ab07e0a",
@@ -1955,7 +1962,7 @@
    "body_ar": "ضياء السيد: المحلة من البلاد اللي بنحب الأهلي يلعب فيها، بلد عاشقة للكورة الحلوة، ولقطات الجمهور والشباب وفرحة الناس دي بتحسسك بكرة القدم. الأهلي عنده جمهور في ال27 محافظة، وعنده جمهور في العالم كله. مفيش حتة روحناها بره مصر إلا لما تلاقي جمهور الأهلي، الأهلي كان بيلعب ميامي في أمريكا وجمهور الأهلي كان أكتر من جمهور صاحب الأرض. في كأس العالم الجمهور كان مقفل في ال3 ماتشات. كل الشكر لجماهير المحلة وجماهير الأهلي اللي في المحلة على مؤازرة وتشجيع الفريق.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 40
+   "age_minutes": 43
   },
   {
    "id": "c985aafa8cec",
@@ -1967,7 +1974,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 40
+   "age_minutes": 43
   },
   {
    "id": "ed9695fb8343",
@@ -1979,8 +1986,8 @@
    "body_ar": "أندوني إيراولا، قدرة جو غوميز ورونالد آراوخو على اللعب في مركزي الظهير الأيمن وقلب الدفاع: \"أعتقد أن كلاهما يستطيع اللعب في كلا المركزين، وأحيانًا يتعلق الأمر بمواجهة المهاجم الذي لديهم والجناح الذي لديهم. وما إذا كان أحدهما يشعر بمزيد من الراحة في أحد المركزين، لكنني مرتاح لقدرتهما على اللعب في كلا المركزين.\"",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 40,
-   "carried_at": "2026-12-11T12:05:15Z"
+   "age_minutes": 44,
+   "carried_at": "2026-12-11T12:08:49Z"
   },
   {
    "id": "341a561d7101",
@@ -1993,7 +2000,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 43
+   "age_minutes": 46
   },
   {
    "id": "de3347cb8070",
@@ -2003,7 +2010,7 @@
    "url": "https://www.yallakora.com/egyptian-league/3031/news/577425/%d9%84%d8%a7%d8%b9%d8%a8-%d8%ba%d8%b2%d9%84-%d8%a7%d9%84%d9%85%d8%ad%d9%84%d8%a9-%d8%a7%d8%b3%d8%aa%d8%ad%d9%82%d9%8a%d9%86%d8%a7-%d8%b1%d9%83%d9%84%d8%a9-%d8%ac%d8%b2%d8%a7%d8%a1-%d8%b9%d9%84%d9%89-%d8%a3%d8%b4%d8%b1%d9%81-%d8%af%d8%a7%d8%b1%d9%8a-%d9%81%d9%8a-%d9%85%d8%a8%d8%a7%d8%b1%d8%a7%d8%a9-%d8%a7%d9%84%d8%a3%d9%87%d9%84%d9%8a",
    "publisher_list": true,
    "body_kind": "none",
-   "age_minutes": 43
+   "age_minutes": 46
   },
   {
    "id": "2a3ce48a1030",
@@ -2016,7 +2023,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 44
+   "age_minutes": 48
   },
   {
    "id": "fdba23ce4262",
@@ -2028,7 +2035,7 @@
    "body_ar": "كريم رمزي: زيزو لاعب دولي كبير وموهوب ورائع، وواحد من أفضل اللاعبين في آخر 5 مواسم في الدوري المصري، ولازم ياخد حقه كاملًا. زيزو متكلمش، مغضبش، مثارش البلبلة، ملمحش وملقحش، ومعملش أزمة خالص، وكل المدربين بيعتمدوا عليه. إحساسي الشخصي إن فيه تحميل كبير على زيزو الفترة الماضية، والموضوع ليه علاقة بالمناوشات بين الجمهورين وإن اللاعب جاي من الزمالك، والرقم الكبير اللي حصل عليه، وكأنه ذنبه إنه حصل على رقم كبير. زيزو كان من أفضل لاعبي الأهلي مقارنة بمستوى باقي اللعيبة في الفترة اللي فاتت، ومن حقه ياخد حقه من جمهور النادي الأهلي. سامي قمصان وهو بينزل زيزو قاله خش في العمق، وبالفعل زيزو سجل هدف الفوز م",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 44
+   "age_minutes": 48
   },
   {
    "id": "27b5324c60a2",
@@ -2041,7 +2048,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 45
+   "age_minutes": 48
   },
   {
    "id": "5f78c5f84249",
@@ -2053,7 +2060,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 45
+   "age_minutes": 48
   },
   {
    "id": "d27b96bb419f",
@@ -2066,7 +2073,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 46
+   "age_minutes": 49
   },
   {
    "id": "23fa91a1c479",
@@ -2078,8 +2085,8 @@
    "body_ar": "AS: إنذار كاذب بشأن فالفيردي. كان هناك قلق بعد خروجه أمام أرسنال بسبب ألم طفيف في وتر أخيل. شارك بشكل طبيعي في تدريبات اليوم وهو جاهز للقاء أوساسونا.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 47,
-   "carried_at": "2026-12-11T12:05:15Z"
+   "age_minutes": 50,
+   "carried_at": "2026-12-11T12:08:49Z"
   },
   {
    "id": "21d6da6f9c77",
@@ -2092,7 +2099,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 47
+   "age_minutes": 51
   },
   {
    "id": "83627b9875af",
@@ -2104,7 +2111,7 @@
    "body_ar": "\"ريان جرافنبيرخ ما زال يعاني من إصابة.\"",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 49
+   "age_minutes": 52
   },
   {
    "id": "e2cdd8215f35",
@@ -2116,7 +2123,7 @@
    "body_ar": "ضياء السيد: معظم الاستوديوهات كانت بتقول بيعوا إمام وبيعوا زيزو، اخلصوا من إمام واخلصوا من زيزو، أهو زيزو جاب لنا 3 نقاط النهارده. لازم جمهور الأهلي يبقى عارف ده، ويحمي لعيبته ويدعمهم، مش معنى كده إنك متنقدهمش، انقد اللعيب لما يبقى وحش وإحنا بننقده. قول للاعيب إنت وحش في دي ولازم تبقى كويس في دي، لكن متبقاش عامل أساسي في إنك تخلص عليه. جمهور الأهلي زعلان وكان من حقه يزعل، لكن إحنا خلاص مسكنا أول الطريق الصح، وهنا الدعم مهم جدًا لكل اللعيبة.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 49
+   "age_minutes": 53
   },
   {
    "id": "b26c418b4b8e",
@@ -2129,7 +2136,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 50
+   "age_minutes": 53
   },
   {
    "id": "007dff3a0aed",
@@ -2142,7 +2149,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 54
+   "age_minutes": 58
   },
   {
    "id": "ef74d2ce2ff8",
@@ -2154,8 +2161,8 @@
    "body_ar": "معرض ريال مدريد مصور ⤵ ⤵ ⤵",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 54,
-   "carried_at": "2026-12-11T12:05:15Z"
+   "age_minutes": 58,
+   "carried_at": "2026-12-11T12:08:49Z"
   },
   {
    "id": "508f8de574a5",
@@ -2167,7 +2174,7 @@
    "body_ar": "ضياء السيد: أنا مبسوط جدًا بالمكسب لأن مباراة غزل المحلة كانت اختبار حقيقي لسامي قمصان لان الكلام كان ان اول ماتشيين كانوا قصاد فرق مش قوية، خاصة وسط الكلام عن المدرب الأجنبي واستمراره من عدمه. الأهلي قدم مباراة حلوة جدًا قصاد فرقة صعبة وعلى ملعب صعب وطول عمر ماتشات الاهلي في المحلة من ايامنا وهي معقربة لكن انا شفت تغيير فني وروح بترجع وأداء جماعي وفكرة ان الافضل هو اللي يلعب معناها ان العدل بقى موجود وأهم حاجة إن الأهلي رجع للتراك الفني بتاعه، ويبقى فعل مش رد فعل، ويستحوذ ويهاجم بأعداد كبيرة. فيه لقطات في ماتش المحلة بتلاقي فيها 6 لعيبة من الأهلي جوه ال18، وعملية استرجاع الكورة بعد فقدانها من",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 54
+   "age_minutes": 58
   },
   {
    "id": "6fbcac4b1091",
@@ -2180,7 +2187,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 55
+   "age_minutes": 58
   },
   {
    "id": "3d5bd07c6f7e",
@@ -2193,7 +2200,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 55
+   "age_minutes": 58
   },
   {
    "id": "59a697e64811",
@@ -2205,7 +2212,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 56
+   "age_minutes": 59
   },
   {
    "id": "4b60a7f79bab",
@@ -2217,7 +2224,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 57
+   "age_minutes": 60
   },
   {
    "id": "d929dac7320e",
@@ -2230,7 +2237,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 57
+   "age_minutes": 61
   },
   {
    "id": "b6f1161d62bf",
@@ -2242,7 +2249,7 @@
    "body_ar": "ذا أثلتيك، الحفل السنوي للاتحاد الدولي لكرة القدم \"FIFA\" لتكريم أفضل اللاعبين والمدربين في العالم، والذي كان من المقرر تنظيمه في دبي، هذا العام، حيث سيتم الإعلان عن الجوائز عبر الإنترنت بدلًا من إقامة حفل رسمي.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 58
+   "age_minutes": 62
   },
   {
    "id": "67f74eec0348",
@@ -2254,19 +2261,7 @@
    "body_ar": "cahemota⁩ ) رفض فاسكو دا غاما عرضًا من أرسنال بقيمة 10 ملايين يورو لضم قلب الدفاع البرازيلي برينو ساليس (17 عامًا) قبل مونديال تحت 17 عامًا في قطر، طمعًا في مبلغ أكبر",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 58
-  },
-  {
-   "id": "a58b902cf9e1",
-   "title_ar": "ضياء السيد: عموتة كان معتمد على 13 أو 14 لعيب، حلو وحش بيلعبوا، ومكنش بيدي فرصة للصغيرين...",
-   "published_at": "2026-12-11T11:05:18Z",
-   "source": "Ahly_News72",
-   "url": "https://t.me/Ahly_News72/174794",
-   "has_image": true,
-   "body_ar": "ضياء السيد: عموتة كان معتمد على 13 أو 14 لعيب، حلو وحش بيلعبوا، ومكنش بيدي فرصة للصغيرين، وطريقة لعبه مش مناسبة لهوية الأهلي. أهم ميزة في سامي قمصان مش إنه عارف فرق الدوري المصري، لكن إنه عارف النادي الأهلي وهويته مليون في المية. سامي عاش مع مدربين كبار وفترات بطولات كتير، وعارف هوية الأهلي ورغبة جمهوره، وده ظهر على أرض الملعب. اللعيبة اتحررت فنيًا، وبقت عايزة تستحوذ وتهاجم بأكبر عدد من اللعيبة وتسترجع الكورة بسرعة لما تفقدها، ودي هوية الأهلي. اللي مش هيبقى حابب الطريقة دي مش هيبقى موجود، لأنه مش هينفع ينتج جوه النادي.",
-   "body_kind": "post",
-   "body_have": "text",
-   "age_minutes": 59
+   "age_minutes": 62
   },
   {
    "id": "7a7c39de0d53",
@@ -2279,7 +2274,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 62
+   "age_minutes": 66
   },
   {
    "id": "7e35262f4ea0",
@@ -2289,7 +2284,7 @@
    "url": "https://www.yallakora.com/egyptian-league/3031/news/577422/%d8%aa%d8%ad%d8%b1%d9%83-%d8%ae%d8%a7%d8%b7%d8%a6-%d8%ad%d8%b3%d8%a7%d9%85-%d8%ba%d8%a7%d9%84%d9%8a-%d9%8a%d9%86%d8%aa%d9%82%d8%af-%d8%b2%d9%8a%d8%b2%d9%88-%d9%81%d9%8a-%d9%87%d8%af%d9%81-%d8%a7%d9%84%d8%a3%d9%87%d9%84%d9%8a-%d8%a7%d9%84%d8%ab%d8%a7%d9%86%d9%8a-%d8%a3%d9%85%d8%a7%d9%85-%d8%ba%d8%b2%d9%84-%d8%a7%d9%84%d9%85%d8%ad%d9%84%d8%a9",
    "publisher_list": true,
    "body_kind": "none",
-   "age_minutes": 63
+   "age_minutes": 66
   },
   {
    "id": "be95e891b8f0",
@@ -2301,7 +2296,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 65
+   "age_minutes": 68
   },
   {
    "id": "2a5ee4d5d7a9",
@@ -2313,7 +2308,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 65
+   "age_minutes": 68
   },
   {
    "id": "601126a14581",
@@ -2326,7 +2321,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 105
+   "age_minutes": 108
   },
   {
    "id": "4cbfc8db8405",
@@ -2339,7 +2334,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 72
+   "age_minutes": 75
   },
   {
    "id": "a59de0b005f2",
@@ -2351,7 +2346,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 69
+   "age_minutes": 72
   },
   {
    "id": "0e6b39a37e19",
@@ -2364,7 +2359,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 72
+   "age_minutes": 75
   },
   {
    "id": "bf356d17b5d9",
@@ -2376,8 +2371,8 @@
    "body_ar": "ال COPE: فينيسيوس يستغل قرار مورينيو بإبقائه على دكة البدلاء كحافز للتحسّن. هو يعترف أنه يجب أن يتحسّن ليبدأ أساسياً في المباريات الكبيرة.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 72,
-   "carried_at": "2026-12-11T12:05:15Z"
+   "age_minutes": 75,
+   "carried_at": "2026-12-11T12:08:49Z"
   },
   {
    "id": "d24454fa5eab",
@@ -2390,7 +2385,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 73
+   "age_minutes": 77
   },
   {
    "id": "55f5f8a6f4f1",
@@ -2402,7 +2397,7 @@
    "body_ar": "يشيد إريك كانتونا بعمل لويس إنريكي، الذي يعتبره وريث أفكار يوهان كرويف. لكن اللاعب السابق في مانشستر يونايتد يعترف بأنه يتألم لرؤيته يدرب باريس سان جيرمان، وهو من مرسيليا.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 74
+   "age_minutes": 78
   },
   {
    "id": "e41ec5bc3f7d",
@@ -2413,7 +2408,7 @@
    "has_image": false,
    "body_kind": "none",
    "body_have": "none",
-   "age_minutes": 75
+   "age_minutes": 78
   },
   {
    "id": "4f8545c2b85f",
@@ -2421,11 +2416,11 @@
    "published_at": "2026-12-11T10:43:55Z",
    "source": "masrawy",
    "url": "https://www.masrawy.com/sports/sports_news/details/2026/12/11/3092413/%D8%AD%D9%83%D9%85-%D8%AF%D9%88%D9%84%D9%8A-%D8%B3%D8%A7%D8%A8%D9%82-%D9%8A%D8%AD%D8%B3%D9%85-%D8%A7%D9%84%D8%AC%D8%AF%D9%84-%D8%AD%D9%88%D9%84-%D8%A7%D9%84%D9%82%D8%B1%D8%A7%D8%B1%D8%A7%D8%AA-%D8%A7%D9%84%D8%AA%D8%AD%D9%83%D9%8A%D9%85%D9%8A%D8%A9-%D9%81%D9%8A-%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9-%D8%A7%D9%84%D8%A3%D9%87%D9%84%D9%8A-%D9%88%D8%BA%D8%B2%D9%84-%D8%A7%D9%84%D9%85%D8%AD%D9%84%D8%A9",
-   "body_ar": "كشف جهاد جريشة، الحكم الدولي السابق، رأيه في القرارات التحكيمية التي شهدتها مباراة الأهلي وغزل المحلة بالدوري وأثارت الجدل كثيرًا خلال الساعات الماضية، مشيرًا إلى وجود تدخلات غير مبررة من جانب تقنية الفيديو «VAR». وأوضح جريشة، خلال تصريحاته مع الإعلامي أمير هشام في برنامج «مودرن سبورتس» عبر قناة «Modern MTI»، أن الأهلي لا يستحق ركلة جزاء خلال المباراة، كما لا توجد ركلات جزاء لصالح غزل المحلة، مشددًا على أن قرارات طارق مجدي في هذا الشأن كانت صحيحة. وأشار إلى أن هدف الأهلي الملغي كان صحيحًا، موضحًا أن الملاحظة على تقنية الفيديو في هذه اللقطة تتعلق بالتأخر في اتخاذ القرار، وليس بصحة القرار نفسه، مرجعًا ذلك إلى تخوف الحكام من اتخاذ قرارات خاطئة في ظل صعوبة المباراة. وأضاف أن استدعاء طارق مجدي لمراجعة لعبة كريم فؤاد جاء بسبب الاختلاف حول القرار واحتمالية وجود ركلة جزاء، رغم عدم وجود مخالفة في اللعبة، مؤكدًا أن قرار الحكم كان صحيحًا. كما أكد على أن طارق مجدي أدار المباراة بقرارات سليمة، وأن الأمر الذي يحتاج إلى مراجعة هو أسلوب تعامل غرفة تقنية الفيديو مع بعض الحالات. وفي سياق آخر، تطرق جهاد جريشة إلى الجدل المثار حول لقطة أحمد العش، مدافع غزل المحلة، مؤكدًا أنه من الوارد ألا يكون حكم المباراة طارق مجدي قد شاهد الواقعة خلال سير اللقاء. ونوه أن الحكم لا يمكنه تدوين واقعة في تقريره الرسمي ما لم يكن قد شاهدها داخل الملعب، ولو شاهد اللقطة في حينها لاتخذ قرارًا إداريًا تجاه اللاعب. وأضاف أن عدم اتخاذ طارق مجدي أي إجراء خلال المباراة يرجح احتمالية عدم مشاهدته للواقعة من الأساس، وبالتالي قد لا يتضمن تقريره أي إشارة إليها، حتى لو شاهدها لاحقًا عبر مواقع التواصل الاجتماعي. واختتم جريشة تصريحاته مشددًا على أن تقرير الحكم يستند إلى الوقائع التي شاهدها بنفسه داخل أرض الملعب، وليس إلى اللقطات المتداولة عبر مواقع التواصل الاجتماعي بعد انتهاء المباراة. كونيا سبور يكشف لـ \"مصراوي\" حقيقة عروض مصطفى محمد.. وموقف النادي من رحيل للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا بعد زيادة أسعار البنزين.. ما السرعة الأقل استهلاكًا للوقود على الطرق؟ مصدر يكشف سبب تأخر مراجعة تقنية الفيديو في مباراة الأهلي وغزل المحلة تشييع جثمان عضو مجلس أمناء الحوار الوطني السابق كمال زايد بمسجد الشربتلي جامعة الأزهر: سحب المحمول من الطلاب 3 أشهر حال اصطحابه في لجان الامتحانات",
+   "body_ar": "كشف جهاد جريشة، الحكم الدولي السابق، رأيه في القرارات التحكيمية التي شهدتها مباراة الأهلي وغزل المحلة بالدوري وأثارت الجدل كثيرًا خلال الساعات الماضية، مشيرًا إلى وجود تدخلات غير مبررة من جانب تقنية الفيديو «VAR». وأوضح جريشة، خلال تصريحاته مع الإعلامي أمير هشام في برنامج «مودرن سبورتس» عبر قناة «Modern MTI»، أن الأهلي لا يستحق ركلة جزاء خلال المباراة، كما لا توجد ركلات جزاء لصالح غزل المحلة، مشددًا على أن قرارات طارق مجدي في هذا الشأن كانت صحيحة. وأشار إلى أن هدف الأهلي الملغي كان صحيحًا، موضحًا أن الملاحظة على تقنية الفيديو في هذه اللقطة تتعلق بالتأخر في اتخاذ القرار، وليس بصحة القرار نفسه، مرجعًا ذلك إلى تخوف الحكام من اتخاذ قرارات خاطئة في ظل صعوبة المباراة. وأضاف أن استدعاء طارق مجدي لمراجعة لعبة كريم فؤاد جاء بسبب الاختلاف حول القرار واحتمالية وجود ركلة جزاء، رغم عدم وجود مخالفة في اللعبة، مؤكدًا أن قرار الحكم كان صحيحًا. كما أكد على أن طارق مجدي أدار المباراة بقرارات سليمة، وأن الأمر الذي يحتاج إلى مراجعة هو أسلوب تعامل غرفة تقنية الفيديو مع بعض الحالات. وفي سياق آخر، تطرق جهاد جريشة إلى الجدل المثار حول لقطة أحمد العش، مدافع غزل المحلة، مؤكدًا أنه من الوارد ألا يكون حكم المباراة طارق مجدي قد شاهد الواقعة خلال سير اللقاء. ونوه أن الحكم لا يمكنه تدوين واقعة في تقريره الرسمي ما لم يكن قد شاهدها داخل الملعب، ولو شاهد اللقطة في حينها لاتخذ قرارًا إداريًا تجاه اللاعب. وأضاف أن عدم اتخاذ طارق مجدي أي إجراء خلال المباراة يرجح احتمالية عدم مشاهدته للواقعة من الأساس، وبالتالي قد لا يتضمن تقريره أي إشارة إليها، حتى لو شاهدها لاحقًا عبر مواقع التواصل الاجتماعي. واختتم جريشة تصريحاته مشددًا على أن تقرير الحكم يستند إلى الوقائع التي شاهدها بنفسه داخل أرض الملعب، وليس إلى اللقطات المتداولة عبر مواقع التواصل الاجتماعي بعد انتهاء المباراة. كونيا سبور يكشف لـ \"مصراوي\" حقيقة عروض مصطفى محمد.. وموقف النادي من رحيل للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا مصدر يكشف سبب تأخر مراجعة تقنية الفيديو في مباراة الأهلي وغزل المحلة تشييع جثمان عضو مجلس أمناء الحوار الوطني السابق كمال زايد بمسجد الشربتلي بعد أزمة شاطئ المعمورة.. الأصعب لم يبدأ بعد: 12 نوة تضرب الإسكندرية شتاءً أول رد من محمد عادل إمام بعد مناداته من الجمهور السعودي بـ\"الزعيم\" انتظام الحركة على طريق \"القاهرة- الإسكندرية\" الزراعي بعد رفع كوبري مشاة",
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 81
+   "age_minutes": 84
   },
   {
    "id": "182fde550171",
@@ -2438,7 +2433,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 82
+   "age_minutes": 86
   },
   {
    "id": "14d5fd700cb1",
@@ -2450,7 +2445,7 @@
    "body_ar": "إنزو ماريسكا: \"من الصعب جدًا تحقيق الانتصارات في الوقت الحالي، وإذا فزت ولم تحتفل فأنت مجنون.\"",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 89
+   "age_minutes": 92
   },
   {
    "id": "272ccd89a0d6",
@@ -2462,7 +2457,7 @@
    "body_ar": "في 17 مايو الماضي، وفي ملعب \"جان بوين\"، وبينما كان نادي باريس سان جيرمان يحتفل بتتويجه بلقب الدوري الفرنسي، قام أحد موظفي الأمن بمنع ناصر الخليفي من المرور للوصول إلى مسؤولي النادي الباريسي! وبدا رئيس باريس سان جيرمان منزعجاً بالفعل من تنظيم الاحتفالات، ثم رفض الجلوس بجانب بيير فيراتشي، كما كان مقرراً وفقاً للبروتوكول. بل فضّل الجلوس في صفٍ يسبق الصف الذي كان مخصصاً له! وفوق كل ذلك، خسر باريس سان جيرمان المباراة بنتيجة 2-1 أمام نادي \"باريس إف سي\". يبدو أنها أمسية لم ينسَها ناصر الخليفي...",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 91
+   "age_minutes": 94
   },
   {
    "id": "cfef97b75f9b",
@@ -2475,7 +2470,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 91
+   "age_minutes": 95
   },
   {
    "id": "1758afe20a49",
@@ -2487,7 +2482,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 95
+   "age_minutes": 98
   },
   {
    "id": "7a2ff8d0862c",
@@ -2499,7 +2494,7 @@
    "body_ar": "فليك رفض جميع العروض (المباريات الودية) خلال شهر فبراير. لا يريد أن يشكل ضغطًا كبيرًا على اللاعبين. النادي أحترم قرار فليك وقرر إلغاء المباراة.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 95
+   "age_minutes": 99
   },
   {
    "id": "9d540fc8c528",
@@ -2507,11 +2502,11 @@
    "published_at": "2026-12-11T10:28:23Z",
    "source": "almountakhab",
    "url": "https://www.almountakhab.com/node/16233928",
-   "body_ar": "تواجه خطط باير ليفركوزن الألماني لإعارة الدولي المغربي إلياس بن صغير (21 عاما) والمهاجم النيجيري فيكتور بونيفاس خلال فترة الانتقالات الشتوية في يناير 2027 عقبة تنظيمية تتعلق بحدود الإعارات الخارجية، وذلك وفق تقرير نشرته مجلة \"كيكر\" الألمانية. وأوضح المدير الرياضي لليفركوزن سيمون رولفس لـ\"كيكر\" أن المقاعد الستة المسموح بها للاعبين المعارين إلى الخارج ممتلئة حاليا بالكامل، وهو ما يعني أن النادي مضطر أولا إلى قطع إعارتين قائمتين على الأقل للاعبين معارين في الخارج، مع ظهور اسم طابي كأبرز المرشحين للعودة إلى جانب عبد الله فاي وعيسى تراوري، ثم إيجاد محطات جديدة لهم في ألمانيا التي لا تخضع لقيود الإعارات الخارجية الستة. وبحسب \"كيكر\"، يدرس ليفركوزن ملف رحيل 3 لاعبين في الميركاطو الشتوي، إذ تتجه الأنظار نحو إعارات لبن صغير وبونيفاس بعد محدودية مشاركات الجناح المغربي هذا الموسم، مقابل إمكانية رحيل نهائي للمدافع تيم أورمان في ظل اهتمام فولفسبورغ وشالك، مع بقاء خيار الإعارة داخل ألمانيا قائما كبديل لتفادي تعقيدات المقاعد الخارجية. أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة عبد الله وزان بنبرة غضب: هذا الأداء لا يليق بأياكس منذ 58 دقيقة مزراوي يشيد بصمود جماهير يونايتد ويستحضر ظهوره الأول منذ ساعتين ايدين ديوب يهدي ثنائية عادلة لموناكو منذ 13 ساعة 3.0 مدرب رين المؤقت يبعد ايت بودلال منذ 13 ساعة 4.0 طالي بدون نجاعة ضد الميلان منذ 13 ساعة ثاني هدف أوروبي لامين عدلي وتألق مثير منذ 14 ساعة 1.0 مغاربة اجاكس تعثروا ببلجيكا منذ 14 ساعة 4.3 17 دقيقة للكرواني في الفوز العريض لبنفيكا منذ 14 ساعة وليد الركراكي مدرباً جديداً لرين الفرنسي منذ 15 ساعة 3.3 إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
+   "body_ar": "تواجه خطط باير ليفركوزن الألماني لإعارة الدولي المغربي إلياس بن صغير (21 عاما) والمهاجم النيجيري فيكتور بونيفاس خلال فترة الانتقالات الشتوية في يناير 2027 عقبة تنظيمية تتعلق بحدود الإعارات الخارجية، وذلك وفق تقرير نشرته مجلة \"كيكر\" الألمانية. وأوضح المدير الرياضي لليفركوزن سيمون رولفس لـ\"كيكر\" أن المقاعد الستة المسموح بها للاعبين المعارين إلى الخارج ممتلئة حاليا بالكامل، وهو ما يعني أن النادي مضطر أولا إلى قطع إعارتين قائمتين على الأقل للاعبين معارين في الخارج، مع ظهور اسم طابي كأبرز المرشحين للعودة إلى جانب عبد الله فاي وعيسى تراوري، ثم إيجاد محطات جديدة لهم في ألمانيا التي لا تخضع لقيود الإعارات الخارجية الستة. وبحسب \"كيكر\"، يدرس ليفركوزن ملف رحيل 3 لاعبين في الميركاطو الشتوي، إذ تتجه الأنظار نحو إعارات لبن صغير وبونيفاس بعد محدودية مشاركات الجناح المغربي هذا الموسم، مقابل إمكانية رحيل نهائي للمدافع تيم أورمان في ظل اهتمام فولفسبورغ وشالك، مع بقاء خيار الإعارة داخل ألمانيا قائما كبديل لتفادي تعقيدات المقاعد الخارجية. أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة عبد الله وزان بنبرة غضب: هذا الأداء لا يليق بأياكس منذ ساعة مزراوي يشيد بصمود جماهير يونايتد ويستحضر ظهوره الأول منذ ساعتين ايدين ديوب يهدي ثنائية عادلة لموناكو منذ 13 ساعة 3.0 مدرب رين المؤقت يبعد ايت بودلال منذ 13 ساعة 4.0 طالي بدون نجاعة ضد الميلان منذ 13 ساعة ثاني هدف أوروبي لامين عدلي وتألق مثير منذ 14 ساعة 1.0 مغاربة اجاكس تعثروا ببلجيكا منذ 14 ساعة 4.3 17 دقيقة للكرواني في الفوز العريض لبنفيكا منذ 14 ساعة وليد الركراكي مدرباً جديداً لرين الفرنسي منذ 15 ساعة 3.3 إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 96
+   "age_minutes": 100
   },
   {
    "id": "0b1295dff857",
@@ -2524,7 +2519,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 97
+   "age_minutes": 101
   },
   {
    "id": "c2489b4537a8",
@@ -2537,7 +2532,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 100
+   "age_minutes": 103
   },
   {
    "id": "e5056b695768",
@@ -2549,8 +2544,8 @@
    "body_ar": "صحفي)، ⤵ بيع فيني في يناير أمر يكاد يكون مستحيل من الناحية العملية، تمامًا كما أنه من المستبعد أن يستمر في الموسم المقبل في ظل هذه الظروف. ما حدث ضد أرسنال هو ما تحدثنا عنه في اليوم الآخر. مرحلة إتخاذ القرارات وقرار ملعب الإمارات حاسم وقاطع بالنسبة لفيني.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 101,
-   "carried_at": "2026-12-11T12:05:15Z"
+   "age_minutes": 104,
+   "carried_at": "2026-12-11T12:08:49Z"
   },
   {
    "id": "69d119889103",
@@ -2562,8 +2557,8 @@
    "body_ar": "صحفي)، ⤵ فقد فينيسيوس مكانه الأساسي في المباريات الكبرى لصالح ديوماندي الذي فرض نفسه بفضل جودته الهجومية وعمله الدفاعي الكبير، بينما تجلى تألق ريال مدريد ومبابي بوضوح في مواجهتين كبيرتين (مثل برشلونة وأرسنال) لم يكن فينيسيوس حاضر فيهما. ينظر إلى فينيسيوس كخيار أساسي في مباريات أخرى مثل مواجهة أوساسونا المقبلة أو كعنصر ثالث في الخط الأمامي إلى جانب مبابي وديوماندي، لكن هدفه الأساسي الآن هو إستعادة مكانته عبر العمل والانضباط وهو أمر صعب لكنه غير مستحيل. فينيسيوس لم يحافظ على نسق التدريب البدني والسرعة القصوى بالقدر المطلوب بعد كأس العالم والصيف الماضي، في مقابل إنفجار موهبة ديوماندي وسرعته وفعال",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 103,
-   "carried_at": "2026-12-11T12:05:15Z"
+   "age_minutes": 107,
+   "carried_at": "2026-12-11T12:08:49Z"
   },
   {
    "id": "84c96e7b6b58",
@@ -2573,7 +2568,7 @@
    "url": "https://www.yallakora.com/egyptian-league/3031/news/577419/%d8%a3%d9%81%d9%84%d8%aa-%d9%85%d9%86-%d8%a7%d9%84%d8%a5%d9%86%d8%b0%d8%a7%d8%b1-%d9%88%d9%8a%d9%88%d8%a7%d8%ac%d9%87-%d8%b9%d9%82%d9%88%d8%a8%d8%a9-%d8%a7%d9%84%d8%a5%d9%8a%d9%82%d8%a7%d9%81-%d9%85%d8%a7%d8%b0%d8%a7-%d9%8a%d9%86%d8%aa%d8%b8%d8%b1-%d8%a3%d8%ad%d9%85%d8%af-%d8%a7%d9%84%d8%b9%d8%b4-%d8%a8%d8%b9%d8%af-%d9%88%d8%a7%d9%82%d8%b9%d8%aa%d9%87-%d9%85%d8%b9-%d8%ac%d9%85%d8%a7%d9%87%d9%8a%d8%b1-%d8%a7%d9%84%d8%a3%d9%87%d9%84%d9%8a-",
    "publisher_list": true,
    "body_kind": "none",
-   "age_minutes": 108
+   "age_minutes": 111
   },
   {
    "id": "78c7067a1af9",
@@ -2586,7 +2581,8 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 109
+   "age_minutes": 112,
+   "carried_at": "2026-12-11T12:08:49Z"
   },
   {
    "id": "e7d670086fcb",
@@ -2599,7 +2595,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 110
+   "age_minutes": 113
   },
   {
    "id": "5b82ea7d5375",
@@ -2612,8 +2608,8 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 113,
-   "carried_at": "2026-12-11T12:05:15Z"
+   "age_minutes": 117,
+   "carried_at": "2026-12-11T12:08:49Z"
   },
   {
    "id": "39e93d758111",
@@ -2625,31 +2621,7 @@
    "body_ar": "AdrianJKajumba ⁩ & ⁦ gary_cotterill ⁩ )، موثوقين من الأسماء التي يراقبها أرسنال منذ فترة، كيفن شادي لاعب برينتفورد..",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 116
-  },
-  {
-   "id": "777fd9b3d2c2",
-   "title_ar": "موثوقين أرسنال يكثّف جهوده للتعاقد مع أنطونيو نوسا قبل سوق انتقالات يناير",
-   "published_at": "2026-12-11T10:07:45Z",
-   "source": "Arsenal_Arabic_Channel",
-   "url": "https://t.me/Arsenal_Arabic_Channel/114794",
-   "has_image": true,
-   "body_ar": "AdrianJKajumba ⁩ & ⁦ gary_cotterill ⁩ )، موثوقين أرسنال يكثّف جهوده للتعاقد مع أنطونيو نوسا قبل سوق انتقالات يناير",
-   "body_kind": "post",
-   "body_have": "text",
-   "age_minutes": 117
-  },
-  {
-   "id": "569efe36b560",
-   "title_ar": "أونواتشو يكشف حديثه مع صلاح قبل تسجيل هدف طرابزون ضد يابلونيك",
-   "published_at": "2026-12-11T10:07:00Z",
-   "source": "filgoal",
-   "url": "https://www.filgoal.com/articles/543882",
-   "body_ar": "كشف بول أونواتشو مهاجم طرابزون سبور ماذا دار بينه وبين محمد صلاح قبل التسجيل في شباك يابلونيك التشيكي في دوري المؤتمر الأوروبي. وصنع صلاح هدفا في فوز طرابزون بهدفين دون رد في لقاء اكتفى بالمشاركة فيه لمدة 45 دقيقة. وقال أونواتشو في تصريحات عقب المباراة: \"الفوز شعور رائع بلا شك. إذا كنت تلعب كمهاجم، فالمطلوب منك تسجيل الأهداف، لكن الأهم هو فوز الفريق\". وأضاف \"إنه إنجاز يدعو للفخر؛ فنحن نحقق سلسلة انتصارات رائعة ونحن سعداء للغاية بذلك\". وكشف \"قبل الهدف، أخبرت صلاح أنني سأركض نحو القائم القريب، وكانت تمريرة عرضية متقنة. يعود الفضل في ذلك إلى التواصل الجيد بيننا. طلبت منه أن يمرر الكرة نحو القائم القريب، وكانت تمريرة عرضية رائعة.\" أحرز اللاعب النيجيري، الذي سجل هدفه الخامس هذا الموسم، هدفين منها برأسية. في الموسم الماضي، كان أونواتشو، هداف الدوري برصيد 22 هدفا، وسجل 9 من أهدافه بكرات رأسية. ووصل محمد صلاح للمساهمة التهديفية رقم 21 خلال 21 مباراة مع طرابزون سبور. وسجل صلاح مع طرابزون 13 هدفا، وصنع 8 آخرين خلال 21 مباراة مع الفريق التركي. وأصبح محمد صلاح هو اللاعب الأكثر مساهمة بالأهداف في دوري المؤتمر الأوروبي هذا الموسم، بعدما سجل 3 أهداف وصنع 3 أخرى.",
-   "publisher_list": false,
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 118
+   "age_minutes": 120
   }
  ]
 }

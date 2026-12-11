@@ -315,6 +315,28 @@ def by_competitor(table=None, path=None):
     return out
 
 
+def decided_name(tid, current, table=None):
+    """The name this table decided for `tid`, when `current` is the same word written another way; else None.
+
+    A row that carries its own team id does not need the name to find the decision, so the only question left is
+    whether the decision is a spelling of what the row prints. `apply_competitor_rows` asks it with `ar.key`; this
+    asks the same question for a row whose id sits in a field instead of a crosswalk, and answers None for every
+    row it must not touch: no id, no decided row, an empty current name, or a genuinely different name
+    (`نيوكاسل يونايتد` is not `نيوكاسل`). Returning the name rather than writing it keeps the caller's schema its
+    own business - the details index and the scorer rows hold their names in different fields.
+    """
+    if not tid or not isinstance(current, str) or not current.strip():
+        return None
+    table = load() if table is None else table
+    row = table.get(str(tid).replace('ys:', ''))
+    if not row or not row.get('name'):
+        return None
+    want = row['name']
+    if current == want or ar.key(current) != ar.key(want):
+        return None
+    return want
+
+
 def apply_competitor_rows(rows, idkey, namekey, table=None, decided=None):
     """Write the decided spelling into rows keyed by the source's competitor id.
 

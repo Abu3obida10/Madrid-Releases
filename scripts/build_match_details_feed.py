@@ -45,6 +45,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
 from competition_display import display_ar  # noqa: E402
 import club_name_key  # noqa: E402  one key for a club name, so a table row is not matched by eye
+import team_names  # noqa: E402  the decided Arabic name per team id, data/team_names.json
 import carry_mark  # noqa: E402  a carried value says which file it came from and how old its read is
 import check_layer_freshness as freshness  # noqa: E402  a write reports how old the file it replaced was
 import publish_guard  # noqa: E402  the one predicate for a host the owner forbids, and the record a row keeps
@@ -7366,6 +7367,17 @@ def main():
             'conflicts': len(doc.get('conflicts') or []),
             'probed': probed,
         }
+        # The row carries its own team ids, so the decided name needs no crosswalk and no name matching: the id
+        # finds the decision, and the fold decides whether the row's spelling is that word written another way.
+        # `أيوبسبور` becomes `أيوب سبور` because the two fold to one key; `نيوكاسل يونايتد` is left alone because it
+        # is a different name, not a different spelling of the table's word (owner 2026-12-11). A row with no id,
+        # or an id the table has no decision for, keeps exactly what the feed printed.
+        for _side in ('home', 'away'):
+            _field = _side + '_ar'
+            _want = team_names.decided_name(rec.get(_side + '_team_id'), index_rows[mk].get(_field))
+            if _want:
+                index_rows[mk][_field + '_renamed_from'] = index_rows[mk][_field]
+                index_rows[mk][_field] = _want
         if attempt:
             index_rows[mk]['first_read'] = ', '.join(r['source'] for r in attempt['reads'])
         if doc.get('dropped'):

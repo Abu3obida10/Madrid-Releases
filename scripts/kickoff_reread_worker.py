@@ -270,12 +270,12 @@ def plan(rows, listings, competition_hours=None, pins=None):
             continue
         hit = find_listed(got['rows'], r.get('match_key'))
         if hit is None:
-            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
                                    'why': 'not on the day listing for %s' % day})
             continue
         zone = got.get('zone')
         if not zone:
-            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
                                    'why': ('the listing does not print the zone it writes its clocks in '
                                            '(منطقتك الزمنية), so its clock is a number, not a time; nothing is '
                                            'converted and the row is kept')})
@@ -283,7 +283,7 @@ def plan(rows, listings, competition_hours=None, pins=None):
         try:
             ko = ydf.kickoff_utc(dt.date.fromisoformat(day), hit['clock'], zone).strftime('%Y-%m-%dT%H:%M:%SZ')
         except Exception as e:                       # noqa: BLE001 - a page that will not parse is a refusal
-            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
                                    'why': 'the listing clock could not be read: %s' % e})
             continue
         entry = read_entry(got['url'], got['read_at_utc'], ko, zone=zone, clock=hit.get('clock'), day=day,
@@ -303,7 +303,7 @@ def plan(rows, listings, competition_hours=None, pins=None):
         # the rule is the shape of the gap: a whole number of hours between two reads of one url is a zone.
         pin = next((p for p in (pins or {}).get('corrections', []) if kp._pin_matches(r, p)), None)
         if pin and ko != pin.get('kickoff_utc'):
-            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
                                    'why': 'a single listing cannot replace the independently verified kickoff pin',
                                    'entry': entry})
             continue
@@ -311,7 +311,7 @@ def plan(rows, listings, competition_hours=None, pins=None):
         _prev = previous_read(r, url=entry['url'])
         _read_gap = ydf.hours_apart(ko, _prev.get('value_utc')) if _prev else None
         if is_a_zone_shift(_read_gap):
-            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
                                    'why': ('two reads of the same page are %.0f hours apart: %s was read as %s at %s '
                                            'in %s, and this listing prints it as %s in %s at %s - a whole number of '
                                            'hours is a display zone, not a moved kickoff, so the earlier reading '
@@ -327,7 +327,7 @@ def plan(rows, listings, competition_hours=None, pins=None):
         # zone-trap sizes is that trap, not a moved kickoff.
         if _prev is None and _gap is not None and round(_gap) in ydf.ZONE_TRAP_HOURS \
                 and abs(_gap - round(_gap)) < 1 / 60.0:
-            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
                                    'why': 'this listing says %s and the row says %s, %.0f hours apart - the '
                                           'display-zone trap, not a moved kickoff; the row is kept'
                                           % (ko, r.get('kickoff_utc'), _gap)})
@@ -357,12 +357,12 @@ def plan(rows, listings, competition_hours=None, pins=None):
         reason = ydf.implausible_reason(r.get('competition_ar') or r.get('competition'),
                                          dt.datetime.fromisoformat(ko[:-1]), competition_hours)
         if not backed and reason:
-            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
                                    'why': reason, 'entry': entry})
             continue
         complete = all(str(entry.get(f) or '').strip() for f in ('url', 'read_at_utc', 'value_utc'))
         if not backed and not complete:
-            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
+            out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'], 'listing': got.get('url'),
                                    'why': ('this listing says %s and the row says %s, %s is on no source the row '
                                            'records, and this read does not carry a complete source record (url, '
                                            'read_at_utc, value_utc): the time and its evidence move together or '

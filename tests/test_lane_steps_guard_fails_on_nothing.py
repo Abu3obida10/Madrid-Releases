@@ -21,11 +21,21 @@ class NothingRecordedIsAFailure(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(1, guard.main([tmp]))
 
-    def test_one_clean_record_passes(self):
+    def _write(self, tmp, step, code=0):
+        with open(os.path.join(tmp, step + '.json'), 'w', encoding='utf-8') as f:
+            json.dump({'step': step, 'exit_code': code, 'log_tail': []}, f)
+
+    def test_every_expected_step_clean_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with open(os.path.join(tmp, 'forward_walk.json'), 'w', encoding='utf-8') as f:
-                json.dump({'step': 'forward_walk', 'exit_code': 0, 'log_tail': []}, f)
+            for step in guard.EXPECTED_STEPS:
+                self._write(tmp, step)
             self.assertEqual(0, guard.main([tmp]))
+
+    def test_one_missing_expected_step_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for step in guard.EXPECTED_STEPS[:-1]:
+                self._write(tmp, step)
+            self.assertEqual(1, guard.main([tmp]), 'a step that never recorded must fail the guard')
 
     def test_a_failed_record_fails(self):
         with tempfile.TemporaryDirectory() as tmp:

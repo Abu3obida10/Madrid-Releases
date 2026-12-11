@@ -17,6 +17,12 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# The steps this lane is supposed to record, named. Without a list the guard can only judge the records it is
+# handed, so a step that never records is invisible - which is how it was green on zero for its whole life. A step
+# added to the lane belongs here in the same commit, or the guard cannot vouch for it.
+EXPECTED_STEPS = ('forward_walk', 'refresh_channels', 'merge_channel_fill', 'build_broadcasts', 'channel_merge',
+                  'merge_channel_fill_reconcile', 'channels_side_order', 'apply_kickoff_contract', 'lane_counters')
+
 
 def failures(directory=None):
     directory = directory or os.path.join(ROOT, 'data', 'lane_steps')
@@ -40,8 +46,13 @@ def main(argv):
     where = directory or os.path.join(ROOT, 'data', 'lane_steps')
     if not seen and not bad:
         print('::error::CHANNELS LANE: no step record in %s. A lane whose reader steps recorded nothing is not a '
-              'lane that passed - it is a lane nobody can vouch for. Wire record_lane_step.py into every step, or '
-              'say in this file why the step has no record.' % where)
+              'lane that passed - it is a lane nobody can vouch for.' % where)
+        return 1
+    absent = [step for step in EXPECTED_STEPS if step not in seen]
+    if absent:
+        print('::error::CHANNELS LANE: %d expected step(s) have no record in %s: %s. Either the step did not run, '
+              'or it ran without record_lane_step.py. Both are failures of this lane, and a missing record is not '
+              'an exemption.' % (len(absent), where, ', '.join(absent)))
         return 1
     print('lane steps recorded: %s' % ', '.join(str(s) for s in seen))
     for step, code, tail in bad:

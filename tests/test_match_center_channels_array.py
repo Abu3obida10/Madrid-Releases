@@ -214,9 +214,36 @@ class Guard(unittest.TestCase):
                                                           {'name': 'TIME Sport', 'satellites': []}])], self.prev)
 
 
-class Flag(unittest.TestCase):
-    def test_the_array_is_off_unless_asked_for(self):
-        self.assertFalse(bmc.CHANNELS_ARRAY)
+class TheScreenGetsATuningLine(unittest.TestCase):
+    """2026-12-12 (parent): the transponder on the channel row is what feeds the satellite and frequency line in
+    the app, so the array ships on. The test that used to sit here asserted `CHANNELS_ARRAY is False` - a flag's
+    value, not a behaviour: it broke whenever the flag moved and said "the code changed" instead of "the screen
+    changed". These two measure what the screen gets.
+    """
+
+    def test_a_channel_whose_source_states_a_transponder_carries_the_tuning_line(self):
+        out = bmc.channels_for(row(), sat_layer([{'channel': 'بي إن سبورت 2', 'channel_id': 'beinsports2',
+                                                  'channel_kind': 'tv'}]), freq_index())
+        sats = out[0]['satellites']
+        self.assertTrue(sats)
+        self.assertEqual(['26.0E', '8.0W'], [t['position'] for t in sats])
+        self.assertEqual([10810, 11013], [t['frequency_mhz'] for t in sats])
+        self.assertEqual(["Es'hail-2", 'Eutelsat 8 West B'], [t['satellite'] for t in sats])
+        self.assertEqual([None, None], [t.get('state') for t in sats])   # listed now, not carried
+
+    def test_a_channel_whose_source_states_nothing_keeps_the_last_known_frequency(self):
+        prev = [dict(row(), read_at_utc='2026-12-11T15:00:00Z',
+                     channels=[{'name': 'بي إن سبورت 2', 'satellites': [
+                         {'satellite': "Es'hail-2", 'position': '26.0E', 'polarity': 'H',
+                          'frequency_mhz': 10810}]}])]
+        out = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': []}])]
+        bmc.guard_channels_array(out, prev)
+        sats = out[0]['channels'][0]['satellites']
+        self.assertEqual(1, len(sats))
+        self.assertEqual(10810, sats[0]['frequency_mhz'])
+        self.assertEqual('26.0E', sats[0]['position'])
+        self.assertEqual('not_listed', sats[0]['state'])
+        self.assertEqual('2026-12-11T15:00:00Z', sats[0]['last_seen'])
 
 
 if __name__ == '__main__':

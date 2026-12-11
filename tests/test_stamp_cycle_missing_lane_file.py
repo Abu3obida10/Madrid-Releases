@@ -59,13 +59,13 @@ class AMissingLaneFile(unittest.TestCase):
     def test_the_lane_is_named_and_the_run_goes_on(self):
         rc, out, doc = run_stamp_cycle({'match_live.json': {'updated_at': '2026-12-09T08:10:00Z'}})
         self.assertIn('NO-OWN-FILE | lineups', out)
-        self.assertIn('ys_lineups.json', out)
+        self.assertIn('expected_lineups.json', out)
         # the run reached the lanes that do have a file, and wrote
         self.assertEqual(doc['lanes']['scores']['last_run_at'], '2026-12-09T08:10:00Z')
         self.assertEqual(rc, 2, 'the file was written and the run still says a lane it tracks has no file')
 
     def test_a_lane_file_that_is_there_is_still_stamped_from_its_own_time(self):
-        rc, out, doc = run_stamp_cycle({'ys_lineups.json': {'generated_utc': '2026-12-09T08:05:00Z'},
+        rc, out, doc = run_stamp_cycle({'expected_lineups.json': {'generated_utc': '2026-12-09T08:05:00Z'},
                                         'match_live.json': {'updated_at': '2026-12-09T08:10:00Z'}})
         self.assertNotIn('NO-OWN-FILE | lineups', out)
         self.assertEqual(doc['lanes']['lineups']['last_run_at'], '2026-12-09T08:05:00Z')

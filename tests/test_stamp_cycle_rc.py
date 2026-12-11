@@ -61,7 +61,7 @@ def stamp_tree(owner, files, cycle_stamp=None):
 
 class TheCodeSaysWhetherTheWriterWrote(unittest.TestCase):
     def test_a_missing_lane_file_and_a_full_tree_do_not_report_the_same_code(self):
-        everything = {'ys_lineups.json': {'generated_utc': '2026-12-09T08:05:00Z'},
+        everything = {'expected_lineups.json': {'generated_utc': '2026-12-09T08:05:00Z'},
                       'match_live.json': {'updated_at': '2026-12-09T08:10:00Z'},
                       'match_channels.json': {'updated_at': '2026-12-09T08:09:00Z'},
                       'match_stats.json': {'updated_at': '2026-12-09T08:08:00Z'},

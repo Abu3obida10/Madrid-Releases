@@ -68,8 +68,12 @@ def newest_lineups():
     ys_lineups.json stayed behind as a rolling window whose only stamp is generated_utc. LANE_FILES pointed
     at it, own_time() found no generated_at/updated_at in it, and the rule "a lane with no known file is left
     exactly as it is" froze lanes.lineups at 2026-12-05T22:14:01Z for two days while the lane was publishing
-    a fresh file every day (owner, 2026-12-08 01:47Z). Fall back to ys_lineups.json when no dated file is in
-    the tree, so this cannot make the lane disappear.
+    a fresh file every day (owner, 2026-12-08 01:47Z).
+
+    2026-12-11 (parent): ys_lineups.json was deleted on 2026-12-09 and this function kept naming it as the
+    fallback, so every cycle-stamp run exited 2 - "a lane it tracks has no file" - while the lane was in fact
+    publishing expected_lineups.json. The fallback is that file now. A file named here must be one a lane
+    writes today: naming a deleted file does not keep a lane visible, it makes the whole workflow red.
     """
     best = None
     try:
@@ -80,7 +84,7 @@ def newest_lineups():
         m = re.match(r"lineups_(\d{8})\.json$", name)
         if m and (best is None or m.group(1) > best[0]):
             best = (m.group(1), name)
-    return best[1] if best else "ys_lineups.json"
+    return best[1] if best else "expected_lineups.json"
 
 
 LANE_FILES = {
@@ -224,11 +228,13 @@ def violations(cyc):
             stamps.append(cur)
         got = own_time(path, fields)
         if got is None:
-            # The file this lane names is not there: ys_lineups.json was deleted on 2026-12-09 and the lane stayed in
-            # this list. A missing file is not a comparison that can be made, and unpacking None here took the whole
+            # The file this lane names is not there: `lineups` named ys_lineups.json after it was deleted on
+            # 2026-12-09 and the lane stayed in this list. A missing file is not a comparison that can be made,
+            # and unpacking None here took the whole
             # cycle-stamp workflow down from 07:35Z, which froze cycle_stamp.json and with it the marker the worker
             # publishes. The lane is named instead of crashing, so the stale entry is visible rather than fatal.
-            print('NO-OWN-FILE | %s | %s does not exist, so its stamp cannot be compared' % (lane, path))
+            print('NO-OWN-FILE | %s | LANE_FILES names %s, which is not in the tree: the lane publishes '
+                  'a different file now, so its stamp cannot be compared' % (lane, path))
             continue
         own, _field = got
         if own is not None and cur is not None and cur > own + 1:
@@ -282,13 +288,14 @@ def main():
             continue
         got = own_time(path, fields)
         if got is None:
-            # The file this lane names is not in the tree. ys_lineups.json was deleted on 2026-12-09 and the `lineups`
-            # lane stayed in LANE_FILES, so unpacking None here killed the writer before it wrote and cycle_stamp.json
+            # The file this lane names is not in the tree. `lineups` pointed at ys_lineups.json after that file was
+            # deleted on 2026-12-09, so unpacking None here killed the writer before it wrote and cycle_stamp.json
             # stopped moving at 07:35:14Z for eleven hours. violations() was fixed for the same crash and this loop
             # was not, so the --check step went green while the writer stayed dead - the check cannot see the write it
             # is supposed to guard. A missing file is not a comparison that can be made: the lane is named and
             # skipped here exactly as the check names it, so the stale entry stays visible and the write still runs.
-            print('NO-OWN-FILE | %s | %s does not exist, so its stamp cannot be compared' % (lane, path))
+            print('NO-OWN-FILE | %s | LANE_FILES names %s, which is not in the tree: the lane publishes '
+                  'a different file now, so its stamp cannot be compared' % (lane, path))
             missing.append(lane)
             continue
         own, own_field = got

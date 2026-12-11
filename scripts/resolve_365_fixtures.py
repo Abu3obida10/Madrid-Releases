@@ -5,12 +5,9 @@ Why this exists (owner 2026-12-07): 153 of the centre's 495 fixtures carry no Fo
 details builder could not read them at all and skipped them without saying so. 365 states a venue
 (Arabic name, country), the appointed official, the round and the status on one game payload, and it
 has a page for those fixtures. What it needs is the game id, and nothing in this repo could find one
-for a fixture that is not today's. The allscores endpoint answers per date, so a past day is one request away -
-measured 2026-12-11 03:59Z: startDate=30/11/2026 returned 151 games, every one of them on 2026-11-30, and
-startDate=05/12/2026 returned 615 games, every one of them on 2026-12-05. A read on 2026-12-07 returned the
-07th's card whatever date it was given (startDate=2026-12-08 returned 136 games, every one on 2026-12-07), and
-that measurement is why the day listing below is still only used as a last resort and why no backfill was ever
-run: the endpoint honours the date now, and a day the resolver never queued can still be read.
+for a fixture that is not today's: the allscores endpoint answers with today's card whatever dates it
+is given (measured 2026-12-07: startDate=2026-12-08 returned 136 games, every one of them on
+2026-12-07).
 
 So the id is found from the competition instead:
   1. The competition's 365 id comes from data/competition_canonical.json (42 of 54 competitions carry
@@ -366,10 +363,17 @@ def needs_day_listing(prev):
     competition with no 365 id (data/competition_canonical.json keeps الدوري العراقي الدرجة الأولى as a
     name-only entry) also stops before its page is walked, so that shape is admitted here too.
     """
+    # 2026-12-11 (parent): `ambiguous_club` was the one club verdict that never reached the listing, and it is the
+    # verdict that needs it most. Measured on the 10 unresolved fixtures inside the backfill window: 2 of them
+    # (the English Championship pair at 2026-12-05 12:30 and 2026-12-06 12:00) came back `ambiguous_club` on one
+    # side and `no_club_named` on the other, so the third pass never ran - while the game sat in the day listing
+    # the whole time (read 2026-12-11: 365 lists ميدلزبره vs دربي كاونتي at 2026-12-05T14:30:00+02:00, the same
+    # 12:30Z the centre carries). A club name that names two clubs is not a reason to stop; the listing matches
+    # the pair, not the single club, so it is a stricter test than the one that failed.
     prev = prev or {}
     if prev.get('state') == 'resolved':
         return False
-    return (prev.get('club_route') in ('no_club_named', 'not_found')
+    return (prev.get('club_route') in ('no_club_named', 'not_found', 'ambiguous_club')
             or prev.get('state') == 'no_competition_named')
 
 

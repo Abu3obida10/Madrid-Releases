@@ -206,6 +206,74 @@ def channel_note_for(row, ch=''):
     return NOTE_NO_CHANNEL
 
 
+COMMENTATOR_NOT_ANNOUNCED = 'لم يُعلن المعلق بعد'
+
+
+def merge_commentator_fill_row(m, r):
+    """The commentators lane's own verdict on the row the card reads. Returns the fields it wrote.
+
+    Owner 2026-12-11 (parent), three points, all of them about a row saying one true thing:
+      * a Thmanyah page names a commentator for each of two channels. Both are recorded - the first as the row's
+        commentator and the second beside it, with its channel - and neither is called the truth;
+      * a page that names a different man from the one the centre carried does not overwrite him without a trace:
+        the old name and the moment it changed are kept on the row;
+      * a page that names nobody says «لم يُعلن المعلق بعد» with its sources. An empty row and an invented name are
+        both forbidden, and a page that carries no channel block at all says that too.
+    """
+    wrote = []
+    state = str(r.get('state') or r.get('note_state') or '').strip().lower()
+    srcs = [x for x in (r.get('sources') or []) if isinstance(x, dict)]
+    url = r.get('page_url') or (srcs[0].get('url') if srcs else None)
+    read_at = r.get('read_at') or (srcs[0].get('read_at') if srcs else None)
+    primary = r.get('primary') if isinstance(r.get('primary'), dict) else None
+    secondary = [x for x in (r.get('secondary') or []) if isinstance(x, dict) and str(x.get('commentator_ar') or '').strip()]
+
+    if state == 'announced':
+        name = str((primary or {}).get('commentator_ar') or r.get('commentator_ar') or '').strip()
+        if name:
+            held = str(m.get('commentator_ar') or '').strip()
+            if held and held != name:
+                m['commentator_previous'] = held
+                m['commentator_changed_at'] = r.get('commentator_changed_at') or read_at
+                m['commentator_previous_source'] = m.get('commentator_source')
+                wrote.append('changed')
+            m['commentator_ar'] = name
+            m['commentator_state'] = 'announced'
+            m['commentator_source'] = 'commentators lane'
+            m['commentator_source_url'] = url
+            m['commentator_read_at_utc'] = read_at
+            wrote.append('name')
+        if secondary:
+            m['commentator_secondary'] = [{'channel_ar': x.get('channel_ar'), 'commentator_ar': x.get('commentator_ar'),
+                                           'source_url': url, 'read_at_utc': read_at} for x in secondary]
+            for x in secondary:
+                for p in m.get('pairs') or []:
+                    if norm(p.get('channel')) == norm(x.get('channel_ar')) and not str(p.get('commentator') or '').strip():
+                        p['commentator'] = x['commentator_ar']
+                        p['commentator_source'] = 'commentators lane'
+                        p['commentator_read_at_utc'] = read_at
+            wrote.append('secondary')
+    elif state == 'not_published_yet':
+        named = str(m.get('commentator_ar') or '').strip() or any(
+            str(p.get('commentator') or '').strip() for p in (m.get('pairs') or []))
+        if not named:
+            note = str(r.get('note_ar') or '').strip() or COMMENTATOR_NOT_ANNOUNCED
+            ev = r.get('read_evidence') or {}
+            if ev.get('channel_rows') == 0:
+                note += ' (والصفحة نفسها مفيهاش بلوك قناة)'
+            m['commentator_state'] = 'not_published_yet'
+            m['commentator_note_ar'] = note
+            m['commentator_source_url'] = url
+            m['commentator_read_at_utc'] = read_at
+            wrote.append('pending')
+    # the name the fill itself recorded as replaced travels with the row even when this row already moved on
+    if r.get('commentator_previous') and not m.get('commentator_previous'):
+        m['commentator_previous'] = r['commentator_previous']
+        m['commentator_changed_at'] = r.get('commentator_changed_at')
+        wrote.append('previous')
+    return wrote
+
+
 COMMENTATOR_FILL = os.path.join(ROOT, 'pipeline', 'commentator_fill.json')
 
 
@@ -501,7 +569,7 @@ def main():
     # reads. A pending verdict wins over the channel-side sentence because it was written from the same page
     # with the channel and the commentator both in view. A row whose two sources disagree is counted and named
     # in the run output: that is a defect to look at, not something to settle by preferring one silently.
-    notes_merged = notes_conflict = 0
+    notes_merged = notes_conflict = names_merged = 0
     conflicts = []
     for key, r in load_commentator_notes().items():
         m = idx.get(key)
@@ -509,6 +577,11 @@ def main():
             continue
         state = str(r.get('note_state') or r.get('state') or '').strip().lower()
         display = str(r.get('display') or r.get('note_ar') or '').strip()
+        # the name, the second channel's name and the replaced name are merged whatever the note says: the note is
+        # the sentence under the row, the names are the row
+        wrote = merge_commentator_fill_row(m, r)
+        if wrote:
+            names_merged += 1
         if not display:
             continue
         cur = m.get('channel_note')
@@ -523,7 +596,8 @@ def main():
             m.pop('channel_note', None)
             notes_conflict += 1
             conflicts.append({'match_key': key, 'kept': None, 'dropped': cur})
-    print('commentator notes merged: %d, conflicts: %d' % (notes_merged, notes_conflict))
+    print('commentator notes merged: %d, conflicts: %d, rows that took a name or a replaced name: %d'
+          % (notes_merged, notes_conflict, names_merged))
     for c in conflicts[:10]:
         print('  conflict %s kept=%r dropped=%r' % (c['match_key'], c['kept'], c['dropped']))
     if write:

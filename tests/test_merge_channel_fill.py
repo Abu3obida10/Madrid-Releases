@@ -190,3 +190,83 @@ class WiredTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheCommentatorsLaneOwnsTheName(unittest.TestCase):
+    """Owner 2026-12-11 (parent): three statements, each one row saying one true thing.
+
+    A Thmanyah page names a commentator for each of two channels; a page that names a different man from the centre
+    keeps the old one on the row with the moment it changed; a page that names nobody says so in words. An empty row
+    and an invented name are both forbidden.
+    """
+
+    ROW = {'match_key': 'k', 'home': 'الخلود', 'away': 'الهلال السعودي',
+           'pairs': [{'channel': 'ثمانية 2', 'commentator': None},
+                     {'channel': 'تطبيق ثمانية', 'commentator': None}]}
+
+    def _fill(self, **kw):
+        r = {'match_key': 'k', 'state': 'announced', 'commentator_ar': 'سليمان الشريف',
+             'primary': {'channel_ar': 'ثمانية 2', 'commentator_ar': 'سليمان الشريف'},
+             'secondary': [{'channel_ar': 'تطبيق ثمانية', 'commentator_ar': 'عبدالله الحربي'}],
+             'page_url': 'https://www.ysscores.com/ar/match/1/x', 'read_at': '2026-12-11T12:30:05Z',
+             'sources': [{'name': 'ysscores', 'url': 'https://www.ysscores.com/ar/match/1/x',
+                          'read_at': '2026-12-11T12:30:05Z', 'said': 'named'}]}
+        r.update(kw)
+        return r
+
+    def test_both_channels_names_are_recorded_and_neither_is_called_the_truth(self):
+        m = json.loads(json.dumps(self.ROW))
+        M.merge_commentator_fill_row(m, self._fill())
+        self.assertEqual(m['commentator_ar'], 'سليمان الشريف')
+        self.assertEqual(m['commentator_state'], 'announced')
+        self.assertEqual(m['commentator_secondary'], [{'channel_ar': 'تطبيق ثمانية', 'commentator_ar': 'عبدالله الحربي',
+                                                       'source_url': 'https://www.ysscores.com/ar/match/1/x',
+                                                       'read_at_utc': '2026-12-11T12:30:05Z'}])
+        # the second name lands on its own channel, not on the row's first one
+        self.assertEqual(m['pairs'][1]['commentator'], 'عبدالله الحربي')
+        self.assertIsNone(m['pairs'][0]['commentator'])
+        self.assertNotIn('commentator_conflict', m)
+
+    def test_a_different_name_keeps_the_old_one_and_the_moment_it_changed(self):
+        m = json.loads(json.dumps(self.ROW))
+        m['commentator_ar'] = 'غازي العمري'
+        M.merge_commentator_fill_row(m, self._fill(commentator_ar='حازم عبدالسلام',
+                                                   primary={'channel_ar': 'ثمانية 2', 'commentator_ar': 'حازم عبدالسلام'},
+                                                   secondary=[]))
+        self.assertEqual(m['commentator_ar'], 'حازم عبدالسلام')
+        self.assertEqual(m['commentator_previous'], 'غازي العمري')
+        self.assertEqual(m['commentator_changed_at'], '2026-12-11T12:30:05Z')
+
+    def test_a_page_that_names_nobody_says_so_in_words(self):
+        m = json.loads(json.dumps(self.ROW))
+        M.merge_commentator_fill_row(m, {'match_key': 'k', 'state': 'not_published_yet',
+                                         'note_ar': 'لم يُعلن المعلق بعد',
+                                         'page_url': 'https://www.ysscores.com/ar/match/2/y',
+                                         'read_at': '2026-12-11T12:31:00Z',
+                                         'read_evidence': {'channel_rows': 2}})
+        self.assertEqual(m['commentator_state'], 'not_published_yet')
+        self.assertEqual(m['commentator_note_ar'], 'لم يُعلن المعلق بعد')
+        self.assertNotIn('commentator_ar', m)
+
+    def test_a_page_with_no_channel_block_says_that_too(self):
+        m = json.loads(json.dumps(self.ROW))
+        M.merge_commentator_fill_row(m, {'match_key': 'k', 'state': 'not_published_yet',
+                                         'note_ar': 'لم يُعلن المعلق بعد', 'read_evidence': {'channel_rows': 0}})
+        self.assertIn('بلوك قناة', m['commentator_note_ar'])
+
+    def test_a_pending_page_does_not_erase_a_name_the_row_already_carries(self):
+        m = json.loads(json.dumps(self.ROW))
+        m['commentator_ar'] = 'غازي العمري'
+        wrote = M.merge_commentator_fill_row(m, {'match_key': 'k', 'state': 'not_published_yet',
+                                                 'note_ar': 'لم يُعلن المعلق بعد'})
+        self.assertEqual(m['commentator_ar'], 'غازي العمري')
+        self.assertNotIn('commentator_state', m)
+        self.assertEqual(wrote, [])
+
+    def test_the_replaced_name_the_fill_records_travels_with_the_row(self):
+        m = json.loads(json.dumps(self.ROW))
+        M.merge_commentator_fill_row(m, {'match_key': 'k', 'state': 'announced',
+                                         'commentator_previous': 'غازي العمري',
+                                         'commentator_changed_at': '2026-12-11T09:00:00Z'})
+        self.assertEqual(m['commentator_previous'], 'غازي العمري')
+        self.assertEqual(m['commentator_changed_at'], '2026-12-11T09:00:00Z')

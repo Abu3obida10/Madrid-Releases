@@ -28,7 +28,8 @@ already publish (stats, events, h2h).
 
 Usage: build_match_details_feed.py [--write] [--limit N] [--only-match KEY]
 """
-import arabic_fields  # noqa: E402  the one implementation of the `_ar` rule
+import arabic_fields  # noqa: E402
+import arabic_names_by_id  # noqa: E402  an Arabic name linked to a person by id  the one implementation of the `_ar` rule
 import name_script
 import player_names_rule as names_guard  # noqa: E402  the name map, asked before a name is left Latin
 import difflib
@@ -7490,6 +7491,12 @@ def player_entry(p, names, tb):
         e['name_ar_source'] = 'source'
         e['name_ar_source_url'] = (cur.get('source_url') if isinstance(cur, dict) else None) or None
         e['name_ar_matched_by'] = how
+    elif pid and (_id_ar := arabic_names_by_id.lookup(pid, 'player', 'fotmob')):
+        # the id is the row's own, and the Arabic was read off a page that stated this id and this name together:
+        # a link, not a match on a string. This is the door the docstring above said would open.
+        e['name_ar'] = _id_ar
+        e['name_ar_source'] = 'source'
+        e['name_ar_matched_by'] = 'player_id'
     elif p.get('name_ar') and p.get('name_ar_source') == 'curated':
         e['name_ar'] = p['name_ar']
         e['name_ar_source'] = 'curated'

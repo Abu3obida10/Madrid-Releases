@@ -565,6 +565,62 @@ FILGOAL_PAGES = os.path.join(ROOT, 'data', 'filgoal_match_pages.json')
 EARLY_READS = os.path.join(ROOT, 'pipeline', 'channel_early_reads.json')
 
 
+# A fixture whose page was read and whose channel box named nothing. The read is a fact about the fixture, so the
+# row keeps it; `not_yet` is then left meaning exactly one thing - nobody has read this fixture yet.
+NOT_LISTED = 'not_listed'
+NOT_LISTED_NOTE = ('قُرئت صفحة المباراة في %s ولم تُسمِّ قناة؛ هذه قراءة تمت، وليست خانة لم يقرأها أحد')
+
+
+def read_early_page_verdicts():
+    """match_key -> the early read that named no channel, with the time it was read.
+
+    Pipeline parent 2026-12-11: 33 followed fixtures were read on 2026-12-09 and their pages named no channel. The
+    reads sat in pipeline/channel_early_reads.json with their times, the centre carried the verdict and the read
+    time, and match_channels published all 33 as `not_yet` - the state that says nobody looked. `not_yet` is the
+    one state a reader takes as "no read behind this", so a read that named nothing has to leave its own mark.
+    """
+    try:
+        doc = json.load(open(EARLY_READS, encoding='utf-8'))
+    except Exception as e:  # noqa: BLE001
+        return {}, {'ok': False, 'error': 'no early reads yet (%s)' % type(e).__name__}
+    out, no_time = {}, 0
+    for rec in doc.get('rows') or []:
+        if str(rec.get('channel_state') or '').strip() != NOT_LISTED:
+            continue
+        read_at = str(rec.get('read_at_utc') or '').strip()
+        if not read_at:
+            # a verdict with no read time is not a read this row can prove: counted, never written as one
+            no_time += 1
+            continue
+        out[rec.get('match_key')] = {'read_at_utc': read_at, 'source_url': rec.get('source_url') or ''}
+    return out, {'ok': True, 'generated_utc': doc.get('generated_utc'), 'rows': len(doc.get('rows') or []),
+                 'named_no_channel': len(out), 'verdict_with_no_time': no_time}
+
+
+def apply_read_state(row, verdict):
+    """The row's channel state, decided at the row rather than inherited from the file it was seeded with.
+
+    A row that carries a channel is `announced`; a row whose page was read and named nothing is `not_listed` with
+    the read time; a row with neither stays `not_yet`, which now means only that nobody has read it. A state that
+    says something else (`carried_forward`, `family_only`, `named_not_in_registry`, `not_checked`) is somebody
+    else's verdict and is never overwritten here.
+
+    Returns the state this call wrote, or '' when it wrote none.
+    """
+    state = str(row.get('channel_state') or '').strip()
+    if row.get('broadcasts'):
+        if state in ('', 'not_yet', NOT_LISTED):
+            row['channel_state'] = 'announced'
+            return 'announced'
+        return ''
+    if verdict and state in ('', 'not_yet'):
+        row['channel_state'] = NOT_LISTED
+        row['read_at_utc'] = row.get('read_at_utc') or verdict['read_at_utc']
+        row['channel_state_note_ar'] = NOT_LISTED_NOTE % verdict['read_at_utc']
+        return NOT_LISTED
+    return ''
+
+
 def read_early_page_read(rows):
     """The channel the fixture's own page printed, read early - written into the file that carries channels.
 
@@ -1422,6 +1478,10 @@ def main():
             sources[name], health[name] = read_not_implemented(name)
     health = {k: dict(v, checked_at=now()) for k, v in health.items()}
 
+    # Not a source: a verdict carries no channel and contributes no broadcast. It says which rows were read and
+    # named nothing, so the row can stop claiming nobody read it.
+    early_verdicts, early_verdict_health = read_early_page_verdicts()
+
     prev = {}
     try:
         prev = json.load(open(LOG, encoding='utf-8'))
@@ -1447,6 +1507,7 @@ def main():
             prev_fields[row_key(m['match_key'], b)] = carried_fields(b)
 
     changes, merged_rows, disputed = [], 0, []
+    wrote_not_listed = wrote_announced = 0
     served_by_lane = {}  # lane -> rows it put into the file that is actually served, counted after the merge
     for r in rows:
         per_source = {s: (sources.get(s) or {}).get(r['match_key'], []) for s in SOURCES}
@@ -1475,7 +1536,17 @@ def main():
             r['broadcasts'] = merged
         elif r.get('broadcasts'):
             r['broadcasts'] = []
+        _wrote = apply_read_state(r, early_verdicts.get(r['match_key']))
+        if _wrote == NOT_LISTED:
+            wrote_not_listed += 1
+        elif _wrote == 'announced':
+            wrote_announced += 1
     print('merged rows %d | disputed rows %d | changes %d' % (merged_rows, len(disputed), len(changes)))
+    _ev = early_verdict_health or {}
+    if _ev.get('ok'):
+        print('early read: %d fixture(s) read and named no channel | %d row(s) took that verdict this run | '
+              '%d row(s) took announced from their own broadcasts | %d verdict(s) with no read time, not written'
+              % (_ev.get('named_no_channel', 0), wrote_not_listed, wrote_announced, _ev.get('verdict_with_no_time', 0)))
     print('health: ' + ' '.join('%s=%s' % (k, 'ok' if v.get('ok') else ('not_built' if v.get('not_built') else 'fail'))
                                 for k, v in health.items()))
     tg = health.get('telegram') or {}

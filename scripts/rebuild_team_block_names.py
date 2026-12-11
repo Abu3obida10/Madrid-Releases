@@ -68,6 +68,7 @@ def main(argv=None):
     names = D.NAMES
     files = sorted(glob.glob(os.path.join(root, TEAM_DIR, '*.json')))
     total = from_map = generated = applied = withdrawn = 0
+    withdrawn_rows = 0
     no_decision = 0
     refusals = {}
     reasons = {}
@@ -84,10 +85,16 @@ def main(argv=None):
                 continue
             total += 1
             src = node.get('name_ar_source')
-            if src != 'generated':
+            # 2026-12-11: a row this rebuild withdrew is `missing` with no Arabic, and it must stay restorable -
+            # otherwise withdrawal is one-way and a name the map learns later can never come back to the block.
+            # The skip is "the row already carries an Arabic a source stated", not "the row is not generated".
+            if node.get('name_ar') and src != 'generated':
                 from_map += 1
                 continue
-            generated += 1
+            if src == 'generated':
+                generated += 1
+            else:
+                withdrawn_rows += 1
             # the same function the lane writes with: a fold that reaches a different given name is refused here
             nb = D.name_block(latin, node.get('source_url'), node.get('country'))
             if nb.get('name_ar_source') != 'curated':
@@ -132,8 +139,8 @@ def main(argv=None):
 
     if not a.quiet:
         print('blocks %d | names carrying a Latin and an Arabic form %d' % (len(files), total))
-        print('before: from the map %d | generated %d | of those, no decision in the map %d'
-              % (from_map, generated, no_decision))
+        print('before: from the map %d | generated %d | withdrawn by an earlier run %d | no decision in the map %d'
+              % (from_map, generated, withdrawn_rows, no_decision))
         print('rebuild: %d name(s) in %d file(s) take the map\'s Arabic' % (applied, changed_files))
         print('withdrawn: %d rule-built name(s) become null with a reason, in the same %d file(s)'
               % (withdrawn, changed_files))

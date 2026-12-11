@@ -25,6 +25,7 @@ import re
 import sys
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -95,14 +96,125 @@ def load_curated():
 
 CURATED = load_curated()
 
+# A Latin letter NFKD does not decompose into a base letter and a mark, so it is folded by hand.
+# `Højbjerg` and `Hojbjerg` are one player, and so are `Łukasz` and `Lukasz`.
+_LATIN_FOLD = str.maketrans({'ø': 'o', 'Ø': 'O', 'đ': 'd', 'Đ': 'D', 'ł': 'l', 'Ł': 'L',
+                             'ı': 'i', 'ß': 'ss', 'æ': 'ae', 'Æ': 'AE', 'œ': 'oe', 'Œ': 'OE',
+                             'þ': 'th', 'Þ': 'TH', 'ð': 'd', 'Ð': 'D'})
+
+
+def _fold_latin(name):
+    """The same Latin name with what a source is free to drop: case, accents, punctuation.
+
+    The published map is keyed by the spelling one lane prints and the team block is written from the
+    spelling another lane prints. `Julián Quiñones` and `Julian Quinones` are one player, so an exact
+    lookup misses and the block generates a name the source had already stated. Folding belongs to the
+    lookup alone: the Latin name published beside it stays exactly as the source wrote it.
+    """
+    s = unicodedata.normalize('NFKD', name or '')
+    s = ''.join(ch for ch in s if not unicodedata.combining(ch)).translate(_LATIN_FOLD)
+    return ' '.join(re.sub(r'[^0-9a-z]+', ' ', s.casefold()).split())
+
+
+def load_curated_folded():
+    """CURATED keyed by the folded Latin name, and only where folding is unambiguous.
+
+    Fourteen folded keys in the published map carry two different Arabic names, so a folded match
+    there would have to pick one of two athletes. Those keys are dropped and the exact lookup stays
+    the only answer for them: a wrong name is worse than a generated one.
+    """
+    out = {}
+    try:
+        d = json.load(open(os.path.join(ROOT, 'player_names_ar.json'), encoding='utf-8'))
+    except Exception:
+        return out
+    for latin, v in (d.get('names') or {}).items():
+        if not (isinstance(v, dict) and v.get('ar')):
+            continue
+        f = _fold_latin(latin)
+        if not f:
+            continue
+        rec = {'ar': v['ar'], 'url': v.get('source_url'), 'source': v.get('source')}
+        if f in out and out[f] != rec:
+            out[f] = None
+        else:
+            out[f] = rec
+    return {k: v for k, v in out.items() if v}
+
+
+CURATED_FOLDED = load_curated_folded()
+
+
+# The map is keyed by a Latin spelling, and the Arabic it carries is a name, not a translation of one.
+# `Carlos Martinez -> كريستيان مارتينيز` sat in the published map and would have been drawn as a
+# different person. Nothing offline proves a pair right; what can be done is to say which pairs do not
+# look like the same name, and hand those to a reader. Arabic often prints the surname alone, so a
+# flagged row is a question, not a verdict.
+_AR_LETTER = {'ا': 'a', 'أ': 'a', 'إ': 'a', 'آ': 'a', 'ب': 'b', 'ت': 't', 'ث': 't', 'ج': 'j', 'ح': 'h',
+              'خ': 'k', 'د': 'd', 'ذ': 'd', 'ر': 'r', 'ز': 's', 'س': 's', 'ش': 's', 'ص': 's', 'ض': 'd',
+              'ط': 't', 'ظ': 's', 'ع': 'a', 'غ': 'g', 'ف': 'f', 'ق': 'k', 'ك': 'k', 'ل': 'l', 'م': 'm',
+              'ن': 'n', 'ه': 'h', 'و': 'w', 'ي': 'y', 'ى': 'a', 'ة': 'a'}
+# Letters a reader hears as one sound are one letter here: ب/پ are both `b`, ف/ڤ both `f`, and the
+# vowels a Latin spelling and an Arabic one rarely agree on are folded together. Without this the check
+# flagged `Peter Michorl -> بيتر ميتشورل`, which is the same name twice.
+_SOUND = {'p': 'b', 'v': 'f', 'q': 'k', 'c': 'k', 'x': 'ks', 'z': 's', 'g': 'j',
+          'e': 'i', 'o': 'u', 'y': 'i', 'w': 'u'}
+
+
+def _letters(text, arabic=False):
+    if arabic:
+        return ''.join(_AR_LETTER.get(c, '') for c in (text or ''))
+    s = unicodedata.normalize('NFKD', text or '')
+    s = ''.join(c for c in s if not unicodedata.combining(c)).casefold()
+    return re.sub(r'[^a-z]', '', s)
+
+
+def _sound(text, arabic=False):
+    return ''.join(_SOUND.get(c, c) for c in _letters(text, arabic))
+
+
+def name_pair_score(latin, arabic):
+    """How much the Arabic given name sounds like the Latin given name, 0..1.
+
+    The given name is the first Latin token; Arabic may print it first or last, so every Arabic token
+    is tried. A Latin given name shorter than three letters carries too little signal to judge and
+    scores 1.0, which is the answer that flags nothing.
+    """
+    import difflib
+    toks = [t for t in (arabic or '').split() if t]
+    parts = (latin or '').split()
+    if not parts or not toks:
+        return 1.0
+    a = _sound(parts[0])
+    if len(a) < 3:
+        return 1.0
+    return max((difflib.SequenceMatcher(None, a, _sound(t, arabic=True)).ratio() for t in toks), default=0.0)
+
+
+REVIEW_SCORE = 0.45
+
 
 def name_block(latin, url, country=None):
     """Every name carries its Latin original and where the Arabic came from - a source, or nowhere."""
     latin = (latin or '').strip()
     c = CURATED.get(latin.lower())
+    matched = 'exact'
+    if not c:
+        # an attested name wins over a generated one, and it stays attested when the two lanes spell
+        # the Latin differently. The block says which lookup found it, because a name that does not
+        # say where it came from is how a generated spelling got onto the screen in the first place.
+        c = CURATED_FOLDED.get(_fold_latin(latin))
+        matched = 'folded'
     if c:
-        return {'name_latin': latin, 'name_ar': c['ar'], 'name_ar_source': 'curated',
-                'name_ar_source_url': c.get('url') or url, 'source_url': url}
+        block = {'name_latin': latin, 'name_ar': c['ar'], 'name_ar_source': 'curated',
+                 'name_ar_source_url': c.get('url') or url, 'source_url': url}
+        if matched == 'folded':
+            block['name_ar_matched'] = 'folded'
+        score = name_pair_score(latin, c['ar'])
+        if score < REVIEW_SCORE:
+            # applied, and marked: the reader sees which names were never checked against the athlete.
+            block['name_ar_review'] = 'the Arabic given name does not match the Latin given name (%.2f)' % score
+        return block
     return {'name_latin': latin, 'name_ar': None, 'name_ar_source': 'missing', 'source_url': url}
 
 

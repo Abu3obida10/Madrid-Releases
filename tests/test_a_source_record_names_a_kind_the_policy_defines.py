@@ -148,5 +148,44 @@ class TheWriteScrubsAndSaysWhatItWas(unittest.TestCase):
         self.assertIn('images.fotmob.com', doc['matches'][0]['home_crest'])
 
 
+class TheSettleNormalisesAKindNobodyDefined(unittest.TestCase):
+    def _rec(self, value, kind='restore'):
+        return {'match_key': '2026-12-12|12:30|ys:8411|ys:8549', 'kickoff_utc': '2026-12-12T12:30:00Z',
+                'kickoff_sources': [{'kind': kind, 'feed': 'ys_day',
+                                     'url': 'https://www.ysscores.com/ar/match_date_to?December 12,2026',
+                                     'read_at_utc': '2026-12-10T16:18:34Z', 'value_utc': value,
+                                     'raw_clock': '04:30 ص', 'source_display_zone': 'America/Los_Angeles',
+                                     'source_display_zone_kind': 'reader_locale'}]}
+
+    def test_a_value_the_clock_proves_wrong_is_corrected_and_its_kind_is_named(self):
+        import build_match_center as B
+        rec = self._rec('2026-12-12T03:30:00Z')
+        self.assertTrue(B.settle_carried_sources(rec))
+        entry = rec['kickoff_sources'][0]
+        self.assertEqual(entry['value_utc'], '2026-12-12T12:30:00Z')
+        self.assertEqual(entry['value_utc_was'], '2026-12-12T03:30:00Z')
+        self.assertIn(entry['kind'], kickoff_policy.KINDS)
+        self.assertEqual(entry['kind_was'], 'restore')
+
+    def test_a_kind_nobody_defined_is_named_even_when_the_value_already_agrees(self):
+        # Three of the seven carried a value that already matched the row, so the correction branch never reached
+        # them. An unknown word is a defect on its own.
+        import build_match_center as B
+        rec = self._rec('2026-12-12T12:30:00Z')
+        self.assertTrue(B.settle_carried_sources(rec))
+        entry = rec['kickoff_sources'][0]
+        self.assertEqual(entry['value_utc'], '2026-12-12T12:30:00Z')
+        self.assertNotIn(entry['kind'], ('restore',))
+        self.assertIn(entry['kind'], kickoff_policy.KINDS)
+
+    def test_a_policy_kind_is_left_alone(self):
+        import build_match_center as B
+        rec = self._rec('2026-12-12T12:30:00Z', kind=kickoff_policy.KIND_LISTING_READ)
+        B.settle_carried_sources(rec)
+        entry = rec['kickoff_sources'][0]
+        self.assertEqual(entry['kind'], kickoff_policy.KIND_LISTING_READ)
+        self.assertNotIn('kind_was', entry)
+
+
 if __name__ == '__main__':
     unittest.main()

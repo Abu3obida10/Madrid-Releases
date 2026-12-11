@@ -1741,6 +1741,15 @@ def main():
     # carried `rekeyed_from` equal to their own key. A key a row sits on is not a dead key and not one it used to
     # have, and the merge is one of the two writers that publish these rows.
     _self_dropped = match_identity.drop_keys_a_row_calls_dead(file_rows)
+    # 2026-12-11 (owner): the centre already settles a carried record whose own clock proves its value moved
+    # (`build_match_center.settle_carried_sources`), and this file - the one the gate reads - did not. Seven rows
+    # carried `kind: "restore"` beside a value from one read and a clock and zone from another, written by a repair
+    # that no longer exists in the tree, and they sat here because nothing in this lane ever looked. One rule, one
+    # implementation: the same function, imported, not a copy of it.
+    from build_match_center import settle_carried_sources  # deferred: this module is imported by the centre's tests
+    _settled = sum(1 for r in file_rows if isinstance(r, dict) and settle_carried_sources(r))
+    if _settled:
+        print('carried record settled from its own clock: %d row(s)' % _settled)
     _kinds = sum(kickoff_policy.stamp_zone_kind(r.get('kickoff_sources')) for r in file_rows if isinstance(r, dict))
     if _kinds:
         print('zone kind written from what the page said: %d block(s)' % _kinds)

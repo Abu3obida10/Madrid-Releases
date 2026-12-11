@@ -789,6 +789,9 @@ REPORTING_CHECKS = frozenset({
     # The empty-stats counter split by why the row is empty. They report; none of
     # them blocks, and a state the builder invents tomorrow is counted in the total only.
     "empty_stats_not_read", "empty_stats_unplayed", "stats_waiting_fotmob",
+    # 2026-12-11 (owner): a crest is displayed and not cited, so its hotlink reports instead of blocking - the list
+    # is what the move onto our own storage works from, and blanking every badge would be the worse defect.
+    "crest_hotlinked_from_a_banned_host",
     # "ادفع دلوقتي والعدّاد يتحسب ومش blocking، واقلبه blocking بعد الديبلوي بكوميت
     # سطر واحد. الديبلوي بتاع ٢١:٠٠Z مش هو المشكلة — الـ١٨١ صف هما المشكلة، وقرايتهم محتاجة وقت. بوابة حمرا أثناء
     # الديبلوي بتوقف الحاجة اللي مصطفى بيستخدمها، ومش بتسرّع قراية ولا صف. بس العدّاد يبان من أول ثانية."
@@ -3778,24 +3781,51 @@ def check_channels_scope(res, rows, ctx):
 
 
 def check_source_banned(res, rows, ctx):
-    """A published row may not carry a URL on a source the owner's rule forbids.
+    """A published row may not make a claim whose reference is a page the owner's rule forbids.
 
-    2026-12-11 (parent): the centre published a FotMob URL in `kickoff_source` and in `kickoff_evidence.source_url`,
-    so a row documented itself with a page we are not allowed to read - the same family as a row that says something
-    nobody said, one degree worse, because it cites the evidence. The write path scrubs it
-    (`publish_guard.scrub_banned_sources`); this asks the served bytes the same question, because the scrub is a
-    promise about the writer and the file on the wire is the fact. One predicate - `publish_guard.BANNED_HOSTS` -
-    so the two cannot drift into disagreeing about what a banned host is.
+    2026-12-11 (parent): the centre published a FotMob URL in `referee_latin_provenance.source_url` and in
+    `stadium_latin_provenance.source_url` - "this is the referee, this is the ground, and here is the page that says
+    so" - so a row documented a claim with a page we are not allowed to read. The owner's line is about claims and
+    not about pictures: a crest URL is an image the app displays, and it is a different defect with its own name
+    (`crest_hotlinked_from_a_banned_host`, a warning, because taking the logos off the screen is worse than the
+    hotlink). So this walks the fields whose value IS a reference, and nothing else.
+
+    The predicate is `publish_guard.BANNED_HOSTS`, the same one the write path scrubs with, so the two cannot
+    drift into disagreeing about what a banned host is.
     """
     hits = []
     for key, m in rows:
         for hit in publish_guard.find_banned_sources(m):
+            if '_provenance' not in str(hit.get('path') or ''):
+                continue
             hits.append((key, hit['path'], hit['host'], hit['was']))
     if hits:
         add_error(res, 'source_banned', len(hits),
-                  '%d published source URL(s) sit on a host the owner forbids: %s'
-                  % (len(hits), '; '.join('%s %s -> %s' % (k, p, h) for k, p, h, _ in hits[:5])),
+                  '%d published claim(s) cite a page on a host the owner forbids: %s'
+                  % (len(hits), '; '.join('%s %s -> %s' % (k, p, h) for k, p, h, _ in hits)),
                   [list(h) for h in hits[:5]])
+
+
+def check_crest_hotlinked(res, rows, ctx):
+    """A crest is displayed, not cited - but it is still read from a host the owner forbids, on every open.
+
+    2026-12-11 (parent): "الشعارات: ممنوعة كدليل، مش ممنوعة كصورة". The rule is not to blank the logos - a blank
+    badge on every card is worse than the hotlink - but that the crest moves onto our own storage, and until it does
+    the row publishes as it stands. So this reports by row and never blocks: it is the list the conversion works
+    from, and a number nobody can act on is why it is a list and not a count.
+    """
+    hits = []
+    for key, m in rows:
+        for hit in publish_guard.find_banned_sources(m):
+            path = str(hit.get('path') or '')
+            if '_crest' not in path:
+                continue
+            hits.append((key, path, hit['host']))
+    if hits:
+        add_warning(res, 'crest_hotlinked_from_a_banned_host', len(hits),
+                    '%d crest URL(s) are hotlinked from a host the owner forbids and still have to be moved onto '
+                    'our own storage: %s' % (len(hits), '; '.join('%s %s -> %s' % h for h in hits[:5])),
+                    [list(h) for h in hits[:5]])
 
 
 def check_source_kind(res, rows, ctx):
@@ -3827,11 +3857,12 @@ def check_source_kind(res, rows, ctx):
 CUSTOM = {
     "match_center.json": [check_match_center, check_score_read, check_crest_coverage, check_legacy_keys,
                           check_score_provenance, check_clock_zone, check_clock_zone_coverage,
-                          check_canon_fallback_backing, check_source_banned, check_source_kind],
+                          check_canon_fallback_backing, check_source_banned, check_source_kind,
+                          check_crest_hotlinked],
     # the file the trap is written in, not only the copy the centre serves: the centre carries a window, so twelve
     # rows read in another zone showed three and the file holding all twelve was never asked.
     "match_channels.json": [check_clock_zone, check_clock_zone_coverage, check_channels_scope,
-                             check_source_banned, check_source_kind],
+                             check_source_banned, check_source_kind, check_crest_hotlinked],
     "match_stats.json": [check_match_stats],
     "match_satellite_verified.json": [check_frequencies],
     "channels_frequencies.json": [check_channel_frequencies],

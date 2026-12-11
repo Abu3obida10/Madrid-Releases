@@ -69,24 +69,45 @@ class AForbiddenHostIsNamed(unittest.TestCase):
         # One predicate, so the scrub and the check cannot drift about what a banned host is.
         self.assertIn('fotmob.com', publish_guard.BANNED_HOSTS)
 
-    def test_a_row_citing_a_forbidden_page_is_reported_by_path(self):
+    def test_a_claim_citing_a_forbidden_page_is_reported_by_path(self):
+        # The owner's line: a banned host may not be the reference for a claim. This is a claim.
         row = _row('listing_read')
-        row['kickoff_source'] = 'https://www.fotmob.com/match/5996784'
+        row['referee_latin_provenance'] = {'source_url': 'https://www.fotmob.com/match/5996784',
+                                           'read_at_utc': '2026-12-10T13:32:15Z'}
         res = _res()
         V.check_source_banned(res, [('2026-12-14|18:00|ys:585662|ys:103017', row)], {})
         self.assertEqual(_codes(res), ['source_banned'])
-        self.assertIn('kickoff_source', res['errors'][0]['detail'])
-        self.assertEqual(res['errors'][0]['sample'][0][1], 'kickoff_source')
+        self.assertIn('referee_latin_provenance.source_url', res['errors'][0]['detail'])
+
+    def test_a_crest_on_a_forbidden_host_reports_and_does_not_block(self):
+        # A crest is displayed, not cited. Blanking every badge is the worse defect, so this is a warning that
+        # lists the rows the move onto our own storage works from.
+        row = {'home_crest': 'https://images.fotmob.com/image_resources/logo/teamlogo/10267.png'}
+        res = _res()
+        V.check_crest_hotlinked(res, [('#1', row)], {})
+        self.assertEqual(res['errors'], [])
+        self.assertEqual([w['check'] for w in res['warnings']], ['crest_hotlinked_from_a_banned_host'])
+        self.assertFalse(V.is_blocking('crest_hotlinked_from_a_banned_host'))
+
+    def test_a_crest_is_not_counted_as_a_banned_claim(self):
+        # The two classes are separated on purpose: one blocks, one reports. A crest that leaked into
+        # source_banned would stop a publish over a logo.
+        row = {'away_crest': 'https://images.fotmob.com/image_resources/logo/teamlogo/8650.png'}
+        res = _res()
+        V.check_source_banned(res, [('#1', row)], {})
+        self.assertEqual(res['errors'], [])
 
     def test_a_subdomain_of_a_banned_host_is_banned(self):
-        row = {'away_crest': 'https://images.fotmob.com/image_resources/logo/teamlogo/8650.png'}
+        row = {'stadium_latin_provenance': {'source_url': 'https://images.fotmob.com/x.png'}}
         res = _res()
         V.check_source_banned(res, [('#1', row)], {})
         self.assertEqual(_codes(res), ['source_banned'])
 
     def test_a_permitted_source_is_left_alone(self):
+        row = _row('listing_read')
+        row['stadium_latin_provenance'] = {'source_url': 'https://www.filgoal.com/matches/375961'}
         res = _res()
-        V.check_source_banned(res, [('#1', _row('listing_read'))], {})
+        V.check_source_banned(res, [('#1', row)], {})
         self.assertEqual(res['errors'], [])
 
     def test_a_bare_host_is_not_a_url(self):

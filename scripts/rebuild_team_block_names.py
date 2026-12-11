@@ -6,8 +6,8 @@ map, 10,399 were stamped `generated`, and the folded map holds a record for 18 o
 and nothing else - a rebuild of all 410 files moves 18 names, so the other 10,381 are not a rebuild at all, they
 are names the map does not hold.
 
-The rule is the one the hand-built sample in 8633.json set: a name with no decision in the map is never invented
-and never re-stamped. What changed 2026-12-11 (parent): it is also not published. A rule-built spelling is withdrawn
+The rule is the one the hand-built sample in 8633.json set, and the parent restated it on 2026-12-11 17:18 after a
+day of withdrawal: a name with no decision in the map is never invented, never re-stamped, and never withdrawn. A rule-built spelling is withdrawn
 to null with the reason on the row, because «سامي إيلسوداني» for Samy Elsoudany is a name that does not exist printed
 in the type a reader takes for a name a source published, and the builder's own write does the same
 (`build_match_details.scrub_team_block_names`). This rebuild ran the opposite rule until now - "left exactly as it
@@ -69,6 +69,7 @@ def main(argv=None):
     files = sorted(glob.glob(os.path.join(root, TEAM_DIR, '*.json')))
     total = from_map = generated = applied = withdrawn = 0
     withdrawn_rows = 0
+    applied_generated = applied_withdrawn = 0
     no_decision = 0
     refusals = {}
     reasons = {}
@@ -93,8 +94,10 @@ def main(argv=None):
                 continue
             if src == 'generated':
                 generated += 1
+                was_generated = True
             else:
                 withdrawn_rows += 1
+                was_generated = False
             # the same function the lane writes with: a fold that reaches a different given name is refused here
             nb = D.name_block(latin, node.get('source_url'), node.get('country'))
             if nb.get('name_ar_source') != 'curated':
@@ -124,11 +127,10 @@ def main(argv=None):
             # carries its own source, so the field has nothing left to say.
             node.pop('name_ar_country', None)
             applied += 1
-            dirty = True
-        # the same withdrawal the builder performs on every write: what the map could not name is not published
-        left = D.scrub_team_block_names(doc)
-        if left:
-            withdrawn += left
+            if was_generated:
+                applied_generated += 1
+            else:
+                applied_withdrawn += 1
             dirty = True
         if dirty:
             changed_files += 1
@@ -142,10 +144,8 @@ def main(argv=None):
         print('before: from the map %d | generated %d | withdrawn by an earlier run %d | no decision in the map %d'
               % (from_map, generated, withdrawn_rows, no_decision))
         print('rebuild: %d name(s) in %d file(s) take the map\'s Arabic' % (applied, changed_files))
-        print('withdrawn: %d rule-built name(s) become null with a reason, in the same %d file(s)'
-              % (withdrawn, changed_files))
-        print('after:  from the map %d | generated 0 | withdrawn %d (the map worklist)'
-              % (from_map + applied, withdrawn))
+        print('after:  from the map %d | generated %d (left exactly as they are, and the map worklist)'
+              % (from_map + applied, generated - applied_generated))
         if rows:
             print('applied:')
             for r in rows:

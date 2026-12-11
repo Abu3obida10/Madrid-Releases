@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-"""A team block never publishes an Arabic name built by rule.
+"""A team block keeps the name it has: a rule-built spelling is counted, never withdrawn.
 
-The rule the details feed already holds for a coach, a referee and a ground, applied to the block that carries a
-club's squad: Arabic when a source states it, the Latin name otherwise, and no third thing.
+This file asserted the opposite for a few hours on 2026-12-11, and the parent reversed it the same evening: 7,466
+names changing their letters is a change the user sees and nobody asked for, and a slightly wrong Arabic beside a
+player is the lesser defect next to a Latin name inside an Arabic row. A name with no decision in the map stays
+exactly as it is, and the count is the map's worklist.
 
-Measured on the published tree 2026-12-11: 404 of 410 blocks carried 8,673 names stamped `generated` - 7,144 in
-`players`/`stars`/the coach and 1,529 inside `top_players`, which a walk over the two lists alone does not reach.
-Every one of those 404 blocks was read before 2026-12-10T15:29Z, the commit that closed the generator, so nothing
-in the lane produces them any more; the files are old, and the next write of a file must not carry the value on.
-
-«سامي إيلسوداني» for Samy Elsoudany is the case: a name that does not exist, printed in the type a reader takes for
-the name the source published.
+What survives from the earlier rule is the part that was right: a name a source states is never touched, and the
+count has to reach every place a name can sit - `players`, `stars`, `top_players`, the coach - because a walk over
+the two lists alone missed 1,529 of them.
 """
 import os
 import sys
@@ -35,34 +33,31 @@ def block():
     }
 
 
-class NoRuleBuiltArabicInATeamBlock(unittest.TestCase):
-    def test_a_generated_name_is_withdrawn_and_says_why(self):
+class ARuleBuiltNameIsLeftInPlaceAndCounted(unittest.TestCase):
+    def test_a_generated_name_keeps_its_arabic_and_its_stamp(self):
         doc = block()
-        self.assertEqual(D.scrub_team_block_names(doc), 3)
-        row = doc['players'][1]
-        self.assertIsNone(row['name_ar'])
-        self.assertEqual(row['name_ar_source'], 'missing')
-        self.assertIn('not_stated_by_sources', row['name_ar_absent'])
-        self.assertNotIn('name_ar_country', row)
+        before = repr(doc)
+        self.assertEqual(D.count_rule_built_names(doc), 3)
+        self.assertEqual(repr(doc), before, 'counting a name must not change it')
 
-    def test_the_coach_and_top_players_are_reached_too(self):
+    def test_the_coach_and_top_players_are_counted_too(self):
         doc = block()
-        D.scrub_team_block_names(doc)
-        self.assertIsNone(doc['coach']['name_ar'])
-        self.assertIsNone(doc['top_players']['by_rating'][0]['name_ar'])
+        self.assertEqual(D.count_rule_built_names(doc), 3)
+        self.assertEqual(doc['coach']['name_ar_source'], 'generated')
+        self.assertEqual(doc['top_players']['by_rating'][0]['name_ar_source'], 'generated')
 
-    def test_a_name_a_source_stated_is_never_touched(self):
+    def test_a_name_a_source_stated_is_not_counted(self):
         doc = block()
-        D.scrub_team_block_names(doc)
+        D.count_rule_built_names(doc)
         self.assertEqual(doc['players'][0]['name_ar'], 'محمود علاء')
         self.assertEqual(doc['players'][0]['name_ar_source'], 'curated')
         self.assertEqual(doc['stars'][0]['name_ar'], 'عبدالرحمن مدحت')
         self.assertEqual(doc['stars'][0]['name_ar_source'], '365scores')
 
-    def test_a_block_with_nothing_generated_is_unchanged(self):
+    def test_a_block_with_nothing_generated_counts_zero(self):
         doc = {'players': [{'name_latin': 'Zizo', 'name_ar': None, 'name_ar_source': 'missing'}]}
         before = repr(doc)
-        self.assertEqual(D.scrub_team_block_names(doc), 0)
+        self.assertEqual(D.count_rule_built_names(doc), 0)
         self.assertEqual(repr(doc), before)
 
 

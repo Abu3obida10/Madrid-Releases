@@ -149,16 +149,14 @@ class TheRebuildWithdrawsWhatItCannotDecide(unittest.TestCase):
         self.assertEqual(rows['Julián Quiñones']['name_ar_source'], 'curated')
         self.assertEqual(rows['Julián Quiñones']['name_ar_source_url'], 'm')
         self.assertNotIn('name_ar_country', rows['Julián Quiñones'])
-        # a name the map does not hold is withdrawn, with the reason on the row, and counted
-        self.assertIsNone(rows['Nobody At All']['name_ar'])
-        self.assertEqual(rows['Nobody At All']['name_ar_source'], 'missing')
-        self.assertIn('not_stated_by_sources', rows['Nobody At All']['name_ar_absent'])
-        # the brother's Arabic is never applied - and Jude is not left wearing a spelling built for him either
-        self.assertIsNone(rows['Jude Bellingham']['name_ar'])
+        # a name the map does not hold keeps exactly what it had (parent, 2026-12-11 17:18: no withdrawal)
+        self.assertEqual(rows['Nobody At All']['name_ar'], 'نوبودي أت أول')
+        self.assertEqual(rows['Nobody At All']['name_ar_source'], 'generated')
+        # the brother's Arabic is never applied, and Jude keeps his own row untouched
+        self.assertEqual(rows['Jude Bellingham']['name_ar'], 'جودي بيلينغهام')
         self.assertNotEqual(rows['Jude Bellingham'].get('name_ar'), 'جوب بيلينغهام')
-        self.assertEqual(rows['Jude Bellingham']['name_ar_source'], 'missing')
+        self.assertEqual(rows['Jude Bellingham']['name_ar_source'], 'generated')
         self.assertIn('no decision in the map 2', r.stdout)
-        self.assertIn('withdrawn: 2', r.stdout)
 
     def test_a_dry_run_writes_nothing(self):
         names = {'Julian Quinones': {'ar': 'جوليان كينيونيس', 'source': '365scores'}}

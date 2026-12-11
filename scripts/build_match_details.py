@@ -760,29 +760,23 @@ def scrub_generated_names(matches):
     return counts
 
 
-def scrub_team_block_names(doc):
-    """A team block publishes an Arabic name only when a source stated it.
+def count_rule_built_names(doc):
+    """How many names in this block were built by rule and are still published.
 
-    The same rule the details feed already applies to a coach, a referee and a ground, and the same reason:
-    «سامي إيلسوداني» for Samy Elsoudany is not a worse spelling of his name, it is a name that does not exist,
-    printed in the type a reader takes for the name a source published. A block written before the rule was closed
-    keeps its `generated` value until something rewrites the file - on 2026-12-11 that was 404 of 410 blocks, every
-    one of them read before the closure - so the write itself withdraws it, wherever in the block it sits
-    (`players`, `stars`, `top_players`, the coach).
+    The parent's decision, 2026-12-11 17:18, reverses the withdrawal this function used to perform: a name with no
+    decision in the map stays exactly as it is and is counted, and the count is a worklist for the map. The reason
+    is the screen: 7,466 names changing their letters is a change the user sees and nobody asked for, and a
+    slightly wrong Arabic beside a player is the lesser defect next to a Latin name inside an Arabic row.
 
-    Returns how many names were withdrawn.
+    So nothing is withdrawn here. The function counts, so the number is printed on every run and a block that
+    keeps a rule-built name says so out loud instead of looking clean.
     """
-    withdrawn = [0]
+    found = [0]
 
     def walk(node):
         if isinstance(node, dict):
             if node.get('name_ar_source') == 'generated':
-                node['name_ar'] = None
-                node['name_ar_source'] = 'missing'
-                node['name_ar_absent'] = ('not_stated_by_sources: no source states an Arabic name for this name; '
-                                          'a spelling built by rule is not published')
-                node.pop('name_ar_country', None)
-                withdrawn[0] += 1
+                found[0] += 1
             for v in node.values():
                 walk(v)
         elif isinstance(node, list):
@@ -790,7 +784,11 @@ def scrub_team_block_names(doc):
                 walk(v)
 
     walk(doc)
-    return withdrawn[0]
+    return found[0]
+
+
+# kept so an older caller does not break on the rename; it counts now, it does not withdraw
+scrub_team_block_names = count_rule_built_names
 
 
 def main():
@@ -1195,13 +1193,15 @@ def main():
             os.remove(stale)
     for k, doc in lineups.items():
         write_if_changed(os.path.join(ROOT, LINEUP_DIR, lineup_name(k, named) + '.json'), doc, stamp='read_at_utc')
-    withdrawn = 0
+    left_generated = 0
     for t, v in teams.items():
         v.pop('positions', None)
-        withdrawn += scrub_team_block_names(v)
+        # counted, never withdrawn: the parent's rule is that a name with no decision in the map stays as it is
+        left_generated += count_rule_built_names(v)
         write_if_changed(os.path.join(ROOT, TEAM_DIR, '%s.json' % t), v, stamp='read_at_utc')
-    if withdrawn:
-        print('team blocks: %d Arabic name(s) built by rule withdrawn from this run\'s writes' % withdrawn)
+    if left_generated:
+        print('team blocks: %d name(s) built by rule left in place (a worklist for player_names_ar.json, '
+              'not a defect in the block)' % left_generated)
     # the marker is the content, not the clock. This index carried the build second on
     # every run, so a 15-minute lane that rebuilt today's shard from it restamped the shard every quarter of an
     # hour while nothing in the XI had changed. The marker now moves only when the entries do.

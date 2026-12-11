@@ -129,6 +129,19 @@ jobs:
           set -euo pipefail
           python3 scripts/build_player_names_ar.py --write
           touch /tmp/names_built
+      - name: Rebuild the team blocks from the name map
+        if: steps.fresh.outputs.skip != '1'
+        # 2026-12-11 (parent): the map grew and nothing put its names on a block. The lane wrote the map, the blocks
+        # kept their generated spellings, and a name the source states sat in the map unsent - measured that day,
+        # 30 of the 334 generated names in a 20-block sample were already in the map and none of them had reached a
+        # block. A rebuild is a step here so the build calls it, instead of a person remembering to.
+        #
+        # It applies the map's names and nothing else: a name with no decision stays exactly as it is and is
+        # counted (the parent, 17:18 - no withdrawal, because 7,466 names changing their letters is a change the
+        # user sees and nobody asked for).
+        run: |
+          set -euo pipefail
+          python3 scripts/rebuild_team_block_names.py --write
       # 2026-12-10: league_scorers.json is one of the three inputs the scorers build merges, and no workflow ran
       # its writer - the script read and wrote under /downloads/, a sandbox path that exists on one machine. So the
       # lane rebuilt competition_scorers.json every hour from a file last written on 2026-12-07, and three

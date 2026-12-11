@@ -29,12 +29,20 @@ jobs:
           set -euo pipefail
           git config user.name "madrid-live-bot"
           git config user.email "bot@madrid.local"
+          # 2026-12-12 (parent): this was `mkdir -p /downloads` and the runner refused it - `mkdir: Permission
+          # denied`, exit 1, on both runs it has had (2026-12-10 04:14Z, 2026-12-11 04:09Z), so team_crests.json was
+          # never rebuilt by this lane. A runner can write its own temp directory and nothing at /, so the builder
+          # takes the directory as CRESTS_DIR instead of assuming the publishing box's path. ys_lineups.json is off
+          # the copy list: the repo deleted it in 64ec09c98 and nothing produces it, so `cp` would have failed on it
+          # under `set -e` the moment the mkdir worked.
+          DL="${RUNNER_TEMP:-/tmp}/crests-dl"
+          export CRESTS_DIR="$DL"
           for attempt in 1 2 3 4 5; do
-            mkdir -p /downloads
-            cp team_crests.json match_live.json match_table.json ys_lineups.json match_center.json /downloads/
+            mkdir -p "$DL"
+            cp team_crests.json match_live.json match_table.json match_center.json "$DL/"
             before=$(python3 -c "import json;print(sum(1 for t in json.load(open('team_crests.json'))['teams'] if t.get('crest')))")
             ( cd scripts && CRESTS_BUDGET=900 python3 build_crests.py )
-            cp /downloads/team_crests.json team_crests.json
+            cp "$DL/team_crests.json" team_crests.json
             after=$(python3 -c "import json;print(sum(1 for t in json.load(open('team_crests.json'))['teams'] if t.get('crest')))")
             echo "crest gain: $((after - before)) (before $before, after $after)"
             # Owner 2026-12-09 (parent): a cycle that finds nothing three times in a row is a signal, not

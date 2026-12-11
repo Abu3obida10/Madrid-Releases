@@ -18,7 +18,12 @@ import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
-OUT = '/downloads/team_crests.json'
+# 2026-12-12 (parent): `/downloads` is the publishing box's own path, and the lane that runs this in CI could not
+# create it - `mkdir: Permission denied` on the runner, every run since 2026-12-09, so the crest map has not been
+# rebuilt since 2026-12-08. The directory is a parameter now: the publishing box keeps /downloads by default, and the
+# workflow passes a directory it can write.
+DL = os.environ.get('CRESTS_DIR') or '/downloads'
+OUT = os.path.join(DL, 'team_crests.json')
 T0 = time.time()
 BUDGET = int(os.environ.get('CRESTS_BUDGET', '75'))  # seconds of network time per run; past it no new fetches start, the build finalizes with what it has (cached crests stay, the rest resume next cycle)
 OVER = False
@@ -56,24 +61,15 @@ def add(tid, name_ar=None, name_latin=None, crest=None, src=None):
         t['crest'] = crest
         t['crest_source'] = src
 
-# 1. ys_lineups.json: team_url (id+slug) + team_logo, Arabic names from match rows
-try:
-    lu = json.load(open('/downloads/ys_lineups.json'))
-    for r in lu.get('rows', []):
-        for side, nm in (('home', 'home_name'), ('away', 'away_name')):
-            s = r.get(side) or {}
-            url = s.get('team_url') or ''
-            m = re.search(r'/ar/team/(\d+)/([^/]+)', url)
-            if m:
-                add(m.group(1), name_ar=r.get(nm), name_latin=m.group(2).replace('-', ' '),
-                    crest=s.get('team_logo'), src='ysscores' if s.get('team_logo') else None)
-except FileNotFoundError:
-    pass
+# 1. ys_lineups.json was deleted from the repo by 64ec09c98 ("remove a file nothing reads") and nothing writes it
+# any more, so this block could only ever raise FileNotFoundError and be swallowed. Removed 2026-12-12 (parent): a
+# dead path in a builder reads as an input that is being used. The team ids it used to supply come from
+# match_live.json and the ys team pages below.
 
 # 1b. ys_today.html (fetched every cycle by refresh_live.py): per-match attributes carry
 # team id, Latin slug, Arabic name and logo for every team playing today.
 try:
-    yh = open('/downloads/ys_today.html', encoding='utf-8').read()
+    yh = open(os.path.join(DL, 'ys_today.html'), encoding='utf-8').read()
     for m in re.finditer(r'home_image="([^"]+)"\s+away_image="([^"]+)"[^>]*home_link="([^"]+)"\s+away_link="([^"]+)"', yh):
         himg, aimg, hlink, alink = m.groups()
         seg = yh[m.end():m.end()+2000]
@@ -89,14 +85,14 @@ except FileNotFoundError:
     pass
 
 # 2. match_live.json: rows that carry ys team ids
-live = json.load(open('/downloads/match_live.json'))
+live = json.load(open(os.path.join(DL, 'match_live.json')))
 for r in live['rows']:
     add(r.get('ys_home_team_id'), name_ar=r.get('home_ar'))
     add(r.get('ys_away_team_id'), name_ar=r.get('away_ar'))
 
 # 3. fixtures_cache team pages (favourites): logo + name from the cached HTML
 try:
-    fc = json.load(open('/downloads/fixtures_cache.json'))
+    fc = json.load(open(os.path.join(DL, 'fixtures_cache.json')))
     for tid, rec in (fc.get('team_pages') or {}).items():
         html = rec.get('html') or ''
         m = re.search(r'<meta property="og:image" content="([^"]+)"', html)
@@ -114,7 +110,7 @@ except FileNotFoundError:
 # that club's ys team page for its Arabic name and crest. No name is typed by hand: it comes from
 # the club's own ys page, the same source as every other row (parent 2026-12-05 12:35).
 try:
-    mt = json.load(open('/downloads/match_table.json'))
+    mt = json.load(open(os.path.join(DL, 'match_table.json')))
     for tb in mt.get('tables') or []:
         for dr in tb.get('dropped_no_arabic') or []:
             add(str(dr['ys_team_id']), name_latin=dr.get('name_latin'))
@@ -129,7 +125,7 @@ except FileNotFoundError:
 # from a guess. Owner 2026-12-09 (parent): 156 of the 829 ids the centre references had no row in
 # this map at all. They were not missing a source; nothing had ever asked for them.
 try:
-    mc = json.load(open('/downloads/match_center.json'))
+    mc = json.load(open(os.path.join(DL, 'match_center.json')))
     for m in mc.get('matches') or []:
         for k in ('home_team_id', 'away_team_id'):
             v = m.get(k)
@@ -141,7 +137,7 @@ except FileNotFoundError:
     pass
 
 # 4. fetch ys team pages for ids still missing a crest (negatives cached 24h)
-NOLOGO = '/downloads/crests_nologo.json'
+NOLOGO = os.path.join(DL, 'crests_nologo.json')
 try:
     nologo = json.load(open(NOLOGO))
 except Exception:
@@ -182,7 +178,7 @@ def norm_ar(s):
     return ar.fold(s, form=None, marks=ar.MARKS_LONG, keep=r'\s+')
 extra = []
 try:
-    cm = json.load(open('/downloads/crests_map.json'))
+    cm = json.load(open(os.path.join(DL, 'crests_map.json')))
     nkey = lambda s: norm_ar(s).replace('-', '')
     by_norm = {}
     for t in teams.values():
@@ -221,7 +217,7 @@ extra = list(merged.values())
 # match-page harvest: any fixture whose teams are not both resolved to ys ids gets
 # its match page read ONCE EVER (permanent cache); the page's JSON-LD carries that
 # fixture's own team links, so the mapping is id-to-id, never name-based.
-CACHE = '/downloads/page_team_cache.json'
+CACHE = os.path.join(DL, 'page_team_cache.json')
 try:
     ptc = json.load(open(CACHE))
 except Exception:

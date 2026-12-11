@@ -1,5 +1,10 @@
 """Rekey ys_lineups.json onto the centre's key space, with a dry run by default.
 
+2026-12-12 (parent): the file this migrates was deleted from the repo by 64ec09c98 ("remove a file nothing reads")
+and no lane writes it any more, so the default target is a path in no tree. The script is kept - a migration is
+history, and if the file comes back the rules still apply - but it says that out loud instead of dying on
+FileNotFoundError, and it names what a reader should check. `--target` still takes any other copy.
+
 Owner 2026-12-08. `ys_lineups.json` is the one file in this group whose builder is not in this repo - nothing here
 writes it, it is published by the lane that produces it. So the rekey cannot be wired into a builder; it is a
 migration that can be run once, and again whenever the file comes back with name keys.
@@ -55,6 +60,11 @@ def main(argv=None):
     ap.add_argument('--write', action='store_true')
     a = ap.parse_args(argv)
 
+    if not os.path.exists(a.target):
+        raise SystemExit(
+            'no file at %s: ys_lineups.json left the repo in 64ec09c98 and no lane writes it, so there is nothing '
+            'to rekey. Pass --target with the copy you mean, or check `git log --diff-filter=D -- ys_lineups.json` '
+            'before assuming it should exist.' % a.target)
     with open(a.target, encoding='utf-8') as f:
         doc = json.load(f)
     centre_rows = clm.load_centre_rows(a.centre)

@@ -93,6 +93,41 @@ jobs:
             git commit -qm "health: the tail of the failing test step [skip ci]"
           done
           echo "::warning::the test log could not be pushed"
+      - name: Clear the test failure record when the tests pass
+        # 2026-12-11 (parent): the record above is written only when the step fails, so ten hours after the tests
+        # went green health/news_tests_failed.txt still said a test was red at 14:08Z. A failure log that is never
+        # cleared teaches every reader to ignore it, and then the real one passes unseen. One commit per recovery:
+        # the guard makes every later green run a no-op, and the push is retried the same way the record is.
+        if: steps.unit_tests.outcome == 'success'
+        run: |
+          if grep -q '^result: passed' health/news_tests_failed.txt 2>/dev/null; then
+            echo "the record already says the tests passed"
+            exit 0
+          fi
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          write_cleared() {
+            {
+              echo "result: passed"
+              echo "run: $GITHUB_RUN_ID"
+              echo "sha: $(git rev-parse HEAD)"
+              echo "attempt_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              echo "--- every test in this run passed ---"
+            } > health/news_tests_failed.txt
+            git add health/news_tests_failed.txt
+          }
+          write_cleared
+          if git diff --cached --quiet; then echo "nothing to clear"; exit 0; fi
+          git commit -qm "health: the test failure record cleared, the tests passed [skip ci]"
+          for i in 1 2 3; do
+            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "cleared and pushed"; exit 0; fi
+            sleep $((i*5))
+            git fetch -q origin main && git reset -q --hard origin/main
+            write_cleared
+            if git diff --cached --quiet; then echo "nothing to clear"; exit 0; fi
+            git commit -qm "health: the test failure record cleared, the tests passed [skip ci]"
+          done
+          echo "::warning::the cleared record could not be pushed"
       - name: Publisher reachability
         # Owner 2026-12-09 (parent): «انت اختبرت من الصندوق اللي انت فيه». btolat, almasryalyoum and alarabiya
         # answer 403 from the lane's own sandbox and 200 with real content from another network the same minute,

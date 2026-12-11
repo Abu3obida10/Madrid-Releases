@@ -1,13 +1,13 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-11T08:23:20Z",
- "refreshed_at": "2026-12-11T08:23:20Z",
- "built_from_sha": "cfda22ed13c7b5911600c31101c87169d909a524",
- "newest_item_at": "2026-12-11T08:21:37Z",
+ "updated_at": "2026-12-11T08:26:49Z",
+ "refreshed_at": "2026-12-11T08:26:49Z",
+ "built_from_sha": "1bf9d07c6277644c556f21144ae11b4a11ab1111",
+ "newest_item_at": "2026-12-11T08:22:12Z",
  "oldest_item_at": "2026-12-11T04:30:00Z",
- "oldest_item_age_minutes": 233,
- "displayed_past_window": 18,
+ "oldest_item_age_minutes": 236,
+ "displayed_past_window": 19,
  "displayed_outside_fresh": 0,
  "fresh_window_minutes": 240,
  "window_empty": false,
@@ -30,91 +30,99 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-11T08:23:20Z",
+  "checked_at": "2026-12-11T08:26:49Z",
   "mirror_cache": {
    "elwatannews": {
-    "checked_at": "2026-12-11T08:07:42Z",
+    "checked_at": "2026-12-11T08:26:49Z",
     "newest": "2026-12-11T07:47:12Z",
     "publishable_newest": null,
-    "builds_since": 5
+    "builds_since": 0
    },
    "yallakora": {
-    "checked_at": "2026-12-11T08:07:42Z",
+    "checked_at": "2026-12-11T08:26:49Z",
     "newest": "2026-12-10T23:17:00Z",
     "publishable_newest": null,
-    "builds_since": 5
+    "builds_since": 0
    },
    "kooora": {
-    "checked_at": "2026-12-11T08:07:42Z",
-    "newest": "2026-12-11T08:00:25Z",
+    "checked_at": "2026-12-11T08:26:49Z",
+    "newest": "2026-12-11T08:22:12Z",
     "publishable_newest": null,
-    "builds_since": 5
+    "builds_since": 0
    },
    "btolat": {
-    "checked_at": "2026-12-11T08:07:42Z",
+    "checked_at": "2026-12-11T08:26:49Z",
     "newest": "2026-12-10T23:27:53Z",
     "publishable_newest": null,
-    "builds_since": 5
+    "builds_since": 0
    },
    "alarabiya_sport": {
-    "checked_at": "2026-12-11T08:23:20Z",
+    "checked_at": "2026-12-11T08:26:49Z",
     "newest": "2026-12-10T22:55:00Z",
     "publishable_newest": null,
     "builds_since": 0
    }
   },
   "x_cache": {
-   "checked_at": "2026-12-11T08:07:42Z",
-   "builds_since": 5,
-   "attempts": 6,
-   "first_seen": "2026-12-11T06:16:23Z",
-   "last_seen": "2026-12-11T08:07:42Z",
-   "error": "HTTPError: HTTP Error 403: Forbidden"
+   "checked_at": "2026-12-11T08:26:49Z",
+   "builds_since": 0,
+   "attempts": 0
   },
-  "ok": true,
+  "ok": false,
   "degraded": true,
   "degraded_counts": {
    "refused_known": 0,
    "empty": 0,
-   "stale": 3,
-   "not_carried": 15,
+   "stale": 2,
+   "not_carried": 1,
    "throttled": 0,
    "blocked": 0,
    "blocked_channels": 0,
    "preview_off": 0,
    "not_publishable": 1,
-   "channel_silent": 7,
-   "paused": 2
+   "channel_silent": 16,
+   "paused": 3
   },
   "body_counts": {
    "no_body_posts": 0,
-   "no_body_articles": 4,
+   "no_body_articles": 5,
    "no_body_unreachable": 0,
-   "articles_with_body": 27,
+   "articles_with_body": 33,
    "body_summary": 3,
-   "body_ratio": 87.1
+   "body_ratio": 86.8
   },
   "content": {
-   "items_in_window": 54,
-   "newest_item_age_min": 1,
+   "items_in_window": 61,
+   "newest_item_age_min": 4,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": true
   },
-  "failed": [],
-  "not_carried": [],
+  "failed": [
+   {
+    "name": "x:Saad_iQ7",
+    "kind": "channel",
+    "state": "fetch",
+    "error": "HTTPError: HTTP Error 404: Not Found"
+   }
+  ],
+  "not_carried": [
+   {
+    "name": "masrawy",
+    "kind": "feed",
+    "state": "not_carried",
+    "error": "failed twice: blocked: HTTP Error 403: Forbidden",
+    "status_code": 403,
+    "why": "403 from this runner: the same address and the same headers answer 200 with a valid feed from outside, so the block is on the runner's egress, not on the request"
+   }
+  ],
   "dead_sources": [],
   "not_read": [
    {
     "name": "masrawy",
     "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-10T22:51:49Z",
-    "newest_on_screen": null,
-    "items_kept": 9,
-    "items_display": 0,
-    "error": "answered with 10 rows, kept 9 in 24h, all older than the 240-minute display window; dropped 1 dropped as a listing",
-    "since": "2026-12-11T06:16:23Z"
+    "state": "unread",
+    "error": "declared source was not read and carries no recorded state"
    },
    {
     "name": "filgoal",
@@ -152,17 +160,6 @@
   ],
   "refused_known": [],
   "stale": [
-   {
-    "name": "masrawy",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-10T22:51:49Z",
-    "newest_on_screen": null,
-    "items_kept": 9,
-    "items_display": 0,
-    "error": "answered with 10 rows, kept 9 in 24h, all older than the 240-minute display window; dropped 1 dropped as a listing",
-    "since": "2026-12-11T06:16:23Z"
-   },
    {
     "name": "filgoal",
     "kind": "feed",
@@ -207,7 +204,7 @@
     "state": "not_publishable",
     "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30",
     "mirror_rows": 30,
-    "since": "2026-12-11T08:23:20Z"
+    "since": "2026-12-11T08:26:49Z"
    }
   ],
   "mirror_only_desks": {
@@ -224,7 +221,7 @@
     "state": "channel_silent",
     "posts_24h": 20,
     "last_post_at": "2026-12-10T22:33:49Z",
-    "since": "2026-12-11T08:23:20Z"
+    "since": "2026-12-11T08:26:49Z"
    },
    {
     "name": "AlNassr",
@@ -232,7 +229,7 @@
     "state": "channel_silent",
     "posts_24h": 3,
     "last_post_at": "2026-12-10T18:49:01Z",
-    "since": "2026-12-11T08:23:20Z"
+    "since": "2026-12-11T08:26:49Z"
    },
    {
     "name": "GOOL53",
@@ -240,7 +237,7 @@
     "state": "channel_silent",
     "posts_24h": 17,
     "last_post_at": "2026-12-10T17:18:51Z",
-    "since": "2026-12-11T08:23:20Z"
+    "since": "2026-12-11T08:26:49Z"
    },
    {
     "name": "d_s29",
@@ -248,7 +245,7 @@
     "state": "channel_silent",
     "posts_24h": 5,
     "last_post_at": "2026-12-10T22:43:42Z",
-    "since": "2026-12-11T08:23:20Z"
+    "since": "2026-12-11T08:26:49Z"
    },
    {
     "name": "magicoo3",
@@ -256,7 +253,7 @@
     "state": "channel_silent",
     "posts_24h": 19,
     "last_post_at": "2026-12-10T23:56:40Z",
-    "since": "2026-12-11T08:23:20Z"
+    "since": "2026-12-11T08:26:49Z"
    },
    {
     "name": "ml3bcom1",
@@ -264,7 +261,7 @@
     "state": "channel_silent",
     "posts_24h": 20,
     "last_post_at": "2026-12-11T02:04:13Z",
-    "since": "2026-12-11T08:23:20Z"
+    "since": "2026-12-11T08:26:49Z"
    },
    {
     "name": "sport_news_6",
@@ -272,7 +269,79 @@
     "state": "channel_silent",
     "posts_24h": 19,
     "last_post_at": "2026-12-11T02:14:09Z",
-    "since": "2026-12-11T08:23:20Z"
+    "since": "2026-12-11T08:26:49Z"
+   },
+   {
+    "name": "x:7ASRI_SPORTS",
+    "kind": "channel",
+    "state": "channel_silent",
+    "posts_24h": 3,
+    "last_post_at": "2026-12-10T18:24:16Z",
+    "since": "2026-12-11T08:26:49Z"
+   },
+   {
+    "name": "x:Fotball_Today",
+    "kind": "channel",
+    "state": "channel_silent",
+    "posts_24h": 1,
+    "last_post_at": "2026-12-10T20:58:46Z",
+    "since": "2026-12-11T08:26:49Z"
+   },
+   {
+    "name": "x:MOCODE11",
+    "kind": "channel",
+    "state": "channel_silent",
+    "posts_24h": 5,
+    "last_post_at": "2026-12-10T22:54:03Z",
+    "since": "2026-12-11T08:26:49Z"
+   },
+   {
+    "name": "x:SfrSport_",
+    "kind": "channel",
+    "state": "channel_silent",
+    "posts_24h": 5,
+    "last_post_at": "2026-12-10T22:31:42Z",
+    "since": "2026-12-11T08:26:49Z"
+   },
+   {
+    "name": "x:TOSPORTHD",
+    "kind": "channel",
+    "state": "channel_silent",
+    "posts_24h": 1,
+    "last_post_at": "2026-12-10T23:07:56Z",
+    "since": "2026-12-11T08:26:49Z"
+   },
+   {
+    "name": "x:euroAS2020",
+    "kind": "channel",
+    "state": "channel_silent",
+    "posts_24h": 1,
+    "last_post_at": "2026-12-10T21:58:18Z",
+    "since": "2026-12-11T08:26:49Z"
+   },
+   {
+    "name": "x:kuwaity__10",
+    "kind": "channel",
+    "state": "channel_silent",
+    "posts_24h": 4,
+    "last_post_at": "2026-12-10T22:40:08Z",
+    "since": "2026-12-11T08:26:49Z"
+   },
+   {
+    "name": "x:mi2040mim",
+    "kind": "channel",
+    "state": "channel_silent",
+    "posts_24h": 1,
+    "last_post_at": "2026-12-10T23:10:43Z",
+    "since": "2026-12-11T08:26:49Z"
+   },
+   {
+    "name": "x:mj_aldamkhi",
+    "kind": "channel",
+    "state": "channel_silent",
+    "posts_24h": 4,
+    "last_post_at": "2026-12-10T19:24:45Z",
+    "since": "2026-12-11T08:26:49Z"
    }
   ],
   "paused": [
@@ -283,7 +352,7 @@
     "posts_24h": 0,
     "last_post_at": "2026-11-28T20:42:39Z",
     "silent_hours": 299.7,
-    "since": "2026-12-11T08:23:20Z"
+    "since": "2026-12-11T08:26:49Z"
    },
    {
     "name": "infosat44",
@@ -292,7 +361,16 @@
     "posts_24h": 0,
     "last_post_at": "2026-12-08T20:07:40Z",
     "silent_hours": 60.3,
-    "since": "2026-12-11T08:23:20Z"
+    "since": "2026-12-11T08:26:49Z"
+   },
+   {
+    "name": "x:ml3b_football",
+    "kind": "channel",
+    "state": "paused",
+    "posts_24h": 0,
+    "last_post_at": "2026-12-07T21:00:47Z",
+    "silent_hours": 83.4,
+    "since": "2026-12-11T08:26:49Z"
    }
   ],
   "mirror_only_note": "1 ديسكات مصدرها مرايا بس — مستثناة",
@@ -301,10 +379,12 @@
    "declared": 21,
    "total": 21,
    "fetched": 36,
-   "yielded": 36,
-   "read": 36,
+   "yielded": 35,
+   "read": 35,
    "empty": [],
-   "failed": [],
+   "failed": [
+    "x:Saad_iQ7"
+   ],
    "preview_off": [],
    "removed": [
     {
@@ -322,17 +402,17 @@
    ]
   },
   "feeds": {
-   "declared": 13,
+   "declared": 12,
    "read": 8,
-   "known": 4,
-   "not_read": 5,
-   "unexplained": 0,
+   "known": 3,
+   "not_read": 4,
+   "unexplained": 1,
    "total": 16,
    "publishing": 13,
    "off_by_design": 3,
    "failed": 0,
    "refused_known": 0,
-   "stale": 3,
+   "stale": 2,
    "empty": 0,
    "quiet_on_display": 1,
    "cadence_unknown": 0,
@@ -345,17 +425,6 @@
    "redirected": 0
   },
   "known": [
-   {
-    "name": "masrawy",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-10T22:51:49Z",
-    "newest_on_screen": null,
-    "items_kept": 9,
-    "items_display": 0,
-    "error": "answered with 10 rows, kept 9 in 24h, all older than the 240-minute display window; dropped 1 dropped as a listing",
-    "since": "2026-12-11T06:16:23Z"
-   },
    {
     "name": "filgoal",
     "kind": "feed",
@@ -415,204 +484,8 @@
   ],
   "throttled": [],
   "blocked": [],
-  "blocked_channels": [
-   {
-    "name": "x:7ASRI_SPORTS",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:ASK_JEDDAH2018",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:Fotball_Today",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:Khzammm",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:MOCODE11",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:Saad_iQ7",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:SfrSport_",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:Siiros2",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:TOSPORTHD",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:eisa_news",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:euroAS2020",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:kuwaity__10",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:mi2040mim",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:mj_aldamkhi",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   },
-   {
-    "name": "x:ml3b_football",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 6,
-    "first_seen": "2026-12-11T06:16:23Z",
-    "last_seen": "2026-12-11T08:07:42Z",
-    "checked_at": "2026-12-11T08:07:42Z",
-    "since": "2026-12-11T06:16:23Z",
-    "blocked_streak": 6
-   }
-  ],
-  "carried": 4,
+  "blocked_channels": [],
+  "carried": 5,
   "graphic": {
    "attempted": 12,
    "tried": [
@@ -694,51 +567,51 @@
   },
   "articles": {
    "no_container_desk": 88,
-   "in_window_with_container": 24,
-   "attempted": 24,
-   "with_body": 24,
+   "in_window_with_container": 29,
+   "attempted": 29,
+   "with_body": 29,
    "backfilled": 0,
    "backfill_attempted": 0,
    "publisher_probe": {
     "elwatannews": {
      "code": 200,
-     "checked_at": "2026-12-11T08:23:20Z"
+     "checked_at": "2026-12-11T08:26:49Z"
     },
     "kooora": {
      "code": 200,
-     "checked_at": "2026-12-11T08:23:20Z"
+     "checked_at": "2026-12-11T08:26:49Z"
     },
     "yallakora": {
      "code": 200,
-     "checked_at": "2026-12-11T08:23:20Z"
+     "checked_at": "2026-12-11T08:26:49Z"
     },
     "btolat": {
      "code": 403,
-     "checked_at": "2026-12-11T08:23:20Z",
+     "checked_at": "2026-12-11T08:26:49Z",
      "article_unreachable": true
     },
     "almasryalyoum": {
      "code": 200,
-     "checked_at": "2026-12-11T08:23:20Z"
+     "checked_at": "2026-12-11T08:26:49Z"
     },
     "alarabiya_sport": {
      "code": 403,
-     "checked_at": "2026-12-11T08:23:20Z",
+     "checked_at": "2026-12-11T08:26:49Z",
      "article_unreachable": true
     },
     "filgoal": {
      "code": 200,
-     "checked_at": "2026-12-11T08:23:20Z"
+     "checked_at": "2026-12-11T08:26:49Z"
     },
     "shorouknews": {
      "code": 200,
-     "checked_at": "2026-12-11T08:23:20Z"
+     "checked_at": "2026-12-11T08:26:49Z"
     }
    },
    "no_body_posts": 0,
-   "no_body_articles": 4,
+   "no_body_articles": 5,
    "no_body_unreachable": 0,
-   "articles_with_body": 27,
+   "articles_with_body": 33,
    "body_summary": 3,
    "publisher_list": {
     "shorouknews": 4,
@@ -748,8 +621,8 @@
     "btolat": 2,
     "almasryalyoum": 6
    },
-   "body_ratio_base": 31,
-   "body_ratio": 87.1,
+   "body_ratio_base": 38,
+   "body_ratio": 86.8,
    "sitemap_matched": 0,
    "sitemap_missing": 0,
    "sitemap_ambiguous": 0,
@@ -757,15 +630,16 @@
    "sitemap_no_body": 1,
    "unknown_desk": 1
   },
-  "clips_dropped": 43,
+  "clips_dropped": 53,
   "videos_dropped": 34,
   "story_dupes": 1,
-  "items_before_dedupe": 65,
-  "filtered_short": 3,
+  "items_before_dedupe": 72,
+  "filtered_short": 5,
   "filtered_short_by_source": {
    "magicoo3": 1,
    "Madrid50k": 1,
-   "Milan_Arabic": 1
+   "Milan_Arabic": 1,
+   "x:7ASRI_SPORTS": 2
   },
   "unreadable": [
    {
@@ -823,20 +697,20 @@
    }
   ],
   "dropped_by_reason": {
-   "outside_window": 783,
-   "not_sport": 598,
+   "outside_window": 791,
+   "not_sport": 631,
    "video": 34,
-   "short_title": 3,
-   "phase": 8,
+   "short_title": 5,
+   "phase": 10,
    "lineup": 1,
    "score": 4,
    "seen_title": 23,
    "dup_key": 4,
-   "listing": 8,
+   "listing": 16,
    "archive": 5,
    "goal_alert": 1,
    "cut_line": 1,
-   "not_news": 2,
+   "not_news": 3,
    "fixture": 2,
    "watch": 14,
    "clip": 1,
@@ -1076,59 +950,31 @@
    "error": null
   }
  ],
- "sources_read": 21,
+ "sources_read": 35,
  "sources_not_carried": {
   "x": {
-   "count": 15,
+   "count": 1,
    "names": [
-    "x:7ASRI_SPORTS",
-    "x:ASK_JEDDAH2018",
-    "x:Fotball_Today",
-    "x:Khzammm",
-    "x:MOCODE11",
-    "x:Saad_iQ7",
-    "x:SfrSport_",
-    "x:Siiros2",
-    "x:TOSPORTHD",
-    "x:eisa_news",
-    "x:euroAS2020",
-    "x:kuwaity__10",
-    "x:mi2040mim",
-    "x:mj_aldamkhi",
-    "x:ml3b_football"
+    "x:Saad_iQ7"
    ],
    "why": "x.com refuses this runner; the public syndication endpoint answers 429 with no post, so no route without a login",
-   "state": "blocked",
-   "attempts": 6,
-   "first_seen": "2026-12-11T06:16:23Z",
-   "last_seen": "2026-12-11T08:07:42Z"
+   "state": null,
+   "attempts": null,
+   "first_seen": null,
+   "last_seen": null
   }
  },
  "sources_summary": {
-  "read": 21,
-  "line_ar": "٢١ مصدر شغال",
-  "not_carried_line_ar": "و١٥ حساب X مش متقرا",
+  "read": 35,
+  "line_ar": "٣٥ مصدر شغال",
+  "not_carried_line_ar": "و١ حساب X مش متقرا",
   "not_carried": [
    {
     "kind": "x",
-    "count": 15,
+    "count": 1,
     "why": "x.com refuses this runner; the public syndication endpoint answers 429 with no post, so no route without a login",
     "names": [
-     "7ASRI_SPORTS",
-     "ASK_JEDDAH2018",
-     "Fotball_Today",
-     "Khzammm",
-     "MOCODE11",
-     "Saad_iQ7",
-     "SfrSport_",
-     "Siiros2",
-     "TOSPORTHD",
-     "eisa_news",
-     "euroAS2020",
-     "kuwaity__10",
-     "mi2040mim",
-     "mj_aldamkhi",
-     "ml3b_football"
+     "Saad_iQ7"
     ]
    }
   ]
@@ -1152,7 +998,7 @@
    "newest": "2026-12-11T08:00:00Z",
    "newest_on_wire": "2026-12-11T08:00:00Z",
    "oldest_displayed": "2026-12-11T04:30:00Z",
-   "oldest_displayed_age_minutes": 233,
+   "oldest_displayed_age_minutes": 236,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1163,24 +1009,21 @@
    "url": "https://www.masrawy.com/rss/feed/27/%D8%B1%D9%8A%D8%A7%D8%B6%D8%A9",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "stale",
-   "items": 9,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
-   "clips_dropped": 1,
-   "dropped_by_reason": {
-    "listing": 1
-   },
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-10T22:51:49Z",
+   "newest_on_wire": null,
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 10 rows, kept 9 in 24h, all older than the 240-minute display window; dropped 1 dropped as a listing",
-   "served_by": "mirror",
-   "since": "2026-12-11T06:16:23Z",
-   "state_ar": "الديسك ده وقف"
+   "error": "failed twice: blocked: HTTP Error 403: Forbidden",
+   "state_ar": "المصدر مش راد",
+   "retried": true
   },
   {
    "name": "almasryalyoum",
@@ -1201,7 +1044,7 @@
    "newest": "2026-12-11T05:57:00Z",
    "newest_on_wire": "2026-12-11T05:57:00Z",
    "oldest_displayed": "2026-12-11T05:09:00Z",
-   "oldest_displayed_age_minutes": 194,
+   "oldest_displayed_age_minutes": 197,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site",
@@ -1223,7 +1066,7 @@
    "newest": "2026-12-11T08:02:33Z",
    "newest_on_wire": "2026-12-11T08:02:33Z",
    "oldest_displayed": "2026-12-11T07:54:41Z",
-   "oldest_displayed_age_minutes": 28,
+   "oldest_displayed_age_minutes": 32,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1236,27 +1079,27 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 39,
-   "items_display": 2,
+   "items": 42,
+   "items_display": 5,
    "videos_dropped": 0,
    "clips_dropped": 4,
    "dropped_by_reason": {
-    "not_sport": 509,
+    "not_sport": 526,
     "listing": 3,
     "clip": 1,
-    "outside_window": 448
+    "outside_window": 428
    },
-   "newest": "2026-12-11T06:48:02Z",
-   "newest_on_wire": "2026-12-11T07:20:29Z",
+   "newest": "2026-12-11T07:47:12Z",
+   "newest_on_wire": "2026-12-11T08:21:11Z",
    "oldest_displayed": "2026-12-11T06:23:27Z",
-   "oldest_displayed_age_minutes": 119,
+   "oldest_displayed_age_minutes": 123,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
-   "list_rows_in_window": 12,
+   "list_rows_in_window": 32,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T08:23:20Z"
+    "checked_at": "2026-12-11T08:26:49Z"
    }
   },
   {
@@ -1279,14 +1122,14 @@
    "newest": "2026-12-11T08:12:24Z",
    "newest_on_wire": "2026-12-11T08:12:24Z",
    "oldest_displayed": "2026-12-11T08:12:24Z",
-   "oldest_displayed_age_minutes": 10,
+   "oldest_displayed_age_minutes": 14,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 1,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T08:23:20Z"
+    "checked_at": "2026-12-11T08:26:49Z"
    }
   },
   {
@@ -1320,8 +1163,8 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 82,
-   "items_display": 13,
+   "items": 84,
+   "items_display": 15,
    "videos_dropped": 0,
    "clips_dropped": 9,
    "dropped_by_reason": {
@@ -1329,17 +1172,17 @@
     "archive": 1,
     "outside_window": 133
    },
-   "newest": "2026-12-11T08:16:06Z",
-   "newest_on_wire": "2026-12-11T08:16:06Z",
+   "newest": "2026-12-11T08:22:12Z",
+   "newest_on_wire": "2026-12-11T08:22:12Z",
    "oldest_displayed": "2026-12-11T05:53:47Z",
-   "oldest_displayed_age_minutes": 149,
+   "oldest_displayed_age_minutes": 153,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
-   "list_rows_in_window": 12,
+   "list_rows_in_window": 14,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T08:23:20Z"
+    "checked_at": "2026-12-11T08:26:49Z"
    }
   },
   {
@@ -1361,14 +1204,14 @@
    "newest": "2026-12-11T08:21:37Z",
    "newest_on_wire": "2026-12-11T08:21:37Z",
    "oldest_displayed": "2026-12-11T08:21:37Z",
-   "oldest_displayed_age_minutes": 1,
+   "oldest_displayed_age_minutes": 5,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 2,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T08:23:20Z"
+    "checked_at": "2026-12-11T08:26:49Z"
    }
   },
   {
@@ -1393,7 +1236,7 @@
    "screen_ahead_of_wire": false,
    "error": "answered with 30 rows and kept none in 24h: the filters took them all - 30 mirror_link",
    "served_by": "mirror",
-   "since": "2026-12-11T08:23:20Z",
+   "since": "2026-12-11T08:26:49Z",
    "mirror_rows": 30,
    "state_ar": "كل صفوفه مرايا — مقروء ومش بينشر",
    "degraded": true,
@@ -1407,16 +1250,16 @@
    "publish": true,
    "ok": true,
    "state": "stale",
-   "items": 5,
+   "items": 4,
    "items_display": 1,
    "videos_dropped": 0,
    "clips_dropped": 0,
    "dropped_by_reason": {},
    "newest": "2026-12-11T05:01:38Z",
-   "newest_on_wire": "2026-12-11T05:01:38Z",
+   "newest_on_wire": "2026-12-11T04:06:20Z",
    "oldest_displayed": "2026-12-11T05:01:38Z",
-   "oldest_displayed_age_minutes": 201,
-   "screen_ahead_of_wire": false,
+   "oldest_displayed_age_minutes": 205,
+   "screen_ahead_of_wire": true,
    "error": null,
    "served_by": "mirror",
    "state_ar": "الديسك ده وقف"
@@ -1538,6 +1381,19 @@
  ],
  "items": [
   {
+   "id": "7d31b690c941",
+   "title_ar": "هل يرحل رونالدو عن النصر؟ كواليس شائعة انتقاله إلى فنربخشة",
+   "published_at": "2026-12-11T08:22:12Z",
+   "source": "kooora",
+   "url": "https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D9%82%D8%AF%D9%85/%D8%A3%D8%AE%D8%A8%D8%A7%D8%B1/%D9%87%D9%84-%D9%8A%D8%B1%D8%AD%D9%84-%D8%B1%D9%88%D9%86%D8%A7%D9%84%D8%AF%D9%88-%D8%B9%D9%86-%D8%A7%D9%84%D9%86%D8%B5%D8%B1-%D9%83%D9%88%D8%A7%D9%84%D9%8A%D8%B3-%D8%B4%D8%A7%D9%8A%D9%94%D8%B9%D8%A9-%D8%A7%D9%86%D8%AA%D9%82%D8%A7%D9%84%D9%87-%D8%A7%D9%95%D9%84%D9%89-%D9%81%D9%86%D8%B1%D8%A8%D8%AE%D8%B4%D8%A9/blt5e2effff5f582cc0",
+   "body_ar": "عاد اسم النجم البرتغالي كريستيانو رونالدو ليتصدر عناوين الصحف التركية خلال الفترة الأخيرة، بعدما ارتبط اسمه باحتمالية الانتقال إلى فنربخشة خلال سوق الانتقالات الشتوية المقبلة، في صفقة أثارت الكثير من الجدل والتكهنات بشأن مستقبل قائد النصر السعودي. وبدأت القصة في نوفمبر 2026، عندما تحدث الصحفي التركي ياغيز سابونجوغلو عن تحركات من جانب وسيط لاستطلاع موقف عدد من الأندية التركية من إمكانية التعاقد مع رونالدو، مشيرًا إلى أن فنربخشة كان من بين الأندية التي طُرحت أمامها الفكرة. ولم تتوقف التكهنات عند مجرد جس النبض، إذ ظهرت روايات متداولة تتحدث عن إمكانية انتقال رونالدو إلى فنربخشة دون مقابل، مع حصوله على راتب سنوي يصل إلى 50 مليون يورو، في ظل حديث عن استعداد عدد من رجال الأعمال الأتراك للمساهمة في تمويل الصفقة. وتضمنت الأسماء التي ارتبطت بهذه الروايات هاكان صافي وعلي كوتش وحمدي أولوكايا، وسط مزاعم بأن المشروع المحتمل قد يمنح النجم البرتغالي فرصة جديدة لمواصلة مطاردة هدفه التاريخي بالوصول إلى 1000 هدف في مسيرته الاحترافية. كما ذهبت بعض المنشورات المتداولة إلى ربط هذه الخطوة برغبة رونالدو في خوض تجربة جديدة داخل الملاعب الأوروبية، إلا أن هذه التفاصيل لم تحظَ بتأكيد رسمي من الأطراف المعنية. وزادت حالة الجدل بعدما انتشرت عبر مواقع التواصل الاجتماعي منشورات نسبت إلى الصحفي الإيطالي فابريزيو رومانو تأكيد اقتراب رونالدو من فنربخشة، لكن هذه المنشورات لم تستند إلى إعلان موثوق منه يؤكد وجود اتفاق أو حسم الصفقة. اقرأ أيضًا.. صراع التاريخ والأرض.. هل يصمد حصن الاتحاد أم تواصل عقدة الأهلي سطوتها؟ وبالتالي، فإن تداول اسم رومانو في هذه القصة لا يمثل دليلًا على صحة الانتقال، خصوصًا مع غياب أي إعلان رسمي من النادي التركي أو اللاعب أو ممثليه بشأن وجود مفاوضات متقدمة. في المقابل، لم تظهر مؤشرات رسمية تؤكد اقتراب نهاية رحلة رونالدو مع النصر، إذ يرتبط قائد الفريق السعودي بعقد يمتد حتى 30 يونيو 2027، ما يجعل الحديث عن رحيله في يناير المقبل بحاجة إلى معطيات أكثر وضوحًا من مجرد التقارير والتكهنات. كما نقلت تقارير إعلامية سعودية مقربة من النصر نفيًا لفكرة رحيل اللاعب عن الفريق، في ظل استمرار ارتباطه بالنادي العاصمي بعقد رسمي. حتى الآن، لا توجد مؤشرات رسمية على توصل فنربخشة إلى اتفاق مع رونالدو، كما لم يصدر إعلان من النادي التركي يؤكد دخوله في مفاوضات لحسم الصفقة. وبين الحديث عن راتب سنوي ضخم يصل إلى 50 مليون يورو، وروايات التمويل من رجال الأعمال الأتراك، تبقى قصة انتقال قائد النصر إلى فنربخشة في إطار الشائعات المتداولة، دون وجود ما يثبت تحولها إلى مفاوضات رسمية أو اتفاق نهائي. وبذلك، يظل مستقبل رونالدو مرتبطًا بعقده الحالي مع النصر، بينما تبقى الأنباء التركية محاطة بعلامات الاستفهام في انتظار أي تطور رسمي قد يكشف حقيقة اهتمام فنربخشة بالحصول على خدمات النجم البرتغالي.",
+   "body_from": "page",
+   "publisher_list": true,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 4
+  },
+  {
    "id": "19f6cb015097",
    "title_ar": "\"بين التأييد والرفض\".. كيف استقبلت جماهير برشلونة تكهنات رحيل حمزة عبد الكريم على سبيل الإعارة",
    "published_at": "2026-12-11T08:21:37Z",
@@ -1548,7 +1404,20 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 1
+   "age_minutes": 5
+  },
+  {
+   "id": "bd29aeb42a5a",
+   "title_ar": "\"صفقة على المقاس\".. مقال إسباني يرشح فينيسيوس للانتقال إلى سان جيرمان",
+   "published_at": "2026-12-11T08:21:00Z",
+   "source": "kooora",
+   "url": "https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D9%82%D8%AF%D9%85/%D8%A3%D8%AE%D8%A8%D8%A7%D8%B1/%D8%B5%D9%81%D9%82%D8%A9-%D8%B9%D9%84%D9%89-%D8%A7%D9%84%D9%85%D9%82%D8%A7%D8%B3--%D9%85%D9%82%D8%A7%D9%84-%D8%A7%D9%95%D8%B3%D8%A8%D8%A7%D9%86%D9%8A-%D9%8A%D8%B1%D8%B4%D8%AD-%D9%81%D9%8A%D9%86%D9%8A%D8%B3%D9%8A%D9%88%D8%B3-%D9%84%D9%84%D8%A7%D9%86%D8%AA%D9%82%D8%A7%D9%84-%D8%A7%D9%95%D9%84%D9%89-%D8%B3%D8%A7%D9%86-%D8%AC%D9%8A%D8%B1%D9%85%D8%A7%D9%86/blt6038d79c3879851b",
+   "body_ar": "فتحت وسائل الإعلام الإسبانية باب الجدل بشأن مستقبل البرازيلي فينيسيوس جونيور مع ريال مدريد، معتبرًا أن انتقاله إلى باريس سان جيرمان قد يكون خيارًا مثاليًا للطرفين. وفي مقال رأي نشرته صحيفة \"موندو ديبورتيفو\" بعنوان \" فينيسيوس وباريس سان جيرمان.. صفقة على المقاس \"، استند الكاتب الإسباني خافيير بوش إلى تراجع التوازن الهجومي للفريق الملكي عند مشاركة فينيسيوس وكيليان مبابي معًا، مقابل النتائج اللافتة التي حققها ريال مدريد في غياب النجم البرازيلي، كما أشار إلى عوامل قد تجعل النادي الفرنسي وجهة مناسبة له. وتراجع دور فينيسيوس في ريال مدريد وبات مرشحًا للرحيل سواء في يناير المقبل أو بعد نهاية الموسم الجاري. جاء ذلك بعدما تراجع مردوده الفني داخل الملعب، مقارنة بالمواسم الماضية، إضافة إلى تصرفاته المثيرة للجدل، وآخرها الاعتراض على تغييره في مباراة أتلتيك بيلباو. ورغم تصريحات المدرب جوزيه مورينيو الداعمة لفينيسيوس، إلا أن تقارير صحفية إسبانية أشارت إلى أن اللاعب البرازيلي سيكون خارج حسابات البرتغالي في الفترة المقبلة، خصوصًا مع تألق يان ديوماندي في مركز الجناح الأيسر. \"كانت أفضل مباراتين لريال مدريد هذا الموسم أمام برشلونة خارج ملعبه (2-1)، وأمام آرسنال في ملعب الأخير (4-2). ففي هاتين المواجهتين، تفوق جوزيه مورينيو تكتيكيًا على هانز فليك وميكيل أرتيتا، في ملعبي بطلي الدوري الإسباني والدوري الإنجليزي الممتاز. وشهدت المباراتان ظاهرتين تبدوان مصادفتين، لكنهما ليستا كذلك: مبابي في أفضل حالاته كنجم استثنائي، وغياب فينيسيوس. فالأمران مترابطان ويؤثر أحدهما في الآخر. خلال العامين اللذين لعب فيهما مبابي وفينيسيوس معًا في ريال مدريد، لم يحقق الفريق أي لقب في الدوري الإسباني أو كأس الملك أو دوري أبطال أوروبا. وفي المباريات التي غاب عنها فينيسيوس مع مورينيو، حقق ريال مدريد الفوز بنسبة 100%. وخلال المباريات الأربع التي غاب فيها البرازيلي بسبب الإيقاف، لم يكتفِ ريال مدريد بحصد النقاط الـ16 كاملة وتحقيق أفضل سلسلة انتصارات له، بل نجح مورينيو أيضًا في إيجاد التوازن داخل الفريق. فمع وجود مبابي الذي لا يقدم الكثير من العمل الدفاعي، يصبح الأمر أكثر صعوبة على الفريق إذا كان فينيسيوس أيضًا لا يساهم دفاعيًا، إذ يجد المنافس مساحة أكبر لبناء هجماته بأريحية. وعندما يشارك بيلينجهام وأردا جولر وديوماندي، مع غياب البرازيلي، يصبح الفريق أكثر قدرة على تدعيم وسط الملعب، مستفيدًا من أفضل نسخة لكامافينجا إلى جوار تشواميني. وإذا أضفنا إلى ذلك أن جماهير سانتياجو برنابيو لم تغفر لفينيسيوس الطريقة التي تسبب بها في رحيل تشابي ألونسو، وأن اللاعب نفسه يعترف بأنه لم يصل إلى أفضل مستوياته بعد كأس العالم، فضلًا عن قناعة فلورنتينو بيريز بأن أغلى صفقة في تاريخ النادي، ديوماندي، يجب أن تكون موجودة داخل الملعب، فسندرك أن الأبواب بدأت تُغلق أمام فينيسيوس. ونحن نعرف جيدًا كيف يغضب اللاعب عندما لا يشارك أو عندما يقرر المدرب استبداله. وفي ظل هذه الظروف، يواصل باكو جونزاليس، عبر إذاعة \"كوبي\"، التأكيد منذ أيام أن فينيسيوس أصبح معروضًا للبيع، وأن أي نادٍ يقدم 130 مليون يورو خلال سوق الانتقالات الشتوية في يناير سيتمكن من ضمه. ويعرف وكلاء اللاعب، وهم أنفسهم وكلاء ديوماندي، أن باريس سان جيرمان فقد خدمات ديزيريه دوي وخفيتشا كفاراتسخيليا حتى نهاية الموسم بسبب الإصابات. وقد تكون العاصمة الفرنسية وجهة مثالية لفينيسيوس؛ ففي منظومة لويس إنريكي، التي تعتمد على السرعة والتحولات، سيقدم البرازيلي مستويات هجومية استثنائية. وإذا كان هناك شيء لا ينقص قطر، فهو المال الوفير\". أشرف على المحتوى، خبرتي في المجال الصحفي الرياضي تتجاوز 15 عامًا، درست الإعلام، وعملت في عدد من الصحف الورقية والمواقع الإلكترونية العربية، إلا أن المحطة الأهم في مسيرتي المهنية كانت الانضمام إلى كووورة، الموقع العربي الرياضي الأول، عام 2016. أحرص دائمًا على تقديم محتوى موثوق، مدعوم بالأرقام والإحصاءات، بعيدًا عن المبالغات، أعشق لغة الأرقام لأنها لا تعرف المجاملة. شاركت في تغطية كبرى الأحداث الكروية، مع اهتمام خاص بتسليط الضوء على نجوم كرة القدم العرب وتأثيرهم في الساحة العالمية. خلال رحلتي المهنية تركز عملي على تغطية كرة القدم سواء الكرة المصرية، أو العربية والعالمية، ثم تحول اهتمامي الآن إلى الكرة السعودية، بعد الطفرة الهائلة التي أحدثتها المملكة خلال السنوات القليلة الماضية. منذ طفولتي وأنا مرتبط بكرة القدم، أول ذكرى لي مع الكرة ترجع إلى كأس العالم 1998، صحيح أن عمري وقتها كان 8 أعوام فقط، إلا أن إثارة المباريات جذبتني بقوة، ولا يمكنني أن أنسى تألق زين الدين زيدان في المباراة النهائية وقيادته المنتخب الفرنسي للقبه الأول في البطولة. البرازيلي رونالدو كان أحد الأساطير الذين ساهموا في تعلقي بكرة القدم مع بداية القرن الحالي، طريقة تسجيله للأهداف كانت مذهلة، لا يخطئ أمام المرمى، بعد ذلك ظهر كريستيانو رونالدو، وأعتبره إلى يومنا هذا نجمي المفضل، لأنه ألهمني بمعنى التحدي والرغبة الدائمة في الفوز، وهذا انعكس على أسلوبي في الكتابة. تتركز مقالاتي على تغطية الدوري السعودي للمحترفين، إلى جانب بعض الدوريات الأخرى مثل الدوري الإنجليزي، والدوري الإسباني، ودوري أبطال أوروبا، كذلك أتابع سوق الانتقالات بشكل متعمق، وأحاول تحليل الصفقات. إذا سألتني عن أجمل ذكرى كروية بالنسبة لي، لن أجد أفضل من لحظة تأهل منتخب مصر إلى كأس العالم 2018، خصوصًا أنه كان التأهل الأول بعد 28 عامًا، وهي المرة الأولى التي أرى فيها منتخب بلدي يشارك في أكبر محفل لكرة القدم في العالم. أما عن تشكيلتي المفضلة عبر التاريخ، فهي كالتالي: إيكر كاسياس في حراسة المرمى. باولو مالديني وسيرجيو راموس وكافو وروبرتو كارلوس في خط الدفاع. أندرياس إنييستا وزين الدين زيدان ورونالدينيو في خط الوسط. كريستيانو رونالدو وليونيل ميسي ورونالدو نازاريو في خط الهجوم. خلال مسيرتي في كووورة أجريت عددًا من الحوارات مع نجوم وأساطير، ومن أبرز تلك الحوارات: كلويفرت في حوار لكووورة: أحداث نهائي المغرب والسنغال \"غريبة\".. مرموش صفقة رائعة لبرشلونة.. ولماذا لا ينضم صلاح؟ كريسبو في حوار لكووورة: الأرجنتين مرشحة للقب المونديال حتى بدون ميسي.. وشرطان لكسر لعنة الـ64 عامًا بالفيديو.. مصطفى حجي في حوار لكووورة: صلاح أكبر من حسام حسن وتاريخ الكرة المصرية.. وبونو تفوق على الحضري بيسيرو في حوار لكووورة: صلاح أضاع فرصة السعودية.. كريستيانو ليس لاعبًا احتياطيًا.. ورحيل بنزيما \"طبيعي\" بالفيديو.. فينجادا في حوار لكووورة: أفضل مدرب بالعالم لن ينجح مع المنتخب السعودي! ويمكنكم متابعتي عبر منصاتي على وسائل التواصل الاجتماعي في الروابط الآتية:",
+   "body_from": "page",
+   "publisher_list": true,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 5
   },
   {
    "id": "7f181e6f0a80",
@@ -1561,33 +1430,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 3
-  },
-  {
-   "id": "398ceca5fd40",
-   "title_ar": "بيان رسمي.. خوسيلو يرد على تورطه بحادث دهس وهروب في مدريد",
-   "published_at": "2026-12-11T08:16:06Z",
-   "source": "kooora",
-   "url": "https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D9%82%D8%AF%D9%85/%D8%A3%D8%AE%D8%A8%D8%A7%D8%B1/%D8%A8%D9%8A%D8%A7%D9%86-%D8%B1%D8%B3%D9%85%D9%8A--%D8%AE%D9%88%D8%B3%D9%8A%D9%84%D9%88-%D9%8A%D8%B1%D8%AF-%D8%B9%D9%84%D9%89-%D8%AA%D9%88%D8%B1%D8%B7%D9%87-%D8%A8%D8%AD%D8%A7%D8%AF%D8%AB-%D8%AF%D9%87%D8%B3-%D9%88%D9%87%D8%B1%D9%88%D8%A8-%D9%81%D9%8A-%D9%85%D8%AF%D8%B1%D9%8A%D8%AF/blt77fe7119f7fd6c0d",
-   "body_ar": "نفى خوسيلو، نجم السيلية، تورطه في حادث دهس أعقبه هروب، وقع في مدينة ألكوركون بالعاصمة الإسبانية مدريد، بعدما ارتبط اسمه بالواقعة التي تخضع للتحقيق، وأسفرت عن إصابة رجل يبلغ من العمر 42 عامًا. واضطر خوسيلو إلى إصدار بيان رسمي للرد على التقارير التي ربطته بالحادث المزعوم، والذي وقع يوم 20 نوفمبر الماضي، مؤكدًا أنه لم يكن موجودًا في إسبانيا وقت وقوع الحادث. وتعود أسباب ارتباط اسم خوسيلو بالواقعة إلى أن السيارة المشتبه في تورطها بالحادث، وهي من طراز \"ميني كاونتريمان\"، مسجلة باسمه، رغم أن أحد أقارب اللاعب كان يقودها، وفقًا للمعلومات المتداولة. وأوضحت التقارير المنشورة أن السيارة اصطدمت بمركبة أخرى على الطريق السريع \"إيه 5\"، بالقرب من مدينة ألكوركون، قبل أن يفر قائد سيارة \"ميني\" من موقع الحادث. وأضافت أن السائق دهس، خلال محاولته الهروب، الشخص الذي كان يستقل السيارة الأخرى، بعدما ترجل منها عقب التصادم. وأمام انتشار هذه الاتهامات وتداعياتها، قرر خوسيلو الرد عليها من خلال بيان رسمي، نفى فيه وجوده داخل إسبانيا وقت وقوع الحادث، مؤكدًا أنه كان في قطر. قال خوسيلو المعلومات التالية في بيانه ، ردًا على الاتهامات التي نشرتها وسائل إعلام مختلفة خلال الساعات الماضية بشأنه: 2. كنت في قطر، البلد الذي أقيم فيه مع عائلتي وأمارس فيه مسيرتي المهنية. 3. أحترم الحق في الحصول على المعلومات والعمل الذي يؤديه العاملون في المجال الإعلامي. ومع ذلك، فإن التأكيد أو التلميح إلى أنني كنت حاضرًا أو شاركت في هذه الوقائع أمر غير صحيح، ويتسبب في إلحاق ضرر بالغ بشرفي وصورتي. ولهذا السبب، أصدرت تعليماتي إلى محاميّ باتخاذ الإجراءات القانونية المدنية، والجنائية عند الاقتضاء، المنصوص عليها في القانون الأساسي رقم 1 لسنة 1982، ضد أي وسيلة إعلامية أو شخص ينشر أو يروج لهذا الادعاء، دون الإخلال بحقي في طلب تصحيح المعلومات، وفقًا للقانون الأساسي رقم 2 لسنة 1984. 4. أطلب من وسائل الإعلام التحقق من المعلومات ومقارنتها بمصادرها قبل نشرها، وتصحيح الأخبار التي وضعتني في مكان لم أكن موجودًا فيه. بدأت رحلتي في عالم الصحافة عام 2012 من بوابة جريدة التحرير المصرية، حيث تخصصت في البداية بمجال السياسة المحلية قبل أن تتحول الدفة إلى عالم الرياضية بدءًا من عام 2014 من خلال جريدة التحرير ثم انتقلت إلى الكتابة بجريدتي الفريق والمقال. وبعد أن كنت متخصصا في تغطية الكرة المحلية في مصر، بدأت رحلتي مع الكرة العالمية عبر بوابة العين الرياضية في عام 2018 لمدة 6 أشهر، قبل أن أحقق حلم الانضمام إلى كتيبة كووورة أكبر موقع رياضي عالمي لاستمر في مطاردة شغفي بالكرة الأوروبية منذ مطلع القرن الحالي. أهوى مشاهدة الكرة العالمية بشكل منذ كأس العالم 1998، لكن بدأت قصتي في عشق الكرة الأوروبية مع بدء متابعة دوري أبطال أوروبا في مطلع القرن الحالي والذي بدوره جعلني أتعلق تحديدا بالكرة الإيطالية وخاصة بمتابعة كل ما يخص أي سي ميلان النادي الذي قررت تشجيعه بدون أي مقدمات منذ مشاهدة أول مباراة له.. ورغم إعجابي لبعض الفترات في الصغر بآرسنال وبرشلونة ومانشستر يونايتد، لكن استحوذ الروسونيري على مكانة خاصة في قلبي حتى الآن. أتخصص في مجال ترجمة الأخبار العالمية وما يتبعها من إشباع شغف متابعة كواليس الصفقات والأحداث الخفية داخل غرف ملابس الفرق التي تنشرها الصحف العالمية. أما عن تشكيلتي المفضلة عبر التاريخ، فأضع جيانلويجي بوفون في حراسة المرمى، وأمامَه رباعي الدفاع: روبرتو كارلوس، باولو مالديني، أليساندرو نيستا، وكافو. في الوسط أعتمد على الثلاثي: كلارينس سيدورف، لوكا مودريتش، وزين الدين زيدان.. وفي الهجوم سأضع أسطورتي ريكاردو كاكا إلى جانب رونالدينيو وزلاتان إبراهيموفيتش.نشرت خلال عملي في كووورة العديد من التقارير والقصص والتحليلات أبرزها: رودريجو.. من طفل الريمونتادا إلى الرجل الغامض في مشروع ألونسو",
-   "body_from": "page",
-   "publisher_list": true,
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 7
-  },
-  {
-   "id": "9942bedfbbb4",
-   "title_ar": "أسطورة الريال يحرج مورينيو: الحكام ليسوا شماعة الإخفاق",
-   "published_at": "2026-12-11T08:14:23Z",
-   "source": "kooora",
-   "url": "https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D9%82%D8%AF%D9%85/%D8%A3%D8%AE%D8%A8%D8%A7%D8%B1/%D8%A7%D9%94%D8%B3%D8%B7%D9%88%D8%B1%D8%A9-%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D9%84-%D9%8A%D8%AD%D8%B1%D8%AC-%D9%85%D9%88%D8%B1%D9%8A%D9%86%D9%8A%D9%88-%D8%A7%D9%84%D8%AD%D9%83%D8%A7%D9%85-%D9%84%D9%8A%D8%B3%D9%88%D8%A7-%D8%B4%D9%85%D8%A7%D8%B9%D8%A9-%D8%A7%D9%84%D8%A7%D9%95%D8%AE%D9%81%D8%A7%D9%82/bltd9306fc2ffc51c32",
-   "body_ar": "أثارت تصريحات المدرب جوزيه مورينيو المتكررة بشأن القرارات التحكيمية، جدلًا داخل أوساط ريال مدريد. وذكرت صحيفة سبورت ، أن جوتي أسطورة ريال مدريد، خرج ليوجه انتقادًا واضحًا لخطاب المدرب البرتغالي. ورغم اتفاقه مع بعض اعتراضات مورينيو، حذّر جوتي، من تحول الشكاوى إلى ذريعة لتبرير تعثر الفريق الملكي، مؤكدًا أن استعادة لقب الدوري الإسباني، تتطلب التركيز على الأداء وتحقيق الانتظام، بدلًا من تعليق الإخفاقات على شماعة التحكيم. وتحدث جوتي عن هذه المسألة خلال مشاركته في برنامج التشيرينجيتو، حيث سأله جوسيب بيدريرول مباشرة عما إذا كان يعجبه الاستماع إلى مورينيو وهو يتحدث كثيرًا عن الحكام. وجاء رد جوتي حاسمًا، إذ قال \"لا، لأن ذلك يمثل ذريعة. أنا أتفق مع ما يقوله، لكنه يظل ذريعة\". وبهذه الطريقة، أوضح أنه قد يتفق مع بعض اعتراضات المدرب البرتغالي، لكنه لا يؤيد تحول الحكام إلى أحد الحجج الرئيسية لتفسير نتائج الفريق. ويرى لاعب ريال مدريد السابق، أن هذا النوع من التصريحات قد يخلق انطباعًا خاطئًا بشأن الصعوبات التي يواجهها الفريق الملكي في المنافسة على لقب الدوري الإسباني. وفي هذا السياق، حذر جوتي، من أن هذا الخطاب قد ينقل فكرة مفادها أن ريال مدريد لا يستطيع الفوز بالدوري الإسباني بسبب الحكام. وقال خلال البرنامج \"يبدو الأمر وكأن ريال مدريد يقول: نحن غير قادرين على الفوز بلقب الدوري بسبب الحكام\". وهو تعليق أراد من خلاله، تسليط الضوء على المسؤولية الرياضية للفريق الملكي، بدلًا من تركيز جزء كبير من النقاش على القرارات التحكيمية. واستغل جوتي مداخلته أيضًا، لتوضيح ما يراه العامل الأساسي للمنافسة على لقب الدوري الإسباني. وبالنسبة إلى جوتي، تكمن النقطة الحاسمة في الحفاظ على مستوى أكثر استقرارًا طوال الموسم، وتجنب فقدان الكثير من النقاط في المباريات المختلفة. وأوضح قائلًا \"في كثير من الأحيان، يتطلب الفوز بالدوري، أن تحاول، في نهاية المطاف، خسارة عدد قليل جدًا من المباريات\". كما عقد مقارنة مع برشلونة، معتبرًا أن الفريق الكتالوني أظهر قدرًا أكبر من الانتظام في مستواه خلال البطولات الأخيرة. وأضاف \"في هذا الجانب، كان برشلونة دائمًا أفضل من ريال مدريد خلال السنوات الأخيرة\". وهكذا، تمثل كلمات جوتي، انتقادًا لخطاب مورينيو بشأن التحكيم من داخل أوساط ريال مدريد. ورغم تفهمه جانبًا من اعتراضات المدرب البرتغالي، فإنه يرى أن ريال مدريد يجب أن ينظر أيضًا إلى مستواه وأدائه إذا أراد استعادة هيمنته على لقب الدوري الإسباني. صحفي مصري، متخصص في الشأن الرياضي، أعمل في موقع كووورة منذ عام 2016. رحلتي الصحفية انطلقت منذ تخرجي من كلية الإعلام جامعة القاهرة (قسم صحافة) في 2011، وانضممت إلى نقابة الصحفيين في عام 2017. وفي كووورة، وجدت الشغف الكروي الذي نشأت عليه منذ الطفولة، بمتابعة أخبار الأندية العالمية، وخاصة ريال مدريد، وكذلك الأندية المصرية، وخاصة الأهلي. رحلتي مع الساحرة المستديرة، بدأت بتشجيع الأهلي المصري منذ نعومة أظافري، ثم متابعة مونديال فرنسا 1998 وأنا في سن 8 أعوام، وارتباطي بالأسطورة زيدان والظاهرة رونالدو والساحر ريفالدو، وأصحاب المهارات في ذلك الوقت أمثال سوكر وبيبيتو وزامورانو وسالاس وأورتيجا، بجانب المهاجمين مايكل أوين وكلويفرت وباتيستوتا وإيتو وتريزيجيه. ومنذ يورو 2004 التي أقيمت في البرتغال، وانتهت بتتويج اليونان، بدأت في متابعة الأسطورة كريستيانو رونالدو، الذي اعتبره \"الأعظم\" في تاريخ كرة القدم، نظرًا لمشواره المبهر بجانب لعبه لصالح ريال مدريد، فريقي المفضل عالميًا. تتلخص خبرتي المهنية في القدرة على كتابة الأخبار وتقديم تحليلات وتغطية الأحداث، سواء العالمية أو المحلية، وكذلك المراجعة الصحفية (الديسك) نشرت خلال فترة عملي مع كووورة، مجموعة سلاسل، منها \"عظماء ولكن\" و\"خيانة مشروعة\" و\" ميركاتو AI \" بجانب مجموعة متنوعة من التقارير. يمكنكم متابعتي من خلال صفحاتي الشخصية على مواقع التواصل الاجتماعي التالية:",
-   "body_from": "page",
-   "publisher_list": true,
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 8
+   "age_minutes": 6
   },
   {
    "id": "c1ca91a31b13",
@@ -1600,7 +1443,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 13
+   "age_minutes": 16
   },
   {
    "id": "992f835f9d38",
@@ -1612,7 +1455,7 @@
    "body_ar": "MD): لن يخوض برشلونة أي مباريات ودية خلال فترتي ذهاب وإياب ملحق دوري أبطال أوروبا (17 و18 و24 و25 فبراير)، في حال تأهل مباشرة إلى دور ال16. ورغم تلقيه عروضًا من دول مثل الكويت وبيرو والصين، رفض النادي الفكرة بناءً على رغبة فليك، الذي يفضّل تجنب إرهاق اللاعبين بمباريات إضافية خلال الموسم.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 15
+   "age_minutes": 18
   },
   {
    "id": "3df05814dfb7",
@@ -1625,7 +1468,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 20
+   "age_minutes": 24
   },
   {
    "id": "defb2bb82044",
@@ -1637,7 +1480,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 23
+   "age_minutes": 26
   },
   {
    "id": "49a67910e8a7",
@@ -1650,7 +1493,7 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 28
+   "age_minutes": 32
   },
   {
    "id": "ef74d2ce2ff8",
@@ -1663,19 +1506,46 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 34
+   "age_minutes": 38
   },
   {
-   "id": "81753de1992d",
-   "title_ar": "فالفيردي يثبت أهميته الكبيرة في مركز الظهير الأيمن، حيث يجمع بين صناعة الفرص وإيقاف المنافسين.",
-   "published_at": "2026-12-11T07:31:23Z",
-   "source": "RealMadRIdArabic18",
-   "url": "https://t.me/RealMadrIdArabic18/385401",
-   "has_image": true,
-   "body_ar": "ال: فالفيردي يثبت أهميته الكبيرة في مركز الظهير الأيمن، حيث يجمع بين صناعة الفرص وإيقاف المنافسين. أمام أرسنال، سجل 3 استرجاعات و3 إبعادات واعتراضًا واحدًا، ولم يسمح بمراوغته، مع نسبة نجاح بلغت 88% في التمرير. فالفيردي رابع أكثر لاعبي ريال مدريد مشاركة هذا الموسم ب1,663 دقيقة، أي 88% من إجمالي الدقائق، وبدأ أساسيًا في 19 مباراة من أصل 21.",
-   "body_kind": "post",
+   "id": "dc01b9b7d899",
+   "title_ar": "الزمالك يترقب موقف 9 لاعبين أمام سموحة في الدوري",
+   "published_at": "2026-12-11T07:47:12Z",
+   "source": "elwatannews",
+   "url": "https://www.elwatannews.com/news/details/8414612",
+   "body_ar": "تتواصل التحركات داخل نادي الزمالك من أجل حسم ملف الإصابات قبل المواجهة المرتقبة أمام سموحة، المقرر إقامتها مساء الاثنين المقبل، ضمن منافسات الجولة الحادية عشرة من مسابقة الدوري المصري الممتاز، في ظل رغبة معتمد جمال، المدير الفني للفريق، في استعادة أكبر عدد من العناصر المصابة وتجهيز القوة الضاربة للأبيض قبل اللقاء. ويتابع الجهاز الفني والطبي في الزمالك عن كثب عدد من الملفات الخاصة باللاعبين، بحسب تقرير قناة أون سبورت، وفي مقدمتها موقف الثنائي عدي الدباغ وآدم كايد، إلى جانب مجموعة من العناصر التي يسعى الجهاز الفني للاطمئنان على حالتها، وتحديد مدى قدرتها على العودة للمشاركة خلال الفترة المقبلة. ويأتي عدي الدباغ على رأس الملفات التي تشغل معتمد جمال، إذ ينتظر المدير الفني تقرير الجهاز الطبي بشأن تطورات إصابته ومدى استجابته للبرنامج العلاجي والتأهيلي، خاصة أن غياب المهاجم الفلسطيني يمثل تحديا للجهاز الفني في ظل الحاجة إلى حلول هجومية متنوعة. ويترقب الجهاز الفني أيضا موقف آدم كايد، الذي يعاني من آلام في عضلة السمانة، ويخضع لمتابعة طبية لتحديد موعد عودته، بجانب محمد السيد ومحمد إبراهيم وأحمد الجفالي وحسام أشرف ومحمد إسماعيل، إذ يسعى معتمد جمال لمعرفة مدى جاهزية كل لاعب قبل صدام سموحة. ووفق التقرير أيضا تشير آخر التطورات إلى وجود مؤشرات إيجابية بشأن بعض الأسماء، بعدما تماثل مصطفى الزناري للشفاء من تمزق العضلة الخلفية، ومحمد حمد من إصابة جزع الكاحل، مع اقتراب انتظامهما في التدريبات الجماعية اليوم استعدادا للقاء المقبل. وفي المقابل، يستعيد الزمالك خدمات محمود حمدي الونش، مدافع الفريق، خلال مواجهة سموحة المقبلة، بعدما غاب عن مباراة المصري البورسعيدي الأخيرة بسبب الإيقاف لتراكم البطاقات الصفراء، ليمنح عودته إضافة مهمة لخط الدفاع، ويزيد الخيارات المتاحة أمام معتمد جمال في تشكيل الأبيض. ويستعد الزمالك لمواجهة سموحة في الخامسة مساء الاثنين 14 ديسمبر، على استاد برج العرب بالإسكندرية، ضمن منافسات الجولة الحادية عشرة من الدوري المصري الممتاز، في لقاء يتطلع خلاله الأبيض لحصد النقاط الثلاث ومواصلة المنافسة على صدارة المسابقة. تراجع سعر جرام 21 اليوم الخميس 10-12-2026 خلال التعاملات المسائية رسميا.. نتنياهو يفقد منصبه وآيزنكوت ينال ثقة الكنيست رئيسا جديدا للوزراء في إسرائيل |عاجل جدول ترتيب الدوري بعد ثنائية الأهلي في غزل المحلة.. بيراميدز يتصدر «لا هدنة قبل الانسحاب».. بوتين يفجر مفاجآت في مؤتمر صحفي بشأن أوكرانيا «الأرصاد» تحذر من أجواء شديدة البرودة وأمطار غزيرة على المحافظات وسيناء اليوم إعلام فلسطيني: اشتباكات بين مقاومين وقوات الاحتلال بمخيم بلاطة شرق نابلس",
+   "body_from": "page",
+   "publisher_list": true,
+   "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 51
+   "age_minutes": 39
+  },
+  {
+   "id": "398ceca5fd40",
+   "title_ar": "بيان رسمي.. خوسيلو يرد على تورطه بحادث دهس وهروب في مدريد",
+   "published_at": "2026-12-11T08:16:06Z",
+   "source": "kooora",
+   "url": "https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D9%82%D8%AF%D9%85/%D8%A3%D8%AE%D8%A8%D8%A7%D8%B1/%D8%A8%D9%8A%D8%A7%D9%86-%D8%B1%D8%B3%D9%85%D9%8A--%D8%AE%D9%88%D8%B3%D9%8A%D9%84%D9%88-%D9%8A%D8%B1%D8%AF-%D8%B9%D9%84%D9%89-%D8%AA%D9%88%D8%B1%D8%B7%D9%87-%D8%A8%D8%AD%D8%A7%D8%AF%D8%AB-%D8%AF%D9%87%D8%B3-%D9%88%D9%87%D8%B1%D9%88%D8%A8-%D9%81%D9%8A-%D9%85%D8%AF%D8%B1%D9%8A%D8%AF/blt77fe7119f7fd6c0d",
+   "body_ar": "نفى خوسيلو، نجم السيلية، تورطه في حادث دهس أعقبه هروب، وقع في مدينة ألكوركون بالعاصمة الإسبانية مدريد، بعدما ارتبط اسمه بالواقعة التي تخضع للتحقيق، وأسفرت عن إصابة رجل يبلغ من العمر 42 عامًا. واضطر خوسيلو إلى إصدار بيان رسمي للرد على التقارير التي ربطته بالحادث المزعوم، والذي وقع يوم 20 نوفمبر الماضي، مؤكدًا أنه لم يكن موجودًا في إسبانيا وقت وقوع الحادث. وتعود أسباب ارتباط اسم خوسيلو بالواقعة إلى أن السيارة المشتبه في تورطها بالحادث، وهي من طراز \"ميني كاونتريمان\"، مسجلة باسمه، رغم أن أحد أقارب اللاعب كان يقودها، وفقًا للمعلومات المتداولة. وأوضحت التقارير المنشورة أن السيارة اصطدمت بمركبة أخرى على الطريق السريع \"إيه 5\"، بالقرب من مدينة ألكوركون، قبل أن يفر قائد سيارة \"ميني\" من موقع الحادث. وأضافت أن السائق دهس، خلال محاولته الهروب، الشخص الذي كان يستقل السيارة الأخرى، بعدما ترجل منها عقب التصادم. وأمام انتشار هذه الاتهامات وتداعياتها، قرر خوسيلو الرد عليها من خلال بيان رسمي، نفى فيه وجوده داخل إسبانيا وقت وقوع الحادث، مؤكدًا أنه كان في قطر. قال خوسيلو المعلومات التالية في بيانه ، ردًا على الاتهامات التي نشرتها وسائل إعلام مختلفة خلال الساعات الماضية بشأنه: 2. كنت في قطر، البلد الذي أقيم فيه مع عائلتي وأمارس فيه مسيرتي المهنية. 3. أحترم الحق في الحصول على المعلومات والعمل الذي يؤديه العاملون في المجال الإعلامي. ومع ذلك، فإن التأكيد أو التلميح إلى أنني كنت حاضرًا أو شاركت في هذه الوقائع أمر غير صحيح، ويتسبب في إلحاق ضرر بالغ بشرفي وصورتي. ولهذا السبب، أصدرت تعليماتي إلى محاميّ باتخاذ الإجراءات القانونية المدنية، والجنائية عند الاقتضاء، المنصوص عليها في القانون الأساسي رقم 1 لسنة 1982، ضد أي وسيلة إعلامية أو شخص ينشر أو يروج لهذا الادعاء، دون الإخلال بحقي في طلب تصحيح المعلومات، وفقًا للقانون الأساسي رقم 2 لسنة 1984. 4. أطلب من وسائل الإعلام التحقق من المعلومات ومقارنتها بمصادرها قبل نشرها، وتصحيح الأخبار التي وضعتني في مكان لم أكن موجودًا فيه. بدأت رحلتي في عالم الصحافة عام 2012 من بوابة جريدة التحرير المصرية، حيث تخصصت في البداية بمجال السياسة المحلية قبل أن تتحول الدفة إلى عالم الرياضية بدءًا من عام 2014 من خلال جريدة التحرير ثم انتقلت إلى الكتابة بجريدتي الفريق والمقال. وبعد أن كنت متخصصا في تغطية الكرة المحلية في مصر، بدأت رحلتي مع الكرة العالمية عبر بوابة العين الرياضية في عام 2018 لمدة 6 أشهر، قبل أن أحقق حلم الانضمام إلى كتيبة كووورة أكبر موقع رياضي عالمي لاستمر في مطاردة شغفي بالكرة الأوروبية منذ مطلع القرن الحالي. أهوى مشاهدة الكرة العالمية بشكل منذ كأس العالم 1998، لكن بدأت قصتي في عشق الكرة الأوروبية مع بدء متابعة دوري أبطال أوروبا في مطلع القرن الحالي والذي بدوره جعلني أتعلق تحديدا بالكرة الإيطالية وخاصة بمتابعة كل ما يخص أي سي ميلان النادي الذي قررت تشجيعه بدون أي مقدمات منذ مشاهدة أول مباراة له.. ورغم إعجابي لبعض الفترات في الصغر بآرسنال وبرشلونة ومانشستر يونايتد، لكن استحوذ الروسونيري على مكانة خاصة في قلبي حتى الآن. أتخصص في مجال ترجمة الأخبار العالمية وما يتبعها من إشباع شغف متابعة كواليس الصفقات والأحداث الخفية داخل غرف ملابس الفرق التي تنشرها الصحف العالمية. أما عن تشكيلتي المفضلة عبر التاريخ، فأضع جيانلويجي بوفون في حراسة المرمى، وأمامَه رباعي الدفاع: روبرتو كارلوس، باولو مالديني، أليساندرو نيستا، وكافو. في الوسط أعتمد على الثلاثي: كلارينس سيدورف، لوكا مودريتش، وزين الدين زيدان.. وفي الهجوم سأضع أسطورتي ريكاردو كاكا إلى جانب رونالدينيو وزلاتان إبراهيموفيتش.نشرت خلال عملي في كووورة العديد من التقارير والقصص والتحليلات أبرزها: رودريجو.. من طفل الريمونتادا إلى الرجل الغامض في مشروع ألونسو",
+   "body_from": "page",
+   "publisher_list": true,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 10
+  },
+  {
+   "id": "9942bedfbbb4",
+   "title_ar": "أسطورة الريال يحرج مورينيو: الحكام ليسوا شماعة الإخفاق",
+   "published_at": "2026-12-11T08:14:23Z",
+   "source": "kooora",
+   "url": "https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D9%82%D8%AF%D9%85/%D8%A3%D8%AE%D8%A8%D8%A7%D8%B1/%D8%A7%D9%94%D8%B3%D8%B7%D9%88%D8%B1%D8%A9-%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D9%84-%D9%8A%D8%AD%D8%B1%D8%AC-%D9%85%D9%88%D8%B1%D9%8A%D9%86%D9%8A%D9%88-%D8%A7%D9%84%D8%AD%D9%83%D8%A7%D9%85-%D9%84%D9%8A%D8%B3%D9%88%D8%A7-%D8%B4%D9%85%D8%A7%D8%B9%D8%A9-%D8%A7%D9%84%D8%A7%D9%95%D8%AE%D9%81%D8%A7%D9%82/bltd9306fc2ffc51c32",
+   "body_ar": "أثارت تصريحات المدرب جوزيه مورينيو المتكررة بشأن القرارات التحكيمية، جدلًا داخل أوساط ريال مدريد. وذكرت صحيفة سبورت ، أن جوتي أسطورة ريال مدريد، خرج ليوجه انتقادًا واضحًا لخطاب المدرب البرتغالي. ورغم اتفاقه مع بعض اعتراضات مورينيو، حذّر جوتي، من تحول الشكاوى إلى ذريعة لتبرير تعثر الفريق الملكي، مؤكدًا أن استعادة لقب الدوري الإسباني، تتطلب التركيز على الأداء وتحقيق الانتظام، بدلًا من تعليق الإخفاقات على شماعة التحكيم. وتحدث جوتي عن هذه المسألة خلال مشاركته في برنامج التشيرينجيتو، حيث سأله جوسيب بيدريرول مباشرة عما إذا كان يعجبه الاستماع إلى مورينيو وهو يتحدث كثيرًا عن الحكام. وجاء رد جوتي حاسمًا، إذ قال \"لا، لأن ذلك يمثل ذريعة. أنا أتفق مع ما يقوله، لكنه يظل ذريعة\". وبهذه الطريقة، أوضح أنه قد يتفق مع بعض اعتراضات المدرب البرتغالي، لكنه لا يؤيد تحول الحكام إلى أحد الحجج الرئيسية لتفسير نتائج الفريق. ويرى لاعب ريال مدريد السابق، أن هذا النوع من التصريحات قد يخلق انطباعًا خاطئًا بشأن الصعوبات التي يواجهها الفريق الملكي في المنافسة على لقب الدوري الإسباني. وفي هذا السياق، حذر جوتي، من أن هذا الخطاب قد ينقل فكرة مفادها أن ريال مدريد لا يستطيع الفوز بالدوري الإسباني بسبب الحكام. وقال خلال البرنامج \"يبدو الأمر وكأن ريال مدريد يقول: نحن غير قادرين على الفوز بلقب الدوري بسبب الحكام\". وهو تعليق أراد من خلاله، تسليط الضوء على المسؤولية الرياضية للفريق الملكي، بدلًا من تركيز جزء كبير من النقاش على القرارات التحكيمية. واستغل جوتي مداخلته أيضًا، لتوضيح ما يراه العامل الأساسي للمنافسة على لقب الدوري الإسباني. وبالنسبة إلى جوتي، تكمن النقطة الحاسمة في الحفاظ على مستوى أكثر استقرارًا طوال الموسم، وتجنب فقدان الكثير من النقاط في المباريات المختلفة. وأوضح قائلًا \"في كثير من الأحيان، يتطلب الفوز بالدوري، أن تحاول، في نهاية المطاف، خسارة عدد قليل جدًا من المباريات\". كما عقد مقارنة مع برشلونة، معتبرًا أن الفريق الكتالوني أظهر قدرًا أكبر من الانتظام في مستواه خلال البطولات الأخيرة. وأضاف \"في هذا الجانب، كان برشلونة دائمًا أفضل من ريال مدريد خلال السنوات الأخيرة\". وهكذا، تمثل كلمات جوتي، انتقادًا لخطاب مورينيو بشأن التحكيم من داخل أوساط ريال مدريد. ورغم تفهمه جانبًا من اعتراضات المدرب البرتغالي، فإنه يرى أن ريال مدريد يجب أن ينظر أيضًا إلى مستواه وأدائه إذا أراد استعادة هيمنته على لقب الدوري الإسباني. صحفي مصري، متخصص في الشأن الرياضي، أعمل في موقع كووورة منذ عام 2016. رحلتي الصحفية انطلقت منذ تخرجي من كلية الإعلام جامعة القاهرة (قسم صحافة) في 2011، وانضممت إلى نقابة الصحفيين في عام 2017. وفي كووورة، وجدت الشغف الكروي الذي نشأت عليه منذ الطفولة، بمتابعة أخبار الأندية العالمية، وخاصة ريال مدريد، وكذلك الأندية المصرية، وخاصة الأهلي. رحلتي مع الساحرة المستديرة، بدأت بتشجيع الأهلي المصري منذ نعومة أظافري، ثم متابعة مونديال فرنسا 1998 وأنا في سن 8 أعوام، وارتباطي بالأسطورة زيدان والظاهرة رونالدو والساحر ريفالدو، وأصحاب المهارات في ذلك الوقت أمثال سوكر وبيبيتو وزامورانو وسالاس وأورتيجا، بجانب المهاجمين مايكل أوين وكلويفرت وباتيستوتا وإيتو وتريزيجيه. ومنذ يورو 2004 التي أقيمت في البرتغال، وانتهت بتتويج اليونان، بدأت في متابعة الأسطورة كريستيانو رونالدو، الذي اعتبره \"الأعظم\" في تاريخ كرة القدم، نظرًا لمشواره المبهر بجانب لعبه لصالح ريال مدريد، فريقي المفضل عالميًا. تتلخص خبرتي المهنية في القدرة على كتابة الأخبار وتقديم تحليلات وتغطية الأحداث، سواء العالمية أو المحلية، وكذلك المراجعة الصحفية (الديسك) نشرت خلال فترة عملي مع كووورة، مجموعة سلاسل، منها \"عظماء ولكن\" و\"خيانة مشروعة\" و\" ميركاتو AI \" بجانب مجموعة متنوعة من التقارير. يمكنكم متابعتي من خلال صفحاتي الشخصية على مواقع التواصل الاجتماعي التالية:",
+   "body_from": "page",
+   "publisher_list": true,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 12
   },
   {
    "id": "29095c457fc0",
@@ -1685,7 +1555,7 @@
    "url": "https://www.yallakora.com/egyptian-league/3031/news/577408/%d8%ba%d8%b2%d9%84-%d8%a7%d9%84%d9%85%d8%ad%d9%84%d8%a9-%d9%85%d9%87%d8%a7%d8%ac%d9%85%d8%a7-%d8%a7%d9%84%d8%aa%d8%ad%d9%83%d9%8a%d9%85-%d8%a3%d9%81%d8%b3%d8%af%d9%88%d8%a7-%d9%87%d8%ac%d9%85%d8%a7%d8%aa%d9%86%d8%a7-%d9%88%d9%87%d8%af%d9%81%d8%a7-%d8%a7%d9%84%d8%a3%d9%87%d9%84%d9%8a-%d8%ba%d9%8a%d8%b1-%d8%b5%d8%ad%d9%8a%d8%ad%d9%8a%d9%86",
    "publisher_list": true,
    "body_kind": "none",
-   "age_minutes": 10
+   "age_minutes": 14
   },
   {
    "id": "bb68ef633d1a",
@@ -1698,7 +1568,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 18
+   "age_minutes": 21
   },
   {
    "id": "43eea92f47fd",
@@ -1711,7 +1581,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 22
+   "age_minutes": 26
   },
   {
    "id": "8aea5a563062",
@@ -1724,7 +1594,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 24
+   "age_minutes": 28
   },
   {
    "id": "cab97e0ab2b9",
@@ -1737,7 +1607,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 31
+   "age_minutes": 34
   },
   {
    "id": "9614dac178cb",
@@ -1750,7 +1620,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 33
+   "age_minutes": 37
   },
   {
    "id": "bf64bd993c25",
@@ -1763,7 +1633,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 34
+   "age_minutes": 38
   },
   {
    "id": "e044101a4579",
@@ -1775,7 +1645,7 @@
    "body_ar": "غاري نيفيل: أعتقد أن هبوط مانشستر سيتي، ثم توفير فرصة الصعود مرة أخرى إلى الدوري الإنجليزي الممتاز، ليس عقابًا مناسبًا؛ مجرد الهبوط والعودة الفورية لا يكفي...",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 35
+   "age_minutes": 38
   },
   {
    "id": "84b4ed8e8368",
@@ -1788,7 +1658,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 38
+   "age_minutes": 41
   },
   {
    "id": "11afe92fc92d",
@@ -1801,7 +1671,32 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 47
+   "age_minutes": 50
+  },
+  {
+   "id": "cccf54bed46f",
+   "title_ar": "بعد أنباء عودته للدوري المصري.. ماذا قدم قندوسي مع لوجانو قبل ميركاتو يناير؟",
+   "published_at": "2026-12-11T07:31:36Z",
+   "source": "elwatannews",
+   "url": "https://www.elwatannews.com/news/details/8414604",
+   "body_ar": "استعاد الجزائري أحمد قندوسي، لاعب وسط فريق لوجانو السويسري، جزء كبيرًا من مستواه بعد عودته إلى المشاركة في المباريات، عقب فترة غياب طويلة بسبب الإصابة الخطيرة التي تعرض لها. وكشف موقع «أفريكا فوت» الفرنسي أن قندوسي شارك مع فريقه السويسري خلال الموسم الحالي، في 19 مباراة بمختلف المسابقات، نجح خلالها في تسجيل هدفين وصناعة مثلهما، ليصل إجمالي مساهماته التهديفية إلى 4 أهداف. ويحيط الغموض بمستقبل اللاعب، خاصة مع وجود احتمالية لرحيله عن لوجانو خلال يناير المقبل، والعودة إلى الدوري المصري، الذي سبق أن خاض فيه تجربتين مع الأهلي وسيراميكا كليوباترا. وأشار التقرير إلى أن نصر يحيى، وكيل أعمال اللاعب، أكد أن معظم العروض المتاحة أمام قندوسي في الوقت الحالي تأتي من أندية مصرية، وهو ما يجعل العودة إلى الملاعب المصرية أحد السيناريوهات المطروحة بقوة. وكان قندوسي قد ظهر بصورة جيدة خلال تجربته مع سيراميكا كليوباترا، بعدما واجه صعوبات في إثبات نفسه خلال فترته مع الأهلي، قبل الانتقال إلى سويسرا لخوض تجربة جديدة. تراجع سعر جرام 21 اليوم الخميس 10-12-2026 خلال التعاملات المسائية رسميا.. نتنياهو يفقد منصبه وآيزنكوت ينال ثقة الكنيست رئيسا جديدا للوزراء في إسرائيل |عاجل جدول ترتيب الدوري بعد ثنائية الأهلي في غزل المحلة.. بيراميدز يتصدر «لا هدنة قبل الانسحاب».. بوتين يفجر مفاجآت في مؤتمر صحفي بشأن أوكرانيا «الأرصاد» تحذر من أجواء شديدة البرودة وأمطار غزيرة على المحافظات وسيناء اليوم إعلام فلسطيني: اشتباكات بين مقاومين وقوات الاحتلال بمخيم بلاطة شرق نابلس",
+   "body_from": "page",
+   "publisher_list": true,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 55
+  },
+  {
+   "id": "81753de1992d",
+   "title_ar": "فالفيردي يثبت أهميته الكبيرة في مركز الظهير الأيمن، حيث يجمع بين صناعة الفرص وإيقاف المنافسين.",
+   "published_at": "2026-12-11T07:31:23Z",
+   "source": "RealMadRIdArabic18",
+   "url": "https://t.me/RealMadrIdArabic18/385401",
+   "has_image": true,
+   "body_ar": "ال: فالفيردي يثبت أهميته الكبيرة في مركز الظهير الأيمن، حيث يجمع بين صناعة الفرص وإيقاف المنافسين. أمام أرسنال، سجل 3 استرجاعات و3 إبعادات واعتراضًا واحدًا، ولم يسمح بمراوغته، مع نسبة نجاح بلغت 88% في التمرير. فالفيردي رابع أكثر لاعبي ريال مدريد مشاركة هذا الموسم ب1,663 دقيقة، أي 88% من إجمالي الدقائق، وبدأ أساسيًا في 19 مباراة من أصل 21.",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 55
   },
   {
    "id": "253627813e1b",
@@ -1814,7 +1709,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 52
+   "age_minutes": 55
   },
   {
    "id": "900cc16a97fb",
@@ -1826,7 +1721,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 53
+   "age_minutes": 56
   },
   {
    "id": "c570c3156c1d",
@@ -1839,7 +1734,20 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 56
+   "age_minutes": 60
+  },
+  {
+   "id": "0a76dd900a8a",
+   "title_ar": "موعد مباراة بيراميدز والبنك الأهلي في الدوري.. 24 ساعة راحة بقرار موكوينا",
+   "published_at": "2026-12-11T07:26:32Z",
+   "source": "elwatannews",
+   "url": "https://www.elwatannews.com/news/details/8414602",
+   "body_ar": "يستعد الفريق الأول لكرة القدم بنادي بيراميدز لمواجهة البنك الأهلي، ضمن منافسات الجولة الحادية عشرة من بطولة الدوري الممتاز 2026-2027، في لقاء يسعى خلاله الفريق السماوي لمواصلة انتصاراته والحفاظ على صدارة جدول ترتيب المسابقة. تقام مباراة بيراميدز والبنك الأهلي يوم الاثنين 14 ديسمبر الجاري، عند تمام الساعة الثامنة مساءً بتوقيت القاهرة، وسيتم بث اللقاء عبر قناة أون سبورت ماكس. ويدخل بيراميدز المواجهة بمعنويات مرتفعة، بعدما حقق الفوز على بتروجت بهدفين دون رد، في الجولة العاشرة من المسابقة، ليواصل نتائجه القوية وانتصاراته في الدوري، وعلى الجانب الآخر، يخوض البنك الأهلي اللقاء بعد فوز كبير على الجونة بثلاثية نظيفة، في الجولة نفسها، ليحصل الفريق على دفعة معنوية مهمة قبل مواجهة الفريق السماوي. وكان الجنوب إفريقي رولاني موكوينا المدير الفني لفريق بيراميدز، قد قرر منح اللاعبين راحة سلبية من التدريبات لمدة 24 ساعة بعد الفوز على منتخب السويس بتروجت في الدوري، ومن المقرر أن يستأنف الفريق تدريباته بداية من غد السبت استعدادا لمواجهة البنك الأهلي يوم الاثنين المقبل. ويتصدر بيراميدز جدول ترتيب الدوري برصيد 30 نقطة، بعدما حقق العلامة الكاملة بالفوز في 10 مباريات، بينما يحتل البنك الأهلي المركز السابع برصيد 15 نقطة. تراجع سعر جرام 21 اليوم الخميس 10-12-2026 خلال التعاملات المسائية رسميا.. نتنياهو يفقد منصبه وآيزنكوت ينال ثقة الكنيست رئيسا جديدا للوزراء في إسرائيل |عاجل جدول ترتيب الدوري بعد ثنائية الأهلي في غزل المحلة.. بيراميدز يتصدر «لا هدنة قبل الانسحاب».. بوتين يفجر مفاجآت في مؤتمر صحفي بشأن أوكرانيا «الأرصاد» تحذر من أجواء شديدة البرودة وأمطار غزيرة على المحافظات وسيناء اليوم إعلام فلسطيني: اشتباكات بين مقاومين وقوات الاحتلال بمخيم بلاطة شرق نابلس",
+   "body_from": "page",
+   "publisher_list": true,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 60
   },
   {
    "id": "16609a4beca9",
@@ -1851,7 +1759,7 @@
    "body_ar": "ال: ريال مدريد يترقب حالة فيدي فالفيردي بعد شعوره بانزعاج في وتر أخيل خلال مواجهة أرسنال، ما دفعه لتغييره. النادي ينقل رسائل مطمئنة، مؤكدًا أن الأمر ليس إصابة متكررة أو مشكلة يعاني منها منذ فترة، بل انزعاج عابر. لكن إذا استمر الألم، فسيخضع اللاعب لفحوصات طبية اليوم.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 58
+   "age_minutes": 61
   },
   {
    "id": "bc878608a287",
@@ -1863,8 +1771,28 @@
    "body_ar": "إريك كانتونا، ( اسطورة مانشستر يونايتد و منتخب فرنسا ): من الواضح أن لامين يامال لاعب استثنائي. ولكن الأكثر استثنائية هو أن مازال لديه هامش كبير للتطور، وأنه يمكن أن يصبح أفضل مما هو عليه الآن. تقاس المسيرة الكروية على مدى 15 عام؛ لذا آمل أن يواصل العمل والتطور، لأنه قد يصبح بشكل نهائي أفضل لاعب في التاريخ.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 59,
-   "carried_at": "2026-12-11T08:23:20Z"
+   "age_minutes": 62,
+   "carried_at": "2026-12-11T08:26:49Z"
+  },
+  {
+   "id": "328b3f4b384d",
+   "title_ar": "جيري كاردينالي مالك ميلان: ضم إندريك؟ لا نستبق الأحداث، لكنني أعمل على ذلك كل يوم.",
+   "published_at": "2026-12-11T07:23:26Z",
+   "source": "x:Khzammm",
+   "url": "https://x.com/Khzammm/status/2131288733186195490",
+   "body_kind": "none",
+   "age_minutes": 63
+  },
+  {
+   "id": "aef035796bda",
+   "title_ar": "احمد عفيفي: كان بإمكان مورينيو إخراج مبابي وإشراك فينيسيوس، لكنه أراد أن يجعل لهذه المباراة",
+   "published_at": "2026-12-11T07:20:43Z",
+   "source": "x:Khzammm",
+   "url": "https://x.com/Khzammm/status/2131282862616047814",
+   "body_ar": "أفضل مباراة لريال مدريد هذا الموسم كانت من دون فينيسيوس!",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 66
   },
   {
    "id": "da058a117d9f",
@@ -1876,8 +1804,8 @@
    "body_ar": "بيير أوباميانغ، هذا الأمر لا أغيره؛ بيدري، بالنسبة لي بيدري هو الأفضل. رغم أن لامين يامال أعجبني كثيراً عندما لعب ضدنا، لم أكن أتوقع أنه يستطيع اللعب أيضاً ببساطة ومع هذه الجودة العالية، انه جيد جداً. لمن كنت ستمنح الكرة الذهبية لو كان القرار بيدك سوف أعطيها الى لامين أو بيدري، لكن بيدري اعتبره من كوكب آخر.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 63,
-   "carried_at": "2026-12-11T08:23:20Z",
+   "age_minutes": 66,
+   "carried_at": "2026-12-11T08:26:49Z",
    "graphic_retry_at": "2026-12-11T08:13:47Z"
   },
   {
@@ -1890,8 +1818,8 @@
    "body_ar": "عادل باير ليفركوزن الرقم القياسي للدوري الأوروبي، باستقباله هدفًا واحدًا فقط خلال 6 مباريات، وهو رقم لم يحققه من قبل سوى دينامو زغرب في موسم 2020/21، وريد بول سالزبورغ في موسم 2017/18، وستاندرد لييغ في موسم 2011/12.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 67,
-   "carried_at": "2026-12-11T08:23:20Z"
+   "age_minutes": 70,
+   "carried_at": "2026-12-11T08:26:49Z"
   },
   {
    "id": "0d7f0c799bbf",
@@ -1904,7 +1832,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 68
+   "age_minutes": 71
   },
   {
    "id": "722ef7bbfca4",
@@ -1917,7 +1845,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 69
+   "age_minutes": 73
   },
   {
    "id": "6905e605c7d1",
@@ -1930,7 +1858,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 86
+   "age_minutes": 89
   },
   {
    "id": "830cedf99043",
@@ -1943,7 +1871,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 95
+   "age_minutes": 98
   },
   {
    "id": "e837e3d0c99d",
@@ -1956,7 +1884,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 102
+   "age_minutes": 106
   },
   {
    "id": "b1a11bb2a99b",
@@ -1968,7 +1896,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 113
+   "age_minutes": 116
   },
   {
    "id": "68904197e598",
@@ -1981,7 +1909,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 115
+   "age_minutes": 118
   },
   {
    "id": "3096d47e7830",
@@ -1989,12 +1917,13 @@
    "published_at": "2026-12-11T06:23:27Z",
    "source": "elwatannews",
    "url": "https://www.elwatannews.com/news/details/8414583",
+   "past_window": true,
    "body_ar": "يخوض منتخب مصر للشباب للهوكي مواجهة جديدة أمام نظيره الكيني، في الرابعة مساء اليوم، ضمن منافسات تحديد المراكز من الخامس إلى الثامن، ببطولة كأس العالم للشباب المقامة على ملاعب نادي الزمالك للهوكي. وتأتي المواجهة بعدما خاض منتخب مصر مباراة قوية أمام النمسا، انتهت بالتعادل بنتيجة 4-4، في لقاء أهدر خلاله الفراعنة فرصة تحقيق الفوز بنتيجة كبيرة، رغم حصولهم على أربع فرص من ضربات الجزاء، إلا أن عدم التركيز وتألق حارس مرمى المنتخب النمساوي حالا دون استغلالها بالشكل المطلوب. ويدخل المنتخب المصري مواجهة كينيا بقيادة أحمد زكريا، المدير الفني، بحثا عن تحقيق الفوز وتعويض خسارته من المنتخب الكيني في المواجهة السابقة بنتيجة 7-5، بفارق هدفين، في مباراة تأثر خلالها الفراعنة بغياب لاعبين بعد استبعادهما بسبب الإنذارات، ليكمل المنتخب اللقاء بصفوف غير مكتملة. ويسعى الجهاز الفني واللاعبون إلى تقديم أداء قوي أمام كينيا، واستغلال الفرص المتاحة بشكل أفضل، من أجل إنهاء مشوار المنتخب في البطولة بنتيجة إيجابية وتحقيق مركز متقدم في منافسات كأس العالم . تراجع سعر جرام 21 اليوم الخميس 10-12-2026 خلال التعاملات المسائية رسميا.. نتنياهو يفقد منصبه وآيزنكوت ينال ثقة الكنيست رئيسا جديدا للوزراء في إسرائيل |عاجل جدول ترتيب الدوري بعد ثنائية الأهلي في غزل المحلة.. بيراميدز يتصدر «لا هدنة قبل الانسحاب».. بوتين يفجر مفاجآت في مؤتمر صحفي بشأن أوكرانيا «الأرصاد» تحذر من أجواء شديدة البرودة وأمطار غزيرة على المحافظات وسيناء اليوم إعلام فلسطيني: اشتباكات بين مقاومين وقوات الاحتلال بمخيم بلاطة شرق نابلس",
    "body_from": "page",
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 119
+   "age_minutes": 123
   },
   {
    "id": "707a9e52360b",
@@ -2008,7 +1937,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 123
+   "age_minutes": 126
   },
   {
    "id": "241f40bd789c",
@@ -2022,7 +1951,7 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 128
+   "age_minutes": 131
   },
   {
    "id": "9258d7f703c1",
@@ -2035,7 +1964,7 @@
    "past_window": true,
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 138
+   "age_minutes": 141
   },
   {
    "id": "736fe254c371",
@@ -2048,7 +1977,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 143
+   "age_minutes": 146
   },
   {
    "id": "452eea272b11",
@@ -2061,7 +1990,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 143
+   "age_minutes": 146
   },
   {
    "id": "21918e967cf8",
@@ -2073,8 +2002,8 @@
    "body_ar": "فيرنانديز سانتوس (صحفي)، لم يلعب بعد هذا الموسم بسبب العملية الجراحية في قصبة الساق والنادي لا يراه ضمن خططه على المدى الطويل. هناك إهتمام من أندية في الشرق الأوسط. في الصيف الماضي حاول النادي بيعه، لكن أسينسيو لم يكن يرغب في الرحيل. مورينيو لا يريد أي رحيل أو تعاقدات في يناير، لكن عرضاً جيداً لأسينسيو قد يجعل النادي يعيد التفكير في الأمر.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 178,
-   "carried_at": "2026-12-11T08:23:20Z",
+   "age_minutes": 181,
+   "carried_at": "2026-12-11T08:26:49Z",
    "past_window": true
   },
   {
@@ -2086,7 +2015,7 @@
    "past_window": true,
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 146
+   "age_minutes": 149
   },
   {
    "id": "1040c02bb8cf",
@@ -2100,7 +2029,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 149
+   "age_minutes": 153
   },
   {
    "id": "6db5c5c2aa20",
@@ -2113,7 +2042,7 @@
    "past_window": true,
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 158
+   "age_minutes": 161
   },
   {
    "id": "ec76cc0906c0",
@@ -2127,7 +2056,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 163
+   "age_minutes": 166
   },
   {
    "id": "ad6abd032e02",
@@ -2140,7 +2069,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 173
+   "age_minutes": 176
   },
   {
    "id": "ec9aa6fd43e2",
@@ -2153,7 +2082,7 @@
    "past_window": true,
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 188
+   "age_minutes": 191
   },
   {
    "id": "2238403e38f4",
@@ -2164,7 +2093,7 @@
    "past_window": true,
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 191
+   "age_minutes": 194
   },
   {
    "id": "d656a69caa36",
@@ -2178,7 +2107,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 193
+   "age_minutes": 196
   },
   {
    "id": "4782b1a68c41",
@@ -2189,7 +2118,7 @@
    "past_window": true,
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 194
+   "age_minutes": 197
   },
   {
    "id": "8b418ffce603",
@@ -2203,7 +2132,8 @@
    "publisher_list": false,
    "body_kind": "summary",
    "body_have": "text",
-   "age_minutes": 201
+   "age_minutes": 205,
+   "carried_at": "2026-12-11T08:26:49Z"
   },
   {
    "id": "7ac966b38668",
@@ -2216,7 +2146,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 203
+   "age_minutes": 206
   },
   {
    "id": "e865a5f5ccb1",
@@ -2229,7 +2159,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 233
+   "age_minutes": 236
   }
  ]
 }

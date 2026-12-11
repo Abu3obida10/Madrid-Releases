@@ -96,3 +96,24 @@ class TheRecordedCountIsDataNotABookkeepingLedger(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AChurnedRowTakesItsNameOutOfTheCount(unittest.TestCase):
+    def test_a_departing_players_arabic_name_is_churn_and_not_an_undeclared_leaf(self):
+        old = doc(NAMED)
+        new = doc(NAMED[2:] + [row(None, 'Weidmann'), row(None, 'I. Gruda')])
+        pairs = B.churn_leaves(new, old)[2]
+        leaves = ['competitions/comp/scorers/player_ar=أحمد/player_ar',
+                  'competitions/comp/scorers/player_ar=باسم/player_ar']
+        self.assertEqual(B.data_leaves_only(leaves, pairs, old), [],
+                         'both rows left the list, so both names left with them')
+
+    def test_a_row_that_stayed_and_lost_its_name_is_still_counted(self):
+        old = doc(NAMED)
+        nameless = dict(NAMED[0])
+        del nameless['player_ar']
+        new = doc([nameless] + NAMED[1:])
+        pairs = B.churn_leaves(new, old)[2]
+        leaves = ['competitions/comp/scorers/player_ar=أحمد/player_ar']
+        self.assertEqual(B.data_leaves_only(leaves, pairs, old), leaves,
+                         'this row is still in the list: nothing left, so nothing is excused')

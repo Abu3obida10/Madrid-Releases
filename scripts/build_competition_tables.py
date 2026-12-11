@@ -2902,9 +2902,33 @@ can read is the same as no number. The leaves stay in the document; they are onl
 """
 
 
-def data_leaves_only(paths):
-    """The undeclared leaves that are the competition's data, with the builder's own bookkeeping left out."""
-    return [p for p in (paths or []) if not BOOKKEEPING_LEAF.search(p or '')]
+def data_leaves_only(paths, churn_pairs=(), on_disk=None):
+    """The undeclared leaves that are the competition's data, with the builder's own bookkeeping left out.
+
+    Pipeline parent 2026-12-11: a row that left a list which kept its length took its `player_ar` with it, and that
+    is the same churn one level down. Counting it left a permanent non-zero on a counter whose whole job is to be
+    zero, and a counter that is never zero stops being read - so it is not read on the day it means something.
+    Only a row that is in the old list and NOT in the new one is excused; a row that stayed and lost its name is
+    still counted.
+    """
+    return [p for p in (paths or [])
+            if not BOOKKEEPING_LEAF.search(p or '')
+            and not _left_with_a_churned_row(p, churn_pairs, on_disk)]
+
+
+def _left_with_a_churned_row(path, churn_pairs, on_disk):
+    """True when this leaf belongs to a row that is gone from a list that kept its length."""
+    if not churn_pairs or not isinstance(on_disk, dict):
+        return False
+    parts = (path or '').split('/')
+    if len(parts) < 4 or parts[0] != 'competitions':
+        return False
+    comp, lst, segment = parts[1], parts[2], parts[3]
+    if (comp, lst) not in churn_pairs or '=' not in segment:
+        return False
+    name = segment.split('=', 1)[1]
+    old_rows = ((on_disk.get('competitions') or {}).get(comp) or {}).get(lst) or []
+    return name in {_who(r) for r in old_rows if isinstance(r, dict)}
 
 
 def lost_rows(on_disk, doc, churn_pairs=()):
@@ -3167,8 +3191,9 @@ def write(path, doc, guard=True):
     # loss: a build may shrink only by the leaves its manifest names, for a reason already in data/drop_rules.json,
     # and a leaf that disappears with nothing naming it is refused however the arithmetic comes out.
     _drops = declared_drops.check(path, on_disk, doc) if on_disk is not None else None
+    _churn = churn_leaves(doc, on_disk) if on_disk is not None else (0, 0, set())
     if _drops is not None:
-        _drops['undeclared'] = data_leaves_only(_drops.get('undeclared'))
+        _drops['undeclared'] = data_leaves_only(_drops.get('undeclared'), _churn[2], on_disk)
         for line in declared_drops.describe(_drops):
             print(line)
     write_attempt(doc, after, False, drops=_drops)
@@ -3206,7 +3231,7 @@ def write(path, doc, guard=True):
         # written for exactly that case - its docstring says counting it as thinning is what froze this file - never
         # executed once. It was refusing a build 348 values larger than the file it would not replace. Same shape as
         # a branch that returns before the check that would have caught it.
-        churn_leaves_allowed, churn_lists, churn_pairs = churn_leaves(doc, on_disk)
+        churn_leaves_allowed, churn_lists, churn_pairs = _churn
         churn_records_retired, churn_lines = retired_churn_leaves(doc, on_disk)
         conflicts_retired, conflict_lines = retired_conflict_leaves(doc, on_disk_raw)
         lost = lost_rows(on_disk, doc, churn_pairs)

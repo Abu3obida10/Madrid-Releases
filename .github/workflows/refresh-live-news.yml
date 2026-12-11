@@ -8,8 +8,13 @@ name: refresh-live-news
 # is not already being done. The script, data/news_sources.json and the world feeds stay exactly as
 # they are. To bring it back, restore the cron line below and set include_world back to true.
 on:
-  # schedule:
-  #   - cron: '*/15 * * * *'
+  # 2026-12-11: this schedule was commented out, so the workflow's total run count was 0 and live_news.json - the
+  # ticker on the owner's home screen - was last written 2026-12-06T15:47:41Z. A lane that exists, has a build step
+  # and a push step, and never runs, is not a lane that is quiet; nothing was watching for it.
+  # Every 30 minutes rather than 15: the ticker does not need a quarter-hour cadence and this repo shares a free
+  # Actions allowance with thirty-eight other lanes.
+  schedule:
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 concurrency:
   group: refresh-live-news

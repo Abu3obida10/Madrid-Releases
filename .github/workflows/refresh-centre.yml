@@ -49,8 +49,11 @@ permissions:
   actions: read
 jobs:
   gate:
-    # only a push or a finished live run needs the 8-minute gate; a scheduled or manual run always proceeds
-    if: github.event_name == 'push' || github.event_name == 'workflow_run'
+    # 2026-12-11 (parent): this said `event_name == 'push' || event_name == 'workflow_run'`, and both of those
+    # triggers were removed from `on:` on 2026-12-07. So the job never ran again, `needs.gate.outputs.skip` stayed
+    # empty, and `refresh` below carried `always()` - which meant the one gate in this lane's path could neither run
+    # nor stop anything. A gate that states its verdict and nobody hears it is worse than no gate: it reads as
+    # protection. It now runs on every event, and the job it guards no longer overrides it.
     runs-on: ubuntu-latest
     timeout-minutes: 12
     outputs:
@@ -70,7 +73,9 @@ jobs:
           if [ "$age" -lt 480 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
   refresh:
     needs: gate
-    if: always() && needs.gate.outputs.skip != 'true'
+    # No `always()`: a gate that failed is a gate whose verdict is unknown, and a build on top of it is a build
+    # nobody judged. The debounce output still skips a run that would land inside the 8 minutes of one that passed.
+    if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

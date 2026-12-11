@@ -6768,6 +6768,36 @@ def settle_channel_provenance(doc):
     return not_checked, none_available
 
 
+def matches_without_kickoff_counts(rows):
+    """Every row whose start time no source has published, and every such row that also says nothing about it.
+
+    2026-12-11 (parent 18:05): a match with no kickoff is not a match with a missing field - it is a match nobody
+    knows when it starts, and the ordering, the alerts and the live board all wait on it. The two numbers travel
+    together because they are different facts: a row with no time that writes why is answering the question, and a
+    row with no time that writes nothing is the silent row the rule forbids. Merging them hides the second inside
+    the first, which is how a number stops being read.
+    """
+    missing = []
+    for row in rows or []:
+        if not isinstance(row, dict) or row.get('kickoff_utc'):
+            continue
+        missing.append(row)
+    by_state = {}
+    for row in missing:
+        key = row.get('kickoff_state') or 'unrecorded'
+        by_state[key] = by_state.get(key, 0) + 1
+    silent = [(row.get('match_key') or row.get('canon')) for row in missing
+              if not (row.get('kickoff_reason_ar') or '').strip()]
+    return {
+        'count': len(missing),
+        'by_state': dict(sorted(by_state.items())),
+        'rows_without_reason': silent,
+        'keys': [(row.get('match_key') or row.get('canon')) for row in missing],
+        'counts': 'rows whose start time no source has published, read next to rows_without_reason: a row with '
+                  'no time and no reason is a row that is silent about not knowing when it starts',
+    }
+
+
 def kickoff_conflict_counts(rows, rule_breaks):
     """The kickoff_source block's numbers, each named for the question it answers.
 
@@ -7128,6 +7158,18 @@ def main(argv=None):
     # the field exists at all.
     _origins = kickoff_policy.origin_counts(doc['matches'])
     doc['kickoff_origins'] = _origins
+
+    # 2026-12-11 (parent 18:05): the number of matches nobody knows the start time of, and of those, the ones that
+    # also say nothing about it. Both travel in the file, because a count that lives only in a build log is a count
+    # no reader of the feed can check, and the second number is the defect the first one hides.
+    doc['matches_without_kickoff'] = matches_without_kickoff_counts(doc['matches'])
+    _mwk = doc['matches_without_kickoff']
+    print('matches_without_kickoff: %d row(s) (%s); rows with no written reason: %d%s'
+          % (_mwk['count'],
+             ', '.join('%s %d' % (k, v) for k, v in _mwk['by_state'].items()) or 'none',
+             len(_mwk['rows_without_reason']),
+             (' - ' + ', '.join(str(x) for x in _mwk['rows_without_reason'][:5]))
+             if _mwk['rows_without_reason'] else ''))
     print('kickoff origins: read %d, from a previous record %d, from the schedule %d, unknown %d, no time %d '
           '(key names an hour: %d)'
           % (_origins['read'], _origins['from_previous_record'], _origins['from_competition_schedule'],

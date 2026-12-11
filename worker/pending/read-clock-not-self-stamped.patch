@@ -1,0 +1,38 @@
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -631,7 +631,7 @@
+           const h2=(__pu2?null:(t.home_goals==null?r.score_home:t.home_goals)), a2=(__pu2?null:(t.away_goals==null?r.score_away:t.away_goals));
+           rows.push(Object.assign({},r,{status:(String(t.status||'').toUpperCase()==='FT'?'finished':r.status),
+             minute:(t.minute_frozen?null:(t.minute_text||t.minute||null)),score_home:h2,score_away:a2,
+-            stale:(t.stale===true),status_source:(t.status_source||null),read_at_utc:at,score_as_of_utc:at,score_is_current:((t.stale===true)?false:(t.score_is_current!==false)),overlay_source:'worker-ticks',
++            stale:(t.stale===true),status_source:(t.status_source||null),score_is_current:((t.stale===true)?false:(t.score_is_current!==false)),overlay_source:'worker-ticks',
+             ticks_status:t.status||null,ticks_status_text:t.status_text||null,
+             ticks_phase:t.phase||null,ticks_phase_since_utc:t.phase_since_utc||null,
+             ticks_shootout:t.shootout||null,ticks_shootout_source:t.shootout_source||null,
+@@ -658,7 +658,7 @@
+       const h=(__pu?null:(t.home_goals==null?r.score_home:t.home_goals)), a=(__pu?null:(t.away_goals==null?r.score_away:t.away_goals));
+       const at=new Date(now).toISOString();
+       /* 2026-12-09 (parent 04:52Z): a schedule-generated status may not read live past the lane's 3 h window, and a stale row is never current - Man Utd x Leipzig read live 1-1 with no marker 6.9 h after the whistle. */ const __dead=(t.stale===true||String(t.status||'').toUpperCase()==='FT'||String(t.status||'').toUpperCase()==='UNKNOWN'); const __dst=__dead?((String(t.status||'').toUpperCase()==='FT'||(t.home_goals!=null&&t.away_goals!=null))?'finished':'unknown'):'live'; rows.push(Object.assign({},r,{status:__dst,status_note:(__dead?('tick '+String(t.status||'')+(t.stale===true?' stale':'')+' past the 3 h window'):null),minute:(__dead?null:(t.minute_frozen?null:(t.minute_text||t.minute||r.minute||null))),score_home:h,score_away:a,
+-        stale:(t.stale===true),status_source:(t.status_source||null),read_at_utc:at,score_as_of_utc:at,score_is_current:((t.stale===true)?false:(t.score_is_current!==false)),overlay_source:'worker-ticks',
++        stale:(t.stale===true),status_source:(t.status_source||null),score_is_current:((t.stale===true)?false:(t.score_is_current!==false)),overlay_source:'worker-ticks',
+         ticks_status:t.status||null,ticks_status_text:t.status_text||null,
+         ticks_phase:t.phase||null,ticks_phase_since_utc:t.phase_since_utc||null,
+         ticks_shootout:t.shootout||null,ticks_shootout_source:t.shootout_source||null,
+@@ -698,7 +698,7 @@
+           ticks_phase:t.phase||null,ticks_phase_since_utc:t.phase_since_utc||null,ticks_shootout:t.shootout||null,ticks_shootout_source:t.shootout_source||null,
+           score_home:(live||fin)?t.home_goals:null,score_away:(live||fin)?t.away_goals:null,
+           stadium_ar:null,referee_ar:null,channel_ar:null,commentator_ar:null,channel_disputed:null,
+-          state:'worker_derived',source_url:null,read_at_utc:at,opponent_conflict:null,
++          state:'worker_derived',source_url:null,opponent_conflict:null,
+           note:'added by the worker overlay: this match had no row in the published base',
+           ys_home_team_id:null,ys_away_team_id:null,score_as_of_utc:at,score_is_current:((live||fin)&&t.score_is_current!==false),score_source:t.score_source||null,score_state:(t.score_state||null),stale:(t.stale===true),status_source:(t.status_source||null),overlay_source:'worker-ticks'});
+         added++;
+@@ -708,7 +708,7 @@
+     const stale_ms=lastOk?now-lastOk:null;
+     const ys_urls_n=__ysApply(rows,this.st.ysu,now);
+     const baseAge=src.updated_at?Math.max(0,now-Date.parse(src.updated_at)):null;
+-    const doc=Object.assign({},src,{updated_at:new Date(now).toISOString(),rows,derive_ms:-1,
++    const doc=Object.assign({},src,{rows,derive_ms:-1,
+       status_enum:['not_started','live','finished','scheduled','postponed','unknown'],
+       note:((src.note||'')+' Status also takes "scheduled" and "postponed" - the values the base publishes - and "unknown" when a schedule-generated status outlived its window with no score; status_enum lists the full set.'),
+       derived:'worker-request-time',base_updated_at:src.updated_at||null,

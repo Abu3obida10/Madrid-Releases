@@ -23,8 +23,21 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 NAME = re.compile(r"""['"]([A-Za-z0-9_./-]+\.json)['"]""")
 WRITE = re.compile(r"""json\.dump\(|\.write\(|write_text\(|open\([^)]*['"]w""")
-# the one writer that is a person, not a script: allowed, and each has to say so where it is read
-HAND_WRITTEN = {'lineup_alias_evidence.json', 'served_readers_evidence.json', 'limits.json'}
+# The writer that is a person, not a script. Allowed, and each one says why it is a person and what judges it -
+# 2026-12-12 (parent): the set carried the names and nothing else, so "declared" answered which files and never why,
+# and the next reader could not tell a decision from a gap. A name without a reason here is the defect this file
+# exists to report.
+HAND_WRITTEN = {
+    'limits.json': ('feed-gate thresholds, set by a person from what the layers actually do: scripts/feed_gate/'
+                    'limits.json is read by validate_feeds.py and check_layer_freshness.py --all, both in guards.yml '
+                    'and feed-gate.yml. Not evidence with an age: a number a lane would have to invent.'),
+    'lineup_alias_evidence.json': ('verified lineup name pairs: the pairs were read from source pages and copied in by '
+                                   'a person. Judged by scripts/lineup_alias_evidence_guard.py (age of the newest '
+                                   'pair, --max-age-days) in guards.yml, and read in production by unmapped_coverage.py.'),
+    'served_readers_evidence.json': ('who reads each served file, confirmed by a person once. Judged by '
+                                     'scripts/served_readers_guard.py in guards.yml, and read by make_state.py and '
+                                     'publish_integrity.py.'),
+}
 
 
 def _names(node, consts):
@@ -311,6 +324,7 @@ def main(argv=None):
     print('hand-written and declared: %d' % len(hand))
     for name, entry in sorted(hand.items()):
         print('  %-40s read by %s' % (name, ', '.join(entry['readers'])))
+        print('  %-40s why: %s' % ('', HAND_WRITTEN.get(name) or 'NOT RECORDED - a name with no reason'))
     return 0 if not unknown else 1
 
 

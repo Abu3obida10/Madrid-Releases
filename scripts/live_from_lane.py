@@ -24,6 +24,7 @@ read the lane went green. scripts/mirror_exit.py owns what each code means for t
 import argparse, datetime as dt, io, json, os, re, sys, time, urllib.request
 
 from feed_stamp import save_feed
+import team_name_unify
 import lane_guard
 from live_identity import rekey_rows, row_canon, row_ids, row_key, match_id_of_row
 import resolve_channel_ids as R
@@ -965,10 +966,36 @@ def apply_lane(live, lane, now_iso):
             row['changed_at_utc'] = now_iso
             changed += 1
         touch_read(row, now_iso)
+    # One club, one name. The centre is the only source of a club name: a row that spells it another way takes the
+    # centre's spelling when the two are the same words written twice. A name that adds or drops a word is a different
+    # team (الأهلي / الأهلي المصري, مالي / مالي تحت 17) and is left exactly as it is.
+    moved = unify_names(rows)
+    if moved:
+        changed += moved
     live['last_read_utc'] = now_iso
     if changed:
         live['updated_at'] = now_iso
     return changed
+
+
+_CENTRE_NAMES = {}
+
+
+def set_centre_names(centre_rows):
+    """The centre's rows, by key, for the name check. main() loads the centre for the kickoff reconciliation and
+    hands the same list here, so a mirror run reads it once."""
+    global _CENTRE_NAMES
+    _CENTRE_NAMES = {m.get('match_key'): m for m in (centre_rows or []) if m.get('match_key')}
+
+
+def unify_names(rows):
+    """Take the centre's spelling for each row's club names. Returns how many rows moved."""
+    if not _CENTRE_NAMES:
+        return 0
+    n, _moved, _left = team_name_unify.unify_rows(rows, _CENTRE_NAMES)
+    if _left:
+        print('names: %d left alone because the two names differ by a word, not by spelling' % len(_left))
+    return n
 
 
 def _pair_of(row, fields):
@@ -1223,6 +1250,7 @@ def finish_rows(live, root):
     except Exception as e:  # noqa: BLE001 - without the centre nothing is reconciled, and that is said out loud
         print('centre unavailable for kickoff reconciliation:', e)
         _ce = []
+    set_centre_names(_ce)
     fixed, unjoined, ambiguous, unannounced = reconcile_kickoffs(live.get('rows') or [], _ce)
     # Owner 2026-12-09 (parent, 15:50): a count that only prints when it is not zero is a count nobody reads. The four
     # go into state.json on every run, before the print guard, so a clean cycle records its zeros as well.

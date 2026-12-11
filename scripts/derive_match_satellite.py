@@ -39,6 +39,8 @@ value, so the screen is never built on a guess.
 A satellite row is never published from a line with no recorded source.
 """
 import argparse
+
+import team_name_unify
 import hashlib
 import json
 import os
@@ -751,6 +753,20 @@ def main():
                 feed_applied["not_found"] += 1
         print("channels feed: %d match(es) took the pass's channels (%d rows), %d recorded not_found"
               % (feed_applied["matches"], feed_applied["broadcasts"], feed_applied["not_found"]))
+
+    # One club, one name. The centre is the only source of a club name, so a row that spells it another way takes the
+    # centre's spelling - but only when the two are the same words written twice: a name that adds or drops a word is
+    # a different team (الأهلي / الأهلي المصري, مالي / مالي تحت 17) and is left alone and reported.
+    try:
+        _centre = {m.get("match_key"): m for m in (load(os.path.join(ROOT, "match_center.json")).get("matches") or [])
+                   if m.get("match_key")}
+    except (OSError, ValueError):
+        _centre = {}
+    if _centre:
+        _n, _moved, _left = team_name_unify.unify_rows(out_matches, _centre,
+                                                      (("home", "home_ar"), ("away", "away_ar")))
+        print("names: %d match row(s) took the centre's spelling | %d name(s) left because they differ by a word"
+              % (_n, len(_left)))
 
     prev = {}
     for m in matches_in.get("matches", []):

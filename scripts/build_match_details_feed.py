@@ -77,6 +77,7 @@ S_FOTMOB_H2H = 'FotMob match page (head-to-head block)'
 S_FILGOAL = 'filgoal match page'
 S_YS = 'ysscores match page'
 S_CENTRE = 'published match_center.json'
+S_ARCHIVE = '365scores team results (data/team_results_365.json)'
 S_STATS = 'match_stats.json'
 S_EVENTS = 'match_events.json'
 S_H2H = 'match_h2h.json'
@@ -3174,7 +3175,8 @@ def h2h_block(h):
         return None
     if str(h.get('state') or '') == 'no_rows' and not (h.get('matches') or []):
         return h2h_block_stated({'matches': [], 'finished_matches': h.get('finished_matches') or 0,
-                                 'state': 'no_rows', 'source': S_H2H,
+                                 'state': 'no_rows', 'source': h.get('source') or S_FOTMOB_H2H,
+                                 'source_key': S_H2H,
                                  'source_url': h.get('source_url'), 'read_at_utc': h.get('read_at_utc'),
                                  'unreadable_rows': h.get('unreadable_rows')})
     if h.get('state') != 'ok' or not h.get('matches'):
@@ -3230,7 +3232,11 @@ def h2h_block(h):
     # has to know a block is short should not have to learn that word (parent 2026-12-11 16:20: "الشاشة تقرا اسم واحد
     # مش shown/available اللي شكلها داخلي"). Nothing about the value changes.
     out = {'matches': rows, 'shown': len(rows), 'h2h_count': len(rows),
-           'finished_matches': h.get('finished_matches'), 'source': S_H2H,
+           'finished_matches': h.get('finished_matches'),
+           # The block says the page it was read from, not the file the build read that page out of. `match_h2h.json`
+           # is our own cache: a reader who asks where a meeting came from is asking for the page, and the page is
+           # already here in `source_url`. `source_key` keeps the old word for anything that keys on it.
+           'source': h.get('source') or S_FOTMOB_H2H, 'source_key': S_H2H,
            'source_url': h.get('source_url'), 'read_at_utc': h.get('read_at_utc')}
     if unreadable:
         out['finished_matches_source'] = h.get('finished_matches')
@@ -4700,7 +4706,10 @@ def set_form_side_from_centre(doc, rec, side, index, computed_at=None, archive=N
         # kept because the block's own readers and the derivation text name it; `count` is the one a card asks for.
         'count': available,
         'asked': FORM_ASKED,
-        'source': 'match_center+team_results_365' if extra else 'match_center',
+        # The same rule: the block names the sources a person can check, and `source_key` keeps the literal the
+        # feed has published so far for anything that keys on it. Nothing about the rows changes.
+        'source': (S_CENTRE + ' + ' + S_ARCHIVE) if extra else S_CENTRE,
+        'source_key': 'match_center+team_results_365' if extra else 'match_center',
         'derived': True,
         'derivation': ("computed from this feed's own match_center first - the finished matches this team played "
                        'before this fixture - and then from data/team_results_365.json for the matches the centre '

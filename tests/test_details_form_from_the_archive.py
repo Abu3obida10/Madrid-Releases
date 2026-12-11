@@ -64,7 +64,10 @@ class TheArchiveAddsWhatTheCentreNeverHeld(unittest.TestCase):
         ok, doc = self.build(rows, archive)
         self.assertTrue(ok)
         block = doc['form']['home']
-        self.assertEqual(block['source'], 'match_center+team_results_365')
+        # The block names the sources a reader can check; `source_key` keeps the literal the feed published before,
+        # so a consumer that keys on it is not broken by a rename. The rows keep their own source either way.
+        self.assertEqual(block['source'], B.S_CENTRE + ' + ' + B.S_ARCHIVE)
+        self.assertEqual(block['source_key'], 'match_center+team_results_365')
         self.assertEqual(block['available'], 2)
         self.assertEqual([r['source'] for r in block['last5']], ['match_center', 'team_results_365'])
         self.assertEqual(block['last5'][1]['read_at_utc'], '2026-12-11T04:35:00Z')
@@ -77,7 +80,8 @@ class TheArchiveAddsWhatTheCentreNeverHeld(unittest.TestCase):
         block = doc['form']['home']
         self.assertEqual(block['available'], 1)
         self.assertEqual(len(block['last5']), 1)
-        self.assertEqual(block['source'], 'match_center')
+        self.assertEqual(block['source'], B.S_CENTRE)
+        self.assertEqual(block['source_key'], 'match_center')
 
     def test_a_disagreeing_score_keeps_the_centre_and_records_the_difference(self):
         rows = [fixture(), centre_row()]

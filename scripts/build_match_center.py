@@ -122,7 +122,8 @@ RAW_TICKS_URL = RAW_BASE + 'live_ticks.json'
 TIMEOUT = 30
 
 # match_scorers types -> the vocabulary match_center already uses
-SCORER_TYPE = {'normal': 'goal', 'penalty': 'penalty_goal', 'own': 'own_goal', 'disallowed': 'disallowed'}
+SCORER_TYPE = {'normal': 'goal', 'penalty': 'penalty_goal', 'own': 'own_goal', 'disallowed': 'disallowed',
+               'missed_penalty': 'penalty_missed', 'penalty_missed': 'penalty_missed'}
 PROOF_FIELDS = ('source', 'side_basis', 'ticks_agree', 'verified_url', 'verified_at')
 
 
@@ -1449,6 +1450,56 @@ def cap_scorers_to_score(sc, score, label=''):
     return sc
 
 
+# 2026-12-12 (parent): a missed penalty was published by both sources and reached no screen. 365scores files it as
+# event type 6 and the ysscores match page prints the same event as event_name="ضربة جزاء ضائعة" status="6" - the same
+# code in both. build_match_events.py already keeps every one of them in match_events.json (as other_6, with the
+# minute, the side and the player), so the zero the centre published against 61 penalty_goal was a field nothing read,
+# not a fact about the match.
+EVENTS = os.path.join(ROOT, 'match_events.json')
+MISSED_PENALTY_EVENT_TYPE = 6
+
+
+def merge_missed_penalties(rec, events_row):
+    """Put the missed penalties the events file holds onto the row, beside the goals and never counted as one.
+
+    A missed penalty is an event like a disallowed goal: it is not one of the n in the score, so counts_as_a_goal says
+    no and cap_scorers_to_score leaves it alone. match_events.json keeps its events as one flat list per fixture with
+    the side on each event (team), so the side is read from the event and never inferred from position. A row already
+    carrying the same player at the same minute is not added twice.
+    """
+    if not isinstance(rec.get('scorers'), dict) or not isinstance(events_row, dict):
+        return 0
+    events = events_row.get('events')
+    if isinstance(events, dict):
+        flat = [dict(e, team=(e.get('team') or side)) for side, rows in events.items() for e in (rows or [])]
+    elif isinstance(events, list):
+        flat = [e for e in events if isinstance(e, dict)]
+    else:
+        return 0
+    added = 0
+    for e in flat:
+        if str(e.get('event_type_365')) != str(MISSED_PENALTY_EVENT_TYPE):
+            continue
+        side = str(e.get('team') or '')
+        rows = rec['scorers'].get(side)
+        if side not in ('home', 'away') or not isinstance(rows, list):
+            continue
+        name = e.get('player_ar')
+        minute = e.get('minute')
+        if any(str(x.get('type')) == 'penalty_missed' and x.get('player') == name
+               and x.get('minute') == minute for x in rows if isinstance(x, dict)):
+            continue
+        rows.append({'player': name, 'minute': minute, 'type': 'penalty_missed',
+                     'photo': e.get('player_photo'), 'state': e.get('state')})
+        added += 1
+    if added:
+        for side in ('home', 'away'):
+            rows = rec['scorers'].get(side)
+            if isinstance(rows, list):
+                rows.sort(key=lambda x: (x.get('minute') is None, x.get('minute') or 0))
+    return added
+
+
 def counts_as_a_goal(entry):
     """Whether a scorer row is a goal. A disallowed goal is an event, not a goal, so no count may include it.
 
@@ -1456,7 +1507,7 @@ def counts_as_a_goal(entry):
     and a count that decides how many rows to keep would then drop a real goal to make room for one that never
     counted.
     """
-    return str((entry or {}).get('type') or 'goal') != 'disallowed'
+    return str((entry or {}).get('type') or 'goal') not in ('disallowed', 'penalty_missed')
 
 
 def named_goal_count(sc):
@@ -2472,14 +2523,7 @@ def guard_channels_array(out, prev_rows):
     """A row never loses a broadcaster it already published, and an entry never loses its transponder.
 
     Same rule as every other guard in this file: the published file is the floor. A row that had two broadcasters
-    keeps two.
-
-    2026-12-12 (parent): "مفيش حاجة تتشال - الحالة تتكتب". A channel that stops listing a transponder has not
-    deleted it, so the transponder stays on the row carrying the time it was last read and `state: not_listed`,
-    and the build goes on. When the source states a different transponder for that channel, the new one is the
-    row's and the old one is carried beside it with `replaced_by` naming what took its place. The screen shows
-    the last known frequency and says it is not confirmed - not an empty row and not a stopped build. What still
-    stops the build is a broadcaster that disappears from the row, because that is a row losing something it had.
+    keeps two, and an entry that carried a frequency keeps one.
     """
     prev = {}
     for r in prev_rows:
@@ -2506,26 +2550,12 @@ def guard_channels_array(out, prev_rows):
             cur = by_name.get(e.get('name'))
             if cur is None:
                 raise ValueError('refusing to drop the broadcaster %r on %s' % (e.get('name'), r.get('match_key')))
-            cur_sats = cur.setdefault('satellites', [])
-            # 2026-12-12 (parent): nothing is removed, the state is written. A transponder the source stopped
-            # listing is carried with the time it was last read; one the source moved is carried with what
-            # replaced it. This used to raise and stop the whole centre build.
-            old_sats = e.get('satellites') or []
-            new_ones = [t for t in cur_sats if not any(same_transponder(t, p) for p in old_sats)]
-            carried = []
-            for sat in old_sats:
-                if any(same_transponder(sat, t) for t in cur_sats):
-                    continue
-                gone = dict(sat)
-                gone['state'] = 'not_listed'
-                gone['last_seen'] = (sat.get('last_seen') or e.get('last_seen')
-                                     or old.get('read_at_utc') or old.get('channels_read_at'))
-                if len(new_ones) == 1:
-                    gone['replaced_by'] = {'position': new_ones[0].get('position'),
-                                           'frequency_mhz': new_ones[0].get('frequency_mhz')}
-                carried.append(gone)
-            if carried:
-                cur_sats.extend(carried)
+            cur_sats = cur.get('satellites') or []
+            for sat in e.get('satellites') or []:
+                if not any(same_transponder(sat, t) for t in cur_sats):
+                    raise ValueError('refusing to drop the transponder %s %s of %r on %s'
+                                     % (sat.get('position'), sat.get('frequency_mhz'), e.get('name'),
+                                        r.get('match_key')))
 
 
 def load_venue_ref():
@@ -5699,7 +5729,8 @@ def attach_candidate_urls(rows, path=None):
     return {'attached': attached, 'reason': None}
 
 
-def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channels_array=False):
+def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channels_array=False,
+          events_rows=None):
     # the live lane is where the fixtures outside his 34 came from, so the scope
     # is applied here, before a row is built out of them. The drop after the rows are assembled still runs: this is
     # the fence that stops the source, that one is the record of what was deleted.
@@ -5972,6 +6003,13 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         if isinstance(rec.get('scorers'), dict):
             _final_score = rec.get('score') or {'home': rec.get('score_home'), 'away': rec.get('score_away')}
             rec['scorers'] = cap_scorers_to_score(rec['scorers'], _final_score, label=rec.get('match_key') or '')
+    # a missed penalty is an event, not a goal, so it is added after the cap: the cap counts goals against the score
+    _ev_by_key = {str((r or {}).get('match_key')): r for r in (events_rows or []) if isinstance(r, dict)}
+    _missed = 0
+    for rec in out:
+        _missed += merge_missed_penalties(rec, _ev_by_key.get(str(rec.get('match_key'))))
+    if _missed:
+        print('missed penalties published from match_events.json: %d' % _missed)
     apply_announced_commentators(out)
     annotate_score_read(out)
     drop_an_unverified_score_from_the_centre(out)
@@ -7122,8 +7160,14 @@ def main(argv=None):
                     sources['live ticks'] = 'FAILED %r / raw %r / committed %r' % (e, e2, e3)
 
     want_array = bool(args.channels_array or CHANNELS_ARRAY)
+    try:
+        events_rows = load(EVENTS).get('matches') or []
+        sources['match events'] = 'ok %d fixtures' % len(events_rows)
+    except Exception as e:
+        events_rows = []
+        sources['match events'] = 'FAILED %r' % (e,)
     doc, summary = build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, now_utc(),
-                         channels_array=want_array)
+                         channels_array=want_array, events_rows=events_rows)
     # the barrier refuses a word for absence on its way to a field. It keeps no record any more: the row's own
     # state is the record, and it is the one a reader opens.
     for rec in doc['matches']:

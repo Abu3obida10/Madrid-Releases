@@ -8,8 +8,9 @@ fields count, and two copies that disagree are enough for "did this file change"
 audit asked the one that called it a mirror, saw a stamp standing still, and passed a file whose body had moved.
 There is one list now, in scripts/stamp_fields.py, and the readers bind it from there with an import.
 
-The scan is by shape, not by name: any module-level tuple of string field names that names a write instant is a
-stamp definition, whatever the variable is called. The baseline records how many each file holds today and can
+The scan is by shape, not by name: a module-level tuple of string field names whose every member names an instant
+is a stamp definition, whatever the variable is called. A list that mixes instants with fields that are not times
+is a "not content" list, not a stamp list, and is left alone. The baseline records how many each file holds today and can
 only shrink; a file outside it that holds one fails the run.
 """
 import ast
@@ -49,12 +50,20 @@ READERS = (
 
 
 def is_stamp_list(values):
-    """A tuple of field names that names at least one instant, or nothing but instants."""
+    """A tuple of field names that is nothing but instants.
+
+    Every member names a time, in the one definition's vocabulary or by the suffix rule. The rule used to fire when
+    ANY member named an instant, and that caught a second kind of list by mistake: the "not content" lists that say
+    which fields are bookkeeping rather than data - `NESTED_NOT_A_VALUE`, `BUILD_METADATA`, `declared_drops.NOT_DATA`
+    and the feed's `DATA_AS_OF_KEYS` - each name one or two instants among fields that are not times at all. A list
+    of that shape is not a copy of the stamp vocabulary and importing it from `stamp_fields` would either strip
+    `as_of` and `checked_at_utc` from a body comparison or drop them from the age a document reports, which changes
+    what gets written. Measured on the tree at 96c3e148: sixteen lists match the old rule and only four of them are
+    made entirely of time fields.
+    """
     if len(values) < 2 or not all(FIELD.match(v) for v in values):
         return False
-    if any(v in VOCAB for v in values):
-        return True
-    return all(INSTANT.search(v) for v in values)
+    return all(v in VOCAB or INSTANT.search(v) for v in values)
 
 
 def assignments(source):

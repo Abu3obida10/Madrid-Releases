@@ -144,7 +144,8 @@ jobs:
             --out ./match_events.json --report /tmp/match_events_report.json --limit 400
           python3 scripts/derive_match_satellite.py --matches match_satellite_verified.json \
             --frequencies channels_frequencies.json --out /tmp/msv.json \
-            --previous match_satellite_verified.json
+            --previous match_satellite_verified.json \
+            --feed pipeline/channels_freq_feed.json
           mv -f /tmp/msv.json match_satellite_verified.json
           cp -f match_stats.json state.json match_events.json match_satellite_verified.json "$BUILT"/
           for i in 1 2 3 4; do

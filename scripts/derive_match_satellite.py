@@ -203,6 +203,65 @@ def _row_label(cid, name, row):
     return str(cid)
 
 
+FEED_SCOPE_ORDER = {"arabic": 0, "local": 1, "world": 2}
+
+
+def feed_broadcasts(fm):
+    """The channels pass's channels for one match, in this file's broadcast shape, or (None, why not).
+
+    Owner 2026-12-11 (parent): for the fixtures that pass covers, its answer replaces what this build derived -
+    `channels[]` is the match's channel list, one row per satellite line, each carrying the pages it was read from.
+    The order is arabic, then local, then world. A line only one reader saw keeps `single_witness` and is never
+    presented as confirmed; an app-only channel carries no tuning numbers because the platform has none.
+    """
+    chans = [c for c in (fm.get("channels") or []) if isinstance(c, dict) and (c.get("channel_ar") or c.get("channel"))]
+    if not chans:
+        return None, "not_found"
+    chans.sort(key=lambda c: FEED_SCOPE_ORDER.get(str(c.get("scope") or "").lower(), 9))
+    rows = []
+    for ci, c in enumerate(chans):
+        name = c.get("channel_ar") or c.get("channel")
+        state = str(c.get("state") or "").lower()
+        for li, line in enumerate(c.get("satellites") or []):
+            if not isinstance(line, dict):
+                continue
+            wits = [w for w in (line.get("witnesses") or []) if isinstance(w, dict)]
+            rows.append({
+                "channel": name, "channel_source_name": c.get("channel"), "channel_id": c.get("channel_id"),
+                "access": "satellite", "access_evidence": "channels_freq_feed.json: %s" % (state or "unstated"),
+                "channel_id_source": "channels_freq_feed.json",
+                "channel_kind_conflict": None, "channel_id_conflict": None,
+                "satellite": line.get("satellite"), "position": line.get("position"),
+                "frequency_mhz": line.get("frequency_mhz"), "polarity": line.get("polarity"),
+                "symbol_rate": line.get("symbol_rate"), "fec": line.get("fec"), "system": line.get("system"),
+                "encryption": None, "commentator_ar": c.get("commentator"),
+                "frequency_source": "channels_freq_feed.json",
+                "scope": c.get("scope"), "channel_state": state or None,
+                "line_state": line.get("state") or None,
+                "witnesses": wits,
+                "satellite_sources": [w.get("source") for w in wits if w.get("source")],
+                "satellite_source_count": len(wits),
+                "primary_line": ci == 0 and li == 0,
+                "card_line_ar": None,
+            })
+        if not c.get("satellites"):
+            wits = []
+            rows.append({
+                "channel": name, "channel_source_name": c.get("channel"), "channel_id": c.get("channel_id"),
+                "access": "app" if state == "app_only" or str(c.get("access")) == "app" else "unknown",
+                "access_evidence": "channels_freq_feed.json: %s" % (state or "unstated"),
+                "channel_id_source": "channels_freq_feed.json",
+                "channel_kind_conflict": None, "channel_id_conflict": None,
+                "satellite": None, "position": None, "frequency_mhz": None, "polarity": None,
+                "symbol_rate": None, "fec": None, "system": None, "encryption": None,
+                "commentator_ar": c.get("commentator"), "frequency_source": None,
+                "scope": c.get("scope"), "channel_state": state or None, "witnesses": wits,
+                "satellite_sources": [], "satellite_source_count": 0,
+                "primary_line": ci == 0, "card_line_ar": None,
+            })
+    return (rows or None), None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--matches", required=True)
@@ -221,6 +280,11 @@ def main():
                     help="leave out matches that end up with no broadcast row (default)")
     ap.add_argument("--keep-empty-matches", dest="drop_empty_matches", action="store_false",
                     help="keep matches with an empty broadcasts list")
+    ap.add_argument("--feed", default=None,
+                    help="pipeline/channels_freq_feed.json: the channels pass's own per-match answer, with the pages "
+                         "each line was read from. For a match it carries it replaces what this build derived; a "
+                         "match it does not carry is untouched, and a match it says it could not find keeps a "
+                         "not_found block with the sources that were read instead of disappearing")
     args = ap.parse_args()
 
     matches_in = load(args.matches)
@@ -636,6 +700,57 @@ def main():
             "has_satellite_row": bool(sat_here),
             "broadcasts": rows,
         })
+
+    # the channels pass, for the fixtures it covers
+    feed_applied = {"matches": 0, "broadcasts": 0, "not_found": 0}
+    if args.feed:
+        try:
+            feed = load(args.feed)
+        except (OSError, ValueError) as e:
+            print("channels feed not read (%s); every match keeps what this build derived" % e)
+            feed = {}
+        by_key = {m.get("match_key"): m for m in feed.get("matches") or [] if m.get("match_key")}
+        if by_key:
+            keep = []
+            seen = set()
+            for om in out_matches:
+                fm = by_key.get(om.get("match_key"))
+                if fm is None:
+                    keep.append(om)
+                    continue
+                seen.add(om["match_key"])
+                rows, _why = feed_broadcasts(fm)
+                if rows:
+                    om["broadcasts"] = rows
+                    om["has_satellite_row"] = any(r.get("access") == "satellite" for r in rows)
+                    om["channels_source"] = "channels_freq_feed.json"
+                    feed_applied["matches"] += 1
+                    feed_applied["broadcasts"] += len(rows)
+                elif str(fm.get("channels_state")) == "not_found":
+                    # the pass read the sources and found nothing: the row stays and says so, with what was read
+                    om["broadcasts"] = []
+                    om["has_satellite_row"] = False
+                    om["channels_state"] = "not_found"
+                    om["channels_source"] = "channels_freq_feed.json"
+                    om["sources_read"] = fm.get("sources_read") or feed.get("sources_read") or []
+                    feed_applied["not_found"] += 1
+                keep.append(om)
+            out_matches = keep
+            # a fixture the feed says it could not find, and this build had no row for at all, is still a row:
+            # a missing row cannot say why it is empty, and that is the whole rule
+            have = {om.get("match_key") for om in out_matches}
+            for key, fm in by_key.items():
+                if key in have or str(fm.get("channels_state")) != "not_found":
+                    continue
+                out_matches.append({"match_key": key, "date": (fm.get("kickoff_utc") or "")[:10],
+                                    "competition": fm.get("competition"), "competition_ar": fm.get("competition"),
+                                    "home": fm.get("home"), "away": fm.get("away"), "has_satellite_row": False,
+                                    "broadcasts": [], "channels_state": "not_found",
+                                    "channels_source": "channels_freq_feed.json",
+                                    "sources_read": fm.get("sources_read") or feed.get("sources_read") or []})
+                feed_applied["not_found"] += 1
+        print("channels feed: %d match(es) took the pass's channels (%d rows), %d recorded not_found"
+              % (feed_applied["matches"], feed_applied["broadcasts"], feed_applied["not_found"]))
 
     prev = {}
     for m in matches_in.get("matches", []):

@@ -1,0 +1,5440 @@
+{
+ "schema": "channels-freq-feed/1",
+ "generated_at_utc": "2026-12-11T12:34:58Z",
+ "window": {
+  "from_utc": "2026-12-11T12:34:58Z",
+  "to_utc": "2026-12-13T12:34:58Z"
+ },
+ "rules": {
+  "frequency_rule": "a frequency is written only with the page it was read from and the time of that read; nothing is carried from an older table",
+  "witness_rule": "confirmed = two independent readers agree on satellite position, polarity and frequency within 1 MHz; single_witness = one reader only, never presented as confirmed",
+  "conflict_rule": "two sources that disagree are both kept, each with its source; never one picked",
+  "not_found_rule": "a field with nothing found says not_found and lists the sources that were read"
+ },
+ "publisher_merge": {
+  "key": "match_key",
+  "replace": "channels[] for every match_key in this file replaces the channels/satellites this match carried before",
+  "keep": "match keys not present here are untouched",
+  "display": "a channel with state=confirmed can be shown as confirmed; single_witness must carry its marker and must never be presented as confirmed; app_only has no frequency because the platform has none",
+  "order": "scope=arabic first, then local, then world",
+  "not_found": "a match with channels_state=not_found keeps its not_found block (sources read) instead of an empty field"
+ },
+ "sources_read": [
+  {
+   "url": "https://live-feed.net/tv-guide",
+   "read_at_utc": "2026-12-11T12:34:54.559Z",
+   "what": "TV guide: every match of the day with its channels, commentator, satellite, frequency, polarity, symbol rate"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+   "read_at_utc": "2026-12-11T11:00:44Z",
+   "what": "channel frequency registry (kingofsat ledger), second witness for tuning lines"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+   "read_at_utc": "2026-12-11T12:22:24Z",
+   "what": "fixture list for the 48h window"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+   "read_at_utc": "2026-12-11T12:24:49Z",
+   "what": "stored channel rows per match"
+  },
+  {
+   "url": "https://www.ysscores.com/ar/match/<id>",
+   "read_at_utc": "2026-12-11T12:31:54Z",
+   "what": "match page channel field per fixture"
+  }
+ ],
+ "counts": {
+  "matches_in_window": 44,
+  "matches_with_channel_and_satellite": 20,
+  "matches_without_any_channel": 18,
+  "matches_with_channel_no_tuning": 6,
+  "channels_total": 152,
+  "satellite_lines_total": 140
+ },
+ "matches": [
+  {
+   "match_key": "2026-12-11|14:50|ys:1523706|ys:2529",
+   "kickoff_utc": "2026-12-11T14:50:00Z",
+   "competition": "دوري روشن السعودي",
+   "home": "الخلود",
+   "away": "الهلال السعودي",
+   "channels": [
+    {
+     "channel": "Thmanyah 2",
+     "channel_id": "thmanyah2",
+     "channel_ar": "ثمانية 2",
+     "channel_country": null,
+     "commentator": "سليمان الشريف",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "group": null,
+     "satellites": [
+      {
+       "satellite": "Badrsat",
+       "position": "26.0E",
+       "frequency_mhz": 11919,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        },
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "Thmanyah official help article: https://ask.thmanyah.com/en/what-are-the-thamanyah-satellite-channels (published/updated 2026-10-21; gives Badr 8 26E, 11919 H, SR 27500, FEC 3/4, DVB-S2/8PSK, FTA; says all three services share the setting and exclusive Badr 8 since August 2026)",
+          "Independent Sporsat cross-check: https://sporsat.com/en/news (checked 2026-10-27 and reopened 2026-11-21, unchanged; publication date not separately shown)"
+         ]
+        }
+       ],
+       "state": "confirmed"
+      }
+     ],
+     "state": "confirmed",
+     "commentator_encoding_note": "the feed carried this name double-encoded (UTF-8 read as Latin-1); repaired on the way in, the bytes are the source's"
+    },
+    {
+     "channel": "Thmanyah منصة ثمانية",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": "عبدالله الحربي",
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "app",
+     "group": null,
+     "satellites": [],
+     "state": "app_only",
+     "commentator_encoding_note": "the feed carried this name double-encoded (UTF-8 read as Latin-1); repaired on the way in, the bytes are the source's"
+    },
+    {
+     "channel": "Solo Calcio",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Hotbird 13.0E",
+     "satellites": [
+      {
+       "satellite": "Hotbird",
+       "position": "13.0E",
+       "frequency_mhz": 11179,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sport Klub 2 HRV",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11678,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Super Sport 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 10845,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "DAZN 2 GER",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 12382,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "M+ Liga de Campeones",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 11259,
+       "polarity": "V",
+       "symbol_rate": 22000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sportdigital Fussball",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 11186,
+       "polarity": "V",
+       "symbol_rate": 22000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sport TV 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "unknown",
+     "group": "Hispasat 30W",
+     "satellites": [],
+     "state": "no_tuning_line"
+    },
+    {
+     "channel": "ESPN South Africa",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 36.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "36.0E",
+       "frequency_mhz": 12476,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "HT Spor",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Turksat 42.0E",
+     "satellites": [
+      {
+       "satellite": "Turksat",
+       "position": "42.0E",
+       "frequency_mhz": 11837,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Persiana Sports 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Al Yah 52.5E",
+     "satellites": [
+      {
+       "satellite": "Al Yah",
+       "position": "52.5E",
+       "frequency_mhz": 11343,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "True Premier Football 4",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thaicom 78.5E",
+     "satellites": [
+      {
+       "satellite": "Thaicom",
+       "position": "78.5E",
+       "frequency_mhz": 11640,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "FOX Deportes",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "local",
+     "access": "app",
+     "group": "Local",
+     "satellites": [],
+     "state": "app_only"
+    },
+    {
+     "channel": "FOX Sports 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "local",
+     "access": "app",
+     "group": "Local",
+     "satellites": [],
+     "state": "app_only"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "live-feed.net/tv-guide",
+     "url": "https://live-feed.net/tv-guide",
+     "read_at_utc": "2026-12-11T12:34:54.559Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-11|17:30|ys:8577|ys:2530",
+   "kickoff_utc": "2026-12-11T17:30:00Z",
+   "competition": "دوري روشن السعودي",
+   "home": "الاتحاد السعودي",
+   "away": "الأهلي السعودي",
+   "channels": [
+    {
+     "channel": "Thmanyah 1",
+     "channel_id": "thmanyah1",
+     "channel_ar": "ثمانية 1",
+     "channel_country": null,
+     "commentator": "خالد المديفر",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "group": null,
+     "satellites": [
+      {
+       "satellite": "Badrsat",
+       "position": "26.0E",
+       "frequency_mhz": 11919,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        },
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "Thmanyah official help article: https://ask.thmanyah.com/en/what-are-the-thamanyah-satellite-channels (published/updated 2026-10-21; gives Badr 8 26E, 11919 H, SR 27500, FEC 3/4, DVB-S2/8PSK, FTA; says all three services share the setting and exclusive Badr 8 since August 2026)",
+          "Independent Sporsat cross-check: https://sporsat.com/en/news (checked 2026-10-27 and reopened 2026-11-21, unchanged; publication date not separately shown)"
+         ]
+        }
+       ],
+       "state": "confirmed"
+      }
+     ],
+     "state": "confirmed",
+     "commentator_encoding_note": "the feed carried this name double-encoded (UTF-8 read as Latin-1); repaired on the way in, the bytes are the source's"
+    },
+    {
+     "channel": "Thmanyah منصة ثمانية",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": "فارس عوض",
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "app",
+     "group": null,
+     "satellites": [],
+     "state": "app_only",
+     "commentator_encoding_note": "the feed carried this name double-encoded (UTF-8 read as Latin-1); repaired on the way in, the bytes are the source's"
+    },
+    {
+     "channel": "Sport Klub 2 HRV",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11678,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "DAZN 2 GER",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 12382,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "M+ Liga de Campeones",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 11259,
+       "polarity": "V",
+       "symbol_rate": 22000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sport TV 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "unknown",
+     "group": "Hispasat 30W",
+     "satellites": [],
+     "state": "no_tuning_line"
+    },
+    {
+     "channel": "Prima Sport 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12723,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Spiler TV 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12130,
+       "polarity": "H",
+       "symbol_rate": 28000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sportitalia HD",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 9.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "9.0E",
+       "frequency_mhz": 12341,
+       "polarity": "V",
+       "symbol_rate": 31400,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "ESPN South Africa",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 36.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "36.0E",
+       "frequency_mhz": 12476,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "HT Spor",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Turksat 42.0E",
+     "satellites": [
+      {
+       "satellite": "Turksat",
+       "position": "42.0E",
+       "frequency_mhz": 11837,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Persiana Sports 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Al Yah 52.5E",
+     "satellites": [
+      {
+       "satellite": "Al Yah",
+       "position": "52.5E",
+       "frequency_mhz": 11343,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Varzish TV",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Al Yah 52.5E",
+     "satellites": [
+      {
+       "satellite": "Al Yah",
+       "position": "52.5E",
+       "frequency_mhz": 11785,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "True Premier Football 4",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thaicom 78.5E",
+     "satellites": [
+      {
+       "satellite": "Thaicom",
+       "position": "78.5E",
+       "frequency_mhz": 11640,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Fox Soccer Plus",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "local",
+     "access": "app",
+     "group": "Local",
+     "satellites": [],
+     "state": "app_only"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "live-feed.net/tv-guide",
+     "url": "https://live-feed.net/tv-guide",
+     "read_at_utc": "2026-12-11T12:34:54.559Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-11|19:30|ys:9790|ys:10189",
+   "kickoff_utc": "2026-12-11T19:30:00Z",
+   "competition": "الدوري الألماني",
+   "home": "هامبورج",
+   "away": "شالكة",
+   "channels": [
+    {
+     "channel": "MBC Shahid منصة شاهد",
+     "channel_id": "shahid",
+     "channel_ar": "إم بي سي شاهد رياضة",
+     "channel_country": null,
+     "commentator": "نور الدين آيت علي",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "group": null,
+     "satellites": [],
+     "state": "app_only",
+     "commentator_encoding_note": "the feed carried this name double-encoded (UTF-8 read as Latin-1); repaired on the way in, the bytes are the source's"
+    },
+    {
+     "channel": "Diema Sport 3",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Hotbird 13.0E",
+     "satellites": [
+      {
+       "satellite": "Hotbird",
+       "position": "13.0E",
+       "frequency_mhz": 12673,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Eleven Sports 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Hotbird 13.0E",
+     "satellites": [
+      {
+       "satellite": "Hotbird",
+       "position": "13.0E",
+       "frequency_mhz": 10796,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Nova Sports 3",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Hotbird 13.0E",
+     "satellites": [
+      {
+       "satellite": "Hotbird",
+       "position": "13.0E",
+       "frequency_mhz": 12130,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sky Sport Calcio",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Hotbird 13.0E",
+     "satellites": [
+      {
+       "satellite": "Hotbird",
+       "position": "13.0E",
+       "frequency_mhz": 11958,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena Premium 3 SRB",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 10721,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena Premium 4 BIH",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11471,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sport Klub 3 HRV",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11387,
+       "polarity": "H",
+       "symbol_rate": 32000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sport TV 1 (Å TV 1)",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11231,
+       "polarity": "V",
+       "symbol_rate": 42000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Tring Sport 3",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 10804,
+       "polarity": "H",
+       "symbol_rate": 29950,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "RTL Deutschland",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 10832,
+       "polarity": "H",
+       "symbol_rate": 22000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sky Sport Bundesliga",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 12304,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sky Sport Bundesliga 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 11914,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sky Sport Bundesliga 3",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 12304,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sky Sport News",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 12304,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sky Sport Top Event",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 11914,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "DAZN 1 POR",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "unknown",
+     "group": "Hispasat 30W",
+     "satellites": [],
+     "state": "no_tuning_line"
+    },
+    {
+     "channel": "DAZN 2 POR",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "unknown",
+     "group": "Hispasat 30W",
+     "satellites": [],
+     "state": "no_tuning_line"
+    },
+    {
+     "channel": "Sport 1 [Amos]",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Amos 4.0W",
+     "satellites": [
+      {
+       "satellite": "Amos",
+       "position": "4.0W",
+       "frequency_mhz": 11259,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena 4",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12265,
+       "polarity": "V",
+       "symbol_rate": 28000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Digi Sport 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 11823,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Nova Sport 3 CZ",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12245,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "V Sport 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 10809,
+       "polarity": "H",
+       "symbol_rate": 25000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "V Sport Football",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 10809,
+       "polarity": "V",
+       "symbol_rate": 25000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Idman TV",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Azerspace 46.0E",
+     "satellites": [
+      {
+       "satellite": "Azerspace",
+       "position": "46.0E",
+       "frequency_mhz": 11175,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Unite8 Sports 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "SES 108.3E",
+     "satellites": [
+      {
+       "satellite": "SES",
+       "position": "108.3E",
+       "frequency_mhz": 11640,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "live-feed.net/tv-guide",
+     "url": "https://live-feed.net/tv-guide",
+     "read_at_utc": "2026-12-11T12:34:54.559Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-11|19:45|ys:8600|ys:9891",
+   "kickoff_utc": "2026-12-11T19:45:00Z",
+   "competition": "الدوري الإيطالي",
+   "home": "أودينيزي",
+   "away": "فروزينوني",
+   "channels": [
+    {
+     "channel": "Starzplay Sport 1",
+     "channel_id": "starzplay-admn",
+     "channel_ar": "ستارزبلاي",
+     "channel_country": null,
+     "commentator": "غازي العمري",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "group": null,
+     "satellites": [],
+     "state": "app_only",
+     "commentator_encoding_note": "the feed carried this name double-encoded (UTF-8 read as Latin-1); repaired on the way in, the bytes are the source's"
+    },
+    {
+     "channel": "Shasha منصة شاشا",
+     "channel_id": "shasha",
+     "channel_ar": "منصة شاشا",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "group": null,
+     "satellites": [],
+     "state": "app_only"
+    },
+    {
+     "channel": "DAZN 1 ITA",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Hotbird 13.0E",
+     "satellites": [
+      {
+       "satellite": "Hotbird",
+       "position": "13.0E",
+       "frequency_mhz": 11843,
+       "polarity": "V",
+       "symbol_rate": 29900,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Eleven Sports 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Hotbird 13.0E",
+     "satellites": [
+      {
+       "satellite": "Hotbird",
+       "position": "13.0E",
+       "frequency_mhz": 10796,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena Premium 1 SLO",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11678,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena Premium 2 BIH",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11595,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena Premium 5 SRB",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11429,
+       "polarity": "V",
+       "symbol_rate": 28330,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena Sport 1 HRV",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11678,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sport 1 CZE",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11055,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Tring Sport 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 10804,
+       "polarity": "H",
+       "symbol_rate": 29950,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "DAZN 2 GER",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 12382,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sport TV 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "unknown",
+     "group": "Hispasat 30W",
+     "satellites": [],
+     "state": "no_tuning_line"
+    },
+    {
+     "channel": "One 2 HD",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Amos 4.0W",
+     "satellites": [
+      {
+       "satellite": "Amos",
+       "position": "4.0W",
+       "frequency_mhz": 11259,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Digi Sport 4",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12687,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Match 4",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12188,
+       "polarity": "V",
+       "symbol_rate": 28000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "MTV Urheilu 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12476,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Premier Sport 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12245,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Prima Sport 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12723,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Max Sport 3",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "BulgariaSat 1.9E",
+     "satellites": [
+      {
+       "satellite": "BulgariaSat",
+       "position": "1.9E",
+       "frequency_mhz": 12303,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "SuperSport Football",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 36.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "36.0E",
+       "frequency_mhz": 12341,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "True Premier Football 3",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thaicom 78.5E",
+     "satellites": [
+      {
+       "satellite": "Thaicom",
+       "position": "78.5E",
+       "frequency_mhz": 11640,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Match! Futbol 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 80.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "80.0E",
+       "frequency_mhz": 11044,
+       "polarity": "V",
+       "symbol_rate": 45000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Match! TV",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 80.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "80.0E",
+       "frequency_mhz": 11044,
+       "polarity": "V",
+       "symbol_rate": 45000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Unite8 Sports 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "SES 108.3E",
+     "satellites": [
+      {
+       "satellite": "SES",
+       "position": "108.3E",
+       "frequency_mhz": 11640,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Kayo Sports",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "local",
+     "access": "app",
+     "group": "Local",
+     "satellites": [],
+     "state": "app_only"
+    },
+    {
+     "channel": "Astro Football",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "app",
+     "group": "Online",
+     "satellites": [],
+     "state": "app_only"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "live-feed.net/tv-guide",
+     "url": "https://live-feed.net/tv-guide",
+     "read_at_utc": "2026-12-11T12:34:54.559Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-11|19:45|ys:8583|ys:9941",
+   "kickoff_utc": "2026-12-11T19:45:00Z",
+   "competition": "الدوري الفرنسي",
+   "home": "أوكسير",
+   "away": "تولوز",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 2",
+     "channel_id": "beinsports2",
+     "channel_ar": "بي إن سبورت 2",
+     "channel_country": null,
+     "commentator": "محمد بركات",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 10810,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11013,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat",
+          "LyngSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5803019/AJ-Auxerre-vs-FC-Toulouse",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-11|20:00|ys:10268|ys:8302",
+   "kickoff_utc": "2026-12-11T20:00:00Z",
+   "competition": "الدوري الإسباني",
+   "home": "إلتشي",
+   "away": "إشبيلية",
+   "channels": [
+    {
+     "channel": "Bein Sport 1",
+     "channel_id": "beinsports1",
+     "channel_ar": "بي إن سبورت 1",
+     "channel_country": null,
+     "commentator": "عامر الخوذيري",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "group": null,
+     "satellites": [
+      {
+       "satellite": "Badrsat",
+       "position": "26.0E",
+       "frequency_mhz": 10810,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        },
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "confirmed"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11013,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat",
+          "LyngSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness",
+     "commentator_encoding_note": "the feed carried this name double-encoded (UTF-8 read as Latin-1); repaired on the way in, the bytes are the source's"
+    },
+    {
+     "channel": "BeIn Sports English 1",
+     "channel_id": "beinsports",
+     "channel_ar": "بي إن سبورت",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "group": null,
+     "satellites": [
+      {
+       "satellite": "Badrsat",
+       "position": "26.0E",
+       "frequency_mhz": 10850,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "CANAL+ Sport 6",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Hotbird 13.0E",
+     "satellites": [
+      {
+       "satellite": "Hotbird",
+       "position": "13.0E",
+       "frequency_mhz": 11449,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena Premium 3 BIH",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11231,
+       "polarity": "V",
+       "symbol_rate": 42000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena Premium 4 SRB",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11366,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sport Klub 2 HRV",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11678,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sport Klub 2 SLO",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11387,
+       "polarity": "H",
+       "symbol_rate": 32000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Super Sport 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 10845,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "DAZN 1 GER",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 12382,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "LaLiga TV Bar",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 10818,
+       "polarity": "V",
+       "symbol_rate": 22000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "M+ LaLiga",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 10818,
+       "polarity": "V",
+       "symbol_rate": 22000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "DAZN 1 POR",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "unknown",
+     "group": "Hispasat 30W",
+     "satellites": [],
+     "state": "no_tuning_line"
+    },
+    {
+     "channel": "One HD",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Amos 4.0W",
+     "satellites": [
+      {
+       "satellite": "Amos",
+       "position": "4.0W",
+       "frequency_mhz": 11259,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Digi Sport 3",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12687,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Nova Sport 5 CZ",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 11747,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Prima Sport 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12723,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Spiler TV 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 11727,
+       "polarity": "V",
+       "symbol_rate": 28000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "TV 2 Sport 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 10747,
+       "polarity": "H",
+       "symbol_rate": 25000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Max Sport 4",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "BulgariaSat 1.9E",
+     "satellites": [
+      {
+       "satellite": "BulgariaSat",
+       "position": "1.9E",
+       "frequency_mhz": 12303,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Ziggo Sport 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 23.5E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "23.5E",
+       "frequency_mhz": 12129,
+       "polarity": "V",
+       "symbol_rate": 29900,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "SuperSport LaLiga",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 36.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "36.0E",
+       "frequency_mhz": 12169,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "SuperSport Máximo 3",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 36.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "36.0E",
+       "frequency_mhz": 12169,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Prima Sport 3",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Hellas Sat 39.0E",
+     "satellites": [
+      {
+       "satellite": "Hellas Sat",
+       "position": "39.0E",
+       "frequency_mhz": 12251,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "S Sport",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Turksat 42.0E",
+     "satellites": [
+      {
+       "satellite": "Turksat",
+       "position": "42.0E",
+       "frequency_mhz": 11853,
+       "polarity": "H",
+       "symbol_rate": 25000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Persiana Sports 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Al Yah 52.5E",
+     "satellites": [
+      {
+       "satellite": "Al Yah",
+       "position": "52.5E",
+       "frequency_mhz": 11343,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Match! Futbol 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 80.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "80.0E",
+       "frequency_mhz": 11044,
+       "polarity": "V",
+       "symbol_rate": 45000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "ESPN Deportes US",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "local",
+     "access": "app",
+     "group": "Local",
+     "satellites": [],
+     "state": "app_only"
+    },
+    {
+     "channel": "CazéTV",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "app",
+     "group": "Online",
+     "satellites": [],
+     "state": "app_only"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "live-feed.net/tv-guide",
+     "url": "https://live-feed.net/tv-guide",
+     "read_at_utc": "2026-12-11T12:34:54.559Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-11|20:00|ys:8559|ys:9841",
+   "kickoff_utc": "2026-12-11T20:00:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home": "بولتون وانديررز",
+   "away": "ريكسهام",
+   "channels": [
+    {
+     "channel": "Bein Sport 4",
+     "channel_id": "beinsports4",
+     "channel_ar": "بي إن سبورت 4",
+     "channel_country": null,
+     "commentator": "عبدالله الغامدي",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "group": null,
+     "satellites": [
+      {
+       "satellite": "Badrsat",
+       "position": "26.0E",
+       "frequency_mhz": 11390,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        },
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "confirmed"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11054,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness",
+     "commentator_encoding_note": "the feed carried this name double-encoded (UTF-8 read as Latin-1); repaired on the way in, the bytes are the source's"
+    },
+    {
+     "channel": "Diema Sport 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Hotbird 13.0E",
+     "satellites": [
+      {
+       "satellite": "Hotbird",
+       "position": "13.0E",
+       "frequency_mhz": 12673,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena Premium 1 BIH",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11595,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena Sport 2 HRV",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 11554,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Arena Sport 3 SRB",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 10721,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Super Sport 4",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 16.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "16.0E",
+       "frequency_mhz": 10845,
+       "polarity": "H",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sky Sport Premier League",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 19.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "19.2E",
+       "frequency_mhz": 12032,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sport TV 5",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "unknown",
+     "group": "Hispasat 30W",
+     "satellites": [],
+     "state": "no_tuning_line"
+    },
+    {
+     "channel": "Sport 2 [Amos]",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Amos 4.0W",
+     "satellites": [
+      {
+       "satellite": "Amos",
+       "position": "4.0W",
+       "frequency_mhz": 11259,
+       "polarity": "V",
+       "symbol_rate": 30000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Nova Sport 6 CZ",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 12527,
+       "polarity": "H",
+       "symbol_rate": 28800,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "V Sport 2",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 10809,
+       "polarity": "V",
+       "symbol_rate": 25000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "V Sport Premium",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Thor 0.8W",
+     "satellites": [
+      {
+       "satellite": "Thor",
+       "position": "0.8W",
+       "frequency_mhz": 10903,
+       "polarity": "V",
+       "symbol_rate": 25000,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Sky Sports Football",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Astra 28.2E",
+     "satellites": [
+      {
+       "satellite": "Astra",
+       "position": "28.2E",
+       "frequency_mhz": 12012,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "ESPN South Africa",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 36.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "36.0E",
+       "frequency_mhz": 12476,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "SuperSport Máximo 1",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 36.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "36.0E",
+       "frequency_mhz": 12169,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "SuperSport Premier League",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Eutelsat 36.0E",
+     "satellites": [
+      {
+       "satellite": "Eutelsat",
+       "position": "36.0E",
+       "frequency_mhz": 12169,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "Persiana Sports 3",
+     "channel_id": null,
+     "channel_ar": null,
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "world",
+     "access": "satellite",
+     "group": "Al Yah 52.5E",
+     "satellites": [
+      {
+       "satellite": "Al Yah",
+       "position": "52.5E",
+       "frequency_mhz": 11343,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "witnesses": [
+        {
+         "source": "live-feed.net/tv-guide",
+         "url": "https://live-feed.net/tv-guide",
+         "read_at_utc": "2026-12-11T12:34:54.559Z"
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "live-feed.net/tv-guide",
+     "url": "https://live-feed.net/tv-guide",
+     "read_at_utc": "2026-12-11T12:34:54.559Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|12:30|ys:8411|ys:8549",
+   "kickoff_utc": "2026-12-12T12:30:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home": "بريستون",
+   "away": "ميدلزبره",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5837000/Preston-North-End-vs-Middlesbrough-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|12:30|ys:10172|ys:9817",
+   "kickoff_utc": "2026-12-12T12:30:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home": "كوينز بارك رينجرز",
+   "away": "واتفورد",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5837001/Queens-Park-Rangers-vs-Watford-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|12:30|ys:10194|ys:8659",
+   "kickoff_utc": "2026-12-12T12:30:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home": "ستوك سيتي",
+   "away": "وست بروميتش",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5837003/Stoke-City-vs-West-Bromwich-Albion",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|12:40|ys:1699505|ys:205686",
+   "kickoff_utc": "2026-12-12T12:40:00Z",
+   "competition": "دوري روشن السعودي",
+   "home": "نيوم",
+   "away": "التعاون السعودي",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5970223/NEOM-SC-vs-Al-Taawoun-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|13:00|ys:8581|ys:9866",
+   "kickoff_utc": "2026-12-12T13:00:00Z",
+   "competition": "الدوري الإسباني",
+   "home": "ليفانتي",
+   "away": "ألافيس",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 3",
+     "channel_id": "beinsports3",
+     "channel_ar": "بي إن سبورت 3",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 10810,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11013,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat",
+          "LyngSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "match_channels.json (stored row)",
+     "read_at_utc": "2026-12-09T22:14:10Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|14:00|ys:8529|ys:7881",
+   "kickoff_utc": "2026-12-12T14:00:00Z",
+   "competition": "الدوري الإيطالي",
+   "home": "كالياري",
+   "away": "فينيزيا",
+   "channels": [
+    {
+     "channel": "StarzPlay",
+     "channel_id": "starzplay-admn",
+     "channel_ar": "ستارزبلاي",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "satellites": [],
+     "state": "no_tuning_line"
+    },
+    {
+     "channel": "تطبيق STC TV",
+     "channel_id": "stc-tv",
+     "channel_ar": "إس تي سي تي في",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "satellites": [],
+     "state": "no_tuning_line"
+    }
+   ],
+   "channels_state": "channels_without_tuning",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5749781/Cagliari-Calcio-vs-Venezia-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|14:25|ys:101915|ys:101911",
+   "kickoff_utc": "2026-12-12T14:25:00Z",
+   "competition": "دوري روشن السعودي",
+   "home": "الاتفاق السعودي",
+   "away": "الحزم",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5970217/Al-Ettifaq-FC-vs-Al-Hazem-SC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|14:30|ys:9789|ys:8406",
+   "kickoff_utc": "2026-12-12T14:30:00Z",
+   "competition": "الدوري الألماني",
+   "home": "بوروسيا دورتموند",
+   "away": "أوغسبورغ",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5881252/Borussia-Dortmund-vs-FC-Augsburg",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|14:30|ys:8722|ys:178475",
+   "kickoff_utc": "2026-12-12T14:30:00Z",
+   "competition": "الدوري الألماني",
+   "home": "كولن",
+   "away": "لايبزيج",
+   "channels": [
+    {
+     "channel": "إم بي سي شاهد رياضة",
+     "channel_id": "shahid",
+     "channel_ar": "إم بي سي شاهد رياضة",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "satellites": [],
+     "state": "no_tuning_line"
+    }
+   ],
+   "channels_state": "channels_without_tuning",
+   "sources_read": [
+    {
+     "source": "match_channels.json (stored row)",
+     "read_at_utc": "2026-12-09T22:14:12Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|14:30|ys:8460|ys:8232",
+   "kickoff_utc": "2026-12-12T14:30:00Z",
+   "competition": "الدوري الألماني",
+   "home": "بادربورن",
+   "away": "إلفيرسبيرغ",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5881257/SC-Paderborn-07-vs-SV-07-Elversberg",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|14:30|ys:10269|ys:8149",
+   "kickoff_utc": "2026-12-12T14:30:00Z",
+   "competition": "الدوري الألماني",
+   "home": "شتوتجارت",
+   "away": "يونيون برلين",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5881258/VfB-Stuttgart-vs-1.FC-Union-Berlin",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|15:00|ys:9879|ys:9937",
+   "kickoff_utc": "2026-12-12T15:00:00Z",
+   "competition": "الدوري الإنجليزي",
+   "home": "فولهام",
+   "away": "برينتفورد",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 4",
+     "channel_id": "beinsports4",
+     "channel_ar": "بي إن سبورت 4",
+     "channel_country": null,
+     "commentator": "غير مدرج",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 11390,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11054,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5795559/Fulham-FC-vs-Brentford-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|15:00|ys:9902|ys:10261",
+   "kickoff_utc": "2026-12-12T15:00:00Z",
+   "competition": "الدوري الإنجليزي",
+   "home": "إبسويتش تاون",
+   "away": "نيوكاسل يونايتد",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 5",
+     "channel_id": "beinsports5",
+     "channel_ar": "بي إن سبورت 5",
+     "channel_country": null,
+     "commentator": "غير مدرج",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 10810,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 7 West A",
+       "position": "7.3W",
+       "frequency_mhz": 12245,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat",
+          "LyngSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5795561/Ipswich-Town-vs-Newcastle-United",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|15:00|ys:8650|ys:8463",
+   "kickoff_utc": "2026-12-12T15:00:00Z",
+   "competition": "الدوري الإنجليزي",
+   "home": "ليفربول",
+   "away": "ليدز يونايتد",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 1",
+     "channel_id": "beinsports1",
+     "channel_ar": "بي إن سبورت 1",
+     "channel_country": null,
+     "commentator": "غير مدرج",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 10810,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11013,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat",
+          "LyngSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5795562/Liverpool-FC-vs-Leeds-United",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|15:00|ys:8655|ys:10170",
+   "kickoff_utc": "2026-12-12T15:00:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home": "بلاكبيرن روفرز",
+   "away": "دربي كاونتي",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5836994/Blackburn-Rovers-vs-Derby-County",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|15:00|ys:8344|ys:8466",
+   "kickoff_utc": "2026-12-12T15:00:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home": "كارديف سيتي",
+   "away": "ساوثهامبتون",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5836996/Cardiff-City-vs-Southampton-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|15:00|ys:8451|ys:10003",
+   "kickoff_utc": "2026-12-12T15:00:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home": "تشارلتون اثلتيك",
+   "away": "سوانزي سيتي",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 9",
+     "channel_id": "beinsports9",
+     "channel_ar": "بي إن سبورت 9",
+     "channel_country": null,
+     "commentator": "غير مدرج",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 10850,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 7 West A",
+       "position": "7.3W",
+       "frequency_mhz": 12245,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5836997/Charlton-Athletic-vs-Swansea-City",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|15:00|ys:8462|ys:8658",
+   "kickoff_utc": "2026-12-12T15:00:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home": "بورتسموث",
+   "away": "برمنجام سيتي",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5836999/Portsmouth-FC-vs-Birmingham-City",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|15:00|ys:8657|ys:8191",
+   "kickoff_utc": "2026-12-12T15:00:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home": "شيفيلد يونايتد",
+   "away": "بيرنلي",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5837002/Sheffield-United-vs-Burnley-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|15:00|ys:8654|ys:8427",
+   "kickoff_utc": "2026-12-12T15:00:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home": "وست هام يونايتد",
+   "away": "بريستول سيتي",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5837004/West-Ham-United-vs-Bristol-City",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|15:00|ys:8602|ys:10004",
+   "kickoff_utc": "2026-12-12T15:00:00Z",
+   "competition": "دوري الدرجة الأولى الإنجليزي",
+   "home": "وولفرهامبتون",
+   "away": "ميلوال",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5837005/Wolverhampton-Wanderers-vs-Millwall-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|15:15|ys:10205|ys:8370",
+   "kickoff_utc": "2026-12-12T15:15:00Z",
+   "competition": "الدوري الإسباني",
+   "home": "فياريال",
+   "away": "رايو فاييكانو",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5868170/Villarreal-CF-vs-Rayo-Vallecano",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|16:15|ys:9847|ys:6379",
+   "kickoff_utc": "2026-12-12T16:15:00Z",
+   "competition": "الدوري الفرنسي",
+   "home": "باريس سان جيرمان",
+   "away": "نادي باريس",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 3",
+     "channel_id": "beinsports3",
+     "channel_ar": "بي إن سبورت 3",
+     "channel_country": null,
+     "commentator": "غير مدرج",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 10810,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11013,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat",
+          "LyngSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5803024/Paris-Saint-Germain-vs-Paris-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|17:00|ys:9888|ys:7943",
+   "kickoff_utc": "2026-12-12T17:00:00Z",
+   "competition": "الدوري الإيطالي",
+   "home": "ليتشي",
+   "away": "ساسولو",
+   "channels": [
+    {
+     "channel": "StarzPlay",
+     "channel_id": "starzplay-admn",
+     "channel_ar": "ستارزبلاي",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "satellites": [],
+     "state": "no_tuning_line"
+    },
+    {
+     "channel": "تطبيق STC TV",
+     "channel_id": "stc-tv",
+     "channel_ar": "إس تي سي تي في",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "satellites": [],
+     "state": "no_tuning_line"
+    }
+   ],
+   "channels_state": "channels_without_tuning",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5749786/US-Lecce-vs-US-Sassuolo",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|17:30|ys:8456|ys:8455",
+   "kickoff_utc": "2026-12-12T17:30:00Z",
+   "competition": "الدوري الإنجليزي",
+   "home": "مانشستر سيتي",
+   "away": "تشيلسي",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 1",
+     "channel_id": "beinsports1",
+     "channel_ar": "بي إن سبورت 1",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 10810,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11013,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat",
+          "LyngSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    },
+    {
+     "channel": "beIN 4K",
+     "channel_id": "bein4k",
+     "channel_ar": "بي إن 4K",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 11310,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 12604,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5795563/Manchester-City-vs-Chelsea-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|17:30|ys:9864|ys:8634",
+   "kickoff_utc": "2026-12-12T17:30:00Z",
+   "competition": "الدوري الإسباني",
+   "home": "مالقا",
+   "away": "برشلونة",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 4",
+     "channel_id": "beinsports4",
+     "channel_ar": "بي إن سبورت 4",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 11390,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11054,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "match_channels.json (stored row)",
+     "read_at_utc": "2026-12-09T22:14:24Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|17:30|ys:9788|ys:9810",
+   "kickoff_utc": "2026-12-12T17:30:00Z",
+   "competition": "الدوري الألماني",
+   "home": "مونشنغلادباخ",
+   "away": "آينتراخت فرانكفورت",
+   "channels": [
+    {
+     "channel": "إم بي سي شاهد رياضة",
+     "channel_id": "shahid",
+     "channel_ar": "إم بي سي شاهد رياضة",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "satellites": [],
+     "state": "no_tuning_line"
+    }
+   ],
+   "channels_state": "channels_without_tuning",
+   "sources_read": [
+    {
+     "source": "match_channels.json (stored row)",
+     "read_at_utc": "2026-12-09T22:14:25Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|17:30|ys:101918|ys:101916",
+   "kickoff_utc": "2026-12-12T17:30:00Z",
+   "competition": "دوري روشن السعودي",
+   "home": "النصر السعودي",
+   "away": "الشباب السعودي",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5970221/Al-Nassr-FC-vs-Al-Shabab-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|19:00|ys:101633|ys:102134",
+   "kickoff_utc": "2026-12-12T19:00:00Z",
+   "competition": "كأس الكونفيدرالية",
+   "home": "شباب بلوزداد",
+   "away": "ريد أروس",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/85479910/CR-Belouizdad-vs-Red-Arrows-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|19:45|ys:10171|ys:9857",
+   "kickoff_utc": "2026-12-12T19:45:00Z",
+   "competition": "الدوري الإيطالي",
+   "home": "كومو",
+   "away": "بولونيا",
+   "channels": [
+    {
+     "channel": "StarzPlay",
+     "channel_id": "starzplay-admn",
+     "channel_ar": "ستارزبلاي",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "satellites": [],
+     "state": "no_tuning_line"
+    },
+    {
+     "channel": "تطبيق STC TV",
+     "channel_id": "stc-tv",
+     "channel_ar": "إس تي سي تي في",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "satellites": [],
+     "state": "no_tuning_line"
+    }
+   ],
+   "channels_state": "channels_without_tuning",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5749782/Como-1907-vs-Bologna-FC-1909",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|19:45|ys:8121|ys:9848",
+   "kickoff_utc": "2026-12-12T19:45:00Z",
+   "competition": "الدوري الفرنسي",
+   "home": "أنجيه",
+   "away": "ستراسبورج",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 7",
+     "channel_id": "beinsports7",
+     "channel_ar": "بي إن سبورت 7",
+     "channel_country": null,
+     "commentator": "غير مدرج",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 10850,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 7 West A",
+       "position": "7.3W",
+       "frequency_mhz": 12245,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5803018/Angers-SCO-vs-RC-Strasbourg-Alsace",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|19:45|ys:8521|ys:10242",
+   "kickoff_utc": "2026-12-12T19:45:00Z",
+   "competition": "الدوري الفرنسي",
+   "home": "بريست",
+   "away": "تروا",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 5",
+     "channel_id": "beinsports5",
+     "channel_ar": "بي إن سبورت 5",
+     "channel_country": null,
+     "commentator": "غير مدرج",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 10810,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 7 West A",
+       "position": "7.3W",
+       "frequency_mhz": 12245,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat",
+          "LyngSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5803020/Stade-Brestois-29-vs-ESTAC-Troyes",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|19:45|ys:9746|ys:8682",
+   "kickoff_utc": "2026-12-12T19:45:00Z",
+   "competition": "الدوري الفرنسي",
+   "home": "لو هافر",
+   "away": "لو مان",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 6",
+     "channel_id": "beinsports6",
+     "channel_ar": "بي إن سبورت 6",
+     "channel_country": null,
+     "commentator": "غير مدرج",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 11390,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11054,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5803021/Le-Havre-AC-vs-Le-Mans-FC",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|19:45|ys:9831|ys:8588",
+   "kickoff_utc": "2026-12-12T19:45:00Z",
+   "competition": "الدوري الفرنسي",
+   "home": "نيس",
+   "away": "لانس",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 3",
+     "channel_id": "beinsports3",
+     "channel_ar": "بي إن سبورت 3",
+     "channel_country": null,
+     "commentator": "غير مدرج",
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 10810,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11013,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat",
+          "LyngSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5803023/OGC-Nice-vs-RC-Lens",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-12|20:00|ys:8603|ys:8696",
+   "kickoff_utc": "2026-12-12T20:00:00Z",
+   "competition": "الدوري الإسباني",
+   "home": "ريال بيتيس",
+   "away": "راسينغ",
+   "channels": [
+    {
+     "channel": "بي إن سبورت 4",
+     "channel_id": "beinsports4",
+     "channel_ar": "بي إن سبورت 4",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "satellite",
+     "satellites": [
+      {
+       "satellite": "Es'hail-2",
+       "position": "26.0E",
+       "frequency_mhz": 11390,
+       "polarity": "V",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      },
+      {
+       "satellite": "Eutelsat 8 West B",
+       "position": "8.0W",
+       "frequency_mhz": 11054,
+       "polarity": "H",
+       "symbol_rate": 27500,
+       "fec": "2/3",
+       "witnesses": [
+        {
+         "source": "channels_frequencies.json (kingofsat ledger)",
+         "read_at_utc": "2026-12-11T11:00:44Z",
+         "url": "https://github.com/Abu3obida10/Madrid-Releases/blob/main/channels_frequencies.json",
+         "line_sources": [
+          "bein.com/en/frequencies",
+          "cne-eg.com beIN tuning page",
+          "KingOfSat"
+         ]
+        }
+       ],
+       "state": "single_witness"
+      }
+     ],
+     "state": "single_witness"
+    }
+   ],
+   "channels_state": "partial",
+   "sources_read": [
+    {
+     "source": "match_channels.json (stored row)",
+     "read_at_utc": "2026-12-09T22:15:29Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-13|11:30|ys:8543|ys:8686",
+   "kickoff_utc": "2026-12-13T11:30:00Z",
+   "competition": "الدوري الإيطالي",
+   "home": "لاتسيو",
+   "away": "روما",
+   "channels": [
+    {
+     "channel": "StarzPlay",
+     "channel_id": "starzplay-admn",
+     "channel_ar": "ستارزبلاي",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "satellites": [],
+     "state": "no_tuning_line"
+    },
+    {
+     "channel": "تطبيق STC TV",
+     "channel_id": "stc-tv",
+     "channel_ar": "إس تي سي تي في",
+     "channel_country": null,
+     "commentator": null,
+     "commentary_language": "not_found",
+     "scope": "arabic",
+     "access": "app",
+     "satellites": [],
+     "state": "no_tuning_line"
+    }
+   ],
+   "channels_state": "channels_without_tuning",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/5749785/SS-Lazio-vs-AS-Roma",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ]
+  },
+  {
+   "match_key": "2026-12-13|12:30|ys:1068865|ys:74659",
+   "kickoff_utc": "2026-12-13T12:30:00Z",
+   "competition": "كأس العالم تحت 17 سنة",
+   "home": "السنغال تحت 17",
+   "away": "فرنسا تحت 17",
+   "channels": [],
+   "channels_state": "not_found",
+   "sources_read": [
+    {
+     "source": "ysscores.com",
+     "url": "https://www.ysscores.com/ar/match/6861589/Senegal-U17-vs-France-U17",
+     "read_at_utc": "2026-12-11T12:31:54Z"
+    }
+   ],
+   "not_found": [
+    {
+     "field": "channels",
+     "sources_read": [
+      "https://live-feed.net/tv-guide",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/channels_frequencies.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json",
+      "https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_channels.json",
+      "https://www.ysscores.com/ar/match/<id>"
+     ],
+     "note_ar": "مفيش قناة ناقلة اتقرت من أي مصدر في اللفة دي"
+    }
+   ]
+  }
+ ],
+ "read_at_note": "second read of the channels pass, 2026-12-11T12:34:58Z; replaces the 12:29:20Z file"
+}

@@ -29,6 +29,14 @@
 #     news-lineup cap) whose counter no longer matches the tree. Each is a real lane's work, not a silent pass.
 # Two reds are NOT listed here because they are new on this branch and must be fixed, not tracked: the pin
 # retirement test and the venue reference's latin stadium spelling.
+# Owner 2026-12-11 (parent): one entry added with its evidence, one removed because it passes now.
+#  * removed: tests.test_primary_line.ServedRegistry.test_the_registry_tune_agrees_with_the_published_layer.
+#    It was red at the branch point c4a52c5c and it passes on fec31a5d, so the line went instead of rotting.
+#  * added: tests.test_channel_id_registry.ChannelIdRegistry.test_a_row_naming_a_registry_channel_carries_its_id.
+#    Measured red on origin/main fec31a5d itself in a clean worktree (`python3 -m unittest
+#    tests.test_channel_id_registry` -> Ran 3 tests, FAILED (failures=1)), so it arrived on main between
+#    c4a52c5c and fec31a5d and is not this branch's work. It is three rows that name المغربية الرياضية and
+#    carry no channel id: a data defect in a channel row, not a test that asks too much.
 tests.test_clock_zone_guard.AFeedThatForgetsItsZoneIsBlind.test_the_served_centre_still_carries_its_zone  # AssertionError: Lists differ: ['477 of 479 rows with sources carry a zone'] != []
 tests.test_every_lane_declares_its_suite.EveryLaneDeclaresItsSuite.test_every_push_call_declares_a_suite_or_is_named  # AssertionError: refresh-news-ticker.yml pushes through push.sh without declaring SUITE_CMD: if PUSH_CMD='git push origin HEAD:main' bash scripts/push.
 tests.test_guard_callers.TheGuardOfTheLane.test_every_guard_in_this_repo_has_a_line_in_the_lane  # AssertionError: Lists differ: ['scripts/check_centre_channels_are_in_the[151 chars] it'] != []
@@ -42,8 +50,9 @@ tests.test_no_time_field_holds_a_sentence.TheRatchet.test_every_value_that_is_no
 tests.test_one_stamp_one_definition.OneDefinition.test_no_file_holds_more_stamp_lists_than_the_baseline_records  # AssertionError: {'scripts/build_match_details_feed.py': (2[37 chars], 1)} != {}
 tests.test_primary_line.OneVersionMarker.test_a_change_moves_both_names_to_one_instant  # AssertionError: 1 != 0 : lines with no publishable tune value: 0 [] | tune values written 1
 tests.test_primary_line.OneVersionMarker.test_a_run_that_changes_nothing_keeps_both_stamps_where_they_were  # AssertionError: 1 != 0 : lines with no publishable tune value: 0 [] | tune values written 0
-tests.test_primary_line.ServedRegistry.test_the_registry_tune_agrees_with_the_published_layer  # AssertionError: 58 not greater than 60 : the two files stopped describing the same lines
 tests.test_the_riyadh_eight_hours.TheRiyadhEightHours.test_the_served_file_has_no_unhandled_member_of_the_family  # AssertionError: Lists differ: ['2026-12-12|17:30|ys:8456|ys:8455', '2026[355 chars]916'] != []
 tests.test_urls_are_percent_encoded.EveryFetchIsQuoted.test_every_script_that_fetches_imports_the_helper  # AssertionError: Lists differ: ['fetch_elgoal_weekly.py', 'fill_ys_team_i[78 chars].py'] != []
 tests.test_urls_are_percent_encoded.EveryFetchIsQuoted.test_no_fetch_call_takes_a_bare_url  # AssertionError: Lists differ: ['fetch_elgoal_weekly.py:47 Request(url)', 'freshness_gate.py:142 Request(url)'] != []
 tests.test_worker_request_budget.TheLanesAreSplitByCost.test_every_guard_that_reads_the_worker_is_declared  # AssertionError: Lists differ: ['freshness_gate.py'] != []
+
+tests.test_channel_id_registry.ChannelIdRegistry.test_a_row_naming_a_registry_channel_carries_its_id  # AssertionError: 3 rows name المغربية الرياضية and carry no id; red on origin/main fec31a5d too

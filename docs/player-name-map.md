@@ -145,6 +145,41 @@ names, 15.6%) are players whose country is an Arab country. That subset is where
 where the map can actually resolve a name, so it is the worklist worth building. The other 8,763 are readable
 transliterations the map does not hold, and a worklist of all 10,381 would bury the 1,618 that matter.
 
+## Measured on twenty blocks, 2026-12-11 16:05
+
+Twenty blocks drawn at random (seed 20261212) from the 410, each asked the same question: of the names still stamped
+`generated`, how many does 365scores state in Arabic for an athlete at that club?
+
+| | names | from the map | generated | source has Arabic | source has none | not askable |
+|---|---|---|---|---|---|---|
+| 20 blocks | 562 | 226 | 336 | 154 (46%) | 145 | 37 |
+
+Of the 299 that could be asked at all, 52% are names the source already states in Arabic - so the generated Arabic
+is not a limit of the source, it is a name nobody asked for. The remaining 145 have no Arabic at 365scores (English
+lower leagues, Ecuador U17, Newport, Barrow), and there a transliteration is the only honest answer.
+
+It is not spread evenly, and where it lands matters:
+
+| block | team | names | generated | source has Arabic |
+|---|---|---|---|---|
+| 8191 | Burnley | 32 | 29 | 29 |
+| 8657 | Sheffield United | 27 | 26 | 25 |
+| 9847 | Paris Saint-Germain | 24 | 22 | 22 |
+| 9911 | Bochum | 31 | 31 | 23 |
+| 8462 | Portsmouth | 36 | 22 | 13 |
+| 10204 | Brighton & Hove Albion | 30 | 11 | 9 |
+| 8633 | Real Madrid | 26 | 6 | 6 |
+| 178268 | El Gouna FC | 37 | 6 | 2 |
+| 10262 | Newport County | 31 | 29 | 2 |
+| 6350 | Barrow | 32 | 30 | 0 |
+
+The big leagues are almost entirely resolvable and the English lower leagues are almost entirely not, which is the
+opposite of what "the source has no Arabic for most of them" would have predicted.
+
+And the case the notes were written for: 365scores states **Jude Bellingham as جود بيلينجهام** at Real Madrid. The
+map can hold the right Bellingham, and it does once the team page asks for him - the fold guard is what stops that
+name from ever being served from his brother's record.
+
 ## The three zero-resolvable blocks
 
 `10089` (Club Atlético Platense, Argentina), `164734` (Gangwon FC, Korea) and `101754` (Al Sharkeyah-ENPPI, Egypt)

@@ -64,7 +64,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          last=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh-centre.yml/runs?per_page=10" --jq '[.workflow_runs[] | select(.conclusion=="success")][0].created_at' || true)
+          # 2026-12-11 (parent 06:46 Cairo): this counted a run whose `refresh` job was SKIPPED as a successful
+          # build, because a skipped run's workflow conclusion is `success`. The first skip therefore set `last`
+          # to itself, the next fire found it 184s old and skipped too, and the lane deadlocked green:
+          # match_center.json was last written at 01:59:23Z while every dispatch from 04:24 to 04:45 reported
+          # success and built nothing (run 48715293669: gate success, refresh skipped). The 252 fixtures the
+          # channels lane published at 04:42:02Z never reached the centre that way. The gate now asks the run it
+          # is about to trust whether the build job actually ran, instead of trusting a conclusion that a skip
+          # can produce just as well as a build.
+          last=''
+          runs=$(gh api "repos/${{ github.repository }}/actions/workflows/refresh-centre.yml/runs?per_page=15" \
+                   --jq '.workflow_runs[] | select(.conclusion=="success") | "\(.id) \(.created_at)"' || true)
+          while read -r run_id run_created; do
+            [ -n "$run_id" ] || continue
+            job=$(gh api "repos/${{ github.repository }}/actions/runs/$run_id/jobs" \
+                    --jq '[.jobs[] | select(.name=="refresh")][0].conclusion // "missing"' || echo missing)
+            case "$job" in
+              skipped|missing|cancelled)
+                echo "run $run_id ($run_created): the refresh job was $job, so it built nothing - not a build"
+                continue ;;
+            esac
+            last="$run_created"
+            break
+          done <<< "$runs"
           if [ -z "$last" ] || [ "$last" = "null" ]; then
             echo "no successful run yet - running"; echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
           fi

@@ -2302,6 +2302,16 @@ def main():
             # rows the centre carries but cannot key: they ship on the key they already have, and this is the
             # number of them, so an exception is a counted exception and never a silent one.
             'join_gap': _by_id['unkeyable'],
+            # `join_gap` counts a row that is missing; these count a row that is there and holds nothing. Measured
+            # 2026-12-11T08:44Z: 353 rows, 40 with no `stats` at all, and `join_gap` 0 while those 40 sat inside it -
+            # a counter that says the join is clean while a tenth of the file is empty. `stats_empty_unrecorded` is
+            # the part that says nothing about why: 39 of the 40 on that file. A row with no reason is a counted
+            # state, not a zero, because a silent empty row cannot be told from a fetched one that failed.
+            'stats_empty': len([m for m in kept.values()
+                                if m.get('state') != 'id_unverified' and not m.get('stats')]),
+            'stats_empty_unrecorded': len([m for m in kept.values()
+                                           if m.get('state') != 'id_unverified' and not m.get('stats')
+                                           and not m.get('stats_absent')]),
             # the id's own accounting, in the four states the file can be in: a number the page proved, a number
             # with no page, a number nothing checked, and the numbers held back because of the last one.
             'ys_number_page_verified': ys_counts['page_verified'],

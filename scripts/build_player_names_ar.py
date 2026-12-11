@@ -59,6 +59,10 @@ TEAM_DIR = os.path.join(ROOT, 'team_blocks')
 # run that asks 365scores for a thousand names in a minute is a run that gets the source to stop answering.
 # The budget is spent in name order, so the next run continues where this one stopped instead of re-asking.
 TEAM_SEARCH_BUDGET = int(os.environ.get('TEAM_SEARCH_BUDGET') or 200)
+# data/player_names_rejected.json: pairs the map holds and must not. The map is written by this builder and
+# nobody edits it by hand, so a pair that names the wrong person is removed by an input this builder reads on
+# every write - the removal then survives every rebuild, and the reason travels with it.
+REJECTED = os.path.join(ROOT, 'data', 'player_names_rejected.json')
 AR = re.compile(r'[\u0600-\u06FF]')
 # Countries whose player names are Arabic names. A name from one of these is a Latin spelling of an Arabic word, so
 # the generator has to guess at letters Arabic distinguishes; anywhere else a transliteration reads as the name.
@@ -377,7 +381,7 @@ def reference_from_main(path):
         return None, 'the copy on origin/main is not JSON (%s)' % exc
 
 
-def refusal(names, published, base=None):
+def refusal(names, published, base=None, rejected=()):
     """Why this build must not write over `published`, or None when it may.
 
     Four refusals, and each one prints the numbers it refused on:
@@ -407,9 +411,10 @@ def refusal(names, published, base=None):
                 % (where, before, NAME_REFERENCE_FLOOR))
     if not names and before:
         return 'this build resolves 0 names and the published file carries %d' % before
-    if len(names) < before - NAME_DROP_TOLERANCE:
-        return ('this build resolves %d names, the published file carries %d (NAME_DROP_TOLERANCE %d)'
-                % (len(names), before, NAME_DROP_TOLERANCE))
+    # a rejected pair is a drop this build made on purpose, with its reason recorded in the same document
+    if len(names) < before - NAME_DROP_TOLERANCE - len(rejected):
+        return ('this build resolves %d names, the published file carries %d (NAME_DROP_TOLERANCE %d, rejected %d)'
+                % (len(names), before, NAME_DROP_TOLERANCE, len(rejected)))
     return None
 
 
@@ -437,7 +442,7 @@ def carry_forward(names, prev, prev_updated_at=None):
     return out, carried
 
 
-def write_guarded(doc, names, path, fresh=0, carried=0, unresolved=0, feed_updated=None):
+def write_guarded(doc, names, path, fresh=0, carried=0, unresolved=0, feed_updated=None, rejected=()):
     """Write doc to path, or refuse and say what would have been written and what was kept.
 
     2026-12-10: the refusal lived inline in main() as two lines that printed one sentence, and the run that wiped
@@ -464,7 +469,7 @@ def write_guarded(doc, names, path, fresh=0, carried=0, unresolved=0, feed_updat
             base = 'the published file in this checkout (%s)' % main_why
         print('reference: %s, %d name(s)' % (base, len(published.get('names') or {})
                                              if isinstance(published, dict) else 0))
-        why = refusal(names, published, base)
+        why = refusal(names, published, base, rejected)
         if why:
             print('REFUSING to write: %s' % why)
             print('  would have written: %d names (%d fresh, %d carried), %d unresolved, feed %s'
@@ -645,6 +650,22 @@ def main():
     fresh_names = set(names)
     fresh = len(fresh_names)
     names, carried = carry_forward(names, prev, prev_updated_at)
+
+    # a rejected pair never reaches the file: dropped here, recorded under `rejected` with its reason
+    rejected = []
+    try:
+        with open(REJECTED, encoding='utf-8') as fh:
+            for row in (json.load(fh).get('rows') or []):
+                key = (row.get('name_latin') or '').strip()
+                if key and key in names:
+                    rejected.append({'name': key, 'arabic': names[key].get('ar'),
+                                     'reason': row.get('reason'),
+                                     'athlete_id': row.get('athlete_id'),
+                                     'source_url': row.get('source_url')})
+                    names.pop(key)
+    except (OSError, ValueError):
+        rejected = []
+
     # a key that appears for the first time must be read in that cycle: a carried key that was never in the previous
     # file is a key nobody read, which is the one case the carry is not allowed to cover
     _new_keys = set(names) - set(prev)
@@ -723,6 +744,7 @@ def main():
         'names': names,
         'unresolved': unresolved,
         'team_unresolved': {k: tried_at[k] for k in sorted(tried_at)},
+        'rejected': rejected,
         'carried_no_read': carry_mark.no_read_block(names),
         'fresh_required': {'new_keys': new_keys, 'new_keys_not_read_fresh': fresh_required,
                            'reason': ('a key that appears for the first time is read in that cycle, never carried: '
@@ -749,9 +771,9 @@ def main():
         except Exception:
             published_doc = None
     write_health(warning, names, fresh, carried, len(unresolved), published_doc, feed_updated,
-                 why=refusal(names, published_doc) if published_doc is not None else None)
+                 why=refusal(names, published_doc, rejected=rejected) if published_doc is not None else None)
     return write_guarded(doc, names, OUT, fresh=fresh, carried=carried,
-                         unresolved=len(unresolved), feed_updated=feed_updated)
+                         unresolved=len(unresolved), feed_updated=feed_updated, rejected=rejected)
 
 
 if __name__ == '__main__':

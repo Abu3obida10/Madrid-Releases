@@ -38,9 +38,9 @@
   "stopped_removed.data_as_of_absent.goals": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
   "stopped_removed.stopped_removed.data_as_of": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
   "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
   "table_full": "team_not_in_the_table",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "form": "no_block_for_home_side"
  },
  "renderings": [
   {
@@ -884,7 +884,7 @@
    "state": "present"
   },
   "form": {
-   "state": "missing"
+   "state": "present"
   },
   "h2h": {
    "state": "missing"
@@ -912,7 +912,7 @@
   "state": "none",
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "written_at": "2026-12-11T05:33:24Z",
+ "written_at": "2026-12-11T06:00:35Z",
  "absent_dropped": {
   "goals_witness.rule": "not_read_this_cycle",
   "goals_witness.state": "not_read_this_cycle",
@@ -932,7 +932,7 @@
   "data_as_of_absent.goals": "the sources read this cycle (venue/ref page, lineup file) do not state data_as_of_absent at all",
   "stopped_removed.data_as_of": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
   "round": "the sources read this cycle state no round for this fixture, so the value the previous build published is not restated without a source that states it",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)",
   "players.home.value_source_banned_host": "the sources read this cycle (venue/ref page, lineup file) state players but not this value, so the block is published without it",
   "players.home.value_source_banned_was": "the sources read this cycle (venue/ref page, lineup file) state players but not this value, so the block is published without it",
   "player_stats": "outside_resolver_days: the id resolver carries no fixture for 2026-11-30 at all, so no 365 game was proved for this match and its per-player numbers were never asked for",
@@ -946,7 +946,7 @@
   "venue.country_ar_source": "the sources read this cycle (venue/ref page, lineup file) state venue but not this value, so the block is published without it"
  },
  "h2h": null,
- "value_changed_at": "2026-12-11T05:33:24Z",
+ "value_changed_at": "2026-12-11T06:00:35Z",
  "score_at_validation": "5-0",
  "channel": {
   "name_ar": "الكأس 8",
@@ -1428,6 +1428,80 @@
      "passes": 8
     }
    ]
+  }
+ },
+ "form": {
+  "away": {
+   "last5": [
+    {
+     "date": "2026-11-25",
+     "result": "D",
+     "score": "2-2",
+     "opponent": "أستراليا تحت 17",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4900073,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-22",
+     "result": "L",
+     "score": "2-1",
+     "opponent": "الأرجنتين تحت 17",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4898557,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-19",
+     "result": "L",
+     "score": "4-0",
+     "opponent": "موزمبيق تحت 17",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4894539,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-05-20",
+     "result": "W",
+     "score": "1-2",
+     "opponent": "أنجولا تحت 17",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4707751,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-05-17",
+     "result": "D",
+     "score": "1-1",
+     "opponent": "موزمبيق تحت 17",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4707749,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    }
+   ],
+   "available": 6,
+   "asked": 5,
+   "source": "match_center+team_results_365",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z",
+   "archive": {
+    "source": "team_results_365",
+    "path": "data/team_results_365.json",
+    "read_at_utc": "2026-12-11T05:59:54Z",
+    "partial": false,
+    "rows_from_archive": 6
+   }
   }
  }
 }

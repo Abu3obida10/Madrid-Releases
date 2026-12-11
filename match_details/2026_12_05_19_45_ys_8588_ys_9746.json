@@ -32,8 +32,8 @@
   "stopped_removed.data_as_of_absent.goals": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "stopped_removed.data_as_of_absent.h2h": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "stopped_removed.stopped_removed.data_as_of": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "form": "no_block_for_home_side"
  },
  "renderings": [
   {
@@ -1363,7 +1363,7 @@
    "state": "present"
   },
   "form": {
-   "state": "missing"
+   "state": "present"
   },
   "h2h": {
    "state": "present"
@@ -1391,7 +1391,7 @@
   "state": "none",
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "written_at": "2026-12-11T05:33:24Z",
+ "written_at": "2026-12-11T06:00:35Z",
  "absent_dropped": {
   "goals_witness.rule": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state goals_witness at all",
   "goals_witness.state": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state goals_witness at all",
@@ -1411,7 +1411,7 @@
   "data_as_of_absent.goals": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state data_as_of_absent at all",
   "data_as_of_absent.h2h": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state data_as_of_absent at all",
   "stopped_removed.data_as_of": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)",
   "players.away.value_source_banned_host": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
   "players.away.value_source_banned_was": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
   "players.home.value_source_banned_host": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
@@ -1429,7 +1429,7 @@
   "venue.country_ar": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state venue but not this value, so the block is published without it",
   "venue.country_ar_source": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state venue but not this value, so the block is published without it"
  },
- "value_changed_at": "2026-12-11T05:33:24Z",
+ "value_changed_at": "2026-12-11T06:00:35Z",
  "score_at_validation": "0-1",
  "channel": {
   "name_ar": "بي إن سبورت 8",
@@ -2258,6 +2258,80 @@
      "clearances": 0
     }
    ]
+  }
+ },
+ "form": {
+  "away": {
+   "last5": [
+    {
+     "date": "2026-11-28",
+     "result": "W",
+     "score": "1-3",
+     "opponent": "لو آفر",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4735196,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-20",
+     "result": "L",
+     "score": "3-1",
+     "opponent": "تروا",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4735200,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-08",
+     "result": "W",
+     "score": "0-2",
+     "opponent": "لو آفر",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4735214,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-10-30",
+     "result": "W",
+     "score": "1-5",
+     "opponent": "لو آفر",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4735226,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-10-25",
+     "result": "L",
+     "score": "4-3",
+     "opponent": "أولمبيك مارسيليا",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4735231,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    }
+   ],
+   "available": 20,
+   "asked": 5,
+   "source": "match_center+team_results_365",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z",
+   "archive": {
+    "source": "team_results_365",
+    "path": "data/team_results_365.json",
+    "read_at_utc": "2026-12-11T05:59:54Z",
+    "partial": false,
+    "rows_from_archive": 20
+   }
   }
  }
 }

@@ -40,9 +40,9 @@
   "stopped_removed.data_as_of_absent.channel": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "stopped_removed.data_as_of_absent.goals": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "stopped_removed.stopped_removed.data_as_of": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
   "table_full": "team_not_in_the_table",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "form": "no_block_for_away_side"
  },
  "renderings": [
   {
@@ -1157,7 +1157,7 @@
    "state": "present"
   },
   "form": {
-   "state": "missing"
+   "state": "present"
   },
   "h2h": {
    "state": "missing"
@@ -1181,9 +1181,9 @@
    "state": "checked_absent"
   }
  },
- "value_changed_at": "2026-12-11T05:33:24Z",
+ "value_changed_at": "2026-12-11T06:00:35Z",
  "score_at_validation": "0-2",
- "written_at": "2026-12-11T05:33:24Z",
+ "written_at": "2026-12-11T06:00:35Z",
  "absent_dropped": {
   "h2h": "no_meetings",
   "teams.away.next_match.away": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
@@ -1198,7 +1198,7 @@
   "data_as_of_absent.channel": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state data_as_of_absent at all",
   "data_as_of_absent.goals": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state data_as_of_absent at all",
   "stopped_removed.data_as_of": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "form": "insufficient_history: the centre holds no finished match before this one for the away team (0)",
   "players.away.value_source_banned_host": "the sources read this cycle (venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
   "players.away.value_source_banned_was": "the sources read this cycle (venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
   "players.home.value_source_banned_host": "the sources read this cycle (venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
@@ -1662,6 +1662,80 @@
      "clearances": 0
     }
    ]
+  }
+ },
+ "form": {
+  "home": {
+   "last5": [
+    {
+     "date": "2026-11-25",
+     "result": "D",
+     "score": "2-2",
+     "opponent": "أستراليا تحت 17",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4900073,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-22",
+     "result": "D",
+     "score": "0-0",
+     "opponent": "الدنمارك تحت 17",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4726158,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-19",
+     "result": "W",
+     "score": "0-2",
+     "opponent": "الأرجنتين تحت 17",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4722895,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-09-24",
+     "result": "L",
+     "score": "1-0",
+     "opponent": "بنما تحت 17",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4865454,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-07-11",
+     "result": "L",
+     "score": "5-3",
+     "opponent": "تنزانيا تحت 17",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4868783,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    }
+   ],
+   "available": 11,
+   "asked": 5,
+   "source": "match_center+team_results_365",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z",
+   "archive": {
+    "source": "team_results_365",
+    "path": "data/team_results_365.json",
+    "read_at_utc": "2026-12-11T05:59:54Z",
+    "partial": false,
+    "rows_from_archive": 11
+   }
   }
  }
 }

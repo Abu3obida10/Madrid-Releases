@@ -31,8 +31,8 @@
   "stopped_removed.data_as_of_absent.goals": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "stopped_removed.data_as_of_absent.h2h": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "stopped_removed.stopped_removed.data_as_of": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "form": "no_block_for_away_side"
  },
  "renderings": [
   {
@@ -1462,7 +1462,7 @@
    "state": "present"
   },
   "form": {
-   "state": "missing"
+   "state": "present"
   },
   "h2h": {
    "state": "present"
@@ -1486,9 +1486,9 @@
    "state": "checked_absent"
   }
  },
- "value_changed_at": "2026-12-11T05:33:24Z",
+ "value_changed_at": "2026-12-11T06:00:35Z",
  "score_at_validation": "2-1",
- "written_at": "2026-12-11T05:33:24Z",
+ "written_at": "2026-12-11T06:00:35Z",
  "absent_dropped": {
   "teams.away.next_match_absent": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
   "scorers": "no_scorers_table_for_competition",
@@ -1498,7 +1498,7 @@
   "data_as_of_absent.goals": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state data_as_of_absent at all",
   "data_as_of_absent.h2h": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state data_as_of_absent at all",
   "stopped_removed.data_as_of": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "form": "insufficient_history: the centre holds no finished match before this one for the away team (0)",
   "players.away.value_source_banned_host": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
   "players.away.value_source_banned_was": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
   "players.home.value_source_banned_host": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
@@ -1874,6 +1874,7 @@
  },
  "data_as_of": "2026-12-05T23:06:52Z",
  "data_as_of_absent": {
+  "form": "states_no_read_time: the block carries a value and states no read time at all",
   "h2h": "states_no_read_time: the block carries a value and states no read time at all",
   "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
@@ -2370,6 +2371,28 @@
      "passes": 8
     }
    ]
+  }
+ },
+ "form": {
+  "home": {
+   "last5": [
+    {
+     "date": "2026-11-29",
+     "result": "W",
+     "score": "1-5",
+     "opponent": "لاكورونيا",
+     "venue": "away",
+     "competition": "الدوري الإسباني",
+     "match_key": "2026-11-29|15:15|ys:9783|ys:8634",
+     "source": "match_center"
+    }
+   ],
+   "available": 1,
+   "asked": 5,
+   "source": "match_center",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z"
   }
  }
 }

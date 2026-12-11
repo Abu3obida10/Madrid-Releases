@@ -36,9 +36,9 @@
   "stopped_removed.teams.home.next_match.home": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
   "stopped_removed.teams.home.next_match.is_home": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
   "stopped_removed.teams.home.next_match.match_url": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state stopped_removed at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
   "table_full": "team_not_in_the_table",
-  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "form": "no_block_for_away_side"
  },
  "round": {
   "value": "الأسبوع 13",
@@ -1431,7 +1431,7 @@
    "state": "present"
   },
   "form": {
-   "state": "missing"
+   "state": "present"
   },
   "h2h": {
    "state": "present"
@@ -1459,7 +1459,7 @@
   "state": "none",
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "written_at": "2026-12-11T05:33:24Z",
+ "written_at": "2026-12-11T06:00:35Z",
  "absent_dropped": {
   "goals_witness.rule": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state goals_witness at all",
   "goals_witness.state": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state goals_witness at all",
@@ -1477,7 +1477,7 @@
   "teams.home.next_match.home": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "teams.home.next_match.is_home": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "teams.home.next_match.match_url": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "form": "insufficient_history: the centre holds no finished match before this one for the away team (0)",
   "players.away.value_source_banned_host": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state players but not this value, so the block is published without it",
   "players.away.value_source_banned_was": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state players but not this value, so the block is published without it",
   "players.home.value_source_banned_host": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state players but not this value, so the block is published without it",
@@ -1495,7 +1495,7 @@
   "venue.country_ar": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it",
   "venue.country_ar_source": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state venue but not this value, so the block is published without it"
  },
- "value_changed_at": "2026-12-11T05:33:24Z",
+ "value_changed_at": "2026-12-11T06:00:35Z",
  "score_at_validation": "4-3",
  "channel": {
   "name_ar": "بي إن سبورت 5",
@@ -1703,6 +1703,7 @@
  },
  "data_as_of": "2026-12-08T01:40:00Z",
  "data_as_of_absent": {
+  "form": "states_no_read_time: the block carries a value and states no read time at all",
   "h2h": "states_no_read_time: the block carries a value and states no read time at all",
   "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
@@ -2183,6 +2184,28 @@
      "tackles_attempted": 1
     }
    ]
+  }
+ },
+ "form": {
+  "home": {
+   "last5": [
+    {
+     "date": "2026-11-29",
+     "result": "L",
+     "score": "3-2",
+     "opponent": "تولوز",
+     "venue": "away",
+     "competition": "الدوري الفرنسي",
+     "match_key": "2026-11-29|16:15|ys:9941|ys:9851",
+     "source": "match_center"
+    }
+   ],
+   "available": 1,
+   "asked": 5,
+   "source": "match_center",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z"
   }
  }
 }

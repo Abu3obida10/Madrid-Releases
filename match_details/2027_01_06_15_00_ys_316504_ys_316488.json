@@ -10,7 +10,6 @@
  "score": null,
  "absent": {
   "referee": "probed_empty",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
   "h2h": "no_meetings",
   "stats": "not_played",
   "goals": "not_played",
@@ -19,8 +18,6 @@
   "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
   "first_read.why": "the sources read this cycle (filgoal page, 365 page) do not state first_read at all",
   "coaches": "photo_without_a_name",
-  "form.home": "no_team_page",
-  "form.away": "no_team_page",
   "events": "no_events_row_for_this_fixture",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
@@ -308,7 +305,7 @@
      "source": "365scores game endpoint",
      "key": 4804915,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4804915",
-     "read_at_utc": "2026-12-11T05:33:19Z",
+     "read_at_utc": "2026-12-11T06:00:25Z",
      "had": false
     }
    ],
@@ -324,7 +321,7 @@
    "state": "checked_absent"
   },
   "form": {
-   "state": "missing"
+   "state": "present"
   },
   "h2h": {
    "state": "missing"
@@ -348,7 +345,7 @@
    "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T05:33:24Z",
+ "written_at": "2026-12-11T06:00:35Z",
  "round": {
   "value": "الجولة 14",
   "source": "365scores game endpoint",
@@ -368,7 +365,10 @@
   "data_as_of_absent.channel": "the sources read this cycle (filgoal page) do not state data_as_of_absent at all",
   "stopped_removed.data_as_of": "the sources read this cycle (filgoal page) do not state stopped_removed at all",
   "teams.away.city_ar_absent": "the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar_absent": "the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it"
+  "teams.home.city_ar_absent": "the sources read this cycle (filgoal page, 365 page) state teams but not this value, so the block is published without it",
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "form.away": "no_team_page",
+  "form.home": "no_team_page"
  },
  "coaches": {
   "home": {
@@ -393,7 +393,7 @@
    ]
   }
  },
- "value_changed_at": "2026-12-11T05:33:24Z",
+ "value_changed_at": "2026-12-11T06:00:35Z",
  "absent_reason": {
   "coaches": "the coaches block carries a photograph and no name in either script, and a photograph is not a coach a screen can print"
  },
@@ -724,10 +724,63 @@
  },
  "data_as_of": "2026-12-07T00:51:53Z",
  "data_as_of_absent": {
+  "form": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
  "stopped_removed": {
   "data_as_of": "the_document_publishes_a_value_at_this_path",
   "data_as_of_absent.channel": "the_document_publishes_a_value_at_this_path"
+ },
+ "form": {
+  "home": {
+   "last5": [
+    {
+     "date": "2026-12-10",
+     "result": "W",
+     "score": "1-0",
+     "opponent": "سموحة",
+     "venue": "home",
+     "competition": "الدوري المصري",
+     "match_key": "2026-12-10|18:00|ys:316504|ys:205189",
+     "source": "match_center"
+    },
+    {
+     "date": "2026-12-02",
+     "result": "W",
+     "score": "0-2",
+     "opponent": "السويس بتروجيت",
+     "venue": "away",
+     "competition": "كأس الرابطة المصرية",
+     "match_key": "2026-12-02|18:00|ys:103017|ys:316504",
+     "source": "match_center"
+    }
+   ],
+   "available": 2,
+   "asked": 5,
+   "source": "match_center",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z"
+  },
+  "away": {
+   "last5": [
+    {
+     "date": "2026-12-09",
+     "result": "D",
+     "score": "0-0",
+     "opponent": "مودرن سبورت",
+     "venue": "away",
+     "competition": "الدوري المصري",
+     "match_key": "2026-12-09|18:00|ys:797212|ys:316488",
+     "source": "match_center"
+    }
+   ],
+   "available": 1,
+   "asked": 5,
+   "source": "match_center",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z"
+  }
  }
 }

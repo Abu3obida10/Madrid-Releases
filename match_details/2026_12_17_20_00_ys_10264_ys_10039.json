@@ -23,11 +23,11 @@
   "h2h": "no_meetings",
   "stats": "not_played",
   "goals": "not_played",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
   "venue.city": "not_read_this_cycle",
   "top_scorer_home": "player_not_in_scorers",
   "top_scorer_away": "player_not_in_scorers",
-  "assists_leader_away": "player_not_in_scorers"
+  "assists_leader_away": "player_not_in_scorers",
+  "form": "no_block_for_away_side"
  },
  "round": {
   "value": "الجولة 6",
@@ -676,7 +676,7 @@
    "state": "checked_absent"
   },
   "form": {
-   "state": "missing"
+   "state": "present"
   },
   "h2h": {
    "state": "missing"
@@ -700,21 +700,95 @@
    "state": "checked_absent"
   }
  },
- "value_changed_at": "2026-12-11T05:33:24Z",
+ "value_changed_at": "2026-12-11T06:00:35Z",
  "h2h": null,
  "data_as_of": "2026-12-11T01:26:08Z",
  "data_as_of_absent": {
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
- "written_at": "2026-12-11T05:33:24Z",
+ "written_at": "2026-12-11T06:00:35Z",
  "absent_dropped": {
   "players.home.value_source_banned_host": "the sources read this cycle (365 page) state players but not this value, so the block is published without it",
   "players.home.value_source_banned_was": "the sources read this cycle (365 page) state players but not this value, so the block is published without it",
   "teams.away.city_ar_absent": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar_absent": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it"
+  "teams.home.city_ar_absent": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
+  "form": "insufficient_history: the centre holds no finished match before this one for the away team (0)"
  },
  "stopped_removed": {
   "players.home.value_source_banned_host": "the_document_publishes_a_value_at_this_path",
   "players.home.value_source_banned_was": "the_document_publishes_a_value_at_this_path"
+ },
+ "form": {
+  "home": {
+   "last5": [
+    {
+     "date": "2026-12-10",
+     "result": "L",
+     "score": "1-0",
+     "opponent": "بران",
+     "venue": "away",
+     "competition": "دوري المؤتمر الأوروبي",
+     "match_key": "2026-12-10|17:45|ys:8468|ys:10264",
+     "source": "match_center"
+    },
+    {
+     "date": "2026-12-10",
+     "result": "L",
+     "score": "1-0",
+     "opponent": "بران بيرغن",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4828861,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-12-05",
+     "result": "L",
+     "score": "3-2",
+     "opponent": "سبورتينج براغا",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4757216,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-30",
+     "result": "D",
+     "score": "1-1",
+     "opponent": "كازا بيا",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4757208,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-26",
+     "result": "L",
+     "score": "4-0",
+     "opponent": "سبورتينج براغا",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4828871,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    }
+   ],
+   "available": 30,
+   "asked": 5,
+   "source": "match_center+team_results_365",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z",
+   "archive": {
+    "source": "team_results_365",
+    "path": "data/team_results_365.json",
+    "read_at_utc": "2026-12-11T05:59:54Z",
+    "partial": false,
+    "rows_from_archive": 29
+   }
+  }
  }
 }

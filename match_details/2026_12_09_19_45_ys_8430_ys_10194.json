@@ -53,7 +53,6 @@
   "stopped_removed.lineups.home.status": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
   "stopped_removed.lineups.home.status_label_ar": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
   "stopped_removed.lineups.home.team_ar": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
   "table_full": "team_not_in_the_table",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
  },
@@ -186,7 +185,7 @@
    "state": "present"
   },
   "form": {
-   "state": "missing"
+   "state": "present"
   },
   "h2h": {
    "state": "present"
@@ -210,7 +209,7 @@
    "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T05:33:24Z",
+ "written_at": "2026-12-11T06:00:35Z",
  "absent_dropped": {
   "coaches": "the sources read this cycle state no coaches for this fixture, so the value the previous build published is not restated without a source that states it",
   "referee.name_latin": "the sources read this cycle (no source at all) state referee but not this value, so the block is published without it",
@@ -715,7 +714,7 @@
   "read_at_utc": "2026-12-10T13:15:56Z",
   "note": "composed from the source's roundName and roundNum"
  },
- "value_changed_at": "2026-12-11T05:33:24Z",
+ "value_changed_at": "2026-12-11T06:00:35Z",
  "absent_reason": {},
  "stats": {
   "rows": [
@@ -1592,6 +1591,108 @@
      "minutes": 30,
      "interceptions": 0,
      "clearances": 0
+    }
+   ]
+  }
+ },
+ "form": {
+  "home": {
+   "last5": [
+    {
+     "date": "2026-12-05",
+     "result": "L",
+     "score": "3-2",
+     "opponent": "كارديف سيتي",
+     "venue": "away",
+     "competition": "دوري الدرجة الأولى الإنجليزي",
+     "match_key": "2026-12-05|15:00|ys:8344|ys:8430",
+     "source": "match_center"
+    }
+   ],
+   "available": 1,
+   "asked": 5,
+   "source": "match_center",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z"
+  },
+  "away": {
+   "last5": [
+    {
+     "date": "2026-12-05",
+     "result": "W",
+     "score": "1-0",
+     "opponent": "كوينز بارك رينجرز",
+     "venue": "home",
+     "competition": "دوري الدرجة الأولى الإنجليزي",
+     "match_key": "2026-12-05|15:00|ys:10194|ys:10172",
+     "source": "match_center"
+    },
+    {
+     "date": "2026-11-28",
+     "result": "L",
+     "score": "1-0",
+     "opponent": "وست هام يونايتد",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4746006,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-25",
+     "result": "W",
+     "score": "2-1",
+     "opponent": "ميلوال",
+     "venue": "home",
+     "source": "team_results_365",
+     "game_id_365": 4746017,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-21",
+     "result": "W",
+     "score": "1-0",
+     "opponent": "برمنغهام",
+     "venue": "home",
+     "source": "team_results_365",
+     "game_id_365": 4746032,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-07",
+     "result": "W",
+     "score": "1-2",
+     "opponent": "بورتسموث",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4746046,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    }
+   ],
+   "available": 24,
+   "asked": 5,
+   "source": "match_center+team_results_365",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z",
+   "archive": {
+    "source": "team_results_365",
+    "path": "data/team_results_365.json",
+    "read_at_utc": "2026-12-11T05:59:54Z",
+    "partial": false,
+    "rows_from_archive": 23
+   },
+   "conflicts": [
+    {
+     "archive_game_id": 4745995,
+     "date": "2026-12-05",
+     "reason": "no_shared_key",
+     "kept": "archive-dropped",
+     "why": "the archive game and a centre row describe the same day and the same two clubs by name, but one of the clubs has no ys->365 pair, so the two cannot be proved to be one match; it is not counted in form and the pair is recorded here instead of being guessed"
     }
    ]
   }

@@ -26,7 +26,6 @@
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
   "stopped_removed.data_as_of_absent.h2h": "not_read_this_cycle",
   "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
   "table_full_home": "no_standings_for_competition",
   "table_full_away": "no_standings_for_competition",
   "top_scorer_away": "player_not_in_scorers",
@@ -630,7 +629,7 @@
      "source": "365scores game endpoint",
      "key": 4906036,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4906036",
-     "read_at_utc": "2026-12-11T05:33:12Z",
+     "read_at_utc": "2026-12-11T06:00:07Z",
      "had": false
     }
    ],
@@ -644,7 +643,7 @@
    "state": "present"
   },
   "form": {
-   "state": "missing"
+   "state": "present"
   },
   "h2h": {
    "state": "present"
@@ -668,7 +667,7 @@
    "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T05:33:24Z",
+ "written_at": "2026-12-11T06:00:35Z",
  "coaches": {
   "home": {
    "name_latin": "Quique Álvarez",
@@ -859,7 +858,7 @@
   "finished_matches": 20,
   "source": "match_h2h.json"
  },
- "value_changed_at": "2026-12-11T05:33:24Z",
+ "value_changed_at": "2026-12-11T06:00:35Z",
  "channel": {
   "state": "not_published_yet",
   "state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
@@ -1045,5 +1044,117 @@
   "teams.home.next_match.value_source_banned_was": "the_document_publishes_a_value_at_this_path",
   "teams.away.city_ar": "the_document_publishes_a_value_at_this_path",
   "teams.away.city_ar_source": "the_document_publishes_a_value_at_this_path"
+ },
+ "form": {
+  "home": {
+   "last5": [
+    {
+     "date": "2026-12-06",
+     "result": "W",
+     "score": "2-0",
+     "opponent": "بلد الوليد",
+     "venue": "home",
+     "source": "team_results_365",
+     "game_id_365": 4751351,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-12-01",
+     "result": "W",
+     "score": "2-3",
+     "opponent": "هويسكا",
+     "venue": "away",
+     "competition": "كأس ملك إسبانيا",
+     "match_key": "2026-12-01|18:30|ys:96925|ys:7732",
+     "source": "match_center"
+    },
+    {
+     "date": "2026-11-28",
+     "result": "L",
+     "score": "3-2",
+     "opponent": "إلدينسي",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4751338,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-22",
+     "result": "W",
+     "score": "2-1",
+     "opponent": "إيبار",
+     "venue": "home",
+     "source": "team_results_365",
+     "game_id_365": 4751329,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-11-14",
+     "result": "W",
+     "score": "1-2",
+     "opponent": "ريال أوفييدو",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4751319,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    }
+   ],
+   "available": 26,
+   "asked": 5,
+   "source": "match_center+team_results_365",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z",
+   "archive": {
+    "source": "team_results_365",
+    "path": "data/team_results_365.json",
+    "read_at_utc": "2026-12-11T05:59:54Z",
+    "partial": false,
+    "rows_from_archive": 25
+   },
+   "conflicts": [
+    {
+     "archive_game_id": 4899376,
+     "date": "2026-12-01",
+     "reason": "no_shared_key",
+     "kept": "archive-dropped",
+     "why": "the archive game and a centre row describe the same day and the same two clubs by name, but one of the clubs has no ys->365 pair, so the two cannot be proved to be one match; it is not counted in form and the pair is recorded here instead of being guessed"
+    }
+   ]
+  },
+  "away": {
+   "last5": [
+    {
+     "date": "2026-12-04",
+     "result": "D",
+     "score": "2-2",
+     "opponent": "إسبانيول",
+     "venue": "home",
+     "competition": "الدوري الإسباني",
+     "match_key": "2026-12-04|20:00|ys:9866|ys:8558",
+     "source": "match_center"
+    },
+    {
+     "date": "2026-12-01",
+     "result": "W",
+     "score": "0-2",
+     "opponent": "توريلابيغا",
+     "venue": "away",
+     "competition": "كأس ملك إسبانيا",
+     "match_key": "2026-12-01|20:00|ys:8356|ys:9866",
+     "source": "match_center"
+    }
+   ],
+   "available": 2,
+   "asked": 5,
+   "source": "match_center",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z"
+  }
  }
 }

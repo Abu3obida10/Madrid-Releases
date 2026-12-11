@@ -32,9 +32,9 @@
   "stopped_removed.teams.away.next_match.home": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "stopped_removed.teams.away.next_match.is_home": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "stopped_removed.teams.away.next_match.match_url": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
-  "top_scorer_away": "player_not_in_scorers"
+  "top_scorer_away": "player_not_in_scorers",
+  "form": "no_block_for_home_side"
  },
  "conflicts": [
   {
@@ -1363,7 +1363,7 @@
    "state": "present"
   },
   "form": {
-   "state": "missing"
+   "state": "present"
   },
   "h2h": {
    "state": "missing"
@@ -1387,9 +1387,9 @@
    "state": "checked_absent"
   }
  },
- "value_changed_at": "2026-12-11T05:33:24Z",
+ "value_changed_at": "2026-12-11T06:00:35Z",
  "score_at_validation": "3-0",
- "written_at": "2026-12-11T05:33:24Z",
+ "written_at": "2026-12-11T06:00:35Z",
  "absent_dropped": {
   "h2h.no_meetings_ar": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state h2h but not this value, so the block is published without it",
   "h2h": "no_meetings",
@@ -1408,7 +1408,7 @@
   "teams.away.next_match.home": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
   "teams.away.next_match.is_home": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
   "teams.away.next_match.match_url": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)",
   "players.away.value_source_banned_host": "the sources read this cycle (venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
   "players.away.value_source_banned_was": "the sources read this cycle (venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
   "players.home.value_source_banned_host": "the sources read this cycle (venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
@@ -2388,6 +2388,80 @@
    "teams.home.team_rating.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
    "teams.home.top_scorer.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
    "teams.home.top_scorer.player_is_arabic": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+  }
+ },
+ "form": {
+  "away": {
+   "last5": [
+    {
+     "date": "2026-11-26",
+     "result": "D",
+     "score": "2-2",
+     "opponent": "الفيصلي",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4891974,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-10-30",
+     "result": "L",
+     "score": "1-2",
+     "opponent": "نيوم",
+     "venue": "home",
+     "source": "team_results_365",
+     "game_id_365": 4789429,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-10-23",
+     "result": "L",
+     "score": "2-0",
+     "opponent": "الاتحاد",
+     "venue": "away",
+     "source": "team_results_365",
+     "game_id_365": 4789443,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-10-20",
+     "result": "W",
+     "score": "1-0",
+     "opponent": "الرياض",
+     "venue": "home",
+     "source": "team_results_365",
+     "game_id_365": 4789447,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    },
+    {
+     "date": "2026-10-17",
+     "result": "D",
+     "score": "1-1",
+     "opponent": "التعاون",
+     "venue": "home",
+     "source": "team_results_365",
+     "game_id_365": 4789457,
+     "matched_by": "id",
+     "read_at_utc": "2026-12-11T05:59:54Z"
+    }
+   ],
+   "available": 19,
+   "asked": 5,
+   "source": "match_center+team_results_365",
+   "derived": true,
+   "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
+   "computed_at_utc": "2026-12-11T05:59:55Z",
+   "archive": {
+    "source": "team_results_365",
+    "path": "data/team_results_365.json",
+    "read_at_utc": "2026-12-11T05:59:54Z",
+    "partial": false,
+    "rows_from_archive": 19
+   }
   }
  }
 }

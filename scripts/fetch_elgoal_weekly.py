@@ -24,6 +24,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 import elgoal_weekly  # noqa: E402  (the reader that already exists; this file only supplies the page)
+from net_url import quote_url  # noqa: E402  a url that carries text is quoted before it reaches the network
 
 SNAPSHOT = elgoal_weekly.SNAPSHOT
 SOURCE_URL = elgoal_weekly.SOURCE_URL
@@ -44,7 +45,12 @@ def stamp():
 
 
 def get(url, timeout=45):
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
+    # 2026-12-12 (parent): `SOURCE_URL` carries the page's Arabic path, and `Request(url)` encodes the request line
+    # as ascii before any connection is made - so every run since this file landed failed with
+    # `UnicodeEncodeError: 'ascii' codec can't encode characters in position 5-10`, the snapshot never moved off
+    # 2026-12-09T22:16:00Z, and it read like elgoal not answering. `net_url.quote_url` is the documented fix and is
+    # safe on an already-encoded url.
+    req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read()
     return raw.decode('utf-8', 'replace')

@@ -68,3 +68,41 @@ class AFetchThatDoesNotHappen(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheUrlReachesTheNetworkAsAscii(unittest.TestCase):
+    """The page's path is Arabic, and a url that is not percent-encoded never reaches the network.
+
+    Measured 2026-12-12: this file's fetch raised `UnicodeEncodeError: 'ascii' codec can't encode characters in
+    position 5-10` on every run since it landed, the snapshot stood at 2026-12-09T22:16:00Z, and the failure read
+    like a source that had nothing to say. `Request(url)` encodes the request line as ascii before connecting.
+    """
+
+    def test_the_source_url_is_not_ascii_before_it_is_quoted(self):
+        # the defect, stated: if this ever stops raising, the test below is no longer testing the fix
+        with self.assertRaises(UnicodeEncodeError):
+            F.SOURCE_URL.encode('ascii')
+
+    def test_the_request_carries_a_url_the_network_can_send(self):
+        seen = {}
+
+        class Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                return '<html>صفحة</html>'.encode('utf-8')
+
+        def fake_urlopen(req, timeout=None):
+            seen['url'] = req.full_url
+            return Resp()
+
+        with mock.patch.object(F.urllib.request, 'urlopen', fake_urlopen):
+            page = F.get(F.SOURCE_URL)
+
+        self.assertIn('صفحة', page)                     # the body still decodes as utf-8
+        seen['url'].encode('ascii')                     # and the url is sendable
+        self.assertIn('%D9%85%D8%B9%D9%84%D9%82', seen['url'])  # «معلق» percent-encoded

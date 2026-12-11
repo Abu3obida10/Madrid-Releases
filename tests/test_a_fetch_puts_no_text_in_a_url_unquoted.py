@@ -43,9 +43,30 @@ def _quoted(node):
                for n in ast.walk(node) if isinstance(n, ast.Call))
 
 
+def _quoting_helpers(tree):
+    """Module-level functions that percent-encode their own url argument.
+
+    `workflow_lane_guard.py` builds a url at the call site and hands it to its own `get(url, token)`, which wraps it
+    in `quote_url` before the Request. Reading only the call site called that a defect. The rule is unchanged - no
+    text reaches a url unquoted - so the helper is checked rather than trusted: its body has to quote something.
+    """
+    helpers = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        args = {a.arg for a in node.args.args}
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Call) and (getattr(sub.func, 'id', None) or
+                                              getattr(sub.func, 'attr', None)) == 'quote_url':
+                if any(isinstance(a, ast.Name) and a.id in args for a in sub.args):
+                    helpers.add(node.name)
+    return helpers
+
+
 def unquoted_text_urls(source, tree):
     """Every (line, why) where a fetch interpolates text without quote_url."""
     found = []
+    quotes_inside = _quoting_helpers(tree)
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
@@ -61,6 +82,8 @@ def unquoted_text_urls(source, tree):
             # `row.get(...)` is a dict; the module's own `get(url)` is a fetch
             if not isinstance(func, ast.Name) or not looks_like_url:
                 continue
+        if isinstance(func, ast.Name) and func.id in quotes_inside:
+            continue
         for arg in node.args:
             if _quoted(arg):
                 continue
@@ -88,6 +111,18 @@ class TheDetectorSeesTheCaseThatHappened(unittest.TestCase):
     def test_quote_url_clears_it(self):
         src = 'Request("https://x/championship/%s" % quote_url(slug))\n'
         self.assertEqual([], unquoted_text_urls(src, ast.parse(src)))
+
+    def test_a_helper_that_quotes_its_own_url_clears_the_call_site(self):
+        src = ('def get(url, token):\n'
+               '    return Request(quote_url(url))\n'
+               'get("https://x/workflows/%s" % filename, token)\n')
+        self.assertEqual([], unquoted_text_urls(src, ast.parse(src)))
+
+    def test_a_helper_that_does_not_quote_is_still_flagged(self):
+        src = ('def get(url, token):\n'
+               '    return Request(url)\n'
+               'get("https://x/workflows/%s" % filename, token)\n')
+        self.assertEqual([(3, ['filename'])], unquoted_text_urls(src, ast.parse(src)))
 
     def test_a_number_in_the_url_is_not_flagged(self):
         src = 'Request(f"https://x/game/?gameId={page_id}")\n'

@@ -79,6 +79,34 @@ def sat_norm(s):
     return str(s or "").lower().replace("-", " ").replace("'", "").strip()
 
 
+# 2026-12-11 (parent): the channels pass publishes its own tuning numbers with the pages it read them from. A row
+# from that file passes this check on its witnesses, never on the name of the field: a page url, a read time, and a
+# read from this build's cycle. Any of the three missing and the row drifts like every other row - otherwise a writer
+# could type the field name and walk through, and this check would be a rubber stamp.
+FEED_SOURCE = "channels_freq_feed.json"
+WITNESS_MAX_AGE_H = 6.0
+
+
+def witness_verdict(b, layer_at):
+    """(ok, why). A feed row is accepted only on a page, a read time, and a read from this cycle."""
+    wits = [w for w in (b.get("witnesses") or []) if isinstance(w, dict)]
+    if not wits:
+        return False, "no witnesses[] on the row"
+    stamped = []
+    for w in wits:
+        if not str(w.get("url") or "").strip():
+            return False, "a witness with no page url"
+        t = instant(w.get("read_at_utc"))
+        if not t:
+            return False, "a witness with no read time"
+        stamped.append(t)
+    if layer_at:
+        age_h = (layer_at - max(stamped)).total_seconds() / 3600.0
+        if age_h > WITNESS_MAX_AGE_H:
+            return False, "newest witness read is %.1f h older than this build" % age_h
+    return True, None
+
+
 def main():
     if len(sys.argv) < 3:
         print("usage: check_match_satellite.py <match_satellite_verified.json> <channels_frequencies.json>")
@@ -104,6 +132,8 @@ def main():
     no_sr, no_fec, no_system, app_with_number = [], [], [], []
     sat_rows = app_rows = 0
     matches_with_sat = 0
+    feed_witnessed, feed_refused = [], []
+    layer_at = instant(msv.get("generated_at"))
 
     for mt in msv.get("matches", []):
         has_sat = False
@@ -129,6 +159,13 @@ def main():
             if fr in (None, "", 0):
                 no_freq.append((mt.get("match_key"), cid))
                 continue
+            if str(b.get("frequency_source") or "") == FEED_SOURCE:
+                _ok, _why = witness_verdict(b, layer_at)
+                if _ok:
+                    feed_witnessed.append((mt.get("match_key"), cid, b.get("satellite"), b.get("position"), fr))
+                    continue
+                # a feed row with no witness is not a feed row: it falls through to the registry checks and drifts
+                feed_refused.append((mt.get("match_key"), cid, b.get("satellite"), fr, _why))
             if b.get("symbol_rate") in (None, "", 0):
                 no_sr.append((mt.get("match_key"), cid, b.get("satellite"), fr))
             if not b.get("fec"):
@@ -204,10 +241,16 @@ def main():
     print(f"excluded rows carrying a tuning number: {len(excluded_with_tuning)}")
     for x in excluded_with_tuning[:10]:
         print("   !", x)
+    print(f"rows accepted on the channels pass's own witnesses: {len(feed_witnessed)}")
+    for x in feed_witnessed[:10]:
+        print("   +", x)
+    print(f"rows from the channels pass refused for a missing or stale witness: {len(feed_refused)}")
+    for x in feed_refused[:10]:
+        print("   !", x)
     print(f"layer built from this registry's content: {'no: ' + stale if stale else 'yes'}")
 
     ok = not (bad_freq or bad_sat or no_freq or no_sr or no_fec or no_system
-              or app_with_number or missing_channel or excluded_with_tuning or stale)
+              or app_with_number or missing_channel or excluded_with_tuning or stale or feed_refused)
     print("\nRESULT:", "CLEAN" if ok else "DRIFT")
     return 0 if ok else 1
 

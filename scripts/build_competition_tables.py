@@ -3160,6 +3160,93 @@ def record_list_churn(doc, on_disk):
     return changed
 
 
+HOLD_READS = 3
+
+
+def _tables_of(rec):
+    """Every table list a competition record publishes: its own, then each merged spelling's copy.
+
+    The same row is published under the competition and under every spelling merged into it, so a leaf that leaves
+    one of them leaves all four and `declared_drops` names each path separately. A hold that only repaired `tables`
+    would leave three undeclared paths behind and the file would still be refused.
+    """
+    out = []
+    if isinstance(rec, dict):
+        out.append(rec.get('tables') or [])
+        for entry in (rec.get('merged_entries') or {}).values():
+            if isinstance(entry, dict):
+                out.append(entry.get('tables') or [])
+    return out
+
+
+def hold_shorter_forms(doc, on_disk):
+    """Keep the longer published `form` when a read comes back shorter, and say that it was held.
+
+    Owner 2026-12-11 (parent): a rolling window may not shrink in a single read. `form` is a last-N list, so its
+    length is a property of how many matches the source returned, not of what happened on the pitch - two chips
+    becoming one is not the oldest entry dropping off a rolling window, it is the source returning less than it did
+    last time, which is a partial read far more often than it is news. The published value is written back and the
+    row records that it held, with the read time it came from and how many consecutive reads have come back short.
+    After three consecutive shorter reads the new value is accepted and the hold is cleared, because by then it is
+    the source's new truth and not a bad afternoon.
+
+    The refusal machinery is untouched: because the leaf is restored before `declared_drops.check` runs, nothing is
+    missing, the file publishes, and `refusals` stops climbing on a file whose only change was one team's form chips.
+    `form` is the only rolling-window field in this file (measured 2026-12-11: 908 rows carry it, and no other
+    row-level list exists), so the general case - any shorter leaf holds instead of refusing - is a separate change.
+    """
+    if not isinstance(on_disk, dict):
+        return 0
+    old_comps = on_disk.get('competitions') or {}
+    held = 0
+    for name, rec in (doc.get('competitions') or {}).items():
+        old = old_comps.get(name)
+        if not isinstance(rec, dict) or not isinstance(old, dict):
+            continue
+        for new_tables, old_tables in zip(_tables_of(rec), _tables_of(old)):
+            by_name = {t.get('name_ar'): t for t in old_tables if isinstance(t, dict)}
+            for table in new_tables:
+                if not isinstance(table, dict):
+                    continue
+                prev_table = by_name.get(table.get('name_ar'))
+                if not isinstance(prev_table, dict):
+                    continue
+                prev_rows = {r.get('name_ar'): r for r in (prev_table.get('rows') or []) if isinstance(r, dict)}
+                for row in (table.get('rows') or []):
+                    if not isinstance(row, dict):
+                        continue
+                    before = prev_rows.get(row.get('name_ar'))
+                    if not isinstance(before, dict):
+                        continue
+                    now, was = row.get('form'), before.get('form')
+                    if not isinstance(now, list) or not isinstance(was, list):
+                        continue
+                    if len(now) >= len(was):
+                        # the window came back to its length: whatever was held is no longer being held
+                        row.pop('form_held', None)
+                        continue
+                    prior = before.get('form_held') if isinstance(before.get('form_held'), dict) else {}
+                    reads = int(prior.get('reads') or 0) + 1
+                    if reads >= HOLD_READS:
+                        row['form_short_accepted'] = {
+                            'value': list(now), 'reads': reads, 'at': row.get('read_at'),
+                            'note': ('the source has returned this shorter form on %d consecutive reads, so it is '
+                                     'published as the source states it; the longer value it replaced is in '
+                                     'form_held_before' % reads)}
+                        row['form_held_before'] = list(was)
+                        row.pop('form_held', None)
+                        continue
+                    row['form'] = list(was)
+                    row['form_held'] = {
+                        'value': list(was), 'reads': reads,
+                        'since': prior.get('since') or row.get('read_at') or before.get('read_at'),
+                        'at': row.get('read_at'),
+                        'note': ('this read came back shorter than the published form; the published value is kept '
+                                 'and a third consecutive shorter read publishes the source as it states it')}
+                    held += 1
+    return held
+
+
 def write(path, doc, guard=True):
     on_disk = None
     if guard and os.path.exists(path):
@@ -3182,6 +3269,10 @@ def write(path, doc, guard=True):
     if _stamped:
         print('%s: %d row(s) carry the time their source was read'
               % (os.path.basename(path), _stamped))
+    _held = hold_shorter_forms(doc, on_disk)
+    if _held:
+        print('%s: %d form(s) held at their published length this read - a shorter rolling window is read as a '
+              'short read until a third consecutive one accepts it' % (os.path.basename(path), _held))
     _stated = apply_empty_state_ar(doc)
     if _stated:
         print('%s: %d empty competition(s) carry a state and an Arabic reason'

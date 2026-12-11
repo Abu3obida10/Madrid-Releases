@@ -883,12 +883,20 @@ class CoverageSaysWhichOfThreeItIs(unittest.TestCase):
             self.assertEqual(b.field_state(False, why), 'checked_absent', why)
 
     def test_a_read_that_did_not_happen_is_not_the_sources_answer(self):
-        # `removed_unwitnessed` used to be checked_absent here. It says a value the last build published was not
-        # witnessed leaving, which is a statement about our reading, not the source's answer: on the served index
-        # at 2026-12-11T07:55:41Z, 554 rows were filed as "the source said no" while their own reason said nobody
-        # had read them. The reason stays written in `absent`; the word is the honest one now.
-        for why in ('removed_unwitnessed', 'not_read_this_cycle', 'source_unreachable'):
+        # A reason that describes the reading - the page was not read, the read did not come back, the budget ran
+        # out - is not the source saying no: on the served index at 2026-12-11T07:55:41Z, 554 rows were filed as
+        # "the source said no" while their own reason said nobody had read them. The reason stays written in
+        # `absent`; the word is the honest one now.
+        for why in ('not_read_this_cycle', 'source_unreachable', 'read_budget_exhausted'):
             self.assertEqual(b.field_state(False, why), 'not_probed', why)
+
+    def test_a_lost_value_is_not_a_read_act(self):
+        # `removed_unwitnessed` was filed with the read acts and it is the one token there that is not one: it
+        # says a value the last build published was not witnessed leaving, which is a loss - the thing this
+        # counter exists to count. Filed as `not_probed` it disappeared from the only column that reports it:
+        # 121 rows on the served index at 2026-12-11T09:07:36Z (27 referee, 27 h2h, 26 stats, 21 coaches,
+        # 10 round, 10 players). It says `checked_absent`, where a reader can see it.
+        self.assertEqual(b.field_state(False, 'removed_unwitnessed'), 'checked_absent')
 
     def test_a_page_nobody_read_is_its_own_state(self):
         # not_probed was counted as `missing`, so the defect count reported how many fixtures had a readable

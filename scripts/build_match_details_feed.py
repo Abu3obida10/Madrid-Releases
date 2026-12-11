@@ -5527,9 +5527,15 @@ def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
 # `insufficient_history`, which is a source saying "not enough matches", not a hole. `h2h` reported 467 and 458 of
 # them were `no_meetings`. A counter that merges the two is answering a question nobody asked.
 READ_ACT_TOKENS = frozenset({
-    'not_probed', 'not_read_this_cycle', 'not_read', 'unrecorded', 'removed_unwitnessed', 'source_unreachable',
+    'not_probed', 'not_read_this_cycle', 'not_read', 'unrecorded', 'source_unreachable',
     'read_budget_exhausted',
 })
+# `removed_unwitnessed` was in that set for a day and it does not belong there: every other token in it says
+# something about the reading - the page was not read, the read did not come back, the budget ran out - while
+# `removed_unwitnessed` says a value the last build published was not witnessed leaving. That is a loss, the one
+# thing this counter exists to count, and filing it as "the block was never asked for" hid it: on the served
+# index at 2026-12-11T09:07:36Z it was 27 referee rows, 27 h2h, 26 stats, 21 coaches, 10 round and 10 players.
+# A row that lost a value keeps saying so, in `checked_absent`, where a reader can see it.
 SOURCE_ANSWER_TOKENS = frozenset({
     'no_source', 'probed_empty', 'not_played', 'no_meetings', 'insufficient_history', 'not_in_match_stats',
     'no_standings_for_competition', 'team_not_in_the_table', 'not_permitted_source', 'source_not_permitted',
@@ -5549,12 +5555,12 @@ def field_state(has_value, absent_state):
     A counter that adds "no source can ever state this" to "we read the page and did
     not fill it" stops meaning "we have a defect" and starts meaning "some rows are what they are", and then
     everyone learns to ignore it. The three states are the split: present carries a value; checked_absent means
-    the row itself states a source was read and did not carry the field (probed_empty), that no source can state
-    it at all (no_source), that the fixture has been read but this field's page was not read this cycle
-    (not_read_this_cycle), or that a value the last build published was not witnessed leaving
-    (removed_unwitnessed); not_probed means no page was read for this fixture at all, so the block was never
-    asked for; missing is everything else, a value this build threw away (a list that contradicts the score)
-    included. `not_probed` and `checked_absent` are coverage statements; only `missing` is a defect count.
+    the row itself states a source-grounded reason the field cannot be shown (probed_empty, no_source,
+    no_meetings, insufficient_history) or that a value the last build published was not witnessed leaving
+    (removed_unwitnessed); not_probed means the page that states this block was not read - either no page was
+    read for the fixture at all, or the read happened and this field's page was not read this cycle, which is
+    what `READ_ACT_TOKENS` collects; missing is everything else, a value this build threw away included.
+    `not_probed` and `checked_absent` are coverage statements; only `missing` is a defect count.
     """
     if has_value:
         return 'present'

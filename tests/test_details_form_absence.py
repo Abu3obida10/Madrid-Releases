@@ -143,6 +143,26 @@ class TableFullReasonTest(unittest.TestCase):
         self.assertNotIn('table_full', rows['k']['absent'])
 
 
+class CoverageVocabularyTest(unittest.TestCase):
+    """A read act is not a source's answer, and a loss is not a read act.
+
+    The counter split `checked_absent` from `not_probed` by what the reason says about the reading. Three
+    tokens describe the reading; `removed_unwitnessed` does not - it says a value the last build published was
+    not witnessed leaving, which is a loss and the one thing this counter exists to count.
+    """
+
+    def test_a_read_act_counts_as_never_asked(self):
+        for token in ('not_read_this_cycle', 'not_read', 'source_unreachable', 'read_budget_exhausted'):
+            self.assertEqual('not_probed', b.field_state(False, token), token)
+
+    def test_a_lost_value_is_not_a_read_act(self):
+        self.assertEqual('checked_absent', b.field_state(False, 'removed_unwitnessed'))
+
+    def test_a_source_answer_is_checked_absent(self):
+        for token in ('probed_empty', 'no_source', 'no_meetings', 'insufficient_history', 'team_not_in_the_table'):
+            self.assertEqual('checked_absent', b.field_state(False, token), token)
+
+
 class VocabularyTest(unittest.TestCase):
     """The token a writer produces and the token a reader accepts are one value, or the branch is dead.
 

@@ -1357,8 +1357,7 @@ def a_forbidden_source_is_recorded_not_erased(doc):
         was = holder.get(key)
         if not publish_guard.is_banned_source(was):
             return
-        holder['value_source_banned_was'] = was
-        holder['value_source_banned_host'] = publish_guard._host(was)
+        publish_guard.record_banned_source(holder, was)
         if 'source' in holder:
             holder['source_name_was'] = holder.get('source')
             holder['source'] = publish_guard.NOT_PERMITTED_SOURCE

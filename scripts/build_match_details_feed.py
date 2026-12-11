@@ -1361,8 +1361,7 @@ def a_forbidden_source_is_recorded_not_erased(doc):
                 sub = '%s.%s' % (path, k) if path else str(k)
                 if (isinstance(v, str) and k not in ASSET_FIELDS and k not in BANNED_RECORD_FIELDS
                         and publish_guard.is_banned_source(v)):
-                    node['value_source_banned_was'] = v
-                    node['value_source_banned_host'] = _host_of_a_url(v)
+                    publish_guard.record_banned_source(node, v)
                     node[k] = publish_guard.NOT_PERMITTED_SOURCE
                     moved.append((sub, node['value_source_banned_host']))
                 else:

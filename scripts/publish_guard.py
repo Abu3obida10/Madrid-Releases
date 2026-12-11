@@ -123,6 +123,28 @@ class StaleWrite(RuntimeError):
     """The document about to be written is older than the one already published."""
 
 
+def record_banned_source(node, was):
+    """Record on the row what a forbidden reference held - once - and never record the marker as the page.
+
+    The first page wins. A second pass over a document that was already scrubbed used to overwrite
+    `value_source_banned_was` with whatever the reference held at that point, and the reference had already been
+    replaced by `not_permitted_source`, so the page the value came from was replaced by the marker that exists to
+    say a page was removed. Measured on `match_center.json` in `1065a0c5e` (2026-12-11T05:23Z): 582 rows went from
+    `https://www.fotmob.com/...` to `not_permitted_source` in one commit, and the file now answers "which page?"
+    with the marker on 579 rows and with a URL on three.
+
+    Only a value that is a reference on a forbidden host is evidence. The marker is not a page, an empty value is
+    not a page, and a row that already carries a page keeps it. Returns the value it recorded, or None when it
+    recorded nothing.
+    """
+    if not isinstance(node, dict) or not is_banned_source(was):
+        return None
+    if not node.get('value_source_banned_was'):
+        node['value_source_banned_was'] = was
+    node.setdefault('value_source_banned_host', _host(was))
+    return was
+
+
 def scrub_provenance_banned_sources(doc):
     """Replace a claim's reference on a forbidden host, and keep on the row what it was.
 
@@ -149,8 +171,7 @@ def scrub_provenance_banned_sources(doc):
             for k, v in list(node.items()):
                 sub = '%s.%s' % (path, k) if path else str(k)
                 if k == 'source_url' and is_banned_source(v):
-                    node['value_source_banned_was'] = v
-                    node['value_source_banned_host'] = _host(v)
+                    record_banned_source(node, v)
                     node['source_url'] = NOT_PERMITTED_SOURCE
                     hits.append((sub, _host(v), v))
                 else:

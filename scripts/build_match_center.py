@@ -2653,8 +2653,30 @@ def annotate_score_read(rows):
             rec['score_read_before_end'] = minutes < SCORE_READ_FLOOR_MIN
             if rec['score_read_before_end']:
                 counts['before_end'] += 1
+    # A row seeded from the channels file did not get its result from a live tick, whatever the score's own label
+    # says. Measured on the served centre at 2026-12-11T14:38Z: 29 rows carried state preseeded_from_channels and a
+    # score stamped live-lane/365scores, read 1,253 minutes after kickoff - a published row claiming a source that
+    # cannot have produced it. `source` describes the read that produced the value, never the read that should have.
+    mislabelled = 0
+    for rec in rows:
+        if str(rec.get('state') or '') != 'preseeded_from_channels':
+            continue
+        score = rec.get('score')
+        if not isinstance(score, dict):
+            continue
+        claimed = str(score.get('source') or '')
+        if not claimed.startswith('live-lane/'):
+            continue
+        if rec.get('score_read_before_end') is True:
+            continue
+        score['source_was'] = claimed
+        score['source'] = 'unverified'
+        rec['score_source_claims_live_but_row_is_preseeded'] = claimed
+        mislabelled += 1
+    print('score source: %d preseeded rows claimed live-lane and were relabelled unverified' % mislabelled)
     print('score read: %d finished rows, %d read before the final whistle (floor %d min), %d finished rows with no '
           'read time' % (counts['finished'], counts['before_end'], SCORE_READ_FLOOR_MIN, counts['no_read_time']))
+    counts['source_claims_live_but_preseeded'] = mislabelled
     return counts
 
 

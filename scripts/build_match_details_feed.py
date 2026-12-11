@@ -1335,6 +1335,19 @@ def is_loss(path):
     # not reads as a published value that went missing, which freezes the row on the copy the reason was about.
     if is_a_reason_not_a_value(p):
         return False
+    # A path inside a build record is not a value, and the record is named by its segment, not by the whole path.
+    # `NESTED_META` names `inherited_from`, but the record writes `referee.inherited_from.file`, and the stop
+    # comparison measures the whole path - so the rule and the thing it measured had different shapes and three rows
+    # stopped for a field that was never content. Matched by segment for the same reason the record is written that
+    # way: anything under a metadata name is metadata, however deep it sits.
+    if any(seg in NESTED_META or seg in BUILD_METADATA for seg in p.split('.')[1:]):
+        return False
+    # A path inside a path the lane already declared not-a-loss is not a loss either: `venue.name_latin` is declared
+    # and `venue.name_latin.source` must follow it, not the other way round.
+    # Strictly under the declared path, never equal to it: `venue.name_ar` is a value a screen prints and a loss when
+    # it goes; `venue.name_ar.source` is the note beside it.
+    if any(p.startswith(str(q) + '.') for q in NOT_A_LOSS_PATHS):
+        return False
     # A build mark is never a loss, wherever the question is asked. The two
     # callers already filter BUILD_METADATA themselves, and this keeps a third one from reintroducing the defect
     # the list exists to prevent: a flag this build writes about its own work read as a value a page stated.

@@ -15,6 +15,7 @@ a non-exact match is applied, and a writer that would stamp `generated` over a n
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -171,14 +172,28 @@ class TheRebuildWithdrawsWhatItCannotDecide(unittest.TestCase):
 
 
 class TheRealBlocksPassTheGuard(unittest.TestCase):
-    """A rebuild over the tree this ships with has nothing left to refuse."""
+    """A rebuild over the tree this ships with refuses nothing, and takes every name the map holds.
+
+    2026-12-11: this asserted `rebuild: 0 name(s)` - that the map and the published blocks never overlapped. That
+    was true only while the map held nothing these blocks print; the owner then ruled that no Latin name stays on
+    the screen, the map grew by 30 reviewed spellings, and 36 block rows now carry a `generated` spelling the map
+    has a better one for (ماكس كونواي -> ماكس كونواي, أودين بايلاي -> أودين بيلي). The invariant that matters is the
+    guard's, not the count: a rebuild must apply every name the map owns and refuse none of them.
+    """
 
     def test_no_block_is_left_generated_over_a_name_the_map_holds(self):
         r = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'rebuild_team_block_names.py'),
                             '--root', ROOT], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn('::error::', r.stdout)
-        self.assertIn('rebuild: 0 name(s)', r.stdout)
+        # the invariant, stated so it survives the policy: after a rebuild, every name left `generated` is a name
+        # the map does not hold. On 2026-12-11 the owner stopped withdrawing them, so the count of generated names
+        # is not zero and never was the point - the point is that none of them is a name the map owns.
+        before = re.search(r'no decision in the map (\d+)', r.stdout)
+        after = re.search(r'generated (\d+) \(left exactly as they are', r.stdout)
+        self.assertIsNotNone(before, r.stdout)
+        self.assertIsNotNone(after, r.stdout)
+        self.assertEqual(before.group(1), after.group(1), r.stdout)
 
 
 if __name__ == '__main__':

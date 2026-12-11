@@ -29,6 +29,7 @@ already publish (stats, events, h2h).
 Usage: build_match_details_feed.py [--write] [--limit N] [--only-match KEY]
 """
 import name_script
+import player_names_rule as names_guard  # noqa: E402  the name map, asked before a name is left Latin
 import difflib
 import calendar
 import datetime
@@ -1134,7 +1135,10 @@ def star_block_from_365(doc):
         for r in ((stats.get(side) or {}).get('rows') or []):
             if not isinstance(r, dict) or not r.get('name_ar'):
                 continue
-            row = {'name_ar': r['name_ar']}
+            # owner rule 2026-12-11 (parent): no Latin name on the screen. These rows are copied from the source,
+            # which prints some athletes in Latin; the map answers how that string is written in Arabic, and a name
+            # it does not hold is copied exactly as the source printed it.
+            row = {'name_ar': names_guard.arabic_from_map(r['name_ar']) or r['name_ar']}
             for k in ('shirt_number', 'position_ar'):
                 if r.get(k) not in (None, ''):
                     row[k] = r[k]
@@ -2835,21 +2839,40 @@ def referee_facts(lu, vr):
 _REF_AR = None
 
 
+def _ref_key(name):
+    """The lookup key for a Latin name: punctuation and accents out, one space between words."""
+    k = re.sub(r'[^a-z0-9\u0600-\u06FF ]+', ' ', str(name or '').strip().lower())
+    return re.sub(r'\s+', ' ', k).strip()
+
+
 def ref_ar_table():
     """The curated referee Arabic table, loaded once. It is the only place a referee's Arabic can
-    come from besides a page read on the fixture itself."""
+    come from besides a page read on the fixture itself.
+
+    Indexed by the name each entry carries as well as by its own key. A key is written once, by hand or by a
+    builder, and a name can carry a dot ("A. Calzavara") or an accent ("Clément Turpin") that the lookup folds
+    away - so a table keyed only by the stored spelling answers None for a name the table states. Five entries in
+    the published table were in that state on 2026-12-11: written with their accents, and never found.
+    """
     global _REF_AR
     if _REF_AR is None:
         doc = load('data/referee_names_ar.json', {}) or {}
-        _REF_AR = doc.get('entries') or {}
+        entries = doc.get('entries') or {}
+        index = {}
+        for k, v in entries.items():
+            if not isinstance(v, dict):
+                continue
+            index.setdefault(_ref_key(k), v)
+            if v.get('name_latin'):
+                index.setdefault(_ref_key(v['name_latin']), v)
+        _REF_AR = index
     return _REF_AR
 
 
 def ref_ar_lookup(name_latin):
     if not name_latin:
         return None
-    k = re.sub(r'[^a-z0-9\u0600-\u06FF ]+', ' ', str(name_latin).strip().lower())
-    k = re.sub(r'\s+', ' ', k).strip()
+    k = _ref_key(name_latin)
     e = ref_ar_table().get(k)
     if not e or not e.get('name_ar') or e.get('state') == 'conflict':
         return None
@@ -2985,7 +3008,16 @@ def build_coach(fg_name, fg, tb_coach, tb, photos=None):
         out.setdefault('sources', []).append({'source': S_FOTMOB_TEAM, 'source_url': tb.get('source_url'),
                                               'read_at_utc': tb.get('read_at_utc')})
         if not out.get('name_ar'):
-            if tb_coach.get('name_ar_source') == 'generated':
+            # owner rule 2026-12-11 (parent): no Latin name on the screen. The map answers how this Latin string
+            # is written in Arabic - it is not a claim that the coach is a player of that name (player_entry's
+            # docstring draws the same line). A name the map does not hold leaves the coach in Latin and says so.
+            _map_ar = names_guard.arabic_from_map(out.get('name_latin'))
+            if _map_ar:
+                out['name_ar'] = _map_ar
+                out['name_ar_source'] = 'curated'
+                out['name_ar_matched_by'] = 'player_names_ar.json'
+                out.setdefault('provenance', {})['name_ar'] = pv(S_PLAYER_NAMES, None, None)
+            elif tb_coach.get('name_ar_source') == 'generated':
                 # same rule as the referee: a person's Arabic name is never rule-built, and the rule-built
                 # spelling is not carried on the record either
                 out['name_ar_absent'] = 'not_published'

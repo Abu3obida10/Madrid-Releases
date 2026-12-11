@@ -7,6 +7,7 @@ shape, so the meaning travels in the text ("هدف <team>"), which no player nam
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
 import live_from_lane as L  # noqa: E402
@@ -36,10 +37,19 @@ class GoalNameTest(unittest.TestCase):
         self.assertIsNone(gs[0]["player_script"])
 
     def test_a_latin_name_says_latin_and_an_arabic_one_says_ar(self):
-        gs, _ = L.lane_goals(_tick({"type": "goal", "minute": 5, "team": "home", "player_name": "Fiston Mayele"},
-                                   {"type": "goal", "minute": 6, "team": "away", "player_name": "أحمد سيد"}),
-                             "يابلونك", "سبارتاك")
+        # the map is held empty here: a Latin name the map does NOT hold keeps its Latin spelling and says so.
+        # The case below is the owner rule of 2026-12-11 - a name the map holds is published in Arabic.
+        with mock.patch.object(L.names_rule, "arabic_from_map", return_value=None):
+            gs, _ = L.lane_goals(_tick({"type": "goal", "minute": 5, "team": "home", "player_name": "Fiston Mayele"},
+                                       {"type": "goal", "minute": 6, "team": "away", "player_name": "أحمد سيد"}),
+                                 "يابلونك", "سبارتاك")
         self.assertEqual([g["player_script"] for g in gs], ["latin", "ar"])
+
+    def test_a_latin_name_the_map_holds_is_published_in_arabic(self):
+        gs, _ = L.lane_goals(_tick({"type": "goal", "minute": 5, "team": "home", "player_name": "Fiston Mayele"}),
+                             "يابلونك", "سبارتاك")
+        self.assertEqual(gs[0]["player_ar"], "فيستون ماييلي")
+        self.assertEqual(gs[0]["player_script"], "ar")
 
     def test_the_row_keeps_the_one_shape(self):
         gs, _ = L.lane_goals(_tick({"type": "goal", "minute": 34, "team": "home"}), "يابلونك", "سبارتاك")

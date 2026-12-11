@@ -22,6 +22,7 @@ unreadable lane: this sentence said it did, live-lane-mirror.yml believed it, an
 read the lane went green. scripts/mirror_exit.py owns what each code means for the run.
 """
 import name_script
+import player_names_rule as names_rule  # the name map, asked before a Latin name is published
 import argparse, datetime as dt, io, json, os, re, sys, time, urllib.request
 
 from feed_stamp import save_feed
@@ -419,6 +420,14 @@ def lane_goals(t, home_ar=None, away_ar=None):
         nm = e.get('player_name') or e.get('player')
         asst = e.get('assist_name') or e.get('assist')
         nm = nm.strip() if isinstance(nm, str) and nm.strip() else None
+        # owner rule 2026-12-11 (parent): no Latin name on the screen. The lane copies the name it was given, and
+        # the source prints some of them in Latin - 420 of the 626 distinct scorer names on 2026-12-11 were a name
+        # the map already holds in Arabic. Asking the map is not inventing: a name it does not hold stays exactly
+        # as the lane printed it.
+        if nm:
+            nm = names_rule.arabic_from_map(nm) or nm
+        if isinstance(asst, str) and asst.strip():
+            asst = names_rule.arabic_from_map(asst.strip()) or asst
         team_ar = home_ar if team == 'home' else away_ar
         fallback = None if nm else (('هدف %s' % team_ar) if isinstance(team_ar, str) and team_ar.strip() else None)
         out.append({'minute': m, 'team': team,

@@ -34,9 +34,12 @@ class NoRuleBuiltArabic(unittest.TestCase):
         self.assertEqual(r['name_latin'], 'Michael Oliver')
 
     def test_a_coach_with_no_stated_arabic_publishes_latin_only(self):
-        c = b.build_coach(None, {}, {'name_latin': 'Khaled Galal', 'name_ar': 'خالد غالال',
-                                     'name_ar_source': 'generated'},
-                          {'source_url': 'tb', 'read_at_utc': 't'})
+        # the name map is held empty for this call: «Khaled Galal» is in it, and a name the map holds IS published
+        # (the test below). What is under test here is the rule that a spelling built by rule never goes out.
+        with mock.patch.object(b.names_guard, 'arabic_from_map', return_value=None):
+            c = b.build_coach(None, {}, {'name_latin': 'Khaled Galal', 'name_ar': 'خالد غالال',
+                                         'name_ar_source': 'generated'},
+                              {'source_url': 'tb', 'read_at_utc': 't'})
         self.assertNotIn('name_ar', c)
         self.assertNotIn('name_ar_generated', c)
         self.assertEqual(c['name_ar_absent'], 'not_published')
@@ -72,6 +75,16 @@ class StatedArabicStillWins(unittest.TestCase):
         self.assertEqual(v['name_ar'], 'ملعب المحلة')
         self.assertEqual(v['name_ar_source'], 'source')
         self.assertNotIn('name_ar_absent', [k for k, val in v.items() if val])
+
+    def test_a_coach_named_in_the_map_is_published_in_arabic(self):
+        # owner rule 2026-12-11 (parent): no Latin name on the screen. The map answers how this Latin string is
+        # written in Arabic; a coach the map does not hold keeps his Latin name and says why.
+        c = b.build_coach(None, {}, {'name_latin': 'Khaled Galal', 'name_ar': 'خالد غالال',
+                                     'name_ar_source': 'generated'},
+                          {'source_url': 'tb', 'read_at_utc': 't'})
+        self.assertEqual(c['name_ar'], 'خالد جلال')
+        self.assertEqual(c['name_ar_matched_by'], 'player_names_ar.json')
+        self.assertNotIn('name_ar_absent', c)
 
     def test_a_stated_coach_name_is_published_with_its_source(self):
         c = b.build_coach('خالد جلال', {'source_url': 'fg', 'read_at_utc': 't'},

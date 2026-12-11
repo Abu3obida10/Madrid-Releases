@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from competition_display import display_ar  # noqa: E402
 import lineup_index_merge  # noqa: E402  this run's fields onto the index as it stands at the write
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+from stamp_fields import READ_CLOCK_FIELDS  # the read clock is not content: it must not move the write stamp
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
@@ -660,8 +661,12 @@ def write_if_changed(path, doc, stamp='updated_at'):
     except Exception:  # noqa: BLE001 - no previous file is simply a write
         old = None
     if isinstance(old, dict) and isinstance(doc, dict) and stamp:
-        a = {k: v for k, v in old.items() if k != stamp}
-        b = {k: v for k, v in doc.items() if k != stamp}
+        # 2026-12-11 (parent): the read clock is not content. A run that reads the same pages and writes the same
+        # document carries `last_read_at` and nothing else, and comparing it here would rewrite the file - and move
+        # `updated_at` with it - on a build that changed nothing. One list, from stamp_fields, so this comparison
+        # and the publisher's agree about what a body is.
+        a = {k: v for k, v in old.items() if k != stamp and k not in READ_CLOCK_FIELDS}
+        b = {k: v for k, v in doc.items() if k != stamp and k not in READ_CLOCK_FIELDS}
         if a == b:
             return False
     elif old == doc:
@@ -669,6 +674,18 @@ def write_if_changed(path, doc, stamp='updated_at'):
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
     return True
+
+
+def carry_read_clock(doc, prev, field='last_read_at'):
+    """Keep the read clock a previous document already carries.
+
+    A build that did not read anything must not erase the instant the last run read it: `updated_at` says when the
+    body changed, and this says when the pages were last read, and the two answers are different facts. The lane that
+    read them writes it (scripts/write_read_clock.py); the builder only refuses to drop it.
+    """
+    if isinstance(prev, dict) and prev.get(field):
+        doc[field] = prev[field]
+    return doc
 
 
 def scrub_generated_names(matches):
@@ -1013,12 +1030,15 @@ def main():
             'note': 'one file per team under team_blocks/. Every field carries its Latin original; '
                     'name_ar_source says curated / generated / missing.',
             'counts': {'teams': len(present_teams | set(teams))}, 'teams': {}}
+    prev_tidx = None
     try:
         prev = json.load(open(os.path.join(ROOT, TEAM_INDEX), encoding='utf-8'))
+        prev_tidx = prev
         tidx['teams'].update(prev.get('teams') or {})
         tidx['aliases'] = dict(prev.get('aliases') or {})
     except Exception:  # noqa: BLE001
         tidx['aliases'] = {}
+    carry_read_clock(tidx, prev_tidx)
     # the centre keys a team by its own team_id; where the page's id differs, say so instead of guessing
     center_by = {r['match_key']: r for r in center}
     docs_for_alias = {}

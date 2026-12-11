@@ -172,13 +172,22 @@ jobs:
           # hand and every fix in that writer froze the moment it was pushed - the same shape as a published file with
           # no writer. Once a day is enough: 410 pages, about 75 seconds, one read per team. It runs after the reset
           # and before make_state, so state.json's "teams" entry describes the index this run publishes.
-          TEAMS_AGE=$(python3 -c "import json,datetime as dt; s=(json.load(open('team_blocks_index.json')) or {}).get('updated_at') or ''; a=dt.datetime.now(dt.timezone.utc)-dt.datetime.strptime(s,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc); print(int(a.total_seconds()))" 2>/dev/null || echo 999999)
+          # 2026-12-11 (parent): the gate reads the READ CLOCK, not the write stamp. `updated_at` moves only when the
+          # index's body moves, and a rebuild that reads the same 410 pages writes the same document - so the age this
+          # gate measured was the age of the last real change, not the age of the last read, and it fired on every
+          # run. `last_read_at` is written below by the run that read them, and the write stamp keeps its meaning.
+          TEAMS_AGE=$(python3 -c "import json,datetime as dt; d=json.load(open('team_blocks_index.json')) or {}; s=d.get('last_read_at') or d.get('updated_at') or ''; a=dt.datetime.now(dt.timezone.utc)-dt.datetime.strptime(s,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc); print(int(a.total_seconds()))" 2>/dev/null || echo 999999)
           if [ "${TEAMS_AGE:-999999}" -gt 86400 ]; then
             echo "team blocks are ${TEAMS_AGE}s old: rebuilding"
             python3 scripts/build_match_details.py --teams-only --write
             # the builder also rewrites lineups_index.json, which this lane owns and rebuilds below from its own
             # window: a team rebuild is not a reason to publish an index built from no lineups at all
             git checkout -- lineups_index.json
+            # The run that read the pages writes the read clock. `updated_at` is the write stamp and a rebuild that
+            # found the same pages must leave it alone; this is the field that says the lane looked, so the next run
+            # can tell a quiet day from a stopped lane. stamp_only_files.py keeps a file whose only change is this
+            # one, because feed_stamp.body() leaves the read clock in the body.
+            python3 scripts/write_read_clock.py team_blocks_index.json
           fi
           # The read is the only part that needs the network and the only expensive part: do it once, keep what it
           # wrote, and put those files back on the new base if the push is rejected. No generated file is merged.

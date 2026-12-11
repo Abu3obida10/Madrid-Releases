@@ -4811,35 +4811,10 @@ def absent_reason(read_now, can_state=True, probed=False):
 
 # checked_absent is a coverage statement: the row says a source-grounded reason the field cannot be shown.
 # held_by_stop is not one of these: this build proved the field and did not publish it, so it counts as missing.
-CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'not_played',
-                          # A goalless draw has no goal list because there were no
-                          # goals, not because a published field was removed.
-                          'no_goals_in_a_0_0',
-                          # A page states the goals and we have none of them is
-                          # our gap; no page listing a goal is the source's. They are not the same absence.
-                          'goals_missing', 'source_does_not_cover', 'goals_more_than_score',
-                          'cited_page_is_another_match', 'not_read_this_cycle',
-                          # Form's three states, split out of `no_source`.
-                          # The token names the missing key instead of saying
-                          # "no team id" - the id that is missing is the FotMob one. `no_team_id` stays accepted so a
-                          # row written before the rename still counts as checked_absent.
-                          'no_fotmob_team_id', 'no_team_id', 'no_team_page', 'team_page_without_form',
-                          # A coaches block is built from a page that also hands back the coach's
-                          # photograph, so a page that gives the photo and no name leaves the block
-                          # non-empty. A photograph is not a coach, and this is the state that says so.
-                          'photo_without_a_name',
-                          # The league table's four states. It is computed from our own standings file now, so its
-                          # absence is one of: the competition has no table in that file, the club is not in the
-                          # table, the name matches more than one row, or the page could not be read.
-                          'no_standings_for_competition', 'team_not_in_the_table',
-                          'name_matches_more_than_one_row', 'source_unreachable', 'no_team_block',
-                          # The states that say why a block has no value from the source's own side rather
-                          # than ours: the centre holds no earlier finished match (form), the two clubs have
-                          # never met (h2h), the source's rows name only one side, or the centre does not carry
-                          # the team. Each was written by this build and each counted as `missing` because the
-                          # counter kept a narrower vocabulary than the builder writes. `not_read` stays out:
-                          # a source that counts meetings we could not read is our gap, not the source's.
-                          'insufficient_history', 'team_not_in_centre', 'no_meetings', 'rows_unreadable')
+# `CHECKED_ABSENT_REASONS` stood here. It was a second vocabulary for the same fact and the two disagreed:
+# it accepted `goals_missing` and not `goals_published_in_centre`, so a row carrying a written source reason
+# counted as a defect. `field_state` reads `SOURCE_ANSWER_TOKENS`, `READ_ACT_TOKENS` and `LOSS_TOKENS` now -
+# the same three families `reason_bucket` reads - and there is one list per fact.
 
 
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
@@ -5547,6 +5522,10 @@ SOURCE_ANSWER_TOKENS = frozenset({
     'no_fotmob_team_id', 'no_team_page', 'no_goals_in_a_0_0', 'goals_missing', 'goals_published_in_centre',
     'scored_match_without_goal_list', 'goals_fewer_than_score', 'source_does_not_cover',
     'no_block_for_home_side', 'no_block_for_away_side', 'photo_without_a_name', 'cited_page_is_another_match',
+    # Moved here from `CHECKED_ABSENT_REASONS` on 2026-12-11, when the two lists became one. Everything in this
+    # list is a source saying "no" in its own words; the read acts and the losses have their own lists above.
+    'goals_more_than_score', 'name_matches_more_than_one_row', 'no_team_block', 'no_team_id', 'rows_unreadable',
+    'team_not_in_centre', 'team_page_without_form',
     'not_applicable',
 })
 # `source_not_permitted` and `not_permitted_source` are one fact spelled two ways. Both are the source's answer,
@@ -5590,9 +5569,22 @@ def field_state(has_value, absent_state):
         # owner asked for by name. The reason itself is still written in `absent`, so nothing is lost by saying
         # the honest word here: the block was never asked for.
         return 'not_probed'
-    # `not_permitted_source` was the only spelling this branch accepted and the build writes
-    # `source_not_permitted`; the guard never fired. Both are read now.
-    if token in CHECKED_ABSENT_REASONS or token in ('not_permitted_source', 'source_not_permitted'):
+    if token in LOSS_TOKENS:
+        # A value the last build published and this one did not see leave. Not a defect - the row still says what it
+        # lost - and not the source's answer either. It has its own family and its own bucket (`lost`); as a state
+        # word it is `checked_absent`, because the row states its own reason.
+        return 'checked_absent'
+    # One list. `CHECKED_ABSENT_REASONS` was a second vocabulary for the same fact and is gone: it accepted
+    # `goals_missing` but not `goals_published_in_centre`, `scored_match_without_goal_list` or
+    # `goals_fewer_than_score`, so twelve rows carrying a written source reason counted as `missing` for a day.
+    #
+    # The history is worth keeping, because it is the day's pattern in one place. On 2026-12-10T11:22Z those rows
+    # stopped the publish with `REFUSED write: coverage lost without a written reason {"goals": ...}`. The fix went
+    # into the guard (`coverage_lost`), which now accepts any row that says why whatever state word it used, and
+    # the test written beside it names the tokens. The rows were let through and the state was never corrected: the
+    # alarm was repaired, the cause stayed, and the cause became invisible because the alarm stopped ringing.
+    # `goals` has been the only field in the coverage table with a non-zero `missing` ever since.
+    if token in SOURCE_ANSWER_TOKENS:
         return 'checked_absent'
     return 'missing'
 
@@ -5658,8 +5650,9 @@ def reclassify_dropped_fields(row):
     reads tokens, so a row that said exactly why a field was gone was counted `missing` - "nothing states why".
     Measured on the served index at 11:32Z: 7 rows (players 4, coaches 3) counted `missing` while the per-match
     file for the same build said `checked_absent`. The token for this fact already exists - `not_read_this_cycle`,
-    which `field_state` counts as checked_absent - and the sentence moves to `absent_reason`, where a reader still
-    gets it.
+    which `field_state` counts as `not_probed` since the read acts were separated from the source's answers - and
+    the sentence moves to `absent_reason`, where a reader still gets it. What it does not say is `checked_absent`:
+    a field this cycle read no source for was not asked for, and `not_probed` is the honest word for it.
     """
     if not isinstance(row, dict):
         return 0

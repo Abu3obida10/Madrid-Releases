@@ -70,7 +70,7 @@ class TheRowSaysWhyItIsNotACoach(unittest.TestCase):
         self.assertNotIn('absent', doc)
 
     def test_the_state_counts_as_checked_absent_not_as_a_defect(self):
-        self.assertIn('photo_without_a_name', B.CHECKED_ABSENT_REASONS)
+        self.assertIn('photo_without_a_name', B.SOURCE_ANSWER_TOKENS)
         self.assertEqual('checked_absent', B.field_state(False, 'photo_without_a_name'))
 
     def test_coverage_reads_the_value_and_not_the_block(self):

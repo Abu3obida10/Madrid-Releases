@@ -71,7 +71,7 @@ class GoalsAbsence(unittest.TestCase):
 class Vocabulary(unittest.TestCase):
     def test_the_three_new_reasons_are_coverage_statements(self):
         for token in ('goals_missing', 'source_does_not_cover', 'goals_more_than_score'):
-            self.assertIn(token, b.CHECKED_ABSENT_REASONS)
+            self.assertIn(token, b.SOURCE_ANSWER_TOKENS)
 
     def test_the_gate_reads_them_as_states_not_unknowns(self):
         for token in ('goals_missing', 'source_does_not_cover', 'goals_more_than_score'):

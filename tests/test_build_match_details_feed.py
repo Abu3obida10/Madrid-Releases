@@ -1078,8 +1078,11 @@ class NotReadThisCycle(unittest.TestCase):
     def test_a_field_read_now_is_probed_empty(self):
         self.assertEqual(b.absent_reason(True, True, True), 'probed_empty')
 
-    def test_the_reason_counts_as_checked_absent(self):
-        self.assertIn('not_read_this_cycle', b.CHECKED_ABSENT_REASONS)
+    def test_the_reason_counts_as_not_probed(self):
+        # a read that did not happen is not the source answering "no": field_state says so, and the name of this
+        # test said the opposite until the two vocabularies became one
+        self.assertIn('not_read_this_cycle', b.READ_ACT_TOKENS)
+        self.assertEqual('not_probed', b.field_state(False, 'not_read_this_cycle'))
 
 
 class ProvedIdButUnread(unittest.TestCase):
@@ -1373,7 +1376,7 @@ class FormSaysWhichOfThreeStatesItIsIn(unittest.TestCase):
 
     def test_the_three_states_count_as_checked_absence_not_as_missing(self):
         for tok in ('no_fotmob_team_id', 'no_team_page', 'team_page_without_form'):
-            self.assertIn(tok, b.CHECKED_ABSENT_REASONS)
+            self.assertIn(tok, b.SOURCE_ANSWER_TOKENS)
             self.assertEqual(b.field_state(False, tok), 'checked_absent')
 
 
@@ -1817,7 +1820,7 @@ class AGoallessDrawHasNoGoalList(unittest.TestCase):
         self.b = b
 
     def test_the_token_is_a_checked_absent_reason(self):
-        self.assertIn('no_goals_in_a_0_0', self.b.CHECKED_ABSENT_REASONS)
+        self.assertIn('no_goals_in_a_0_0', self.b.SOURCE_ANSWER_TOKENS)
 
     def test_a_goalless_score_is_recognised(self):
         self.assertEqual(self.b.goals_wanted({'home': 0, 'away': 0}), (0, 0))

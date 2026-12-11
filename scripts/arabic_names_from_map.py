@@ -108,10 +108,57 @@ def fix_row(row, counts, samples):
     return True
 
 
+ARABIC_ANY = re.compile(r'[\u0600-\u06FF]')
+
+
+def fix_live_document(doc, counts):
+    """A served live document: every Latin player name in it that the map holds becomes the map's Arabic.
+
+    `match_events.json` and `match_live.json` are written by their own lane every cycle, so a repair that runs once
+    is gone by the next one - the builder asks the map itself (build_match_events). This exists for the documents
+    already published and for a run that wants the number, and it holds the same two rules: the map decides, and a
+    pair in data/player_names_rejected.json is never applied (the rule module refuses it).
+
+    Returns how many names were bound.
+    """
+    bound = [0]
+
+    def fix(row, field):
+        value = row.get(field)
+        if not isinstance(value, str) or not value.strip() or ARABIC_ANY.search(value):
+            return
+        rec, how = names_guard.load().resolve(value.strip())
+        if not (rec and has_arabic(rec.get('ar'))):
+            counts['left_latin'] = counts.get('left_latin', 0) + 1
+            return
+        row[field] = rec['ar']
+        row[field + '_source'] = 'player_names_ar.json (%s)' % how
+        if field == 'player_ar':
+            row['name_state'] = 'matched'
+        counts['bound_from_map'] = counts.get('bound_from_map', 0) + 1
+        bound[0] += 1
+
+    def walk(node):
+        if isinstance(node, dict):
+            for field in ('player_ar', 'assist_ar'):
+                if field in node:
+                    fix(node, field)
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(doc)
+    return bound[0]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--dirs', default=','.join(DIRS))
+    ap.add_argument('--files', default='match_events.json,match_live.json',
+                    help='served live documents to bind to the map, comma-separated')
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args(argv)
     report = {}
@@ -147,6 +194,26 @@ def main(argv=None):
         report[where] = {'files_changed': files_changed,
                          'counts': dict(sorted(counts.items())),
                          'folded_examples': samples.get('folded') or []}
+    for name in [f.strip() for f in a.files.split(',') if f.strip()]:
+        path = os.path.join(ROOT, name)
+        if not os.path.exists(path):
+            continue
+        counts = {}
+        try:
+            with open(path, encoding='utf-8') as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            report[name] = {'unreadable': True}
+            continue
+        bound = fix_live_document(doc, counts)
+        if bound and a.write:
+            tmp = path + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as fh:
+                json.dump(doc, fh, ensure_ascii=False, indent=1)
+                fh.write('\n')
+            os.replace(tmp, path)
+        report[name] = {'files_changed': 1 if bound else 0, 'counts': dict(sorted(counts.items()))}
+
     if a.json:
         print(json.dumps(report, ensure_ascii=False, indent=1))
     else:
@@ -155,7 +222,7 @@ def main(argv=None):
                                             'written' if a.write else 'would change'))
             for k, v in r['counts'].items():
                 print('   %-26s %d' % (k, v))
-            for latin, old, new in r['folded_examples'][:6]:
+            for latin, old, new in (r.get('folded_examples') or [])[:6]:
                 print('   folded: %-28s %-22s -> %s' % (latin, old, new))
     return 0
 

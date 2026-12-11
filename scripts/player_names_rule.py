@@ -29,6 +29,7 @@ import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP_FILE = 'player_names_ar.json'
+REJECTED_FILE = os.path.join('data', 'player_names_rejected.json')
 
 # A Latin letter NFKD does not decompose into a base letter and a mark, so it is folded by hand.
 # `Højbjerg` and `Hojbjerg` are one player, and so are `Łukasz` and `Lukasz`.
@@ -132,8 +133,11 @@ class NameMap(object):
     wrong name is worse than a generated one.
     """
 
-    def __init__(self, names, path=None):
+    def __init__(self, names, path=None, rejected=None):
         self.path = path
+        # a pair that names the wrong person is not a decision this map makes, whoever asks. The list is an input
+        # (data/player_names_rejected.json) so it survives every rebuild and reaches every consumer at once.
+        self.rejected = {k.strip().lower() for k in (rejected or ())}
         self.exact = {}
         self.folded = {}
         self.ambiguous = set()
@@ -153,6 +157,8 @@ class NameMap(object):
 
     def owns(self, latin):
         """(True, how) when the map holds a record for this Latin name, (False, None) when it does not."""
+        if (latin or '').strip().lower() in self.rejected:
+            return False, 'rejected'
         if (latin or '').strip().lower() in self.exact:
             return True, 'exact'
         f = fold_latin(latin)
@@ -190,7 +196,13 @@ def load(path=None):
                 d = json.load(fh)
         except (OSError, ValueError):
             d = {}
-        _CACHE[key] = NameMap((d or {}).get('names') or {}, path)
+        rejected = set()
+        try:
+            with open(os.path.join(os.path.dirname(key), REJECTED_FILE), encoding='utf-8') as fh:
+                rejected = {r.get('name_latin') for r in (json.load(fh).get('rows') or [])}
+        except (OSError, ValueError):
+            rejected = set()
+        _CACHE[key] = NameMap((d or {}).get('names') or {}, path, rejected)
     return _CACHE[key]
 
 

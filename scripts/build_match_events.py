@@ -25,6 +25,7 @@ import argparse, datetime as dt, difflib, json, os, re, sys, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import player_names_rule as names_rule  # the map decides an Arabic name, not this builder
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
@@ -383,13 +384,24 @@ def build_row(match, game):
         added = e.get('addedTime') or 0
         pin = members.get(e.get('playerId')) or {}
         name = pin.get('name')
+        name_source = None
         state = 'pending'
         if name:
             if ARABIC.search(name):
                 state = 'matched'
             else:
-                state = 'untranslated'
-                untranslated += 1
+                # 2026-12-11 (parent): the map is asked here, in the builder, not by a script that fixes the file
+                # afterwards - this document is rewritten every cycle, so a repair outside the builder is gone by
+                # the next one. The reject list is honoured inside the rule module, so a pair that names the wrong
+                # player cannot come back through this door either.
+                rec, how = names_rule.load(os.path.join(ROOT, 'player_names_ar.json')).resolve(name)
+                if rec:
+                    name = rec['ar']
+                    name_source = 'player_names_ar.json (%s)' % how
+                    state = 'matched'
+                else:
+                    state = 'untranslated'
+                    untranslated += 1
         else:
             pending += 1
         row = {'type': etype, 'event_type_365': eid, 'event_label': et.get('name'),
@@ -397,6 +409,7 @@ def build_row(match, game):
                'minute_text': ('%d+%d' % (minute, added)) if minute is not None and added else
                               (('%d' % minute) if minute is not None else None),
                'team': side, 'player_ar': name, 'name_state': state,
+               'name_source': name_source,
                'player_photo': (PHOTO % (pin.get('imageVersion'), pin.get('athleteId')))
                                if pin.get('athleteId') and pin.get('imageVersion') else None,
                # the identity, not only the name: 365's own athlete id, from the same member pin the name and

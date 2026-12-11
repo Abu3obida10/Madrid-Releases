@@ -1142,6 +1142,19 @@ def finalise_row(rec):
                                        'first_read_at_utc': (srcs[0] or {}).get('read_at_utc')}
         else:
             rec['kickoff_evidence'] = {'state': STATE_UNRECORDED}
+    ev = rec.get('kickoff_evidence')
+    # Pipeline parent 2026-12-11: a non-empty evidence dict with no `state` matched neither branch above - it is not
+    # empty, and it is not a row whose reads name no zone - so it passed through every rebuild untouched. Measured:
+    # 18 of 806 rows carried a citation and no state, in four different shapes, and no rebuild would ever have fixed
+    # them. The state is derived from the row's own kickoff_state, which the lines above already settled from
+    # reading_states_the_time, and the citation is KEPT: replacing the dict with {'state': ...} would throw away the
+    # only record of where the time came from. A kickoff_state that names a decision (not_announced, conflicted)
+    # derives nothing here - a decision is not a statement about what the record holds - so such a row keeps its
+    # stateless evidence and still fails check_row_provenance.py.
+    if isinstance(ev, dict) and not str(ev.get('state') or '').strip():
+        _derived = str(rec.get('kickoff_state') or '').strip()
+        if _derived in (STATE_RECORDED, STATE_UNRECORDED):
+            ev['state'] = _derived
     # 2026-12-10: the reason is a display field, so it is only filled where the row records a decision. It is
     # written by the branch that made the decision, never invented here; a row that knows nothing says nothing.
     _reason = str(rec.get('kickoff_reason_ar') or '').strip()

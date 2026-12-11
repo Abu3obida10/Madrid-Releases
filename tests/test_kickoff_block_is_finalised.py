@@ -197,5 +197,28 @@ class TheStateIsTheRowsOwnRecord(unittest.TestCase):
         again = K.finalise_row(row)
         self.assertEqual(again['kickoff_state'], 'recorded')
 
+    def test_a_citation_with_no_state_derives_one_and_keeps_the_citation(self):
+        """Pipeline parent 2026-12-11: 18 of 806 served rows carried a non-empty evidence dict with no `state` and
+        passed through every rebuild untouched, because the writer only filled evidence that was absent or empty."""
+        cit = {"source_url": "https://example.test/page", "read_at_utc": "2026-12-08T04:02:00Z",
+               "says": "el jueves 17 de diciembre, a las 21:00", "value_from": "21:00",
+               "value_utc": "2026-12-17T20:00:00Z"}
+        row = K.finalise_row(centre_row(
+            kickoff_utc="2026-12-17T20:00:00Z", kickoff_evidence=dict(cit),
+            kickoff_sources=[{"kind": "listing_read", "source_display_zone": "Europe/Madrid", "raw_clock": "21:00"}]))
+        self.assertEqual(row['kickoff_evidence']['state'], row['kickoff_state'])
+        for k, v in cit.items():
+            self.assertEqual(row['kickoff_evidence'][k], v, 'the citation lost %s' % k)
+
+    def test_a_decision_is_not_a_state_to_derive(self):
+        """The branch may not fire on a row it cannot derive: a kickoff_state that names a decision is somebody's
+        answer about the match, not a statement about what the record holds, so the evidence stays stateless and the
+        provenance guard still fails the row."""
+        row = K.finalise_row(centre_row(kickoff_evidence={"source_url": "https://example.test/p"},
+                                        kickoff_state='not_announced'))
+        self.assertNotIn('state', row['kickoff_evidence'])
+        self.assertEqual(row['kickoff_evidence']['source_url'], 'https://example.test/p')
+
+
 if __name__ == '__main__':
     unittest.main()

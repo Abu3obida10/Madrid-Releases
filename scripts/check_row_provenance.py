@@ -126,6 +126,15 @@ def read_names_its_zone(row):
     origin: it cannot be reviewed, only believed. ys_day_fixtures.fixture_source has carried both since 2026-12-08;
     this rule is the same demand on every writer.
     """
+    # Pipeline parent 2026-12-11: the standard, decided against this rule's first reading. A row complies when it
+    # can be traced, and ALSO when it says it cannot: `state: unrecorded` with a non-empty `why` is this guard
+    # succeeding, because it is the system admitting it does not know and recording why. A read that carries its own
+    # `zone_absent_reason` is the same admission one layer down, and it is the only one the channels file has - that
+    # file carries no evidence block at all. Refusing an honest "I cannot trace this" pushes the next person toward
+    # inventing a zone, and an invented zone is worse than an admitted gap because it looks like provenance.
+    ev = row.get('kickoff_evidence')
+    admitted = isinstance(ev, dict) and str(ev.get('state') or '').strip() == 'unrecorded' \
+        and bool(text(ev.get('why')))
     for s in row.get('kickoff_sources') or []:
         if not isinstance(s, dict) or str(s.get('kind') or '') != 'listing_read':
             continue
@@ -133,6 +142,8 @@ def read_names_its_zone(row):
             return ('a source still carries `clock_zone`: that name claimed the venue zone and held the zone the page '
                     'printed its clocks in, so it is gone. The field is source_display_zone with '
                     'source_display_zone_kind, and a reader still reading clock_zone takes a reader locale for the venue')
+        if admitted or text(s.get('zone_absent_reason')):
+            continue
         missing = [f for f in ('source_display_zone', 'raw_clock') if not text(s.get(f))]
         if missing:
             return ('a listing read states %s and names no %s: the value cannot be traced back to the clock it was '

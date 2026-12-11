@@ -164,6 +164,31 @@ class RowProvenanceGuard(unittest.TestCase):
         r = run(self.tmp, script)
         self.assertEqual(0, r.returncode, r.stdout)
 
+    def test_an_admitted_unrecorded_row_is_not_refused_for_its_zone(self):
+        """Pipeline parent 2026-12-11, the standard chosen over this guard's first reading: a row that says it cannot
+        trace its time, and says why, complies. The row is the real one - 2026-12-17|18:00|ys:494050|ys:9867, whose
+        read states 2026-12-16T20:00:00Z off a page that names no zone. Refusing it would push the next person to
+        invent a zone, and an invented zone is worse than an admitted gap because it looks like provenance."""
+        read = {"kind": "listing_read", "url": "https://example.test/day", "read_at_utc": "2026-12-08T12:32:25Z",
+                "value_utc": "2026-12-16T20:00:00Z", "raw_clock": "12:00 \u0645"}
+        admitted = dict(CENTER_ROW, kickoff_sources=[read], kickoff_state="unrecorded",
+                        kickoff_evidence={"state": "unrecorded", "why": "the_listing_names_no_zone"})
+        script = write_tree(self.tmp, [dict(CHANNEL_ROW)], [admitted], empty_baseline())
+        r = run(self.tmp, script)
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+
+    def test_a_zone_less_read_with_no_admission_still_fails(self):
+        """The exemption may not fire on a row that admits nothing: no state, or a state with no `why`, is still the
+        silent gap the rule exists for."""
+        read = {"kind": "listing_read", "url": "https://example.test/day", "read_at_utc": "2026-12-08T12:32:25Z",
+                "value_utc": "2026-12-16T20:00:00Z"}
+        for evidence in ({"state": "recorded"}, {"state": "unrecorded"}, {}):
+            silent = dict(CENTER_ROW, kickoff_sources=[read], kickoff_evidence=evidence)
+            script = write_tree(self.tmp, [dict(CHANNEL_ROW)], [silent], empty_baseline())
+            r = run(self.tmp, script)
+            self.assertEqual(1, r.returncode, r.stdout)
+            self.assertIn("names no source_display_zone/raw_clock", r.stdout)
+
     def test_restored_from_source_has_to_show_what_it_restored(self):
         row = dict(CHANNEL_ROW, kickoff_policy="restored_from_source")
         script = write_tree(self.tmp, [row], [dict(CENTER_ROW)], empty_baseline())

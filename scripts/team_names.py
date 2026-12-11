@@ -47,7 +47,11 @@ PATH = os.path.join(ROOT, 'data', 'team_names.json')
 # `category` exists because a name can lose a real fact: the source printed `اليابان تحت 17` and the centre printed
 # `اليابان` for the same id, so unifying on the centre would claim the senior side played a youth fixture. Owner
 # 2026-12-08: the name that keeps the category is the right one and the evidence says the centre dropped it.
-METHODS = ('majority', 'orthography', 'longer', 'category', 'source', 'centre')
+# How a name was decided. `owner` is the one method no rule can reach: a name the rules would leave alone and a
+# person changed anyway - «بودو/جليمت» with a slash inside a club name (2026-12-11), where no source prints
+# «بودو غليمت» and the count agrees with the slash. Recorded as its own method so the table never has to file a
+# person's decision under a rule that did not take it.
+METHODS = ('majority', 'orthography', 'longer', 'category', 'source', 'centre', 'owner')
 
 
 def fold(s):

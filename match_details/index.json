@@ -1,17 +1,17 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-11T10:52:32Z",
- "generated_at": "2026-12-11T10:52:32Z",
- "centre_updated_at": "2026-12-11T10:25:52Z",
- "source_read_at": "2026-12-11T10:25:52Z",
+ "updated_at": "2026-12-11T11:32:20Z",
+ "generated_at": "2026-12-11T11:32:20Z",
+ "centre_updated_at": "2026-12-11T11:03:12Z",
+ "source_read_at": "2026-12-11T11:03:12Z",
  "source_stamps": {
-  "match_center.json": "2026-12-11T10:25:52Z",
+  "match_center.json": "2026-12-11T11:03:12Z",
   "ys_match_page.json": "2026-12-11T01:30:56Z",
   "fotmob_match_ids.json": "2026-12-11T10:28:32Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. Blocks of name_ar_generated were removed from the served documents in dbaa86ae; they carried 237 lines of provenance naming a source this repo refuses to publish (value_source_banned_was), and that evidence is in dbaa86ae^ rather than in the tree - the field is gone, so a line describing it would describe something the document no longer has. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of four states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_probed (no page was read for this fixture, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the four up per field; only missing is a defect count. coverage_read_act_reasons says what the not_probed column is made of, per field, because that column collects every reason about the reading and a gap of ours can hide in it.",
- "centre_age_min": 26,
+ "centre_age_min": 29,
  "coverage_counts": {
   "venue": {
    "present": 973,
@@ -20,8 +20,8 @@
    "missing": 0
   },
   "referee": {
-   "present": 526,
-   "checked_absent": 284,
+   "present": 527,
+   "checked_absent": 283,
    "not_probed": 253,
    "missing": 0
   },
@@ -57,9 +57,9 @@
   },
   "goals": {
    "present": 420,
-   "checked_absent": 597,
+   "checked_absent": 609,
    "not_probed": 34,
-   "missing": 12
+   "missing": 0
   },
   "teams": {
    "present": 1027,
@@ -94,8 +94,8 @@
    "lost": 0
   },
   "referee": {
-   "present": 526,
-   "absent": 257,
+   "present": 527,
+   "absent": 256,
    "unknown": 253,
    "lost": 27
   },
@@ -131,8 +131,8 @@
   },
   "goals": {
    "present": 420,
-   "absent": 597,
-   "unknown": 46,
+   "absent": 609,
+   "unknown": 34,
    "lost": 0
   },
   "teams": {
@@ -166,7 +166,7 @@
    "probed_empty": 3
   },
   "referee": {
-   "probed_empty": 212,
+   "probed_empty": 211,
    "no_source": 45,
    "removed_unwitnessed": 27
   },
@@ -198,9 +198,12 @@
   },
   "goals": {
    "no_goals_in_a_0_0": 24,
+   "goals_published_in_centre": 7,
    "not_played": 562,
+   "scored_match_without_goal_list": 3,
    "goals_missing": 10,
-   "source_does_not_cover": 1
+   "source_does_not_cover": 1,
+   "goals_fewer_than_score": 2
   },
   "teams": {
    "no_source": 2
@@ -274,11 +277,7 @@
   "form": {},
   "h2h": {},
   "stats": {},
-  "goals": {
-   "goals_published_in_centre": 7,
-   "scored_match_without_goal_list": 3,
-   "goals_fewer_than_score": 2
-  },
+  "goals": {},
   "teams": {},
   "players": {},
   "table_full": {},
@@ -286,7 +285,7 @@
  },
  "counts": {
   "venue": 973,
-  "referee": 526,
+  "referee": 527,
   "round": 992,
   "coaches": 928,
   "form": 838,
@@ -308,7 +307,7 @@
   "matches": 1063,
   "conflicts": 66,
   "coach_photo_only": 5,
-  "conflicts_dropped": 28,
+  "conflicts_dropped": 25,
   "renderings": 244
  },
  "source_publication": {
@@ -984,8 +983,8 @@
   },
   "دوري روشن السعودي": {
    "venue": {
-    "fixtures": 14,
-    "with_field": 33,
+    "fixtures": 15,
+    "with_field": 34,
     "state": "published"
    },
    "referee": {
@@ -1014,7 +1013,7 @@
     "state": "published"
    },
    "stats": {
-    "fixtures": 13,
+    "fixtures": 14,
     "with_field": 11,
     "state": "published"
    },
@@ -1045,7 +1044,7 @@
    },
    "venue.city": {
     "fixtures": 47,
-    "with_field": 10,
+    "with_field": 11,
     "state": "published"
    }
   },
@@ -1387,7 +1386,7 @@
   "دوري الدرجة الأولى الإنجليزي": {
    "venue": {
     "fixtures": 32,
-    "with_field": 77,
+    "with_field": 79,
     "state": "published"
    },
    "referee": {
@@ -1655,7 +1654,7 @@
   "دوري المؤتمر الأوروبي": {
    "venue": {
     "fixtures": 23,
-    "with_field": 25,
+    "with_field": 26,
     "state": "published"
    },
    "referee": {
@@ -16641,7 +16640,7 @@
     "form": "present",
     "h2h": "present",
     "stats": "present",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "present",
     "table_full": "present",
@@ -17123,7 +17122,7 @@
     "form": "present",
     "h2h": "present",
     "stats": "present",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "present",
     "table_full": "present",
@@ -24953,7 +24952,7 @@
     "form": "present",
     "h2h": "present",
     "stats": "present",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "present",
     "table_full": "present",
@@ -29705,7 +29704,7 @@
     "form": "present",
     "h2h": "present",
     "stats": "present",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "present",
     "table_full": "present",
@@ -30980,7 +30979,7 @@
     "form": "present",
     "h2h": "present",
     "stats": "present",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "present",
     "table_full": "present",
@@ -34108,7 +34107,7 @@
     "form": "present",
     "h2h": "present",
     "stats": "present",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "present",
     "table_full": "present",
@@ -45499,7 +45498,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T10:25:50.450Z",
+    "as_of": "2026-12-11T11:03:09.255Z",
     "source": "live-lane/365scores"
    },
    "competition_full_ar": null,
@@ -58353,7 +58352,7 @@
     "form": "present",
     "h2h": "checked_absent",
     "stats": "not_probed",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "checked_absent",
     "table_full": "present",
@@ -59329,7 +59328,7 @@
     "form": "present",
     "h2h": "present",
     "stats": "present",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "present",
     "table_full": "present",
@@ -60193,7 +60192,7 @@
    "status": "not_started",
    "has": {
     "venue": true,
-    "referee": false,
+    "referee": true,
     "round": true,
     "coaches": true,
     "form": true,
@@ -60211,13 +60210,13 @@
     "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
     "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
     "events": "no_events_row_for_this_fixture",
-    "referee": "probed_empty",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "the source gives a country id and code, not the city",
     "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
     "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
-    "top_scorer_away": "player_not_in_scorers"
+    "top_scorer_away": "player_not_in_scorers",
+    "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented"
    },
    "conflicts": 0,
    "probed": true,
@@ -60225,7 +60224,7 @@
    "file": "match_details/2026_12_11_11_40_ys_101919_ys_177356.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "present",
     "round": "present",
     "coaches": "present",
     "form": "present",
@@ -60256,26 +60255,26 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
+     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "players.away.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "teams.home.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
    "score": null,
    "competition_full_ar": null,
    "absent_dropped": {
     "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-    "absent_dropped_because.table_full": "the sources read this cycle (365 page) do not state absent_dropped_because at all"
+    "absent_dropped_because.table_full": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state absent_dropped_because at all"
    },
    "absent_dropped_because": {
     "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
@@ -61493,6 +61492,8 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "coaches.away.name_ar",
+     "coaches.home.name_ar",
      "players.away.value_source_banned_host",
      "players.away.value_source_banned_was",
      "players.home.value_source_banned_host",
@@ -61500,24 +61501,28 @@
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.home.city_ar",
-     "teams.home.city_ar_source"
+     "teams.home.city_ar_source",
+     "venue.country"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "players.away.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it"
+     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "coaches.away.name_ar": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "coaches.home.name_ar": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "players.away.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "venue.country": "this build rebuilt venue and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
     }
    },
    "absent_dropped": {
     "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-    "absent_dropped_because.table_full": "the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state absent_dropped_because at all"
+    "absent_dropped_because.table_full": "the sources read this cycle (venue/ref page, 365 page) do not state absent_dropped_because at all"
    },
    "absent_dropped_because": {
     "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
@@ -61971,22 +61976,22 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "players.away.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it",
-     "teams.home.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it"
+     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "players.away.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "teams.home.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
     }
    },
    "absent_dropped": {
     "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-    "absent_dropped_because.table_full": "the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state absent_dropped_because at all"
+    "absent_dropped_because.table_full": "the sources read this cycle (venue/ref page, 365 page) do not state absent_dropped_because at all"
    },
    "absent_dropped_because": {
     "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
@@ -70271,7 +70276,7 @@
     "h2h": "no_meetings",
     "stats": "not_played",
     "goals": "not_played",
-    "venue.city": "the source gives a country id and code, not the city",
+    "venue.city": "probed_empty",
     "top_scorer_home": "player_not_in_scorers",
     "top_scorer_away": "player_not_in_scorers",
     "assists_leader_home": "player_not_in_scorers",
@@ -81352,7 +81357,7 @@
     "h2h": "no_meetings",
     "stats": "not_played",
     "goals": "not_played",
-    "venue.city": "the source gives a country id and code, not the city",
+    "venue.city": "probed_empty",
     "venue_365": "the 365 game names لينكولن x وست بروميتش, not this fixture",
     "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
     "table_full_home": "team_not_in_the_table",
@@ -83849,7 +83854,7 @@
     "h2h": "no_meetings",
     "stats": "not_played",
     "goals": "not_played",
-    "venue.city": "the source gives a country id and code, not the city",
+    "venue.city": "probed_empty",
     "venue_365": "the 365 game names وست بروميتش x بريستون نورث إند, not this fixture",
     "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
     "top_scorer_away": "player_not_in_scorers",
@@ -108663,7 +108668,7 @@
     "form": "checked_absent",
     "h2h": "present",
     "stats": "present",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "checked_absent",
     "table_full": "present",
@@ -115780,7 +115785,7 @@
     "form": "present",
     "h2h": "present",
     "stats": "checked_absent",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "checked_absent",
     "table_full": "present",
@@ -116191,7 +116196,7 @@
     "form": "present",
     "h2h": "present",
     "stats": "checked_absent",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "present",
     "table_full": "checked_absent",
@@ -116286,7 +116291,7 @@
     "form": "checked_absent",
     "h2h": "not_probed",
     "stats": "checked_absent",
-    "goals": "missing",
+    "goals": "checked_absent",
     "teams": "present",
     "players": "present",
     "table_full": "present",

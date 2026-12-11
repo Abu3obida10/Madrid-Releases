@@ -1,0 +1,67 @@
+"""`stats_fields_withheld` says how many fields the file withholds, not how many this run held back.
+
+Measured on the served file at 2026-12-11T10:07:33Z, 353 rows: `counts.stats_fields_withheld` read 0 while the file
+carried 27 withheld fields - 10 under `stats_conflicts` on 9 rows and 17 under `stats_unverified` on one row. The
+counter was the number `serve_agreed_stats` returned for the rows it promoted, so it answered a question about the
+cycle with a name that reads like a question about the file.
+
+The tests below build documents with a known number of withheld fields and assert the counter reports that number,
+so the next person cannot quietly make it a delta again.
+"""
+import json
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import build_match_stats as B  # noqa: E402
+
+SERVED = os.path.join(ROOT, 'match_stats.json')
+
+
+def field(key, **extra):
+    f = {'key': key}
+    f.update(extra)
+    return f
+
+
+class ThePopulationCountsTheFile(unittest.TestCase):
+    def test_both_blocks_are_counted(self):
+        rows = [{'match_key': 'a', 'stats_conflicts': [field('shots'), field('corners')]},
+                {'match_key': 'b', 'stats_unverified': [field('possession'), field('pass_accuracy'),
+                                                       field('fouls')]}]
+        self.assertEqual((2, 5), B.withheld_population(rows))
+
+    def test_a_row_that_serves_everything_adds_nothing(self):
+        rows = [{'match_key': 'a', 'stats': [field('possession')]}, {'match_key': 'b'}]
+        self.assertEqual((0, 0), B.withheld_population(rows))
+
+    def test_the_unproved_id_record_is_not_a_third_list(self):
+        # `stats_withheld_unproved_id.fields` is the length of that row's `stats_unverified`, so counting it beside
+        # them would report 4 withheld fields on a row that holds 2
+        row = {'match_key': 'a', 'stats_unverified': [field('possession'), field('xg')],
+               'stats_withheld_unproved_id': {'fields': 2, 'sources': ['not_permitted_source'], 'rule': 'x'}}
+        self.assertEqual((1, 2), B.withheld_population([row]))
+
+    def test_a_key_named_in_both_blocks_counts_once(self):
+        row = {'match_key': 'a', 'stats_conflicts': [field('shots')], 'stats_unverified': [field('shots')]}
+        self.assertEqual((1, 1), B.withheld_population([row]))
+
+    def test_the_served_file_agrees_with_a_recount(self):
+        with open(SERVED, encoding='utf-8') as f:
+            doc = json.load(f)
+        rows = doc.get('matches') or []
+        rows_with, fields = 0, 0
+        for m in rows:
+            keys = set()
+            for block in ('stats_conflicts', 'stats_unverified'):
+                keys |= {x.get('key') for x in (m.get(block) or []) if isinstance(x, dict) and x.get('key')}
+            if keys:
+                rows_with += 1
+                fields += len(keys)
+        self.assertEqual((rows_with, fields), B.withheld_population(rows))
+
+
+if __name__ == '__main__':
+    unittest.main()

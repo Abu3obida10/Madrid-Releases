@@ -1083,6 +1083,35 @@ def conflict_population(rows):
     return len(rows_with), sum(len(m.get('stats_conflicts') or []) for m in rows_with)
 
 
+def withheld_population(rows):
+    """(rows, fields) the shipped file carries as withheld, over `stats_conflicts` and `stats_unverified`.
+
+    A count of what the file holds, not of what this run held back. `stats_fields_withheld` was the second kind: it
+    added up the fields `serve_agreed_stats` kept out of `stats` on the rows that run promoted, so it read 0 on a file
+    carrying 27 - measured on the served file at 2026-12-11T10:07:33Z, 353 rows: 10 fields under `stats_conflicts`
+    on 9 rows and 17 under `stats_unverified` on one row. A withheld field never leaves the file silently, it moves to
+    one of those two lists, so the population is the union of them.
+
+    `stats_withheld_unproved_id` is not a third list. It is the record `mark_withheld_unproved_id` writes on a row
+    that holds numbers and serves none, and its `fields` is the length of that row's `stats_unverified` - the same
+    fields seen from another angle. Counting it here would count those 17 twice. Keys are deduplicated within a row
+    for the same reason: a field named in both blocks is one withheld field.
+    """
+    rows_with, fields = 0, 0
+    for m in (rows or []):
+        if not isinstance(m, dict):
+            continue
+        keys = set()
+        for block in ('stats_conflicts', 'stats_unverified'):
+            for f in (m.get(block) or []):
+                if isinstance(f, dict) and f.get('key'):
+                    keys.add(f.get('key'))
+        if keys:
+            rows_with += 1
+            fields += len(keys)
+    return rows_with, fields
+
+
 def withhold_disagreements(rows, quiet=False):
     """A field the two sources disagree on is not served as a value; both readings are kept beside it.
 
@@ -2387,7 +2416,7 @@ def main():
     _agreed = serve_agreed_stats(doc['matches'])
     doc['counts'].update({'stats_two_source_rows': _agreed['rows'],
                           'stats_two_source_fields': _agreed['fields'],
-                          'stats_fields_withheld': _agreed['withheld']})
+                          'stats_fields_withheld_this_run': _agreed['withheld']})
     # 2026-12-10 (owner): after the last pass that can put a field on a row, the fields the two sources disagree on
     # leave the served list. It runs on the rows that ship, so a row this build did not touch is covered too.
     _conf = withhold_disagreements(doc['matches'])
@@ -2404,6 +2433,12 @@ def main():
     _wh = mark_withheld_unproved_id(doc['matches'])
     doc['counts'].update({'stats_withheld_unproved_id_rows': _wh['rows'],
                           'stats_withheld_unproved_id_fields': _wh['fields']})
+    # every writer of a withheld list has run by here - `serve_agreed_stats` leaves the fields it kept out in
+    # `stats_unverified`, `withhold_disagreements` moves the disputed ones to `stats_conflicts` - so the counter
+    # reads the file that ships rather than the part of it this run touched.
+    _with_pop_rows, _with_pop_fields = withheld_population(doc['matches'])
+    doc['counts'].update({'stats_fields_withheld': _with_pop_fields,
+                          'stats_fields_withheld_rows': _with_pop_rows})
     # 2026-12-10 (owner): last, on the rows that ship, because a state is a reading of the row and every field it
     # reads has to be final by then.
     _centre_keys = {c.get('match_key') for c in (_centre_rows or []) if c.get('match_key')}

@@ -5075,7 +5075,12 @@ def apply_postponements(rows):
         _reason = (p.get('reason_ar') or '').strip()
         _label = (p.get('source_label') or '').strip()
         rec['status_note'] = ('%s - %s' % (_reason, _label)) if (_reason and _label) else (_reason or _label or None)
+        was_kickoff = rec.get('kickoff_utc')
         rec['kickoff_utc'] = None
+        if was_kickoff:
+            # the old time stays on the row: a postponed fixture really had a kickoff, and match_key is a key,
+            # not a record of it
+            rec['kickoff_utc_previous'] = was_kickoff
         rec['postponed_reason_ar'] = p.get('reason_ar')
         rec['postponed_source_label'] = p.get('source_label')
         rec['postponed_source_url'] = p.get('source_url')
@@ -5327,6 +5332,12 @@ def back_commentator_state(rec, ch):
                                          'source_label': ', '.join(srcs)[:200]}
     else:
         rec['commentator_state'] = None
+        # a state that goes away names why it went. "no state" and "cleared" are two different rows, and a reader
+        # that sees only the null cannot tell them apart. 0100: this line cleared the state and wrote nothing
+        # beside it, while every other clearing in this file keeps the value it removed.
+        rec['commentator_state_absent'] = (
+            'the row named no source for its commentator: the match_channels pairs carry no sources, so the '
+            'state it arrived with was a default and not something a page said')
     return rec
 
 

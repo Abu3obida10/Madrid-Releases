@@ -70,8 +70,11 @@ class ASourceListCarriesEverySourceNotTheBestOne(unittest.TestCase):
         return {'match_key': 'k', 'kickoff_utc': kickoff, 'kickoff_sources': sources}
 
     def test_a_listing_read_is_its_own_kind(self):
+        # the zone the listing printed its clock in: since 2026-12-11 a listing read that names no zone states no
+        # time, so a listing read in a test about the kind has to name one.
         rec = self.row([{'kind': 'listing_read', 'url': 'https://www.ysscores.com/ar/match_date_to?December 9,2026',
-                         'read_at_utc': '2026-12-07T11:47:15Z', 'value_utc': '2026-12-09T19:00:00Z'}])
+                         'read_at_utc': '2026-12-07T11:47:15Z', 'value_utc': '2026-12-09T19:00:00Z',
+                         'source_display_zone': 'Asia/Riyadh'}])
         self.assertEqual(K.record_source(rec), K.KIND_LISTING_READ)
         self.assertEqual(rec['kickoff_source'], 'https://www.ysscores.com/ar/match_date_to?December 9,2026')
         self.assertEqual(rec['kickoff_source_read_at'], '2026-12-07T11:47:15Z')
@@ -94,9 +97,10 @@ class ASourceListCarriesEverySourceNotTheBestOne(unittest.TestCase):
         self.assertNotIn('kickoff_source', rec)      # the published value keeps its own pointer, not the dissenter
 
     def test_a_listing_read_without_a_url_or_a_read_time_is_a_conflict(self):
-        for bad in ({'kind': 'listing_read', 'value_utc': '2026-12-09T19:00:00Z'},
+        for bad in ({'kind': 'listing_read', 'value_utc': '2026-12-09T19:00:00Z',
+                     'source_display_zone': 'Asia/Riyadh'},
                     {'kind': 'listing_read', 'url': 'not a url', 'read_at_utc': 't',
-                     'value_utc': '2026-12-09T19:00:00Z'}):
+                     'value_utc': '2026-12-09T19:00:00Z', 'source_display_zone': 'Asia/Riyadh'}):
             rec = self.row([bad])
             K.record_source(rec)
             found = K.source_kind_conflicts([rec])
@@ -124,7 +128,8 @@ class TheRecordTravelsWithTheRow(unittest.TestCase):
         lv = {'kickoff_utc': '2026-12-09T19:00:00Z',
               'fixture_layer_source': {'kind': 'listing_read', 'feed': 'ys_day',
                                        'url': 'https://www.ysscores.com/ar/match_date_to?December 9,2026',
-                                       'read_at_utc': '2026-12-07T11:47:15Z', 'match_id': '5868088'}}
+                                       'read_at_utc': '2026-12-07T11:47:15Z', 'match_id': '5868088',
+                                       'source_display_zone': 'Asia/Riyadh'}}
         self.C.carry_fixture_source(rec, lv)
         self.assertEqual(len(rec['kickoff_sources']), 1)
         self.assertEqual(rec['kickoff_sources'][0]['value_utc'], '2026-12-09T19:00:00Z')
@@ -194,7 +199,7 @@ class TheFixtureLayerSaysWhatKindOfReadItWas(unittest.TestCase):
         src = Y.fixture_source('https://www.ysscores.com/ar/match_date_to?December 9,2026',
                                dt.datetime(2026, 12, 9, 19, 0, tzinfo=dt.timezone.utc),
                                {'match_id': '5868088', 'champ_id': '1', 'comp': 'الدوري الإسباني'},
-                               read_at='2026-12-07T11:47:15Z')
+                               read_at='2026-12-07T11:47:15Z', zone='Asia/Riyadh')
         self.assertEqual(src['kind'], 'listing_read')
         self.assertEqual(src['value_utc'], '2026-12-09T19:00:00Z')
         rec = {'kickoff_utc': '2026-12-09T19:00:00Z', 'kickoff_sources': [src]}

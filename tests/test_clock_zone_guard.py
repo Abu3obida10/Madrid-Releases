@@ -253,7 +253,11 @@ class AFeedThatForgetsItsZoneIsBlind(unittest.TestCase):
         said_why = [k for e in res['errors'] if e['check'] == 'clock_zone_absent_with_reason'
                     for k in (e.get('sample') or [])]
         self.assertEqual(silent, [], 'a row names sources and says neither its zone nor why it has none')
-        self.assertEqual(said_why, ['2026-12-17|18:00|ys:494050|ys:9867'],
+        # التست ده كان بيثبت سلوك قديم، والسلوك القديم كان غلط لأن الصف
+        # 2026-12-10|18:00|ys:101752|ys:101745 كان بيسمّي مصادره ومايقولش لا منطقته ولا سبب غيابها، والتست كان
+        # بيقبله كدين مسمّى - يعنى كان بيحمي الرقم بدل القاعدة. من 2026-12-11 كل قراية بلا منطقة بتقول ليه
+        # (`zone_absent_reason` على القراية نفسها)، فالصفين بقوا "قالوا ليه" بدل واحد صامت وواحد بيتكلم.
+        self.assertEqual(said_why, ['2026-12-10|18:00|ys:101752|ys:101745', '2026-12-17|18:00|ys:494050|ys:9867'],
                          'the rows that name sources and not their zone changed')
 
 

@@ -122,6 +122,15 @@ def listing_day(row):
 
     A 20:00 kickoff in Pacific is the next UTC day, so reading the listing for the key's own date would look for a
     fixture on a page that cannot carry it. No kickoff, no day: the row is left for the queue's next build.
+
+    Pipeline parent 2026-12-11, for whoever widens the queue to played rows: this day is derived from the PUBLISHED
+    kickoff, and on a row whose time came from a listing that named no zone the published time is the one thing in
+    doubt - so the day is right by luck, not by construction. Measured that morning: on the 460 rows carrying a
+    recorded `listing_day`, the derived day matched it every time, which is why routing is correct today and will
+    stop being correct the moment an invented time crosses midnight. Route on the day the read itself recorded
+    (`kickoff_sources[].listing_day`) and fall back to this only when the read carries none. Do not widen the queue
+    by loosening this function: a re-read pointed at the wrong day comes back unchanged, and an unchanged re-read
+    reads exactly like a confirmed time.
     """
     ko = str(row.get('kickoff_utc') or '')
     if len(ko) < 19:

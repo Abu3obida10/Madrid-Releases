@@ -986,6 +986,55 @@ def record_pin_date_disagreements(rows, pins):
     return found
 
 
+# Pipeline parent 2026-12-11: a listing read states a clock the page printed and the zone it printed that clock in.
+# With no zone the conversion is an assumption wearing a number's clothes. `2026-12-17|18:00|ys:494050|ys:9867`
+# published 18:00Z on a fixture six days out, resting on a listing read whose raw clock was 12:00 م, which named no
+# zone and whose own value_utc was 2026-12-16T20:00Z - a UTC invented from an offset nobody supplied. So a listing
+# read with no region may not produce a kickoff time: it is still the page the row's time was read from, and it is
+# still named on the row, but it is not a reading that states the time, and a row resting only on such reads is
+# `unrecorded` with the reason on the row.
+LISTING_ZONE_FIELDS = ('source_display_zone', 'clock_zone')
+
+
+def source_zone(src):
+    """The zone a read says it converted its clock in, or None when it says nothing."""
+    for f in LISTING_ZONE_FIELDS:
+        v = str((src or {}).get(f) or '').strip()
+        if v:
+            return v
+    return None
+
+
+def zone_absent_reason_for(src):
+    """Why a read that printed a clock states no time: the page it read never said which zone the clock was in.
+
+    The field is `zone_absent_reason` on the read itself, the one `repair_kickoff_records.ZONE_ABSENT` already writes
+    and `feed_gate.validate_feeds.check_clock_zone_coverage` already reads, so a row that cannot state its zone is
+    counted as a row that said why instead of a row that said nothing.
+    """
+    return ('the page this clock was printed on states no zone (%s, raw clock %s), so the clock was never '
+            'converted and this read states no time'
+            % (str((src or {}).get('url') or 'no url recorded'),
+               str((src or {}).get('raw_clock') or 'not recorded')))
+
+
+def mark_zone_absent(src):
+    """Say on the read why it carries no zone. Never overwrites a reason already recorded there."""
+    if isinstance(src, dict) and not source_zone(src) and not str(src.get('zone_absent_reason') or '').strip():
+        src['zone_absent_reason'] = zone_absent_reason_for(src)
+    return src
+
+
+def states_a_zone(src):
+    """Whether this read may state a kickoff time: a listing read has to name the zone it converted in.
+
+    This is about the TIME, not about where the row's time came from. `record_source` still names a regionless
+    listing read as the page the row was read from, because that is what happened and a row that hides it is worse.
+    What it may not do is count as a reading that states the published time.
+    """
+    return not (str((src or {}).get('kind') or '') == KIND_LISTING_READ and not source_zone(src))
+
+
 def reading_states_the_time(rec):
     """True when the row lists a read whose value is the time it publishes.
 
@@ -997,7 +1046,8 @@ def reading_states_the_time(rec):
     if not ko:
         return False
     for s in rec.get('kickoff_sources') or []:
-        if isinstance(s, dict) and s.get('value_utc') == ko and s.get('url') and s.get('read_at_utc'):
+        if isinstance(s, dict) and s.get('value_utc') == ko and s.get('url') and s.get('read_at_utc') \
+                and states_a_zone(s):
             return True
     # A pin's record is a reading too: a page, when it was read, and the time the page's own sentence states. It is
     # kept in kickoff_evidence rather than kickoff_sources because it is the record of a decision, but a row that
@@ -1014,7 +1064,13 @@ def reading_states_the_time(rec):
     # and it does not store the time the page stated - so it counts, and `kickoff_evidence` says which basis it used.
     url = str(rec.get('kickoff_source') or '').strip()
     read = str(rec.get('kickoff_source_read_at') or '').strip()
-    if url.lower().startswith('http') and read:
+    # Pipeline parent 2026-12-11: this third basis was added on main at 07:04 today, and a listing page cannot use
+    # it. The pointer names a page and when it was read; it does not store the zone the clock on that page was in.
+    # On a fixture's own page the time is the page's own statement, so the pointer is a record of it. On a day
+    # listing the page printed a bare clock and the row's only zone came from the session that read it, which is
+    # what `is_listing_page` already separates - so a listing pointer says where the row was read, not what the
+    # time is, and without this a regionless listing read walks back in through the path added this morning.
+    if url.lower().startswith('http') and read and not is_listing_page(url):
         return True
     return False
 
@@ -1057,8 +1113,27 @@ def finalise_row(rec):
     _state = str(rec.get('kickoff_state') or '').strip()
     if not _state or _state == STATE_UNRECORDED:
         rec['kickoff_state'] = STATE_RECORDED if reading_states_the_time(rec) else STATE_UNRECORDED
+    elif _state == STATE_RECORDED \
+            and [x for x in (rec.get('kickoff_sources') or []) if isinstance(x, dict)] \
+            and not any(states_a_zone(x) for x in (rec.get('kickoff_sources') or []) if isinstance(x, dict)) \
+            and not reading_states_the_time(rec):
+        # Pipeline parent 2026-12-11: `recorded` is a claim about the row's own record, and a record made of listing
+        # reads that name no zone cannot carry it. Without this, a row that was `recorded` once keeps the word
+        # through every rebuild - the state is only re-derived where it is empty or already `unrecorded`.
+        rec['kickoff_state'] = STATE_UNRECORDED
     srcs = rec.get('kickoff_sources')
     srcs = srcs if isinstance(srcs, list) else []
+    # Pipeline parent 2026-12-11: a row that publishes a time resting only on listing reads that name no zone says
+    # why it is `unrecorded`. Silence there is the state that reads as "nobody checked" when the truth is "checked,
+    # and the read could not produce a time".
+    if srcs and not any(states_a_zone(x) for x in srcs if isinstance(x, dict)):
+        for _x in srcs:
+            mark_zone_absent(_x)
+        _ev = rec.get('kickoff_evidence')
+        _ev = _ev if isinstance(_ev, dict) else {}
+        _ev['state'] = STATE_UNRECORDED
+        _ev['why'] = 'the_listing_names_no_zone'
+        rec['kickoff_evidence'] = _ev
     ev = rec.get('kickoff_evidence')
     if ev is None or (isinstance(ev, (dict, list, str)) and not ev):
         # a row that lists its reads says so; a row that lists none says that instead. Neither is a blank object.

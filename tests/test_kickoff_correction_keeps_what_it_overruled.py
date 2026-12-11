@@ -83,7 +83,8 @@ class AReadThatDisagreesIsFlaggedNotSilenced(unittest.TestCase):
         rows = [row(kickoff_sources=[{'value_utc': '2026-12-20T13:30:00Z', 'url': 'https://a.example/1',
                                       'read_at_utc': '2026-12-10T02:40:00Z', 'kind': K.KIND_OWN_READ},
                                      {'value_utc': '2026-12-20T14:00:00Z', 'url': 'https://b.example/2',
-                                      'read_at_utc': '2026-12-10T02:41:00Z', 'kind': K.KIND_LISTING_READ}])]
+                                      'read_at_utc': '2026-12-10T02:41:00Z', 'kind': K.KIND_LISTING_READ,
+                                      'source_display_zone': 'Asia/Riyadh'}])]
         K.apply(rows, slots={}, pins={}, now=NOW)
         self.assertEqual(K.record_source(rows[0]), K.KIND_CONFLICTED)
         self.assertNotIn('kickoff_source_disagreement', rows[0])

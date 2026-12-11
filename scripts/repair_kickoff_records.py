@@ -50,6 +50,14 @@ D. A pin a later page contradicts is retired, not left to re-pin the row on the 
    readings named, because a pin that stays in `corrections` puts 15:00Z back on the next build and this repair
    would have to be run again forever. Only a pin whose fixture step C actually moved is retired.
 
+F. A row that names its sources and no zone either says its zone or says why it cannot.
+   Pipeline parent 2026-12-11, on the two centre rows the gate still counted: the first row's zone, clock and time all
+   come from the row's own note ("20:00 \u0627\u0644\u0642\u0627\u0647\u0631\u0629 (18:00 UTC)"), and the row's published kickoff does
+   not move. The second row's page states no zone, so it carries `zone_absent_reason` naming the page and what it
+   says. The parent's rule for the next one: "GET /ar/fixtures \u0645\u0634 \u0645\u0635\u062f\u0631 \u0632\u0648\u0646" - the session settings
+   block is not a source for a record that carries none. No number here is invented: every value written is one the
+   row already states, and the field that holds it says where it came from.
+
 Nothing here invents a time: every value written is an arithmetic result of a clock and a zone the row already
 holds, or a value another published file already states. Run without `--write` to see the counts.
 """
@@ -62,6 +70,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import build_match_center as centre  # noqa: E402  the one clock-in-zone arithmetic
+import kickoff_policy  # noqa: E402  the zone-kind vocabulary, one owner
 
 CHANNELS = 'match_channels.json'
 CENTER = 'match_center.json'
@@ -94,6 +103,27 @@ SCOPED = {
 # بلوك المصدر من قيمة المركز، مش يحوّل تاني. لو حوّل على البلوك الغلط هتبقى النتيجة 21:30Z." The value these blocks
 # take is the one match_center.json publishes for the same key, so no arithmetic runs on a block that already states
 # the wrong number.
+# F. A row that names its sources and no zone says its zone, or says why it cannot. See the docstring.
+ROW_NOTE = 'row_note'
+ZONE_FROM_ROW_NOTE = {
+    '2026-12-10|18:00|ys:101752|ys:101745': {
+        'zone': 'Africa/Cairo',
+        'clock': '20:00',
+        'note': ('the row\'s own note: "20:00 \u0627\u0644\u0642\u0627\u0647\u0631\u0629 (18:00 UTC)" - the listing printed '
+                 '20:00 and the record kept that clock as if it were UTC'),
+    },
+}
+# the reason names the block's own page and its own read time, because a row can carry more than one read and each
+# one was printed by a different page.
+ZONE_ABSENT = {
+    '2026-12-17|18:00|ys:494050|ys:9867':
+        ('the page that printed this clock states no zone: {url} (read {read_at}) prints the clock and nothing else, '
+         'and the only zone statement on the site is the session settings block on GET /ar/fixtures - it said '
+         'America/Los_Angeles on the run that wrote this record and Africa/Cairo on 2026-12-11, and this pipeline has '
+         'measured that block to disagree with the clocks it prints (ys_day_fixtures.listing_zone). A session\'s '
+         'setting is not this record\'s zone, and the row publishes 18:00Z without it.'),
+}
+
 FROM_CENTRE = frozenset([
     '2026-12-12|12:30|ys:8411|ys:8549',
     '2026-12-12|12:30|ys:10172|ys:9817',
@@ -187,6 +217,50 @@ def take_from_centre(row, entry, centre_doc, changed, absent):
         # worth naming rather than a value to overwrite in silence.
         entry['centre_disagrees_with_row_kickoff'] = published
     return
+
+
+def stamp_the_zone_less_records(doc):
+    """F. A named row's zone-less records take the zone the row itself states, or say why they cannot."""
+    changed, absent = [], []
+    for row in doc.get('matches') or []:
+        key = row.get('match_key')
+        if key not in ZONE_FROM_ROW_NOTE and key not in ZONE_ABSENT:
+            continue
+        published = str(row.get('kickoff_utc') or '').strip()
+        for entry in row.get('kickoff_sources') or []:
+            if not isinstance(entry, dict):
+                continue
+            if str(entry.get('source_display_zone') or entry.get('clock_zone') or '').strip():
+                continue          # a record that names its zone is not one of these
+            if key in ZONE_ABSENT:
+                # a superseded read is stamped too: the reason is a fact about the page that printed that clock, and a
+                # row that says nothing about one of its sources is the row the gate counts as silent
+                if entry.get('zone_absent_reason'):
+                    continue      # said once is enough; running the repair again is not a second statement
+                entry['zone_absent_reason'] = ZONE_ABSENT[key].format(
+                    url=entry.get('url') or 'the page it names',
+                    read_at=entry.get('read_at_utc') or 'an unstated time')
+                absent.append({'match_key': key, 'url': entry.get('url'),
+                               'value_utc': entry.get('value_utc'), 'absent': True})
+                continue
+            if entry.get('superseded'):
+                continue          # a read the row has already replaced carries no live clock to place
+            spec = ZONE_FROM_ROW_NOTE[key]
+            entry['source_display_zone'] = spec['zone']
+            entry['source_display_zone_kind'] = kickoff_policy.ZONE_KIND_VENUE
+            entry['zone_from'] = spec['note']
+            if not entry.get('raw_clock'):
+                # the clock the page printed, as the row's note states it; a 24-hour clock is what the gate reads
+                entry['raw_clock'] = spec['clock']
+                entry['raw_clock_from'] = spec['note']
+            if published and str(entry.get('value_utc') or '').strip() != published:
+                entry['value_utc_was'] = entry.get('value_utc')
+                entry['value_utc'] = published
+                entry['value_rule'] = ROW_NOTE
+            changed.append({'match_key': key, 'zone': spec['zone'], 'was': entry.get('value_utc_was'),
+                            'now': entry.get('value_utc'), 'rule': entry.get('value_rule'),
+                            'published': published, 'url': entry.get('url')})
+    return changed + absent
 
 
 def repair_record_values(doc, centre_doc=None):
@@ -648,6 +722,14 @@ def main(argv=None):
         to = next((m['to'] for m in declared_moves(centre_doc, channels) if m['from'] == a.audit_key), '')
         audited.append({'from': a.audit_key, 'to': to})
     still = keys_still_carried(a.root, audited)
+    zones = []
+    for _label, _doc in ((CHANNELS, channels), (CENTER, centre_doc)):
+        _z = stamp_the_zone_less_records(_doc)
+        for _x in _z:
+            _x['file'] = _label
+        zones += _z
+    zone_answered = [z for z in zones if not z.get('absent')]
+    zone_absent = [z for z in zones if z.get('absent')]
     by_clock = [v for v in replaced_values if v.get('rule') == CLOCK]
     by_centre = [v for v in replaced_values if v.get('rule') == PUBLISHED]
     print('record values: %d record(s) replaced (%d by their own clock-in-zone conversion, %d from the centre)'
@@ -685,6 +767,13 @@ def main(argv=None):
           % (len(still), len(still) - len(unclassified), len(unclassified)))
     for r in still:
         print('  %s | %s' % (r['file'], r['why'] or 'UNCLASSIFIED'))
+    print('zone-less records: %d given the zone the row states, %d absent with their reason'
+          % (len(zone_answered), len(zone_absent)))
+    for z in zone_answered:
+        print('  %s | %s | %s -> %s in %s (%s); the row publishes %s'
+              % (z['file'], z['match_key'], z['was'], z['now'], z['zone'], z['rule'], z['published']))
+    for z in zone_absent:
+        print('  %s | %s | absent: the page states no zone' % (z['file'], z['match_key']))
     if not a.write:
         print('dry run: nothing written (pass --write)')
         return 0

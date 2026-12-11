@@ -758,6 +758,9 @@ REPORTING_CHECKS = frozenset({
     # same value in each, so they are reported by name and never block. A row still writing the old name alone has
     # no zone a reader can judge and stays in FAILING_CHECKS above.
     "clock_zone_name_duplicated",
+    # Pipeline parent 2026-12-11: a record whose page states no zone carries its reason, and the row it sits on is
+    # counted here by name so the number stays visible while nobody is asked to invent the zone to clear it.
+    "clock_zone_absent_with_reason",
     # A row whose kickoff this feed cannot defend, and a row that carries no status
     # and no reason. Neither is a violation of the row's own data: the first is a measurement nobody can stand
     # behind, the second is a sentence the writer owes and has not written. Both name their rows.
@@ -3576,8 +3579,25 @@ def check_clock_zone_coverage(res, rows, ctx):
                     % (_name, _population, _floor), [[_population, _floor]])
         return
     with_sources = [(k, m) for k, m in rows if m.get("kickoff_sources")]
+
+    def _zone_or_reason(src):
+        # Pipeline parent 2026-12-11: a record whose page states no zone carries `zone_absent_reason` instead. A row
+        # that says why it has no zone has said something; counting it beside a row that says nothing makes the only
+        # way to clear the number "invent a zone", which is the defect this check exists to catch.
+        return bool((src or {}).get("source_display_zone") or (src or {}).get("zone_absent_reason"))
+
+    def _zoneless(m):
+        return not any((src or {}).get("source_display_zone") for src in (m.get("kickoff_sources") or []))
+
     missing = [k for k, m in with_sources
-               if not any((src or {}).get("source_display_zone") for src in (m.get("kickoff_sources") or []))]
+               if _zoneless(m) and not all(_zone_or_reason(src) for src in (m.get("kickoff_sources") or []))]
+    said_why = [k for k, m in with_sources
+                if _zoneless(m) and all(_zone_or_reason(src) for src in (m.get("kickoff_sources") or []))]
+    if said_why:
+        add_error(res, "clock_zone_absent_with_reason", len(said_why),
+                  "%d row(s) state no zone and every source on them says why: the page that printed the clock states "
+                  "none, so the record is absent with its reason instead of carrying a zone nobody read" % len(said_why),
+                  sorted(said_why)[:5])
     if missing:
         add_error(res, "clock_zone_missing_on_a_row_with_sources", len(missing),
                   "%d rows name their sources and do not say which zone they were read in: %s"

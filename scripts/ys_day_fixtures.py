@@ -179,6 +179,13 @@ def listing_zone(html):
     2026-12-09: the same listing answered Asia/Riyadh to a plain fetch, Cairo to a browser session
     in Cairo, and Pacific to the session measured on 2026-12-07. A constant here is a guess about a page that
     answers differently per session, so the answer is read off the page and never invented.
+
+    Pipeline parent 2026-12-11, and the rule for whoever comes next: this label is NOT a source for a kickoff record
+    that carries no zone. It is the reading session's setting, and the session that wrote a record is not the session
+    that reads this block later. Two centre rows named their sources and no zone; this block said
+    America/Los_Angeles on the run that wrote them and Africa/Cairo on 2026-12-11, while their clocks were Cairo's. A
+    record with no zone carries `zone_absent_reason` naming its page (see repair_kickoff_records.ZONE_ABSENT) or the
+    zone its own row states, and never a zone taken from here.
     """
     m = ZONE_LABEL.search(html or '')
     if not m:

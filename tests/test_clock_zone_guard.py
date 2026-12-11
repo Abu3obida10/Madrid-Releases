@@ -140,7 +140,11 @@ class TheZoneIsARecordedFactNotAnError(unittest.TestCase):
         rows = [(m.get('match_key'), m) for m in doc.get('matches') or []]
         res = blank()
         V.check_clock_zone(res, rows, {})
-        self.assertEqual(res['errors'], [], 'the served centre has a clock that does not convert or two that disagree')
+        # Pipeline parent 2026-12-11: the owner kept the four blocks that carry both zone names, counted by name and
+        # never blocking, so an empty error list stopped being what "the centre is fine" looks like. What may not be
+        # here is a zone error that blocks: a clock that does not convert, or two sources that disagree on the zone.
+        blocking = [e for e in res['errors'] if e['check'] not in V.REPORTING_CHECKS]
+        self.assertEqual(blocking, [], 'the served centre has a clock that does not convert or two that disagree')
 
 
 class AFeedThatForgetsItsZoneIsBlind(unittest.TestCase):
@@ -216,7 +220,9 @@ class AFeedThatForgetsItsZoneIsBlind(unittest.TestCase):
         rows = [(m.get('match_key'), m) for m in doc.get('matches') or []]
         res = blank()
         V.check_clock_zone(res, rows, {})
-        self.assertEqual(res['errors'], [], 'the served centre is read in a zone nobody chose')
+        # the same rule as above: a reported check is not a failure, a blocking one is
+        blocking = [e for e in res['errors'] if e['check'] not in V.REPORTING_CHECKS]
+        self.assertEqual(blocking, [], 'the served centre is read in a zone nobody chose')
 
 
     def test_it_is_wired_into_the_centre(self):
@@ -239,9 +245,15 @@ class AFeedThatForgetsItsZoneIsBlind(unittest.TestCase):
         # دوري الدرجة الأولى السعودي. The two that remain are دوري أبطال آسيا للنخبة and الدوري المصري, which are
         # followed. Measured on the pre-filter centre (1064 rows) and on the filtered one (695): the same four keys
         # were the debt before, the same two are now.
-        got = sorted(k for e in res['errors'] for k in (e.get('detail') or '').split(': ', 1)[-1].split(', '))
-        self.assertEqual(got, ['2026-12-07|18:15|ys:101614|ys:102145',
-                               '2026-12-10|18:00|ys:101752|ys:101745'],
+        # Pipeline parent 2026-12-11: the debt is now two different facts and it is read from both checks by name.
+        # A row that says why it has no zone is not a silent row any more, so it is asserted where it lives instead
+        # of being dropped from the test.
+        silent = [k for e in res['errors'] if e['check'] == 'clock_zone_missing_on_a_row_with_sources'
+                  for k in (e.get('sample') or [])]
+        said_why = [k for e in res['errors'] if e['check'] == 'clock_zone_absent_with_reason'
+                    for k in (e.get('sample') or [])]
+        self.assertEqual(silent, [], 'a row names sources and says neither its zone nor why it has none')
+        self.assertEqual(said_why, ['2026-12-17|18:00|ys:494050|ys:9867'],
                          'the rows that name sources and not their zone changed')
 
 

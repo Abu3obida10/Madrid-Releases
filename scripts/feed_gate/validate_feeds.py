@@ -765,6 +765,11 @@ FAILING_CHECKS = frozenset({
 RECORDED_FILES = frozenset({
     # 2026-12-11: 4,913 values, and the stats card on the owner's television is drawn from this file today.
     "match_stats.json",
+    # 2026-12-11 (parent): the centre was judged on `_provenance` paths only, and two FotMob references sat under
+    # `kickoff_evidence.fotmob_read.source_url` where neither the scrub nor this check looked. Measured before adding
+    # it: zero forbidden references outside `_provenance` remain in the file, so this adds no blocking count - it
+    # stops the next one from being invisible.
+    "match_center.json",
 })
 
 # The files a build of the app names. Read out of the shipped dex (arda-launcher 0.1.44, `*.json` string literals),
@@ -1856,7 +1861,11 @@ def check_crest_urls(res, rows, sample, offline):
     urls, bad = [], []
     for key, row in rows:
         for path, value in leaves(row):
-            if field_of(path) not in ("crest", "crest_url", "logo"):
+            # 2026-12-11 (parent): this asked for three field names while IMAGE_KEYS above lists eight, so a crest
+            # under `home_crest`, `away_crest`, `photo`, `image` or `image_url` was never looked at - two
+            # vocabularies for one image inside one file. Measured before widening: 16,371 image urls sit under the
+            # five missing names and 1,109 of them are on a host the owner forbids.
+            if field_of(path) not in IMAGE_KEYS:
                 continue
             if value is None:
                 continue

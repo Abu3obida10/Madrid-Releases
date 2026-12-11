@@ -5357,7 +5357,7 @@ def apply_form_absence(doc):
     return absent.get('form')
 
 
-def absent_reason(read_now, can_state=True, probed=False):
+def absent_reason(read_now, can_state=True, probed=False, not_probed_why='not_probed'):
     """Why a field is absent, told by the source that owns the field rather than by the fixture.
 
     `probed_empty` used to mean "some page for this fixture was read", so a fixture
@@ -5380,6 +5380,8 @@ def absent_reason(read_now, can_state=True, probed=False):
         return 'no_source'
     if probed:
         return 'not_read_this_cycle'
+    if not_probed_why:
+        return not_probed_why
     return 'not_probed'
 
 
@@ -7404,6 +7406,45 @@ def _epoch(stamp):
     return None
 
 
+# The fixtures this build reads, by kickoff: a day behind and three ahead. Outside it a fixture is not "not probed"
+# - it is outside the window, and the row says so. Measured 2026-12-12: 674 documents sat `not_started` against a
+# 900-second read budget, so most of them could not be read in a cycle and every one of them said `not_probed`, which
+# reads like a promise nobody kept. Preston x Middlesbrough (kickoff 11 hours out, a verified FotMob id on disk) was
+# one of 29 fixtures with venue, h2h and form all empty and all `not_probed`.
+READ_WINDOW_BACK_HOURS = 24
+READ_WINDOW_AHEAD_HOURS = 72
+
+
+def in_read_window(rec, now=None):
+    """Whether this fixture's kickoff is inside the window this build reads (24 hours back, 72 forward).
+
+    A fixture outside it is not read this cycle and its row says `outside_read_window` rather than `not_probed`: the
+    difference between "nobody has read this yet" and "this build does not read this yet" is the whole reason a reader
+    asks the question again a week later.
+    """
+    kick = str((rec or {}).get('kickoff_utc') or '')
+    try:
+        when = calendar.timegm(time.strptime(kick, '%Y-%m-%dT%H:%M:%SZ'))
+    except ValueError:
+        return False
+    at = now if now is not None else time.time()
+    return -READ_WINDOW_BACK_HOURS * 3600 <= (when - at) <= READ_WINDOW_AHEAD_HOURS * 3600
+
+
+def read_order(rows, now=None):
+    """The fixtures inside the read window first, nearest kickoff first, then the rest in their own order.
+
+    The budget is 900 seconds and the population is larger than it: whatever order the centre lists them in decides
+    who gets read. A match eleven hours out is what the screen is opened for, and it was queued behind fixtures days
+    away - so the queue now follows the kickoff, not the file.
+    """
+    at = now if now is not None else time.time()
+    inside = [r for r in rows if in_read_window(r, at)]
+    outside = [r for r in rows if not in_read_window(r, at)]
+    inside.sort(key=lambda r: str(r.get('kickoff_utc') or ''))
+    return inside + outside
+
+
 def in_refresh_window(rec, now=None, hours=REFRESH_WINDOW_HOURS):
     """Whether a fixture is close enough to its kickoff that its page is worth reading again.
 
@@ -8563,7 +8604,9 @@ def main():
     ys_365_teams = load_ys_365_teams()
     _form_computed_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
-    for rec in rows:
+    # the read queue follows the kickoff, not the file order (see read_order)
+    _read_now = time.time()
+    for rec in read_order(rows, _read_now):
         mk = rec['match_key']
         if only and mk != only:
             continue
@@ -8621,6 +8664,15 @@ def main():
         probed_now = bool(lu or vr or yp or fg or pr)
         prev_row = pick(prev_index, rec) or {}
         probed = probed_now or bool(prev_row.get('probed'))
+        # Why this row was not read, when it was not: outside the window this build reads, or the read budget ran
+        # out before it got here. `not_probed` alone cannot tell a reader which, and the difference decides whether
+        # anyone has to look again.
+        _unread_why = 'not_probed'
+        if not probed:
+            if not in_read_window(rec, _read_now):
+                _unread_why = 'outside_read_window'
+            elif read_budget_spent():
+                _unread_why = 'read_budget_exhausted'
         # The index's population is the fixtures something has been read for. A fixture
         # with nothing read at all is not indexed here, because the gate measures publication per indexed record
         # and an entry whose every field is not_probed only dilutes that measure. Growing the population is a
@@ -9154,7 +9206,8 @@ def main():
                 # form answers per side, and these two already carry the reason their own code wrote above;
                 # a generic `absent_reason` here would replace a specific one with a vaguer one.
                 if fname not in ('form', 'table_full', 'team_rating'):
-                    doc['absent'][fname] = absent_reason(field_reads[fname], field_can.get(fname), probed)
+                    doc['absent'][fname] = absent_reason(field_reads[fname], field_can.get(fname), probed,
+                                                         _unread_why)
         # `form` answers for each side, not for the block: a block present with one side missing is still a
         # gap, and the row has to say which side it is short of.
         _form_why = form_absence_from_centre(doc, rec, form_index, form_seen)
@@ -10009,6 +10062,9 @@ def main():
                              % (_f, _b, len(index_rows)))
     cov_reasons, cov_missing = coverage_reason_maps(index_rows, cov_counts)
     _published_conflicts = published_conflicts(index_rows)
+    _stats_conflicts_recorded = sum(len((m or {}).get('stats_conflicts') or []) for m in (stats or {}).values())
+    _stats_conflicts_published = sum(len(((d.get('stats') or {}).get('conflicts')) or []) for d in docs.values())
+
     index = {
         'schema': 'match-details-index/3',
         'block': 'match_details',
@@ -10067,7 +10123,15 @@ def main():
         'coverage_absent_reasons': cov_reasons,
         'coverage_read_act_reasons': coverage_read_act_reasons(index_rows, cov_counts),
         'coverage_missing_reasons': cov_missing,
+        # A conflict the stats lane recorded and this feed did not publish is a conflict the screen never sees: the
+        # field draws empty and every file looks clean. The two numbers below are the only place both sides meet -
+        # match_stats counts what it recorded, the documents carry what was delivered - and their difference is
+        # published so a gate can hold it at zero instead of a person noticing a missing key weeks later. Measured
+        # 2026-12-11 before `stats_block` carried conflicts: recorded 10, delivered 0.
         'counts': dict(counts, matches=len(index_rows), conflicts=_published_conflicts,
+                       stats_conflicts_recorded=_stats_conflicts_recorded,
+                       stats_conflicts_published=_stats_conflicts_published,
+                       stats_conflicts_not_delivered=max(0, _stats_conflicts_recorded - _stats_conflicts_published),
                        coach_photo_only=coach_photo_only,
                        conflicts_dropped=max(0, conflicts_total - _published_conflicts),
                        renderings=sum(len(d.get('renderings') or []) for d in docs.values())),

@@ -943,6 +943,11 @@ REPORTING_CHECKS = frozenset({
     # reason to stop the feed people are using. Named here because a check in neither set is the gate's own defect,
     # and this lane put these two in without a classification - caught by EveryCheckIsClassified, not by a run.
     "stats_withheld_unproved_id", "empty_stats_block_present",
+    # The conflict the stats lane recorded and the document did not carry. It reports first, like the two above:
+    # until `stats_block` carries conflicts the count is 10 and blocking would stop the lane for a delivery defect
+    # the fix is already in. It becomes blocking in its own commit on the first cycle the count reaches zero, which
+    # is the same ordering this file uses for `channel_name_not_centre_name` and `kickoff_corroborated_one_source`.
+    "stats_conflicts_not_delivered", "stats_conflicts_not_delivered_unmeasured",
     # Same owner decision, one commit later: the row that left the centre's coverage is counted by name, beside the
     # three buckets it is outside of. It reports, like the rest of this family.
     "stats_left_coverage",
@@ -2758,6 +2763,27 @@ def check_match_details(res, rows, ctx):
     check_status_vocabulary(res, rows)
     add_error(res, "detail_state_contradiction", len(contradiction),
               "has.X is true while absent still explains X as missing", contradiction)
+    # A conflict the stats lane recorded and this feed did not publish is a conflict nobody sees: the field draws
+    # empty, the document carries no record of it, and every file reads clean. The two numbers that must meet are in
+    # this file's own `counts`: what match_stats recorded, and what the documents carry. Held at zero here, because a
+    # gate that cannot see the delivery cannot protect it - measured 2026-12-11 before `stats_block` carried
+    # conflicts: recorded 10, delivered 0, and no counter anywhere said so.
+    _counts = (ctx.get("doc") or {}).get("counts") or {}
+    _rec, _pub = _counts.get("stats_conflicts_recorded"), _counts.get("stats_conflicts_published")
+    _nd = _counts.get("stats_conflicts_not_delivered")
+    if not isinstance(_nd, int):
+        add_error(res, "stats_conflicts_not_delivered_unmeasured", 1,
+                  "the index does not carry counts.stats_conflicts_not_delivered, so nothing compares the conflicts "
+                  "the stats lane recorded with the ones the documents carry: an unwritten number here is a "
+                  "delivery that can fail in silence")
+    else:
+        add_metric(res, "stats_conflicts_delivered", _pub if isinstance(_pub, int) else 0,
+                   _rec if isinstance(_rec, int) else 0,
+                   "conflicts the stats lane recorded that the documents carry; the difference is held at zero",
+                   [])
+        add_error(res, "stats_conflicts_not_delivered", _nd,
+                  "a conflict the stats lane recorded did not reach the document, so the screen draws the field "
+                  "empty while every file reads clean: recorded %s, delivered %s" % (_rec, _pub), [])
 
 
 # A competition with no table is only a finding when the file does not say why it has

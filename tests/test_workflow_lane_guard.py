@@ -54,6 +54,28 @@ on:
 jobs: {}
 """
 
+DECLARED = """name: x
+# manual-only: superseded by refresh-channels-30.yml
+on:
+  workflow_dispatch:
+jobs: {}
+"""
+
+DECLARED_BLANK = """name: x
+# manual-only:
+on:
+  workflow_dispatch:
+jobs: {}
+"""
+
+DECLARED_WITH_CRON = """name: x
+# manual-only: superseded by another lane
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+jobs: {}
+"""
+
 PROSE = """name: x
 # Why a workflow and not a sandbox cron: the stats lane died with the 2026-12-05 outage.
 on:
@@ -68,6 +90,17 @@ class ParseTests(unittest.TestCase):
         self.assertEqual([], parsed['live_crons'])
         self.assertEqual(['*/30 * * * *'], parsed['paused_crons'])
         self.assertIn('workflow_dispatch', parsed['triggers'])
+
+    def test_declared_manual_only_is_read_with_its_reason(self):
+        parsed = G.parse_workflow(DECLARED)
+        self.assertEqual('superseded by refresh-channels-30.yml', parsed['manual_only'])
+        self.assertFalse(parsed['manual_only_blank'])
+
+    def test_a_sentence_that_mentions_manual_only_is_not_a_declaration(self):
+        # refresh-favorites.yml says "since 2026-12-06: it is manual-only, and its own header says ..." about another
+        # workflow. A marker is anchored at the start of the comment, so a sentence describing a lane is not one.
+        parsed = G.parse_workflow(PROSE.replace('# Why a workflow', '# since 2026-12-06: it is manual-only, and its own header\n# Why a workflow'))
+        self.assertIsNone(parsed['manual_only'])
 
     def test_a_sentence_about_a_cron_is_not_a_paused_cron(self):
         # the first version matched the word "cron:" anywhere in a comment and reported refresh-player-stats as
@@ -130,13 +163,47 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual('called', state)
 
 
+    def test_declared_lane_is_reported_and_not_failed(self):
+        state, problems = G.classify(G.parse_workflow(DECLARED), 33, hours_ago(72), NOW)
+        self.assertEqual([], problems)
+        self.assertEqual('declared', state)
+
+    def test_declared_lane_that_never_ran_is_still_not_a_failure(self):
+        state, problems = G.classify(G.parse_workflow(DECLARED), 0, None, NOW)
+        self.assertEqual([], problems)
+        self.assertEqual('declared', state)
+
+    def test_marker_with_no_reason_fails(self):
+        # an exception with no reason is the defect this file is about wearing the fix's clothes
+        state, problems = G.classify(G.parse_workflow(DECLARED_BLANK), 33, hours_ago(72), NOW)
+        self.assertTrue(problems)
+        self.assertEqual('declared', state)
+
+    def test_declared_lane_that_still_has_a_live_cron_fails(self):
+        state, problems = G.classify(G.parse_workflow(DECLARED_WITH_CRON), 33, hours_ago(1), NOW)
+        self.assertTrue(problems)
+
+
 class RepoTests(unittest.TestCase):
     def test_the_news_lane_has_a_live_cron(self):
         path = os.path.join(ROOT, '.github', 'workflows', 'refresh-live-news.yml')
         with open(path, encoding='utf-8') as fh:
             parsed = G.parse_workflow(fh.read())
-        self.assertEqual(['*/30 * * * *'], parsed['live_crons'])
+        # every 3 hours (owner 2026-12-11): nothing on the screen reads the committed file - the launcher polls the
+        # worker's /live_news.json Hub route - so the copy is a record and a fallback, and 8 runs a day is enough for
+        # that. What this test pins is that the lane has a live cron at all: it had none from 2026-12-06 to 2026-12-11.
+        self.assertEqual(['0 */3 * * *'], parsed['live_crons'])
         self.assertEqual([], parsed['paused_crons'])
+
+    def test_the_lanes_that_are_off_declare_it(self):
+        # owner 2026-12-11: a lane switched off with nobody saying so is a failure; a lane switched off in writing is
+        # a decision. These are the five that are off, and each one's own file says why.
+        for name in ('source-probe.yml', 'refresh-channels.yml', 'refresh-channels-live.yml',
+                     'refresh-player-stats.yml', 'served-vs-committed.yml'):
+            path = os.path.join(ROOT, '.github', 'workflows', name)
+            with open(path, encoding='utf-8') as fh:
+                parsed = G.parse_workflow(fh.read())
+            self.assertTrue(parsed['manual_only'], '%s carries no manual-only reason' % name)
 
     def test_every_workflow_file_parses(self):
         directory = os.path.join(ROOT, '.github', 'workflows')

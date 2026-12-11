@@ -11,10 +11,12 @@ on:
   # 2026-12-11: this schedule was commented out, so the workflow's total run count was 0 and live_news.json - the
   # ticker on the owner's home screen - was last written 2026-12-06T15:47:41Z. A lane that exists, has a build step
   # and a push step, and never runs, is not a lane that is quiet; nothing was watching for it.
-  # Every 30 minutes rather than 15: the ticker does not need a quarter-hour cadence and this repo shares a free
-  # Actions allowance with thirty-eight other lanes.
+  # Every 3 hours, not every 30 minutes and not deleted (owner 2026-12-11): nothing on the screen reads this file.
+  # The launcher polls the worker's /live_news.json, which is a Hub route built at request time, so 48 runs a day buy
+  # nothing on the screen. The committed copy is the record, and the fallback if that route ever falls over, so it
+  # stays - at 8 runs a day, which is a clean record for almost none of the shared Actions allowance.
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '0 */3 * * *'
   workflow_dispatch:
 concurrency:
   group: refresh-live-news

@@ -5,6 +5,7 @@ name: served-vs-committed
 # minutes behind a fix. A check that lives inside the publish cannot see a publish that never happened, so this
 # runs on its own schedule, takes its path list from the worker's own route table (worker/madrid-live.deployed,
 # committed byte-exact) rather than a hand-kept list, and exits non-zero on any difference.
+# manual-only: superseded by served-vs-committed-full.yml (daily) and guards-worker.yml (every 30 minutes)
 on:
   # Owner 2026-12-08 (parent 17:02): "نزّل التكرار من 13,43 لمرة كل ساعة لحد ما يتحل". Twice an hour at ~1,842
   # requests a run was ~88,000 a day against a worker plan of 100,000 - the guard was eating the quota it exists to

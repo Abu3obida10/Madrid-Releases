@@ -4,7 +4,7 @@ name: refresh-channels
 on:
   # 2026-12-06 08:17Z: the hourly cron is gone. It stopped firing at 04:24Z and nothing noticed, so the
   # channel lane now runs inside refresh-live (a schedule that demonstrably fires) and this workflow is
-  # manual-only. Two callers would mean two writers on match_channels.json.
+  # manual-only: two callers would mean two writers on match_channels.json
   # Where the work actually lives: refresh-live -> "Channels lane" -> scripts/refresh_channels.py, which does
   # the ysscores channel-layer fetch (ys_channel_layer.maybe_fetch_in_cycle) and then applies the layer.
   # .github/workflows/refresh-channels-ys.yml was deleted the same day: it had never produced a run, and a

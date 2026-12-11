@@ -21,6 +21,16 @@ dispatched. A pause is the owner's decision, and this guard does not overrule it
 with its newest run, so a paused lane appears in the report instead of going quiet, which is the whole failure mode
 this file exists for.
 
+A lane that is off on purpose declares it in its own file, on one line:
+
+    # manual-only: superseded by refresh-channels-30.yml
+
+The reason is required. A marker with nothing after the colon is the defect this guard is about wearing the fix's
+clothes - a lane that is off with a note that explains nothing - so it fails. A declared lane moves out of the
+"nothing has run these" list and into a list of its own: a lane switched off and known to be off is a decision, and
+a lane switched off with nobody saying so is the failure. Owner 2026-12-11: "الفرق بين الاتنين هو الفرق اللي إحنا
+فيه من الصبح: لينة مطفية ومحدش عارف ≠ لينة مطفية ومكتوب إنها مطفية عن قصد." 
+
 A push-triggered lane is not on a clock: it runs when code changes, so "no run in 24 hours" says nothing about it
 and is not a failure. Only a cron is a promise about time.
 
@@ -60,6 +70,9 @@ CRON_COMMENTED = re.compile(r"\bcron\s*:\s*['\"]?([^'\"\n]+)")
 # cron: the stats lane died...") was read as a commented-out schedule and the lane was reported as paused for a
 # reason it never had.
 CRON_FIELD = re.compile(r'^[\d*/,\-]+$')
+# the declaration line, anchored: a sentence that mentions "manual-only" while describing another workflow is not a
+# declaration, and refresh-favorites.yml has one ("since 2026-12-06: it is manual-only, and its own header says...").
+MANUAL_ONLY = re.compile(r'^\s*#\s*manual-only\s*:\s*(.*)$')
 
 
 def parse_iso(value):
@@ -83,6 +96,7 @@ def looks_like_cron(value):
 def parse_workflow(text):
     """What the workflow file says about when it runs: live crons, commented-out crons, and its triggers."""
     live, paused, triggers = [], [], []
+    manual_only, manual_only_blank = None, False
     in_on = False
     for line in text.splitlines():
         stripped = line.strip()
@@ -104,6 +118,14 @@ def parse_workflow(text):
                 if named:
                     triggers.append(named.group(1))
         if stripped.startswith('#'):
+            declared = MANUAL_ONLY.match(line)
+            if declared:
+                reason = declared.group(1).strip()
+                if reason:
+                    manual_only = reason
+                else:
+                    manual_only_blank = True
+                continue
             # a commented cron is a trigger that was withdrawn. It is counted separately, never as live.
             found = CRON_COMMENTED.search(stripped)
             if found and looks_like_cron(found.group(1)):
@@ -112,7 +134,8 @@ def parse_workflow(text):
         found = CRON_LIVE.match(line)
         if found and looks_like_cron(found.group(1)):
             live.append(found.group(1).strip())
-    return {'live_crons': live, 'paused_crons': paused, 'triggers': triggers}
+    return {'live_crons': live, 'paused_crons': paused, 'triggers': triggers,
+            'manual_only': manual_only, 'manual_only_blank': manual_only_blank}
 
 
 def classify(parsed, total_count, newest_created, now):
@@ -125,6 +148,14 @@ def classify(parsed, total_count, newest_created, now):
     """
     problems = []
     scheduled = bool(parsed['live_crons'])
+    if parsed.get('manual_only_blank'):
+        problems.append('declares manual-only with no reason after the colon, so the line explains nothing')
+        return 'declared', problems
+    if parsed.get('manual_only'):
+        if scheduled:
+            problems.append('declared manual-only (%s) and still carries a live cron (%s)'
+                            % (parsed['manual_only'], parsed['live_crons'][0]))
+        return 'declared', problems
     auto = [t for t in parsed['triggers'] if t in AUTO_TRIGGERS]
     age_h = None if newest_created is None else (now - newest_created).total_seconds() / 3600.0
     recent = age_h is not None and age_h <= STALE_HOURS
@@ -182,9 +213,10 @@ def audit(files, history, now):
         state, problems = classify(parsed, total, newest, now)
         rows.append({'workflow': filename, 'state': state, 'runs': total, 'newest': newest,
                      'live_crons': parsed['live_crons'], 'paused_crons': parsed['paused_crons'],
-                     'triggers': parsed['triggers'], 'problems': problems})
+                     'triggers': parsed['triggers'], 'problems': problems,
+                     'manual_only': parsed.get('manual_only')})
     order = {'silent': 0, 'stale': 1, 'never': 2, 'idle': 3, 'paused-idle': 4, 'event-idle': 5,
-             'paused': 6, 'called': 7, 'event': 8, 'running': 9}
+             'declared': 6, 'paused': 7, 'called': 8, 'event': 9, 'running': 10}
     rows.sort(key=lambda r: (order.get(r['state'], 9), r['workflow']))
     return rows
 
@@ -203,10 +235,17 @@ def render(rows, now):
     lines.append('')
     def count(*states):
         return sum(1 for r in rows if r['state'] in states)
-    lines.append('%d workflows: %d on a live cron, %d event-triggered, %d called by another lane, %d with no run in '
-                 '24 hours, %d never run, %d failing.'
+    lines.append('%d workflows: %d on a live cron, %d event-triggered, %d called by another lane, %d declared '
+                 'manual-only, %d with no run in 24 hours, %d never run, %d failing.'
                  % (len(rows), count('running'), count('event', 'event-idle'), count('called', 'paused'),
-                    count('idle', 'paused-idle', 'event-idle'), count('never'), count('silent', 'stale')))
+                    count('declared'), count('idle', 'paused-idle', 'event-idle'), count('never'),
+                    count('silent', 'stale')))
+    declared = [r for r in rows if r['state'] == 'declared']
+    if declared:
+        lines.append('')
+        lines.append('Off on purpose, and the file says so (reported, never failed):')
+        for row in declared:
+            lines.append('  %s: %s' % (row['workflow'], row['manual_only']))
     quiet = [r for r in rows if r['state'] in ('idle', 'paused-idle', 'event-idle')]
     if quiet:
         lines.append('')

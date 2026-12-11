@@ -1322,7 +1322,13 @@ ARTICLE_BUDGET_CEILING = 40
 # all 37 that are in the window and all 37 come back with a body, for 3 more requests and 1.04 more seconds than
 # 34 - so the ceiling sits above the window instead of cutting the tail off it, and a busy hour is bounded by the
 # work in front of it.
-ARTICLE_BODY_MAX = 900        # the same ceiling the Telegram body already has
+# 2026-12-11 (parent): 900 was cutting the story, not the file. Measured on the served file at 00:56Z: 24 items
+# carried a body and 7 of them were exactly 900 characters, and re-reading those same pages with the cap lifted
+# gave 953 to 6830 characters (median 1450) - so the number on the strip was the cap, not the story. The ceiling
+# is now above the longest page body measured (6830), which keeps a runaway page out of the file without cutting
+# a real one. It is one constant: four literal 900-character slices further down cut the same body a second time,
+# and they read it too now, because raising only this line would have moved the cut instead of removing it.
+ARTICLE_BODY_MAX = 8000
 # The backfill gets its own budget. Sharing ARTICLE_MAX_PER_BUILD would starve it on
 # every ordinary build - a morning build takes more than ten new lines, so the first pass would spend the whole
 # budget and the file's older stories would never be filled.
@@ -4568,7 +4574,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 if reason:
                     cand['item']['lineup_absent'] = reason
                     body = cand['item'].get('body_ar') or ''
-                    cand['item']['body_ar'] = (((body + ' - ') if body else '') + reason)[:900]
+                    cand['item']['body_ar'] = (((body + ' - ') if body else '') + reason)[:ARTICLE_BODY_MAX]
                 continue
             graphic['with_lineup'] = graphic.get('with_lineup', 0) + 1
             item = cand['item']
@@ -4585,7 +4591,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
                 # named as short, in the line itself: the reader counts what it read, and eleven is the bar
                 label = label[:-2] + ' (ناقصة: %d من %d): ' % (len(lineup), GRAPHIC_XI)
             item['body_ar'] = ((item['body_ar'] + ' - ') if item.get('body_ar') else '') + label + '، '.join(lineup)
-            item['body_ar'] = item['body_ar'][:900]
+            item['body_ar'] = item['body_ar'][:ARTICLE_BODY_MAX]
         # The reads a seeing reader left behind are applied here, after the pass that could not read the picture.
         # A read only lands on the item whose picture it was made from, and a read that fails a check leaves the
         # item `lineup_absent` and says why - the reader can be wrong, and a wrong team sheet is worse than none.
@@ -4628,7 +4634,7 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
             it['lineup_team'] = team or 'unknown'
             it['lineup_read'] = 'read'
             it['body_ar'] = ((body + ' - ') if body else '') + 'التشكيلة من الرسم: ' + '، '.join(names)
-            it['body_ar'] = it['body_ar'][:900]
+            it['body_ar'] = it['body_ar'][:ARTICLE_BODY_MAX]
             graphic['read_applied'] = graphic.get('read_applied', 0) + 1
         # What is still unread becomes the next ask. Only the pictures that promised a lineup, only the ones the
         # reject words did not already settle, and never more than LINEUP_READ_MAX in one build.

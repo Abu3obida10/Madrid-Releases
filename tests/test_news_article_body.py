@@ -10,8 +10,8 @@ The contract these tests hold:
     menu and related links on the strip as the story;
   * the Google-News eight are counted as `unknown_desk`, so the number that cannot be fetched is a number and not
     a silence;
-  * the body is capped at the same ceiling the Telegram body already has, and a body no longer than its own
-    headline is not stored at all.
+  * a story is stored whole: the ceiling sits above the longest real page body measured, and a body no longer
+    than its own headline is not stored at all.
 """
 import os
 import sys
@@ -96,8 +96,20 @@ class ArticleBodyTest(unittest.TestCase):
         self.assertIsNone(B.article_body('https://www.youm7.com/story/2026/12/8/x/1', TITLE, c))
         self.assertEqual(c.get('too_short'), 1)
 
-    def test_the_body_is_capped_at_the_telegram_ceiling(self):
-        long_para = ' '.join([P1] * 40)
+    def test_a_story_longer_than_the_old_ceiling_is_stored_whole(self):
+        # 2026-12-11 (parent): measured on the served file at 00:56Z - 7 of the 24 bodies were exactly 900
+        # characters, and those same pages held 953 to 6830. A two-thousand-character story is an ordinary
+        # kooora or elwatan piece, so this is the case that has to come back whole.
+        story = ' '.join([P1] * 6)
+        self.assertGreater(len(story), 900)
+        B.get = with_page('<html><div id="articleBody"><p>%s</p></div></html>' % story)
+        body = B.article_body('https://www.youm7.com/story/2026/12/8/x/1', TITLE)
+        self.assertEqual(body, story)
+
+    def test_only_a_runaway_page_hits_the_ceiling(self):
+        # the ceiling is a guard against a page that never ends, not a length the reader should ever meet
+        long_para = ' '.join([P1] * 60)
+        self.assertGreater(len(long_para), B.ARTICLE_BODY_MAX)
         B.get = with_page('<html><div id="articleBody"><p>%s</p></div></html>' % long_para)
         body = B.article_body('https://www.youm7.com/story/2026/12/8/x/1', TITLE)
         self.assertEqual(len(body), B.ARTICLE_BODY_MAX)

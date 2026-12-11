@@ -9,7 +9,7 @@ block. So this reads that one block per team and checks that the image actually 
 Nothing is guessed: a team whose page carries no coach member has no entry, and an image that does
 not answer 200 is recorded as absent rather than written as a URL that would render a broken tile.
 
-Usage: fetch_coach_photos.py [--limit N] [--refresh]
+Usage: fetch_coach_photos.py [--limit N] [--refresh] [--retry-errors] [--workers N]
 """
 import json
 import os
@@ -95,10 +95,17 @@ def photo_answers(url):
 
 def main():
     refresh = '--refresh' in sys.argv
+    # 2026-12-12: a full --refresh of 371 team pages does not finish inside one bounded run (measured: killed at
+    # 100s with nothing written), and a run that never writes is a run that changed nothing. Two bounded modes
+    # instead: --retry-errors re-asks only the teams whose last answer was an error, and --workers sets the pool.
+    retry_errors = '--retry-errors' in sys.argv
+    workers = 8
     limit = None
     for i, a in enumerate(sys.argv):
         if a == '--limit':
             limit = int(sys.argv[i + 1])
+        if a == '--workers':
+            workers = max(1, int(sys.argv[i + 1]))
 
     center = json.load(open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8'))
     ids = []
@@ -121,13 +128,18 @@ def main():
                    'photo null rather than a URL that would render broken.',
            'teams': dict(prev), 'counts': {}}
 
-    todo = [t for t in ids if t not in out['teams']]
+    if retry_errors:
+        todo = [t for t in ids if (out['teams'].get(t) or {}).get('error')]
+        for t in todo:
+            out['teams'].pop(t, None)
+    else:
+        todo = [t for t in ids if t not in out['teams']]
     def one(t):
         try:
             return t, coach_of(t, refresh)
         except Exception as e:  # noqa: BLE001
             return t, {'error': type(e).__name__}
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=workers) as ex:
         for t, v in ex.map(one, todo):
             out['teams'][t] = v
 
@@ -138,7 +150,7 @@ def main():
             return item
         v['photo_ok'] = photo_answers(v['photo'])
         return t, v
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=workers) as ex:
         for t, v in ex.map(check, list(out['teams'].items())):
             out['teams'][t] = v
 

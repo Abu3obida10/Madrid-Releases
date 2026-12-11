@@ -35,11 +35,15 @@ Exit 1 with one line per failure; exit 0 when everything answers, including when
 be pointed at a staging worker or at a single file.
 """
 import json
+import os
 import sys
 import time
 import urllib.error
 import urllib.request
-from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ar_text as ar  # noqa: E402  the one Arabic fold, the same one the merge resolves names with
+from net_url import quote_url  # noqa: E402  a url that carries text is quoted before it reaches the network
 
 BASE = 'https://madrid-live.mostafahassan1582000.workers.dev/v1/file/'
 
@@ -146,6 +150,55 @@ def check_one(base, path, floor):
     return ('bad', bad) if bad else ('ok', None)
 
 
+def _rid(name):
+    return ar.fold(name, form=None, keep=r'[^0-9a-z\u0600-\u06ff]+')
+
+
+def unlabelled_channel_rows(base):
+    """Rows on the SERVED channels file that name a registry channel and carry no id, named one per line.
+
+    Pipeline parent 2026-12-11: the id repair inside `channel_merge.collapse_one_row_per_channel` runs on the visible
+    rows only, so 245 of 1051 published rows carried fields no pass ever touched. Three of them named «المغربية
+    الرياضية» with no channel id while the registry held it under the same folded name and the `pairs[]` row on the
+    same match carried it already. The fill pass (`fill_channel_ids_on_every_row`) closes that on the next cycle.
+
+    This check reads what was SERVED, not what was committed, and that is the point: the committed file is only
+    rebuilt by a run that comes after the push, so an assertion against it is red exactly when the code is right. A
+    guard that can only pass after deploy belongs after the deploy.
+    """
+    bad = []
+    for path in ('match_channels.json', 'channels_frequencies.json'):
+        status, _ctype, body = fetch(base + path)
+        if status != 200:
+            return ['%s: could not read the served file to check channel ids (HTTP %s)' % (path, status)]
+        try:
+            doc = json.loads(body.decode('utf-8')) or {}
+        except Exception as e:                                  # noqa: BLE001
+            return ['%s: does not parse (%s)' % (path, e)]
+        if path == 'channels_frequencies.json':
+            registry = doc
+        else:
+            channels = doc
+    by_name = {}
+    for c in registry.get('channels') or []:
+        if not c.get('channel_id'):
+            continue
+        for s in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
+            if s:
+                by_name.setdefault(_rid(s), c['channel_id'])
+        by_name.setdefault(_rid(c['channel_id']), c['channel_id'])
+    for m in channels.get('matches') or []:
+        for key in ('broadcasts', 'pairs'):
+            for e in m.get(key) or []:
+                if not isinstance(e, dict) or e.get('channel_id') or e.get('channel_id_state'):
+                    continue
+                want = by_name.get(_rid(e.get('channel')))
+                if want:
+                    bad.append('%s names the registry channel %s and carries no channel_id (%s)'
+                               % (m.get('match_key'), want, e.get('channel')))
+    return bad
+
+
 def main():
     base = BASE
     feeds = FEEDS
@@ -183,6 +236,11 @@ def main():
                                 % (ABSENT, doc.get('ok'), err, body[:60]))
             else:
                 print('a path that does not exist answers 404 with error %s' % err)
+
+    # the served file's own fields, not only its size and its shape: a row can answer 200, parse, clear its floor
+    # and still carry a field no pass ever filled.
+    unlabelled = unlabelled_channel_rows(base)
+    failures += unlabelled
 
     print('%d paths checked against %s' % (len(feeds), base))
     for path, err in refusals:

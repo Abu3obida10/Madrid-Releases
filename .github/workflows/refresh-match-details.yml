@@ -178,7 +178,7 @@ jobs:
           # Owner 2026-12-07 (parent): lineups_index.json is deliberately NOT in KEEP. It is rebuilt below on the new
           # base, so restoring a copy built from an older base would replace the publisher's entries, its aggregate
           # fields and its checked_at values - the same clobber refresh-lineups was cured of tonight.
-          KEEP="data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json data/resolver_last_run.json"
+          KEEP="data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json data/resolver_last_run.json data/team_results_365.json"
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           # --parents (2026-12-09 01:00Z): a plain `cp -r data/x.json /tmp/keep/` flattens the file, and the
           # restore below then drops it in the repo root. A root *.json the worker does not serve is exactly
@@ -205,7 +205,11 @@ jobs:
             # with only their stamp moved: one real change (fotmob_id_fixes, 606 lines) carried two files that
             # said nothing new. This lane was the only bulk writer without the drop.
             python3 scripts/stamp_only_files.py --drop
-            git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_index.json data/resolver_last_run.json
+            # Pipeline parent 2026-12-11: data/team_results_365.json was written by scripts/build_team_results_365.py
+            # and read by the builder in this same job, and it was not in this list - so no cycle ever committed it,
+            # every cycle re-fetched 51 competition plus up to 256 club requests, and a partial run could not be
+            # detected because there was no previous full copy to compare it with.
+            git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_index.json data/resolver_last_run.json data/team_results_365.json
             # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
             if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             # the blocks this cycle could not read are a record, and a record that stays in the runner says nothing.
@@ -216,6 +220,10 @@ jobs:
             elif git ls-files --error-unmatch data/team_blocks_unread.json >/dev/null 2>&1; then
               git rm -q --cached data/team_blocks_unread.json
             fi
+            # Pipeline parent 2026-12-11: the list above is written by hand, so what survives a run is what its
+            # author remembered - and data/team_results_365.json was forgotten for days. This asks git what the run
+            # changed instead of trusting the list: a path this lane wrote and did not stage fails the run by name.
+            python3 scripts/assert_nothing_written_is_left_unstaged.py
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "match_details cycle $(date -u +%H:%MZ): deep per-match dataset rebuilt"
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory tests.test_unread_reason tests.test_team_results_365' bash scripts/push.sh; then

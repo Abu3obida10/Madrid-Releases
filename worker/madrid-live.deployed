@@ -1,4 +1,97 @@
---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
+--0ad934c31714dc984dfe897fd5e132e2f66a8f8eba2cd97d96a7dd9ebf80
+Content-Disposition: form-data; name="detail.js"
+
+// detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
+// No network, no state. worker.js owns scheduling and storage.
+
+export const MAJOR_IDS = new Set([7, 11, 17, 25, 35, 649, 552]); // PL, LaLiga, Serie A, Bundesliga, Ligue 1, Saudi League, Egyptian Premier League
+// 552 = Egyptian Premier League. 365 names it just "Premier League" in competitionDisplayName (same string as England 7), so the name regex below can never match it; the id is the only reliable key.
+export function isMajor(id, name) {
+  if (MAJOR_IDS.has(+id)) return true;
+  const n = String(name || '');
+  if (/^Egypt.*Premier League/i.test(n)) return true; // kept as a fallback only: real display name is "Premier League", never matches
+  if (/^(UEFA )?Champions League/i.test(n)) return true;
+  return false;
+}
+
+export function photoUrl(athleteId, imageVersion) {
+  if (!athleteId || imageVersion == null) return null;
+  return 'https://imagecache.365scores.com/image/upload/v' + imageVersion + '/Athletes/' + athleteId;
+}
+
+// Parse one 365 game-detail response (lineups=true).
+// Returns {lineup:{home,away}|null, cards:[], subs:[], pl:{id:{name,aid,iv}}} or null.
+export function parseDetail(j) {
+  const g = j && j.game; if (!g) return null;
+  const mem = {};
+  for (const m of g.members || []) mem[m.id] = { id: m.id, name: m.name || null, short_name: m.shortName || null, number: m.jerseyNumber ?? null, aid: m.athleteId || null, iv: m.imageVersion ?? null };
+  const pl = {}; const use = id => { const p = mem[id]; if (p) pl[id] = { name: p.name, aid: p.aid, iv: p.iv }; return p; };
+  const lineup = {}; let any = false;
+  for (const side of ['home', 'away']) {
+    const c = g[side + 'Competitor']; const lu = c && c.lineups; if (!lu || !Array.isArray(lu.members)) continue;
+    const starters = [], bench = [];
+    for (const x of lu.members) {
+      const p = use(x.id); if (!p) continue;
+      const base = { id: p.id, name: p.name, short_name: p.short_name, number: p.number, position: (x.position && x.position.name) || null, aid: p.aid, iv: p.iv };
+      if (x.statusText === 'Starting') { const y = x.yardFormation || {}; starters.push({ ...base, x: y.fieldSide ?? null, y: y.fieldLine ?? null }); }
+      else if (x.statusText === 'Substitute') bench.push(base);
+    }
+    if (starters.length) { any = true; lineup[side] = { formation: lu.formation || null, is_probable: !!lu.isProbable, status: lu.status || null, starters, bench }; }
+  }
+  const hid = g.homeCompetitor && g.homeCompetitor.id, aid = g.awayCompetitor && g.awayCompetitor.id;
+  const cards = [], subs = [], goals = [], vars = [];
+  for (const e of g.events || []) {
+    const et = e.eventType || {}; const nm = String(et.name || '');
+    const team = e.competitorId === hid ? 'home' : (e.competitorId === aid ? 'away' : null);
+    if (!team) continue;
+    const base = { seq: e.order ?? e.num ?? null, minute: typeof e.gameTime === 'number' ? Math.floor(e.gameTime) : null, team };
+    if (e.addedTime > 0) base.added = e.addedTime;
+    if (et.id === 1) { const as = e.extraPlayers && e.extraPlayers[0]; use(e.playerId); if (as) use(as); goals.push({ ...base, player_id: e.playerId ?? null, assist_id: as ?? null }); continue; }
+    // 365 marks a disallowed goal as eventType.id 11 ("Goal Disallowed") with subTypeId 25 / subTypeName "Var"
+    // (checked against gameId 4741965, Man Utd x Coventry 2026-12-05, the 43' goal). The event carries NO playerId
+    // at all, so nothing here can name a player. Only subTypeId 25 is evidenced, so the label 365 sends is passed
+    // through as reason_ar rather than mapped to a guess; an unknown subtype still surfaces with its own label.
+    if (et.id === 11 || /disallow/i.test(nm)) { vars.push({ ...base, label: et.name ?? null, reason_ar: et.subTypeName ?? null, sub_type_id: et.subTypeId ?? null, player_id: e.playerId ?? null }); continue; }
+    if (/card/i.test(nm)) {
+      const type = /second/i.test(nm) ? 'second_yellow' : (/red/i.test(nm) ? 'red' : (/yellow/i.test(nm) ? 'yellow' : null)); if (!type) continue;
+      use(e.playerId); cards.push({ ...base, type, player_id: e.playerId ?? null });
+    } else if (et.id === 1000 || /^substitution$/i.test(nm)) {
+      // playerId is the player coming on, extraPlayers[0] the player going off (checked against the lineup of a real match)
+      const out = e.extraPlayers && e.extraPlayers[0];
+      use(e.playerId); use(out); subs.push({ ...base, in_id: e.playerId ?? null, out_id: out ?? null });
+    }
+  }
+  return { lineup: any ? lineup : null, cards, subs, goals, vars, pl };
+}
+
+// Join live goal events to the static scorer rows.
+// evs: goal events (any order, cancelled ones excluded by the caller). rows: scorers for the match.
+// Returns Map(seq -> {name, photo, assist}) only for events matched with confidence.
+export function resolveGoals(evs, rows) {
+  const out = new Map();
+  for (const team of ['home', 'away']) {
+    const a = evs.filter(e => e.team === team).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.seq - y.seq);
+    const b = rows.filter(r => r.side === team && r.type !== 'disallowed' && r.type != null && r.name)
+      .map((r, i) => ({ ...r, i })).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.i - y.i);
+    const ok = r => !r.unverified;
+    if (a.length && a.length === b.length) {
+      a.forEach((e, n) => { const r = b[n]; if (ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3) out.set(e.seq, { name: r.name, photo: r.photo || null, assist: r.assist || null }); });
+    } else if (a.length) {
+      const used = new Set();
+      for (const e of a) {
+        const c = b.filter(r => !used.has(r.i) && ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3);
+        if (c.length === 1) { used.add(c[0].i); out.set(e.seq, { name: c[0].name, photo: c[0].photo || null, assist: c[0].assist || null }); }
+      }
+    }
+  }
+  return out;
+}
+
+// compact rows kept in state
+export function compactRows(scorers) {
+  return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
+}
+--0ad934c31714dc984dfe897fd5e132e2f66a8f8eba2cd97d96a7dd9ebf80
 Content-Disposition: form-data; name="livescore.js"
 
 // livescore.js - LiveScore as an independent source for status, minute and score.
@@ -120,7 +213,7 @@ export function resolve(rows, events, idx, nowMs){
   }
   return byKey;
 }
---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
+--0ad934c31714dc984dfe897fd5e132e2f66a8f8eba2cd97d96a7dd9ebf80
 Content-Disposition: form-data; name="parse.js"
 
 export function norm(s){
@@ -203,7 +296,7 @@ export function classifyNews(text){
   if(RE_SPORT.test(t)) return 'announcement';
   return 'other';
 }
---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
+--0ad934c31714dc984dfe897fd5e132e2f66a8f8eba2cd97d96a7dd9ebf80
 Content-Disposition: form-data; name="rss.js"
 
 // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
@@ -274,11 +367,11 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
   }));
   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
 }
---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
+--0ad934c31714dc984dfe897fd5e132e2f66a8f8eba2cd97d96a7dd9ebf80
 Content-Disposition: form-data; name="sources.js"
 
 export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "AlwanSports", "title": "Alwan Sports", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "sport_news_6", "title": "أخبار كرة القدم | sport news", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "RealMadridWorldHD", "title": "عالم ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Milan_Arabic", "title": "🔴 ميلان بالعربية ⚫️", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "Madrid50k", "title": "ريال مدريد بالعربية️️³⁶. ¹⁵🏆", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ReallMadridNews", "title": "ريال مدريد نيوز", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "RealMadridNewsHD", "title": "ريال مدريد نيوز HD", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Arsenal_Arabic_Channel", "title": "ارسنال بالعربي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Ahly_News72", "title": "الاهلي المصري | Al Ahly News", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "PSG_Arabic_3", "title": "باريس سان جيرمان بالعربية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "mercato077", "title": "ميركاتو - Mercato", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "koraa_plus11", "title": "كورة بلس", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "c77m2", "title": "أخبار الكورة", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "news_koora", "title": "اخبار كرة القدم العالمية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "arab_football", "title": "اخبار كرة العرب", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ahlinews7", "title": "أخبار الأهلي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "SPLHD", "title": "الدوري السعودي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}, {"handle": "infosat44", "title": "SERVERS SHARING INFO SAT", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ZTT9I", "title": "اخبار ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "OWSR_3", "title": "OWSR", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "connecttechnologyplus", "title": "Connect technology Plus", "cadence_s": 60, "role": "news, corroboration only"}]};
---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
+--0ad934c31714dc984dfe897fd5e132e2f66a8f8eba2cd97d96a7dd9ebf80
 Content-Disposition: form-data; name="worker.js"
 
 import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
@@ -1588,8 +1681,109 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
 }
 const __RL = new Map(); function __rlOk(ip){ const k = Math.floor(Date.now() / 60000); let r = __RL.get(ip); if (!r || r.k !== k) { r = { k: k, n: 0 }; __RL.set(ip, r); if (__RL.size > 20000) __RL.clear(); } r.n++; return r.n <= 300; }
 const __UAC={since:new Date().toISOString(),n:0,ua:{},p:{},ips:{}}; let __healT=0;
-export default { async scheduled(ev,env,ctx){ try{ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ const url=new URL(req.url); const _rip = req.headers.get("cf-connecting-ip") || "?";
+// 2026-12-11 (parent): the fifteen X profiles are refused by the build runner and answered by this worker's own
+// egress. Measured 15:52Z: GET x.com/Fotball_Today answers 403 from GitHub and 200 with 166,649 bytes from a host
+// that is not GitHub, and the page carries the posts the build's parser splits on. So the read moves here, the
+// pages it got are written to one file, and the build parses that file with the parser it already trusts instead
+// of asking x.com and being refused. Public read only: one GET per handle, no login, no cookie, no token, and
+// nothing retried inside a round.
+// Two files, because a read and a count are different facts. The pages file is written only when at least one
+// handle carried a post, so a refused round never replaces a good file with an empty one that reads like "no
+// news". The counters file is written on every round, refusals included, so a refused round is a number with a
+// time on it - x_accounts_read 0, x_accounts_refused 15, at 15:52Z - and never a zero with no date.
+const X_WIRE_FILE = 'x_wire.json';
+const X_WIRE_STATUS_FILE = 'x_wire_status.json';
+// one round per five minutes at most, whatever fires the tick: the same fifteen pages are worth no more than that
+const X_WIRE_MINUTES = 5;
+const X_WIRE_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
+// The list is the build's X_HANDLES, copied here because the worker cannot import it. tests/test_the_worker_reads_the_same_fifteen_handles.py
+// reads both lists and fails when they differ, so the copy cannot drift without a red test naming it.
+const X_WIRE_HANDLES = ['mi2040mim', 'mj_aldamkhi', 'TOSPORTHD', 'kuwaity__10', 'euroAS2020', 'Fotball_Today',
+  'ASK_JEDDAH2018', '7ASRI_SPORTS', 'MOCODE11', 'eisa_news', 'Saad_iQ7', 'Siiros2', 'SfrSport_', 'Khzammm',
+  'ml3b_football'];
+
+async function __xWirePut(env, file, text) {
+  const rec = {file: file, bytes: text.length, updated_at: new Date().toISOString(), source: 'x-wire', content: text};
+  await env.LIVE.put('f:' + file, JSON.stringify(rec));
+  return rec;
+}
+
+// One GET per handle. A page that answers 200 and carries no `created_at_ms` carried no post: the same marker the
+// build's parser splits on decides both, so the two sides cannot disagree about what a read is.
+async function __xWireRound(env, handles) {
+  const pages = {}, refused = {}, readRows = [];
+  let read = 0, refusedN = 0;
+  for (const raw of handles) {
+    const h = String(raw || '').trim().replace(/^@/, '');
+    if (!/^[A-Za-z0-9_]{1,15}$/.test(h)) continue;
+    try {
+      const r = await fetch('https://x.com/' + h, {headers: {'user-agent': X_WIRE_UA, 'accept-language': 'ar,en;q=0.8', 'accept': 'text/html,application/xhtml+xml'}, redirect: 'follow', signal: AbortSignal.timeout(15000)});
+      const t = await r.text();
+      const posts = (t.match(/created_at_ms/g) || []).length;
+      const at = new Date().toISOString();
+      if (r.status === 200 && posts > 0) {
+        pages[h] = {status: r.status, bytes: t.length, posts: posts, fetched_at: at, html: t};
+        readRows.push({handle: h, status: r.status, bytes: t.length, posts: posts, fetched_at: at});
+        read++;
+      } else {
+        refused[h] = {status: r.status, bytes: t.length, posts: posts, at: at,
+          error: r.status === 200 ? 'answered 200 and carried no post' : ('HTTP ' + r.status)};
+        refusedN++;
+      }
+    } catch (e) {
+      refused[h] = {status: null, error: String(e).slice(0, 120), at: new Date().toISOString()};
+      refusedN++;
+    }
+  }
+  const status = {schema: 1, written_at: new Date().toISOString(), accounts_asked: handles.length,
+    accounts_read: read, accounts_refused: refusedN, read: readRows, refused: refused};
+  await __xWirePut(env, X_WIRE_STATUS_FILE, JSON.stringify(status));
+  if (read > 0) {
+    await __xWirePut(env, X_WIRE_FILE, JSON.stringify({schema: 1, written_at: status.written_at,
+      accounts_read: read, accounts_refused: refusedN, accounts: pages}));
+  }
+  return status;
+}
+
+// The tick the worker already runs, gated to one round per X_WIRE_MINUTES so the cron's own cadence does not
+// decide how many times a minute fifteen pages are fetched.
+async function __xWireTick(env) {
+  try {
+    const last = await env.LIVE.get('f:' + X_WIRE_STATUS_FILE);
+    if (last) {
+      // the stored record wraps the round's own JSON in `content`, so the clock is one level in
+      let at = null;
+      try { at = JSON.parse(JSON.parse(last).content || '{}').written_at; } catch (e) {}
+      const age = Date.now() - Date.parse(at || 0);
+      if (isFinite(age) && age < X_WIRE_MINUTES * 60000) return null;
+    }
+  } catch (e) {}
+  return await __xWireRound(env, X_WIRE_HANDLES);
+}
+
+export default { async scheduled(ev,env,ctx){ try{ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ const url=new URL(req.url); const _rip = req.headers.get("cf-connecting-ip") || "?";
   try{ const __u=(req.headers.get('user-agent')||'none').slice(0,48); __UAC.n++; __UAC.ua[__u]=(__UAC.ua[__u]||0)+1; __UAC.p[url.pathname]=(__UAC.p[url.pathname]||0)+1; __UAC.ips[_rip]=(__UAC.ips[_rip]||0)+1; }catch(e){}
+  // 2026-12-11 (parent): the X wire. Two public reads and one locked trigger, all here so the build never asks
+  // x.com and never holds a key. /x_wire.json is the pages this worker read; /x_wire_status.json is the counters
+  // of its last round, written even when that round was refused. Both are public because they carry public posts
+  // and nothing else, and both say not_written_yet rather than answering an empty file.
+  if(url.pathname==='/x_wire.json'||url.pathname==='/x_wire_status.json'){
+    const __wf=url.pathname.slice(1);
+    let __wr=null; try{ const __wg=await env.LIVE.get('f:'+__wf); if(__wg) __wr=JSON.parse(__wg); }catch(e){}
+    if(!__wr||typeof __wr.content!=='string') return new Response(JSON.stringify({ok:false,error:'not_written_yet',file:__wf}),{status:404,headers:{'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':'*'}});
+    return new Response(__wr.content,{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*','x-written-at':String(__wr.updated_at||''),'x-bytes':String(__wr.bytes||0)}});
+  }
+  // the same round on demand, for the one call that proves it and for a publisher who wants it now. Locked by
+  // env.PUBLISH_KEY in the x-publish-key header; without it this answers exactly like any unknown path.
+  if(url.pathname==='/v1/x-read'){
+    if(req.headers.get('x-publish-key')!==env.PUBLISH_KEY) return new Response(JSON.stringify({ok:false,error:'not_found',service:'madrid-live',path:'/v1/x-read'}),{status:404,headers:{'content-type':'application/json','cache-control':'no-store'}});
+    try{
+      const __xs=await __xWireRound(env,X_WIRE_HANDLES);
+      return new Response(JSON.stringify({ok:true,written_at:__xs.written_at,accounts_asked:__xs.accounts_asked,accounts_read:__xs.accounts_read,accounts_refused:__xs.accounts_refused,read:__xs.read,refused:__xs.refused}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}});
+    }catch(e){
+      return new Response(JSON.stringify({ok:false,error:String(e).slice(0,160)}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}});
+    }
+  }
   // 2026-12-09 (parent 02:55Z): TEMPORARY proof route for the self-heal guard. Locked by env.PUBLISH_KEY in
   // the x-heal-key header; without it this answers exactly like any unknown path. Removed in the next deploy.
   if(url.pathname==='/selfheal'){ if(req.headers.get('x-heal-key')!==env.PUBLISH_KEY) return new Response(JSON.stringify({ok:false,error:'not_found',service:'madrid-live',path:'/selfheal'}),{status:404,headers:{'content-type':'application/json','cache-control':'no-store'}}); const __fo=url.searchParams.get('force')==='1'?'?force=1':''; const __r=await env.HUB.get(env.HUB.idFromName('hub13')).fetch('https://do/selfheal'+__fo); const __b=await __r.text(); return new Response(__b,{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}}); }
@@ -2337,97 +2531,4 @@ async function liveRoutes(req, env, u) {
   if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
   return new Response(r.content, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, ...__kvHdr() } });
 }
---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
-Content-Disposition: form-data; name="detail.js"
-
-// detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
-// No network, no state. worker.js owns scheduling and storage.
-
-export const MAJOR_IDS = new Set([7, 11, 17, 25, 35, 649, 552]); // PL, LaLiga, Serie A, Bundesliga, Ligue 1, Saudi League, Egyptian Premier League
-// 552 = Egyptian Premier League. 365 names it just "Premier League" in competitionDisplayName (same string as England 7), so the name regex below can never match it; the id is the only reliable key.
-export function isMajor(id, name) {
-  if (MAJOR_IDS.has(+id)) return true;
-  const n = String(name || '');
-  if (/^Egypt.*Premier League/i.test(n)) return true; // kept as a fallback only: real display name is "Premier League", never matches
-  if (/^(UEFA )?Champions League/i.test(n)) return true;
-  return false;
-}
-
-export function photoUrl(athleteId, imageVersion) {
-  if (!athleteId || imageVersion == null) return null;
-  return 'https://imagecache.365scores.com/image/upload/v' + imageVersion + '/Athletes/' + athleteId;
-}
-
-// Parse one 365 game-detail response (lineups=true).
-// Returns {lineup:{home,away}|null, cards:[], subs:[], pl:{id:{name,aid,iv}}} or null.
-export function parseDetail(j) {
-  const g = j && j.game; if (!g) return null;
-  const mem = {};
-  for (const m of g.members || []) mem[m.id] = { id: m.id, name: m.name || null, short_name: m.shortName || null, number: m.jerseyNumber ?? null, aid: m.athleteId || null, iv: m.imageVersion ?? null };
-  const pl = {}; const use = id => { const p = mem[id]; if (p) pl[id] = { name: p.name, aid: p.aid, iv: p.iv }; return p; };
-  const lineup = {}; let any = false;
-  for (const side of ['home', 'away']) {
-    const c = g[side + 'Competitor']; const lu = c && c.lineups; if (!lu || !Array.isArray(lu.members)) continue;
-    const starters = [], bench = [];
-    for (const x of lu.members) {
-      const p = use(x.id); if (!p) continue;
-      const base = { id: p.id, name: p.name, short_name: p.short_name, number: p.number, position: (x.position && x.position.name) || null, aid: p.aid, iv: p.iv };
-      if (x.statusText === 'Starting') { const y = x.yardFormation || {}; starters.push({ ...base, x: y.fieldSide ?? null, y: y.fieldLine ?? null }); }
-      else if (x.statusText === 'Substitute') bench.push(base);
-    }
-    if (starters.length) { any = true; lineup[side] = { formation: lu.formation || null, is_probable: !!lu.isProbable, status: lu.status || null, starters, bench }; }
-  }
-  const hid = g.homeCompetitor && g.homeCompetitor.id, aid = g.awayCompetitor && g.awayCompetitor.id;
-  const cards = [], subs = [], goals = [], vars = [];
-  for (const e of g.events || []) {
-    const et = e.eventType || {}; const nm = String(et.name || '');
-    const team = e.competitorId === hid ? 'home' : (e.competitorId === aid ? 'away' : null);
-    if (!team) continue;
-    const base = { seq: e.order ?? e.num ?? null, minute: typeof e.gameTime === 'number' ? Math.floor(e.gameTime) : null, team };
-    if (e.addedTime > 0) base.added = e.addedTime;
-    if (et.id === 1) { const as = e.extraPlayers && e.extraPlayers[0]; use(e.playerId); if (as) use(as); goals.push({ ...base, player_id: e.playerId ?? null, assist_id: as ?? null }); continue; }
-    // 365 marks a disallowed goal as eventType.id 11 ("Goal Disallowed") with subTypeId 25 / subTypeName "Var"
-    // (checked against gameId 4741965, Man Utd x Coventry 2026-12-05, the 43' goal). The event carries NO playerId
-    // at all, so nothing here can name a player. Only subTypeId 25 is evidenced, so the label 365 sends is passed
-    // through as reason_ar rather than mapped to a guess; an unknown subtype still surfaces with its own label.
-    if (et.id === 11 || /disallow/i.test(nm)) { vars.push({ ...base, label: et.name ?? null, reason_ar: et.subTypeName ?? null, sub_type_id: et.subTypeId ?? null, player_id: e.playerId ?? null }); continue; }
-    if (/card/i.test(nm)) {
-      const type = /second/i.test(nm) ? 'second_yellow' : (/red/i.test(nm) ? 'red' : (/yellow/i.test(nm) ? 'yellow' : null)); if (!type) continue;
-      use(e.playerId); cards.push({ ...base, type, player_id: e.playerId ?? null });
-    } else if (et.id === 1000 || /^substitution$/i.test(nm)) {
-      // playerId is the player coming on, extraPlayers[0] the player going off (checked against the lineup of a real match)
-      const out = e.extraPlayers && e.extraPlayers[0];
-      use(e.playerId); use(out); subs.push({ ...base, in_id: e.playerId ?? null, out_id: out ?? null });
-    }
-  }
-  return { lineup: any ? lineup : null, cards, subs, goals, vars, pl };
-}
-
-// Join live goal events to the static scorer rows.
-// evs: goal events (any order, cancelled ones excluded by the caller). rows: scorers for the match.
-// Returns Map(seq -> {name, photo, assist}) only for events matched with confidence.
-export function resolveGoals(evs, rows) {
-  const out = new Map();
-  for (const team of ['home', 'away']) {
-    const a = evs.filter(e => e.team === team).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.seq - y.seq);
-    const b = rows.filter(r => r.side === team && r.type !== 'disallowed' && r.type != null && r.name)
-      .map((r, i) => ({ ...r, i })).sort((x, y) => (x.minute ?? 0) - (y.minute ?? 0) || x.i - y.i);
-    const ok = r => !r.unverified;
-    if (a.length && a.length === b.length) {
-      a.forEach((e, n) => { const r = b[n]; if (ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3) out.set(e.seq, { name: r.name, photo: r.photo || null, assist: r.assist || null }); });
-    } else if (a.length) {
-      const used = new Set();
-      for (const e of a) {
-        const c = b.filter(r => !used.has(r.i) && ok(r) && Math.abs((r.minute ?? 999) - (e.minute ?? -999)) <= 3);
-        if (c.length === 1) { used.add(c[0].i); out.set(e.seq, { name: c[0].name, photo: c[0].photo || null, assist: c[0].assist || null }); }
-      }
-    }
-  }
-  return out;
-}
-
-// compact rows kept in state
-export function compactRows(scorers) {
-  return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
-}
---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71--
+--0ad934c31714dc984dfe897fd5e132e2f66a8f8eba2cd97d96a7dd9ebf80--

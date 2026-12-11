@@ -16,7 +16,7 @@
  },
  "absent": {
   "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
-  "venue.city": "probed_empty",
+  "venue.city": "the source gives a country id and code, not the city",
   "venue.name_ar": "the page states the ground in Latin script only; no Arabic name is invented",
   "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
   "coaches.home.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
@@ -43,8 +43,7 @@
   "stopped_removed.goals_witness.state": "the sources read this cycle (lineup file) do not state stopped_removed at all",
   "stopped_removed.data_as_of_absent.channel": "the sources read this cycle (lineup file) do not state stopped_removed at all",
   "stopped_removed.data_as_of_absent.goals": "the sources read this cycle (lineup file) do not state stopped_removed at all",
-  "stopped_removed.stopped_removed.data_as_of": "the sources read this cycle (lineup file) do not state stopped_removed at all",
-  "player_stats": "no_365_id: the resolver read this day and proved no 365 game for this fixture, and no other source states its per-player numbers"
+  "stopped_removed.stopped_removed.data_as_of": "the sources read this cycle (lineup file) do not state stopped_removed at all"
  },
  "venue": {
   "name_latin": "Nethermoor Park",
@@ -175,7 +174,7 @@
    "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T02:13:50Z",
+ "written_at": "2026-12-11T02:37:57Z",
  "round": {
   "value": "الدور 2",
   "source": "365scores game endpoint",
@@ -185,8 +184,8 @@
  "absent_dropped": {
   "round": "not_read_this_cycle",
   "goals": "removed_unwitnessed",
-  "venue.name_latin": "not_read_this_cycle",
-  "venue.source_kind": "not_read_this_cycle",
+  "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
+  "venue.source_kind": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it",
   "goals_witness.rule": "not_read_this_cycle",
   "goals_witness.state": "not_read_this_cycle",
   "stats": "removed_unwitnessed",
@@ -201,7 +200,8 @@
   "data_as_of": "the sources read this cycle (lineup file) do not state data_as_of at all",
   "data_as_of_absent.channel": "the sources read this cycle (lineup file) do not state data_as_of_absent at all",
   "data_as_of_absent.goals": "the sources read this cycle (lineup file) do not state data_as_of_absent at all",
-  "stopped_removed.data_as_of": "the sources read this cycle (lineup file) do not state stopped_removed at all"
+  "stopped_removed.data_as_of": "the sources read this cycle (lineup file) do not state stopped_removed at all",
+  "player_stats": "no_365_id: the resolver read this day and proved no 365 game for this fixture, and no other source states its per-player numbers"
  },
  "goals": [
   {
@@ -763,7 +763,7 @@
   }
  },
  "h2h": null,
- "value_changed_at": "2026-12-11T02:13:50Z",
+ "value_changed_at": "2026-12-11T02:37:57Z",
  "score_at_validation": "2-4",
  "channel": {
   "state": "box_overdue",
@@ -783,17 +783,11 @@
  },
  "stopped": {
   "fields": [
-   "coaches",
-   "referee",
-   "round",
-   "venue"
+   "coaches"
   ],
   "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
   "reasons": {
-   "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
-   "referee": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file) do not state it",
-   "round": "this build rebuilt round and had no value at this path; the sources read this cycle (lineup file) do not state it",
-   "venue": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it"
+   "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it"
   }
  },
  "stopped_removed": {
@@ -801,7 +795,9 @@
   "goals_witness.state": "reason_for_a_field_the_stop_does_not_name",
   "data_as_of": "the_document_publishes_a_value_at_this_path",
   "data_as_of_absent.channel": "the_document_publishes_a_value_at_this_path",
-  "data_as_of_absent.goals": "the_document_publishes_a_value_at_this_path"
+  "data_as_of_absent.goals": "the_document_publishes_a_value_at_this_path",
+  "venue.name_latin": "reason_for_a_field_the_stop_does_not_name",
+  "venue.source_kind": "reason_for_a_field_the_stop_does_not_name"
  },
  "scorers": {
   "competition_ar": "كأس الاتحاد الإنجليزي",
@@ -957,5 +953,469 @@
  "data_as_of_absent": {
   "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
+ },
+ "player_stats": {
+  "source": "365scores game endpoint",
+  "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4905488",
+  "read_at_utc": "2026-12-08T06:59:20Z",
+  "game_id": 4905488,
+  "types": {
+   "goals": 27,
+   "assists": 26,
+   "shots": 3,
+   "minutes": 30,
+   "interceptions": 41,
+   "clearances": 40,
+   "accurate_passes": 19,
+   "tackles": 39
+  },
+  "rule": "every number is the one 365 states for that player in this game; a stat it does not state for him has no key and is never written as a zero; accurate_passes is out of passes and tackles out of tackles_attempted; 365 publishes no blocks and none is named here",
+  "home": {
+   "team_ar": "جويسلي",
+   "rows": [
+    {
+     "name_ar": "J. Oram",
+     "shirt_number": 25,
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 90,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 6,
+     "passes": 21
+    },
+    {
+     "name_ar": "Kyle White",
+     "shirt_number": 17,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 85,
+     "interceptions": 2,
+     "clearances": 1,
+     "accurate_passes": 20,
+     "passes": 31,
+     "tackles": 1,
+     "tackles_attempted": 3
+    },
+    {
+     "name_ar": "Elliot Owen",
+     "shirt_number": 5,
+     "goals": 0,
+     "assists": 0,
+     "shots": 2,
+     "minutes": 90,
+     "interceptions": 1,
+     "clearances": 9,
+     "accurate_passes": 15,
+     "passes": 26,
+     "tackles": 2,
+     "tackles_attempted": 2
+    },
+    {
+     "name_ar": "Lebrun Mbeka",
+     "shirt_number": 6,
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 90,
+     "interceptions": 4,
+     "clearances": 7,
+     "accurate_passes": 19,
+     "passes": 27,
+     "tackles": 2,
+     "tackles_attempted": 3
+    },
+    {
+     "name_ar": "Lucas Odunston",
+     "shirt_number": 2,
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 90,
+     "interceptions": 3,
+     "clearances": 6,
+     "accurate_passes": 27,
+     "passes": 42,
+     "tackles": 1,
+     "tackles_attempted": 1
+    },
+    {
+     "name_ar": "A. Lund",
+     "shirt_number": 15,
+     "goals": 0,
+     "assists": 0,
+     "shots": 1,
+     "minutes": 75,
+     "interceptions": 1,
+     "clearances": 4,
+     "accurate_passes": 28,
+     "passes": 42,
+     "tackles": 2,
+     "tackles_attempted": 2
+    },
+    {
+     "name_ar": "Charlie Staniland",
+     "shirt_number": 8,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 90,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 31,
+     "passes": 43
+    },
+    {
+     "name_ar": "C. Wilson",
+     "shirt_number": 10,
+     "goals": 2,
+     "assists": 0,
+     "shots": 3,
+     "minutes": 90,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 21,
+     "passes": 26
+    },
+    {
+     "name_ar": "Jack Emmett",
+     "shirt_number": 7,
+     "goals": 0,
+     "assists": 0,
+     "shots": 1,
+     "minutes": 66,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 9,
+     "passes": 15
+    },
+    {
+     "name_ar": "Amir Berchil",
+     "shirt_number": 11,
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 66,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 15,
+     "passes": 21
+    },
+    {
+     "name_ar": "Kallan Murphy",
+     "shirt_number": 9,
+     "goals": 0,
+     "assists": 0,
+     "shots": 4,
+     "minutes": 66,
+     "interceptions": 1,
+     "clearances": 3,
+     "accurate_passes": 7,
+     "passes": 12
+    },
+    {
+     "name_ar": "Harrison Hopper",
+     "shirt_number": 4,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 15,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 5,
+     "passes": 8,
+     "tackles": 2,
+     "tackles_attempted": 3
+    },
+    {
+     "name_ar": "A. Martin",
+     "shirt_number": 21,
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 24,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 1,
+     "passes": 5
+    },
+    {
+     "name_ar": "Jay Rollins",
+     "shirt_number": 22,
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 24,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 6,
+     "passes": 9
+    },
+    {
+     "name_ar": "Jordan Thewlis",
+     "shirt_number": 16,
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 24,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 1,
+     "passes": 1
+    },
+    {
+     "name_ar": "Jack Tinker",
+     "shirt_number": 14,
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 5,
+     "interceptions": 0,
+     "clearances": 2,
+     "accurate_passes": 2,
+     "passes": 3
+    }
+   ]
+  },
+  "away": {
+   "team_ar": "نوتس كاونتي",
+   "rows": [
+    {
+     "name_ar": "James Belshaw",
+     "shirt_number": 1,
+     "position_ar": "حارس مرمى",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 90,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 9,
+     "passes": 26
+    },
+    {
+     "name_ar": "Jacob Bedeau",
+     "shirt_number": 4,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 0,
+     "shots": 1,
+     "minutes": 90,
+     "interceptions": 0,
+     "clearances": 4,
+     "accurate_passes": 40,
+     "passes": 52,
+     "tackles": 4,
+     "tackles_attempted": 5
+    },
+    {
+     "name_ar": "Lucas Ness",
+     "shirt_number": 12,
+     "position_ar": "الدفاع",
+     "goals": 1,
+     "assists": 0,
+     "shots": 3,
+     "minutes": 90,
+     "interceptions": 0,
+     "clearances": 13,
+     "accurate_passes": 44,
+     "passes": 57,
+     "tackles": 2,
+     "tackles_attempted": 2
+    },
+    {
+     "name_ar": "Matthew Baker",
+     "shirt_number": 44,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 0,
+     "shots": 1,
+     "minutes": 87,
+     "interceptions": 0,
+     "clearances": 5,
+     "accurate_passes": 40,
+     "passes": 51,
+     "tackles": 1,
+     "tackles_attempted": 1
+    },
+    {
+     "name_ar": "إيشي صامويلز سميث",
+     "shirt_number": 26,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 1,
+     "shots": 0,
+     "minutes": 70,
+     "interceptions": 0,
+     "clearances": 2,
+     "accurate_passes": 23,
+     "passes": 33,
+     "tackles": 1,
+     "tackles_attempted": 2
+    },
+    {
+     "name_ar": "Dean Campbell",
+     "shirt_number": 16,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 90,
+     "interceptions": 1,
+     "clearances": 2,
+     "accurate_passes": 50,
+     "passes": 66,
+     "tackles": 1,
+     "tackles_attempted": 2
+    },
+    {
+     "name_ar": "Max Sanders",
+     "shirt_number": 6,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 1,
+     "shots": 0,
+     "minutes": 81,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 46,
+     "passes": 54,
+     "tackles": 2,
+     "tackles_attempted": 5
+    },
+    {
+     "name_ar": "مازيار كوهيار",
+     "shirt_number": 17,
+     "position_ar": "الهجوم",
+     "goals": 0,
+     "assists": 0,
+     "shots": 1,
+     "minutes": 90,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 43,
+     "passes": 54,
+     "tackles": 1,
+     "tackles_attempted": 1
+    },
+    {
+     "name_ar": "هندولو مصطفى",
+     "shirt_number": 42,
+     "position_ar": "الوسط",
+     "goals": 1,
+     "assists": 0,
+     "shots": 3,
+     "minutes": 81,
+     "interceptions": 0,
+     "clearances": 1,
+     "accurate_passes": 20,
+     "passes": 25,
+     "tackles": 2,
+     "tackles_attempted": 2
+    },
+    {
+     "name_ar": "Luka Smyth",
+     "shirt_number": 19,
+     "position_ar": "الهجوم",
+     "goals": 2,
+     "assists": 1,
+     "shots": 5,
+     "minutes": 90,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 15,
+     "passes": 27
+    },
+    {
+     "name_ar": "Lee Ndlovu",
+     "shirt_number": 39,
+     "position_ar": "الهجوم",
+     "goals": 0,
+     "assists": 0,
+     "shots": 2,
+     "minutes": 70,
+     "interceptions": 0,
+     "clearances": 1,
+     "accurate_passes": 9,
+     "passes": 14,
+     "tackles": 1,
+     "tackles_attempted": 2
+    },
+    {
+     "name_ar": "Lewis Macari",
+     "shirt_number": 28,
+     "position_ar": "الدفاع",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 3,
+     "interceptions": 0,
+     "clearances": 1,
+     "accurate_passes": 5,
+     "passes": 7
+    },
+    {
+     "name_ar": "Jack Evans",
+     "shirt_number": 15,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 20,
+     "interceptions": 0,
+     "clearances": 0,
+     "accurate_passes": 10,
+     "passes": 11
+    },
+    {
+     "name_ar": "Rory Finneran",
+     "shirt_number": 27,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 9,
+     "interceptions": 0,
+     "clearances": 1,
+     "accurate_passes": 9,
+     "passes": 12,
+     "tackles": 1,
+     "tackles_attempted": 1
+    },
+    {
+     "name_ar": "Conor Grant",
+     "shirt_number": 11,
+     "position_ar": "الوسط",
+     "goals": 0,
+     "assists": 0,
+     "shots": 0,
+     "minutes": 20,
+     "interceptions": 0,
+     "clearances": 1,
+     "accurate_passes": 14,
+     "passes": 15,
+     "tackles": 1,
+     "tackles_attempted": 1
+    },
+    {
+     "name_ar": "Callum Roberts",
+     "shirt_number": 7,
+     "position_ar": "الهجوم",
+     "goals": 0,
+     "assists": 0,
+     "shots": 1,
+     "minutes": 9,
+     "interceptions": 1,
+     "clearances": 0,
+     "accurate_passes": 5,
+     "passes": 8
+    }
+   ]
+  }
  }
 }

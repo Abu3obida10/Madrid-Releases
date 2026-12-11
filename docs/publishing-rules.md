@@ -597,3 +597,35 @@ Writer: `scripts/build_lineups_day.py --window`, run as the LAST step of the lan
 do not count), so a quiet cycle commits nothing. `scripts/make_state.py` registers the day files by pattern, covered by
 `tests/test_lineup_shards.py`. The feed gate fails the run on a missing day in the window, on a shard built from an older
 index than the one in the tree, and on a lineup that does not match its state (see `docs/feed-gate.md`).
+
+## A refusal about one field must not refuse on behalf of the whole run
+
+Owner 2026-12-11 11:51Z, after the lane that publishes `match_channels.json` was found to have published nothing
+since 09:56:27Z:
+
+> "The refusal is a statement about the marker; it was implemented as a statement about the whole run. Those are
+> different sentences and only the first one is true."
+
+`scripts/stamp_feed_freshness.py` refused to move the freshness marker because the cycle read no page. That refusal
+is correct: a lane that read nothing must not claim it read something. But the script exited 1, the step was fatal,
+and the run died at step five holding a file it had built correctly one step earlier. Run 48749311306 (08:55Z) wrote
+`match_channels.json` with marker 08:56:18Z and a merge log that agreed with it, then threw both away. Run 48729746651
+(06:37Z) did the same. Four hours of a stale served file, and no reader could tell it from a lane with nothing to do.
+
+The rule: **a step whose guard covers one field reports that field and lets the run continue; only a guard that covers
+the file being published may stop the publish.** The honest output of the stamp refusal is a file whose content is
+current and whose freshness marker says it was last read an hour ago. That is exactly true. A four-hour-old file with
+the same marker is not.
+
+Four instances of the same shape on 2026-12-11, which is why it is written down here rather than in the lane:
+
+* a guard that measured what was staged instead of what the commit contained, so a lane staging everything reported
+  green over the false record it shipped;
+* `assert_nothing_written_is_left_unstaged.py`, correct and useless in a lane that stages `-A`: it looks for what the
+  commit missed, and a lane that misses nothing has nothing for it to find;
+* `merge_log_identity.recording_gap()` (the `--check-recorded` mode), written, correct, and red on main at 11:49Z while
+  running in exactly one workflow — a check in one lane is a check for one lane;
+* this one, where a correct refusal about a stamp stopped a publish it had nothing to say about.
+
+The test to apply to any new guard: **if this guard fires, what should still happen?** If the answer is "the publish",
+the guard is not fatal, whatever it protects.

@@ -756,7 +756,50 @@ FAILING_CHECKS = frozenset({
 # named in health.json (summary.unclassified) instead of passing as a silent default: a check that appeared without
 # anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
 # direction of the default does not change - it just says out loud that nobody has classified it yet.
+# ---- the files whose forbidden sources have been recorded -----------------------------------
+#
+# Owner 2026-12-11 (parent): "القائمة لازم تبقى قايمة تنقيص مش whitelist". A file joins this list in the same push
+# that records its sources, and it never leaves: the list only grows and the hole only shrinks. What keeps it honest is
+# `not_permitted_source_unrecorded_files` below - the number of files the app reads that still carry a claim on a
+# forbidden host and are not on this list yet. Without that line the list would be a quiet exemption.
+RECORDED_FILES = frozenset({
+    # 2026-12-11: 4,913 values, and the stats card on the owner's television is drawn from this file today.
+    "match_stats.json",
+})
+
+# The files a build of the app names. Read out of the shipped dex (arda-launcher 0.1.44, `*.json` string literals),
+# not guessed from the tree: `match_h2h.json` and `player_stats/index.json` are in the repository and in neither list,
+# because no build names them. `not_permitted_source_unrecorded_files` is counted over these files, since these are
+# the ones a viewer can be shown.
+READ_FILES = frozenset({
+    "match_center.json", "match_stats.json", "live_ticks.json", "team_crests.json", "player_names_ar.json",
+    "channels_frequencies.json", "news.json", "sources.json", "diagnostics.json", "quran_hafs.json",
+    "hisn_al_muslim.json", "ibtihalat.json", "radios.json", "reciters.json", "prayer_times.json",
+    "competition_scorers.json", "competition_standings.json", "update.json",
+})
+
+# A reference is a claim when it is the page a value came from. An image is displayed, not cited, and it is a
+# different defect with its own name (`crest_hotlinked_from_a_banned_host`, a warning). Counting the two together
+# would leave `team_crests.json` - a file of nothing but logo urls - permanently unrecorded and permanently at the top
+# of a list whose whole point is that it reaches zero.
+IMAGE_KEYS = frozenset({'crest', 'crest_url', 'home_crest', 'away_crest', 'photo', 'logo', 'image', 'image_url'})
+
+
+def _is_an_image(path, url):
+    last = str(path).rsplit('.', 1)[-1]
+    if last in IMAGE_KEYS:
+        return True
+    return '/image_resources/' in str(url)
+
+
 REPORTING_CHECKS = frozenset({
+    # Owner 2026-12-11 (parent): the value stays and the source it came from is recorded as refused, so the count of
+    # recorded refusals is the number that must not go quiet. It reports on every run of a recorded file: a file that
+    # records 4,913 refusals and one that records none look the same from the outside, and only one of them is honest.
+    "not_permitted_source",
+    # The hole, measured on the files a build of the app actually names. It is the number that has to fall to zero,
+    # one file per push, and a green gate over a shrinking list would read as "no hole" if this line were not here.
+    "not_permitted_source_unrecorded_files",
     # The channels file carries fixtures the centre does not: rows outside the 34 competitions and rows for days the
     # centre has not built. Counting that surplus as drift made one structural fact 87% of everything blocking, so it
     # reports by name. The direction that is a defect - a centre key the channels file lacks - blocks instead.
@@ -3802,6 +3845,14 @@ def check_source_banned(res, rows, ctx):
     drift into disagreeing about what a banned host is.
     """
     hits = []
+    rows = list(rows)
+    # The legend at the top of a recorded file names its sources the same way its rows do, and it sat outside every row
+    # the loop below walks: on the published file that was one reference of 4,913 the gate could not see even after the
+    # shape was opened. It is judged as a row of its own, under the name '-'.
+    if (ctx or {}).get('file_name') in RECORDED_FILES:
+        doc = (ctx or {}).get('doc') or {}
+        if isinstance(doc, dict) and doc.get('sources'):
+            rows.append(('-', {'sources': doc.get('sources')}))
     for key, m in rows:
         for hit in publish_guard.find_banned_sources(m):
             path = str(hit.get('path') or '')
@@ -3809,9 +3860,13 @@ def check_source_banned(res, rows, ctx):
             # المرجع؟" after the reference is gone. That field is a note about a refused reference, not a reference:
             # counting it would make the scrub itself the defect the check reports, and the only way to clear the
             # number would be to delete the answer. The live field is `source_url`, and that is what is judged.
-            if path.endswith('value_source_banned_was'):
+            if path.endswith('value_source_banned_was') or path.startswith('sources_banned_was'):
                 continue
-            if '_provenance' not in path:
+            # A recorded file is judged on every shape its provenance takes, not only on `_provenance`: match_stats
+            # keeps its pages in `sources[].url` and in `teamInfo.*.source_url`, and those were the shapes nobody
+            # looked at. The list is the reduction list above; every other file keeps the old narrow walk, because
+            # widening it there would block a publish over 90,479 references in files no build opens.
+            if '_provenance' not in path and (ctx or {}).get('file_name') not in RECORDED_FILES:
                 continue
             hits.append((key, hit['path'], hit['host'], hit['was']))
     if hits:
@@ -3819,6 +3874,86 @@ def check_source_banned(res, rows, ctx):
                   '%d published claim(s) cite a page on a host the owner forbids: %s'
                   % (len(hits), '; '.join('%s %s -> %s' % (k, p, h) for k, p, h, _ in hits)),
                   [list(h) for h in hits[:5]])
+
+
+def check_not_permitted_source_recorded(res, rows, ctx):
+    """How many values in this file keep their number and record the page as refused.
+
+    2026-12-11 (parent): the value stays and the source is recorded, so the recording itself is the thing a reader has
+    to be able to see. A file with 4,913 recorded refusals and a file with none pass `check_source_banned` identically
+    once the scrub has run, and only one of them is telling the truth about where its numbers came from.
+    """
+    n = 0
+
+    def walk(node):
+        nonlocal n
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k == 'value_source_banned_was':
+                    n += 1
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk((ctx or {}).get('doc'))
+    # The legend is one entry per source name, not per value, and it is recorded in its own map.
+    n += len(((ctx or {}).get('doc') or {}).get('sources_banned_was') or {})
+    if n:
+        add_warning(res, 'not_permitted_source', n,
+                    '%d value(s) keep their number and record their page as not permitted' % n, [])
+
+
+def check_banned_source_coverage(directory):
+    """How much of the forbidden-source hole is left, measured on the files a build of the app names.
+
+    2026-12-11 (parent): "السطر التاني بيقيس الحفرة في الملفات اللي بتهم". Two numbers, and only one of them is a
+    target: the files the app reads that still carry a claim on a forbidden host and are not recorded (this must fall
+    to zero, one file per push), and the same count over every published file (informational - the repository holds
+    2,152 of them, and a number that can only be cleared by recording files nobody reads is not a number to chase).
+
+    Measured on ce430263 before any recording: 2,152 of 2,951 published JSON files carry a reference on
+    www.fotmob.com. The list is the reduction list in RECORDED_FILES; every file added to it lowers this count.
+    """
+    res = {"status": "ok", "records": 0, "complete": 0, "partial": 0, "empty": 0,
+           "fields": {}, "metrics": {}, "errors": [], "warnings": []}
+    published = 0
+    unrecorded_total = 0
+    image_only = 0
+    unrecorded_read = []
+    for root, dirs, names in os.walk(directory):
+        dirs[:] = [d for d in dirs if d not in ('.git', 'health')]
+        for name in names:
+            if not name.endswith('.json'):
+                continue
+            full = os.path.join(root, name)
+            rel = os.path.relpath(full, directory).replace(os.sep, '/')
+            try:
+                doc = json.load(open(full, encoding='utf-8'))
+            except Exception:      # noqa: BLE001 - an unparseable file is another check's finding, not this one's
+                continue
+            published += 1
+            hits = publish_guard.find_banned_sources(doc)
+            if not hits:
+                continue
+            claims = [h for h in hits if not _is_an_image(h['path'], h['was'])]
+            if not claims:
+                image_only += 1
+                continue
+            if rel in RECORDED_FILES:
+                continue
+            unrecorded_total += 1
+            if rel in READ_FILES or name in READ_FILES:
+                unrecorded_read.append(rel)
+    res["records"] = published
+    add_warning(res, 'not_permitted_source_unrecorded_files', len(unrecorded_read),
+                '%d file(s) the app reads still carry a claim on a forbidden host and are not recorded: %s; '
+                '%d of %d published file(s) with such a claim are unrecorded in total (informational); '
+                '%d carry image urls only'
+                % (len(unrecorded_read), ', '.join(sorted(unrecorded_read)[:5]) or '-',
+                   unrecorded_total, published, image_only),
+                sorted(unrecorded_read))
+    return res
 
 
 def check_crest_hotlinked(res, rows, ctx):
@@ -3915,7 +4050,7 @@ CUSTOM = {
     # rows read in another zone showed three and the file holding all twelve was never asked.
     "match_channels.json": [check_clock_zone, check_clock_zone_coverage, check_channels_scope,
                              check_source_banned, check_source_kind, check_crest_hotlinked],
-    "match_stats.json": [check_match_stats],
+    "match_stats.json": [check_match_stats, check_source_banned, check_not_permitted_source_recorded],
     "match_satellite_verified.json": [check_frequencies],
     "channels_frequencies.json": [check_channel_frequencies],
     "player_names_ar.json": [check_player_names],
@@ -7172,6 +7307,13 @@ def main(argv=None):
     if km_prov is not None:
         apply_allowances(km_prov, (limits.get("allow") or {}).get("kickoff_map_provenance") or {})
         results["kickoff_map_provenance"] = km_prov
+
+    # 2026-12-11 (parent): the forbidden-source hole, measured where it matters. The per-file check above judges the
+    # files that are recorded; this one counts the files that are not, so the list cannot grow quietly into a
+    # whitelist and a green gate cannot mean "no hole" while 2,151 files carry one.
+    bsc = check_banned_source_coverage(a.dir)
+    apply_allowances(bsc, (limits.get("allow") or {}).get("banned_source_coverage") or {})
+    results["banned_source_coverage"] = bsc
 
     # The per-row comparison runs on the same bytes the structural check just read. It writes nothing: only
     # a run in which every check passed may become the next reference, and that is not known until here.

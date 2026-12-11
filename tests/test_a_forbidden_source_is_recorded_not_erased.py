@@ -74,6 +74,24 @@ class AForbiddenSourceIsRecordedNotErased(unittest.TestCase):
         b.a_forbidden_source_is_recorded_not_erased(doc)
         self.assertEqual(doc['players']['home']['stars'][0]['photo'], PHOTO)
 
+    def test_the_centres_scrub_reaches_a_reference_outside_a_provenance_key(self):
+        # Measured on the tree at 2026-12-11T03:57Z: two references sat under `kickoff_evidence.fotmob_read.source_url`.
+        # The centre's scrub asked only for `_provenance` keys and the gate skips a path that is not one, so neither
+        # saw them. A reference is a claim wherever it sits.
+        doc = {'matches': [{'kickoff_evidence': {'fotmob_read': {'source_url': FOTMOB,
+                                                                 'read_at_utc': '2026-12-08T04:31:00Z'}}}]}
+        moved = publish_guard.scrub_provenance_banned_sources(doc)
+        ev = doc['matches'][0]['kickoff_evidence']['fotmob_read']
+        self.assertEqual(ev['source_url'], publish_guard.NOT_PERMITTED_SOURCE)
+        self.assertEqual(ev['value_source_banned_was'], FOTMOB)
+        self.assertEqual(ev['value_source_banned_host'], 'www.fotmob.com')
+        self.assertEqual(len(moved), 1)
+
+    def test_the_centres_scrub_leaves_a_permitted_reference_alone(self):
+        doc = {'matches': [{'kickoff_evidence': {'fotmob_read': {'source_url': PERMITTED}}}]}
+        self.assertEqual(publish_guard.scrub_provenance_banned_sources(doc), [])
+        self.assertEqual(doc['matches'][0]['kickoff_evidence']['fotmob_read']['source_url'], PERMITTED)
+
     def test_nothing_forbidden_survives_the_record(self):
         doc = a_document()
         b.a_forbidden_source_is_recorded_not_erased(doc)

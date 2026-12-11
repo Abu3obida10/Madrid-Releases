@@ -47,6 +47,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from match_identity import app_stats_key  # noqa: E402
 import lineup_index_merge  # noqa: E402  this run's row changes onto match_stats.json at the write
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+import publish_guard  # noqa: E402  the one predicate for "a page the owner's rule forbids", shared with the gate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('REPO_ROOT') or os.path.dirname(HERE)
@@ -1331,6 +1332,77 @@ def apply_competition_labels(rows, centre):
     return labelled, untouched
 
 
+def a_forbidden_source_is_recorded_not_erased(doc):
+    """Owner 2026-12-11: record the refusal, do not erase the number.
+
+    This file keeps provenance in `sources[]` - one entry per page that carried the number - and not in
+    `*_provenance` objects, so the gate's `check_source_banned` never saw it: it walks `_provenance` paths and
+    nothing else. Measured on the published file at ce430263: 4,913 values in this document are URLs on a host the
+    owner's rule forbids, and every one of them sat there looking like a source like any other.
+
+    The number stays: a stat the screen draws is not deleted by a rule about pages. What changes is the entry beside
+    it - `url` becomes NOT_PERMITTED_SOURCE, and the page it was is kept in `value_source_banned_was` with its host,
+    the source's own name in `source_name_was`. A reader who asks "where did this number come from?" finds the honest
+    answer on the row instead of a source that looks permitted.
+
+    Returns how many entries moved, so the run can print it: a recording nobody can see gets argued about a week
+    later, and the count is also what health.json's `not_permitted_source` line is checked against.
+    """
+    moved = 0
+
+    def record(holder, key):
+        nonlocal moved
+        if not isinstance(holder, dict):
+            return
+        was = holder.get(key)
+        if not publish_guard.is_banned_source(was):
+            return
+        holder['value_source_banned_was'] = was
+        holder['value_source_banned_host'] = publish_guard._host(was)
+        if 'source' in holder:
+            holder['source_name_was'] = holder.get('source')
+            holder['source'] = publish_guard.NOT_PERMITTED_SOURCE
+        holder[key] = publish_guard.NOT_PERMITTED_SOURCE
+        moved += 1
+
+    for row in doc.get('matches') or []:
+        if not isinstance(row, dict):
+            continue
+        for block in ('stats', 'stats_conflicts', 'stats_unverified'):
+            for entry in row.get(block) or []:
+                for src in (entry or {}).get('sources') or []:
+                    record(src, 'url')
+        team_info = row.get('teamInfo') or {}
+        for side in ('home', 'away'):
+            record(team_info.get(side) or {}, 'source_url')
+        record(row.get('stats_absent') or {}, 'page_url')
+    legend = doc.get('sources')
+    if isinstance(legend, dict):
+        for name in list(legend):
+            was = legend.get(name)
+            if publish_guard.is_banned_source(was):
+                legend[name] = publish_guard.NOT_PERMITTED_SOURCE
+                doc.setdefault('sources_banned_was', {})[name] = was
+                moved += 1
+    return moved
+
+
+def every_meeting_says_where_it_came_from(doc):
+    """Owner 2026-12-11: a meeting with no source is an unknown source, not a permitted one, and it has to say so.
+
+    Measured on the published file at ce430263: 2,333 meetings in 315 rows, and not one of them carried a source
+    field. The absence was invisible - the row read like every other row - and the h2h card draws straight from it.
+    The marker is written once and never overwritten, so a meeting that later carries a real page keeps it.
+    """
+    marked = 0
+    for row in doc.get('matches') or []:
+        for meeting in ((row or {}).get('h2h') or {}).get('meetings') or []:
+            if isinstance(meeting, dict) and 'source' not in meeting:
+                meeting['source'] = 'unrecorded'
+                marked += 1
+    return marked
+
+
 def main():
     # 2026-12-11 (parent): the guards in this builder call the one attempt record, and it was called without being
     # imported - NameError on both refusal paths and on the line before save_feed, so match_stats.json could not be
@@ -2350,6 +2422,12 @@ def main():
     # could tell them apart. `last_read_at` moves on every run; `updated_at` still moves only when the rows do,
     # because the comparison below is narrowed to leave `last_read_at` out of it. The commit still happens: the file
     # carries new information, and stamp_only_files compares the whole body.
+    # 2026-12-11 (parent): "إحنا بنسجّل، مش بنمسح". Both passes run at the write, on the document as it stands, so a
+    # row that was carried from the previous file is recorded exactly like one this run rebuilt.
+    _recorded = a_forbidden_source_is_recorded_not_erased(doc)
+    _marked = every_meeting_says_where_it_came_from(doc)
+    print('SOURCE_RECORDED %d value(s) keep their number and record the page as not permitted' % _recorded)
+    print('H2H_SOURCE %d meeting(s) now say they have no recorded source' % _marked)
     write_attempt(doc, nonnull(doc), False)
     doc['last_read_at'] = now_z()
     _changed, _marker = save_feed(out_path, doc,

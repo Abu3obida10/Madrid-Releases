@@ -134,6 +134,11 @@ def scrub_provenance_banned_sources(doc):
     Claims only. A crest URL is an image the app displays and it is a different defect with its own name in the
     gate; blanking every badge would be the worse one.
 
+    Every `source_url` in the document, not only the ones under a `_provenance` key. Measured on the tree at
+    2026-12-11T03:57Z: 535 references were recorded because they sat under `_provenance`, and 2 more sat under
+    `kickoff_evidence.fotmob_read.source_url` and were recorded by nothing - the guard did not look there and the gate
+    skips a path that is not a provenance key, so between them the two references were invisible.
+
     Returns [(path, host, was)] so the caller can print how many moved - a scrub nobody can see is a scrub that gets
     argued about a week later.
     """
@@ -143,7 +148,7 @@ def scrub_provenance_banned_sources(doc):
         if isinstance(node, dict):
             for k, v in list(node.items()):
                 sub = '%s.%s' % (path, k) if path else str(k)
-                if k == 'source_url' and '_provenance' in str(path) and is_banned_source(v):
+                if k == 'source_url' and is_banned_source(v):
                     node['value_source_banned_was'] = v
                     node['value_source_banned_host'] = _host(v)
                     node['source_url'] = NOT_PERMITTED_SOURCE

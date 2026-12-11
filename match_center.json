@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-11T01:59:14Z",
+ "updated_at": "2026-12-11T02:03:41Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -62337,13 +62337,15 @@
     ],
     "source_is_fotmob": false,
     "fotmob_read": {
-     "source_url": "https://www.fotmob.com/match/5996776",
+     "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-08T04:31:00Z",
      "read_by": "resolver lane, two-feed read relayed by the owner 2026-12-08 06:31 Cairo",
      "says": "FotMob 5996776: 2026-12-10 15:00 UTC, the same instant as 17:00 Cairo",
      "corroborated_by": [
       "365scores day list 10/12/2026: بيراميدز 17:00 Cairo"
-     ]
+     ],
+     "value_source_banned_was": "https://www.fotmob.com/match/5996776",
+     "value_source_banned_host": "www.fotmob.com"
     },
     "value_utc": "2026-12-10T15:00:00Z",
     "value_from": "365scores game 4804770: startTime 2026-12-10T17:00:00+02:00 = 15:00 UTC, Petrojet at home, competition 552"
@@ -93807,12 +93809,14 @@
     ],
     "source_is_fotmob": false,
     "fotmob_read": {
-     "source_url": "https://www.fotmob.com/matches/cr-belouizdad-vs-red-arrows/9jcdtzu",
+     "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T16:41:59Z",
      "says": "CR Belouizdad / Red Arrows, 2026-12-12 at 19:00 (UTC)",
      "corroborated_by": [
       "https://www.scorestv.com/en/match/cr-belouizdad-red-arrows-2786174"
-     ]
+     ],
+     "value_source_banned_was": "https://www.fotmob.com/matches/cr-belouizdad-vs-red-arrows/9jcdtzu",
+     "value_source_banned_host": "www.fotmob.com"
     },
     "value_utc": "2026-12-12T19:00:00Z",
     "value_from": "365scores game 4904317: startTime 2026-12-12T21:00:00+02:00 = 19:00 UTC, CR Belouizdad x Red Arrows, competition 627"

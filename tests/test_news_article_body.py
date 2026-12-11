@@ -32,6 +32,10 @@ GOOGLE = 'https://news.google.com/rss/articles/CBMiABC?oc=5'
 # `class="article"`, then the byline in the first `class="details"` and the story in the second. The two
 # `details` divs are why the outer div is the marker: the byline is a short line under ARTICLE_PARA_MIN and the
 # story follows it in the same container.
+# 2026-12-11: btolat's article page in the shape it answered that day - the picture block, then the story.
+BTOLAT = ('<html><body><div class="article-image-top"><img src="x.jpg"/></div>'
+          '<div class="article-body"><p>%s</p><p>%s</p></div></body></html>' % (P1, P2))
+
 FILGOAL = ('<html><body><div class="main_body "><div class="article">'
            '<h1>%s</h1><p>الخميس، 10 ديسمبر 2026 - 11:44</p>'
            '<div class="details"><p>كتب : محرر رياضي</p></div>'
@@ -69,6 +73,26 @@ class ArticleBodyTest(unittest.TestCase):
         self.assertIn(P2, body)
         self.assertNotIn('كتب', body)
         self.assertNotIn('11:44', body)
+
+    def test_the_story_behind_a_btolat_headline_is_stored(self):
+        # the desk the served file carried two bodyless rows from at 00:56Z; the pages answered 200 with the
+        # story from its first sentence, so the missing piece was the marker, not the page
+        B.get = with_page(BTOLAT)
+        body = B.article_body('https://www.btolat.com/news/417695', TITLE)
+        self.assertIn(P1, body)
+        self.assertIn(P2, body)
+
+    def test_a_style_block_is_not_read_as_the_story(self):
+        # measured on a real almasryalyoum page: a CSS block sat inside the container and would have been served
+        css = '.title{font-size: 25px;padding-right:6px;line-height: 40px;border-right: solid 7px #CC0F0F;}'
+        page = ('<html><div id="articleBody"><p>%s</p><style>%s</style><p>%s</p></div></html>'
+                % (P1, css, P2))
+        B.get = with_page(page)
+        body = B.article_body('https://www.youm7.com/story/2026/12/8/x/1', TITLE)
+        self.assertIn(P1, body)
+        self.assertIn(P2, body)
+        self.assertNotIn('font-size', body)
+        self.assertNotIn('#CC0F0F', body)
 
     def test_the_headline_the_container_repeats_is_not_stored_twice(self):
         B.get = with_page(AWSAT)
@@ -147,8 +171,10 @@ class ArticleBodyTest(unittest.TestCase):
         # (493 to 2259 characters) behind `class="article"`, and its robots.txt allows /articles/. Six hosts now.
         # 2026-12-10: masrawy joined on the same measurement - feed 10 items through quote_url, article page 200
         # with `class="article-body-wrap"` holding 16 paragraphs. Seven hosts now.
-        self.assertEqual(sorted(hosts), ['aawsat.com', 'almountakhab.com', 'elwatannews.com', 'filgoal.com',
-                                         'kooora.com', 'masrawy.com', 'youm7.com'])
+        # 2026-12-11: btolat joined on the same measurement - both of its bodyless rows on the served file
+        # answered 200 with the story from the first sentence (2018 and 2339 characters). Eight hosts now.
+        self.assertEqual(sorted(hosts), ['aawsat.com', 'almountakhab.com', 'btolat.com', 'elwatannews.com',
+                                         'filgoal.com', 'kooora.com', 'masrawy.com', 'youm7.com'])
         self.assertNotIn('aljazeera.net', hosts)
 
 

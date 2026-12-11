@@ -817,6 +817,11 @@ NOT_SPORT = ('اشتراك', 'خصم', 'كود خصم', 'انتخابات', 'س�
              'قضية', 'سرقة', 'اتهام')
 
 TAG = re.compile(r'<[^>]+>')
+# 2026-12-11 (parent): `<style>` and `<script>` carry text that TAG leaves behind - TAG removes the tag and keeps
+# what is inside it. Measured on a real almasryalyoum article page that day: a 300-character CSS block landed in
+# the middle of the story and would have been served as the news. The content of a style or script block is never
+# the story, so it is dropped before the paragraphs are read.
+STYLE_SCRIPT = re.compile(r'(?is)<(script|style)\b[^>]*>.*?</\1\s*>')
 
 AR_RANGE = '\\u0600-\\u06ff'
 AR_RE = re.compile('[%s]' % AR_RANGE)
@@ -1291,6 +1296,12 @@ ARTICLE_CONTAINERS = (
     # 2026-12-10: the wrapper, not `article-body` on its own - that substring is `article-body-wrap` on this page,
     # and the text sits inside `article-text-resize` under it. Measured: 16 paragraphs, 4872 characters.
     ('masrawy.com', 'class="article-body-wrap"'),
+    # 2026-12-11 (parent): measured on the 2 btolat rows the served file carried with no body at 00:56Z. Both
+    # pages answered 200 with an ordinary reader UA and gave the story from its first sentence, 2018 and 2339
+    # characters, 6 paragraphs. `class="article-image-top"` is the marker that sits just above the story; the
+    # page also carries `class="article-body"` further down and either one reads the same paragraphs, so the
+    # earlier one is used to keep the byline and the picture caption out of the window.
+    ('btolat.com', 'class="article-image-top"'),
     # aljazeera.net is absent on purpose Its robots.txt, read by the owner that day
     # (http 200, 1842 bytes), states the strongest form of the same rule: the content is available for personal
     # non-commercial use only, and every other use is forbidden, naming software development, machine learning, AI
@@ -1789,7 +1800,7 @@ def article_body(url, title, counter=None):
         return None
     head = norm(title or '')
     paras = []
-    for raw in re.findall(r'<p[^>]*>(.*?)</p>', page[at:at + 60000], re.S):
+    for raw in re.findall(r'<p[^>]*>(.*?)</p>', STYLE_SCRIPT.sub(' ', page[at:at + 60000]), re.S):
         text = re.sub(r'\s+', ' ', TAG.sub(' ', _html.unescape(raw))).strip()
         if len(text) < ARTICLE_PARA_MIN:
             continue

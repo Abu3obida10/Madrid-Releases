@@ -1290,10 +1290,11 @@ def is_a_reason_not_a_value(path):
 # page, and FotMob is excluded by the owner's rule - so the block published content from a source whose terms
 # forbid it. It leaves the published file, every document says why at `absent.form`, and it is not read back as a
 # lost field.
-RETIRED_BLOCKS = {
-    'form': ('source_not_permitted: the last five results are read only from a FotMob team page and that source is '
-             'excluded, so the block is not published until a permitted source states it'),
-}
+# `form` was retired here on 2026-12-11 because its only source was a FotMob team page and FotMob is excluded. It
+# is not retired any more: the last results are computed from the centre's own finished matches (see
+# `form_from_centre`), so the block has a source this lane may read and no longer has to be withheld. A block whose
+# only source is excluded stays in this map; a block that stopped needing that source leaves it.
+RETIRED_BLOCKS = {}
 
 
 RETIRED_BLOCK_SIDE_PATHS = frozenset(n + '_identity' for n in RETIRED_BLOCKS)
@@ -1473,6 +1474,11 @@ LOSS_EXCUSING_STATES = frozenset((
     # the page that states this field is one this build is not allowed to read: the value is not missing from the
     # world, it is missing from the sources this lane may use
     'source_not_permitted',
+    # form is computed from the centre now, so it can be absent for a reason the centre states about itself: a
+    # team with no finished match behind this fixture, or a team the centre does not carry at all. Both are the
+    # build's own vocabulary and both are read here, so a row that publishes fewer results this cycle is not
+    # frozen on the copy that published more.
+    'insufficient_history', 'team_not_in_centre',
 ))
 
 
@@ -3971,6 +3977,316 @@ def side_team_block(rec, side, team_blocks):
     return None, None, None
 
 
+FORM_ASKED = 5
+
+
+def team_form_key(rec, side):
+    """The identity a result is filed under for one side of a centre row.
+
+    The team id when the centre records one, the Arabic name otherwise: the centre carries `home_team_id` on some
+    rows and not on others, and the name is on every row. Two spellings of one club are one key, because `norm`
+    collapses the spacing and the diacritics the same way it does for every other name comparison in this file.
+    """
+    tid = rec.get('%s_team_id' % side)
+    if tid not in (None, ''):
+        return 'id:%s' % str(tid)
+    return 'name:%s' % norm(rec.get('%s_ar' % side))
+
+
+def form_centre_material(rows):
+    """Every finished result in the centre, filed by team, plus every team the centre names at all.
+
+    Built once per build from the rows the build already holds, so the five a team played before a fixture is a
+    lookup. A row without a kickoff or without a numeric score is not a result and is not filed: a match nobody
+    has played has no outcome to count.
+    """
+    index, seen = {}, set()
+    for rec in rows or ():
+        for side in ('home', 'away'):
+            seen.add(team_form_key(rec, side))
+        if str(rec.get('status') or '') != 'finished':
+            continue
+        sc = rec.get('score') or {}
+        h, a = sc.get('home'), sc.get('away')
+        if isinstance(h, bool) or isinstance(a, bool) or not isinstance(h, (int, float)) \
+                or not isinstance(a, (int, float)):
+            continue
+        ko = str(rec.get('kickoff_utc') or '')
+        if not ko:
+            continue
+        for side in ('home', 'away'):
+            index.setdefault(team_form_key(rec, side), []).append((ko, rec, side))
+    for key in index:
+        index[key].sort(key=lambda x: x[0])
+    return index, seen
+
+
+TEAM_RESULTS_FILE = 'data/team_results_365.json'
+
+
+def load_team_results(path=None):
+    """The past results the centre does not hold, as scripts/build_team_results_365.py writes them.
+
+    Returns (index, meta). `index` maps a folded club name to its finished matches, each one already shaped like a
+    form row but marked with the archive as its source. `meta` keeps the file's own read time and whether it is
+    partial, so a block built on it can say what it stands on. A missing file is not an error: the feed then
+    computes form from the centre alone, which is what it did before this file existed.
+    """
+    path = path or os.path.join(ROOT, TEAM_RESULTS_FILE)
+    try:
+        with open(path, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}, None
+    games = doc.get('games') or {}
+    comp_name = {}
+    for c in doc.get('competitions') or ():
+        if c.get('c365_id') is not None:
+            comp_name[str(c['c365_id'])] = c.get('competition_ar')
+    index = {}
+    for t in doc.get('teams') or ():
+        name = t.get('team_ar')
+        if not name:
+            continue
+        rows = []
+        for gid in t.get('game_ids') or ():
+            g = games.get(str(gid))
+            if not g or g.get('status_text') != 'انتهت':
+                continue
+            rows.append(g)
+        index.setdefault(norm(name), rows)
+    meta = {'read_at_utc': doc.get('read_at_utc'), 'partial': bool(doc.get('partial')),
+            'requests_refused': doc.get('requests_refused') or 0,
+            'source': 'team_results_365', 'path': TEAM_RESULTS_FILE,
+            'window': doc.get('window') or {}}
+    return index, meta
+
+
+YS_365_CROSSWALK = 'ys_365_crosswalk.json'
+
+
+def load_ys_365_teams(path=None):
+    """ys team id -> 365 competitor id, from the crosswalk this repo already keeps.
+
+    A club is identified by its id, never by its spelling: the tree spells one club 77 ways across 38 clubs, so a
+    name is exactly the key that lets the same match be counted twice inside the fix meant to count it once. The
+    crosswalk pairs are evidence - each one was voted by a kickoff both systems named - and a club that is not in it
+    gets no id here, which the caller records rather than guesses.
+    """
+    path = path or os.path.join(ROOT, YS_365_CROSSWALK)
+    try:
+        with open(path, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for p in doc.get('pairs') or ():
+        y, c = p.get('ys_id'), p.get('c365')
+        try:
+            if y and c not in (None, ''):
+                out[str(y)] = int(c)
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def form_match_identity(rec, ysmap):
+    """(frozenset of the two clubs' 365 ids, UTC date) for a centre row, or None when a club has no pair.
+
+    None is a real answer and it is never filled with a name here: the caller falls back to the name key and marks
+    the row, so a match matched by spelling is counted and visible instead of silently equal to one matched by id.
+    """
+    date = str(rec.get('kickoff_utc') or '')[:10]
+    if not date:
+        return None
+    ids = []
+    for side in ('home', 'away'):
+        y = rec.get('%s_team_id' % side)
+        c = ysmap.get(str(y)) if y not in (None, '') else None
+        if c is None:
+            return None
+        ids.append(c)
+    return (frozenset(ids), date)
+
+
+def archive_form_rows(rec, side, index, centre_rows, ysmap=None):
+    """This side's finished matches from the archive that the centre does not already hold.
+
+    The centre wins every argument: a match the centre holds is not taken from the archive, and when the two
+    disagree about its score the centre's score is the one shown and the disagreement is returned beside the rows
+    rather than smoothed away. A match with no score is not a result and is not counted.
+    """
+    team = rec.get('home_ar') if side == 'home' else rec.get('away_ar')
+    ko = str(rec.get('kickoff_utc') or '')
+    if not team or not ko:
+        return [], []
+    ysmap = ysmap or {}
+    held_ids, held_names, held_rows = set(), set(), {}
+    for _, r, _s in centre_rows:
+        ident = form_match_identity(r, ysmap)
+        name_key = (frozenset({norm(r.get('home_ar')), norm(r.get('away_ar'))}), str(r.get('kickoff_utc') or '')[:10])
+        if ident is not None:
+            held_ids.add(ident)
+            held_rows[ident] = r
+        else:
+            held_names.add(name_key)
+            held_rows[name_key] = r
+    rows, conflicts = [], []
+    for g in index.get(norm(team)) or ():
+        gko = str(g.get('kickoff_utc') or '')
+        if not gko or gko >= ko:
+            continue
+        h, a = g.get('score_home'), g.get('score_away')
+        if not isinstance(h, (int, float)) or not isinstance(a, (int, float)):
+            continue
+        gids = [(g.get('home') or {}).get('id_365'), (g.get('away') or {}).get('id_365')]
+        ident = (frozenset(gids), gko[:10]) if all(x is not None for x in gids) else None
+        name_key = (frozenset({norm((g.get('home') or {}).get('name_ar')), norm((g.get('away') or {}).get('name_ar'))}),
+                    gko[:10])
+        at_home = norm((g.get('home') or {}).get('name_ar')) == norm(team)
+        ours, theirs = (h, a) if at_home else (a, h)
+        same = held_rows.get(ident) if ident is not None else None
+        if same is None and name_key in held_names:
+            conflicts.append({
+                'archive_game_id': g.get('game_id_365'), 'date': gko[:10], 'reason': 'no_shared_key',
+                'kept': 'archive-dropped',
+                'why': 'the archive game and a centre row describe the same day and the same two clubs by name, but '
+                       'one of the clubs has no ys->365 pair, so the two cannot be proved to be one match; it is not '
+                       'counted in form and the pair is recorded here instead of being guessed'})
+            continue
+        if same is not None:
+            sc = same.get('score') or {}
+            if isinstance(sc.get('home'), (int, float)) and isinstance(sc.get('away'), (int, float)):
+                if (int(sc.get('home')), int(sc.get('away'))) != (int(h), int(a)):
+                    conflicts.append({
+                        'match_key': same.get('match_key'),
+                        'centre_score': '%d-%d' % (int(sc.get('home')), int(sc.get('away'))),
+                        'archive_score': '%d-%d' % (int(h), int(a)),
+                        'kept': 'centre', 'archive_source': 'team_results_365',
+                        'why': 'the centre holds this match; its score is the one shown, and the archive\'s '
+                               'different score is recorded here instead of replacing it'})
+            continue
+        rows.append({
+            'date': gko[:10],
+            'result': 'W' if ours > theirs else ('D' if ours == theirs else 'L'),
+            'score': '%d-%d' % (int(h), int(a)),
+            'opponent': (g.get('away') or {}).get('name_ar') if at_home else (g.get('home') or {}).get('name_ar'),
+            'venue': 'home' if at_home else 'away',
+            'source': 'team_results_365',
+            'game_id_365': g.get('game_id_365'),
+            'matched_by': 'id' if ident is not None else 'name',
+            'read_at_utc': None,
+        })
+    return rows, conflicts
+
+
+def form_from_centre(rec, side, index):
+    """This team's finished results before this fixture, newest first, and how many the centre holds.
+
+    A result on or after the fixture's own kickoff is not history, so it is not counted. `available` is the number
+    of rows this returns, which is what the screen titles the block with: a team with three results behind it is
+    shown as "the last three", never as five slots with two empty.
+    """
+    ko = str(rec.get('kickoff_utc') or '')
+    if not ko:
+        return [], 0
+    prior = [x for x in index.get(team_form_key(rec, side), ()) if x[0] < ko]
+    rows = []
+    for _, r, s in reversed(prior[-FORM_ASKED:]):
+        sc = r.get('score') or {}
+        h, a = int(sc.get('home')), int(sc.get('away'))
+        at_home = (s == 'home')
+        ours, theirs = (h, a) if at_home else (a, h)
+        rows.append({
+            'date': str(r.get('kickoff_utc') or '')[:10],
+            'result': 'W' if ours > theirs else ('D' if ours == theirs else 'L'),
+            'score': '%d-%d' % (h, a),
+            'opponent': r.get('away_ar') if at_home else r.get('home_ar'),
+            'venue': 'home' if at_home else 'away',
+            'competition': competition_label(r.get('competition_ar')),
+            'match_key': r.get('match_key'),
+            'source': 'match_center',
+        })
+    return rows, len(prior)
+
+
+def set_form_side_from_centre(doc, rec, side, index, computed_at=None, archive=None, archive_meta=None,
+                              ysmap=None):
+    """Publish one side's last results from the centre, then from the archive for what the centre never held.
+
+    The block this replaces was read off a FotMob team page and named that page as its source. This one is ours:
+    `derived` is true, every row names the match it came from, and there is no block-level `read_at_utc` because
+    nothing was read off a page - a read time here would be a claim about a page that was never opened.
+
+    The centre comes first and wins every argument. The archive only adds matches the centre does not hold, and a
+    match both carry with different scores keeps the centre's score while the difference is written into
+    `conflicts` - the same rule `stats_conflicts` follows: a disagreement is recorded, never merged away.
+
+    A side with no result behind it writes no block; the row says `insufficient_history` instead.
+    """
+    centre_rows, centre_available = form_from_centre(rec, side, index)
+    extra, conflicts = [], []
+    if archive:
+        ko = str(rec.get('kickoff_utc') or '')
+        prior = [x for x in index.get(team_form_key(rec, side), ()) if x[0] < ko]
+        extra, conflicts = archive_form_rows(rec, side, archive, prior, ysmap)
+        for r in extra:
+            r['read_at_utc'] = (archive_meta or {}).get('read_at_utc')
+    rows = centre_rows + extra
+    rows.sort(key=lambda r: str(r.get('date') or ''), reverse=True)
+    available = centre_available + len(extra)
+    if not rows:
+        return False
+    block = {
+        'last5': rows[:FORM_ASKED],
+        'available': available,
+        'asked': FORM_ASKED,
+        'source': 'match_center+team_results_365' if extra else 'match_center',
+        'derived': True,
+        'derivation': ("computed from this feed's own match_center first - the finished matches this team played "
+                       'before this fixture - and then from data/team_results_365.json for the matches the centre '
+                       'does not hold; newest first, at most five; the centre keeps its own score wherever the two '
+                       'disagree and the difference is listed in `conflicts`'),
+        'computed_at_utc': computed_at,
+    }
+    if extra:
+        block['archive'] = {'source': 'team_results_365', 'path': TEAM_RESULTS_FILE,
+                            'read_at_utc': (archive_meta or {}).get('read_at_utc'),
+                            'partial': bool((archive_meta or {}).get('partial')),
+                            'rows_from_archive': len(extra)}
+    if conflicts:
+        block['conflicts'] = conflicts
+    doc.setdefault('form', {})[side] = block
+    return True
+
+
+def form_absence_from_centre(doc, rec, index, seen):
+    """Why a side has no form, when it has none: no history, or a team the centre does not carry.
+
+    `insufficient_history` carries the number, so "no results behind this team yet" is a count and not a guess.
+    `team_not_in_centre` is the other case and it is not the same fact: the centre names the team nowhere. Both
+    start with the state token, like every other reason in this file, so `absent_says_why` reads them.
+    """
+    missing = form_sides_missing(doc)
+    if not missing:
+        return None
+    states, counts = [], {}
+    for side in missing:
+        key = team_form_key(rec, side)
+        if key not in seen:
+            states.append('team_not_in_centre')
+            counts[side] = 'team_not_in_centre'
+            continue
+        states.append('insufficient_history')
+        counts[side] = len([x for x in index.get(key, ()) if x[0] < str(rec.get('kickoff_utc') or '')])
+    state = states[0] if len(set(states)) == 1 else 'insufficient_history'
+    if len(missing) == 2:
+        return ('%s: the centre holds no finished match before this one for either team (home %s, away %s)'
+                % (state, counts['home'], counts['away']))
+    return ('%s: the centre holds no finished match before this one for the %s team (%s)'
+            % (state, missing[0], counts[missing[0]]))
+
+
 def set_form_side(doc, rec, side, team_blocks):
     """Publish one side's last five from its team block, and say which identity the block was found under."""
     tb, field, tid = side_team_block(rec, side, team_blocks)
@@ -4347,7 +4663,10 @@ def apply_form_absence(doc):
     if not missing:
         absent.pop('form', None)
         return None
-    if doc.get('form'):
+    if doc.get('form') and not absent.get('form'):
+        # only when the build wrote no reason of its own. `form` is computed from the centre now, and its reason
+        # names the fact that stopped it (`insufficient_history` with the count) - a bare side code here would
+        # overwrite that with a sentence about a page nobody read.
         absent['form'] = FORM_SIDE_ABSENT['both' if len(missing) == 2 else missing[0]]
     return absent.get('form')
 
@@ -6793,6 +7112,13 @@ def main():
     docs, index_rows, publication = {}, {}, {}
     stopped_rows = []
     conflicts_total = 0
+    # form is computed from the centre, so the results index is built once here and every row looks its team up.
+    form_index, form_seen = form_centre_material(rows)
+    # the past results the centre does not hold: read once, used by every row. A missing file leaves this empty and
+    # the build falls back to the centre alone, which is what it did before the file existed.
+    form_archive, form_archive_meta = load_team_results()
+    ys_365_teams = load_ys_365_teams()
+    _form_computed_at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 
     for rec in rows:
         mk = rec['match_key']
@@ -7082,8 +7408,11 @@ def main():
                              'read_at_utc': (tb or {}).get('read_at_utc')}]})
 
         # ---- form, h2h, stats, goals
+        # form is computed from the centre's own finished matches: the team block it used to be read from is a
+        # FotMob page and that source is excluded. See `form_from_centre`.
         for side in ('home', 'away'):
-            set_form_side(doc, rec, side, team_blocks)
+            set_form_side_from_centre(doc, rec, side, form_index, computed_at=_form_computed_at,
+                                      archive=form_archive, archive_meta=form_archive_meta, ysmap=ys_365_teams)
         # the published h2h file first (it is re-read on its own schedule); otherwise the meetings the
         # fixture's own FotMob read already carried, so a fixture outside that file is not a blank tab
         hb = h2h_block(pick(h2h, rec)) or page_h2h_block(lu)
@@ -7326,9 +7655,6 @@ def main():
         }
         # A field with one side in it counted as present, so the blank side carried no reason at all. The record
         # answers per side now, and a missing side says which state left it blank.
-        record_form_absence(doc, _hid, _aid, team_blocks,
-                            [u['team_id'] for u in team_blocks_unread],
-                            row_built_at=(published_doc(mk) or {}).get('written_at'))
         _tid_h, _tid_a = str(rec.get('home_team_id') or ''), str(rec.get('away_team_id') or '')
         _cp_h, _cp_a = bool(club_profile.get(_tid_h)), bool(club_profile.get(_tid_a))
         _tp_h = team_page_for(_tid_h, club_profile, team_blocks)
@@ -7345,8 +7671,9 @@ def main():
         field_can = {'coaches': bool(fg or _team_page), 'form': _team_page,
                      'teams': bool(_cp_h or _cp_a), 'players': bool(_tp_h or _tp_a)}
         _form_have = doc.get('form') or {}
-        _form_read = [s for s, t in (('home', _hid), ('away', _aid))
-                      if t and isinstance(team_blocks.get(str(t)), dict) and team_blocks[str(t)].get('form')]
+        # form is computed, not read, so the sides "read" and the sides "with" are the same sides by
+        # construction; the number that moves is `coverage_counts.form.present`.
+        _form_read = [s for s in ('home', 'away') if (doc.get('form') or {}).get(s)]
         for fname in HAS_FIELDS:
             pub.setdefault(fname, {'pages_read': 0, 'pages_with': 0})
             if fname == 'form':
@@ -7369,7 +7696,7 @@ def main():
                     doc['absent'][fname] = absent_reason(field_reads[fname], field_can.get(fname), probed)
         # `form` answers for each side, not for the block: a block present with one side missing is still a
         # gap, and the row has to say which side it is short of.
-        _form_why = form_absence(doc, _hid, _aid, team_blocks)
+        _form_why = form_absence_from_centre(doc, rec, form_index, form_seen)
         if _form_why:
             doc['absent']['form'] = _form_why
         else:

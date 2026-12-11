@@ -94,3 +94,49 @@ class TheFileSaysWhenItIsPartial(unittest.TestCase):
             src = fh.read()
         for flag in ("'partial'", "'requests_refused'", "'refusals'"):
             self.assertIn(flag, src)
+
+
+class TheScriptRunsEndToEnd(unittest.TestCase):
+    """A test that imports a function never proves the file runs: parent 2026-12-11 06:46, after a patch called a
+    name that no file defined and seven green tests never noticed. This one runs the script the way the workflow
+    runs it, on a centre small enough to read, and asks for its exit code."""
+
+    def test_a_small_centre_writes_a_file_and_exits_zero(self):
+        import subprocess
+        import tempfile
+
+        def cache_key(url):
+            return ''.join(c if c.isalnum() else '_' for c in url)[-160:] + '.json'
+
+        with tempfile.TemporaryDirectory() as tmp:
+            centre = os.path.join(tmp, 'centre.json')
+            with open(centre, 'w', encoding='utf-8') as fh:
+                json.dump({'matches': [
+                    {'competition_ar': 'الدوري المصري', 'kickoff_utc': '2026-12-05T18:00:00Z',
+                     'home_ar': 'الأهلي', 'away_ar': 'الزمالك', 'home_team_id': 'ys:1', 'away_team_id': 'ys:2',
+                     'status': 'finished', 'score': {'home': 2, 'away': 1}, 'state': 'finished'},
+                    {'competition_ar': 'الدوري المصري', 'kickoff_utc': '2026-12-12T18:00:00Z',
+                     'home_ar': 'الأهلي', 'away_ar': 'بيراميدز', 'home_team_id': 'ys:1', 'away_team_id': 'ys:3',
+                     'status': 'scheduled'}]}, fh, ensure_ascii=False)
+            cache = os.path.join(tmp, 'cache')
+            os.makedirs(cache)
+            comp_url = (B.BASE + B.Q + '&competitions=552')
+            page = {'games': [
+                {'id': 900, 'startTime': '2026-12-05T20:00:00+02:00', 'statusText': 'انتهت', 'roundNum': 9,
+                 'homeCompetitor': {'id': 10, 'name': 'الأهلي', 'score': 2},
+                 'awayCompetitor': {'id': 11, 'name': 'الزمالك', 'score': 1}}],
+                'paging': {}}
+            with open(os.path.join(cache, cache_key(comp_url)), 'w', encoding='utf-8') as fh:
+                json.dump({'_payload': page, '_read_at_utc': '2026-12-11T04:31:00Z'}, fh, ensure_ascii=False)
+            out = os.path.join(tmp, 'out.json')
+            proc = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'build_team_results_365.py'),
+                                   '--centre', centre, '--out', out, '--cache', cache, '--pace', '0',
+                                   '--max-requests', '1'],
+                                  cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            with open(out, encoding='utf-8') as fh:
+                doc = json.load(fh)
+            self.assertFalse(doc['partial'])
+            # one request, one page: the club requests are capped out, so the file holds exactly the one match
+            self.assertEqual(doc['counts']['games'], 1)
+            self.assertEqual(doc['games']['900']['kickoff_utc'], '2026-12-05T18:00:00Z')

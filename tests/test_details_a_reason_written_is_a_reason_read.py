@@ -42,22 +42,35 @@ class AWrittenStateExcusesTheLoss(unittest.TestCase):
         self.assertFalse(B.absent_says_why({'absent': {}}, 'h2h'))
 
 
-class ARetiredBlockIsNotALoss(unittest.TestCase):
-    def test_the_retired_block_leaves_the_document_and_says_why(self):
-        doc = {'form': {'home': {'last5': [{'result': 'W'}]}}, 'form_identity': {'home': {}},
+class AComputedBlockIsAValue(unittest.TestCase):
+    """`form` was a retired block and is not one any more.
+
+    It was retired because its only source was a FotMob team page and that source is excluded. It is computed from
+    the centre's own finished results now (owner 2026-12-11, parent), so the sweep has nothing to say about it, a
+    path under it is a value that can be lost, and a row that publishes fewer results excuses the loss with a state
+    from the build's own vocabulary (`insufficient_history`) instead of with a sentence about a page.
+    """
+
+    def test_the_sweep_leaves_a_computed_block_alone(self):
+        doc = {'form': {'home': {'last5': [{'result': 'W'}]}},
                'has': {'form': True, 'venue': True}}
         B.retire_a_block_with_no_permitted_source(doc)
-        self.assertNotIn('form', doc)
-        self.assertNotIn('form_identity', doc)
-        self.assertIn('source_not_permitted', doc['absent']['form'])
-        self.assertFalse(doc['has']['form'])
-        self.assertTrue(doc['has']['venue'])
+        self.assertIn('form', doc)
+        self.assertTrue(doc['has']['form'])
+        self.assertIsNone((doc.get('absent') or {}).get('form'))
 
-    def test_no_path_under_it_is_a_loss(self):
-        self.assertFalse(B.is_loss('form'))
-        self.assertFalse(B.is_loss('form.home.last5[0].result'))
-        # and a field that is not retired is still judged
+    def test_a_path_under_it_is_a_value_that_can_be_lost(self):
+        self.assertTrue(B.is_loss('form'))
+        self.assertTrue(B.is_loss('form.home.last5[0].result'))
         self.assertTrue(B.is_loss('venue.name_ar'))
+
+    def test_insufficient_history_excuses_the_loss(self):
+        doc = {'absent': {'form': 'insufficient_history: the centre holds no finished match before this one '
+                                   'for the home team (0)'}}
+        self.assertTrue(B.absent_says_why(doc, 'form'))
+        self.assertTrue(B.absent_says_why(doc, 'form.home.last5[0].result'))
+        doc = {'absent': {'form': 'team_not_in_centre: the centre names this team nowhere'}}
+        self.assertTrue(B.absent_says_why(doc, 'form'))
 
 
 if __name__ == '__main__':

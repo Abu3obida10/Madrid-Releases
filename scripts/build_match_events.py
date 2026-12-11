@@ -849,6 +849,11 @@ def main(argv=None):
              _pages['downgraded_to_single_source'], _pages['left_with_no_page'], _pages['agreement_kept']))
     report_backfill = {'backfilled': backfilled, 'no_kickoff': len(no_kickoff), 'no_kickoff_keys': no_kickoff[:20]}
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    # owner rule 2026-12-11: no field named `_ar` carries a Latin spelling. 365 answers in Latin for the leagues it
+    # does not localise, and this lane wrote that answer straight into `player_ar`, `player_out_ar` and `assist_ar`
+    # (869 rows on 2026-12-11). The value moves to the Latin field and the row says what is missing. The count is
+    # printed with every run: a guard that walks nothing and says "fine" is the fault this print exists to expose.
+    _af = arabic_fields.report('match_events', arabic_fields.scrub(doc))
     with open(a.out, 'w', encoding='utf8') as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
     report = {'run_at': doc['updated_at'], 'window': {'back_h': a.hours_back, 'ahead_h': a.hours_ahead},

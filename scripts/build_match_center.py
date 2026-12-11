@@ -44,6 +44,8 @@ import elgoal_weekly  # one aggregator's weekly table, as one source, never over
 import datetime as dt
 import hashlib
 import json
+
+import arabic_fields
 import os
 import re
 from zoneinfo import ZoneInfo
@@ -7282,6 +7284,10 @@ def main(argv=None):
     _shaped = shape_the_rows(doc)
     print('state contract: %d row(s) carry provenance_state, match_status and fields{} beside what the app reads'
           % _shaped)
+    # owner rule 2026-12-11: no field named `_ar` carries a Latin spelling. The commentator rows carry a channel
+    # name in `channel_ar` and 24 of them are Latin brand names; the rule moves them to `channel_latin` and says the
+    # Arabic is missing. The count is printed: a sweep that reaches no row is a sweep that proves nothing.
+    _af = arabic_fields.report('match_center', arabic_fields.scrub(doc))
     changed, marker = save_feed(CENTER, doc)
     print('wrote match_center.json at %s (changed: %s)' % (marker, changed))
     return 0

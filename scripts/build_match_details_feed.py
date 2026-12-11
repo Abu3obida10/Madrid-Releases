@@ -28,6 +28,7 @@ already publish (stats, events, h2h).
 
 Usage: build_match_details_feed.py [--write] [--limit N] [--only-match KEY]
 """
+import arabic_fields  # noqa: E402  the one implementation of the `_ar` rule
 import name_script
 import player_names_rule as names_guard  # noqa: E402  the name map, asked before a name is left Latin
 import difflib
@@ -5644,6 +5645,9 @@ def a_field_states_the_language_it_is_in(doc):
     two different names for one thing is a question for a person, not something to overwrite.
     """
     absent = doc.setdefault('absent', {})
+    # how many `_ar` fields this document has, counted before anything is fixed: the number the guard reports, so a
+    # document whose shape changes under it shows up as a drop in the count instead of as a quiet "nothing to fix".
+    _fields_walked = len(arabic_fields.field_pairs(doc))
     blocks = []
     for path in ('venue', 'referee'):
         blk = doc.get(path)
@@ -5719,77 +5723,22 @@ def a_field_states_the_language_it_is_in(doc):
     # (1,088 rows), the country (438), a goal's assist, a lineup's team label, a competition name. The same three
     # outcomes as a name: the value moves to the field for its script when that field is empty, is dropped when the
     # other field already states it, and is dropped with a reason when there is nowhere to move it.
-    dropped = []
-    for path, blk, ar_key, latin_key in _arabic_field_pairs(doc):
-        value = blk.get(ar_key)
-        if script_of(value) != 'la':
-            continue
-        other = blk.get(latin_key) if latin_key else None
-        if other and script_of(other) == 'la':
-            if _fold_name(other) == _fold_name(value):
-                blk[ar_key] = None
-                absent[path] = ('the same value is already published under %s in the script it is written in'
-                                % latin_key)
-                dropped.append(path)
-            else:
-                conflicts.append(path)
-            continue
-        if latin_key and not other:
-            blk[latin_key] = value
-            blk[ar_key] = None
-            absent[path] = ('the source states this field in Latin script, so the value is published under %s and '
-                            'no Arabic spelling is invented' % latin_key)
-            moved.append(path)
-            continue
-        blk[ar_key] = None
-        blk[ar_key + '_absent'] = 'no_arabic_reading: the source states this field in Latin script only'
-        absent[path] = ('the source states this field in Latin script and there is no field for that script here, '
-                        'so it is published empty with this reason')
-        dropped.append(path)
+    # The rest of the document, through the one implementation of the rule this tree has: `arabic_fields.scrub`.
+    # It returns the count of fields it looked at, and that count is carried out of here - a guard that walks no row
+    # and reports nothing to fix is indistinguishable from a guard that is broken.
+    rest = arabic_fields.scrub(doc, absent)
+    moved += rest['moved']
+    removed += rest['removed']
+    dropped = rest['dropped']
+    conflicts += rest['conflicts']
 
     if moved or removed or dropped:
-        doc['name_language_fixes'] = {'moved': moved, 'removed': removed, 'dropped': dropped}
+        doc['name_language_fixes'] = {'moved': moved, 'removed': removed, 'dropped': dropped,
+                                      'fields_scanned': _fields_walked}
     if conflicts:
         doc['name_language_conflicts'] = conflicts
-    return {'moved': moved, 'removed': removed, 'dropped': dropped, 'conflicts': conflicts}
-
-
-# The Latin field that carries the same value as an `_ar` field, where the document has one. A pair that is not
-# here has no Latin home, and its value is dropped with a reason instead of being written into a field the app
-# does not read.
-ARABIC_LATIN_PAIRS = {
-    'name_ar': 'name_latin',
-    'city_ar': 'city', 'country_ar': 'country', 'player_ar': 'player_latin', 'assist_ar': 'assist_latin',
-    'team_ar': 'team_name_latin', 'venue_ar': 'venue_latin', 'stadium_ar': 'stadium',
-    'competition_ar': 'competition_latin', 'competition_full_ar': 'competition_full_latin',
-    'status_label_ar': 'status_label_latin', 'label_ar': 'label_latin', 'position_ar': 'position_latin',
-    'group_name_ar': 'group_name_latin', 'alt_ar': 'alt_latin', 'round_ar': 'round_latin',
-    'city_name_ar': 'city_name_latin', 'name_full_ar': 'name_full_latin', 'coach_ar': 'coach_latin',
-}
-# Subtrees that record what a document used to say, or what a source is called: not values the screen draws, and a
-# Latin word inside one of them is a record, not a name.
-_SCRIPT_FIELD_SKIP = {'absent', 'absent_dropped', 'coverage', 'provenance', 'sources', 'note', 'rule', 'reason',
-                      'renderings', 'values', 'stopped_removed', 'rekey', 'key_map', 'counts', 'source_urls'}
-
-
-def _arabic_field_pairs(doc):
-    """Every (path, dict, `_ar` key, Latin key) in the document, bookkeeping subtrees excluded."""
-    out = []
-    stack = [('', doc)]
-    while stack:
-        path, node = stack.pop()
-        if isinstance(node, dict):
-            for k, v in list(node.items()):
-                sub = '%s.%s' % (path, k) if path else str(k)
-                if isinstance(v, str):
-                    if k.endswith('_ar'):
-                        out.append((sub, node, k, ARABIC_LATIN_PAIRS.get(k)))
-                elif k not in _SCRIPT_FIELD_SKIP:
-                    stack.append((sub, v))
-        elif isinstance(node, list):
-            for i, x in enumerate(node):
-                stack.append(('%s[%d]' % (path, i), x))
-    return out
+    return {'moved': moved, 'removed': removed, 'dropped': dropped, 'conflicts': conflicts,
+            'scanned': _fields_walked}
 
 
 ENTITY_TEXT = re.compile(r'&(?:[a-zA-Z][a-zA-Z0-9]{1,10}|#[0-9]{1,6}|#x[0-9a-fA-F]{1,6});')

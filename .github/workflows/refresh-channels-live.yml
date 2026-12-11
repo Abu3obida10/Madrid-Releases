@@ -44,9 +44,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unit tests
         run: |
-          python3 scripts/run_tests.py tests.test_fixture_layer_merge tests.test_one_lane_publishes_match_channels tests.test_every_run_block_is_valid_bash
-          python3 scripts/run_tests.py tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels tests.test_every_run_block_is_valid_bash
-          python3 scripts/run_tests.py tests.test_apply_match_channels_patch tests.test_one_lane_publishes_match_channels tests.test_every_run_block_is_valid_bash
+          python3 scripts/run_tests.py tests.test_fixture_layer_merge tests.test_one_lane_publishes_match_channels
+          python3 scripts/run_tests.py tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels
+          python3 scripts/run_tests.py tests.test_apply_match_channels_patch tests.test_one_lane_publishes_match_channels
       - name: Channels lane (its own workflow so it shares the match-channels group)
         # 2026-12-06 08:19Z: this step used to sit before the state/commit/push step, so a stale-layer failure
         # would have taken ys_cards, stadium and referee down with it for a reason that has nothing to do with
@@ -177,7 +177,7 @@ jobs:
             git add -A -- . ':(exclude)match_channels.json'
             if git diff --cached --quiet; then echo "CHANNELS LANE: nothing to publish on attempt $i"; exit $REFRESH_RC; fi
             git commit -qm "channels: ysscores channel layer applied (fetch + apply in the live lane)"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_apply_match_channels_patch tests.test_one_lane_publishes_match_channels tests.test_every_run_block_is_valid_bash' bash scripts/push.sh; then echo "CHANNELS LANE: pushed on attempt $i"; exit $REFRESH_RC; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_apply_match_channels_patch tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then echo "CHANNELS LANE: pushed on attempt $i"; exit $REFRESH_RC; fi
             echo "CHANNELS LANE: push raced, rebuilding on the newest main in $((i*5))s"
             sleep $((i*5))
           done

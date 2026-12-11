@@ -84,7 +84,7 @@ jobs:
             # was written, read in the same job and never committed.
             python3 scripts/assert_nothing_written_is_left_unstaged.py
             git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_kickoff_reread_worker tests.test_one_lane_publishes_match_channels tests.test_every_run_block_is_valid_bash' bash scripts/push.sh; then echo "KICKOFF REREAD: pushed on attempt $i"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_kickoff_reread_worker tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then echo "KICKOFF REREAD: pushed on attempt $i"; exit 0; fi
             echo "KICKOFF REREAD: push raced, rebuilding on the newest main in $((i*5))s"
             sleep $((i*5))
           done

@@ -36,6 +36,12 @@ GATE_CMD=${GATE_CMD:-python3 scripts/team_country_gate.py --centre match_center.
 # pass is the same family as a step that cannot fail. It is still the whole suite, judged against the same
 # baseline every lane uses - a new failure blocks, a stale entry blocks, a known one is counted and reported.
 FULL_SUITE_CMD=${FULL_SUITE_CMD:-python3 scripts/run_tests.py}
+# 2026-12-11 (parent): a property of the whole repo, so it lives here and runs on every push rather than being copied
+# into the lanes. Three workflow edits in one day produced valid YAML and broken bash - a module name alone on a line
+# in the success branch of a push - and every check in the chain passed them, because that line is syntactically
+# perfect shell and fails only at runtime. A check copied into twenty-six lanes is a check that will be missing from
+# the twenty-seventh, and this file gets new lanes more often than it gets new tests.
+LINT_CMD=${LINT_CMD:-python3 scripts/run_tests.py tests.test_every_run_block_is_valid_bash}
 # Modules every lane depends on: a push that touches one of them runs the whole suite, not the lane's own set.
 SHARED_MODULES=${SHARED_MODULES:-scripts/feed_stamp.py scripts/match_identity.py scripts/ar_text.py scripts/net_url.py}
 DIFF_CMD=${DIFF_CMD:-git diff --name-only origin/main...HEAD}
@@ -64,8 +70,8 @@ TREE_BEFORE=$(git status --porcelain --untracked-files=all)
 mkdir -p "$RECEIPT_DIR"
 receipt="$RECEIPT_DIR/$sha.json"
 
-if [ -f "$receipt" ] && grep -q '"result": "ok"' "$receipt"; then
-  echo "receipt for $sha: the suite and the gate already passed on this tree"
+if [ -f "$receipt" ] && grep -q '"result": "ok"' "$receipt" && grep -q '"lint": "passed"' "$receipt"; then
+  echo "receipt for $sha: the lint, the suite and the gate already passed on this tree"
 else
   started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   # A lane declares its own suite in its own workflow file. Nothing here guesses it from the path, because a lane that
@@ -83,6 +89,12 @@ else
     done
   fi
   echo "push guard: suite = $why" >&2
+  status=0
+  bash -c "$LINT_CMD" || status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "refusing to push: the workflow lint failed (exit $status)" >&2
+    exit 1
+  fi
   status=0
   if [ -n "$SUITE_CMD" ]; then
     bash -c "$SUITE_CMD" || status=$?
@@ -104,6 +116,7 @@ else
 {
   "sha": "$sha",
   "result": "ok",
+  "lint": "passed",
   "suite": "passed",
   "gate": "passed",
   "started_at": "$started",

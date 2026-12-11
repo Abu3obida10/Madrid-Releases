@@ -199,8 +199,14 @@ def main(argv):
     if compared:
         ok = guard_baseline.compare('stats_guard', {'no_centre': len(fenced), 'dangling_key': len(dead_targets)},
                                     guard_baseline.path_for(__file__))
-    for p in problems + recorded:
+    # 2026-12-11 (parent): a line that says FAIL inside a run that exits 0 is a trap - the next reader takes it for
+    # a failure and deletes the check that protects the recorded rows. The word is the verdict, so it comes from the
+    # list the line is in: `problems` is a defect, `recorded` is a number that is known and counted against a baseline.
+    # The condition below is untouched: the run still fails on `problems` or on a rise above the baseline.
+    for p in problems:
         print('  FAIL ' + p)
+    for p in recorded:
+        print('  note ' + p)
     # The recorded numbers absorb only the defects they name. Everything else in `problems` is a new failure and
     # ends the run here, at whatever size the recorded numbers are.
     if problems or not ok:

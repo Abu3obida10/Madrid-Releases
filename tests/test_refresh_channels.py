@@ -1,4 +1,4 @@
-import datetime as dt, os, sys, unittest
+import contextlib, datetime as dt, io, os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
 import refresh_channels as R
 
@@ -127,17 +127,28 @@ class ALayerThatRaisesTurnsTheRunRed(unittest.TestCase):
         return name
 
     def test_a_layer_that_raises_is_recorded_not_only_printed(self):
+        # 2026-12-11 (parent): this test asserted on a message the function also prints, and the print carries the
+        # real `::error::` annotation the lane uses to turn a step red. So a green suite painted red lines on the run
+        # page - run 24 of match-channels-file printed "CHANNELS LANE: x apply failed: ValueError: boom" between a
+        # passing suite and its own `tests: 108 passed` line. A green suite that paints red trains everyone to ignore
+        # red, which is how a real one is missed later. The message is still asserted; the annotation is not emitted.
         def boom(args=None):
             raise AttributeError("'set' object has no attribute 'get'")
         name = self._module('fake_layer_that_raises', boom)
-        self.assertFalse(R.apply_layer_or_record(name, 'channel listing'))
+        with contextlib.redirect_stdout(io.StringIO()):
+            recorded = R.apply_layer_or_record(name, 'channel listing')
+        self.assertFalse(recorded)
         self.assertEqual(len(R.LAYER_FAILURES), 1)
         self.assertIn('channel listing apply failed', R.LAYER_FAILURES[0])
         self.assertIn("'set' object has no attribute 'get'", R.LAYER_FAILURES[0])
 
     def test_the_cycle_exits_non_zero_when_a_layer_raised(self):
         self.assertEqual(R.layer_exit_code([]), 0)
-        self.assertEqual(R.layer_exit_code(['x apply failed: ValueError: boom']), 1)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = R.layer_exit_code(['x apply failed: ValueError: boom'])
+        self.assertEqual(code, 1)
+        # the annotation is what makes the step red, so it is asserted here instead of being printed into the log
+        self.assertIn('::error::CHANNELS LANE: x apply failed', out.getvalue())
 
     def test_a_layer_that_applies_leaves_the_run_green(self):
         name = self._module('fake_layer_that_works', lambda args=None: 0)

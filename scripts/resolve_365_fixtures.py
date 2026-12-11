@@ -5,9 +5,12 @@ Why this exists (owner 2026-12-07): 153 of the centre's 495 fixtures carry no Fo
 details builder could not read them at all and skipped them without saying so. 365 states a venue
 (Arabic name, country), the appointed official, the round and the status on one game payload, and it
 has a page for those fixtures. What it needs is the game id, and nothing in this repo could find one
-for a fixture that is not today's: the allscores endpoint answers with today's card whatever dates it
-is given (measured 2026-12-07: startDate=2026-12-08 returned 136 games, every one of them on
-2026-12-07).
+for a fixture that is not today's. The allscores endpoint answers per date, so a past day is one request away -
+measured 2026-12-11 03:59Z: startDate=30/11/2026 returned 151 games, every one of them on 2026-11-30, and
+startDate=05/12/2026 returned 615 games, every one of them on 2026-12-05. A read on 2026-12-07 returned the
+07th's card whatever date it was given (startDate=2026-12-08 returned 136 games, every one on 2026-12-07), and
+that measurement is why the day listing below is still only used as a last resort and why no backfill was ever
+run: the endpoint honours the date now, and a day the resolver never queued can still be read.
 
 So the id is found from the competition instead:
   1. The competition's 365 id comes from data/competition_canonical.json (42 of 54 competitions carry

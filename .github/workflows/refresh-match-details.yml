@@ -132,6 +132,21 @@ jobs:
           RESOLVER_RC=$?
           set -e
           python3 scripts/record_resolver_run.py --exit-code "$RESOLVER_RC" --log /tmp/resolver.log
+          # 2026-12-11 (parent 06:31): the centre starts at 2026-11-29, so a club whose fixture is in the first
+          # week of the window has at most three finished matches behind it and `form` can never reach five. The
+          # results are not missing from the source - 365scores answers them per competition and per club - they
+          # were only never asked for outside the live window. This stage asks, and writes data/team_results_365.json
+          # for the details build to read. A refusal leaves the file marked partial with the count and every reason,
+          # and warns here instead of taking the run down: a partial day that says so is worth publishing, and the
+          # next cycle replaces it.
+          set +e
+          python3 scripts/build_team_results_365.py > /tmp/team_results_365.log 2>&1
+          TEAM_RESULTS_RC=$?
+          set -e
+          tail -3 /tmp/team_results_365.log || true
+          if [ "$TEAM_RESULTS_RC" -ne 0 ]; then
+            echo "::warning::team results: exit $TEAM_RESULTS_RC - the file says partial; see /tmp/team_results_365.log"
+          fi
           python3 scripts/build_match_details_feed.py --write
           # 2026-12-09 (parent 09:51): this comment used to say the seven day shards are "what the app asks for".
           # It was wrong, and the shards are gone with the builder that wrote them: the app reads lineups_index.json
@@ -193,7 +208,7 @@ jobs:
             fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "match_details cycle $(date -u +%H:%MZ): deep per-match dataset rebuilt"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory tests.test_unread_reason' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory tests.test_unread_reason tests.test_team_results_365' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files data/filgoal_match_pages.json match_details/index.json state.json
               # Owner 2026-12-08 (parent): publish first, then prove the run did what it exists to do - the run is
               # red if the push does not carry the bytes the builder wrote, or if the builder produced nothing.

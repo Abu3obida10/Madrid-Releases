@@ -4407,7 +4407,7 @@ CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'n
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
               'teams', 'players', 'table_full', 'team_rating')
 
-# Blocks a stopped row carries when this build read them from a published source. `HAS_FIELDS` is the ten blocks
+# Blocks a stopped row carries when this build read them from a published source. `HAS_FIELDS` is the blocks
 # the stop rule judges; these are the blocks that arrived beside them, and a stop that withheld them would be
 # dropping a value the build is holding, not guarding against an invention.
 CARRIED_BLOCKS = ('player_stats', 'lineups', 'channel', 'commentators', 'standings', 'scorers')
@@ -4417,7 +4417,7 @@ TEAM_CARRIED_BLOCKS = ('table_full', 'team_rating', 'top_scorer', 'assists_leade
 def team_blocks_carried(kept_teams, built_teams):
     """The per-side team blocks this build read, added to a stopped row that does not carry them yet.
 
-    `teams` is one of the ten blocks a stopped row keeps, so a side the published row already has wins the merge
+    `teams` is one of the blocks a stopped row keeps, so a side the published row already has wins the merge
     and only the blocks it is missing are filled. Each of these blocks states its own source and read time, so
     carrying one adds a stated value and never overwrites a value the published row carries.
     """

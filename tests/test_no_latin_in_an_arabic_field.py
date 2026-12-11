@@ -85,5 +85,60 @@ class TheShardWriters(unittest.TestCase):
         self.assertEqual(row['name_ar_source'], 'missing')
 
 
+class TheDocumentRule(unittest.TestCase):
+    """The rule on the document that ships, over every `_ar` field and not only the name fields."""
+
+    def _doc(self):
+        return {
+            'players': {'home': {'stars': [{'name_ar': 'Abubakr Rahmonqulov'}]}},
+            'teams': {'home': {'name_ar': 'Los Angeles FC', 'city_ar': 'Los Angeles, California',
+                               'country_ar': 'الولايات المتحدة'}},
+            'goals': [{'assist_ar': 'C. Reilly', 'player_ar': 'محمد صلاح'}],
+            'lineups': {'home': {'team_ar': 'Trabzonspor', 'status_label_ar': 'مؤكد'}},
+            'competition_ar': 'CAF Confederation Cup',
+            'channel': {'alt_ar': 'TIME Sport'},
+        }
+
+    def test_a_star_row_is_reached_and_his_name_moves_to_the_latin_field(self):
+        doc = self._doc()
+        b.a_field_states_the_language_it_is_in(doc)
+        row = doc['players']['home']['stars'][0]
+        self.assertNotIn('name_ar', row)
+        self.assertEqual(row['name_latin'], 'Abubakr Rahmonqulov')
+
+    def test_every_other_arabic_field_that_held_latin_is_empty_and_explained(self):
+        doc = self._doc()
+        b.a_field_states_the_language_it_is_in(doc)
+        self.assertIsNone(doc['teams']['home']['city_ar'])
+        self.assertEqual(doc['teams']['home']['city'], 'Los Angeles, California')
+        self.assertIsNone(doc['goals'][0]['assist_ar'])
+        self.assertEqual(doc['goals'][0]['assist_latin'], 'C. Reilly')
+        self.assertIsNone(doc['lineups']['home']['team_ar'])
+        self.assertEqual(doc['lineups']['home']['team_name_latin'], 'Trabzonspor')
+        self.assertIsNone(doc['competition_ar'])
+        self.assertEqual(doc['competition_latin'], 'CAF Confederation Cup')
+        self.assertIsNone(doc['channel']['alt_ar'])
+        self.assertEqual(doc['channel']['alt_latin'], 'TIME Sport')
+
+    def test_an_arabic_value_is_left_alone(self):
+        doc = self._doc()
+        b.a_field_states_the_language_it_is_in(doc)
+        self.assertEqual(doc['goals'][0]['player_ar'], 'محمد صلاح')
+        self.assertEqual(doc['teams']['home']['country_ar'], 'الولايات المتحدة')
+        self.assertEqual(doc['lineups']['home']['status_label_ar'], 'مؤكد')
+
+    def test_the_document_that_ships_has_no_arabic_field_holding_latin(self):
+        doc = self._doc()
+        b.a_field_states_the_language_it_is_in(doc)
+        self.assertEqual(arabic_fields_holding_latin(doc), [])
+
+    def test_a_value_with_nowhere_to_move_is_emptied_with_its_reason(self):
+        doc = {'h2h': {'rows': [{'no_meetings_ar': 'No meetings'}]}}
+        b.a_field_states_the_language_it_is_in(doc)
+        row = doc['h2h']['rows'][0]
+        self.assertIsNone(row['no_meetings_ar'])
+        self.assertIn('no_arabic_reading', row['no_meetings_ar_absent'])
+
+
 if __name__ == '__main__':
     unittest.main()

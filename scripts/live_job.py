@@ -711,6 +711,12 @@ def run(now, max_pages, pause, offline, fetch=get, sleep=time.sleep, skip_match_
         source='ysscores match pages (one GET per page, 62 s apart, stop on 403/429) joined to match_channels.json',
         rate_limits='one GET per page; at most %d GETs per hourly run; stop on 403/429' % max_pages,
         updated_at=iso(now), stopped=stopped,
+        # Pipeline parent 2026-12-11: this file carried no read clock on the fallback path at all, so a run that
+        # read the ys pages and found nothing new republished the bytes and left `last_read_utc` where the last
+        # worker read left it - 22:58:36Z while the lane kept publishing at 01:58 and 02:31. A run that reads says
+        # when it read, whether or not the rows moved; that is a different fact from `updated_at`, which is the
+        # content marker, and freshness_gate reads this one for match_live.
+        last_read_utc=iso(now),
         team_names_missing=_missing_names,
         team_names_qualified=_qualified,
         team_names_doubled_repaired=_doubled,

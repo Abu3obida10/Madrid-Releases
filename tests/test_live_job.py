@@ -79,6 +79,20 @@ class Run(unittest.TestCase):
 
 
 
+    def test_a_run_that_reads_stamps_the_read_clock(self):
+        """Pipeline parent 2026-12-11: the fallback republished match_live.json with no read clock, so a lane that
+        was reading looked exactly like a lane that had stopped. Measured on the served file: the worker's last
+        read was 22:58:36Z while the mirror published at 01:58 and 02:31, and neither publication could say it had
+        read anything. A run that read the pages says when."""
+        L.run(NOW, 40, 0, False, fetch=lambda u: (LIST if '/fixtures' in u else PAGE), sleep=lambda s: None)
+        live = json.load(open(os.path.join(self.d, 'match_live.json')))
+        self.assertEqual(live['last_read_utc'], '2026-12-01T11:00:00Z')
+        later = NOW + dt.timedelta(minutes=30)
+        L.run(later, 40, 0, False, fetch=lambda u: (LIST if '/fixtures' in u else PAGE), sleep=lambda s: None)
+        again = json.load(open(os.path.join(self.d, 'match_live.json')))
+        self.assertEqual(again['last_read_utc'], '2026-12-01T11:30:00Z')
+
+
 class RowKeyShape(unittest.TestCase):
     """The hourly rebuild must not put a name key back on a row whose ids it already carries.
 

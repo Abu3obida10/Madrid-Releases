@@ -284,6 +284,11 @@ def values(doc):
     return 1
 
 
+# 2026-12-11 (parent): not a stamp list, and not a candidate for one. These two fields declare the period a document
+# says it covers; window_of() reads them and window_mismatch() compares the served side with the committed one, so a
+# file whose window moved is a different claim about which days it describes. A stamp answers "when was this written",
+# which is a different question from "what does it cover", and merging the two would make a widened window read as a
+# rewrite. Exempted by name in tests/test_one_stamp_one_definition.py with this reason.
 WINDOW_FIELDS = ('window_from_utc', 'window_to_utc')
 
 

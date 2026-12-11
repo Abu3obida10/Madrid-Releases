@@ -96,8 +96,22 @@ def imports_of(source, module):
     return out
 
 
+# 2026-12-11 (parent): two lists on this tree are tuples of instants and are not stamp vocabularies. Exempting them
+# by name here, with the reason, is the difference between a baseline a reader can act on and a number they have to
+# guess at - the baseline used to hold both and said only "1", so the next person could not tell a real second
+# definition from a list that answers a different question.
+NOT_A_STAMP_DEFINITION = {
+    ('scripts/live_lane_guard.py', 'REPORTED_ONLY'):
+        'the fields inside live_ticks.json that describe the lane, printed for a human and used for nothing; '
+        'the stamp vocabulary answers "did the body change", this answers "what did the lane say about itself"',
+    ('scripts/check_served_matches_committed.py', 'WINDOW_FIELDS'):
+        'the two fields that declare the period a document covers; window_of/window_mismatch compare the served '
+        'and committed windows, which is a claim about which days the file describes, not when it was written',
+}
+
+
 def scan(root=ROOT):
-    """{relative path: how many stamp lists the file holds}."""
+    """{relative path: how many stamp lists the file holds}, not counting the named non-stamp lists."""
     files = []
     for d in DIRS:
         for dirpath, _dirnames, names in os.walk(os.path.join(root, d)):
@@ -110,8 +124,10 @@ def scan(root=ROOT):
                 found = assignments(fh.read())
         except (SyntaxError, UnicodeDecodeError):
             continue
+        rel = os.path.relpath(path, root)
+        found = [(n, line) for n, line in found if (rel, n) not in NOT_A_STAMP_DEFINITION]
         if found:
-            out[os.path.relpath(path, root)] = len(found)
+            out[rel] = len(found)
     return out
 
 
@@ -125,6 +141,21 @@ class OneDefinition(unittest.TestCase):
         grown = {p: (self.baseline.get(p, 0), n) for p, n in now.items() if n > self.baseline.get(p, 0)}
         self.assertEqual(grown, {}, 'a module kept its own list of stamp fields; import it from %s instead:\n%s'
                          % (CANON, '\n'.join('%s: %d -> %d' % (p, a, b) for p, (a, b) in sorted(grown.items()))))
+
+    def test_every_exemption_names_a_list_that_is_still_there(self):
+        """An exemption that outlived its list would silently cover the next list written under that name."""
+        for (path, name), reason in NOT_A_STAMP_DEFINITION.items():
+            with open(os.path.join(ROOT, path), encoding='utf-8') as fh:
+                found = [n for n, _ in assignments(fh.read())]
+            self.assertIn(name, found, '%s no longer holds %s; take the exemption out' % (path, name))
+            self.assertTrue(reason.strip(), 'the exemption for %s in %s carries no reason' % (name, path))
+
+    def test_the_baseline_holds_only_the_definition(self):
+        """The one entry the baseline may still carry, named, so the number is readable rather than remembered."""
+        self.assertEqual(sorted(self.baseline), ['scripts/stamp_fields.py'],
+                         'the baseline holds %s; a module outside the definition that still holds a stamp list is a '
+                         'second definition, and one inside it is the definition itself'
+                         % json.dumps(self.baseline, sort_keys=True))
 
     def test_a_file_that_holds_none_leaves_the_baseline(self):
         now = scan()

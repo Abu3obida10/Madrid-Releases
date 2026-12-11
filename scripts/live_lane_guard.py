@@ -30,6 +30,12 @@ import sys
 TOLERANCE_S = 900
 # fields inside live_ticks.json that describe the lane. They are reported for a human, and they are never the age:
 # the file cannot be its own clock.
+# 2026-12-11 (parent): this is NOT a second copy of the stamp vocabulary and must not be unified into one. It names
+# the fields inside live_ticks.json that describe the lane rather than the rows - the age it measured, the staleness
+# it saw, its own poll clock - and they are printed for a human at the bottom of this check and used for nothing. The
+# stamp vocabulary answers "did the body change"; this answers "what did the lane say about itself". It is a tuple of
+# instants, so the shape test in tests/test_one_stamp_one_definition.py sees a stamp list; it is exempted there by
+# name with this reason.
 REPORTED_ONLY = ('age_s', 'stale_ms', 'last_poll_utc', 'generated_utc')
 
 

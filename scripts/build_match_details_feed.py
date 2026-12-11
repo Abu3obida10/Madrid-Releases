@@ -1186,6 +1186,10 @@ NESTED_META = ('absent', 'dropped', 'stopped', 'key_mismatch', 'conflicts', 'ren
                # `stopped_removed.*` paths alone with not one real field among them, and 639 carried a
                # `stopped_removed.stopped_removed.*` path. A row that stops itself never publishes again.
                'stopped_removed', 'rejected_stop_names')
+# 2026-12-11 (parent): read by the nested path walk in the function below it (the `any(part in NESTED_NOT_A_VALUE ...)`
+# test), which decides whether a dotted path into a row names a value at all or only the provenance beside one. It is
+# not a stamp vocabulary: `read_at_utc` is in it because a read time inside a provenance node is bookkeeping for that
+# node, not a field a card shows. Exempted by name in tests/test_one_stamp_one_definition.py.
 NESTED_NOT_A_VALUE = ('provenance', 'sources', 'source', 'source_url', 'read_at_utc', 'source_key',
                       'name_ar_source', 'name_ar_alternate', 'name_ar_absent', 'name_ar_generated', 'note',
                       'reason', 'reasons', 'allowed', 'fields',

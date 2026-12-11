@@ -68,7 +68,7 @@ jobs:
           key: pages-cache-${{ github.run_id }}
           restore-keys: pages-cache-
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory
+        run: python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory tests.test_unread_reason
       - name: Read filgoal pages, rebuild the deep dataset, commit
         run: |
           set -euo pipefail
@@ -193,7 +193,7 @@ jobs:
             fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "match_details cycle $(date -u +%H:%MZ): deep per-match dataset rebuilt"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_details_feed tests.test_details_player_stats_from_365 tests.test_index_lineups_window tests.test_assert_fresh tests.test_details_drop_states tests.test_push_verify_directory tests.test_unread_reason' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files data/filgoal_match_pages.json match_details/index.json state.json
               # Owner 2026-12-08 (parent): publish first, then prove the run did what it exists to do - the run is
               # red if the push does not carry the bytes the builder wrote, or if the builder produced nothing.

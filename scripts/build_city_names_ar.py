@@ -46,6 +46,41 @@ def slug(name):
     return re.sub(r'[^a-z0-9]+', '-', (name or '').casefold()).strip('-')
 
 
+THREE_SIXTY_FIVE = ('365scores was tried once for a city and does not carry one: the game payload '
+                    '(web/game/?gameId=) prints the venue - id, Arabic stadium name, shortName, capacity, country - '
+                    'and no city, and web/venues/ and web/stadiums/ answer 404. Measured 2026-12-11.')
+
+
+def on_screen_cities(root):
+    """The cities the served centre actually shows: its own rows plus the venue city of the matches it carries."""
+    import glob
+    try:
+        with open(os.path.join(root, 'match_center.json'), encoding='utf-8') as fh:
+            mc = json.load(fh)
+    except (OSError, ValueError):
+        return set()
+    out = set()
+    keys = set()
+    for m in mc.get('matches') or []:
+        keys.add(m.get('match_key'))
+        for k in ('stadium_city', 'city'):
+            v = m.get(k)
+            if isinstance(v, str) and v.strip():
+                out.add(v.strip())
+    for path in glob.glob(os.path.join(root, 'match_details', '*.json')):
+        try:
+            with open(path, encoding='utf-8') as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if doc.get('match_key') not in keys:
+            continue
+        city = (doc.get('venue') or {}).get('city')
+        if isinstance(city, str) and city.strip():
+            out.add(city.strip())
+    return out
+
+
 def served_cities(root):
     """Every distinct city string in the served documents, with how many rows print it."""
     import glob
@@ -182,7 +217,8 @@ def main(argv=None):
             added += 1
         else:
             why = missing.get(city) or missing.get(head) or 'no English Wikipedia article answers for this city'
-            reasons[city] = {'reason': why, 'rows': cities[city]['rows'], 'at': now}
+            reasons[city] = {'reason': why, 'rows': cities[city]['rows'], 'at': now,
+                             'tried_365scores': THREE_SIXTY_FIVE}
 
     out = {'schema': 'city-names-ar/2',
            'block': 'city_names_ar',
@@ -192,14 +228,22 @@ def main(argv=None):
                     'transliterated and nothing is guessed: a city with no such link is listed in `reasons` with '
                     'the reason that was measured, and its rows publish no Arabic.'),
            'counts': {},
+           'sources_tried': {'arabic_wikipedia_via_enwiki_langlinks': 'the attestation a row uses',
+                             '365scores': THREE_SIXTY_FIVE},
            'rows': [rows[k] for k in sorted(rows)],
            'reasons': {k: reasons[k] for k in sorted(reasons)}}
+    screen = on_screen_cities(root)
     without = [c for c in cities if not any(r['from'] == c for r in out['rows'])]
     out['counts'] = {'cities_in_served_documents': len(cities),
                      'cities_with_arabic_in_the_table': len(out['rows']),
                      'cities_without_arabic': len(without),
                      'cities_with_a_written_reason': len([c for c in without if c in out['reasons']]),
                      'cities_arabic_guessed': 0,
+                     'cities_on_screen': len(screen),
+                     'cities_on_screen_with_arabic': len([c for c in screen
+                                                          if any(r['from'] == c for r in out['rows'])]),
+                     'cities_on_screen_without_arabic': len([c for c in screen
+                                                             if not any(r['from'] == c for r in out['rows'])]),
                      'rows_printing_a_city': sum(v['rows'] for v in cities.values())}
     print('cities %(cities_in_served_documents)d | table %(cities_with_arabic_in_the_table)d | '
           'without arabic %(cities_without_arabic)d | with a written reason %(cities_with_a_written_reason)d | '

@@ -14,6 +14,7 @@ import unittest
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SCRIPTS = os.path.join(ROOT, 'scripts')
 sys.path.insert(0, SCRIPTS)
+import check_every_lineup_file_is_indexed as guard  # noqa: E402
 import build_match_details as B
 import check_every_lineup_file_is_indexed as G
 
@@ -94,6 +95,43 @@ class TheCoverage(unittest.TestCase):
             G.ROOT = old
             import shutil
             shutil.rmtree(tmp)
+
+
+class AnUnexplainedShardFailsTheRun(unittest.TestCase):
+    """2026-12-11 (parent 18:24): the guard printed RESULT: UNINDEXED and returned 0. A guard that says failure and
+    reports success is worse than no guard, because the reader trusts it."""
+
+    def _tree(self, tmp, marked):
+        os.makedirs(os.path.join(tmp, 'lineups'), exist_ok=True)
+        os.makedirs(os.path.join(tmp, 'data'), exist_ok=True)
+        shard = os.path.join(tmp, 'lineups', 'a.json')
+        with open(shard, 'w', encoding='utf-8') as fh:
+            json.dump({'match_key': '2026-12-07|18:15|ys:2529|ys:102117'}, fh)
+        with open(os.path.join(tmp, 'lineups_index.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'matches': {}}, fh)
+        with open(os.path.join(tmp, 'data', 'lineup_shards_out_of_scope.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'shards': ([{'file': 'lineups/a.json', 'reason': 'out_of_scope_34'}] if marked else [])}, fh)
+
+    def test_a_shard_with_no_index_entry_and_no_reason_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._tree(tmp, marked=False)
+            old = guard.ROOT
+            guard.ROOT = tmp
+            try:
+                self.assertEqual(1, guard.main([]))
+            finally:
+                guard.ROOT = old
+
+    def test_a_shard_with_a_written_reason_is_skipped_and_the_run_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._tree(tmp, marked=True)
+            old = guard.ROOT
+            guard.ROOT = tmp
+            try:
+                self.assertEqual(0, guard.main([]))
+                self.assertEqual(guard.measure()['skipped_out_of_scope'], 1)
+            finally:
+                guard.ROOT = old
 
 
 if __name__ == '__main__':

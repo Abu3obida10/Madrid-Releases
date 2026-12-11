@@ -74,13 +74,25 @@ def measure():
         else:
             disagree.append((key, doc.get('match_key')))
     not_read = sorted(rel for rel in on_disk if rel not in named)
+    # A shard whose fixture the index does not carry because the centre carries 34 competitions by rule is absent
+    # on purpose. It is named in data/lineup_shards_out_of_scope.json with its key and its reason, and it is counted
+    # as skipped rather than refused - an explained absence and an unexplained one are different numbers.
+    skipped, unexplained = [], []
+    try:
+        with open(os.path.join(ROOT, 'data', 'lineup_shards_out_of_scope.json'), encoding='utf-8') as fh:
+            _skip = {str(e.get('file')) for e in (json.load(fh).get('shards') or []) if isinstance(e, dict)}
+    except (OSError, ValueError):
+        _skip = set()
+    for rel in not_read:
+        (skipped if rel in _skip else unexplained).append(rel)
     return {
         'lineup_files_on_disk': len(names),
         'index_entries': claimed,
         'lineup_coverage': {'claimed': claimed, 'verified': verified, 'not_read': len(not_read)},
-        'lineup_files_unindexed': len(not_read),
+        'lineup_files_unindexed': len(unexplained),
+        'skipped_out_of_scope': len(skipped),
         'entries_whose_file_disagrees': len(disagree),
-        'unindexed_sample': not_read[:10],
+        'unindexed_sample': unexplained[:10],
         'recovered_entries': (idx.get('counts') or {}).get('recovered', 0),
         'orphan_shards': len(idx.get('orphan_shards') or []),
     }
@@ -106,10 +118,14 @@ def main(argv):
             print('  ! %s' % rel)
         judged = m['lineup_files_on_disk']
         refused = m['lineup_files_unindexed']
-        print('judged %d · accepted %d · refused %d · lineup_files_unindexed %d'
-              % (judged, judged - refused, refused, refused))
+        skipped = m.get('skipped_out_of_scope') or 0
+        print('judged %d · accepted %d · skipped_out_of_scope %d · refused %d'
+              % (judged, judged - refused - skipped, skipped, refused))
         print('RESULT: %s' % ('CLEAN' if not refused else 'UNINDEXED'))
-    if args.enforce and m['lineup_files_unindexed']:
+    # 2026-12-11 (parent 18:24): a guard that prints UNINDEXED and returns 0 is worse than no guard, because the
+    # reader trusts it. A shard with no index entry and no written reason fails the run; --enforce is not needed to
+    # make it do what its own last line says.
+    if m['lineup_files_unindexed']:
         return 1
     return 0
 

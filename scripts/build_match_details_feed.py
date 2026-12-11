@@ -1584,7 +1584,13 @@ def note_dropped(doc, prev_row, allow=()):
     dropped = sorted(f for f in (doc.get('absent') or {})
                      if prev_has.get(f) and f not in BUILD_METADATA)
     allowed = sorted(f for f in dropped if f in (allow or ()))
-    stopped = [f for f in dropped if f not in allowed and is_loss(f) and not absent_says_why(doc, f)]
+    # A field the previous build published and this one cannot prove is a loss, whatever state it carries. The
+    # state says why the value is missing; it does not decide whether the row may publish without it. Excusing the
+    # state here made the guard dead: `not_probed` on a venue the last build published passed the row through, so a
+    # field could leave the screen with nothing stopped and nothing said. The excusal still applies where it is true
+    # - to a field the previous row never carried, which is not in `dropped` at all - and to a correction the build
+    # can prove, which is what `allow` is for.
+    stopped = [f for f in dropped if f not in allowed and is_loss(f)]
     if dropped:
         # A reason already written for these fields stands. A venue removed because it
         # was read from another match's page is not "no source read this cycle states it", and replacing the

@@ -58,6 +58,13 @@ jobs:
           # centre, by team ids, on its next run every 30 minutes. Publishing a whole JSON blob from two lanes is what
           # lost eight rebases in a row on 2026-12-11, whatever part of it each one changed.
           git checkout -- match_channels.json
+          # 2026-12-11 (parent): channel_merge_log.json is the channel lane's log, and this lane writes an entry into
+          # it as a side effect of the ids it resolves. The assert was taught to allow it (`--allow
+          # channel_merge_log.json`) and the lane still failed five pushes in a row, because the refusal that stopped
+          # it was not the assert: it was push.sh's own clean-tree check, which names every dirty path. A file this
+          # lane intends to discard is put back, not committed - the log belongs to the lane that publishes the file
+          # it describes, and an entry from a lane that discarded its write is a log entry about nothing.
+          git checkout -- channel_merge_log.json 2>/dev/null || true
           git add fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || git add fixture_layer.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json
           if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing to publish"; exit 0; fi
           # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This

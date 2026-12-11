@@ -166,6 +166,17 @@ def main():
     # nowhere, so the "old sources" line on the sources screen could never appear; `age_min` was carried forward
     # from an old build and read 0 for a five-day-old read. Both are computed here, from the stamps in the file.
     ms["stale_sources"] = source_ages(ms.get("source_freshness") or {}, rd)
+    # 2026-12-11 (parent): the page behind every row of this file is retired and cannot be re-read, so the file says
+    # so in its own name instead of looking like a verified layer. The rows and their read time stay exactly where
+    # they were: a deleted row cannot be checked, and livefeed_read_at_utc is the only honest date it has.
+    ms["verification"] = {
+        "status": "unverified",
+        "source": "live-feed.net/tv-guide (through sat_feeds.json)",
+        "source_retired": "2026-12-11",
+        "why": ("every live-feed row here was read once from a page we no longer read, and nothing in this file "
+                "verifies it. The rows are kept with livefeed_read_at_utc as their date, and a row stops being "
+                "unverified only when a source we still read confirms the same channel on the same transponder."),
+    }
     # 2026-12-08: this file's rows carry no id of their own, so they are not rekeyed here. The counter says how
     # much of it the centre's key space cannot reach, and how much of that the centre already maps from an old key.
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

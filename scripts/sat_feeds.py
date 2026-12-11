@@ -276,8 +276,36 @@ def fix_positions(matches, idx, vch):
     return stats
 
 
+VERIFICATION = {
+    "status": "unverified",
+    "source": "live-feed.net/tv-guide",
+    "source_retired": "2026-12-11",
+    "why": ("the page this file was read from is retired and cannot be re-read, so nothing here is verified. Every row "
+            "is kept exactly as it was read, with its read_at_utc, and a row stays unverified until a source we still "
+            "read confirms it. Keeping the rows and their date is the point: a deleted row cannot be checked."),
+}
+
+
+def stamp_unverified(path=None):
+    """Write the verification block onto the file that is already here, without reading the retired page.
+
+    The file cannot be rebuilt (fetch() raises), so the marker is stamped by this function rather than typed into
+    the JSON: one writer, one shape, and the dates are left exactly as they were read.
+    """
+    p = path or os.path.join(ROOT, "sat_feeds.json")
+    d = json.load(open(p, encoding="utf8"))
+    before = d.get("read_at_utc")
+    d["verification"] = dict(VERIFICATION)
+    json.dump(d, open(p, "w", encoding="utf8"), ensure_ascii=False, indent=1)
+    assert json.load(open(p, encoding="utf8")).get("read_at_utc") == before, "the read date moved"
+    return {"read_at_utc": before, "matches": len(d.get("matches") or []), "verification": d["verification"]["status"]}
+
+
 def main():
     args = sys.argv[1:]
+    if "--stamp-unverified" in args:
+        print("stamped:", stamp_unverified())
+        return
     if "--fix-positions-only" in args:
         p = os.path.join(ROOT, "sat_feeds.json")
         d = json.load(open(p, encoding="utf8"))
@@ -310,6 +338,7 @@ def main():
     for m in new: keep[k(m)] = m
     d["matches"] = sorted(keep.values(), key=lambda m: m["kickoff_utc"])
     d["read_at_utc"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    d["verification"] = dict(VERIFICATION)
     d["fields"]["channels[]"] = "channel, commentator|null, country (as labelled by the page), satellites[], online_or_no_satellite_stated?"
     d["fields"]["satellites[]"] = "satellite, position (e.g. 26.0E, 7.0W), frequency_mhz, polarity (H/V), symbol_rate, narrow_beam?"
     json.dump(d, open(p, "w", encoding="utf8"), ensure_ascii=False, indent=1)

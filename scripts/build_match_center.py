@@ -6768,6 +6768,36 @@ def settle_channel_provenance(doc):
     return not_checked, none_available
 
 
+def broadcast_scope_gap_counts(rows):
+    """Rows that name a channel and do not say which audience it is for - and rows that say nothing about that.
+
+    2026-12-11 (parent): 40 rows carry a channel and a null `broadcast_scope`, and the channel record itself carries
+    no scope either (their match_channels.json row has no channels at all, so the centre kept a channel nothing
+    states the audience of). Two numbers, because they are two facts: a row with a channel and no scope is a gap,
+    and a row with a channel, no scope and no reason is a silent gap. Merging them is how the bigger number stops
+    being read.
+    """
+    looked = named = without = silent = 0
+    silent_keys = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        looked += 1
+        if not (row.get('channel_ar') or row.get('channels')):
+            continue
+        named += 1
+        if row.get('broadcast_scope'):
+            continue
+        without += 1
+        if not (row.get('broadcast_scope_absent') or row.get('broadcast_scope_reason')):
+            silent += 1
+            silent_keys.append(row.get('match_key') or row.get('canon'))
+    return {'rows_looked_at': looked, 'rows_with_a_channel': named, 'rows_without_scope': without,
+            'rows_without_scope_or_reason': silent, 'silent_keys': silent_keys,
+            'counts': 'a row with a channel and no scope is a gap; a row with a channel, no scope and no reason is a '
+                      'silent gap, and only the second is a defect in the row itself'}
+
+
 def matches_without_kickoff_counts(rows):
     """Every row whose start time no source has published, and every such row that also says nothing about it.
 
@@ -7162,6 +7192,19 @@ def main(argv=None):
     # 2026-12-11 (parent 18:05): the number of matches nobody knows the start time of, and of those, the ones that
     # also say nothing about it. Both travel in the file, because a count that lives only in a build log is a count
     # no reader of the feed can check, and the second number is the defect the first one hides.
+    # 2026-12-11 (parent): the channel is named and the audience is not. The row says which of the two it is, so a
+    # gap with a written reason is never counted as a silent one.
+    for _row in doc['matches']:
+        if (_row.get('channel_ar') or _row.get('channels')) and not _row.get('broadcast_scope') \
+                and not (_row.get('broadcast_scope_absent') or _row.get('broadcast_scope_reason')):
+            _row['broadcast_scope_absent'] = 'no_scope_recorded'
+            _row['broadcast_scope_reason'] = ('this row names a channel and no record states which audience it is '
+                                              'for; the channel record itself carries no scope')
+    doc['broadcast_scope_gap'] = broadcast_scope_gap_counts(doc['matches'])
+    print('broadcast_scope_gap: %d of %d row(s) name a channel, %d have no scope, %d of those say nothing about it'
+          % (doc['broadcast_scope_gap']['rows_with_a_channel'], doc['broadcast_scope_gap']['rows_looked_at'],
+             doc['broadcast_scope_gap']['rows_without_scope'],
+             doc['broadcast_scope_gap']['rows_without_scope_or_reason']))
     doc['matches_without_kickoff'] = matches_without_kickoff_counts(doc['matches'])
     _mwk = doc['matches_without_kickoff']
     print('matches_without_kickoff: %d row(s) (%s); rows with no written reason: %d%s'

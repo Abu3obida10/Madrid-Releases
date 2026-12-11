@@ -3163,7 +3163,11 @@ def record_list_churn(doc, on_disk):
 HOLD_READS = 3
 
 
-def _tables_of(rec):
+def _tables_of_record(rec):
+    """2026-12-11 (parent): this was a second `_tables_of`, defined 2,700 lines after the first, so it silently
+    replaced it at import and every call to the two-argument one raised TypeError - the tables build refused
+    every file for hours while the run said only "refused at least one file". Two functions, two names.
+    """
     """Every table list a competition record publishes: its own, then each merged spelling's copy.
 
     The same row is published under the competition and under every spelling merged into it, so a leaf that leaves
@@ -3203,7 +3207,7 @@ def hold_shorter_forms(doc, on_disk):
         old = old_comps.get(name)
         if not isinstance(rec, dict) or not isinstance(old, dict):
             continue
-        for new_tables, old_tables in zip(_tables_of(rec), _tables_of(old)):
+        for new_tables, old_tables in zip(_tables_of_record(rec), _tables_of_record(old)):
             by_name = {t.get('name_ar'): t for t in old_tables if isinstance(t, dict)}
             for table in new_tables:
                 if not isinstance(table, dict):

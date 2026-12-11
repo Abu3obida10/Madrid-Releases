@@ -64,7 +64,7 @@ class TheWholeSuiteIsMeasuredInGroups(unittest.TestCase):
         self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
         self.assertIn("STATE: complete", second.stdout)
         # two groups, three tests each, from the stub runner: the aggregate is the sum, not one group's number
-        self.assertIn("tests: 6 passed, 0 failed, 0 errors", second.stdout)
+        self.assertIn("tests: 6 passed, 0 skipped, 0 failed, 0 errors", second.stdout)
 
     def test_a_changed_tree_is_a_different_key(self):
         first = self.suite("--status")

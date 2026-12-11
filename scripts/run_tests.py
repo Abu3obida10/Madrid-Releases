@@ -146,9 +146,23 @@ def main(argv):
     stale = sorted(k for k in known_ids if k.startswith(prefixes) and k not in broke_bases)
     # A test whose subtest failed is not a pass: count the tests that broke, top-level and subtest owners alike.
     broke_tests = set(result.failed) | set(result.errored) | result.sub_parents
-    passed = suite.countTestCases() - len(broke_tests)
+    # Pipeline parent 2026-12-11: a skipped test was counted as a pass, so `N passed` covered tests that asserted
+    # nothing on this run - and a skip that only shows up in verbose output is a skip nobody sees. The count is by
+    # test, not by skip event (a loop of subtests can skip many times in one test), and the summary line carries it
+    # so the number a reader looks at every run says how many tests did not judge anything this time.
+    skipped_tests = set()
+    for test, reason in result.skipped:
+        ident = test.id() if hasattr(test, 'id') else str(test)
+        skipped_tests.add(ident.split(' (', 1)[0])
+    skipped_tests -= broke_tests
+    passed = suite.countTestCases() - len(broke_tests) - len(skipped_tests)
 
-    print('tests: %d passed, %d failed, %d errors' % (passed, len(result.failed), len(result.errored)))
+    print('tests: %d passed, %d skipped, %d failed, %d errors'
+          % (passed, len(skipped_tests), len(result.failed), len(result.errored)))
+    for test, reason in result.skipped:
+        lines = (reason or '').strip().splitlines()
+        print('  skip  %s: %s' % (test.id() if hasattr(test, 'id') else test,
+                                  lines[0] if lines else 'no reason given'))
     print('subtests: %d failed' % len(result.subfailed))
     print('known: %d, new: %d, stale: %d' % (len(known_hit), len(new), len(stale)))
     for t in known_hit:

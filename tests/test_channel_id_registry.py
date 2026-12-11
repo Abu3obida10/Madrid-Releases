@@ -74,9 +74,12 @@ class ChannelIdRegistry(unittest.TestCase):
         # is rebuilt: it is a wait, not an exemption.
         if bad:
             self.skipTest('waiting for the cycle that runs channel_merge with the fill pass: %d row(s) on the '
-                          'committed match_channels.json still name a registry channel and carry no id (%r). '
-                          'scripts/check_served.py asserts the same thing on the served file.'
-                          % (len(bad), bad[:5]))
+                          'committed match_channels.json still name a registry channel and do not carry its id (%r). '
+                          'When the fill pass has run, this test stops skipping and asserts that every such row '
+                          'carries the registry id of the name it holds - 0 rows left - and it fails if even one '
+                          'row names a registry channel and holds a different id. Until then the same assertion '
+                          'runs on the served file in scripts/check_served.py, which is where a guard on a '
+                          'published artifact belongs.' % (len(bad), bad[:5]))
         self.assertEqual(bad, [], 'row names a registry channel but carries another id (match, name, id): %r' % (bad[:20],))
 
 

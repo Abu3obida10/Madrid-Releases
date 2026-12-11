@@ -54,7 +54,9 @@ RUNNER = os.path.join(ROOT, "scripts", "run_tests.py")
 TESTS = os.path.join(ROOT, "tests")
 GROUPS = 6
 
-SUMMARY = re.compile(r"^tests: (\d+) passed, (\d+) failed, (\d+) errors", re.M)
+# 2026-12-11 (0294): the runner prints a skipped count between passed and failed. A skip is not a pass, so it
+# is matched and summed on its own line rather than being read as a missing summary.
+SUMMARY = re.compile(r"^tests: (\d+) passed, (?:(\d+) skipped, )?(\d+) failed, (\d+) errors", re.M)
 BASELINE = re.compile(r"^known: (\d+), new: (\d+), stale: (\d+)", re.M)
 
 
@@ -176,8 +178,9 @@ def run_group(sdir, index, mods):
         "rc": rc,
         "seconds": round(time.time() - started, 1),
         "passed": int(s.group(1)) if s else 0,
-        "failed": int(s.group(2)) if s else 0,
-        "errors": int(s.group(3)) if s else 0,
+        "skipped": int(s.group(2) or 0) if s else 0,
+        "failed": int(s.group(3)) if s else 0,
+        "errors": int(s.group(4)) if s else 0,
         "known": int(b.group(1)) if b else 0,
         "new": int(b.group(2)) if b else 0,
         "stale": int(b.group(3)) if b else 0,
@@ -293,9 +296,10 @@ def main():
             len(done), len(groups), key, ",".join(str(i) for i in missing)))
         return 2
 
-    totals = {k: sum(done[i][k] for i in done) for k in
-              ("passed", "failed", "errors", "known", "new", "stale")}
-    print("tests: %d passed, %d failed, %d errors" % (totals["passed"], totals["failed"], totals["errors"]))
+    totals = {k: sum(done[i].get(k, 0) for i in done) for k in
+              ("passed", "skipped", "failed", "errors", "known", "new", "stale")}
+    print("tests: %d passed, %d skipped, %d failed, %d errors" % (
+        totals["passed"], totals["skipped"], totals["failed"], totals["errors"]))
     print("known: %d, new: %d, stale: %d" % (totals["known"], totals["new"], totals["stale"]))
     print("STATE: complete, %d groups, %.0fs of work this invocation" % (len(groups), time.time() - started))
     stale_names = [n for i in done for n in done[i].get("stale_names", [])]

@@ -94,6 +94,24 @@ def _age_minutes(fetched, now):
     return int((ref - then).total_seconds() // 60)
 
 
+def newest_page_read(doc):
+    """The newest `last_attempt_at` across the filgoal page records, or None.
+
+    2026-12-11 (parent): `source_freshness.filgoal` in this file was a stamp nothing writes. It read
+    2026-12-05T02:05:35Z - 8,504 minutes old against a 1,560 minute threshold - so `stale_sources` named filgoal and
+    the sources screen drew "مصادر قديمة: filgoal" every day, while `data/filgoal_match_pages.json` recorded a page
+    read for 98 fixtures that same morning. A dead stamp on a live source: the alarm was real in form and false in
+    substance. The clock that exists is the page reader's own, one `last_attempt_at` per page, and this reads it
+    instead of inventing a writer.
+    """
+    best = None
+    for rec in ((doc or {}).get("matches") or {}).values():
+        stamp = str((rec or {}).get("last_attempt_at") or "").strip()
+        if stamp and (best is None or stamp > best):
+            best = stamp
+    return best
+
+
 def source_ages(freshness, now):
     """Write each source's age and threshold, and return the names whose age is past their threshold.
 
@@ -165,6 +183,17 @@ def main():
     # source_freshness بعتبة حقيقية لكل مصدر." `stale_sources` was read by build_sources.py:114 and written
     # nowhere, so the "old sources" line on the sources screen could never appear; `age_min` was carried forward
     # from an old build and read 0 for a five-day-old read. Both are computed here, from the stamps in the file.
+    # 2026-12-11 (parent): filgoal's age comes from the page reader, not from a stamp nothing writes. Measured before
+    # this change: the block said 2026-12-05T02:05:35Z while data/filgoal_match_pages.json held 574 page records with
+    # `last_attempt_at`, the newest 2026-12-11T08:23:02Z and 98 of them that same day. The alarm stays - it just gets
+    # a clock behind it that moves.
+    _fg_pages = load("filgoal_match_pages.json")
+    _fg_newest = newest_page_read(_fg_pages)
+    if _fg_newest:
+        _fg_row = ms.setdefault("source_freshness", {}).setdefault("filgoal", {})
+        _fg_row["fetched_at_utc"] = _fg_newest
+        _fg_row["rows"] = len((_fg_pages or {}).get("matches") or {})
+        _fg_row["read_source"] = "data/filgoal_match_pages.json (newest last_attempt_at)"
     ms["stale_sources"] = source_ages(ms.get("source_freshness") or {}, rd)
     # 2026-12-11 (parent): the page behind every row of this file is retired and cannot be re-read, so the file says
     # so in its own name instead of looking like a verified layer. The rows and their read time stay exactly where

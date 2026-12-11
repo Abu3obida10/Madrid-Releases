@@ -57,5 +57,33 @@ class TheAgeIsMeasured(unittest.TestCase):
             self.assertIn("d.get('stale_sources')", fh.read())
 
 
+
+
+class TheFilgoalAgeComesFromThePageReader(unittest.TestCase):
+    """A stamp nothing writes aged forever while the source was being read every day.
+
+    Measured 2026-12-11: `source_freshness.filgoal` read 2026-12-05T02:05:35Z (8,504 minutes against a 1,560 minute
+    threshold) while data/filgoal_match_pages.json held 574 page records, the newest `last_attempt_at`
+    2026-12-11T08:23:02Z and 98 of them that same day. The alarm was real in form and false in substance.
+    """
+
+    def test_the_newest_page_read_wins(self):
+        doc = {'matches': {'a': {'last_attempt_at': '2026-12-10T13:32:04Z'},
+                           'b': {'last_attempt_at': '2026-12-11T08:23:02Z'},
+                           'c': {'error': 'blocked', 'tried': True}}}
+        self.assertEqual(B.newest_page_read(doc), '2026-12-11T08:23:02Z')
+
+    def test_no_page_reads_is_not_a_stamp(self):
+        self.assertIsNone(B.newest_page_read(None))
+        self.assertIsNone(B.newest_page_read({}))
+        self.assertIsNone(B.newest_page_read({'matches': {'a': {'last_attempt_at': None}}}))
+
+    def test_the_block_is_written_from_the_pages_file_before_the_ages_are_computed(self):
+        src = open(os.path.join(ROOT, 'scripts', 'build_match_satellite.py'), encoding='utf-8').read()
+        self.assertIn('filgoal_match_pages.json', src)
+        self.assertIn('newest_page_read(_fg_pages)', src)
+        self.assertLess(src.index('_fg_newest'), src.index('ms["stale_sources"] = source_ages('),
+                        'the age is computed from the block, so the block has to be set first')
+
 if __name__ == '__main__':
     unittest.main()

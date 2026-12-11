@@ -72,6 +72,13 @@ SKIP = {
     "ds_cards.json", "ds_tables.json", "ds_history.json", "pair_overlay.json",
     "pair_overlay_v4_delta.json", "pair_overlay_v6_state.json", "pair_overlay_v10_sources.json",
     "ys_lineups_history.json",
+    # 2026-12-11 (parent): the publisher writes manifest.json from `ls -1 *.json` in the tree it is about to commit
+    # and it excludes itself (scripts/file_manifest_guard.py); the worker never serves it
+    # (scripts/check_served_matches_committed.py REPO_ONLY says so by name). A root json MAIN does not know falls
+    # into the fallback group, so it was listed under a lane that does not write it and its rows were not counted -
+    # a report about the wrong writer, which is worse than no row. An index of the commit is not served data, and a
+    # freshness row for it would only repeat the publish minute.
+    "manifest.json",
 }
 # Every instant a file may report for itself, in read order: a stamp first, then a field that describes the write,
 # then a source read time. The list is not kept here - a file that reports one of these under a name this module

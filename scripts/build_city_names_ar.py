@@ -225,7 +225,13 @@ def main(argv=None):
             reasons.pop(city, None)
             added += 1
         else:
-            why = missing.get(city) or missing.get(head) or 'no English Wikipedia article answers for this city'
+            # 2026-12-11: prefer the reason for the name the world actually knows (the part before the comma)
+            # over the reason for the whole label. 'no article is titled "Cleethorpes, North East Lincolns"' says
+            # the lookup failed on a truncated label, not that the town has no Arabic; the second try answered that.
+            head_why = missing.get(head) if head and head != city else None
+            why = head_why or missing.get(city) or 'no English Wikipedia article answers for this city'
+            if head_why and city in missing and missing[city] != head_why:
+                why = '%s; the whole label %r was asked too: %s' % (head_why, city, missing[city])
             reasons[city] = {'reason': why, 'rows': cities[city]['rows'], 'at': now,
                              'tried_365scores': THREE_SIXTY_FIVE}
 

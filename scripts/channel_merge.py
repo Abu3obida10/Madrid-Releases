@@ -298,6 +298,53 @@ def collapse_one_row_per_channel(doc, registry=None):
     return st
 
 
+def fill_channel_ids_on_every_row(rows, chans=None):
+    """Give a row its channel id from the registry name, on every row in the published file.
+
+    Pipeline parent 2026-12-11: `main()` splits the file into `rows` and `hidden_rows`, runs every pass on `rows`,
+    and then publishes `file_rows = rows + hidden_rows`. So 245 of 1051 published rows carried fields no pass ever
+    touched, and a reader could not tell that from a field that is genuinely empty. Measured on the served file:
+    three rows named «المغربية الرياضية» carried no channel id while the registry has it under the same folded name,
+    and the `pairs[]` row on the same match carried it already - the name resolved, the pass never saw the row.
+
+    The rule this pass is allowed to exist under, and the reason `collapse_one_row_per_channel` may NOT be moved onto
+    `file_rows`: **a pass that only fills may run on every row in the published file; a pass that can merge, delete or
+    rewrite may run only on the visible rows.** This one sets `channel_id` where it is empty and does nothing else -
+    it never merges two rows, never drops a parent, never rewrites a value that is there.
+
+    An entry whose `channel_id_state` says why its id is null (a bare platform label wearing one of its channels'
+    ids) is left exactly as it is: that null is a decision, not a gap.
+    """
+    chans = chans if chans is not None else registry_channels()
+    by_name = {}
+    for c in chans:
+        if not c.get('channel_id'):
+            continue
+        for s in [c.get('channel_ar')] + list(c.get('aliases_ar') or []):
+            if s:
+                by_name.setdefault(_rid(s), c['channel_id'])
+        by_name.setdefault(_rid(c['channel_id']), c['channel_id'])
+    filled = 0
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        for key in ('broadcasts', 'pairs'):
+            for e in r.get(key) or []:
+                if not isinstance(e, dict) or e.get('channel_id') or e.get('channel_id_state'):
+                    continue
+                nm = _rid(e.get('channel'))
+                want = None
+                for cand in label_candidates(nm):
+                    want = by_name.get(cand)
+                    if want:
+                        break
+                if want:
+                    e['channel_id'] = want
+                    e['channel_id_source'] = 'channel_merge.py: exact registry name (fill on a row no merge reaches)'
+                    filled += 1
+    return filled
+
+
 def read_ysscores(rows, ids):
     """ysscores is the layer already applied to pairs[]: it is the only source that carries both fields."""
     out, n = {}, 0
@@ -1944,6 +1991,12 @@ def main():
           'fields' % singles_filled)    # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
     # platform). An added row may carry no platform; a platform the file already carried may not be lost.
     file_rows = rows + hidden_rows
+    # A pass that only fills runs on every row in the published file; a pass that can merge or delete runs on `rows`
+    # only. The id repair lives inside `collapse_one_row_per_channel`, which merges and drops, so it cannot be moved
+    # here - this is the fill-only half of it, and its count is published so a silent zero is visible.
+    _ids_filled = fill_channel_ids_on_every_row(file_rows)
+    if _ids_filled:
+        print('channel ids filled on rows no merge pass reaches: %d' % _ids_filled)
     entries, value, null = platform_counts(file_rows)
     recorded, blocking = platform_losses(prev_platform, file_rows)
     floor = None if prev_value is None else prev_value - len(recorded)
@@ -1988,7 +2041,8 @@ def main():
                     'into match_channels.json - attribution is here only'),
            'sources': health,
            'counts': {'merged_rows': merged_rows, 'disputed_rows': len(disputed), 'changes': len(changes),
-                      'platform_entries': entries, 'platform_value': value, 'platform_null': null},
+                      'platform_entries': entries, 'platform_value': value, 'platform_null': null,
+                      'channel_ids_filled_on_rows_no_merge_reaches': _ids_filled},
            'changes': (prev.get('changes') or [])[-200:] + changes}
     # Pipeline parent 2026-12-11: the same rule the centre builder runs, on this file's rows. Measured on the served
     # channels file: 27 rows named their own live key inside `rejected_legacy_keys`, 6 inside `legacy_keys`, and 29

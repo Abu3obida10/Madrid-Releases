@@ -57,6 +57,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from write_attempt import nonnull, record_refusal, write_attempt  # noqa: E402  the one attempt record every guard writes
 from league_scorers_guard import (league_of, body_is_sourced, pick_stats_urls, repair_unsourced,  # noqa: E402
                                   guard_no_copies)
+from scorer_row_names import re_resolve_names  # noqa: E402  re-derived names on carried rows
 
 now = datetime.datetime.now(datetime.timezone.utc)
 nows = now.strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -271,6 +272,10 @@ for r in res:
         r['status'] = 'season_unverified'
         r['scorers'] = []
         r['assists'] = []
+# 2026-12-11 (parent): a carried row is re-derived, not copied. competition_ar above was already re-resolved; the
+# team name was not, so a row written before its team reached team_crests.json stayed empty for good - measured on
+# the served file: 20 rows with an empty team_ar whose id the crests file already carries a name for.
+re_resolve_names(res, tn)
 res = [r for r in res if r['fotmob_league_id'] != 1000004282]
 # a table with no source of its own is another competition's rows wearing this one's name:
 # drop it on the row, then refuse the write outright if two competitions still carry the same rows at one stamp

@@ -9746,6 +9746,24 @@ def main():
              ', '.join('%s %d' % kv for kv in sorted(_has_before['by_field'].items())) or 'none',
              _has_corrected, _reasons_written))
 
+    # 2026-12-11 (parent 18:19): two letters the app font does not draw are written into names all over this tree -
+    # ک and ی are the same two letters as ك and ي on a Persian keyboard, so normalising them changes no word. گ and چ
+    # are different letters, so they are left exactly where they are: turning one into غ or تش is a decision about a
+    # name, and a name decision belongs in a table with evidence, not in a pass.
+    _glyph_before, _glyph_after, _glyph_changed = {}, {}, 0
+    for _mk, _doc in docs.items():
+        if not isinstance(_doc, dict):
+            continue
+        _res = arabic_fields.normalise_arabic_letters(_doc)
+        for _k, _v in (_res['before'] or {}).items():
+            _glyph_before[_k] = _glyph_before.get(_k, 0) + _v
+        for _k, _v in (_res['after'] or {}).items():
+            _glyph_after[_k] = _glyph_after.get(_k, 0) + _v
+        _glyph_changed += _res['changed_strings']
+    print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten over %d document(s))'
+          % (json.dumps(_glyph_before, ensure_ascii=False), json.dumps(_glyph_after, ensure_ascii=False),
+             _glyph_changed, len(docs)))
+
     # 2026-12-11 (parent 18:17): the lineup is a block the index never named, and 232 lineup files sit on fixtures
     # the index does not carry - a published file nothing reads. Every row now states whether it has one, and a row
     # that does not says so with the read-act token: nobody has read a lineup for it, which is not a source saying
@@ -9824,6 +9842,12 @@ def main():
                          not_read=sum(1 for r in index_rows.values() if not (r.get('has') or {}).get('lineups')),
                          rows_looked_at=len(index_rows))),
         'form_full': _form_full,
+        'arabic_chars_without_glyph': {'before': _glyph_before, 'after': _glyph_after,
+                                       'strings_rewritten': _glyph_changed,
+                                       'rows_looked_at': len(docs),
+                                       'counts': 'letters the app font cannot draw, counted in the published '
+                                                 'Arabic fields before and after the pass; gaf and tcheh are '
+                                                 'left to the name tables, not to this pass'},
         'has_vs_document': _has_before,
         'coverage_absent_reasons': cov_reasons,
         'coverage_read_act_reasons': coverage_read_act_reasons(index_rows, cov_counts),

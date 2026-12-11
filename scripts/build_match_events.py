@@ -20,6 +20,7 @@ Rules this builder keeps:
 
 Usage: build_match_events.py [--hours-back 48] [--hours-ahead 0] [--limit N] [--budget-seconds S]
 """
+import arabic_fields
 import name_script
 import argparse, datetime as dt, difflib, json, os, re, sys, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
@@ -855,6 +856,10 @@ def main(argv=None):
     # printed with every run: a guard that walks nothing and says "fine" is the fault this print exists to expose.
     _af = arabic_fields.report('match_events', arabic_fields.scrub(doc))
     with open(a.out, 'w', encoding='utf8') as f:
+        _glyph = arabic_fields.normalise_arabic_letters(doc)
+        print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten)'
+              % (json.dumps(_glyph['before'], ensure_ascii=False), json.dumps(_glyph['after'], ensure_ascii=False),
+                 _glyph['changed_strings']))
         json.dump(doc, f, ensure_ascii=False, indent=1)
     report = {'run_at': doc['updated_at'], 'window': {'back_h': a.hours_back, 'ahead_h': a.hours_ahead},
               'candidates': len(todo), 'built': len(built), 'skipped': len(skipped),

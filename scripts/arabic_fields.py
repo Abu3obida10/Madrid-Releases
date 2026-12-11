@@ -107,3 +107,63 @@ def report(label, counts):
              len(counts.get('dropped') or []) + len(counts.get('removed') or []),
              len(counts.get('conflicts') or [])))
     return counts
+
+
+# Letters an Arabic keyboard produces and the app's font does not draw. Android falls back to the system face for
+# the one glyph, so the letter prints at a different weight inside a name that is otherwise one face.
+#
+# 2026-12-11 (parent): two of them are the same letter written on a Persian keyboard and are pure normalisation -
+# U+06A9 ARABIC LETTER KEHEH is the same letter as U+0643 ARABIC LETTER KAF, U+06CC FARSI YEH the same as U+064A
+# YEH. The other two are not: U+06AF GAF and U+0686 TCHEH are different letters from غ and تش, and turning one into
+# the other is a decision about a name, which belongs in a name table and not in a normalisation pass.
+ARABIC_LETTER_MAP = {
+    '\u06a9': '\u0643',  # ک -> ك
+    '\u06cc': '\u064a',  # ی -> ي
+}
+WITHOUT_GLYPH = {
+    '\u06a9': 'ک',
+    '\u06cc': 'ی',
+    '\u06af': 'گ',
+    '\u0686': 'چ',
+}
+
+
+def arabic_chars_without_glyph(doc):
+    """How many letters the app's font cannot draw, per letter, in the fields that are published as Arabic.
+
+    Counted over the same field set the rule runs on, so the number and the pass cannot drift apart. It is printed
+    before and after the pass, because "we normalised them" is a claim and two numbers are the evidence.
+    """
+    out = {}
+    for path, blk, ar_key, _latin in field_pairs(doc):
+        value = blk.get(ar_key)
+        if not isinstance(value, str):
+            continue
+        for ch, label in WITHOUT_GLYPH.items():
+            n = value.count(ch)
+            if n:
+                out[label] = out.get(label, 0) + n
+    return out
+
+
+def normalise_arabic_letters(doc):
+    """Write the two letters that only differ by keyboard into the letter the font has. Returns the counts.
+
+    A normalisation, not a translation: the word is unchanged and so is the meaning. Only the two letters in
+    ARABIC_LETTER_MAP are touched; گ and چ stay exactly where they are, because changing those changes the name.
+    """
+    before = arabic_chars_without_glyph(doc)
+    changed = 0
+    for path, blk, ar_key, _latin in field_pairs(doc):
+        value = blk.get(ar_key)
+        if not isinstance(value, str):
+            continue
+        fixed = value
+        for src, dst in ARABIC_LETTER_MAP.items():
+            if src in fixed:
+                fixed = fixed.replace(src, dst)
+        if fixed != value:
+            blk[ar_key] = fixed
+            changed += 1
+    after = arabic_chars_without_glyph(doc)
+    return {'changed_strings': changed, 'before': before, 'after': after}

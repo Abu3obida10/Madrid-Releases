@@ -7374,6 +7374,10 @@ def main(argv=None):
     # Arabic is missing. The count is printed: a sweep that reaches no row is a sweep that proves nothing.
     _af = arabic_fields.report('match_center', arabic_fields.scrub(doc))
     changed, marker = save_feed(CENTER, doc)
+    _glyph = arabic_fields.normalise_arabic_letters(doc)
+    print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten over %d row(s))'
+          % (json.dumps(_glyph['before'], ensure_ascii=False), json.dumps(_glyph['after'], ensure_ascii=False),
+             _glyph['changed_strings'], len(doc.get('matches') or [])))
     print('wrote match_center.json at %s (changed: %s)' % (marker, changed))
     return 0
 

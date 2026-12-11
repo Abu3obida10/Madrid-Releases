@@ -54,6 +54,10 @@ concurrency:
 
 permissions:
   contents: read
+  # 2026-12-11: workflow_lane_guard reads the Actions run history, which is the only record of whether a lane ever
+  # fired. Without this the guard cannot judge any lane and exits 2 rather than reporting green - a guard that cannot
+  # measure must not pass.
+  actions: read
 
 jobs:
   guards:
@@ -146,6 +150,12 @@ jobs:
         # 2026-12-11: the freshness of a published file measured on the field that means alive for THAT file.
         # It runs bare, it exits 0 on today's tree, and nothing called it: a guard with no call site is a file.
         scripts/feed_freshness_guard.py
+        # 2026-12-11 (owner): `live_news.json` had not been written since 2026-12-06T15:47:41Z and nothing noticed,
+        # because the workflow that writes it had `total_count: 0` - its `schedule:` block was commented out. Every
+        # guard in this lane judged the files a lane produces; not one asked whether the lane had ever run, and a file
+        # that is never rewritten never looks broken. This reads the run history: a live cron that has never fired or
+        # has not fired in 24 hours fails, and every lane that has not run in a day is printed whether it fails or not.
+        scripts/workflow_lane_guard.py
         # 2026-12-11: a field that was published yesterday and is gone today is a regression the shape guards cannot
         # see - they judge the file as it is, not against the file it replaced. This compares the two.
         scripts/field_set_guard.py --current match_center.json --previous-rev HEAD~1 --path match_center.json

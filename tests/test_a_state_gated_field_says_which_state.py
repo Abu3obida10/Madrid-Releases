@@ -73,6 +73,18 @@ class AStateGatedFieldSaysWhichState(unittest.TestCase):
         B.mark_state_gated_absence(d)
         self.assertEqual(d['matches'][0]['absent']['score_home'], 'some other reason entirely')
 
+    def test_a_row_with_no_status_gets_its_own_word_and_not_the_match_state(self):
+        """Two such rows were served at 13:30Z: appended_by_mirror, kickoff hours past, no score. "Has not ended" is
+        a claim nobody can make about them, and a live match with a blank score is the failure he would notice."""
+        r = {'match_key': 'k4', 'status': None, 'state': 'appended_by_mirror', 'channel_ar': 'بي إن سبورت 1'}
+        d = doc(r)
+        B.mark_state_gated_absence(d)
+        got = d['matches'][0]['absent']
+        self.assertEqual(got['score_home'], B.NOBODY_KNOWS)
+        self.assertEqual(got['kickoff_passed_s'], B.NOBODY_KNOWS)
+        self.assertNotIn(B.NOT_ENDED, got.values())
+        self.assertNotIn(B.NOT_STARTED, got.values())
+
     def test_a_finished_row_with_its_values_gets_no_reason(self):
         d = doc(finished())
         B.mark_state_gated_absence(d)

@@ -2685,7 +2685,11 @@ def annotate_score_verification(rows):
 # `stats_gap` is the measured case: `rg stats_gap scripts/` returns no line, so nothing has written it since the
 # build that was removed, and the three served rows that still carry it say "no stats row under either key at plan
 # time" on rows that publish 17 stat rows. Owner's rule (2026-12-10): a field nobody writes is removed, not repaired.
-DEAD_FIELDS = ('stats_gap',)
+# 2026-12-11 (parent): a field nothing in this repo writes is not a value withheld, it is a field that does not
+# exist. `minute_stale` is empty on all 806 served rows and no script, test or workflow names it at all - measured
+# 2026-12-11 with a grep over scripts/, tests/ and .github/: zero mentions. Rows are carried from build to build, so
+# it would have sat in the file looking like a decision. 735 rows carried it.
+DEAD_FIELDS = ('stats_gap', 'minute_stale')
 
 
 def drop_fields_with_no_writer(rows):
@@ -6687,6 +6691,7 @@ def kickoff_conflict_counts(rows, rule_breaks):
 # is the defect the THIN table had been printing for weeks without a verdict.
 NOT_STARTED = 'does not apply yet: the match has not started'
 NOT_ENDED = 'does not apply: the match has not ended'
+NOBODY_KNOWS = 'nobody knows: this row carries no status, so whether the match has ended is not known'
 NO_CHANNEL = 'nobody knows: no channel is known for this fixture'
 CHANNEL_NO_SCOPE = 'the channel is known and no source states a scope'
 
@@ -6696,13 +6701,17 @@ END_GATED = ('score_home', 'score_away', 'score_read_before_end', 'score_read_mi
 # Populated once the whistle has gone: 338 rows, 2 of them not finished.
 START_GATED = ('kickoff_passed_s',)
 # The reasons this function owns, so a value that arrives later clears its own reason and nothing else's.
-STATE_REASONS = (NOT_STARTED, NOT_ENDED, NO_CHANNEL, CHANNEL_NO_SCOPE)
+STATE_REASONS = (NOT_STARTED, NOT_ENDED, NOBODY_KNOWS, NO_CHANNEL, CHANNEL_NO_SCOPE)
 
 
 def _empty(v):
     return v is None or v == '' or v == [] or v == {}
 
 
+# 2026-12-11 (parent): a field nobody writes is not data this repo chose not to publish, it is a field that does not
+# exist. `minute_stale` is empty on all 806 served rows, and no script, test or workflow in this repo names it at all -
+# measured 2026-12-11, grep over scripts/, tests/ and .github/: zero mentions. It was carried from row to row because
+# rows are carried, so leaving it in place would have sat there for a year looking like a decision.
 def mark_state_gated_absence(doc):
     """Say why a state-gated field is empty, in the row's own `absent` map, and clear the reason when a value arrives.
 
@@ -6715,6 +6724,31 @@ def mark_state_gated_absence(doc):
             continue
         status = rec.get('status')
         stated = rec.get('absent') if isinstance(rec.get('absent'), dict) else {}
+        if status not in ('finished', 'not_started'):
+            # a row whose status was never established: two such rows were on the served file at 13:30Z, both
+            # `appended_by_mirror` with kickoff hours in the past and no score. "The match has not ended" is a claim
+            # this build cannot support about them - nobody knows whether it ended - and a live match with a blank
+            # score is the failure the owner would notice first, so the state gets its own word.
+            for field in END_GATED + START_GATED:
+                if not _empty(rec.get(field)):
+                    if stated.get(field) in STATE_REASONS:
+                        _clear_absent(rec, field)
+                        changed += 1
+                    continue
+                if field in stated and stated[field] not in STATE_REASONS:
+                    continue
+                if stated.get(field) != NOBODY_KNOWS:
+                    _set_absent(rec, field, NOBODY_KNOWS)
+                    changed += 1
+            if _empty(rec.get('broadcast_scope')):
+                has_channel = bool(rec.get('channel_ar') or rec.get('channel_primary') or rec.get('channel')
+                                   or rec.get('channel_alt'))
+                want = CHANNEL_NO_SCOPE if has_channel else NO_CHANNEL
+                if ('broadcast_scope' not in stated or stated['broadcast_scope'] in STATE_REASONS) \
+                        and stated.get('broadcast_scope') != want:
+                    _set_absent(rec, 'broadcast_scope', want)
+                    changed += 1
+            continue
         for field in END_GATED:
             if _empty(rec.get(field)) and status != 'finished':
                 # a reason this function does not own is a fact about the field that came from somewhere that knows

@@ -68,6 +68,20 @@ class TheWindow(unittest.TestCase):
         rec = {'kickoff_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 90 * 86400))}
         self.assertFalse(b.in_resolve_window(rec, now=now))
 
+    def test_a_played_fixture_the_h2h_backfill_still_reads_is_resolved(self):
+        # Forward ten days is right because nothing reads a fixture that far out yet. Backward it was wrong: the h2h
+        # backfill reads 400 days and only queues a fixture that already has an id, so a played fixture outside the
+        # old ten-day window could never be given the id that would let it be read. Measured 2026-12-11: 486 played
+        # rows sat behind that closed window.
+        now = time.time()
+        rec = {'kickoff_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now - 60 * 86400))}
+        self.assertTrue(b.in_resolve_window(rec, now=now))
+
+    def test_a_fixture_older_than_the_h2h_backfill_is_not_resolved(self):
+        now = time.time()
+        rec = {'kickoff_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now - 401 * 86400))}
+        self.assertFalse(b.in_resolve_window(rec, now=now))
+
     def test_a_key_with_no_kickoff_is_not_resolved(self):
         self.assertFalse(b.in_resolve_window({'kickoff_utc': ''}))
 

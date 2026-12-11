@@ -94,6 +94,14 @@ G365_CACHE = '.365_cache'
 ID_FIXES_FILE = 'data/fotmob_id_fixes.json'
 ID_MAP_FILE = 'data/fotmob_match_ids.json'
 ID_RESOLVE_WINDOW_DAYS = 10
+# The window is not symmetric, and the asymmetry is the whole point. Forward, ten days is right: a fixture further
+# out than that is not read for h2h yet, so an id bought for it buys nothing. Backward, ten days was wrong, because
+# `build_match_h2h.py` backfills 400 days (`backfill_days`) and only queues a fixture it holds an id for - so a
+# fixture older than ten days could never be given the id that would let the backfill read it. Measured on the
+# served pair 2026-12-11: 751 of 1,063 rows carry no FotMob id, and every one of them is within 12 days of now -
+# 265 still to be played, 486 already played and waiting behind a window that had already closed on them. The back
+# bound is paired with the h2h backfill on purpose: an id is resolved for exactly as far back as something reads it.
+ID_RESOLVE_BACK_DAYS = 400
 MATCH_PAGE_URL = 'https://www.fotmob.com/match/%s'
 MATCH_PAGE_CACHE = '.match_page_cache'
 # A provenance field that says where a name came from cannot stop at "a match page"
@@ -6947,18 +6955,26 @@ def published_values(doc):
     return {k: v for k, v in doc.items() if k not in VALUE_STAMP_IGNORED}
 
 
-def in_resolve_window(rec, now=None, days=ID_RESOLVE_WINDOW_DAYS):
+def in_resolve_window(rec, now=None, days=ID_RESOLVE_WINDOW_DAYS, back_days=None):
     """Whether a fixture is close enough to now that resolving its id is worth a request.
 
     The bound lives here rather than in the cron expression, because a bound that lives
     in a schedule is a bound that disappears the day somebody edits the schedule.
+
+    Forward and backward are separate numbers: forward is how soon a read will use the id, backward is how far the
+    h2h backfill still reads. A single `days` on both sides either starved the backfill (ten days, measured: 486
+    played fixtures queued behind a closed window) or bought ids for fixtures nothing reads yet.
     """
     kick = str((rec or {}).get('kickoff_utc') or '')
     try:
         when = calendar.timegm(time.strptime(kick, '%Y-%m-%dT%H:%M:%SZ'))
     except ValueError:
         return False
-    return abs(when - (now if now is not None else time.time())) <= days * 86400
+    back = ID_RESOLVE_BACK_DAYS if back_days is None else back_days
+    at = now if now is not None else time.time()
+    if when >= at:
+        return when - at <= days * 86400
+    return at - when <= back * 86400
 
 
 def resolve_id(rec, ids, resolve_module=None):

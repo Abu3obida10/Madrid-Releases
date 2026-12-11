@@ -24,6 +24,7 @@ How a name is resolved, and why nothing is invented:
 Usage: build_player_names_ar.py [--write]
 Env: FEED_URL overrides the feed the names are read from.
 """
+import glob
 import json
 import os
 import re
@@ -53,7 +54,21 @@ P = 'appTypeId=5&langId=27&timezoneName=Egypt&userCountryId=63'
 ATHLETES = 'https://webws.365scores.com/web/athletes/?' + P + '&athletes=%s'
 SEARCH = 'https://webws.365scores.com/web/search/?' + P + '&query=%s'
 SCORERS = os.path.join(ROOT, 'competition_scorers.json')
+TEAM_DIR = os.path.join(ROOT, 'team_blocks')
+# How many team-page name searches one run may spend. The blocks hold more names than the feed does, and a
+# run that asks 365scores for a thousand names in a minute is a run that gets the source to stop answering.
+# The budget is spent in name order, so the next run continues where this one stopped instead of re-asking.
+TEAM_SEARCH_BUDGET = int(os.environ.get('TEAM_SEARCH_BUDGET') or 200)
 AR = re.compile(r'[\u0600-\u06FF]')
+# Countries whose player names are Arabic names. A name from one of these is a Latin spelling of an Arabic word, so
+# the generator has to guess at letters Arabic distinguishes; anywhere else a transliteration reads as the name.
+ARAB_COUNTRIES = {
+    'Egypt', 'Saudi Arabia', 'Algeria', 'Morocco', 'Tunisia', 'Libya', 'Sudan', 'Jordan', 'Iraq', 'Syria',
+    'Lebanon', 'Palestine', 'Kuwait', 'Qatar', 'Bahrain', 'Oman', 'Yemen', 'United Arab Emirates', 'Mauritania',
+    'Somalia', 'Djibouti', 'Comoros',
+    'EGY', 'KSA', 'ALG', 'MAR', 'TUN', 'LBA', 'SUD', 'JOR', 'IRQ', 'SYR', 'LBN', 'PLE', 'KUW', 'QAT', 'BHR',
+    'OMA', 'YEM', 'UAE', 'MTN', 'SOM', 'DJI', 'COM',
+}
 
 
 def get_json(url, tries=3):
@@ -158,6 +173,67 @@ def cup_names():
                 out.setdefault(p, set())
                 if r.get('team_ar'):
                     out[p].add(r['team_ar'])
+    return out
+
+
+def centre_club_ar():
+    """team id -> the Arabic name the centre prints for that club, which is the tie a squad name search needs."""
+    try:
+        with open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8') as fh:
+            mc = json.load(fh)
+    except Exception:
+        return {}
+    out = {}
+    for m in mc.get('matches') or []:
+        for side in ('home', 'away'):
+            tid, ar = m.get(side + '_team_id'), m.get(side + '_ar')
+            if tid is not None and ar:
+                out.setdefault(str(tid), ar)
+    return out
+
+
+def team_block_names(clubs_by_team):
+    """Latin names the team pages carry, with the Arabic club each was seen at: the map's third input.
+
+    The map was built from the centre and the scorer file, so it holds the names the feed prints - scorers, cards -
+    and not the names the squads hold. Measured 2026-12-11: 10,381 of the 16,004 names in the 410 blocks have no
+    decision in the map, and a sample of them says the population is two different things - non-Arab names read as
+    a real name (90 of 116), Arab-country names are wrong as Arabic (15 of 34: `محمد عز` written `محمد إيز`).
+
+    A squad name is resolvable by the rule the scorer names already use: exactly one Arabic-named athlete at the
+    club the row names. The club's Arabic name comes from the centre, which prints both sides of every fixture, so
+    the tie exists without inventing one. A club the centre has never printed leaves its squad unresolvable, and
+    those names are counted, not guessed.
+    """
+    out = {}
+    for path in sorted(glob.glob(os.path.join(TEAM_DIR, '*.json'))):
+        try:
+            with open(path, encoding='utf-8') as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        tid = str(doc.get('team_id') or os.path.basename(path)[:-5])
+        club = clubs_by_team.get(tid)
+        if not club:
+            continue
+        stack = [doc]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                if node.get('name_ar_source') in ('generated', 'missing') and (node.get('name_latin') or '').strip():
+                    latin = node['name_latin'].strip()
+                    if not AR.search(latin):
+                        rec = out.setdefault(latin, {'clubs': set(), 'arab': False})
+                        rec['clubs'].add(club)
+                        # the sample says where the money is: an Arab-country name written by the generator is
+                        # wrong as Arabic (15 of 34 sampled), a name from anywhere else is merely unrecorded (2 of
+                        # 116 wrong). The budget is spent on the first kind first, so the worklist that matters
+                        # closes in a few cycles instead of behind thousands of readable transliterations.
+                        if node.get('country') in ARAB_COUNTRIES or doc.get('country') in ARAB_COUNTRIES:
+                            rec['arab'] = True
+                stack.extend(node.values())
+            elif isinstance(node, list):
+                stack.extend(node)
     return out
 
 
@@ -460,6 +536,32 @@ def main():
             extra_unresolved.append({'name': n, 'reason': reason, 'clubs': sorted(extra[n])})
         time.sleep(0.25)
 
+    # the third input: squad names the blocks carry, searched by the same rule and tied to the club the block
+    # names. Budgeted per run, in name order, so the lane walks the worklist instead of hammering the source.
+    team = {n: v for n, v in team_block_names(centre_club_ar()).items() if n not in latin and n not in extra}
+    team_arab = sum(1 for v in team.values() if v['arab'])
+    team_tried = team_resolved = 0
+    team_unresolved = 0
+    # Arab-country names first, then the rest; name order inside each so the next run resumes where this one
+    # stopped instead of asking the same names again.
+    for n in sorted(team, key=lambda k: (not team[k]['arab'], k)):
+        if n in names:
+            continue
+        if n in prev:
+            names[n] = prev[n]
+            continue
+        if team_tried >= TEAM_SEARCH_BUDGET:
+            team_unresolved += 1
+            continue
+        entry, reason = search_one(n, sorted(team[n]['clubs']))
+        team_tried += 1
+        if entry:
+            names[n] = entry
+            team_resolved += 1
+        else:
+            team_unresolved += 1
+        time.sleep(0.25)
+
     fresh_names = set(names)
     fresh = len(fresh_names)
     names, carried = carry_forward(names, prev, prev_updated_at)
@@ -502,7 +604,10 @@ def main():
                  'Nothing is transliterated and no name is guessed: an id is asked for directly where the row '
                  'carries one, and a name search is accepted only when exactly one Arabic-named athlete sits at '
                  'the club the row names. Everything else is listed in unresolved with its reason and never '
-                 'mapped.'),
+                 'mapped. Since 2026-12-11 a third input is read: the squad names in team_blocks/, searched by the '
+                 'same rule and tied to the Arabic club name the centre prints for that team id. Those names are '
+                 'counted under team_page_* and listed in data/player_names_worklist.json, not in unresolved, '
+                 'which stays the list of names the feed itself could not resolve.'),
         'counts': {
             'latin_names': len(latin),
             'latin_names_in_scorer_file': len(extra),
@@ -518,6 +623,12 @@ def main():
             'sources_used': 1,
             'names_with_a_365_id': len(with_id),
             'name_searches_this_run': searched,
+            'team_page_names': len(team),
+            'team_page_names_from_an_arab_country': team_arab,
+            'resolved_from_team_page': sum(1 for n in names if n in team),
+            'team_page_searches_this_run': team_tried,
+            'team_page_search_budget': TEAM_SEARCH_BUDGET,
+            'unresolved_from_team_page': team_unresolved,
         },
         'sources': {'365scores': 'https://webws.365scores.com/web/athletes/?' + P + '&athletes=<id>'},
         'names': names,
@@ -533,6 +644,10 @@ def main():
     }
     print('latin %d (+%d in the scorer file) | resolved %d (%d fresh, %d carried) | unresolved %d | with id %d | searched %d | feed %s' % (
         len(latin), len(extra), len(names), fresh, carried, len(unresolved), len(with_id), searched, feed_updated))
+    print('team pages: %d name(s) the map does not hold (%d from an Arab country) | searched this run %d '
+          '(budget %d) | resolved %d | still no decision %d'
+          % (len(team), team_arab, team_tried, TEAM_SEARCH_BUDGET, sum(1 for n in names if n in team),
+             team_unresolved))
     if not write:
         print('report only (pass --write to publish)')
         return 0

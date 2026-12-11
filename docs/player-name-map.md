@@ -37,6 +37,16 @@ match that is not the exact key has to pass `player_name_guard.same_given_name()
 the same words on both sides (`jude` is not `jobe`; `pierre emile` is `pierre emile`). The check fails closed - a
 name the map does not hold stays exactly as it is.
 
+### Why a threshold on the sound score cannot do this job
+
+The obvious alternative - require the Arabic given name to sound like the Latin one - was measured on this tree and
+cannot separate the two cases. `name_pair_score('Jude Bellingham', 'جوب بيلينغهام')` (the brother's Arabic) is
+**0.571**, and `name_pair_score('Pierre-Emile Højbjerg', 'بيير اميل هوبيرج')` - a real fold match that must apply -
+is **0.533**. The one that must be refused scores higher than the one that must be applied, because a compound given
+name is split across two Arabic words. Any threshold above 0.571 refuses Højbjerg; any threshold below it applies the
+brother. That is why the check is on the Latin given name and not on the sound score, and why adding a threshold
+here later would be a regression, not a tightening.
+
 As shipped, the fold does **not** merge the two Bellinghams (`jude bellingham` and `jobe bellingham` are different
 folded keys), so today Jude stays a name the map does not hold and keeps its generated spelling. The check exists
 for the shape the defect comes back in: a surname-only, token-subset or fuzzy matcher, where the surname matches and
@@ -67,6 +77,31 @@ Over the 410 blocks in `team_blocks/` (16,004 names carrying both a Latin and an
 
 The rebuild moved 18 names in 9 files. All 18 were folded matches (accents or punctuation), none was an exact key
 that the old lookup would have found, and none was invented.
+
+### The third input, the same day
+
+`build_player_names_ar.py` now reads the team pages as a third input (`team_block_names()`): the squad names in
+`team_blocks/` that the map does not hold, tied to the Arabic club name the centre prints for that team id, resolved
+by the same rule the scorer names use - exactly one Arabic-named athlete at that club. The budget is
+`TEAM_SEARCH_BUDGET` (200 a run, `TEAM_SEARCH_BUDGET=0` to stop it), spent on Arab-country names first because those
+are the ones the generator gets wrong, in name order so the next run resumes where this one stopped.
+
+First run, 2026-12-11: 60 names searched, 48 resolved from 365scores, map 3,921 -> 3,969 names. The names that came
+back are the ones the generator could not produce: `Abdel Rahman Samir` `عبدالرحمن سمير` (the block said
+`أبديل راهمان سامير`), `Abderrazak Hamdallah` `عبد الرزاق حمد الله`, `Abdulaziz Al Awardi` `عبد العزيز العويرضي`,
+`Abdessamad Ezzalzouli` `عبدالصمد الزلزولي`.
+
+The rebuild then applied 65 block names that the new entries made resolvable:
+
+| | after the fold rebuild | after the third input |
+|---|---|---|
+| from the map | 5,623 | 5,688 |
+| stamped `generated` | 10,381 | 10,316 |
+| of those, no decision in the map | 10,381 | 10,316 |
+
+So the two numbers that matter: 48 of the 1,469 Arab-country squad names now come from a source, and 1,421 still
+have no decision. At 200 searches a run the lane walks the rest in about seven cycles. `data/player_names_worklist.json`
+is the list it walks (1,274 distinct names, 1,566 nodes, each with the club it was seen at).
 
 ## Are the 10,381 wrong, or merely unrecorded?
 

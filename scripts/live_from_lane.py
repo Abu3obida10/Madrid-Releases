@@ -36,7 +36,7 @@ DEFAULT_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/live_ticks.j
 GAME_URL = ('https://webws.365scores.com/web/game/?appTypeId=5&langId=1&timezoneName=Africa/Cairo'
             '&userCountryId=21&gameId=')
 UA = {'User-Agent': 'MadridTV-personal-app (personal, polite)'}
-MAX_DETAIL_FETCHES = 80
+MAX_DETAIL_FETCHES = 200
 
 # A source says "no score" two ways: by printing nothing, and by printing -1. Neither is a goal count, and a
 # postponement is not an FT. Owner 2026-12-07 (gate): a postponed Eredivisie fixture was mirrored as FT with
@@ -592,23 +592,41 @@ def resolve_goal_names(lane, fetch=fetch_game, sleep=0.3):
     Only events whose name is missing are touched; an event is resolved only when exactly one 365 goal event
     matches its minute (or its position among same-minute goals). Returns number of events filled."""
     filled = fetched = 0
+    budget_exhausted = no_game_id = ambiguous = source_has_no_name = fetch_failed = 0
     order = sorted((lane.get('matches') or {}).items(),
                    key=lambda kv: (kv[1].get('status') not in ('LIVE', 'HT'), kv[0]), reverse=False)
     # live matches first, then the rest newest key first
     order = [x for x in order if x[1].get('status') in ('LIVE', 'HT')] + sorted(
         [x for x in order if x[1].get('status') not in ('LIVE', 'HT')], key=lambda kv: kv[0], reverse=True)
     for _k, m in order:
+        # A goal is a goal whatever its id looks like: the 365/ prefix was a guess about which events carry a game
+        # id, and it left every other unnamed event untouched without saying so. An event with no game id at all is
+        # recorded as that, not skipped.
         todo = [e for e in m.get('events') or []
                 if e.get('type') == 'goal' and not e.get('player') and not e.get('player_name')
-                and str(e.get('id', '')).startswith('365/') and e.get('minute') is not None]
-        if not todo or fetched >= MAX_DETAIL_FETCHES:
+                and e.get('minute') is not None]
+        if not todo:
             continue
-        gid = todo[0]['id'].split('/', 1)[1]
+        if fetched >= MAX_DETAIL_FETCHES:
+            for e in todo:
+                e.setdefault('name_missing_reason', 'fetch_budget_exhausted')
+            budget_exhausted += len(todo)
+            continue
+        _gid = str(todo[0].get('id') or '')
+        if '/' not in _gid:
+            for e in todo:
+                e.setdefault('name_missing_reason', 'no_game_id')
+            no_game_id += len(todo)
+            continue
+        gid = _gid.split('/', 1)[1]
         try:
             game = fetch(gid)
             fetched += 1
             time.sleep(sleep) if sleep else None
         except Exception:
+            for e in todo:
+                e.setdefault('name_missing_reason', 'fetch_failed')
+            fetch_failed += len(todo)
             continue
         names = member_names(game)
         goals = [x for x in game.get('events') or [] if (x.get('eventType') or {}).get('id') == 1]
@@ -626,9 +644,13 @@ def resolve_goal_names(lane, fetch=fetch_game, sleep=0.3):
             elif len(cands) > idx:
                 c = cands[idx]
             else:
+                e.setdefault('name_missing_reason', 'ambiguous_in_minute')
+                ambiguous += 1
                 continue
             nm = names.get(c.get('playerId'))
             if not nm:
+                e.setdefault('name_missing_reason', 'source_has_no_name')
+                source_has_no_name += 1
                 continue
             e['player_name'] = nm
             e['player'] = nm
@@ -637,6 +659,12 @@ def resolve_goal_names(lane, fetch=fetch_game, sleep=0.3):
             e['name_state'] = 'resolved'
             e['name_source'] = '365scores game members'
             filled += 1
+    # The reasons are printed every run. A count with no reason was the whole problem with this function: 331 goals
+    # published nameless and nothing anywhere said whether the source had no name, the fetch never ran, or the run
+    # simply stopped asking.
+    print('goal names: filled %d | not filled: ambiguous_in_minute %d, source_has_no_name %d, '
+          'fetch_budget_exhausted %d, no_game_id %d, fetch_failed %d'
+          % (filled, ambiguous, source_has_no_name, budget_exhausted, no_game_id, fetch_failed))
     return filled
 
 

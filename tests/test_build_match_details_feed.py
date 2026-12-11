@@ -2055,3 +2055,71 @@ class TheLiveRowIsWhereALiveFixturesGoalsAre(unittest.TestCase):
         kept, why = b.goals_reconcile(live_goals, {'home': 0, 'away': 0})
         self.assertIsNone(kept)
         self.assertIn('0-0', why)
+
+
+class EveryChannelAndEverySatelliteReachesTheDocument(unittest.TestCase):
+    """Owner 2026-12-11 (parent): the match document is the one file a screen should read.
+
+    It carried `channel` - one channel, no tuning numbers - while every channel and every satellite line lived in
+    match_satellite_verified.json. A channel carried on two satellites is two elements: an app that prints the first
+    line prints half the answer, which is the complaint he has made twenty times.
+    """
+
+    LINE = {'channel': 'بي إن سبورت 1', 'channel_id': 'beinsports1', 'access': 'satellite',
+            'satellite': "Es'hail-2", 'position': '26.0E', 'frequency_mhz': 10810, 'frequency_tune_mhz': 10810,
+            'polarity': 'H', 'symbol_rate': 27500, 'fec': '2/3', 'system': 'DVB-S2 8PSK',
+            'commentator_ar': 'خليل البلوشي', 'frequency_source': 'channels_frequencies.json',
+            'satellite_sources': ['bein.com/en/frequencies', 'KingOfSat'], 'satellite_source_count': 2}
+
+    def test_a_channel_on_two_satellites_is_two_elements(self):
+        second = dict(self.LINE, satellite='Eutelsat 8 West B', position='8.0W', frequency_mhz=11013,
+                      frequency_tune_mhz=11013, satellite_sources=['KingOfSat'], satellite_source_count=1)
+        out, why = b.broadcasts_block({'broadcasts': [self.LINE, second]}, '2026-12-11T11:00:44Z')
+        self.assertIsNone(why)
+        self.assertEqual([(x['satellite'], x['position'], x['frequency_mhz']) for x in out],
+                         [("Es'hail-2", '26.0E', 10810), ('Eutelsat 8 West B', '8.0W', 11013)])
+
+    def test_the_element_carries_every_field_the_owner_named(self):
+        out, _ = b.broadcasts_block({'broadcasts': [self.LINE]}, 'S')
+        self.assertEqual(sorted(out[0]), ['access', 'channel', 'commentator_ar', 'fec', 'frequency_mhz',
+                                          'frequency_source', 'polarity', 'position', 'read_at_utc', 'satellite',
+                                          'symbol_rate', 'system', 'witness'])
+        self.assertEqual(out[0]['channel'], {'name_ar': 'بي إن سبورت 1'})
+        self.assertEqual(out[0]['read_at_utc'], 'S')
+
+    def test_a_line_one_source_states_is_marked_single_witness(self):
+        one = dict(self.LINE, satellite_sources=['KingOfSat'], satellite_source_count=1)
+        out, _ = b.broadcasts_block({'broadcasts': [one]}, 'S')
+        self.assertTrue(out[0]['witness']['single_witness'])
+        self.assertEqual(out[0]['witness']['count'], 1)
+        out2, _ = b.broadcasts_block({'broadcasts': [self.LINE]}, 'S')
+        self.assertFalse(out2[0]['witness']['single_witness'])
+        self.assertEqual(out2[0]['witness']['sources'], ['bein.com/en/frequencies', 'KingOfSat'])
+
+    def test_the_tune_frequency_is_published_and_the_centre_is_kept_when_it_differs(self):
+        odd = dict(self.LINE, frequency_centre_mhz=10810.5, frequency_tune_mhz=10810)
+        out, _ = b.broadcasts_block({'broadcasts': [odd]}, 'S')
+        self.assertEqual(out[0]['frequency_mhz'], 10810)
+        self.assertEqual(out[0]['frequency_centre_mhz'], 10810.5)
+
+    def test_an_app_only_channel_has_no_satellite_and_says_so(self):
+        app = {'channel': 'ستارزبلاي', 'access': 'app', 'satellite': None, 'position': None,
+               'frequency_mhz': None, 'polarity': None, 'symbol_rate': None, 'fec': None, 'system': None,
+               'commentator_ar': None, 'frequency_source': None, 'satellite_sources': None,
+               'satellite_source_count': None}
+        out, _ = b.broadcasts_block({'broadcasts': [app]}, 'S')
+        self.assertEqual(len(out), 1)
+        self.assertIsNone(out[0]['satellite'])
+        self.assertIsNone(out[0]['frequency_mhz'])
+        self.assertTrue(out[0]['witness']['single_witness'])
+
+    def test_a_fixture_the_satellite_file_does_not_carry_states_the_reason(self):
+        out, why = b.broadcasts_block(None, 'S')
+        self.assertIsNone(out)
+        self.assertIn('match_satellite_verified.json', why)
+        self.assertTrue(why.startswith('no_channel_for_this_fixture'))
+
+    def test_a_row_with_no_broadcast_states_the_reason_rather_than_an_empty_list(self):
+        out, why = b.broadcasts_block({'broadcasts': []}, 'S')
+        self.assertIsNone(out)
+        self.assertTrue(why.startswith('no_channel_for_this_fixture'))

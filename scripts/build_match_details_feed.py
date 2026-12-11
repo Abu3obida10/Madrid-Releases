@@ -3892,6 +3892,63 @@ def commentators_block(rec):
     return block
 
 
+def broadcasts_block(entry, stamp=None):
+    """Every broadcast this match carries, one element per satellite line, or (None, why there is none).
+
+    Owner 2026-12-11 (parent): the match document is the one file a screen should have to read. Until now the
+    document carried `channel` - one channel, no tuning numbers - while every channel and every satellite line lived
+    in match_satellite_verified.json, so a screen that read the document could not show a frequency and a screen that
+    read the other file did not know which match was on. `channel` stays beside this for the screens that already
+    read it.
+
+    A channel carried on two satellites is two elements, because a receiver takes one line at a time and an app that
+    prints `firstOrNull()` prints half the answer. A line only one source states is marked `single_witness` and is
+    meant to be shown as such: one page is a claim, not a confirmation.
+    """
+    if not isinstance(entry, dict):
+        return None, ('no_channel_for_this_fixture: match_satellite_verified.json carries no row for this fixture, '
+                      'so no broadcast is published here')
+    rows = entry.get('broadcasts') or []
+    out = []
+    for b in rows:
+        if not isinstance(b, dict):
+            continue
+        name = b.get('channel')
+        if not name:
+            continue
+        srcs = b.get('satellite_sources')
+        if not isinstance(srcs, list):
+            srcs = [b['frequency_source']] if b.get('frequency_source') else []
+        n = b.get('satellite_source_count')
+        if not isinstance(n, int) or isinstance(n, bool):
+            n = len(srcs)
+        mhz = b.get('frequency_tune_mhz')
+        if not isinstance(mhz, int) or isinstance(mhz, bool):
+            mhz = b.get('frequency_mhz')
+        el = {'channel': {'name_ar': name},
+              'access': b.get('access'),
+              'satellite': b.get('satellite'),
+              'position': b.get('position'),
+              'frequency_mhz': mhz,
+              'polarity': b.get('polarity'),
+              'symbol_rate': b.get('symbol_rate'),
+              'fec': b.get('fec'),
+              'system': b.get('system'),
+              'commentator_ar': b.get('commentator_ar'),
+              'frequency_source': b.get('frequency_source'),
+              'read_at_utc': stamp,
+              'witness': {'sources': srcs, 'count': n, 'single_witness': n <= 1}}
+        # the registry's centre frequency carries a decimal on nine channels; the tune value is what a receiver
+        # takes, and both are published so nothing is rounded away silently
+        if b.get('frequency_centre_mhz') is not None and b.get('frequency_centre_mhz') != mhz:
+            el['frequency_centre_mhz'] = b.get('frequency_centre_mhz')
+        out.append(el)
+    if not out:
+        return None, ('no_channel_for_this_fixture: match_satellite_verified.json carries a row for this fixture and '
+                      'no broadcast in it')
+    return out, None
+
+
 def channel_block(rec, centre_updated_at=None):
     """The broadcaster the centre states for this fixture, in the same shape as the commentator beside it.
 
@@ -7803,6 +7860,11 @@ def main():
                 if r.get('match_key')}
     probe_pages = (load('data/ys_probe_pages.json') or {}).get('pages') or {}
     live = {r['match_key']: r for r in (load('match_live.json') or {}).get('rows') or [] if r.get('match_key')}
+    # Every broadcast the match carries, one element per satellite line, built by the satellite lane. Read here so
+    # the document is the one file a screen needs (owner 2026-12-11 via parent).
+    _sat_doc = load('match_satellite_verified.json') or {}
+    sat_broadcasts = {m['match_key']: m for m in _sat_doc.get('matches') or [] if m.get('match_key')}
+    _sat_stamp = _sat_doc.get('frequencies_updated_at') or _sat_doc.get('generated_at')
     # 2026-12-07 03:53Z: key_map is alias -> the row's current key, and the current key is the one the app
     # computes. It used to be reversed here because the centre's key was the target; it is not any more.
     stats_key_map = dict((load('match_stats.json') or {}).get('key_map') or {})
@@ -8365,6 +8427,12 @@ def main():
         _channel = channel_block(rec, (center or {}).get('updated_at'))
         if _channel:
             doc['channel'] = _channel
+        # every channel and every satellite line, beside the single channel the older screens read
+        _bc, _bc_why = broadcasts_block(sat_broadcasts.get(rec.get('match_key')), _sat_stamp)
+        if _bc:
+            doc['broadcasts'] = _bc
+        elif _bc_why:
+            _absent.setdefault('broadcasts', _bc_why)
         # where the two sides sit in the competition's table, or the reason the document cannot say: a block with
         # one row found and one guessed is not published at all
         _standings, _standings_why = standings_sides(rec, _standings_doc, standings_ties, standings_names)

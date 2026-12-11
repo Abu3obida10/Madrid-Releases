@@ -2892,8 +2892,31 @@ def resolve_folds(doc, on_disk):
     return rebased, problems, resolved
 
 
-def lost_rows(on_disk, doc):
-    """Every list shorter than it was, and every list that carries fewer Arabic names than it did."""
+BOOKKEEPING_LEAF = re.compile(r'/(list_churn|carried_from|alias_of|note)(/|$)')
+"""Paths under this branch are the builder's own record of an earlier change, not the competition's data.
+
+Pipeline parent 2026-12-11: `undeclared` on a refused `competition_scorers.json` read 42, and 39 of them were this
+branch - `list_churn/scorers/rows`, `in/#0/name|rank|team`, `out/#0/...`, `at`, `carried_from`, `alias_of`, `note`.
+A number that counts a ledger as data says the build lost 42 values when it lost three names, and a number nobody
+can read is the same as no number. The leaves stay in the document; they are only kept out of the recorded count.
+"""
+
+
+def data_leaves_only(paths):
+    """The undeclared leaves that are the competition's data, with the builder's own bookkeeping left out."""
+    return [p for p in (paths or []) if not BOOKKEEPING_LEAF.search(p or '')]
+
+
+def lost_rows(on_disk, doc, churn_pairs=()):
+    """Every list shorter than it was, and every list that carries fewer Arabic names than it did.
+
+    Pipeline parent 2026-12-11: a list that kept its length and changed members carries fewer Arabic names when the
+    rows that arrived came without one, and those names left WITH the rows that left. `churn_pairs` is exactly that
+    set, computed by `churn_leaves`, and for those lists the Arabic-name census is not a thinning - the docstring on
+    `churn_leaves` says counting it as one is what froze this file. A list that got shorter still reports `ROWS`
+    here whatever the churn set says, so a real loss is still refused; and a list whose members did not change is
+    never in `churn_pairs`, so a row that keeps its place and loses its Arabic name is still refused.
+    """
     before_len, before_ar = row_census(on_disk)
     after_len, after_ar = row_census(doc)
     lost = []
@@ -2902,6 +2925,8 @@ def lost_rows(on_disk, doc):
         if m < n:
             lost.append('ROWS %s / %s: %d -> %d' % (key[0], key[1], n, m))
     for key, n in sorted(before_ar.items()):
+        if key in churn_pairs:
+            continue
         m = after_ar.get(key, 0)
         if m < n:
             lost.append('ARABIC %s / %s: %d -> %d' % (key[0], key[1], n, m))
@@ -2911,6 +2936,19 @@ def lost_rows(on_disk, doc):
 def _who(r):
     """A row's member: the player the row is about, not the row's bytes (its read_at moves every build)."""
     return (r.get('player_ar') or r.get('player_en') or _row_key(r)).strip()
+
+
+def _member(r):
+    """The player a row is about, by identity where the source gives one.
+
+    `_who` names a row by its Arabic name, which is what the churn record shows a reader. A row that keeps its place
+    and loses its Arabic name changes `_who`, and comparing on that made the loss look like one player leaving and
+    another arriving - so a list that kept its twenty rows while one of them went nameless read as churn and the
+    Arabic-name census was excused. `player_id` does not move when a name does, so churn is measured on this and a
+    row that stays and loses its name stays a loss.
+    """
+    pid = r.get('player_id') if isinstance(r, dict) else None
+    return 'id:%s' % pid if pid not in (None, '') else _who(r)
 
 
 def churn_leaves(doc, on_disk):
@@ -2923,6 +2961,7 @@ def churn_leaves(doc, on_disk):
     prev = on_disk.get('competitions') or {}
     allowed = 0
     changed = 0
+    pairs = set()
     for name, rec in (doc.get('competitions') or {}).items():
         old = prev.get(name)
         if not isinstance(rec, dict) or not isinstance(old, dict):
@@ -2933,17 +2972,18 @@ def churn_leaves(doc, on_disk):
             old_rows = old.get(lst) or []
             if not old_rows or len(now_rows) != len(old_rows):
                 continue
-            now_who = set(_who(r) for r in now_rows)
-            old_who = set(_who(r) for r in old_rows)
+            now_who = set(_member(r) for r in now_rows)
+            old_who = set(_member(r) for r in old_rows)
             if now_who == old_who:
                 continue
             touched = True
-            out_rows = [r for r in old_rows if _who(r) not in now_who]
-            in_rows = [r for r in now_rows if _who(r) not in old_who]
+            pairs.add((name, lst))
+            out_rows = [r for r in old_rows if _member(r) not in now_who]
+            in_rows = [r for r in now_rows if _member(r) not in old_who]
             allowed += max(0, nonnull(out_rows) - nonnull(in_rows))
         if touched:
             changed += 1
-    return allowed, changed
+    return allowed, changed, pairs
 
 
 def retired_churn_leaves(doc, on_disk):
@@ -3128,6 +3168,7 @@ def write(path, doc, guard=True):
     # and a leaf that disappears with nothing naming it is refused however the arithmetic comes out.
     _drops = declared_drops.check(path, on_disk, doc) if on_disk is not None else None
     if _drops is not None:
+        _drops['undeclared'] = data_leaves_only(_drops.get('undeclared'))
         for line in declared_drops.describe(_drops):
             print(line)
     write_attempt(doc, after, False, drops=_drops)
@@ -3159,7 +3200,16 @@ def write(path, doc, guard=True):
             return False
         print('%s non-null %d -> %d (%+d)' % (os.path.basename(path), before, after, after - before))
         # a shorter list or a row that lost its Arabic name is a loss; a list that only changed members is churn
-        lost = lost_rows(on_disk, doc)
+        # Pipeline parent 2026-12-11: churn is measured BEFORE the refusal decision, not in the branch that runs
+        # once nothing was lost. It used to run only in the else, so a list that kept its length while three named
+        # players left and three unnamed ones arrived reported a lost Arabic name, refused, and the churn exception
+        # written for exactly that case - its docstring says counting it as thinning is what froze this file - never
+        # executed once. It was refusing a build 348 values larger than the file it would not replace. Same shape as
+        # a branch that returns before the check that would have caught it.
+        churn_leaves_allowed, churn_lists, churn_pairs = churn_leaves(doc, on_disk)
+        churn_records_retired, churn_lines = retired_churn_leaves(doc, on_disk)
+        conflicts_retired, conflict_lines = retired_conflict_leaves(doc, on_disk_raw)
+        lost = lost_rows(on_disk, doc, churn_pairs)
         if lost:
             saved = (identical_fold_leaves(doc, on_disk) + identical_merge_leaves(doc, on_disk)
                      + _drops['declared_leaves'])
@@ -3174,9 +3224,6 @@ def write(path, doc, guard=True):
                 record_refusal(path, doc, before, after, drops=_drops, keep_refused=True)
                 return False
         else:
-            churn_leaves_allowed, churn_lists = churn_leaves(doc, on_disk)
-            churn_records_retired, churn_lines = retired_churn_leaves(doc, on_disk)
-            conflicts_retired, conflict_lines = retired_conflict_leaves(doc, on_disk_raw)
             for line in churn_lines + conflict_lines:
                 print('%s: %s' % (os.path.basename(path), line))
             if (after < before and after + churn_leaves_allowed + churn_records_retired + conflicts_retired

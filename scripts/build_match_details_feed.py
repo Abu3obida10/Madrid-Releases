@@ -167,6 +167,35 @@ def game_365_is_final(reply):
     return str(game.get('statusGroup')) == FINISHED_365_STATUS_GROUP
 
 
+# A cycle that reads for longer than this publishes what it has instead of running until the job is killed. The
+# lane's job timeout is 25 minutes and a normal cycle spends about 17 of them reading 979 pages; a source that goes
+# slow turns that into a run that dies with nothing published. Measured 2026-12-11: an offline build of the same
+# tree takes 56 seconds, so the read phase is the whole risk. A page not read inside the budget says
+# `read_budget_exhausted`, which the counter buckets as unknown - an honest hole rather than a dead cycle.
+READ_BUDGET_SEC = int(os.environ.get('MATCH_DETAILS_READ_BUDGET_SEC') or 720)
+_READ_DEADLINE = None
+_READ_BUDGET_HIT = []
+
+
+def read_deadline_start():
+    """Start the read phase's clock. Called once, before the pages are read."""
+    global _READ_DEADLINE
+    _READ_DEADLINE = time.monotonic() + READ_BUDGET_SEC
+    return _READ_DEADLINE
+
+
+def read_budget_spent():
+    """True once the read phase has used its whole budget; the first page that sees it records why."""
+    if _READ_DEADLINE is None:
+        return False
+    if time.monotonic() < _READ_DEADLINE:
+        return False
+    if not _READ_BUDGET_HIT:
+        _READ_BUDGET_HIT.append(time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+        print('read budget: %d seconds spent, the remaining pages are not read this cycle' % READ_BUDGET_SEC)
+    return True
+
+
 def game_365(game_id, refresh=False):
     """One 365 game, cached on disk so a fixture is read once per build rather than once per field."""
     path = os.path.join(ROOT, G365_CACHE, 'game_%s.json' % game_id)
@@ -181,6 +210,9 @@ def game_365(game_id, refresh=False):
         except (OSError, ValueError):
             pass
     url = GAME_365_URL % game_id
+    if read_budget_spent():
+        return {'error': 'read_budget_exhausted: the read phase used its %d seconds' % READ_BUDGET_SEC,
+                'source_url': url}
     try:
         req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA})
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -537,6 +569,9 @@ def match_page(fotmob_id, refresh=False):
         except (OSError, ValueError):
             pass
     url = MATCH_PAGE_URL % fotmob_id
+    if read_budget_spent():
+        return {'error': 'read_budget_exhausted: the read phase used its %d seconds' % READ_BUDGET_SEC,
+                'source_url': url}
     try:
         req = urllib.request.Request(quote_url(url), headers={'User-Agent': UA, 'Accept-Language': 'ar,en'})
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -5493,6 +5528,7 @@ def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
 # them were `no_meetings`. A counter that merges the two is answering a question nobody asked.
 READ_ACT_TOKENS = frozenset({
     'not_probed', 'not_read_this_cycle', 'not_read', 'unrecorded', 'removed_unwitnessed', 'source_unreachable',
+    'read_budget_exhausted',
 })
 SOURCE_ANSWER_TOKENS = frozenset({
     'no_source', 'probed_empty', 'not_played', 'no_meetings', 'insufficient_history', 'not_in_match_stats',
@@ -7302,6 +7338,9 @@ def main():
     write = '--write' in sys.argv
     limit = None
     only = None
+    # The read phase's clock starts here, before any page is fetched: a source that goes slow stops being read at
+    # the budget instead of running until the job is killed with nothing published.
+    read_deadline_start()
     for i, a in enumerate(sys.argv):
         if a == '--limit':
             limit = int(sys.argv[i + 1])

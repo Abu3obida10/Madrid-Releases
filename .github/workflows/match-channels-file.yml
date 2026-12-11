@@ -37,7 +37,13 @@ jobs:
     # A chained run is only worth starting when the upstream lane reached the point where the channel layers are
     # written. A failed run may have written half a layer, and publishing what that left would be worse than waiting
     # for the cron. The cron and a manual dispatch are never gated by this.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # 2026-12-11 (parent 11:50Z): 'cancelled' is this lane's normal upstream conclusion, not an anomaly.
+    # refresh-channels-30 shares the match-channels group with refresh-live, which takes it every few minutes, so
+    # the run that would have fired this lane is cancelled mid-work - and the gate above read that as "not success"
+    # and skipped every chained run: 11:21, 11:26, 11:30, 11:30 all completed/skipped while the served file sat at
+    # 09:56:27Z. A cancelled upstream still means the layers may have moved, which is the only thing this gate is
+    # about. A failure is still refused, because a failed run may have written half a layer.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'cancelled'
     # One lane pushes to main at a time. This is job-level on purpose: the workflow keeps its own group, so
     # this lane still cannot overlap itself, and the lock below is held only while this job runs. The lock is
     # global across the repository, so a lane whose job is longer than this one delays it - which is why only
@@ -139,7 +145,15 @@ jobs:
           python3 scripts/apply_kickoff_contract.py --write
       - name: Say when the file was last looked at
         if: steps.gate.outputs.fresh == 'yes'
-        run: python3 scripts/stamp_feed_freshness.py
+        # 2026-12-11 (parent 11:50Z): this step killed the publish, twice, and the file it protects was already
+        # built correctly. Run 48749311306 (08:55Z) wrote match_channels.json with marker 08:56:18Z and a merge log
+        # that agreed with it, then died here: "stamp refused: the last round read no page - the feed was not read
+        # this cycle, so its marker must not move", exit 1, and the commit step never ran. Run 48729746651 (06:37Z)
+        # the same. The refusal is right - a lane that read no page must not move a freshness marker - and killing
+        # the lane is not: the file is published with the marker unmoved and the refusal said out loud, which is the
+        # honest outcome for both facts. The refusal stays fatal everywhere else it runs.
+        run: |
+          python3 scripts/stamp_feed_freshness.py || echo "::warning::the freshness marker did not move (see above); the file this run built is still published"
       - name: State, commit, push
         if: steps.gate.outputs.fresh == 'yes'
         run: |

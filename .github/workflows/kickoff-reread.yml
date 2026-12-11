@@ -63,9 +63,11 @@ jobs:
           # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
           # lane stages a list rather than everything, and the list is how data/team_results_365.json
           # was written, read in the same job and never committed.
-          # channel_merge_log.json describes match_channels.json, and this lane puts the served copy of that
-          # file back on the line above: an entry recording a write this run discards must not be published.
-          # Declared here, not dropped from a list - the assert still fails this run on anything else it wrote.
+          # TEMPORARY (parent 2026-12-11 11:44Z): the worker writes a merge-log entry for a match_channels.json write
+          # this lane then puts back, so the entry is false when it is written and this lane's job is to drop it.
+          # The fix is in the worker - do not log a write the lane intends to discard - and when that lands this
+          # allow goes. Until then it is declared rather than staged, so the assert still fails on anything else
+          # the run wrote.
           python3 scripts/assert_nothing_written_is_left_unstaged.py --allow channel_merge_log.json
           git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
           # actions/checkout is a depth-1 clone, so a rebase replays this commit as add/add on every file. Rebuild

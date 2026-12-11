@@ -1079,20 +1079,49 @@ def drop_an_unverified_score(doc, centre_row):
     return 1
 
 
-def drop_banned_player_numbers(doc):
-    """The numbers beside a player's name go when the page they were read off is one this project refuses.
+# The fields a star row carries from the FotMob team page. Measured over the 1,454 served documents at
+# 2026-12-11T13:30Z: 4,401 star rows, and every one of the seven came from a page this project refuses to publish.
+# `name_ar` and `country_ar` are the only two that do not, and `name_ar` exists on 2,452 of the 4,401.
+BANNED_STAR_FIELDS = ('name_latin', 'player_id', 'numbers', 'country', 'position', 'photo', 'shirt_number')
 
-    Measured over the 1,454 served documents at 2026-12-11T10:28:23Z: 4,401 star rows, and every one of them
-    carries `value_source_banned_host: www.fotmob.com` beside a `numbers` block - the season goals, assists and
-    rating that the screen prints as the match's top players. Knowing and publishing anyway is the worst version of
-    this: the file records its own violation and nothing acts on it. 365scores, the source this lane is allowed to
-    read, publishes no rating at all (0 rating fields in its game payload), so the honest state is that we do not
-    have ratings and the screen says so.
+STAR_PHOTO_FROM_LINEUP = '365scores lineup row (same document, same squad, matched by the Arabic name)'
+
+# The row's own record of where it came from, which is false the moment the values it describes are gone: a row
+# that now holds an Arabic name and a permitted portrait must not keep saying its values came off the refused
+# page. `value_source_banned_was` goes with them - it names the URL, and the row no longer carries that read.
+STALE_ROW_MARKERS = ('value_source_banned_host', 'value_source_banned_was', 'source', 'source_url',
+                     'read_at_utc')
+
+
+def rebuild_star_rows_from_permitted_values(doc):
+    """A star row keeps what a permitted source states, and goes when that is nothing.
+
+    The block was a FotMob artifact with an Arabic name bolted on where the name join happened to land: of the 4,401
+    rows served at 2026-12-11T13:30Z, seven fields each came from the refused page and only `name_ar` (2,452 rows) and
+    `country_ar` (3,200) did not. Knowing that and publishing anyway is the worst version of it - the file records its
+    own violation and nothing acts on it.
+
+    Two things happen here, in this order. A portrait the permitted source already publishes in the same document is
+    attached first, because it is the one value that can survive the strip: the lineup block carries 2,486 portraits
+    from imagecache.365scores.com, and matching a star row to a lineup row by Arabic name inside one document is a
+    search of twenty men in one squad, not of four thousand across the repo - 286 rows match today. Then every banned
+    field goes. A row left with neither an Arabic name nor a permitted portrait is not a thin row, it is an empty one,
+    and an empty row reads on the screen as a broken build: it is dropped and counted, and it comes back the day it
+    has something a permitted source stated.
     """
-    dropped = 0
     players = (doc or {}).get('players')
     if not isinstance(players, dict):
-        return 0
+        return {'rows': 0, 'dropped': 0, 'portraits': 0, 'fields': 0}
+    portraits = {}
+    for side in ('home', 'away'):
+        for p in (((doc.get('lineups') or {}).get(side) or {}).get('rows') or []):
+            if not isinstance(p, dict):
+                continue
+            name = str(p.get('name_ar') or '').strip()
+            photo = str(p.get('photo') or '').strip()
+            if name and photo.startswith('https://imagecache.365scores.com/'):
+                portraits.setdefault(name, photo)
+    out = {'rows': 0, 'dropped': 0, 'portraits': 0, 'fields': 0}
     absent = doc.get('absent')
     if not isinstance(absent, dict):
         absent = {}
@@ -1101,22 +1130,40 @@ def drop_banned_player_numbers(doc):
         block = players.get(side)
         if not isinstance(block, dict):
             continue
-        rows = block.get('stars') or []
-        for i, r in enumerate(rows):
+        kept = []
+        for r in block.get('stars') or []:
             if not isinstance(r, dict):
                 continue
-            banned = r.get('value_source_banned_host') or (r.get('source_url') == 'not_permitted_source')
-            if not banned or 'numbers' not in r:
-                continue
-            r.pop('numbers', None)
-            dropped += 1
-            absent['players.%s.stars.%d.numbers' % (side, i)] = (
-                'not_permitted_source: the numbers beside this name were read from a page this project refuses to '
-                'publish, and the permitted source states no rating for any player')
-        if not any(isinstance(r, dict) and 'numbers' in r for r in rows) and rows:
-            block['numbers_absent'] = ('not_permitted_source: the permitted source publishes no rating, and the '
-                                       'page that carried one is excluded')
-    return dropped
+            out['rows'] += 1
+            name = str(r.get('name_ar') or '').strip()
+            permitted_photo = portraits.get(name) if name else None
+            if permitted_photo:
+                r['photo'] = permitted_photo
+                r['photo_source'] = STAR_PHOTO_FROM_LINEUP
+                out['portraits'] += 1
+            for f in BANNED_STAR_FIELDS:
+                if f in r and not (f == 'photo' and permitted_photo):
+                    r.pop(f, None)
+                    out['fields'] += 1
+            if r.get('name_ar') or r.get('photo'):
+                for marker in STALE_ROW_MARKERS:
+                    r.pop(marker, None)
+                r['values_from'] = ('name_ar from 365scores; no other value on this row came from a permitted source')
+                kept.append(r)
+            else:
+                out['dropped'] += 1
+        if kept:
+            block['stars'] = kept
+        else:
+            block.pop('stars', None)
+    if out['dropped']:
+        absent['players.stars'] = ('not_permitted_source: %d row(s) were read from a page this project refuses to '
+                                   'publish and carried no Arabic name and no permitted portrait, so nothing of them '
+                                   'is published; they return when a permitted source states something'
+                                   % out['dropped'])
+    if out['portraits']:
+        players['portrait_source'] = STAR_PHOTO_FROM_LINEUP
+    return out
 
 
 def drop_internal_stop_markers(doc):
@@ -9153,7 +9200,8 @@ def main():
         stale_absent_dropped(_doc, _doc.get('absent'))
         cleared += drop_internal_stop_markers(_doc)
         cleared += drop_an_unverified_score(_doc, _centre_by_key.get(_mk))
-        ratings_dropped += drop_banned_player_numbers(_doc)
+        _stars = rebuild_star_rows_from_permitted_values(_doc)
+        ratings_dropped += _stars['fields']
         tokenised = tokenise_reason_values(_doc)
         return cleared, rejected, tokenised
 

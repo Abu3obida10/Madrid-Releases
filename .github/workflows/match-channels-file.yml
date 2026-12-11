@@ -118,7 +118,7 @@ jobs:
           )
           echo "fresh=$FRESH" >> "$GITHUB_OUTPUT"
       - name: Unit tests
-        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures tests.test_a_page_is_backfilled_from_the_read tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels
+        run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures tests.test_a_page_is_backfilled_from_the_read tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels tests.test_every_run_block_is_valid_bash
       - name: Build match_channels.json
         if: steps.gate.outputs.fresh == 'yes'
         run: |
@@ -162,7 +162,7 @@ jobs:
           # same collision, so the wait is jittered, and every rejection is printed - a silent retry that finally
           # gives up looks the same on the run page as a lane that never tried.
           for i in $(seq 1 8); do
-            if PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then git fetch -q origin main && python3 scripts/channel_merge_log_agrees.py --rev origin/main && exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels tests.test_every_run_block_is_valid_bash' bash scripts/push.sh; then git fetch -q origin main && python3 scripts/channel_merge_log_agrees.py --rev origin/main && exit 0; fi
             echo "::warning::match-channels-file: push attempt $i rejected: $(head -1 /tmp/push.err)"
             sleep $(( (RANDOM % 4) + 1 ))
             git fetch -q origin main && git rebase -q origin/main || exit 1

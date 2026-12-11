@@ -191,7 +191,13 @@ jobs:
           # step wrote its file, whatever the standings guard said.
           echo "built=1" >> "$GITHUB_OUTPUT"
       - name: State, check, commit, push
-        if: steps.fresh.outputs.skip != '1' || steps.cup.outputs.built == '1'
+        # 2026-12-11 (parent): the scorer step has its own gate and the commit step did not. Measured on run
+        # 48752465208 (09:16Z): the tables were fresh so `skip` was 1, `ls_skip` was 0 because league_scorers.json
+        # was five days old, so the scorer refresh RAN and wrote the file at 09:22:42Z ("written ... (changed)") -
+        # and this step was skipped, so the write stayed on the runner and main kept the 2026-12-06 file with its 59
+        # empty team_ar rows. A writer with its own gate needs a publisher with the same gate; otherwise the fix
+        # looks landed and nothing is served.
+        if: steps.fresh.outputs.skip != '1' || steps.cup.outputs.built == '1' || steps.fresh.outputs.ls_skip != '1'
         run: |
           set -euo pipefail
           python3 scripts/make_state.py

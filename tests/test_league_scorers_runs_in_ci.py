@@ -97,5 +97,33 @@ class TheScorerListWriterRunsInTheCheckout(unittest.TestCase):
         self.assertNotIn("json.dump(doc, open(OUT, 'w')", source)
 
 
+class TheScorerWriteIsPublished(unittest.TestCase):
+    """The step that writes the file and the step that publishes it open on the same condition.
+
+    Measured 2026-12-11 on run 48752465208: the scorer refresh had its own gate (`ls_skip`), ran, and wrote
+    league_scorers.json at 09:22:42Z while the commit step was still gated on the OTHER three files' freshness -
+    so the write never left the runner and the served file kept a 2026-12-06 stamp with 59 empty team_ar rows.
+    A writer with its own gate needs a publisher with the same gate.
+    """
+
+    def setUp(self):
+        self.text = open(os.path.join(ROOT, '.github', 'workflows', 'refresh-competition-tables.yml'),
+                         encoding='utf-8').read()
+
+    def test_the_scorer_step_is_gated_on_its_own_file(self):
+        block = self.text[self.text.index('name: Refresh the FotMob scorer lists'):][:600]
+        self.assertIn("steps.fresh.outputs.ls_skip != '1'", block)
+
+    def test_the_commit_step_opens_for_the_scorer_step_too(self):
+        block = self.text[self.text.index('name: State, check, commit, push'):]
+        condition = block[:block.index('run:')]
+        self.assertIn("steps.fresh.outputs.ls_skip != '1'", condition,
+                      'the scorer step can write while this step is skipped, and then nothing is published')
+
+    def test_the_published_file_is_verified_after_the_push(self):
+        verify = self.text[self.text.index('push_verify.py --files'):][:400]
+        self.assertIn('league_scorers.json', verify)
+
+
 if __name__ == '__main__':
     unittest.main()

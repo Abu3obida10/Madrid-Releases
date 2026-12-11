@@ -65,6 +65,34 @@ class StaleReasonTest(unittest.TestCase):
         self.assertEqual((doc.get('absent_dropped') or {}).get('form'), 'no_block_for_away_side')
 
 
+class BackfillTest(unittest.TestCase):
+    """A row the build did not rebuild still says why a block is not published."""
+
+    def test_a_row_carried_without_the_sentence_gets_it(self):
+        rows = {'k': {'has': {'team_rating': False}, 'absent': {}}}
+        docs = {'k': {'absent': {}}}
+        self.assertEqual(['k'], b.backfill_block_reasons(rows, docs))
+        self.assertEqual(b.TEAM_RATING_ABSENT, rows['k']['absent']['team_rating'])
+        self.assertEqual(b.TEAM_RATING_ABSENT, docs['k']['absent']['team_rating'])
+
+    def test_a_row_that_already_says_why_is_left_alone(self):
+        rows = {'k': {'has': {'team_rating': False}, 'absent': {'team_rating': 'no_source'}}}
+        self.assertEqual([], b.backfill_block_reasons(rows, {}))
+        self.assertEqual('no_source', rows['k']['absent']['team_rating'])
+
+    def test_a_row_that_publishes_the_block_gets_no_reason(self):
+        rows = {'k': {'has': {'team_rating': True}, 'absent': {}}}
+        self.assertEqual([], b.backfill_block_reasons(rows, {}))
+        self.assertNotIn('team_rating', rows['k']['absent'])
+
+    def test_the_build_and_the_backfill_write_one_sentence(self):
+        """Two literals for one fact is how the 257 and the 785 drifted apart in the first place."""
+        import inspect
+        src = inspect.getsource(b)
+        self.assertEqual(1, src.count('the club rating is read only from a FotMob team page'),
+                         'the club-rating sentence is written more than once in the builder')
+
+
 class PublishedTreeTest(unittest.TestCase):
     """The condition the next build has to meet, checked on whatever tree it runs on."""
 

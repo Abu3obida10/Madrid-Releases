@@ -4794,6 +4794,13 @@ CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'n
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
               'teams', 'players', 'table_full', 'team_rating')
 
+# The club rating's only source is a FotMob team page the owner excludes, so the block is never published and
+# every row has to say that. One sentence in one place: the build writes it on a row it builds and the backfill
+# writes it on a row it did not rebuild, so the 785 rows that already said it and the 257 that said nothing can
+# no longer drift apart. `not_permitted_source` is the token the counter reads.
+TEAM_RATING_ABSENT = ('not_permitted_source: the club rating is read only from a FotMob team page and '
+                      'that source is excluded, so the block is not published')
+
 # Blocks a stopped row carries when this build read them from a published source. `HAS_FIELDS` is the blocks
 # the stop rule judges; these are the blocks that arrived beside them, and a stop that withheld them would be
 # dropping a value the build is holding, not guarding against an invention.
@@ -5602,6 +5609,43 @@ def field_coverage(doc, sources=None, not_read=None):
     themselves come from `coverage_from_has`, which the index uses too.
     """
     return coverage_from_has(doc, (doc or {}).get('absent'), sources, not_read)
+
+
+def backfill_block_reasons(index_rows, docs):
+    """A row that does not publish a block says why, even on a cycle that did not rebuild it.
+
+    Measured on the served index at 2026-12-11T07:16:18Z: `coverage_counts.team_rating` was present 0 ·
+    checked_absent 785 · not_probed 21 · missing 257. The 785 carried the sentence; the 257 were rows written
+    before the sentence existed in the build path and carried forward untouched, so a reader of those documents
+    was told nothing at all. A carried row is not a rebuilt row, and a reason about the source does not expire
+    because this cycle did not re-ask the question: the block's only source is excluded either way.
+
+    Only the reason is written. No value is added, nothing the row already says is replaced, and a row that
+    states its own reason keeps it.
+    """
+    filled = []
+    for mk, row in (index_rows or {}).items():
+        if not isinstance(row, dict):
+            continue
+        if (row.get('has') or {}).get('team_rating'):
+            continue
+        absent = row.get('absent')
+        if not isinstance(absent, dict):
+            absent = {}
+            row['absent'] = absent
+        if absent.get('team_rating'):
+            continue
+        absent['team_rating'] = TEAM_RATING_ABSENT
+        doc = (docs or {}).get(mk)
+        if isinstance(doc, dict):
+            d_absent = doc.get('absent')
+            if not isinstance(d_absent, dict):
+                d_absent = {}
+                doc['absent'] = d_absent
+            if not d_absent.get('team_rating'):
+                d_absent['team_rating'] = TEAM_RATING_ABSENT
+        filled.append(mk)
+    return filled
 
 
 def coverage_states(coverage):
@@ -7696,8 +7740,7 @@ def main():
                 _absent['table_full_' + _side] = _tf_why
         # the club rating's only source is a FotMob team page the owner excludes, so the row names that and no
         # value is published: the same treatment the form block already gets, in the same words.
-        _absent['team_rating'] = ('not_permitted_source: the club rating is read only from a FotMob team page and '
-                                  'that source is excluded, so the block is not published')
+        _absent['team_rating'] = TEAM_RATING_ABSENT
         # the scorer and assist blocks come from our own competition lists, with the club's players marked inside
         # them: a player's rank in the league, never presented as the club's own top scorer
         _sc, _sc_why = scorers_from_competition(rec, scorers_doc)
@@ -8392,6 +8435,9 @@ def main():
     # The states are read from the row as it will be served, not from the doc that was built for it: a stopped
     # row publishes the previous file, and its absent map is the one the gate will see. Computing the states here
     # is what keeps the two from disagreeing.
+    # A row the build did not rebuild still has to say why a block is not published, and this is the last place
+    # every served row passes through. Printed every cycle, including the one that fills nothing.
+    print('block reasons backfilled: %d row(s) carried without one' % len(backfill_block_reasons(index_rows, docs)))
     for _mk, _r in index_rows.items():
         # One invariant for every row the index serves, rebuilt or carried forward.
         # `absent` says why a field is not shown, so a field the row shows cannot also be explained as missing

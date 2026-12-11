@@ -643,7 +643,11 @@ def fill_singles_from_broadcasts(rows):
     United and Real Madrid-Osasuna on 2026-12-13 among them, with beIN Sports 1 and 2 sitting in the row.
 
     A field that already holds a value is never touched: this fills what is empty, it does not choose between
-    two values. Returns the number of rows it filled.
+    two values. `channel_kind` is filled the same way, from the same broadcast: `none` is the row saying it carries
+    no channel, and a row that now carries one cannot keep saying that. The old value is kept in
+    `channel_kind_previous`, the field this lane already uses for a kind it corrected.
+
+    Returns the number of rows it filled.
     """
     filled = 0
     for r in rows:
@@ -659,6 +663,12 @@ def fill_singles_from_broadcasts(rows):
             wrote = True
         if not str(r.get('commentator_ar') or '').strip() and str(first.get('commentator_ar') or '').strip():
             r['commentator_ar'] = first['commentator_ar']
+            wrote = True
+        kind = str(r.get('channel_kind') or '').strip()
+        want = str(first.get('channel_kind') or '').strip()
+        if want and kind in ('', 'none') and want != kind:
+            r['channel_kind_previous'] = kind or None
+            r['channel_kind'] = want
             wrote = True
         if wrote:
             filled += 1
@@ -1724,8 +1734,7 @@ def main():
     # reaches the field the card reads instead of only the list.
     singles_filled = fill_singles_from_broadcasts(rows)
     print('primary value from broadcasts: %d row(s) carried a channel in broadcasts and none in the single '
-          'fields' % singles_filled)
-    # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
+          'fields' % singles_filled)    # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
     # platform). An added row may carry no platform; a platform the file already carried may not be lost.
     file_rows = rows + hidden_rows
     entries, value, null = platform_counts(file_rows)

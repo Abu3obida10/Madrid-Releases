@@ -115,6 +115,21 @@ class PrimaryValueFromBroadcasts(unittest.TestCase):
         self.assertIsNone(rows[0]['channel'])
         self.assertIsNone(rows[0]['commentator_ar'])
 
+    def test_a_row_that_says_it_carries_no_channel_learns_the_kind_it_does(self):
+        rows = [{'match_key': 'k1', 'channel': None, 'commentator_ar': None, 'channel_kind': 'none',
+                 'broadcasts': [{'channel': 'بي إن سبورت 1', 'channel_kind': 'tv'}]}]
+        self.assertEqual(cm.fill_singles_from_broadcasts(rows), 1)
+        self.assertEqual(rows[0]['channel'], 'بي إن سبورت 1')
+        self.assertEqual(rows[0]['channel_kind'], 'tv')
+        self.assertEqual(rows[0]['channel_kind_previous'], 'none')
+
+    def test_a_filled_kind_is_never_rewritten(self):
+        rows = [{'match_key': 'k1', 'channel': 'منصة شاشا', 'channel_kind': 'app',
+                 'broadcasts': [{'channel': 'منصة شاشا', 'channel_kind': 'tv'}]}]
+        self.assertEqual(cm.fill_singles_from_broadcasts(rows), 0)
+        self.assertEqual(rows[0]['channel_kind'], 'app')
+        self.assertNotIn('channel_kind_previous', rows[0])
+
     def test_a_broadcast_with_no_channel_name_fills_nothing(self):
         rows = [{'match_key': 'k1', 'channel': None, 'commentator_ar': None,
                  'broadcasts': [{'channel': '  ', 'commentator_ar': 'خليل'}]}]

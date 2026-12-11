@@ -42,8 +42,23 @@ TAG = re.compile(r'<[^>]+>')
 URL = re.compile(r'https?://\S+|t\.me/\S+|www\.\S+')
 
 
+# Direction and zero-width marks are not text: they are layout instructions that arrived as entities and survived
+# into the published string, where the screen draws them or they swallow the first letter of the word. Eight items on
+# the served ticker began with a literal &rlm; - the entity was escaped twice, so one html.unescape left it standing.
+INVISIBLE = re.compile('[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]')
+ENTITY_LEFT = re.compile(r'&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]{1,31});')
+html_entities_left = 0
+
+
 def clean(raw):
-    t = html.unescape(TAG.sub(' ', raw or ''))
+    global html_entities_left
+    t = TAG.sub(' ', raw or '')
+    for _ in range(3):
+        t = html.unescape(t)
+    t = INVISIBLE.sub('', t)
+    if ENTITY_LEFT.search(t):
+        html_entities_left += 1
+        t = ENTITY_LEFT.sub('', t)
     return re.sub(r'\s+', ' ', t).strip()
 
 
@@ -301,6 +316,7 @@ def main():
         print(json.dumps(kept[:2], ensure_ascii=False, indent=1))
         return 0
     with open(os.path.join(a.root, 'live_news.json'), 'w', encoding='utf-8') as f:
+        print('html entities left: %d' % html_entities_left)
         json.dump(doc, f, ensure_ascii=False, indent=1)
         f.write('\n')
     print('wrote live_news.json', stamp)

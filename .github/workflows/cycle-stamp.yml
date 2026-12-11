@@ -6,6 +6,15 @@ name: cycle-stamp
 #    here, so it always describes the tree that exists. No other lane writes it. A file that describes
 #    other files should not be written by the people who change them.
 on:
+  # 2026-12-11: this cron is the only guaranteed path in the repo, and it is invisible.
+  # cycle-stamp is the lane that dispatches the lanes whose push trigger can never fire (the step at the bottom),
+  # and every lane pushes with GITHUB_TOKEN, which starts no workflow run. So without this line the dispatcher
+  # waits on the one event class that never reaches it: measured tonight, the last push-triggered run was
+  # 02:16:21Z while commits kept landing at 02:17:48-02:20:26, and refresh-stats went 2 hours without a run.
+  # Do not remove it as tidying. */10 with the 15-minute gate in the dispatch step is one dispatch per quarter
+  # hour, and a late fire still dispatches because the gate reads the lane's last run, not the clock.
+  schedule:
+    - cron: '*/10 * * * *'
   push:
     branches: [main]
   workflow_dispatch:

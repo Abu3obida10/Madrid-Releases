@@ -85,7 +85,7 @@ jobs:
           if git diff --cached --quiet; then echo "no test log to publish"; exit 0; fi
           git commit -qm "health: the tail of the failing test step [skip ci]"
           for i in 1 2 3; do
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "test log pushed"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes' bash scripts/push.sh; then echo "test log pushed"; exit 0; fi
             sleep $((i*5))
             git fetch -q origin main && git reset -q --hard origin/main
             write_log
@@ -120,7 +120,7 @@ jobs:
           if git diff --cached --quiet; then echo "nothing to clear"; exit 0; fi
           git commit -qm "health: the test failure record cleared, the tests passed [skip ci]"
           for i in 1 2 3; do
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "cleared and pushed"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes' bash scripts/push.sh; then echo "cleared and pushed"; exit 0; fi
             sleep $((i*5))
             git fetch -q origin main && git reset -q --hard origin/main
             write_cleared
@@ -293,7 +293,7 @@ jobs:
           if git diff --cached --quiet; then echo "the status already says what this run did"; exit 0; fi
           git commit -qm "news: status after the push [skip ci]"
           for i in 1 2 3; do
-            if PUSH_CMD='git push origin HEAD:main' bash scripts/push.sh; then echo "status pushed"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes' bash scripts/push.sh; then echo "status pushed"; exit 0; fi
             sleep $((i*5))
             git fetch -q origin main && git reset -q --hard origin/main
             python3 scripts/write_news_status.py --write

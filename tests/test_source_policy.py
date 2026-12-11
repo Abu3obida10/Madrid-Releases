@@ -27,7 +27,7 @@ def _doc():
     }]}
 
 
-def test_a_banned_url_on_the_row_is_replaced_and_reported():
+def case_a_banned_url_on_the_row_is_replaced_and_reported():
     doc = _doc()
     hits = pg.scrub_banned_sources(doc)
     row = doc['matches'][0]
@@ -36,13 +36,13 @@ def test_a_banned_url_on_the_row_is_replaced_and_reported():
                                          'matches[0].kickoff_evidence.source_url'], hits
 
 
-def test_a_banned_url_inside_evidence_is_reached_too():
+def case_a_banned_url_inside_evidence_is_reached_too():
     doc = _doc()
     pg.scrub_banned_sources(doc)
     assert doc['matches'][0]['kickoff_evidence']['source_url'] == pg.NOT_PERMITTED_SOURCE
 
 
-def test_a_permitted_url_is_left_alone():
+def case_a_permitted_url_is_left_alone():
     doc = _doc()
     pg.scrub_banned_sources(doc)
     prov = doc['matches'][0]['stadium_ar_provenance']
@@ -50,7 +50,7 @@ def test_a_permitted_url_is_left_alone():
     assert prov['read_at_utc'] == '2026-12-10T13:32:15Z'
 
 
-def test_the_assert_names_the_file_and_the_host():
+def case_the_assert_names_the_file_and_the_host():
     doc = _doc()
     try:
         pg.assert_no_banned_sources(doc, 'match_center.json')
@@ -62,25 +62,25 @@ def test_the_assert_names_the_file_and_the_host():
         raise AssertionError('a banned source must refuse the write')
 
 
-def test_after_the_scrub_the_assert_passes():
+def case_after_the_scrub_the_assert_passes():
     doc = _doc()
     pg.scrub_banned_sources(doc)
     pg.assert_no_banned_sources(doc, 'match_center.json')
 
 
-def test_a_bare_host_is_not_a_url_and_is_not_touched():
+def case_a_bare_host_is_not_a_url_and_is_not_touched():
     doc = {'note': 'fotmob.com is not permitted here'}
     assert pg.find_banned_sources(doc) == []
     pg.scrub_banned_sources(doc)
     assert doc['note'] == 'fotmob.com is not permitted here'
 
 
-def test_a_subdomain_of_a_banned_host_is_banned():
+def case_a_subdomain_of_a_banned_host_is_banned():
     assert pg.is_banned_source('https://cdn.fotmob.com/x.png') is True
     assert pg.is_banned_source('https://notfotmob.com/x') is False
 
 
-def test_a_list_of_sources_is_walked():
+def case_a_list_of_sources_is_walked():
     doc = {'corroborated_by': ['https://www.fotmob.com/a', 'https://www.filgoal.com/b']}
     hits = pg.scrub_banned_sources(doc)
     assert doc['corroborated_by'] == [pg.NOT_PERMITTED_SOURCE, 'https://www.filgoal.com/b']
@@ -95,25 +95,25 @@ class SourcePolicy(unittest.TestCase):
     """
 
     def test_a_banned_url_on_the_row_is_replaced_and_reported(self):
-        test_a_banned_url_on_the_row_is_replaced_and_reported()
+        case_a_banned_url_on_the_row_is_replaced_and_reported()
 
     def test_a_banned_url_inside_evidence_is_reached_too(self):
-        test_a_banned_url_inside_evidence_is_reached_too()
+        case_a_banned_url_inside_evidence_is_reached_too()
 
     def test_a_permitted_url_is_left_alone(self):
-        test_a_permitted_url_is_left_alone()
+        case_a_permitted_url_is_left_alone()
 
     def test_the_assert_names_the_file_and_the_host(self):
-        test_the_assert_names_the_file_and_the_host()
+        case_the_assert_names_the_file_and_the_host()
 
     def test_after_the_scrub_the_assert_passes(self):
-        test_after_the_scrub_the_assert_passes()
+        case_after_the_scrub_the_assert_passes()
 
     def test_a_bare_host_is_not_a_url_and_is_not_touched(self):
-        test_a_bare_host_is_not_a_url_and_is_not_touched()
+        case_a_bare_host_is_not_a_url_and_is_not_touched()
 
     def test_a_subdomain_of_a_banned_host_is_banned(self):
-        test_a_subdomain_of_a_banned_host_is_banned()
+        case_a_subdomain_of_a_banned_host_is_banned()
 
     def test_a_list_of_sources_is_walked(self):
-        test_a_list_of_sources_is_walked()
+        case_a_list_of_sources_is_walked()

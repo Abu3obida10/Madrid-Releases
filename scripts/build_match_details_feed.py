@@ -250,6 +250,22 @@ def id_for_read(rec, g365_ids, prev_doc=None):
     return None, None
 
 
+# The absence sentences this build derives without reading the game: each says the resolver proved no 365 fixture
+# for this match, which is a fact about this cycle's resolver file and not an answer from the source. They are the
+# sentences that may be recomputed every cycle - a read's own sentence (read_failed, not_played_yet, the game naming
+# another fixture) is an answer and is left as the read wrote it.
+PLAYER_STATS_DERIVED_REASON_PREFIXES = (
+    'fotmob_source_banned:',
+    'outside_resolver_days:',
+    'no_365_id:',
+)
+
+
+def player_stats_reason_is_derived(reason):
+    """Whether this absence sentence came from the resolver's file rather than from a read of the game."""
+    return str(reason or '').startswith(PLAYER_STATS_DERIVED_REASON_PREFIXES)
+
+
 def needs_365(doc, prev_doc=None):
     """Whether this row should read its 365 game.
 
@@ -265,8 +281,14 @@ def needs_365(doc, prev_doc=None):
     # this asked only about those three blocks - so a finished row with a complete header never asked, and 554 of
     # them published no player block and no reason for its absence. A finished match that carries no numbers is a
     # row with something to ask for.
-    if (str(doc.get('status') or '') == 'finished' and not doc.get('player_stats')
-            and not (doc.get('absent') or {}).get('player_stats')):
+    # 2026-12-11 (parent): a finished row with no per-player block stays in the queue until it has one, whatever
+    # sentence its `absent` map carries. That sentence is this build's account of this cycle's resolver, not an
+    # answer from the source: a row the resolver proves a game for next week would otherwise keep saying "no
+    # source" for good, because a written reason is the only thing the header check looks at once the header is
+    # complete. So the sentence is recomputed every cycle and the row leaves only when a block lands. Asking costs
+    # no read of its own: a finished game's 365 reply is cached as final (`game_365_is_final`), so the second look
+    # is served from disk.
+    if str(doc.get('status') or '') == 'finished' and not doc.get('player_stats'):
         return True
     if not isinstance(prev_doc, dict):
         return False
@@ -7148,9 +7170,14 @@ def main():
                 for _f in ('venue', 'referee'):
                     _cov_not_read[_f] = [n for n in (_cov_not_read.get(_f) or []) if n != S_365]
 
-        # 2026-12-11 (parent): a finished match that carries no per-player numbers says which fact stops it.
+        # 2026-12-11 (parent): a finished match that carries no per-player numbers says which fact stops it, and
+        # the sentence is recomputed every cycle while the row has no block. The resolver's file moves under it -
+        # a day it carried yesterday may be dropped today, and a fixture it dropped may be proved tomorrow - so a
+        # derived sentence is this cycle's account, not a fact to keep. A sentence a read wrote is an answer and is
+        # left alone.
         if (str(doc.get('status') or '') == 'finished' and not doc.get('player_stats')
-                and not (doc.get('absent') or {}).get('player_stats')):
+                and (not (doc.get('absent') or {}).get('player_stats')
+                     or player_stats_reason_is_derived((doc.get('absent') or {}).get('player_stats')))):
             doc.setdefault('absent', {})['player_stats'] = player_stats_absence_reason(
                 mk, has_fotmob, g365_days)
 

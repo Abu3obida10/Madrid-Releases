@@ -164,7 +164,10 @@ class TheHoleIsCountedOnTheFilesTheAppReads(unittest.TestCase):
     def test_only_read_files_are_counted_as_the_number_to_clear(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
-            with open(os.path.join(d, 'match_center.json'), 'w', encoding='utf-8') as f:
+            # live_ticks.json is a file the app reads and is not in RECORDED_FILES. match_center.json was the
+            # fixture here until it was recorded (2026-12-11), and a recorded file is skipped by the counter -
+            # so the warning disappeared and this test fell over on warnings[0] instead of failing.
+            with open(os.path.join(d, 'live_ticks.json'), 'w', encoding='utf-8') as f:
                 json.dump({'matches': [{'referee_latin_provenance': {
                     'source_url': 'https://www.fotmob.com/match/1'}}]}, f)
             with open(os.path.join(d, 'match_h2h.json'), 'w', encoding='utf-8') as f:
@@ -172,11 +175,14 @@ class TheHoleIsCountedOnTheFilesTheAppReads(unittest.TestCase):
             with open(os.path.join(d, 'team_crests.json'), 'w', encoding='utf-8') as f:
                 json.dump({'teams': [{'crest': 'https://images.fotmob.com/logo/1.png'}]}, f)
             res = V.check_banned_source_coverage(d)
+        if not res['warnings']:
+            self.fail('no unrecorded-file warning at all: the counter found nothing to report over three files '
+                      'that carry a forbidden host, so the number this guard exists to print has gone silent')
         warning = res['warnings'][0]
         self.assertEqual(warning['check'], 'not_permitted_source_unrecorded_files')
-        # match_center.json is read by the app; match_h2h.json is read by nothing; team_crests.json is images only.
+        # live_ticks.json is read by the app; match_h2h.json is read by nothing; team_crests.json is images only.
         self.assertEqual(warning['count'], 1)
-        self.assertEqual(warning['sample'], ['match_center.json'])
+        self.assertEqual(warning['sample'], ['live_ticks.json'])
         self.assertIn('2 of 3 published file(s)', warning['detail'])
         self.assertIn('1 carry image urls only', warning['detail'])
 

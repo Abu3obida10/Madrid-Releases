@@ -1,0 +1,16 @@
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -1342,6 +1342,13 @@
+       if(r.status===403||r.status===429){ this.park365(now,r.status); return; }
+       if(r.status!==200) throw new Error('http '+r.status); j=await r.json(); }
+     catch(e){ this.deg('365scores',false,e); st.err.push({t:now,ch:'365scores',e:String(e).slice(0,60)}); return; }
++    /* 2026-12-11 (parent 14:14Z): an empty games array is a refused read, not an empty board. Measured over ~150
++       requests: one returned `games: []` for about fourteen seconds. The sweep below deletes every cached game id
++       that the payload does not name, so a hole of fourteen seconds emptied st.s365 - and the next poll re-seeded
++       every game as new, which swallows any goal scored inside the hole and publishes the new score with no event.
++       A state that means "nobody looked" must never render as "there is nothing to see". */
++    if(!Array.isArray(j.games)||!j.games.length){ this.deg('365scores',false,'empty games array');
++      st.err.push({t:now,ch:'365scores',e:'empty games array (refused, cache kept)'}); return; }
+     this.deg('365scores',true); if(st.park365&&st.park365.n) st.park365={n:0};
+     const lsj=await lsP; this.deg('livescore',!!lsj,lsj?null:'no payload'); const lsm=new Map(); try{ for(const sg of (lsj&&lsj.Stages)||[]) for(const ev of sg.Events||[]){ try{ lsm.set(nk5(ev.T1[0].Nm)+'|'+nk5(ev.T2[0].Nm),[Number(ev.Tr1||0),Number(ev.Tr2||0)]); }catch(_){} } }catch(_){}
+     const t1=Date.now(); st.ok['365scores']={at:t1,ms:t1-now}; const s=(st.s365=st.s365||{}); st.s365log=st.s365log||[];

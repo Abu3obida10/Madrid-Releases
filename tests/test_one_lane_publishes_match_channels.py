@@ -65,11 +65,25 @@ def stages_the_served_file(command):
 # and commits it, and a stamp conflict is a conflict on the whole JSON blob like any other. They are named in the
 # lane notes rather than swept here, because each needs its own `git checkout --` beside the exclusion or push.sh
 # refuses the dirty tree, and a batch of nine with one forgotten is the hole this test exists to close.
+# (script, the flag without which it does not touch the served file). ys_channel_layer.py is the one that has both
+# modes: `--backfill` reads pages and writes channel_ys_layer.json only, `--apply` merges that layer into
+# match_channels.json. A name-only rule flagged the backfill lane for a file it never opens.
 CHANNEL_WRITERS = (
-    'refresh_channels.py', 'merge_channel_fill.py', 'build_broadcasts.py', 'channel_merge.py',
-    'channels_side_order.py', 'apply_kickoff_contract.py', 'backfill_pair_pages.py',
-    'kickoff_reread_worker.py',
+    ('refresh_channels.py', None), ('merge_channel_fill.py', None), ('build_broadcasts.py', None),
+    ('channel_merge.py', None), ('channels_side_order.py', None), ('apply_kickoff_contract.py', None),
+    ('backfill_pair_pages.py', None), ('kickoff_reread_worker.py', None), ('ys_channel_layer.py', '--apply'),
 )
+
+
+def runs_a_writer(code):
+    """Whether the workflow runs a script that changes the served file, in the mode that changes it."""
+    for script, flag in CHANNEL_WRITERS:
+        for line in code.splitlines():
+            if script not in line:
+                continue
+            if flag is None or flag in line:
+                return True
+    return False
 
 
 def code_lines(text):
@@ -103,7 +117,7 @@ class OneLanePublishesTheServedChannelsFile(unittest.TestCase):
             with open(path, encoding='utf-8') as f:
                 text = f.read()
             code = code_lines(text)
-            if not any(w in code for w in CHANNEL_WRITERS):
+            if not runs_a_writer(code):
                 continue
             for n, command in staged_commands(text):
                 if re.search(r'git add\s+(-A|--all)\b', command) and EXCLUDE not in command:

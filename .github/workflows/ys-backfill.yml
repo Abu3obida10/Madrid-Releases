@@ -53,7 +53,11 @@ jobs:
             fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
-            git add -A
+            # 2026-12-11 (parent): match_channels.json is published by match-channels-file.yml and by nothing else.
+            # The rows this lane applies reach the file through channel_ys_layer.json, which it does publish and which
+            # that lane applies on its next run; two lanes publishing one JSON blob lost eight rebases in a row.
+            git checkout -- match_channels.json
+            git add -A -- . ':(exclude)match_channels.json'
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             python3 scripts/stage_guard.py --check
             git commit -qm "channels: ysscores match pages backfill"

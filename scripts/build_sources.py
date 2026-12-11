@@ -19,6 +19,11 @@ STATE_AR = {'ok': 'تمام', 'stale': 'قديم', 'degraded': 'ناقص', 'refu
             'unknown': 'مش متأكد'}
 BUILD_NOTE = 'وقت الملف هو وقت البناء مش وقت قراية المصدر، فمش متحقَّق إن المصدر اتقرا في الوقت ده'
 
+# The per-source thresholds, in one place. They lived in build_match_satellite.py, whose builder no lane calls any
+# more; the ages are computed here now, so the numbers live here and that module imports them instead of keeping a
+# second copy.
+SOURCE_STALE_AFTER_MINUTES = {'live-feed': 30, 'filgoal': 26 * 60, 'match_channels': None}
+
 
 def jl(name):
     p = os.path.join(ROOT, name)
@@ -43,6 +48,50 @@ def parse(s):
 def newest(vals):
     ds = [x for x in (parse(v) for v in vals) if x]
     return max(ds) if ds else None
+
+
+def newest_page_read(doc):
+    """The newest `last_attempt_at` across the filgoal page records, or None.
+
+    `data/filgoal_match_pages.json` records one attempt per page. It is the only clock filgoal has that moves: the
+    entry in match_satellite.json carried 2026-12-05T02:05:35Z while 98 pages were read on 2026-12-11 alone.
+    """
+    best = None
+    for rec in ((doc or {}).get('matches') or {}).values():
+        stamp = str((rec or {}).get('last_attempt_at') or '').strip()
+        if stamp and (best is None or stamp > best):
+            best = stamp
+    return best
+
+
+def source_clocks():
+    """{source: the stamp its own reader recorded}, read from the files that record the reads.
+
+    2026-12-11 (parent): `match_satellite.json`'s `source_freshness` is a snapshot. It was last built
+    2026-12-10T23:50:31Z and no lane runs that builder, so its `live-feed` entry carried `age_min: 0` forever and its
+    `filgoal` entry carried a stamp nothing writes. An age is only true at the instant it is computed, so the ages are
+    computed here, at render time, from each source's own clock.
+    """
+    out = {}
+    out['filgoal'] = newest_page_read(jl(os.path.join('data', 'filgoal_match_pages.json')))
+    sf = jl('sat_feeds.json') or {}
+    out['live-feed'] = sf.get('read_at_utc') or sf.get('updated_at') or sf.get('generated_at')
+    mc = jl('match_channels.json') or {}
+    out['match_channels'] = mc.get('updated_at') or mc.get('updated')
+    return out
+
+
+def source_ages(now):
+    """(rows by source, names past their threshold). Computed now, never read out of a file."""
+    rows, stale = {}, []
+    for name, stamp in source_clocks().items():
+        then = parse(stamp)
+        age = None if then is None else max(0, int((now - then).total_seconds() // 60))
+        limit = SOURCE_STALE_AFTER_MINUTES.get(name)
+        rows[name] = {'fetched_at_utc': stamp or 'unknown', 'age_min': age, 'stale_after_minutes': limit}
+        if limit is not None and age is not None and age > limit:
+            stale.append(name)
+    return rows, sorted(stale)
 
 
 def n_rows(d, key):
@@ -118,9 +167,16 @@ def build(now=None, root=None):
                 row['detail'] = 'آخر قراية من %d دقيقة، والحد %d' % (row['age_min'], limit)
             row['verified'] = bool(true_read)
             row['verified_note'] = None if true_read else BUILD_NOTE
-        if sid == 'match_satellite' and d.get('stale_sources'):
-            row['state'] = 'degraded'
-            row['detail'] = 'مصادر قديمة: %s' % ', '.join(str(x) for x in d['stale_sources'])
+        if sid == 'match_satellite':
+            # 2026-12-11 (parent): the alarm is computed here, from the clocks each source's own reader writes, and not
+            # from `match_satellite.json`'s `source_freshness` - that block is a snapshot from the last build of a
+            # builder no lane runs, so every age inside it is as old as that build. The block is still published for
+            # display; nothing derives an alarm from it any more.
+            ages, stale = source_ages(now)
+            row['source_freshness'] = ages
+            if stale:
+                row['state'] = 'degraded'
+                row['detail'] = 'مصادر قديمة: %s' % ', '.join(stale)
         row['state_ar'] = STATE_AR[row['state']]
         out.append(row)
     for sid, name, note in NO_FILE:

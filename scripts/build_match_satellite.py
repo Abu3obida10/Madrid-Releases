@@ -76,7 +76,9 @@ def pick_row(sf, m, aliases):
 # filgoal: read once a day -> 26 hours, so one missed daily read is not stale and two are.
 # match_channels: its writer runs every 30 minutes (match-channels-file.yml, 5,35 * * * *), and no stale number is
 # set for it yet; None means "not judged", not "fine".
-SOURCE_STALE_AFTER_MINUTES = {"live-feed": 30, "filgoal": 26 * 60, "match_channels": None}
+# 2026-12-11 (parent): the thresholds live in build_sources.py now, which computes the ages at render time. This
+# module's builder is called by no lane, so the table is imported from the one place that uses it rather than copied.
+from build_sources import SOURCE_STALE_AFTER_MINUTES  # noqa: E402
 
 
 def _age_minutes(fetched, now):

@@ -49,12 +49,18 @@ class TheAgeIsMeasured(unittest.TestCase):
         self.assertEqual(B.SOURCE_STALE_AFTER_MINUTES['filgoal'], 26 * 60)
         self.assertIsNone(B.SOURCE_STALE_AFTER_MINUTES['match_channels'])
 
-    def test_the_writer_writes_the_field_the_reader_reads(self):
+    def test_the_reader_computes_the_ages_instead_of_reading_the_block(self):
+        # 2026-12-11 (parent): "delete the dependence on match_satellite.source_freshness entirely, or leave it for
+        # display only and stop deriving alarms from it." This test used to pin the opposite - that build_sources.py
+        # read `d.get('stale_sources')`, a field written by a builder no lane runs - and that is exactly how the
+        # sources screen ended up showing ages as of the last build of a dead builder. It pins the rule that replaced
+        # it: the reader computes the ages itself, at render time.
         with open(os.path.join(ROOT, 'scripts', 'build_match_satellite.py'), encoding='utf8') as fh:
-            src = fh.read()
-        self.assertIn('ms["stale_sources"] = source_ages(', src)
+            self.assertIn('ms["stale_sources"] = source_ages(', fh.read())
         with open(os.path.join(ROOT, 'scripts', 'build_sources.py'), encoding='utf8') as fh:
-            self.assertIn("d.get('stale_sources')", fh.read())
+            src = fh.read()
+        self.assertIn('source_ages(now)', src)
+        self.assertNotIn("d.get('stale_sources')", src)
 
 
 

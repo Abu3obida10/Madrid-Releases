@@ -1829,6 +1829,7 @@ def split_legacy_keys(rows):
             # a row whose bad keys were already dropped keeps the record of them: the keys are gone from
             # legacy_keys, so this pass can no longer recompute the list, and deleting it would erase the only
             # trace of a key that used to point here.
+            _keep_rekeyed(rec)
             continue
         od, ot = key_kickoff(rec.get('match_key'))
         # a row keyed on the postponed shape names no kickoff, so "same date and same
@@ -1877,7 +1878,29 @@ def split_legacy_keys(rows):
             rec['rejected_legacy_keys'] = reject
         else:
             rec.pop('rejected_legacy_keys', None)
+        _keep_rekeyed(rec)
     return kept, rejected, dropped_own
+
+
+def _keep_rekeyed(rec):
+    """A declared rekey refuses its own old key, and this pass cannot recompute that refusal.
+
+    2026-12-11 (Pipeline parent): a row whose kickoff was corrected carries `rekeyed_from`, the key it used to
+    answer to. The old key is gone from `legacy_keys` by design, so the recompute above finds nothing to reject
+    and popped the record - the build erased the only trace of a key that used to point at this fixture, which is
+    the same loss the `not keys` branch already refuses to cause. The refusal is written here instead: the old key
+    is named, with the row's kickoff as the reason it no longer resolves.
+    """
+    rekeyed = str(rec.get('rekeyed_from') or '').strip()
+    if not rekeyed:
+        return
+    have = match_identity.rejected_keys(rec)
+    if rekeyed in have:
+        return
+    entry = {'key': rekeyed,
+             'why': "the row was rekeyed to %s: this key names the kickoff before the correction (%s)"
+                    % (rec.get('match_key'), rec.get('kickoff_corrected_from') or 'the corrected time')}
+    rec['rejected_legacy_keys'] = list(rec.get('rejected_legacy_keys') or []) + [entry]
 
 
 def no_team_id_rows(rows):

@@ -148,6 +148,8 @@ def zone_kind_from_page_said(page_said):
     return ''
 
 
+ORIGIN_CONFLICTED = 'conflicted'
+
 KINDS = (KIND_OWN_READ, KIND_LISTING_READ, KIND_PINNED, KIND_CONFLICTED, KIND_UNRECORDED,
          KIND_CANON_FALLBACK, KIND_CARRIED_FROM_KEY, KIND_NO_TIME)
 
@@ -443,6 +445,23 @@ def _rule_day_ok(days, ko):
     return True
 
 
+LISTING_PAGE_MARKERS = ('match_date_to', 'get_date=', '/calendrier', '/competitions/', '/calendar')
+
+
+def is_listing_page(url):
+    """True when the url is a day/round listing rather than one fixture's own page.
+
+    `own_read` says the row names the page its time was read from, and that page is the fixture's. A row whose url
+    is a listing is a `listing_read`, and measured 2026-12-11 seven such rows were served as `own_read` - two of
+    them two rows on the same day listing, which is what a listing is. The marker is the page's shape, not a list
+    of domains, so a new listing on a known site is caught without a table entry.
+    """
+    u = str(url or '').strip().lower()
+    if not u.startswith('http'):
+        return False
+    return any(m in u for m in LISTING_PAGE_MARKERS)
+
+
 def record_source(rec):
     """Say, on the row, what record the published kickoff rests on, and when that record was read.
 
@@ -503,18 +522,33 @@ def record_source(rec):
         else:
             rec['kickoff_source_kind'] = KIND_LISTING_READ
             first = sources[0]
-        rec.setdefault('kickoff_source', first.get('url'))
-        rec.setdefault('kickoff_source_read_at', first.get('read_at_utc'))
+        # 2026-12-11 (parent 07:04): `setdefault` writes only when the key is absent, so a row carrying
+        # `kickoff_source: null` from an earlier build kept the null and the page it had read stayed in
+        # `kickoff_sources` alone. Measured on the served centre: 417 rows said `recorded`, listed a listing page
+        # with a read time, and published `kickoff_source: null`; the 15 that did get the url were the ones whose
+        # key was missing rather than empty. The row is the surface a reader opens, so the page goes there when the
+        # field is empty, whatever the key's history.
+        if not str(rec.get('kickoff_source') or '').strip():
+            rec['kickoff_source'] = first.get('url')
+        if not str(rec.get('kickoff_source_read_at') or '').strip():
+            rec['kickoff_source_read_at'] = first.get('read_at_utc')
+        # The stored read time is the moment the fetch ran, not a page read: 279 of those 417 rows share one
+        # second. Writing it is right; letting it pass for a per-row read is not, so the row says which it is.
+        if first.get('read_at_utc'):
+            note = str(rec.get('kickoff_source_note') or '').strip()
+            stamp = ('the stored read time is the batch fetch that carried this listing, not a per-row page read')
+            if stamp not in note:
+                rec['kickoff_source_note'] = (note + ' | ' + stamp) if note else stamp
         return rec['kickoff_source_kind']
     url = rec.get('source_url')
     read = rec.get('read_at_utc')
     if url and read:
-        rec['kickoff_source_kind'] = KIND_OWN_READ
+        rec['kickoff_source_kind'] = KIND_OWN_READ if not is_listing_page(url) else KIND_LISTING_READ
         if not rec.get('kickoff_source'):
             rec['kickoff_source'] = url
         if not rec.get('kickoff_source_read_at'):
             rec['kickoff_source_read_at'] = read
-        return KIND_OWN_READ
+        return rec['kickoff_source_kind']
     rec['kickoff_source_kind'] = KIND_UNRECORDED
     return KIND_UNRECORDED
 
@@ -691,23 +725,39 @@ def origin_counts(rows):
                 key_time_no_row_time += 1
         elif kind == KIND_PINNED:
             pinned_with_time += 1
-    return {
+    counts = {
         'rows': len(rows),
         ORIGIN_READ: by[KIND_OWN_READ] + by[KIND_LISTING_READ] + pinned_with_time,
         ORIGIN_FROM_RECORD: by[KIND_CANON_FALLBACK] + by[KIND_CARRIED_FROM_KEY],
         ORIGIN_FROM_SCHEDULE: schedule,
         ORIGIN_UNKNOWN: by[KIND_UNRECORDED],
+        # 2026-12-11 (parent 07:03): a row whose two reads disagree has a time and a page and belongs to no bucket,
+        # so it was the one row the four answers did not account for - 805 of 806 on the served centre, and the
+        # missing row was the most sourced one on the file. `two_reads_disagree` was already published beside the
+        # four; it is an origin here because it is where that row's time came from.
+        ORIGIN_CONFLICTED: by[KIND_CONFLICTED],
         'no_time': without_time,
         'two_reads_disagree': by[KIND_CONFLICTED] + disagreeing,
         'correction_overruled_a_read': disagreeing,
         'by_kind': by,
         'unrecognised': other,
         'key_time_no_row_time': key_time_no_row_time,
-        'rule': ('every row lands in exactly one of read / from_previous_record / from_competition_schedule / '
-                 'unknown, or in no_time when it publishes no kickoff. from_competition_schedule is 0 by rule: the '
-                 'slot table filters a time and never supplies one. no_time counts every row with no published '
-                 'kickoff, so it is the 18 rows that say no_time plus the 5 whose no-time decision is pinned'),
     }
+    # The sentence is generated from the counts, not written by hand: it used to read "the 18 rows that say no_time
+    # plus the 5 whose no-time decision is pinned" while the value beside it was 14, and a block whose job is to
+    # account for every row cannot carry prose that disagrees with its own numbers.
+    total = (counts[ORIGIN_READ] + counts[ORIGIN_FROM_RECORD] + counts[ORIGIN_FROM_SCHEDULE]
+             + counts[ORIGIN_UNKNOWN] + counts[ORIGIN_CONFLICTED] + counts['no_time'])
+    counts['accounted'] = total
+    counts['unaccounted'] = len(rows) - total
+    counts['rule'] = (
+        'every row lands in exactly one of read / from_previous_record / from_competition_schedule / unknown / '
+        'conflicted, or in no_time when it publishes no kickoff. from_competition_schedule is 0 by rule: the slot '
+        'table filters a time and never supplies one. counted here: read %d + from_previous_record %d + '
+        'from_competition_schedule %d + unknown %d + conflicted %d + no_time %d = %d of %d rows'
+        % (counts[ORIGIN_READ], counts[ORIGIN_FROM_RECORD], counts[ORIGIN_FROM_SCHEDULE], counts[ORIGIN_UNKNOWN],
+           counts[ORIGIN_CONFLICTED], counts['no_time'], total, len(rows)))
+    return counts
 
 
 def _key_kickoff(key):
@@ -946,6 +996,15 @@ def reading_states_the_time(rec):
     ev = rec.get('kickoff_evidence')
     if isinstance(ev, dict) and ev.get('value_utc') == ko and (ev.get('source_url') or ev.get('url')) \
             and ev.get('read_at_utc'):
+        return True
+    # 2026-12-11 (parent 07:04): a row can name the page it came from on the row itself, with the time that page was
+    # read, and list no `kickoff_sources` at all. Measured on the served centre: 275 rows said `unrecorded` while
+    # carrying a fixture page in `kickoff_source` and a read time in `kickoff_source_read_at` (264 of them), so the
+    # state denied a record the row was holding. This is the weaker of the two records - it names a page and a read,
+    # and it does not store the time the page stated - so it counts, and `kickoff_evidence` says which basis it used.
+    url = str(rec.get('kickoff_source') or '').strip()
+    read = str(rec.get('kickoff_source_read_at') or '').strip()
+    if url.lower().startswith('http') and read:
         return True
     return False
 

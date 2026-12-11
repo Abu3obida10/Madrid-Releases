@@ -1,6 +1,6 @@
 {
  "schema": 3,
- "updated": "2026-12-10T21:59:36Z",
+ "updated": "2026-12-11T00:06:26Z",
  "note": "SHAPE: scorers is a FLAT LIST on every row and is never null (match_center.json uses an object {home:[],away:[]} instead). The list does not say why it is empty, scorers_state does: scorers_state=parsed with scorers [] means the match was parsed and has no goals; scorers_state=not_parsed with scorers [] means no source has parsed this match yet and final_score may still show goals, so a match nobody has parsed is not a match that lost its scorers. Goal scorers per finished match for the selected clubs (the favourites are always included). Merged from ysscores + FilGoal events, assists via kooora pass. Nothing is guessed: an unnamed scorer is null, an unparsed match is scorers_state not_parsed. photo is a source-hosted URL. state per scorer: two_source_agree | single_source_ysscores | single_source_filgoal_only. Join by match_key or ys_match_id/filgoal_id. | 2026-12-06: empty scorer lists backfilled from the live feed (live_ticks.json?detail=1, 365 game detail); entries added this way carry state=live_ticks_365. | 2026-12-07: 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed, and the field is a list on every row. | 2026-12-07 (schema 3): scorers_state takes a third value, needs_review - the source disagrees with itself (the centre's goal list does not add up to its own score), so the row is held for a person instead of published. The three values are parsed | not_parsed | needs_review, and no other value is written.",
  "rows": [
   {
@@ -13091,29 +13091,34 @@
    "final_score_source": "match_center"
   },
   {
-   "match_key": "2026-12-10|NA|ys:101752|ys:101745",
-   "match_key_source": "match_live not_started",
+   "match_key": "2026-12-10|18:00|ys:101752|ys:101745",
+   "match_key_source": "match_center",
    "date": "2026-12-10",
-   "kickoff_utc": null,
+   "kickoff_utc": "2026-12-10T18:00:00Z",
    "competition": "الدوري المصري",
+   "competition_ar": "الدوري المصري",
    "home_name_ar": "غزل المحلة",
-   "away_name_ar": "الأهلي",
-   "home_slug": "ghazl-el-mahalla",
-   "away_slug": "al-ahly-egypt",
+   "away_name_ar": "الأهلي المصري",
+   "home_slug": "ys:101752",
+   "away_slug": "ys:101745",
    "filgoal_id": null,
    "ys_match_id": "5996781",
-   "final_score": null,
+   "final_score": [
+    1,
+    2
+   ],
    "scorers": [
     {
-     "player_name_ar": "أحمد حامد شوشة",
+     "player_name_ar": "احمد شوشة",
      "side": "home",
      "minute": 11,
      "added": null,
      "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/17875858096498.png",
-     "assist_ar": "يحيى زكريا",
-     "state": "two_source_agree",
-     "unverified": false
+     "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/60410",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
     },
     {
      "player_name_ar": "علي محمود",
@@ -13121,10 +13126,11 @@
      "minute": 15,
      "added": null,
      "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/17834321106591.png",
+     "photo": "https://imagecache.365scores.com/image/upload/v12/Athletes/197117",
      "assist_ar": null,
-     "state": "two_source_agree",
-     "unverified": false
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
     },
     {
      "player_name_ar": "محمود صلاح",
@@ -13143,10 +13149,11 @@
      "minute": 69,
      "added": null,
      "type": "normal",
-     "photo": "https://imgs.ysscores.com/player/48/17787201527013.png",
-     "assist_ar": "أحمد نبيل كوكا",
-     "state": "two_source_agree",
-     "unverified": false
+     "photo": "https://imagecache.365scores.com/image/upload/v31/Athletes/4576",
+     "assist_ar": null,
+     "state": "single_source_filgoal_only",
+     "unverified": false,
+     "audit_possible_flattened": false
     },
     {
      "player_name_ar": "عمر الساعي",
@@ -13161,16 +13168,11 @@
     }
    ],
    "scorers_state": "parsed",
-   "legacy_key": "2026-12-10|18:00|ghazl-el-mahalla|al-ahly-egypt",
+   "note": "seeded from match_center at 2026-12-10T21:44:35Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
+   "scorers_source": "match_center",
    "legacy_keys": [
-    "2026-12-10|18:00|ghazl-el-mahalla|al-ahly-egypt",
-    "2026-12-10|18:00|ys:101752|ys:101745"
-   ],
-   "kickoff_state": "not_announced",
-   "kickoff_reason_ar": "الوقت المعلن من المصدر (20:00 UTC) مش من أوقات البطولة، فمفيش وقت معلن ننشره",
-   "kickoff_time_unknown": true,
-   "match_key_previous": "2026-12-10|18:00|ys:101752|ys:101745",
-   "note": "goals parsed from the ysscores match page at 2026-12-10T21:44:35Z; 0 added, 0 named"
+    "2026-12-10|NA|ys:101752|ys:101745"
+   ]
   },
   {
    "match_key": "2026-12-13|19:00|ys:9826|ys:10260",
@@ -20549,65 +20551,6 @@
    "ys_match_id_note": "2026-12-07: id confirmed from channel_ys_layer.json in this repo, which records it for this fixture; the page itself was not opened here (ysscores answers 403 from the build sandbox), so whether it returns events is unknown until the next fetch"
   },
   {
-   "match_key": "2026-12-10|18:00|ys:101752|ys:101745",
-   "match_key_source": "match_center",
-   "date": "2026-12-10",
-   "kickoff_utc": "2026-12-10T18:00:00Z",
-   "competition": "الدوري المصري",
-   "competition_ar": "الدوري المصري",
-   "home_name_ar": "غزل المحلة",
-   "away_name_ar": "الأهلي المصري",
-   "home_slug": "ys:101752",
-   "away_slug": "ys:101745",
-   "filgoal_id": null,
-   "ys_match_id": null,
-   "final_score": [
-    1,
-    2
-   ],
-   "scorers": [
-    {
-     "player_name_ar": "احمد شوشة",
-     "side": "home",
-     "minute": 11,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imagecache.365scores.com/image/upload/v15/Athletes/60410",
-     "assist_ar": null,
-     "state": "single_source_filgoal_only",
-     "unverified": false,
-     "audit_possible_flattened": false
-    },
-    {
-     "player_name_ar": "علي محمود",
-     "side": "away",
-     "minute": 15,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imagecache.365scores.com/image/upload/v12/Athletes/197117",
-     "assist_ar": null,
-     "state": "single_source_filgoal_only",
-     "unverified": false,
-     "audit_possible_flattened": false
-    },
-    {
-     "player_name_ar": "أحمد سيد زيزو",
-     "side": "away",
-     "minute": 69,
-     "added": null,
-     "type": "normal",
-     "photo": "https://imagecache.365scores.com/image/upload/v31/Athletes/4576",
-     "assist_ar": null,
-     "state": "single_source_filgoal_only",
-     "unverified": false,
-     "audit_possible_flattened": false
-    }
-   ],
-   "scorers_state": "parsed",
-   "note": "seeded from match_center at 2026-12-10T21:44:35Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the goals are the ones the centre already carried",
-   "scorers_source": "match_center"
-  },
-  {
    "match_key": "2026-12-10|20:00|ys:8564|ys:8472",
    "match_key_source": "match_center",
    "date": "2026-12-10",
@@ -21345,9 +21288,30 @@
    "scorers": [],
    "scorers_state": "not_parsed",
    "note": "seeded from match_center at 2026-12-10T21:44:35Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries an empty scorer object against a 0-0, so there is no list to disagree with; the row stays not_parsed until a page is read"
+  },
+  {
+   "match_key": "2026-12-10|20:00|ys:10191|ys:9991",
+   "match_key_source": "match_center",
+   "date": "2026-12-10",
+   "kickoff_utc": "2026-12-10T20:00:00Z",
+   "competition": "دوري المؤتمر الأوروبي",
+   "competition_ar": "دوري المؤتمر الأوروبي",
+   "home_name_ar": "ثون",
+   "away_name_ar": "جينت",
+   "home_slug": "ys:10191",
+   "away_slug": "ys:9991",
+   "filgoal_id": null,
+   "ys_match_id": null,
+   "final_score": [
+    2,
+    3
+   ],
+   "scorers": [],
+   "scorers_state": "not_parsed",
+   "note": "seeded from match_center at 2026-12-11T00:06:26Z: the centre had this fixture finished and the file had no row, so the job could never reach it. the centre carries no scorers for this fixture, so it stays not_parsed rather than guessed"
   }
  ],
- "updated_at": "2026-12-10T21:59:36Z",
+ "updated_at": "2026-12-11T00:06:26Z",
  "refresh_note": "2026-12-07 (gate): 19 goal entries dropped because no source named the player; a minute with nothing after it is not printed.\n2026-12-07 (shape): 342 seeded rows carried scorers null; they now carry [] with scorers_state=not_parsed. The field is a list on every row and the gate refuses a null.",
  "build": {
   "rows": 358,
@@ -21409,5 +21373,26 @@
   "rows_touched": 19,
   "still_unnamed": 28,
   "rule": "a goal is named only from the map, by the athlete id in its own photo or the exact Latin name on the row; a goal the map cannot name stays unnamed and counted"
+ },
+ "scorer_rows_dropped_stale_snapshot": {
+  "count": 1,
+  "rule": "a row whose match_key carries NA for the kickoff, on a fixture another row carries with a clock, is a stale snapshot: the key is taken from the centre and the row is dropped, never merged silently; the fields a reader follows move onto the row that survives and stay named here",
+  "rows": [
+   {
+    "match_key": "2026-12-10|NA|ys:101752|ys:101745",
+    "kept_key": "2026-12-10|18:00|ys:101752|ys:101745",
+    "fields_only_on_the_dropped_row": [
+     "kickoff_reason_ar",
+     "kickoff_state",
+     "kickoff_time_unknown",
+     "match_key_previous",
+     "ys_match_id"
+    ],
+    "why": "keyed before the kickoff was known (NA in the key) while another row for the same fixture carries a clock: the key comes from the centre, the row is dropped, its key stays in legacy_keys and its chalked-off goals are carried over",
+    "carried_to_kept_row": [
+     "ys_match_id"
+    ]
+   }
+  ]
  }
 }

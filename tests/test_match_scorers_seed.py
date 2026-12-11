@@ -177,7 +177,9 @@ class Marker(unittest.TestCase):
             json.dump({'schema': 2, 'updated_at': '2026-12-07T19:02:21Z', 'rows': []}, fh)
         real = feed_stamp.save_feed
         try:
-            feed_stamp.save_feed = lambda p, d, now=None: (True, '2026-12-07T19:02:21Z')
+            # write_feed declares the scope a write touched (the served file carries a scope record), so the
+            # fake has to take the same keyword or the test fails on a signature instead of on the marker.
+            feed_stamp.save_feed = lambda p, d, now=None, scope=None: (True, '2026-12-07T19:02:21Z')
             with self.assertRaises(SystemExit):
                 B.write_feed({'schema': 3, 'rows': []}, path=path)
         finally:

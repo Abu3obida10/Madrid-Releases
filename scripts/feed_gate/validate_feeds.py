@@ -735,6 +735,11 @@ FAILING_CHECKS = frozenset({
     # the match is played in. A source still writing the old name is a source whose zone no reader can judge,
     # so it stops the run rather than passing as a row with an odd field.
     "clock_zone_name_still_written",
+    # two rows for one fixture under two keys is two cards for one match, and the pair the served file carried had
+    # nothing in the tree saying so. The builder merges the pair and names it in
+    # scorer_rows_dropped_stale_snapshot; a pair that reaches the file anyway is a merge that did not happen, which
+    # is the defect direction and therefore blocks. Reads 0 today.
+    "scorer_rows_two_keys_one_match",
 })
 
 # Every check this file can emit that reports instead of blocking. It exists so a check nobody classified can be
@@ -2927,6 +2932,29 @@ def check_match_scorers(res, rows, ctx):
                "no final score yet because the kickoff is still ahead - expected, not a defect", no_score_ahead)
 
 
+def check_scorer_rows_two_keys_one_match(res, rows, ctx):
+    """Two rows for one fixture under two keys is two cards for one match.
+
+    2026-12-11 (parent): "لو ملف الهدافين فيه صفين لنفس الماتش بمفتاحين مختلفين، الحارس يقوله بالاسم. ده نفس نوع
+    العيب اللي لقيته في name_duplicated." The fixture is identified by the key's date and its two team tokens,
+    never by a name and never by the time: the time is the field one copy is missing. A row that carries no score
+    is not excluded - the stale copy carried none, and that is what made it look like a different fixture.
+    """
+    by = {}
+    for key, r in rows:
+        parts = str(key or '').split('|')
+        if len(parts) < 4:
+            continue
+        teams = tuple(sorted(p for p in parts[2:4] if p))
+        if len(teams) != 2:
+            continue
+        by.setdefault((parts[0], teams), []).append(key)
+    pairs = [(d, list(t), keys) for (d, t), keys in by.items() if len(keys) > 1]
+    add_error(res, "scorer_rows_two_keys_one_match", len(pairs),
+              "two rows in match_scorers.json carry the same fixture on two different match_keys, so one match has "
+              "two scorer cards; the key belongs to the row the centre clocks", pairs)
+
+
 def check_scorers_empty_reason(res, rows, ctx):
     """An empty scorer list has to say why it is empty.
 
@@ -3724,7 +3752,7 @@ CUSTOM = {
     "competition_standings_dedup.json": [check_standings],
     "competition_scorers.json": [check_scorer_lists, check_ok_but_empty],
     "satellites.json": [check_satellites],
-    "match_scorers.json": [check_match_scorers, check_scorers_empty_reason],
+    "match_scorers.json": [check_match_scorers, check_scorers_empty_reason, check_scorer_rows_two_keys_one_match],
 }
 
 

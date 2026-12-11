@@ -98,10 +98,13 @@ class ItRunsOnTheDocumentThatIsWritten(unittest.TestCase):
         with open(os.path.join(ROOT, 'scripts', 'build_match_details_feed.py'), encoding='utf-8') as f:
             source = f.read()
         write = source.index("doc['h2h'] = h2h_block_stated(doc.get('h2h'))")
-        tail = source[write:write + 900]
+        # the window ends where the loop stamps the document, not after a fixed number of characters: the loop grew
+        # past the 900 the first cut counted, and the call was still there - a test that fails because a neighbour
+        # got longer says nothing about the drop.
+        stamp = source.index("doc['written_at'] = _stamp", write)
+        tail = source[write:stamp]
         self.assertIn('apply_form_absence(doc)', tail)
         self.assertIn('drop_past_next_match(doc)', tail)
-        self.assertLess(tail.index('drop_past_next_match(doc)'), tail.index("doc['written_at'] = _stamp"))
 
 
 if __name__ == '__main__':

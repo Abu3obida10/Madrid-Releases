@@ -1424,6 +1424,11 @@ def fixture_identity_groups(rows, key_index=None):
     pairs differ only in the goals that were disallowed. Two rows are the same fixture when the centre gives both of
     their keys the same canonical key, when the source's own match id is the same, or when the kickoff and both team
     slugs are the same. Nothing here compares team names.
+
+    A row keyed at NA is the same fixture as the row keyed with a clock when the date and both team ids agree, and
+    the rule is narrow on purpose: it fires only when one key has NA for the time and another carries a clock.
+    Measured on the served file: 358 rows, 358 groups, and a row keyed 2026-12-10|NA|ys:101752|ys:101745 sat beside
+    the centre's 2026-12-10|18:00|ys:101752|ys:101745 as two fixtures - one match, two cards.
     """
     key_index = key_index or {}
     parent = list(range(len(rows)))
@@ -1461,6 +1466,29 @@ def fixture_identity_groups(rows, key_index=None):
                 union(by_slug[k], i)
             else:
                 by_slug[k] = i
+    # the same fixture can arrive on two keys that disagree about the time: one read before the kickoff was known
+    # (NA in the key) and one carrying the centre's clock. The three joins above all miss that pair - the centre does
+    # not list the NA form in its legacy_keys, the stale copy carries a ys_match_id the clocked copy does not, and the
+    # slug join includes the kickoff, which is exactly the field the stale copy is missing. The rule is narrow on
+    # purpose: it fires only when one key has NA for the time and another carries a clock.
+    by_teams = {}
+    for i, r in enumerate(rows):
+        parts = str(r.get('match_key') or '').split('|')
+        if len(parts) < 4:
+            continue
+        teams = tuple(sorted(p for p in parts[2:4] if p))
+        if len(teams) != 2:
+            continue
+        by_teams.setdefault((parts[0], teams), []).append((i, parts[1]))
+    for members in by_teams.values():
+        if len(members) < 2:
+            continue
+        times = [t for _i, t in members]
+        if not any(t in ('', 'NA') for t in times) or not any(t and t != 'NA' for t in times):
+            continue
+        for j in range(1, len(members)):
+            union(members[0][0], members[j][0])
+
     groups, order = {}, []
     for i in range(len(rows)):
         root = find(i)
@@ -1469,6 +1497,65 @@ def fixture_identity_groups(rows, key_index=None):
             order.append(root)
         groups[root].append(rows[i])
     return [groups[k] for k in order]
+
+
+def _key_has_a_clock(row):
+    """True when the row's own match_key carries a kickoff in its time slot rather than NA."""
+    parts = str(row.get('match_key') or '').split('|')
+    return len(parts) > 1 and parts[1] not in ('', 'NA')
+
+
+# The fields a stale-snapshot drop is not asked to account for: the identity of the row it replaces, the goals the
+# merge already carries over, and the stamps. Everything else the dropped copy carried is named.
+_STALE_IGNORED = ('match_key', 'match_key_source', 'legacy_keys', 'legacy_key', 'note', 'scorers', 'scorers_state',
+                  'date', 'kickoff_utc', 'final_score', 'competition', 'competition_ar', 'home_name_ar',
+                  'away_name_ar', 'home_slug', 'away_slug')
+
+
+# A field a reader follows rather than a note about a read. A match id describes the fixture and someone looks a
+# page up by it, so it belongs on the row that survives; a field that records what a read found says something about
+# the copy that made the read and would make the surviving row claim a read it never made.
+STALE_CARRIED_FIELDS = ('ys_match_id', 'ys_home_team_id', 'ys_away_team_id', 'fg_match_id', 'filgoal_id')
+
+
+def record_stale_snapshot(report, group, keep):
+    """Name every copy dropped because its key was read before the kickoff was known, and move the lookup paths.
+
+    2026-12-11 (parent): "أي صف في match_scorers مفتاحه فيه NA والمركز عنده نفس الماتش بساعة - يتشال من الملف،
+    ويتكتب عدّاد scorer_rows_dropped_stale_snapshot بعددهم وسببهم، مش يتمسحوا في السكات." The drop itself is the
+    merge's; this is the sentence beside it, so the row is a record and not a disappearance. A drop counts only
+    when the row that survives carries a clock: a copy dropped in favour of another NA copy is not this rule.
+    """
+    dropped = []
+    if not _key_has_a_clock(keep):
+        return dropped
+    for r in group:
+        if r is keep or _key_has_a_clock(r):
+            continue
+        entry = {
+            'match_key': r.get('match_key'),
+            'kept_key': keep.get('match_key'),
+            # what the dropped copy carried and the surviving row does not, by field name. The values stay in the
+            # history; this is the sentence that says a read went with the row, so a field lost in a merge is a fact
+            # somebody can see rather than a difference nobody compared. Read before anything is carried over, so a
+            # field that moves is still named here: the row gains the id and the record keeps saying where it came
+            # from, which is the difference between writing beside a correction and writing over it.
+            'fields_only_on_the_dropped_row': sorted(
+                k for k, v in r.items()
+                if v not in (None, '', [], {}) and k not in _STALE_IGNORED and keep.get(k) in (None, '', [], {})),
+            'why': ("keyed before the kickoff was known (NA in the key) while another row for the same fixture "
+                    "carries a clock: the key comes from the centre, the row is dropped, its key stays in "
+                    "legacy_keys and its chalked-off goals are carried over")}
+        # a lookup path moves onto the row that survives; a note about the read stays here
+        entry['carried_to_kept_row'] = [f for f in entry['fields_only_on_the_dropped_row']
+                                       if f in STALE_CARRIED_FIELDS]
+        for f in entry['carried_to_kept_row']:
+            keep[f] = r[f]
+        dropped.append(entry)
+    if dropped:
+        report.setdefault('stale_snapshot', []).extend(dropped)
+        report['stale_snapshot_dropped'] = report.get('stale_snapshot_dropped', 0) + len(dropped)
+    return dropped
 
 
 def merge_duplicate_fixtures(doc, key_index=None):
@@ -1489,6 +1576,10 @@ def merge_duplicate_fixtures(doc, key_index=None):
             out.append(g[0])
             continue
         merged += len(g) - 1
+        # the key comes from the centre, not from the snapshot: when a group holds a copy keyed at NA and a copy
+        # keyed with a clock, the clocked one is the base every branch below builds on.
+        clocked = [r for r in g if _key_has_a_clock(r)]
+        base = clocked or g
         # 2026-12-08: the details feed does not read one key. pick() looks the row up by
         # its own match_key and then by every key in legacy_keys, so a merge that drops a key must carry it into
         # legacy_keys or that lane goes blank and reports 'the source has nothing' for a row we do hold.
@@ -1502,26 +1593,29 @@ def merge_duplicate_fixtures(doc, key_index=None):
                 except (TypeError, ValueError):
                     pass
         if len(scores) > 1:
-            keep = dict(g[0])
+            keep = dict(base[0])
             keep['scorers'] = []
             keep['scorers_state'] = 'needs_review'
             keep['note'] = ('held for review at %s: two rows for the same fixture carry different scores (%s), '
                             'so no goal list is published for it'
                             % (now_utc(), ', '.join('%d-%d' % s for s in sorted(scores))))
             report['score_conflict'] += 1
+            record_stale_snapshot(report, g, keep)
             out.append(keep)
             continue
         score = scores.pop() if scores else None
         exact = [r for r in g if score and _side_counts(r) == score]
         if exact:
-            keep = next((r for r in exact if r.get('match_key_source') == 'match_center'), exact[0])
+            _clocked_exact = [r for r in exact if _key_has_a_clock(r)]
+            keep = next((r for r in (_clocked_exact or exact) if r.get('match_key_source') == 'match_center'),
+                        (_clocked_exact or exact)[0])
             report['exact'] += 1
             present = chalked_off_total(g)
             keep['scorers'], carried = carry_chalked_off(keep, g)
             report['chalked_off_carried'] = report.get('chalked_off_carried', 0) + carried
             dropped_chalked_off += present - chalked_off_total([keep])
         else:
-            best = max(g, key=lambda r: len(r.get('scorers') or []))
+            best = max(base, key=lambda r: len(r.get('scorers') or []))
             keep = dict(best)
             if score:
                 found = _side_counts(best)
@@ -1562,6 +1656,7 @@ def merge_duplicate_fixtures(doc, key_index=None):
         if legacy:
             keep['legacy_keys'] = legacy
             report['keys_kept_in_legacy'] = report.get('keys_kept_in_legacy', 0) + len(legacy)
+        record_stale_snapshot(report, g, keep)
         out.append(keep)
     # the number the guard in publish_integrity is named for. A group that publishes a
     # list must still carry every chalked-off goal any copy of it saw; a group whose list is withheld publishes
@@ -2313,7 +2408,10 @@ def main():
     # finds nothing to merge and reports zero.
     doc2, merged_dup2, dup_report2 = merge_duplicate_fixtures(doc2, centre_index)
     for k, v in dup_report2.items():
-        dup_report[k] = dup_report.get(k, 0) + v
+        if isinstance(v, list):
+            dup_report.setdefault(k, []).extend(v)
+        else:
+            dup_report[k] = dup_report.get(k, 0) + v
     merged_dup += merged_dup2
     if merged_dup2:
         print('rows %d | distinct matches %d | duplicates %d after the rekey'
@@ -2367,6 +2465,25 @@ def main():
     if _scope_dropped:
         print('out of scope: %d row(s) deleted from match_scorers.json (outside his 34, not one of his three clubs)'
               % len(_scope_dropped))
+    # the drop is a record, not a disappearance: the block lives in the file, so a build that drops nothing today
+    # does not erase the row it dropped yesterday - the entries accumulate and the count is the length of the list,
+    # never a number typed beside it.
+    _stale = doc2.get('scorer_rows_dropped_stale_snapshot') or {}
+    _stale_rows = list(_stale.get('rows') or [])
+    _stale_seen = {(e.get('match_key'), e.get('kept_key')) for e in _stale_rows}
+    for e in dup_report.get('stale_snapshot') or []:
+        if (e.get('match_key'), e.get('kept_key')) not in _stale_seen:
+            _stale_rows.append(e)
+            _stale_seen.add((e.get('match_key'), e.get('kept_key')))
+    doc2['scorer_rows_dropped_stale_snapshot'] = {
+        'count': len(_stale_rows),
+        'rule': ('a row whose match_key carries NA for the kickoff, on a fixture another row carries with a clock, '
+                 'is a stale snapshot: the key is taken from the centre and the row is dropped, never merged '
+                 'silently'),
+        'rows': _stale_rows}
+    if dup_report.get('stale_snapshot_dropped'):
+        print('stale snapshots: %d row(s) keyed before the kickoff was known dropped in favour of the clocked key '
+              '(named in scorer_rows_dropped_stale_snapshot)' % dup_report['stale_snapshot_dropped'])
     if content_signature(doc2) == before:
         print('nothing filled: the content is identical to the published file, so nothing is written')
         return 0

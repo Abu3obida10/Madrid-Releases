@@ -486,6 +486,24 @@ def home_shot():
             "resumed": resumed(), "note": ""}
 
 
+def apk_provenance_lines(prov):
+    """What the report says about the APK's provenance. Three states, not two.
+
+    `unchecked-tip` means the record was verified and the tip comparison did not
+    run. Calling that "not on record" would be a false alarm on every run, and an
+    alarm that is always on is the noise that hides the real one. It is still not
+    silence: the line says which comparison was skipped and why.
+    """
+    if prov.get("provenance") == "unchecked-tip":
+        return ["**This APK's record is verified; the tip comparison did not run (%s).**"
+                % (prov.get("note") or "no reason recorded"), ""]
+    if prov.get("provenance") != "ok":
+        return ["**WARNING: this APK's source commit is not on record in the repository"
+                " (%s). Treat the pictures as a look at this binary, not as proof of any commit.**"
+                % (prov.get("note") or "no provenance"), ""]
+    return []
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     print("package: %s  activity: %s" % (PACKAGE, ACTIVITY))
@@ -539,11 +557,7 @@ def main():
             if ":" in line:
                 k, v = line.split(":", 1)
                 prov[k.strip()] = v.strip()
-    if prov.get("provenance") != "ok":
-        lines.append("**WARNING: this APK's source commit is not on record in the repository"
-                     " (%s). Treat the pictures as a look at this binary, not as proof of any commit.**"
-                     % (prov.get("note") or "no provenance"))
-        lines.append("")
+    lines.extend(apk_provenance_lines(prov))
     lines.append("APK: `%s`" % apk)
     lines.append("versionCode: %s  sha256: `%s`  source commit: %s" % (
         prov.get("versionCode", "?"), prov.get("sha256", os.environ.get("source_sha256", "?")),

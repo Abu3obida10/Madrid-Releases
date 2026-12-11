@@ -1082,6 +1082,79 @@ def drop_an_unverified_score(doc, centre_row):
 STAR_PHOTO_FROM_LINEUP = '365scores lineup row (same document, same squad, matched by the Arabic name)'
 
 
+STARS_FROM_365_STATS = '365scores game endpoint, player_stats rows'
+STARS_FROM_365_LINEUP = '365scores game endpoint, lineup rows'
+STARS_SOURCE_ABSENT = ('no source carried this fixture: the block has no rows and 365scores published neither '
+                       'player_stats nor a lineup for it')
+
+
+def star_block_from_365(doc):
+    """The star block for a fixture 365 states and the team block did not: built from the 365 rows, and named.
+
+    Measured over the 1,454 served documents at 2026-12-11T11:32Z: 818 carry star rows and 636 carry none. Of those
+    636, 42 have 365 player_stats or a lineup, and those 42 carry 1,188 rows between them - so this fills a gap in 42
+    documents rather than replacing a block in the 313 that 365 could also describe. That is what it is for: the block
+    a fixture gets when the source that normally carries it did not.
+
+    Every block says which source it came from, whichever it is. A block that is always full and never says where
+    anything came from is worth less than one that names its source and sometimes has nothing to show.
+    """
+    if not isinstance(doc, dict):
+        return {'rows': 0, 'sides': 0}
+    players = doc.get('players')
+    if not isinstance(players, dict):
+        players = {}
+        doc['players'] = players
+    absent = doc.get('absent')
+    if not isinstance(absent, dict):
+        absent = {}
+        doc['absent'] = absent
+    stats = doc.get('player_stats') or {}
+    lineups = doc.get('lineups') or {}
+    built = 0
+    for side in ('home', 'away'):
+        block = players.get(side)
+        if not isinstance(block, dict):
+            block = {}
+            players[side] = block
+        if block.get('stars'):
+            block.setdefault('stars_source', 'team block (the source that carries this fixture normally)')
+            continue
+        rows, source = [], None
+        for r in ((stats.get(side) or {}).get('rows') or []):
+            if not isinstance(r, dict) or not r.get('name_ar'):
+                continue
+            row = {'name_ar': r['name_ar']}
+            for k in ('shirt_number', 'position_ar'):
+                if r.get(k) not in (None, ''):
+                    row[k] = r[k]
+            numbers = {k: r[k] for k in ('goals', 'assists', 'minutes', 'shots') if isinstance(r.get(k), int)}
+            if numbers:
+                row['numbers'] = numbers
+            rows.append(row)
+        if rows:
+            source = STARS_FROM_365_STATS
+        else:
+            for r in ((lineups.get(side) or {}).get('rows') or []):
+                if not isinstance(r, dict) or not r.get('name_ar'):
+                    continue
+                row = {'name_ar': r['name_ar']}
+                for k in ('shirt_number', 'position_ar', 'photo'):
+                    if r.get(k) not in (None, ''):
+                        row[k] = r[k]
+                rows.append(row)
+            if rows:
+                source = STARS_FROM_365_LINEUP
+        if rows:
+            block['stars'] = rows
+            block['stars_source'] = source
+            built += len(rows)
+        else:
+            block['stars_source'] = STARS_SOURCE_ABSENT
+            absent['players.%s.stars' % side] = STARS_SOURCE_ABSENT
+    return {'rows': built, 'sides': built}
+
+
 def attach_star_photo_from_lineup(doc):
     """A star row with no portrait of its own takes the one the lineup block in the same document publishes.
 
@@ -7746,6 +7819,7 @@ def main():
     stops_cleared = 0
     reasons_tokenised = 0
     star_portraits_attached = 0
+    star_rows_from_365 = 0
     # 2026-12-11 (parent 11:58Z): `centre` here was a NameError - the file loads `center` at the top of this
     # function, and bb62188e was cut on a base where the local was spelled the other way. Nothing caught it because
     # the module imports fine and only the build path evaluates this line.
@@ -9167,7 +9241,7 @@ def main():
         # 2026-12-11: without this the counter is a local of this nested function and the += below raises
         # UnboundLocalError on the first document. bb62188e wrote that line and it never ran once, because the
         # NameError beside it killed the build first - two bugs in one commit, the second hidden by the first.
-        nonlocal star_portraits_attached
+        nonlocal star_portraits_attached, star_rows_from_365
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         strip_build_stamps(_doc)
         cleared = len(stop_names_a_field_the_document_publishes(_doc))
@@ -9177,6 +9251,7 @@ def main():
         stale_absent_dropped(_doc, _doc.get('absent'))
         cleared += drop_internal_stop_markers(_doc)
         cleared += drop_an_unverified_score(_doc, _centre_by_key.get(_mk))
+        star_rows_from_365 += star_block_from_365(_doc)['rows']
         star_portraits_attached += attach_star_photo_from_lineup(_doc)
         tokenised = tokenise_reason_values(_doc)
         return cleared, rejected, tokenised

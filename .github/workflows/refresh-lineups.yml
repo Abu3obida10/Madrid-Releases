@@ -285,7 +285,12 @@ jobs:
                 fi
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
+            # 2026-12-11 (parent): make_state.py runs derive_match_satellite.py and writes
+            # match_satellite_verified.json into the checkout. This list never staged it, so push.sh refused every
+            # attempt on a dirty tree - "uncommitted: match_satellite_verified.json" - and expected_lineups.json
+            # has not published since 23:23:22Z.
             git add lineups lineups_index.json team_blocks team_blocks_index.json data/match_venue_ref.json data/fotmob_page_h2h.json data/crosswalk_gaps.json expected_lineups.json state.json
+            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache tests.test_a_latin_sheet_gets_its_arabic_by_id' bash scripts/push.sh; then

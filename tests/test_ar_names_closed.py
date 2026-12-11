@@ -112,6 +112,78 @@ class AStatedNameBeatsARuleBuiltOne(unittest.TestCase):
         self.assertEqual(v['name_latin'], 'El Mahalla Stadium')
 
 
+class TheCityHasAStatedNameOrAReason(unittest.TestCase):
+    """A Latin city on an Arabic screen is either named in Arabic from a page, or the document says why not."""
+
+    def test_a_city_in_the_table_takes_its_arabic_name_and_the_page(self):
+        import build_match_details_feed as b
+        table = {'Doha': {'from': 'Doha', 'to': 'الدوحة',
+                          'source_url': 'https://ar.wikipedia.org/wiki/Doha',
+                          'read_at_utc': '2026-12-11T00:00:00Z'}}
+        doc = {'venue': {'name_latin': 'X', 'city': 'Doha'}}
+        counts = b.apply_city_names(doc, table=table)
+        self.assertEqual(doc['venue']['city_ar'], 'الدوحة')
+        self.assertEqual(doc['venue']['city_ar_source'], 'source')
+        self.assertEqual(doc['venue']['provenance']['city_ar']['source_url'], table['Doha']['source_url'])
+        self.assertEqual(counts['filled'], 1)
+
+    def test_a_city_with_no_page_says_so(self):
+        import build_match_details_feed as b
+        doc = {'venue': {'name_latin': 'X', 'city': 'Nowhereville'}}
+        counts = b.apply_city_names(doc, table={})
+        self.assertNotIn('city_ar', doc['venue'])
+        self.assertEqual(doc['venue']['city_ar_absent'], 'no_arabic_page')
+        self.assertEqual(counts['absent'], 1)
+
+    def test_a_compound_city_matches_its_city_part(self):
+        import build_match_details_feed as b
+        table = {'Los Angeles': {'from': 'Los Angeles', 'to': 'لوس أنجلوس'}}
+        doc = {'venue': {'city': 'Los Angeles, California'}}
+        b.apply_city_names(doc, table=table)
+        self.assertEqual(doc['venue']['city_ar'], 'لوس أنجلوس')
+
+class TheCountryToo(unittest.TestCase):
+
+    def test_a_country_in_the_table_takes_its_arabic_name(self):
+        import build_match_details_feed as b
+        table = {'Germany': {'from': 'Germany', 'to': 'ألمانيا', 'source_url': 'https://ar.wikipedia.org/wiki/Germany'}}
+        doc = {'venue': {'country': 'Germany'}}
+        counts = b.apply_country_names(doc, table=table)
+        self.assertEqual(doc['venue']['country_ar'], 'ألمانيا')
+        self.assertEqual(counts['filled'], 1)
+
+    def test_a_country_already_arabic_is_left_alone(self):
+        import build_match_details_feed as b
+        doc = {'venue': {'country': 'ألمانيا'}}
+        counts = b.apply_country_names(doc, table={})
+        self.assertNotIn('country_ar_absent', doc['venue'])
+        self.assertEqual(counts['absent'], 0)
+
+    def test_a_country_with_no_page_says_so(self):
+        import build_match_details_feed as b
+        doc = {'venue': {'country': 'Atlantis'}}
+        b.apply_country_names(doc, table={})
+        self.assertEqual(doc['venue']['country_ar_absent'], 'no_arabic_page')
+
+class NoLatinNameWithoutAReason(unittest.TestCase):
+    """The column that must read zero: a Latin name published with no Arabic and no written reason."""
+
+    def test_a_latin_name_with_no_arabic_gets_a_reason(self):
+        import build_match_details_feed as b
+        doc = {'referee': {'name_latin': 'Simon Hooper'},
+               'coaches': {'home': {'name_latin': 'Samy Elsoudany'}}}
+        counts = b.ensure_name_ar_reason(doc)
+        self.assertEqual(doc['referee']['name_ar_absent'], 'not_published')
+        self.assertEqual(doc['coaches']['home']['name_ar_absent'], 'not_published')
+        self.assertEqual(counts['written'], 2)
+
+    def test_an_arabic_name_gets_no_reason(self):
+        import build_match_details_feed as b
+        doc = {'venue': {'name_latin': 'X', 'name_ar': 'إكس'}}
+        counts = b.ensure_name_ar_reason(doc)
+        self.assertNotIn('name_ar_absent', doc['venue'])
+        self.assertEqual(counts['written'], 0)
+
 class NothingGeneratedShips(unittest.TestCase):
     """The close reaches the file that ships, not only the builder that writes it.
 
@@ -148,6 +220,35 @@ class NothingGeneratedShips(unittest.TestCase):
         self.assertNotIn('name_ar_generated', entry)
         self.assertEqual(entry['name_ar_absent'], 'not_published')
         self.assertEqual(entry['name_latin'], 'Marwan Attia')
+
+    def test_a_source_marker_with_no_name_under_it_goes_too(self):
+        """`name_ar_source: "generated"` on a row with no `name_ar` reads as a name that is still there.
+
+        Measured on the served 2026-12-11T02:13:49Z index: 366 documents carried the marker while none of them
+        drew a generated name - 218 of them a referee block whose name the naming rule had already dropped.
+        """
+        doc = {'referee': {'name_latin': 'Omar Al Ali', 'name_ar_source': 'generated',
+                           'country': 'United Arab Emirates'}}
+        counts = F.strip_generated_names(doc)
+        self.assertEqual(counts['marker'], 1)
+        self.assertNotIn('name_ar_source', doc['referee'])
+        self.assertEqual(doc['referee']['name_ar_absent'], 'not_published')
+        self.assertEqual(doc['referee']['name_latin'], 'Omar Al Ali')
+
+    def test_a_rule_built_alternate_spelling_is_dropped(self):
+        doc = {'coaches': {'home': {'name_ar': 'تاي ها بارك', 'name_ar_source': 'source',
+                                    'name_ar_alternate': {'value': 'تاي ها بارك', 'name_ar_source': 'generated',
+                                                          'source': 'FotMob team page'}}}}
+        counts = F.strip_generated_names(doc)
+        self.assertEqual(counts['marker'], 1)
+        self.assertNotIn('name_ar_alternate', doc['coaches']['home'])
+        self.assertEqual(doc['coaches']['home']['name_ar'], 'تاي ها بارك')
+
+    def test_a_refused_person_name_takes_its_marker_with_it(self):
+        doc = {'referee': {'name_ar': 'ميتشايل أوليفير', 'name_ar_source': 'generated',
+                           'name_latin': 'Michael Oliver'}}
+        F.strip_generated_names(doc)
+        self.assertNotIn('name_ar_source', doc['referee'])
 
     def test_a_name_a_source_states_is_not_touched(self):
         doc = {'venue': {'name_latin': 'Villa Park', 'name_ar': 'فيلا بارك', 'name_ar_source': 'source'}}

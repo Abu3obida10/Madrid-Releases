@@ -1839,15 +1839,35 @@ def strip_generated_names(doc):
     Records of a comparison (`renderings`, `conflicts`) keep their entries: they carry `value`, not `name_ar`, and
     they are the written account of what was refused, not a name to draw.
     """
-    counts = {'venue': 0, 'city': 0, 'parked': 0}
+    counts = {'venue': 0, 'city': 0, 'parked': 0, 'marker': 0}
 
     def walk(node):
         if isinstance(node, dict):
+            if (node.get('name_ar_source') in ('generated', 'transliteration')
+                    and not node.get('name_ar') and 'value' not in node):
+                # A source marker with no name under it is the record of a refusal that no longer has a value, and
+                # it reads as a generated name still on the row. The reason belongs in `name_ar_absent`, which stays.
+                # A comparison record (`value`, no `name_ar`) is left alone: it is the written account of what was
+                # refused, and stripping its marker would leave a spelling with no note saying it was refused.
+                node.pop('name_ar_source', None)
+                if not node.get('name_ar_absent'):
+                    node['name_ar_absent'] = 'not_published'
+                counts['marker'] += 1
+            if (isinstance(node.get('name_ar_alternate'), dict)
+                    and node['name_ar_alternate'].get('name_ar_source') in ('generated', 'transliteration')):
+                # an alternate spelling built by rule is the same invented value in a field one letter over.
+                node.pop('name_ar_alternate', None)
+                counts['marker'] += 1
             if node.get('name_ar_source') in ('generated', 'transliteration') and node.get('name_ar'):
                 node.pop('name_ar', None)
                 node.pop('name_ar_source', None)
                 node['name_ar_absent'] = 'not_published'
                 counts['venue' if any(k in node for k in ('name_latin', 'city', 'capacity')) else 'person'] += 1
+            if node.get('city_ar_source') in ('generated', 'transliteration') and not node.get('city_ar'):
+                node.pop('city_ar_source', None)
+                if not node.get('city_ar_absent'):
+                    node['city_ar_absent'] = 'not_published'
+                counts['marker'] += 1
             if node.get('city_ar_source') in ('generated', 'transliteration') and node.get('city_ar'):
                 node.pop('city_ar', None)
                 node.pop('city_ar_source', None)
@@ -2622,6 +2642,9 @@ def build_referee(rec, lu, vr, fg, yp, ymid, ys_read, layer=None):
         # rather than carried beside the Latin name: a field that exists gets drawn, and a transliteration of
         # "Michael Oliver" is not his name.
         r.pop('name_ar')
+        # the marker goes with the name: `name_ar_source: "generated"` on a row that publishes no name reads as a
+        # generated name still on the row, and the count of those is how this close is measured.
+        r.pop('name_ar_source', None)
         r['name_ar_absent'] = 'not_published'
         prov.pop('name_ar', None)
     r['provenance'] = prov
@@ -4043,6 +4066,130 @@ def drop_past_next_match_in_carried(carried, docs, load_doc, now=None):
         docs[mk] = doc
         wrote.append(mk)
     return wrote
+
+
+CITY_AR_PATH = os.path.join(ROOT, 'data', 'city_names_ar.json')
+
+
+def load_city_ar(path=None):
+    """Arabic city names, keyed by the Latin value the pages carry. Empty when the file is missing."""
+    try:
+        with open(path or CITY_AR_PATH, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {c['from']: c for c in (doc.get('rows') or []) if c.get('from') and c.get('to')}
+
+
+def apply_city_names(doc, table=None):
+    """Give a city the Arabic name an Arabic page states for it, or say in the document why it has none.
+
+    The city arrived in Latin from a page that never had an Arabic name for it, and the screen is Arabic. A city
+    name is not invented here: it comes from `data/city_names_ar.json`, and a city the table does not hold is
+    published with `city_ar_absent` written, so a Latin city is a stated fact and not an oversight.
+    """
+    table = load_city_ar() if table is None else table
+    counts = {'filled': 0, 'absent': 0}
+
+    def walk(node):
+        if isinstance(node, dict):
+            city = node.get('city')
+            if isinstance(city, str) and city and not node.get('city_ar'):
+                row = table.get(city) or table.get(city.split(',')[0].strip())
+                if row:
+                    node['city_ar'] = row['to']
+                    node['city_ar_source'] = 'source'
+                    prov = node.setdefault('provenance', {})
+                    entry = {'source': 'ar.wikipedia article title'}
+                    if row.get('source_url'):
+                        entry['source_url'] = row['source_url']
+                    if row.get('read_at_utc'):
+                        entry['read_at_utc'] = row['read_at_utc']
+                    prov['city_ar'] = entry
+                    counts['filled'] += 1
+                elif not node.get('city_ar_absent'):
+                    node['city_ar_absent'] = 'no_arabic_page'
+                    counts['absent'] += 1
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(doc)
+    return counts
+
+
+COUNTRY_AR_PATH = os.path.join(ROOT, 'data', 'country_names_ar.json')
+
+
+def load_country_ar(path=None):
+    try:
+        with open(path or COUNTRY_AR_PATH, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {c['from']: c for c in (doc.get('rows') or []) if c.get('from') and c.get('to')}
+
+
+def apply_country_names(doc, table=None):
+    """The same contract as `apply_city_names`, one field over: an Arabic name from a page, or a written reason."""
+    table = load_country_ar() if table is None else table
+    counts = {'filled': 0, 'absent': 0}
+    ar = re.compile('[\u0600-\u06FF]')
+
+    def walk(node):
+        if isinstance(node, dict):
+            country = node.get('country')
+            if isinstance(country, str) and country and not ar.search(country) and not node.get('country_ar'):
+                row = table.get(country)
+                if row:
+                    node['country_ar'] = row['to']
+                    node['country_ar_source'] = 'source'
+                    prov = node.setdefault('provenance', {})
+                    entry = {'source': 'ar.wikipedia article title'}
+                    if row.get('source_url'):
+                        entry['source_url'] = row['source_url']
+                    if row.get('read_at_utc'):
+                        entry['read_at_utc'] = row['read_at_utc']
+                    prov['country_ar'] = entry
+                    counts['filled'] += 1
+                elif not node.get('country_ar_absent'):
+                    node['country_ar_absent'] = 'no_arabic_page'
+                    counts['absent'] += 1
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(doc)
+    return counts
+
+
+def ensure_name_ar_reason(doc):
+    """A Latin name on an Arabic screen is a fact with a reason, not a gap somebody forgot to fill.
+
+    Every block that carries `name_latin` and no Arabic name gets `name_ar_absent` written, so a reader of the
+    document can tell "the source gave no Arabic" from "this build lost it". The same rule the city and the country
+    now follow, applied to the names themselves.
+    """
+    counts = {'written': 0}
+    WATCHED = ('venue', 'referee', 'coaches')
+
+    def walk(node, watched=False):
+        if isinstance(node, dict):
+            if watched and node.get('name_latin') and not node.get('name_ar') and not node.get('name_ar_absent'):
+                node['name_ar_absent'] = 'not_published'
+                counts['written'] += 1
+            for k, v in node.items():
+                walk(v, watched or k in WATCHED)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, watched)
+
+    walk(doc)
+    return counts
 
 
 def strip_generated_in_carried(carried, docs, load_doc):
@@ -7862,6 +8009,7 @@ def main():
         _wrote = set()
         _banned_refs = _banned_docs = 0
         _strip_total = {'venue': 0, 'city': 0, 'parked': 0}
+        _city_total = {'filled': 0, 'absent': 0}
         _refused = []
         for mk, doc in docs.items():
             # A document whose key states one kickoff and whose own kickoff_utc
@@ -7883,6 +8031,14 @@ def main():
             # was last seen, and it moves on every read. `value_changed_at` says when what the page states became
             # this, and it moves only when the values actually change - a row read five times with the same lineup
             # has been seen five times and has changed none.
+            _city = apply_city_names(doc)
+            _country = apply_country_names(doc)
+            _reason = ensure_name_ar_reason(doc)
+            _city_total['absent'] += _reason['written']
+            _city_total['filled'] += _country['filled']
+            _city_total['absent'] += _country['absent']
+            _city_total['filled'] += _city['filled']
+            _city_total['absent'] += _city['absent']
             _strip = strip_generated_names(doc)
             for _k in _strip:
                 _strip_total[_k] += _strip[_k]
@@ -8144,6 +8300,8 @@ def main():
         print('wrote %d match files + %s' % (len(docs), INDEX))
         print('generated names: stripped this cycle: ground %d | city %d | parked value %d'
               % (_strip_total['venue'], _strip_total['city'], _strip_total['parked']))
+        print('city names: %d filled from data/city_names_ar.json | %d published with no_arabic_page'
+              % (_city_total['filled'], _city_total['absent']))
         _stall = freshness.stalled_before_write(INDEX, _prev_read)
         if _stall:
             # Pipeline parent 2026-12-10: an annotation, not a print. A 6000-line log swallows a plain line; the

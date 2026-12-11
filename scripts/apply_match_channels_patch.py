@@ -43,7 +43,10 @@ CORRECTED = ('date', 'kickoff_utc', 'kickoff_gmt', 'match_key', 'canon', 'key_ba
              # (scripts/apply_kickoff_contract.py:105-112); a correction that arrives through this applier was
              # dropped here, so the row published the new time and nothing said the old one existed.
              'kickoff_corrected_from', 'kickoff_corrected_source', 'kickoff_corrected_note',
-             'kickoff_corrected_gap_minutes')
+             'kickoff_corrected_gap_minutes',
+             # a refused reading travels with the correction that refused it: the row carries the read it did not
+             # publish beside the time it did, so the losing read is named instead of dropped
+             'kickoff_conflict')
 
 
 def _pair(key):
@@ -81,6 +84,23 @@ def retired_keys(feed):
         for rk in match_identity.rejected_keys(m):
             out.add(rk)
     return out
+
+
+def _drop_retired_from_legacy(row, retired_key):
+    """A retired key names the old time, so it cannot be a legacy alias of the row that carries it.
+
+    legacy_keys promises the same kickoff as its row (tests/test_legacy_key_kickoff.py), and a correction moves the
+    row off the time the retired key names. The retired key belongs in rejected_legacy_keys with its reason; leaving
+    it in both lists makes the row say the key is an alias and a refusal at once.
+    """
+    vals = row.get('legacy_keys')
+    if not vals:
+        return
+    kept = [k for k in vals if match_identity.rejected_key(k) != retired_key]
+    if kept:
+        row['legacy_keys'] = kept
+    else:
+        row.pop('legacy_keys', None)
 
 
 def apply_patch(feed, patch):
@@ -177,6 +197,7 @@ def apply_patch(feed, patch):
             rejected.append({'key': old_key,
                              'why': 'retired by a kickoff correction to %s; the old key names the old time'
                                     % str(row.get('kickoff_utc') or new_key)})
+        _drop_retired_from_legacy(old, old_key)
         for f in CORRECTED:
             if row.get(f) is not None:
                 old[f] = row[f]
@@ -235,8 +256,12 @@ def apply_centre(centre, patch):
             rejected.append({'key': old_key,
                              'why': 'retired by a kickoff correction to %s; the old key names the old time'
                                     % str(row.get('kickoff_utc') or new_key)})
+        _drop_retired_from_legacy(r, old_key)
         r['rejected_legacy_keys'] = rejected
         r['rekeyed_from'] = old_key
+        # the same rule the channels row follows: a record naming the key the row now carries is not a record of a
+        # key it left, and a correction that moves a key back leaves that record behind unless it is dropped here
+        match_identity.drop_self_keys(r)
         by_key[new_key] = r
         out['moved'] += 1
     return out

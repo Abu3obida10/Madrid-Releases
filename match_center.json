@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-10T23:48:27Z",
+ "updated_at": "2026-12-11T00:12:59Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -100174,7 +100174,7 @@
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
-   "channel_ar": null,
+   "channel_ar": "أون سبورت",
    "channel_ar_previous": null,
    "channel_as_listed": null,
    "channel_disputed": null,
@@ -100182,14 +100182,13 @@
    "channel_lead": null,
    "channel_line_previous": null,
    "channel_others": [],
-   "channel_primary": null,
+   "channel_primary": "أون سبورت",
    "channel_provenance": {
-    "state": "none_available",
-    "reason": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
-    "checked_at": "2026-12-09T22:14:53Z"
+    "source": "match_channels",
+    "source_label": "match_channels.json"
    },
-   "channel_state": "not_published_yet",
-   "channel_state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",
+   "channel_state": null,
+   "channel_state_note_ar": null,
    "commentator_ar": null,
    "commentator_ar_previous": null,
    "commentator_provenance": null,
@@ -100216,7 +100215,18 @@
    "home_team_id": 585662,
    "home_team_id_refused": null,
    "home_team_id_source": null,
-   "kickoff_conflict": null,
+   "kickoff_conflict": {
+    "rejected_reading": {
+     "kind": "own_read",
+     "url": "https://www.ysscores.com/ar/match/5996784/x",
+     "read_at_utc": "2026-12-11T00:10:46Z",
+     "value_utc": "2026-12-14T18:00:00Z",
+     "page_said": "Mon, 14 Dec 2026 18:00:00 GMT",
+     "identity_checked": "the page is زد × السويس بتروجيت, the same fixture id"
+    },
+    "why": "the match page states 18:00 GMT and the league's published round-11 schedule states 17:00 Cairo for the same venue; the published time follows the schedule, and the page's reading is kept here rather than dropped",
+    "kept_time_utc": "2026-12-14T15:00:00Z"
+   },
    "kickoff_conflict_source": null,
    "kickoff_date_unknown": null,
    "kickoff_date_window": null,
@@ -100231,7 +100241,7 @@
    },
    "kickoff_reason_ar": "نادي زد × السويس بتروجيت: الصح 17:00 بتوقيت القاهرة (15:00 UTC)، مش 18:00 UTC - الصف كان متأخر 3 ساعات",
    "kickoff_slot_state": "not_checked_decided",
-   "kickoff_source": "https://www.fotmob.com/match/5996784",
+   "kickoff_source": "https://www.youm7.com/story/2026/12/11/%D9%85%D9%88%D8%A7%D8%B9%D9%8A%D8%AF-%D9%85%D8%A8%D8%A7%D8%B1%D9%8A%D8%A7%D8%AA-%D8%A7%D9%84%D8%AC%D9%88%D9%84%D8%A9-11-%D9%81%D9%8A-%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A-%D8%A7%D9%84%D9%85%D8%B5%D8%B1%D9%8A-%D9%88%D8%A7%D9%84%D9%82%D9%86%D9%88%D8%A7%D8%AA-%D8%A7%D9%84%D9%86%D8%A7%D9%82%D9%84%D8%A9/7647174",
    "kickoff_source_agreement": "corrected",
    "kickoff_source_kind": "pinned",
    "kickoff_source_note": null,
@@ -100239,23 +100249,23 @@
    "kickoff_source_time": null,
    "kickoff_sources": [
     {
-     "kind": "listing_read",
-     "feed": "ys_day",
-     "url": "https://www.ysscores.com/ar/match_date_to?December 14,2026",
-     "read_at_utc": "2026-12-08T12:32:25Z",
-     "value_utc": "2026-12-14T18:00:00Z",
-     "match_id": "5996784",
-     "champ_id": "943009",
-     "listing_label": "الدوري المصري",
-     "raw_clock": "10:00 ص",
-     "listing_day": "2026-12-14",
-     "source_display_zone": "America/Los_Angeles",
-     "source_display_zone_kind": "reader_locale"
+     "kind": "schedule_article",
+     "url": "https://www.youm7.com/story/2026/12/11/%D9%85%D9%88%D8%A7%D8%B9%D9%8A%D8%AF-%D9%85%D8%A8%D8%A7%D8%B1%D9%8A%D8%A7%D8%AA-%D8%A7%D9%84%D8%AC%D9%88%D9%84%D8%A9-11-%D9%81%D9%8A-%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A-%D8%A7%D9%84%D9%85%D8%B5%D8%B1%D9%8A-%D9%88%D8%A7%D9%84%D9%82%D9%86%D9%88%D8%A7%D8%AA-%D8%A7%D9%84%D9%86%D8%A7%D9%82%D9%84%D8%A9/7647174",
+     "read_at_utc": "2026-12-11T00:10:46Z",
+     "value_utc": "2026-12-14T15:00:00Z",
+     "raw_clock": "05:00 م",
+     "source_display_zone": "Africa/Cairo",
+     "source_display_zone_kind": "page_zone",
+     "page_said": "زد × بتروجت: الساعة 5 مساءً، على استاد المقاولون العرب",
+     "identity_checked": "the article is the round-11 schedule and names زد × بتروجت by both clubs, at the venue the match page names",
+     "corroborated_by": [
+      "365scores day list 14/12/2026: 17:00 Cairo, the same instant (data/kickoff_pins.json)"
+     ]
     }
    ],
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-14T18:00:00Z",
-   "match_key": "2026-12-14|18:00|ys:585662|ys:103017",
+   "kickoff_utc": "2026-12-14T15:00:00Z",
+   "match_key": "2026-12-14|15:00|ys:585662|ys:103017",
    "match_key_previous": "2026-12-14|18:00|ys:585662|ys:103017",
    "merged_keys": null,
    "minute": null,
@@ -100273,7 +100283,7 @@
    "referee_ar": null,
    "referee_ar_previous": null,
    "referee_ar_provenance": null,
-   "rekeyed_from": "2026-12-14|15:00|ys:585662|ys:103017",
+   "rekeyed_from": "2026-12-14|18:00|ys:585662|ys:103017",
    "round_ar": null,
    "score": null,
    "score_away": null,
@@ -100315,19 +100325,15 @@
    "team_id_sources": null,
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-14|15:00|ys:585662|ys:103017",
-     "why": "kickoff 2026-12-14 15:00 is not the row's 2026-12-14 18:00"
-    },
-    {
-     "key": "2026-12-14|15:00|ys:585662|ys:103017",
-     "why": "retired by a kickoff correction to 2026-12-14T18:00:00Z; the old key names the old time"
+     "key": "2026-12-14|18:00|ys:585662|ys:103017",
+     "why": "retired by a kickoff correction to 2026-12-14T15:00:00Z; the old key names the old time"
     }
    ],
    "home_fotmob_id_source": "map",
    "home_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
    "away_fotmob_id_source": "map",
    "away_fotmob_id_read_at_utc": "2026-12-08T23:45:49Z",
-   "kickoff_gmt": "18:00",
+   "kickoff_gmt": "15:00",
    "candidate_url": "https://www.ysscores.com/ar/match/5996784/Zed-FC-vs-Suez-Petrojet-FC",
    "candidate_from": "pipeline/commentator_urls.json",
    "candidate_at_utc": "2026-12-09T08:56:26Z",
@@ -100398,15 +100404,16 @@
    "round_ar_absent": "not_read",
    "kickoff_previous_utc": "2026-12-14T18:00:00Z",
    "kickoff_changed_at": "2026-12-10T23:48:27Z",
-   "channel_read_at_utc": "2026-12-09T22:14:53Z",
-   "legacy_keys": [
-    "2026-12-14|18:00|ys:585662|ys:103017"
-   ],
+   "channel_read_at_utc": "2026-12-11T00:10:46Z",
    "kickoff_policy": "restored_from_source",
    "kickoff_state": "recorded",
-   "kickoff_corrected_note": "the 15:00Z was a pin with no record behind it; the page states 18:00Z",
-   "kickoff_corrected_source": "https://www.ysscores.com/ar/match/5996784/x",
-   "kickoff_corrected_from": "2026-12-14T15:00:00Z"
+   "kickoff_corrected_note": "الوقت رجع لخمسة مساءً بتوقيت القاهرة: جدول الجولة الحادية عشرة اللي نشرته اليوم السابع بيقول كده، ونفس الكلام في الـ pin. صفحة ysscores لسه بتطبع ستة مساءً بتوقيت جرينتش، والقراءة دي محفوظة في kickoff_conflict كقراءة مرفوضة.",
+   "kickoff_corrected_source": "https://www.youm7.com/story/2026/12/11/%D9%85%D9%88%D8%A7%D8%B9%D9%8A%D8%AF-%D9%85%D8%A8%D8%A7%D8%B1%D9%8A%D8%A7%D8%AA-%D8%A7%D9%84%D8%AC%D9%88%D9%84%D8%A9-11-%D9%81%D9%8A-%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A-%D8%A7%D9%84%D9%85%D8%B5%D8%B1%D9%8A-%D9%88%D8%A7%D9%84%D9%82%D9%86%D9%88%D8%A7%D8%AA-%D8%A7%D9%84%D9%86%D8%A7%D9%82%D9%84%D8%A9/7647174",
+   "kickoff_corrected_from": "2026-12-14T18:00:00Z",
+   "key_basis": "row_canon",
+   "kickoff_corrected_gap_minutes": 180,
+   "channel_source_level": "competition_round",
+   "channel_source_url": "https://www.youm7.com/story/2026/12/11/%D9%85%D9%88%D8%A7%D8%B9%D9%8A%D8%AF-%D9%85%D8%A8%D8%A7%D8%B1%D9%8A%D8%A7%D8%AA-%D8%A7%D9%84%D8%AC%D9%88%D9%84%D8%A9-11-%D9%81%D9%8A-%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A-%D8%A7%D9%84%D9%85%D8%B5%D8%B1%D9%8A-%D9%88%D8%A7%D9%84%D9%82%D9%86%D9%88%D8%A7%D8%AA-%D8%A7%D9%84%D9%86%D8%A7%D9%82%D9%84%D8%A9/7647174"
   },
   {
    "alias_patch": null,
@@ -174645,7 +174652,7 @@
   }
  ],
  "commentators_checked_at": "2026-12-05T16:00:00Z",
- "updated": "2026-12-10T23:48:27Z",
+ "updated": "2026-12-11T00:12:59Z",
  "follow_filter": {
   "schema": "follow-filter/1",
   "decided_at": "2026-12-10T23:48:27Z",
@@ -175316,7 +175323,7 @@
    }
   ]
  },
- "built_from_sha": "5ed2c4e18688036a0c6391a68bde1b2013fe6ad3",
+ "built_from_sha": "f2eaffd31ce280d23fdeec79ec6051023aa6ad07",
  "carried_no_read": {
   "carried": 288,
   "no_read": 104,

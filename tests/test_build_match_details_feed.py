@@ -946,14 +946,16 @@ class CoverageNamesTheSourcesItRead(unittest.TestCase):
         # asks for on the club (table_full, team_rating) are in the vocabulary rather than absent from it: a
         # field the index cannot name is a column the screen can only report as zero.
         self.assertEqual(set(states), set(b.COVERAGE_FIELDS))
-        self.assertEqual(len(states), 12)
+        self.assertEqual(len(states), 11)
 
     def test_the_two_club_fields_the_index_had_no_name_for(self):
-        """table_full lives under teams and team_rating is never published: both are still named in the coverage."""
-        self.assertEqual(b.field_coverage({'absent': {}})['team_rating']['state'], 'missing')
-        self.assertEqual(b.field_coverage({'absent': {
-            'team_rating': 'not_permitted_source: the club rating is read only from a FotMob team page'}})
-            ['team_rating']['state'], 'checked_absent')
+        """table_full lives under teams and is named in the coverage; team_rating never can be filled and is not.
+
+        Owner 2026-12-11 (parent): its only source is a page the owner excludes, so a field in this list would say
+        "this block is part of the picture" about a block that can never exist. The row still says why it is absent.
+        """
+        self.assertNotIn('team_rating', b.COVERAGE_FIELDS)
+        self.assertNotIn('team_rating', b.field_coverage({'absent': {}}))
         self.assertEqual(b.field_coverage({'absent': {}})['table_full']['state'], 'missing')
         self.assertEqual(b.field_coverage({'absent': {'table_full': 'no_standings_for_competition'}})
             ['table_full']['state'], 'checked_absent')

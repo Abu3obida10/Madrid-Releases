@@ -5983,8 +5983,12 @@ def reconcile_probed_reasons(doc, row_probed):
 # column the screen can only report as zero, with no way to say "not published, and here is why". `team_rating` is
 # the case in point - present 0 on every row, and it stays here because the reason it is never filled
 # (`not_permitted_source`) has to reach the screen as a reason rather than as an empty block or a zero.
+# 2026-12-11 (parent): team_rating is not here. Its only source is a page the owner excludes, so it can never be
+# filled, and a field in this list says "this block is part of the picture" - which for a block that can never exist
+# is a lie told once per document. The row still says why the block is absent (`absent.team_rating`); it is simply not
+# counted as a block the document could carry.
 COVERAGE_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
-                   'teams', 'players', 'table_full', 'team_rating')
+                   'teams', 'players', 'table_full')
 
 
 def reclassify_dropped_fields(row):

@@ -10157,10 +10157,20 @@ def main():
         'not_indexed': not_indexed,
     }
 
-    print('fields_coverage: ' + ' | '.join(
-        '%s claimed %d, verified %s, not_read %d of %d' % (f, v['present'], v['verified'], v.get('not_read') or 0,
-                                                           v['total'])
-        for f, v in index['fields_coverage'].items()))
+    # 2026-12-12 (parent): this line read every entry as a four-state block, and fields_coverage gained a fifth
+    # entry with a different shape (lineups: claimed / not_read / rows_looked_at). It raised KeyError: 'verified' at
+    # the very end of a 21-minute run - after every page had been read and every document written - so the build was
+    # thrown away by a print. The line now prints the keys each entry actually carries, in a fixed order, and assumes
+    # no shape at all: a sixth entry with a third shape cannot throw the work away either.
+    def _coverage_line(field, entry):
+        if not isinstance(entry, dict):
+            return '%s: %s' % (field, entry)
+        order = ('present', 'claimed', 'verified', 'not_read', 'no_block', 'total', 'rows_looked_at', 'pct',
+                 'verified_pct', 'checked_absent', 'not_probed', 'missing')
+        keys = [k for k in order if k in entry] + [k for k in entry if k not in order]
+        return '%s: %s' % (field, ', '.join('%s=%s' % (k, entry[k]) for k in keys))
+
+    print('fields_coverage: ' + ' | '.join(_coverage_line(f, v) for f, v in index['fields_coverage'].items()))
 
     # A write that lowers a field's `present` count without moving the same
     # rows into checked_absent lost a fact; it did not find the fact wrong. Refuse and write nothing. This is the

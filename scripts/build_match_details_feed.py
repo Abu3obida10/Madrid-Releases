@@ -4975,6 +4975,11 @@ def field_present(field, src):
         if isinstance(src, dict) and isinstance(src.get('table_full'), bool):
             return src['table_full']
         teams = (src or {}).get('teams') or {}
+        if isinstance(teams, bool):
+            # the index's has map says the block in one boolean: `{"teams": true, ...}`. Asking it for a side
+            # raised AttributeError: 'bool' object has no attribute 'get' and took the whole run down here,
+            # after every row had already been built - the second half of the same defect, on the summary.
+            return teams
         return any(isinstance((teams.get(side) or {}).get('table_full'), dict) for side in ('home', 'away'))
     if field == 'team_rating':
         if isinstance(src, dict) and isinstance(src.get('team_rating'), bool):
@@ -7330,6 +7335,13 @@ def main():
         _tp_a = team_page_for(_tid_a, club_profile, team_blocks)
         field_reads['teams'] = bool(_cp_h or _cp_a)
         field_reads['players'] = bool(_tp_h or _tp_a)
+        # `HAS_FIELDS` gained these two and `field_reads` did not, so the loop below asked for a key that was not
+        # there and raised KeyError: 'table_full' on the first row: the details lane died at 03:29Z and stayed
+        # dead, every run red, because the loop is inside the row builder and no row ever finished. `table_full`
+        # is computed from our standings file, so a truthy value there means the field was read; `team_rating`
+        # has no source but the excluded one, so it is never read and its absence reason is set above.
+        field_reads['table_full'] = bool(_tf)
+        field_reads['team_rating'] = False
         field_can = {'coaches': bool(fg or _team_page), 'form': _team_page,
                      'teams': bool(_cp_h or _cp_a), 'players': bool(_tp_h or _tp_a)}
         _form_have = doc.get('form') or {}
@@ -7346,10 +7358,14 @@ def main():
                 pub[fname]['sides_with'] += sum(1 for s in ('home', 'away') if _form_have.get(s))
             if field_reads[fname]:
                 pub[fname]['pages_read'] += 1
-            if doc.get(fname):
+            # `table_full` lives under each side of `teams` and `team_rating` never holds a value, so
+            # `doc.get(fname)` read None for both and the tree counted them missing on every row.
+            if field_present(fname, doc):
                 pub[fname]['pages_with'] += 1
             else:
-                if fname != 'form':
+                # form answers per side, and these two already carry the reason their own code wrote above;
+                # a generic `absent_reason` here would replace a specific one with a vaguer one.
+                if fname not in ('form', 'table_full', 'team_rating'):
                     doc['absent'][fname] = absent_reason(field_reads[fname], field_can.get(fname), probed)
         # `form` answers for each side, not for the block: a block present with one side missing is still a
         # gap, and the row has to say which side it is short of.

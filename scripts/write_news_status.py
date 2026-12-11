@@ -104,6 +104,10 @@ def main(argv):
         'reason': reason,
         'channels_read': report.get('channels_read'),
         'channels_failed': report.get('channels_failed'),
+        # a channel that answered and carried nothing: not failed, and not a source we decided not to carry. Its
+        # name is written here so the screen can say the account answered and had nothing to say, instead of
+        # leaving a reader to hunt a network problem that is an empty account.
+        'channels_empty': report.get('channels_empty') or [],
         # owner 2026-12-07 (parent): the ticker reads a second layer of outlet RSS desks, and a diagnostics
         # screen that only counts channels would report a healthy feed while every desk was down.
         'feeds_read': report.get('feeds_read'),

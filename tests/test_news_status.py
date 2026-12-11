@@ -73,6 +73,22 @@ class NewsStatus(unittest.TestCase):
         self.assertEqual(doc['degraded_reasons'], {'stale': 2, 'channel_silent': 3},
                          'the flag names what made it true, so a yellow status is readable without the block')
 
+    def test_an_account_that_answered_with_nothing_is_named_and_not_counted_as_missing(self):
+        # 2026-12-11: an X account that answered with zero posts is neither failed nor not carried, so without a
+        # field of its own it exists only in the run log. A reader who finds it in neither list goes hunting a
+        # network problem that is an account with nothing to say.
+        r, doc = run({'attempt_utc': '2026-12-11T06:30:00Z', 'ok': True, 'items': 29,
+                      'sources_read': 35, 'sources_not_carried': 1, 'sources_failed': 0,
+                      'not_carried_reasons': {'x': 'x.com refuses this runner'},
+                      'channels_read': 35, 'channels_failed': ['x:Saad_iQ7'],
+                      'channels_empty': ['x:7ASRI_SPORTS'],
+                      'feeds_failed': [], 'failed_reasons': {'x:Saad_iQ7': 'HTTP Error 403: Forbidden'}})
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertEqual(doc['channels_empty'], ['x:7ASRI_SPORTS'],
+                         'the account answered, and the file says so by name')
+        self.assertNotIn('x:7ASRI_SPORTS', doc['channels_failed'])
+        self.assertEqual(doc['channels_failed'], ['x:Saad_iQ7'])
+
     def test_a_build_that_never_reported_is_not_degraded_by_default(self):
         # the failure path has no report to read, so the flag must not invent one: `ok` false is the verdict there
         r, doc = run(None)

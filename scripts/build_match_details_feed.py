@@ -987,6 +987,73 @@ def stop_names_only_losses(doc):
     return gone
 
 
+NO_TOKEN_PREFIX = 'not_stated_by_sources'
+
+# The maps whose values are reasons a reader (and the app) reads as "why this block is absent". `absent_reason` is
+# deliberately not here: it holds the sentence beside a token that already exists in `absent`, so prefixing it would
+# give one reason two tokens.
+REASON_MAPS = ('absent', 'absent_dropped', 'data_as_of_absent')
+
+
+def reason_has_a_token(value):
+    """True when a reason value opens with a token: one word before the first colon, or the whole value.
+
+    The app reads the token and prints its own sentence for it. A value that opens with a sentence has no token, so
+    the app has nothing to read and prints "not available" - the absence of a word, not the absence of a value.
+    """
+    head = str(value or '').split(':')[0].strip()
+    return bool(head) and ' ' not in head
+
+
+def tokenise_reason_values(doc):
+    """Give every reason sentence a token, and keep the sentence exactly as it is.
+
+    Measured over the 1,454 documents served at 2026-12-11T10:28:23Z: 30,812 of 52,499 reason values opened with a
+    sentence instead of a token - "the sources read this cycle (filgoal page) do not state first_read at all" and
+    its siblings. The sentence is the evidence and stays untouched; the prefix is the one word the app needs to stop
+    calling a stated absence "not available". `not_stated_by_sources` says what the sentence says and nothing more.
+    """
+    changed = 0
+    for key in REASON_MAPS:
+        m = (doc or {}).get(key)
+        if not isinstance(m, dict):
+            continue
+        for k, v in list(m.items()):
+            if not isinstance(v, str) or reason_has_a_token(v):
+                continue
+            m[k] = '%s: %s' % (NO_TOKEN_PREFIX, v.strip())
+            changed += 1
+    return changed
+
+
+# The two values that were never reasons: one says a path publishes a value (so nothing was removed), the other
+# says a stop stopped naming a field. Both are bookkeeping about the record itself, and both were published in the
+# map a reader counts reasons from - 18,471 and 313 values on the served set at 2026-12-11T10:28:23Z.
+INTERNAL_STOP_MARKERS = ('the_document_publishes_a_value_at_this_path',
+                         'reason_for_a_field_the_stop_does_not_name')
+
+
+def drop_internal_stop_markers(doc):
+    """Take the two internal markers out of `stopped_removed`, and out of the file.
+
+    They are not reasons and they never were: `the_document_publishes_a_value_at_this_path` records that a path the
+    stop named carries a value, which is the one thing a removal record must not say, and
+    `reason_for_a_field_the_stop_does_not_name` records where a sentence came from instead of what it said. A reader
+    who counts reasons counted both, and the app would have needed two names for facts about the file's own
+    bookkeeping. Nothing is lost by dropping them: the field is not in the stop and not in the document, which is
+    what a reader sees either way. New builds no longer write them; this takes out the ones already published.
+    """
+    sr = (doc or {}).get('stopped_removed')
+    if not isinstance(sr, dict) or not sr:
+        return 0
+    drop = [k for k, v in sr.items() if isinstance(v, str) and v.strip() in INTERNAL_STOP_MARKERS]
+    for k in drop:
+        sr.pop(k, None)
+    if not sr:
+        doc.pop('stopped_removed', None)
+    return len(drop)
+
+
 def stop_reasons_explain_its_fields(doc):
     """Take out of a document's stop every reason whose field the stop does not name.
 
@@ -1014,8 +1081,15 @@ def stop_reasons_explain_its_fields(doc):
     st['reasons'] = {k: v for k, v in reasons.items() if k in named}
     if not st['reasons']:
         st.pop('reasons', None)
+    # The reason itself is written, not a marker about it: the field left the stop, and the sentence that explains
+    # why it had no value is the evidence. `reason_for_a_field_the_stop_does_not_name` said where the sentence came
+    # from instead of what it said (313 values on the served set at 2026-12-11T10:28:23Z). The sentence has no token
+    # of its own, so it gets the same one the absent maps get.
     doc['stopped_removed'] = dict(doc.get('stopped_removed') or {},
-                                  **{f: 'reason_for_a_field_the_stop_does_not_name' for f in gone})
+                                  **{f: ('%s: %s' % (NO_TOKEN_PREFIX, str(reasons.get(f) or '').strip())
+                                         if str(reasons.get(f) or '').strip() and not reason_has_a_token(reasons.get(f))
+                                         else reasons.get(f))
+                                     for f in gone})
     return gone
 
 
@@ -1050,8 +1124,10 @@ def stop_names_a_field_the_document_publishes(doc):
             st['reasons'] = {k: v for k, v in st['reasons'].items() if k in keep}
     else:
         doc.pop('stopped', None)
-    doc['stopped_removed'] = dict(doc.get('stopped_removed') or {},
-                                  **{f: 'the_document_publishes_a_value_at_this_path' for f in gone})
+    # Nothing goes into `stopped_removed`. This path publishes a value, so no value was removed, and a removal
+    # record for a field the same file prints is a record of a removal that did not happen. It carried
+    # `the_document_publishes_a_value_at_this_path` - an internal marker that escaped into published data and read
+    # as a reason to anything counting reasons (18,471 values on the served set at 2026-12-11T10:28:23Z).
     return gone
 
 
@@ -7538,6 +7614,7 @@ def main():
     provenance_id_reads = 0
     stop_names_rejected = 0
     stops_cleared = 0
+    reasons_tokenised = 0
     unwitnessed_refused = 0
     probed_unread_examples = []
     unread_indexed = 0
@@ -8952,12 +9029,15 @@ def main():
         cleared += len(stop_reasons_explain_its_fields(_doc))
         rejected = len(reject_non_field_names(_doc, published_doc(_mk)))
         stale_absent_dropped(_doc, _doc.get('absent'))
-        return cleared, rejected
+        cleared += drop_internal_stop_markers(_doc)
+        tokenised = tokenise_reason_values(_doc)
+        return cleared, rejected, tokenised
 
     for _mk, _doc in docs.items():
-        _cleared, _rejected = _document_passes(_mk, _doc)
+        _cleared, _rejected, _tokenised = _document_passes(_mk, _doc)
         stops_cleared += _cleared
         stop_names_rejected += _rejected
+        reasons_tokenised += _tokenised
         unwitnessed_refused += len(_doc.get('unwitnessed_return_refused') or {})
     # A carried row keeps the file the last build wrote, and that file never passes the funnel again - so every rule
     # in it stops reaching the row the day it is carried. The file is what ships, so a carried document is put
@@ -8971,11 +9051,12 @@ def main():
         if not isinstance(_doc, dict):
             continue
         _before = json.dumps(_doc, sort_keys=True, ensure_ascii=False)
-        _cleared, _rejected = _document_passes(_mk, _doc)
+        _cleared, _rejected, _tokenised = _document_passes(_mk, _doc)
         if json.dumps(_doc, sort_keys=True, ensure_ascii=False) == _before:
             continue
         stops_cleared += _cleared
         stop_names_rejected += _rejected
+        reasons_tokenised += _tokenised
         docs[_mk] = _doc
         carried_through_funnel += 1
     if carried_through_funnel:

@@ -31,7 +31,10 @@ class AReasonOnlyExplainsANamedField(unittest.TestCase):
         gone = b.stop_reasons_explain_its_fields(d)
         self.assertEqual(gone, ['venue'])
         self.assertEqual(d['stopped']['reasons'], {'referee': 'no source'})
-        self.assertEqual(d['stopped_removed']['venue'], 'reason_for_a_field_the_stop_does_not_name')
+        # the sentence that explained the field is written, with the token that says what it says - not a
+        # marker naming the record it came out of
+        self.assertEqual(d['stopped_removed']['venue'],
+                         'not_stated_by_sources: a page was read and carried none')
 
     def test_every_reason_can_go_and_the_stop_keeps_its_fields(self):
         d = stopped('referee', reasons={'status_365': 'x'})

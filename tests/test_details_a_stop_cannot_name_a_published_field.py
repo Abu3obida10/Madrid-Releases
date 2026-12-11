@@ -32,8 +32,9 @@ class ANameTheDocumentContradicts(unittest.TestCase):
         d = doc(['h2h.no_meetings_ar'], h2h={'matches': [], 'no_meetings_ar': 'مفيش مواجهات سابقة'})
         self.assertEqual(b.stop_names_a_field_the_document_publishes(d), ['h2h.no_meetings_ar'])
         self.assertNotIn('stopped', d)
-        self.assertEqual(d['stopped_removed'],
-                         {'h2h.no_meetings_ar': 'the_document_publishes_a_value_at_this_path'})
+        # nothing is recorded as removed, because nothing was: the path publishes a value. It used to write
+        # `the_document_publishes_a_value_at_this_path` here, which read as a reason to anything counting reasons.
+        self.assertNotIn('stopped_removed', d)
 
     def test_a_next_match_the_block_carries_is_not_a_missing_field(self):
         d = doc(['teams.home.next_match.date', 'teams.home.next_match.competition'],

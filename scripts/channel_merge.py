@@ -19,6 +19,7 @@ Usage: channel_merge.py [--write] [--match KEY] [--disputed]
 import datetime as dt
 import json
 import feed_stamp
+import kickoff_policy  # the zone-kind vocabulary, one owner
 import match_identity
 import merge_log_identity
 import os
@@ -1598,6 +1599,16 @@ def main():
            'counts': {'merged_rows': merged_rows, 'disputed_rows': len(disputed), 'changes': len(changes),
                       'platform_entries': entries, 'platform_value': value, 'platform_null': null},
            'changes': (prev.get('changes') or [])[-200:] + changes}
+    # Pipeline parent 2026-12-11: the same rule the centre builder runs, on this file's rows. Measured on the served
+    # channels file: 27 rows named their own live key inside `rejected_legacy_keys`, 6 inside `legacy_keys`, and 29
+    # carried `rekeyed_from` equal to their own key. A key a row sits on is not a dead key and not one it used to
+    # have, and the merge is one of the two writers that publish these rows.
+    _self_dropped = match_identity.drop_keys_a_row_calls_dead(file_rows)
+    _kinds = sum(kickoff_policy.stamp_zone_kind(r.get('kickoff_sources')) for r in file_rows if isinstance(r, dict))
+    if _kinds:
+        print('zone kind written from what the page said: %d block(s)' % _kinds)
+    if _self_dropped:
+        print('a row named its own live key as dead or as a legacy alias: %d row(s) cleared' % _self_dropped)
     doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
     if write:
         changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',

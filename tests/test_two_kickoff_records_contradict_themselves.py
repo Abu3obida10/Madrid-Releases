@@ -15,11 +15,12 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import match_identity  # noqa: E402  the owner of "a key is not its own retired key"
 import repair_kickoff_records as R  # noqa: E402
 
 U17 = '2026-12-10|13:00|ys:6585|ys:1068865'
 LEV = '2026-12-12|13:00|ys:8581|ys:9866'
-OUT = '2026-12-12|12:30|ys:8411|ys:8549'
+OUT = '2026-12-12|18:00|ys:8344|ys:8466'   # outside SCOPED, and the test says so
 
 
 def record(value='2026-12-10T04:00:00Z', raw='05:30 ص', zone='America/Los_Angeles', **extra):
@@ -64,6 +65,7 @@ class TheValueIsItsOwnArithmetic(unittest.TestCase):
         self.assertEqual(R.repair_record_values(doc), [])
 
     def test_a_row_outside_the_scope_is_untouched(self):
+        self.assertNotIn(OUT, R.SCOPED)
         doc = {'matches': [row(key=OUT, kickoff='2026-12-12T12:30:00Z',
                                sources=[record(value='2026-12-12T03:30:00Z', raw='04:30 ص')])]}
         self.assertEqual(R.repair_record_values(doc), [])
@@ -326,7 +328,7 @@ class ARowDoesNotCallItsOwnKeyDead(unittest.TestCase):
         rows = [{'match_key': ZED_NEW, 'rekeyed_from': ZED_NEW,
                  'rejected_legacy_keys': [{'key': ZED_NEW, 'why': 'says the live key is dead'}],
                  'legacy_keys': [ZED_NEW]}]
-        self.assertEqual(B.drop_keys_a_row_calls_dead(rows), 1)
+        self.assertEqual(match_identity.drop_keys_a_row_calls_dead(rows), 1)
         self.assertNotIn('rejected_legacy_keys', rows[0])
         self.assertNotIn('legacy_keys', rows[0])
         self.assertNotIn('rekeyed_from', rows[0])
@@ -335,6 +337,6 @@ class ARowDoesNotCallItsOwnKeyDead(unittest.TestCase):
         import build_match_center as B
         rows = [{'match_key': ZED_NEW, 'rekeyed_from': ZED_OLD,
                  'rejected_legacy_keys': [{'key': ZED_OLD, 'why': 'the old time'}]}]
-        self.assertEqual(B.drop_keys_a_row_calls_dead(rows), 0)
+        self.assertEqual(match_identity.drop_keys_a_row_calls_dead(rows), 0)
         self.assertEqual([x['key'] for x in rows[0]['rejected_legacy_keys']], [ZED_OLD])
         self.assertEqual(rows[0]['rekeyed_from'], ZED_OLD)

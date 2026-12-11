@@ -3406,8 +3406,20 @@ CLOCK_ZONE_STATES = ("ok", "single_source", "no_zone", "conflict")
 
 
 def _clock_from_raw(raw):
-    """'09:00 ص' -> (9, 0). The page prints a 12-hour clock with an Arabic meridiem; nothing else is read here."""
+    """'09:00 ص' -> (9, 0), '19:00' -> (19, 0). A 12-hour clock with an Arabic meridiem, or a 24-hour one.
+
+    2026-12-11 (Pipeline parent): four blocks in the centre carry `raw_clock: '19:00'` and the parser returned None
+    for it, so `_read_converts` said "cannot be checked" and those blocks were counted as unchecked rather than
+    judged. A 24-hour clock is not an unreadable clock, and "cannot be checked" is the silence those four sat in.
+    The 24-hour form is read only when no meridiem is present, so an ambiguous string is never guessed.
+    """
     text = str(raw or '').strip().replace('\u200f', '').replace('\u200e', '')
+    m24 = re.match(r'^(\d{1,2}):(\d{2})(?::\d{2})?$', text)
+    if m24:
+        hour, minute = int(m24.group(1)), int(m24.group(2))
+        if hour > 23 or minute > 59:
+            return None
+        return hour, minute
     m = re.match(r'^(\d{1,2}):(\d{2})\s*([صم]|AM|PM|am|pm)$', text)
     if not m:
         return None
@@ -3484,7 +3496,10 @@ def check_clock_zone(res, rows, ctx):
                 duplicated_name.append(key)
             else:
                 stale_name.append(key)
-            continue
+            # Pipeline parent 2026-12-11: the counter stays and the guard prints the four by name on every build, but
+            # the row is not skipped. The `continue` that used to sit here meant a block carrying both names was
+            # never asked whether its clock converts - the one shape the owner said to keep was the one shape the
+            # conversion check never saw.
         zoned = [src for src in srcs if str(src.get('source_display_zone') or '').strip()]
         if not zoned:
             states['no_zone'].append(key)

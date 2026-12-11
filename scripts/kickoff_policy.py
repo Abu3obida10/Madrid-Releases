@@ -92,6 +92,61 @@ KIND_CANON_FALLBACK = 'canon_fallback'
 # "nothing to source" from "a time nobody can source", and the two need different work.
 KIND_CARRIED_FROM_KEY = 'carried_from_key'
 KIND_NO_TIME = 'no_time'
+# The zone a kickoff read was taken in. A read that does not say which zone its clock was printed in cannot be
+# judged, and a read that says the wrong one is judged wrongly, so the zone carries where it came from:
+#   page_zone      the page itself printed the zone with its clock ("the page prints the kickoff in GMT", "the page
+#                  states the start in +00:00"). The zone is the page's statement, not the reader's setting.
+#   reader_locale  the page printed a bare clock and the reader's locale supplied the zone.
+#   venue          the venue's own zone, stated as such by the source.
+# Pipeline parent 2026-12-11: a block said `page_said: "the page prints the kickoff in GMT"` and was stamped
+# `reader_locale`. The page printed UTC; the reader's locale had nothing to do with it. A kind that names the wrong
+# source of the time is the same defect as the field name that claimed the venue's zone.
+ZONE_KIND_PAGE = 'page_zone'
+ZONE_KIND_READER = 'reader_locale'
+ZONE_KIND_VENUE = 'venue'
+ZONE_KINDS = (ZONE_KIND_PAGE, ZONE_KIND_READER, ZONE_KIND_VENUE)
+
+# What a page says when it prints the zone itself rather than leaving the clock bare.
+_ZONE_SAID_TOKENS = ('gmt', 'utc', 'greenwich', '+00:00', 'zulu')
+
+
+def stamp_zone_kind(sources):
+    """Write `source_display_zone_kind` on every block whose page said which zone its clock was printed in.
+
+    A block stamped `reader_locale` while `page_said` reads "the page prints the kickoff in GMT" carries the wrong
+    source for its own time, and a block with no kind at all leaves the gate unable to say where the zone came from.
+    Both are corrected here, from `page_said` alone: a block whose page said nothing is left exactly as it stands, so
+    the gate can still name it. Returns the number of blocks it stamped.
+    """
+    stamped = 0
+    for src in sources or []:
+        if not isinstance(src, dict) or not src.get('source_display_zone'):
+            continue
+        kind = zone_kind_from_page_said(src.get('page_said'))
+        if not kind:
+            continue
+        if src.get('source_display_zone_kind') != kind and \
+                src.get('source_display_zone_kind') in (None, '', ZONE_KIND_READER):
+            src['source_display_zone_kind'] = kind
+            stamped += 1
+    return stamped
+
+
+def zone_kind_from_page_said(page_said):
+    """The kind of zone a read's clock was printed in, read off what the page itself said. '' when it said nothing.
+
+    Read, never guessed: a block with no `page_said` and no kind stays without one, so the gate can name it.
+    """
+    said = str(page_said or '').strip().lower()
+    if not said:
+        return ''
+    if any(token in said for token in _ZONE_SAID_TOKENS):
+        return ZONE_KIND_PAGE
+    if 'reader' in said or 'local' in said:
+        return ZONE_KIND_READER
+    return ''
+
+
 KINDS = (KIND_OWN_READ, KIND_LISTING_READ, KIND_PINNED, KIND_CONFLICTED, KIND_UNRECORDED,
          KIND_CANON_FALLBACK, KIND_CARRIED_FROM_KEY, KIND_NO_TIME)
 

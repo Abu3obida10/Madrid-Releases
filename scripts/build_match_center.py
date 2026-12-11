@@ -1084,9 +1084,13 @@ def apply_kickoff_record_repairs(rows, repairs):
                 for x in rec['kickoff_sources']:
                     if not isinstance(x, dict) or not x.get('repaired_from_prose'):
                         continue
-                    for _k in ('source_display_zone', 'raw_clock', 'page_said'):
+                    for _k in ('source_display_zone', 'raw_clock', 'page_said', 'source_display_zone_kind'):
                         if rep.get(_k) and not x.get(_k):
                             x[_k] = rep[_k]
+                    if not x.get('source_display_zone_kind'):
+                        _kind = kickoff_policy.zone_kind_from_page_said(x.get('page_said'))
+                        if _kind:
+                            x['source_display_zone_kind'] = _kind
                 counts['carried_repaired'] += 1
             else:
                 counts['skipped_already_recorded'] += 1
@@ -1104,9 +1108,13 @@ def apply_kickoff_record_repairs(rows, repairs):
         # is asked which zone, and it has no answer. Measured on the tree at 237c11d33: 6 rows named their sources
         # and carried no zone, 3 of them repairs written by this file. Carried through only when the entry states
         # them - a repair that says nothing about its zone stays a row the check can name.
-        for _k in ('source_display_zone', 'raw_clock', 'page_said'):
+        for _k in ('source_display_zone', 'raw_clock', 'page_said', 'source_display_zone_kind'):
             if rep.get(_k):
                 entry[_k] = rep[_k]
+        if not entry.get('source_display_zone_kind'):
+            _kind = kickoff_policy.zone_kind_from_page_said(entry.get('page_said'))
+            if _kind:
+                entry['source_display_zone_kind'] = _kind
         rec['kickoff_sources'] = [entry]
         # The field itself may already be there holding None: record_source moved this row's prose into
         # kickoff_source_note, and its `setdefault` would leave the empty value in place - a kind that says "this row
@@ -1829,6 +1837,9 @@ def split_legacy_keys(rows):
             # a row whose bad keys were already dropped keeps the record of them: the keys are gone from
             # legacy_keys, so this pass can no longer recompute the list, and deleting it would erase the only
             # trace of a key that used to point here.
+            # a row with no legacy_keys keeps the record of the keys it lost, but never a refusal naming the key
+            # it sits on: that is the shape the gate cannot see and the owner's rule forbids.
+            _keep_declared_refusals(rec, [])
             _keep_rekeyed(rec)
             continue
         od, ot = key_kickoff(rec.get('match_key'))
@@ -1878,8 +1889,36 @@ def split_legacy_keys(rows):
             rec['rejected_legacy_keys'] = reject
         else:
             rec.pop('rejected_legacy_keys', None)
+        _keep_declared_refusals(rec, keep)
         _keep_rekeyed(rec)
     return kept, rejected, dropped_own
+
+
+def _keep_declared_refusals(rec, kept_legacy):
+    """A refusal a writer declared stays on the row, even when this pass can no longer recompute it.
+
+    2026-12-11 (Pipeline parent): "الرفض المعلن لازم يفضل بعد البناء". `split_legacy_keys` rebuilds
+    `rejected_legacy_keys` from `legacy_keys`, so a row whose refused key is not in `legacy_keys` - the shape every
+    declared refusal has once its key left - lost the record on the next build. That is the same loss the `not keys`
+    branch already refuses to cause, and the same one `_keep_rekeyed` was written for. A key that has become the
+    row's own key, or a key the row now lists as a live alias, is not kept: `drop_self_keys` removes the first, and
+    the second is a legacy key, not a refusal.
+    """
+    declared = [e for e in (rec.get('rejected_legacy_keys') or []) if isinstance(e, dict)]
+    if not declared:
+        return
+    own = str(rec.get('match_key') or '').strip()
+    live = {str(k).strip() for k in (kept_legacy or [])}
+    fresh = []
+    for entry in declared:
+        key = str(entry.get('key') or '').strip()
+        if not key or key == own or key in live:
+            continue
+        fresh.append(entry)
+    if fresh:
+        rec['rejected_legacy_keys'] = fresh
+    else:
+        rec.pop('rejected_legacy_keys', None)
 
 
 def _keep_rekeyed(rec):
@@ -1902,32 +1941,6 @@ def _keep_rekeyed(rec):
                     % (rec.get('match_key'), rec.get('kickoff_corrected_from') or 'the corrected time')}
     rec['rejected_legacy_keys'] = list(rec.get('rejected_legacy_keys') or []) + [entry]
     match_identity.drop_self_keys(rec)   # the one owner of "a key is not its own retired key"
-
-
-def drop_keys_a_row_calls_dead(rows):
-    """A key equal to the row's own match_key is the key, not a dead one and not one the row used to have.
-
-    2026-12-11 (Pipeline parent): measured on the served centre, 11 rows named their own live key inside
-    `rejected_legacy_keys` and 20 carried `rekeyed_from` equal to their own key - a row saying its live key was
-    retired while it sat on it. The gate's `legacy_key_is_the_own_key` reads `legacy_keys` only, so neither shape
-    was ever counted. `match_identity.drop_self_keys` owns the rule; nothing in this builder called it, so the
-    contradiction survived every build. Returns the number of rows it changed.
-    """
-    changed = 0
-    for rec in rows:
-        mk = str(rec.get('match_key') or '')
-        if not mk:
-            continue
-        before = (tuple(sorted(str(k) for k in (rec.get('rejected_legacy_keys') or []))),
-                  tuple(sorted(str(k) for k in (rec.get('legacy_keys') or []))),
-                  str(rec.get('rekeyed_from') or ''))
-        match_identity.drop_self_keys(rec)
-        after = (tuple(sorted(str(k) for k in (rec.get('rejected_legacy_keys') or []))),
-                 tuple(sorted(str(k) for k in (rec.get('legacy_keys') or []))),
-                 str(rec.get('rekeyed_from') or ''))
-        if before != after:
-            changed += 1
-    return changed
 
 
 def no_team_id_rows(rows):
@@ -5713,7 +5726,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # the id pair is the identity the app computes; a slug key is a legacy key on the same row
     rekeyed_to_ids = rekey_to_id_pair(out)
     legacy_kept, legacy_rejected, legacy_own_dropped = split_legacy_keys(out)
-    legacy_self_dropped = drop_keys_a_row_calls_dead(out)
+    legacy_self_dropped = match_identity.drop_keys_a_row_calls_dead(out)
+    _zone_kinds_stamped = sum(kickoff_policy.stamp_zone_kind(rec.get('kickoff_sources'))
+                              for rec in out if isinstance(rec, dict))
+    if _zone_kinds_stamped:
+        print('zone kind written from what the page said: %d block(s) (a page that printed GMT made its block '
+              '`page_zone`, not `reader_locale`)' % _zone_kinds_stamped)
     if legacy_self_dropped:
         print('a row named its own live key as dead or as a legacy alias: %d row(s) cleared (the key a row sits on '
               'is not a retired key and not a key it used to have)' % legacy_self_dropped)

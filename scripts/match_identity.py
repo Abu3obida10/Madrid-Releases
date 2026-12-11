@@ -267,6 +267,30 @@ def rejected_keys(row):
     return out
 
 
+def drop_keys_a_row_calls_dead(rows):
+    """Run `drop_self_keys` over every row, and say how many rows changed. The one owner of the rule.
+
+    2026-12-11 (Pipeline parent): measured on the served files, the centre had 11 rows naming their own live key
+    inside `rejected_legacy_keys` and 20 carrying `rekeyed_from` equal to their own key; the channels file had 27,
+    6 and 29. The gate's `legacy_key_is_the_own_key` reads `legacy_keys` only, so neither shape was ever counted, and
+    no builder called this rule - it lived in the patch appliers alone. A key a row sits on is not a dead key.
+    """
+    changed = 0
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        before = (tuple(sorted(str(k) for k in (row.get('rejected_legacy_keys') or []))),
+                  tuple(sorted(str(k) for k in (row.get('legacy_keys') or []))),
+                  str(row.get('rekeyed_from') or ''))
+        drop_self_keys(row)
+        after = (tuple(sorted(str(k) for k in (row.get('rejected_legacy_keys') or []))),
+                 tuple(sorted(str(k) for k in (row.get('legacy_keys') or []))),
+                 str(row.get('rekeyed_from') or ''))
+        if before != after:
+            changed += 1
+    return changed
+
+
 def drop_self_keys(row):
     """A key equal to the row's own match_key is the key, not a retired or a legacy alias of it.
 

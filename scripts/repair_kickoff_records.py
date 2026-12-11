@@ -16,6 +16,17 @@ A. A record's value is its own clock read in its own zone.
    05:30, which is 13:30Z; BBC and foot-africa state 13:00Z) the disagreement stays on the row, which already
    carries the reason it chose 13:00.
 
+A2. A block nine hours behind the row it sits on takes the centre's value.
+   Pipeline parent 2026-12-11, correcting the diagnosis: "الصف بينشر الصح؛ اللي غلط هو بلوك المصدر جوّه
+   match_channels.json ... فالباتش يحدّث بلوك المصدر من قيمة المركز، مش يحوّل تاني. لو حوّل على البلوك الغلط هتبقى
+   النتيجة 21:30Z." Four rows publish 12:30Z and 15:00Z, the centre's own block for each says the same time in the
+   same zone, and only the channels block says 03:30Z and 06:00Z. Those blocks are not converted again - converting
+   a block that already states the wrong number produces a third number nobody read. Each takes the value
+   match_center.json publishes for its key, keeps the replaced value in `value_utc_was`, and says where the value
+   came from in `value_rule: published_kickoff` and `value_from`. A block whose fixture the centre does not publish
+   is `absent` with its reason, and a block that already agrees is left alone. The row's published kickoff is not
+   touched: it was right before this repair.
+
 B. A row must not reject the time it publishes.
    `rejected_legacy_keys` on both channels rows names the row's own live match_key (13:00Z) and says it was
    "retired by a kickoff correction to 04:00Z". The rejection was produced by the bad value in A and outlived it,
@@ -57,6 +68,7 @@ CENTER = 'match_center.json'
 PINS = os.path.join('data', 'kickoff_pins.json')
 
 CLOCK = 'clock'
+PUBLISHED = 'published_kickoff'
 
 # The two fixtures the parent scoped this to. A record on a row outside this list is left exactly as it stands.
 SCOPED = {
@@ -64,7 +76,30 @@ SCOPED = {
         'إسبانيا تحت 17 × السنغال تحت 17: the listing printed 05:30 ص and the record converted it to 04:00Z',
     '2026-12-12|13:00|ys:8581|ys:9866':
         'ليفانتي × ألافيس: the listing printed 05:00 ص and the record converted it to 04:00Z',
+    # Pipeline parent 2026-12-11: the four rows the gate still counts on match_channels.json, named by the
+    # publisher. These are not a wrong conversion on the row: the row publishes 12:30Z and 15:00Z, the centre's own
+    # block for the same fixture already says the same, and only the block in match_channels.json states a time nine
+    # hours behind it. The block takes the centre's value (FROM_CENTRE below); it is not converted a second time.
+    '2026-12-12|12:30|ys:8411|ys:8549':
+        'the block states 03:30Z, the row publishes 12:30Z and the centre says 12:30Z',
+    '2026-12-12|12:30|ys:10172|ys:9817':
+        'the block states 03:30Z, the row publishes 12:30Z and the centre says 12:30Z',
+    '2026-12-12|12:30|ys:10194|ys:8659':
+        'the block states 03:30Z, the row publishes 12:30Z and the centre says 12:30Z',
+    '2026-12-12|15:00|ys:8344|ys:8466':
+        'the block states 06:00Z, the row publishes 15:00Z and the centre says 15:00Z',
 }
+
+# Pipeline parent 2026-12-11, correcting the diagnosis: "الصف بينشر الصح؛ اللي غلط هو بلوك المصدر ... فالباتش يحدّث
+# بلوك المصدر من قيمة المركز، مش يحوّل تاني. لو حوّل على البلوك الغلط هتبقى النتيجة 21:30Z." The value these blocks
+# take is the one match_center.json publishes for the same key, so no arithmetic runs on a block that already states
+# the wrong number.
+FROM_CENTRE = frozenset([
+    '2026-12-12|12:30|ys:8411|ys:8549',
+    '2026-12-12|12:30|ys:10172|ys:9817',
+    '2026-12-12|12:30|ys:10194|ys:8659',
+    '2026-12-12|15:00|ys:8344|ys:8466',
+])
 
 
 def _stamp(iso):
@@ -110,9 +145,54 @@ def own_conversion(entry, near_utc):
     return centre.clock_in_zone_to_utc(entry.get('raw_clock'), zone, near_utc)
 
 
-def repair_record_values(doc):
-    """A. A scoped record's value becomes its own conversion, and the replaced value is kept beside it."""
-    changed = []
+def centre_kickoff(centre_doc, key):
+    """The kickoff match_center.json publishes for this key, or '' when the centre has no row for it."""
+    for row in (centre_doc or {}).get('matches') or []:
+        if row.get('match_key') == key:
+            return str(row.get('kickoff_utc') or '').strip()
+    return ''
+
+
+def take_from_centre(row, entry, centre_doc, changed, absent):
+    """A2. A named block takes the time the centre publishes for its key instead of being converted again."""
+    key = row.get('match_key')
+    published = str(row.get('kickoff_utc') or '').strip()
+    from_centre = centre_kickoff(centre_doc, key)
+    if not from_centre:
+        # Pipeline parent 2026-12-11: "ولو بلوك مصدر مالوش مقابل في المركز، ده absent مع السبب."
+        entry['zone_absent_reason'] = (
+            'the centre publishes no kickoff for this key, so this block has no published value to take, and it is '
+            'not converted from a clock whose own row already states another time')
+        absent.append({'match_key': key, 'raw_clock': entry.get('raw_clock'), 'url': entry.get('url'),
+                       'absent': True})
+        return
+    if entry.get('value_rule'):
+        return            # a declared correction is not a block that disagrees with the row it sits on
+    if not entry.get('value_utc'):
+        return
+    if str(entry['value_utc']).strip() == from_centre:
+        entry.pop('zone_absent_reason', None)
+        return
+    zone, field = zone_of(entry)
+    changed.append({'match_key': key, 'was': entry['value_utc'], 'now': from_centre, 'rule': PUBLISHED,
+                    'raw_clock': entry.get('raw_clock'), 'zone': zone, 'zone_field': field,
+                    'url': entry.get('url'), 'published': published})
+    entry['value_utc_was'] = entry['value_utc']
+    entry['value_utc'] = from_centre
+    entry['value_rule'] = PUBLISHED
+    entry['value_from'] = 'match_center.json kickoff_utc for this key'
+    entry.pop('zone_absent_reason', None)
+    if published and _stamp(from_centre) != _stamp(published):
+        # The centre is what the row should publish, but a row that publishes something else is a disagreement
+        # worth naming rather than a value to overwrite in silence.
+        entry['centre_disagrees_with_row_kickoff'] = published
+    return
+
+
+def repair_record_values(doc, centre_doc=None):
+    """A. A scoped record's value becomes its own conversion, or the centre's value where the parent said so, and
+    the replaced value is kept beside it."""
+    changed, absent = [], []
     for row in doc.get('matches') or []:
         if row.get('match_key') not in SCOPED:
             continue
@@ -122,8 +202,19 @@ def repair_record_values(doc):
         for entry in row.get('kickoff_sources') or []:
             if not isinstance(entry, dict):
                 continue
+            if row.get('match_key') in FROM_CENTRE:
+                take_from_centre(row, entry, centre_doc, changed, absent)
+                continue
             zone, field = zone_of(entry)
             if not (entry.get('value_utc') and entry.get('raw_clock') and zone):
+                # Pipeline parent 2026-12-11: "ولو الصف مالوش source_display_zone خالص، ده absent مع السبب، مش
+                # تحويل مخترع." A record that names no zone is not converted - it says why it cannot be.
+                if entry.get('raw_clock') and not zone:
+                    entry['zone_absent_reason'] = (
+                        'the record names no source_display_zone, so the clock it printed cannot be converted and '
+                        'the value stands as it was read')
+                    absent.append({'match_key': row.get('match_key'), 'raw_clock': entry.get('raw_clock'),
+                                   'url': entry.get('url'), 'absent': True})
                 continue
             if entry.get('value_rule'):
                 continue      # a declared correction is not a record contradicting its own arithmetic
@@ -131,13 +222,21 @@ def repair_record_values(doc):
             if not conv or conv == str(entry['value_utc']):
                 continue
             changed.append({'match_key': row.get('match_key'), 'was': entry['value_utc'], 'now': conv,
-                            'raw_clock': entry.get('raw_clock'), 'zone': zone, 'zone_field': field,
-                            'url': entry.get('url')})
+                            'rule': CLOCK, 'raw_clock': entry.get('raw_clock'), 'zone': zone,
+                            'zone_field': field, 'url': entry.get('url')})
             entry['value_utc_was'] = entry['value_utc']
             entry['value_utc'] = conv
             entry['value_rule'] = CLOCK
             entry['zone_field_read'] = field
-    return changed
+            entry.pop('zone_absent_reason', None)
+            # Pipeline parent 2026-12-11: `value_rule: clock` says where the value comes from, not that it disagrees
+            # with what the row publishes. A record holding two numbers and saying nothing is worse than either one.
+            if _stamp(conv) != _stamp(near):
+                entry['contradicts_published_kickoff'] = True
+                entry['contradicts_published_kickoff_utc'] = near
+                if row.get('kickoff_source'):
+                    entry['contradicts_published_kickoff_source'] = row['kickoff_source']
+    return changed + absent
 
 
 def repair_keys(row, replaced_times):
@@ -437,9 +536,12 @@ def main(argv=None):
     centre_doc = json.load(open(paths[CENTER], encoding='utf-8'))
     pins = json.load(open(paths[PINS], encoding='utf-8'))
 
-    values = repair_record_values(channels) + repair_record_values(centre_doc)
+    values = (repair_record_values(channels, centre_doc)
+              + repair_record_values(centre_doc, centre_doc))
+    replaced_values = [v for v in values if not v.get('absent')]
+    absent_zones = [v for v in values if v.get('absent')]
     replaced = {}
-    for v in values:
+    for v in replaced_values:
         replaced.setdefault(v['match_key'], set()).add(_stamp(v['was']))
     keys = [r for r in ([repair_keys(r, replaced.get(r.get('match_key'), set()))
                          for r in channels.get('matches') or []]
@@ -454,9 +556,18 @@ def main(argv=None):
         to = next((m['to'] for m in declared_moves(centre_doc, channels) if m['from'] == a.audit_key), '')
         audited.append({'from': a.audit_key, 'to': to})
     still = keys_still_carried(a.root, audited)
-
-    print('record values: %d record(s) replaced with their own clock-in-zone conversion' % len(values))
-    for v in values:
+    by_clock = [v for v in replaced_values if v.get('rule') == CLOCK]
+    by_centre = [v for v in replaced_values if v.get('rule') == PUBLISHED]
+    print('record values: %d record(s) replaced (%d by their own clock-in-zone conversion, %d from the centre)'
+          % (len(replaced_values), len(by_clock), len(by_centre)))
+    for v in absent_zones:
+        print('  %s | %s (%s) | no zone: left as it stands' % (v['match_key'], v['url'], v['raw_clock']))
+    for v in replaced_values:
+        if v.get('rule') == PUBLISHED:
+            print('  %s | %s (%s in %s) | %s -> %s | from the centre; the row publishes %s'
+                  % (v['match_key'], v['url'], v['raw_clock'], v['zone'] or 'no zone named', v['was'], v['now'],
+                     v['published']))
+            continue
         print('  %s | %s (%s in %s, read from %s) | %s -> %s'
               % (v['match_key'], v['url'], v['raw_clock'], v['zone'], v['zone_field'], v['was'], v['now']))
     print('keys: %d row(s) changed' % len(keys))

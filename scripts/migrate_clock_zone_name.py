@@ -27,6 +27,7 @@ import sys
 import traceback
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 OLD = 'clock_zone'
 NEW = 'source_display_zone'
 KIND = 'source_display_zone_kind'
@@ -117,11 +118,15 @@ def migrate(node, report):
             if CONFLICT not in item:
                 item[CONFLICT] = {'new': item.get(NEW), 'old': item.get(OLD)}
                 report['conflict_recorded'] += 1
+            if not item.get(KIND):
+                _k = _kind_for(item)
+                if _k != 'reader_locale':
+                    item[KIND] = _k
             else:
                 report['both'] += 1
         elif has_old:
             item[NEW] = item.pop(OLD)
-            item.setdefault(KIND, 'reader_locale')
+            item.setdefault(KIND, _kind_for(item))
             report['renamed'] += 1
         else:
             report['already'] += 1
@@ -129,6 +134,20 @@ def migrate(node, report):
     for unit in units(node):
         walk_one(unit, visit)
     return report
+
+
+def _kind_for(item):
+    """The zone kind this read's clock was printed in, from what the page itself said.
+
+    Pipeline parent 2026-12-11: the migration stamped every renamed block `reader_locale`, and four blocks in the
+    centre say `page_said: "the page prints the kickoff in GMT"` - the page printed UTC, the reader's locale had
+    nothing to do with it. `page_zone` is the word for that, and it is read off `page_said`, never guessed.
+    """
+    try:
+        import kickoff_policy
+        return kickoff_policy.zone_kind_from_page_said(item.get('page_said')) or 'reader_locale'
+    except Exception:      # noqa: BLE001  the migration must not stop on a vocabulary it cannot import
+        return 'reader_locale'
 
 
 def collections_with_the_key(doc):

@@ -14,6 +14,15 @@ green gate reads as full coverage and this file exists to stop that reading.
 3. **The stats comparison** (`check_stats_follows_centre` in `scripts/feed_gate/validate_feeds.py`): `match_stats` is
    a join, so its key and kickoff must be the centre's for the same fixture. It catches the retired time coming back.
 
+## Which zone a kickoff read was taken in
+
+Every kickoff source carries `source_display_zone` and `source_display_zone_kind`. The zone is the one the clock was
+printed in, and the kind says where it came from: `page_zone` when the page itself printed the zone with its clock
+("the page prints the kickoff in GMT", "the page states the start in +00:00"), `reader_locale` when the page printed a
+bare clock and the reader's locale supplied the zone, `venue` when the source states the venue's own zone. The words
+live in `scripts/kickoff_policy.py` (`ZONE_KINDS`), and `zone_kind_from_page_said` reads the kind off what the page
+said rather than guessing it. A read whose zone cannot be judged is named by the gate, not given a kind.
+
 ## What is still unchecked, in the order it will bite
 
 1. **The date has no gate at all.** The slot table checks the time of day, not the day. A fixture moved from 15 to 17

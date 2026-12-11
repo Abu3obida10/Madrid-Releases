@@ -329,6 +329,12 @@ X_EVERY_HOURS = 6
 # the two answers that are about the address rather than about the handle: a block and a rate limit. A 404 is a
 # handle that does not exist and belongs to that one row, never to the family.
 X_REFUSAL_CODES = ('403', '429')
+# A source we have decided we cannot read is not a failure, and counting it as one leaves `degraded` true for ever -
+# a permanent warning is not a warning. Measured 2026-12-10 11:45Z: fifteen X profiles answered 403 from this runner
+# while the same GET answered 200 from outside GitHub, and there is no route that is not a login or a bypass. The
+# family is named once here, so the served file, the status file and the report cannot disagree about it.
+X_NOT_CARRIED_WHY = ('x.com refuses this runner; the public syndication endpoint answers 429 with no post, '
+                     'so no route without a login')
 # A strip line needs words. Measured 2026-12-10 11:15Z on the owner's own channel list: 35 of 252 posts in a day
 # carried fewer than twenty Arabic letters - "🇫🇷", "👀🔥", "💎" - and each one that shipped was a line with
 # nothing on it. Twenty is the floor, and a post under it is counted under its own name so the number is
@@ -352,8 +358,16 @@ FEEDS = [
     # percent-encoded slug survives), and an article page taken from that feed answers 200 (266891 bytes) with
     # `class="article-body-wrap"` holding 16 paragraphs and 4872 characters of Arabic. An Egyptian desk with a
     # working feed and a readable article page is what the 403 desks could not give.
+    # 2026-12-11: this desk is not failing, it is refused at the door we knock on. Measured: the address below,
+    # percent-encoded exactly as it is written, with this build's own User-Agent and FEED_HEADERS, answers 200 with a
+    # valid feed from outside the runner and 403 from inside it - so the block is on the runner's egress and not on
+    # the request, and the path was already encoded before anyone looked. The desk is still asked every build, so a
+    # recovery publishes on its own; an answer other than 403 is a failure and counts as one.
     {'name': 'masrawy', 'name_ar': 'مصراوي - الرياضة',
-     'url': 'https://www.masrawy.com/rss/feed/27/%D8%B1%D9%8A%D8%A7%D8%B6%D8%A9', 'lang': 'ar', 'publish': True},
+     'url': 'https://www.masrawy.com/rss/feed/27/%D8%B1%D9%8A%D8%A7%D8%B6%D8%A9', 'lang': 'ar', 'publish': True,
+     'not_carried_on': (403,),
+     'not_carried_why': ('403 from this runner: the same address and the same headers answer 200 with a valid '
+                         "feed from outside, so the block is on the runner's egress, not on the request")},
     # Three Egyptian desks from the owner's own list that had no feed here. Each is
     # the site's Google
     # News mirror, filtered to the host that answered (measured live: 100 rows each, every row from the site
@@ -518,6 +532,7 @@ OFF_BY_DESIGN_NAMES = tuple(n for n, _ in OFF_BY_DESIGN)
 # The sources we say we use. Fixed by this list, not by whether a source answered: a desk that refuses access is
 # still one of ours, so `read` can fall below `declared` and the gate goes red instead of getting shorter.
 DECLARED_FEEDS = tuple(f['name'] for f in FEEDS if f['name'] not in OFF_BY_DESIGN_NAMES)
+FEEDS_BY_NAME = {f['name']: f for f in FEEDS}
 # A declared source the site refuses is not "off by design" - writing that on the
 # sources screen would be a lie - and it is not a failure without an explanation either. It is a KNOWN REFUSAL:
 # it stays declared, its reason and the day it was first seen are recorded, it comes out of `failed`, and the
@@ -4831,6 +4846,33 @@ def source_cadence_minutes(row):
     return gaps[mid] if len(gaps) % 2 else (gaps[mid - 1] + gaps[mid]) / 2.0
 
 
+def not_carried_kind(name, row=None):
+    """The family a source is excluded under, or None when it is simply failing.
+
+    One family today: the X profiles, whose names carry the `x:` prefix. The served file has said so since
+    2026-12-10 (`sources_not_carried`, `sources_summary`); this is the same verdict for the report path, so the
+    strip and the status file cannot tell a reader two different stories about the same fifteen sources.
+    """
+    if str(name).startswith('x:') or (row or {}).get('kind') == 'x':
+        return 'x'
+    return None
+
+
+def feed_not_carried(name, row):
+    """The reason this desk is excluded rather than failing, or None.
+
+    Only on the answer it gave: a desk declares the codes that mean "this runner is refused", and any other answer
+    is a failure. A desk excluded here is still fetched every build, so a recovery publishes on its own.
+    """
+    src = FEEDS_BY_NAME.get(name) or {}
+    codes = src.get('not_carried_on') or ()
+    if not codes:
+        return None
+    if (row or {}).get('status_code') in codes:
+        return src.get('not_carried_why') or ('answers %s from this runner' % (row or {}).get('status_code'))
+    return None
+
+
 def source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health=None, x_cache=None):
     """The served health block: one verdict, and one list of what is wrong with it.
 
@@ -4875,6 +4917,9 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
         return now.strftime('%Y-%m-%dT%H:%M:%SZ')
 
     failed_rows = []
+    # sources excluded by a decision rather than by a fault: named with the answer that excluded them, counted
+    # apart from the failures, and never a reason for `degraded`
+    not_carried_rows = []
     channel_empty_rows = []
     preview_off_rows = []
     channel_silent_rows = []
@@ -4991,6 +5036,13 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                                 'error': row.get('error') or 'redirect loop: nothing read this cycle'})
             continue
         if not row.get('ok'):
+            _nc_why = feed_not_carried(name, row)
+            if _nc_why:
+                not_carried_rows.append({'name': name, 'kind': 'feed', 'state': 'not_carried',
+                                         'error': row.get('error'),
+                                         'status_code': row.get('status_code'),
+                                         'why': _nc_why})
+                continue
             if row.get('blocked'):
                 _prev_row = _prev_rows.get(name) or {}
                 _bstreak = (int(_prev_row.get('blocked_streak') or 0) + 1
@@ -5073,7 +5125,12 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
     # a blocked FEED and a blocked CHANNEL are two different questions: `feeds.blocked_now` counts the declared
     # desks, and the channel count travels on its own so the arithmetic over the declared list cannot move
     _blocked = len(blocked_feeds)
-    _blocked_channels = len(blocked_rows) - _blocked
+    # The fifteen X profiles arrive here as blocked channels, and they are the not-carried family: counted apart,
+    # so `degraded` answers "is something that should work broken" and not "do we still not read X"
+    _blocked_channels_not_carried = len([r for r in blocked_rows
+                                         if r.get('kind') == 'channel'
+                                         and not_carried_kind(r.get('name'), r)])
+    _blocked_channels = len(blocked_rows) - _blocked - _blocked_channels_not_carried
     _blocked_streak_max = max([r['blocked_streak'] for r in blocked_rows if r['kind'] == 'feed'] or [0])
     # A redirect loop is named in BOTH `redirected` (why the desk is dark) and
     # `failed` (why the gate is red). Naming it only in one of them is what let it read as fine.
@@ -5093,7 +5150,9 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                 for f in FEEDS if not f.get('publish', True)]
     # Ok is stated against the declared list. `read` below `declared` is red whatever
     # the failed list says, so a source that moved between buckets cannot turn the gate green by leaving it.
-    _declared = len(DECLARED_FEEDS)
+    # the denominator is the declared list minus the desks excluded on this run's own answers: a desk we cannot
+    # read from here is not a gap in the accounting, and leaving it in would make `ok` false over a decision
+    _declared = len(DECLARED_FEEDS) - len(not_carried_rows)
     _read = len(read_rows)
     _known = len(known_rows) + len(refused_rows)
     _unexplained = len(feeds_failed)
@@ -5224,6 +5283,9 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # `degraded: true` alone does not say whether that is a desk asleep
             # or a desk that has refused us for a month. One explicit counter per state, beside the verdict.
             'degraded_counts': {'refused_known': _refused_known, 'empty': _empty, 'stale': _stale,
+                                # excluded by decision, counted so the arithmetic closes without colouring the
+                                # warning: read + not_carried + failed is the whole declared list
+                                'not_carried': len(not_carried_rows) + _blocked_channels_not_carried,
                                 'throttled': _throttled, 'blocked': _blocked,
                                 # a channel blocked at the build's own address is its own count: it is not a desk
                                 # that went quiet, and it must not hide inside the feed number
@@ -5253,6 +5315,10 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
                         'fresh_min': CONTENT_FRESH_MIN,
                         'ok': _content_ok},
             'failed': failed_rows,
+            # the sources this build does not carry, with the answer that excluded them. Beside `failed`, never
+            # inside it: a reader who adds the two gets the sources that are not working, and a reader who wants
+            # only the faults reads one list.
+            'not_carried': not_carried_rows,
             # a source silent for DEAD_AFTER_DAYS days: named once, with its start date and its streak, on a
             # list the gate does not read
             'dead_sources': dead_rows,
@@ -5902,7 +5968,19 @@ def main(argv):
             f.write('\n')
         print('written %s and %s' % (OUT, LOG))
     # the run report the always() status step reads, written on every outcome so a failed build still names itself
-    _failed_names = sorted(log['counts']['channels_failed']) + sorted(log['counts']['feeds_failed'])
+    # A source excluded by decision is not a failure, and the report the diagnostics screen reads has to say what
+    # the served file says: read 21, not carried 15, failed 0. Measured before this change: sources_failed 16 and
+    # degraded true on every build, so the one warning that matters had sixteen known names in front of it.
+    _not_carried_channels = sorted(n for n, v in per.items() if not v.get('ok') and not_carried_kind(n, v))
+    _not_carried_feeds = sorted(n for n, v in feed_health.items() if not v.get('ok') and feed_not_carried(n, v))
+    _not_carried_reasons = {}
+    if _not_carried_channels:
+        _not_carried_reasons['x'] = X_NOT_CARRIED_WHY
+    for _n in _not_carried_feeds:
+        _not_carried_reasons[_n] = feed_not_carried(_n, feed_health.get(_n) or {})
+    _failed_names = (sorted(n for n, v in per.items() if not v.get('ok') and not not_carried_kind(n, v))
+                     + sorted(n for n, v in feed_health.items()
+                              if not v.get('ok') and not feed_not_carried(n, v)))
     _failed_reasons = {n: ((per.get(n) or feed_health.get(n) or {}).get('error')
                            or (per.get(n) or feed_health.get(n) or {}).get('reason'))
                        for n in _failed_names}
@@ -5932,6 +6010,19 @@ def main(argv):
                                or throttled_feeds or blocked_feeds),
               'sources_failed': len(_failed_names),
               'failed_reasons': _failed_reasons,
+              # the three numbers a reader needs to tell a short list from a filtered one, apart: what this build
+              # read, what it has decided it cannot read from here, and what is actually broken. `degraded_reasons`
+              # names the second of those by its own counters, so a yellow status says which source family is
+              # responsible instead of leaving it to the reader to open the block.
+              'sources_read': log['counts']['channels_read'] + log['counts']['feeds_read'],
+              'sources_not_carried': len(_not_carried_channels) + len(_not_carried_feeds),
+              'not_carried_reasons': _not_carried_reasons,
+              # every counter that made the flag true, minus the one that is deliberately not a fault: a status
+              # that named `not_carried` here would send the reader back to the fifteen sources this file has just
+              # finished saying are not a problem
+              'degraded_reasons': {k: v for k, v in
+                                   (((health_block or {}).get('degraded_counts')) or {}).items()
+                                   if v and k != 'not_carried'},
               # a throttle that survived the delay is a different problem from a quiet desk, so it is named in
               # the run report the diagnostics screen reads instead of being absorbed by the carried headlines.
               # A source that failed is named here too: the count and the flag say how many, this says which.

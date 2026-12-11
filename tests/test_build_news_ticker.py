@@ -665,11 +665,38 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertEqual(row['since'], '2026-12-10T11:45:13Z', 'the row carries when the block was first seen')
         self.assertEqual(row['last_seen'], '2026-12-10T12:00:00Z')
         self.assertIn('403', row['reason'])
-        self.assertEqual(h['degraded_counts']['blocked_channels'], 1)
+        # 2026-12-11 (parent): a source we have decided we cannot read is not a fault, and fifteen of them held
+        # `degraded` true on every build - a permanent warning is not a warning. The row is still recorded, the
+        # count moves to the family it belongs to, and the flag no longer answers for it.
+        self.assertEqual(h['degraded_counts']['blocked_channels'], 0,
+                         'a blocked channel of the excluded family is not a fault')
+        self.assertEqual(h['degraded_counts']['not_carried'], 1,
+                         'the count moves to the family it belongs to, it does not disappear')
         self.assertEqual(h['degraded_counts']['blocked'], 0, 'a channel block is not a feed block')
         self.assertEqual(h['feeds']['blocked_now'], 0)
-        self.assertTrue(h['degraded'])
+        self.assertFalse(h['degraded'], 'the one thing wrong here is a family we decided not to carry')
         self.assertTrue(h['ok'], 'a door shut from outside is named, not reddened')
+
+    def test_a_desk_refused_at_the_runner_is_not_a_failure(self):
+        # 2026-12-11 (parent): masrawy answers 200 to this build's own address and headers from outside the runner
+        # and 403 from inside it, so the block is on the egress and not on the request. A desk we cannot read from
+        # here is excluded rather than failed: named with the answer that excluded it, still declared, still asked
+        # every build so a recovery publishes on its own.
+        h = self.block({}, self.feeds(masrawy=dict(self.BLOCKED)))
+        self.assertEqual([r['name'] for r in h['failed']], [], 'an excluded desk is not a failure')
+        self.assertEqual([(r['name'], r['state'], r['status_code']) for r in h['not_carried']],
+                         [('masrawy', 'not_carried', 403)])
+        self.assertIn('egress', h['not_carried'][0]['why'])
+        self.assertEqual(h['degraded_counts']['not_carried'], 1)
+        self.assertFalse(h['degraded'], 'a desk we cannot read from this runner is not a warning')
+        self.assertTrue(h['ok'], 'the denominator is what this build was meant to read')
+
+    def test_the_same_desk_answering_something_else_is_a_failure(self):
+        # the exclusion is on the answer, never on the name: a 500 from the same desk is a fault and counts as one
+        h = self.block({}, self.feeds(masrawy={'ok': False, 'error': 'HTTPError: HTTP Error 500'}))
+        self.assertEqual([(r['name'], r['state']) for r in h['failed']], [('masrawy', 'fetch')])
+        self.assertEqual(h['not_carried'], [])
+        self.assertFalse(h['ok'])
 
     def test_a_channel_that_fails_without_a_recorded_block_is_still_a_fault(self):
         # the other half: only a row that says `blocked` gets the recorded treatment. Anything else is unexplained

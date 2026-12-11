@@ -116,6 +116,14 @@ def main(argv):
         'degraded': bool(report.get('degraded')),
         'sources_failed': report.get('sources_failed'),
         'failed_reasons': report.get('failed_reasons') or {},
+        # A source we decided we cannot read from here is not a failure. The screen shows three numbers - read,
+        # not carried, failed - because one number made of two of them is the reason a warning nobody could act on
+        # stayed yellow for a month: measured 2026-12-11, sources_failed 16 with fifteen of them the X family.
+        'sources_read': report.get('sources_read'),
+        'sources_not_carried': report.get('sources_not_carried'),
+        'not_carried_reasons': report.get('not_carried_reasons') or {},
+        # which counters make the flag true, by name: `degraded: true` alone sends the reader to the whole block
+        'degraded_reasons': report.get('degraded_reasons') or {},
         # the freshness tier the build served and the widest age it declared. The ladder widens the window on a thin
         # night, and a status file that cannot say which tier ran leaves the morning read guessing whether the strip
         # was thin or the window was wide. A build that reports neither keeps the last pair it had.

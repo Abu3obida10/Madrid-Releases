@@ -56,6 +56,23 @@ class NewsStatus(unittest.TestCase):
         self.assertEqual(sorted(doc['failed_reasons']), ['x:a', 'x:b'])
         self.assertIn('403', doc['failed_reasons']['x:a'])
 
+    def test_read_not_carried_and_failed_are_three_numbers_not_two(self):
+        # 2026-12-11 (parent): `sources_failed: 16` held fifteen X profiles the build has decided it cannot read,
+        # so the one warning that matters had sixteen known names in front of it. The three numbers travel apart,
+        # and the flag names the counters that made it true.
+        r, doc = run({'attempt_utc': '2026-12-11T00:06:13Z', 'ok': True, 'items': 93,
+                      'sources_read': 21, 'sources_not_carried': 15, 'sources_failed': 0,
+                      'not_carried_reasons': {'x': 'x.com refuses this runner'},
+                      'degraded': True, 'degraded_reasons': {'stale': 2, 'channel_silent': 3},
+                      'channels_failed': [], 'feeds_failed': [], 'failed_reasons': {}})
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertEqual(doc['sources_read'], 21)
+        self.assertEqual(doc['sources_not_carried'], 15)
+        self.assertEqual(doc['sources_failed'], 0)
+        self.assertEqual(sorted(doc['not_carried_reasons']), ['x'])
+        self.assertEqual(doc['degraded_reasons'], {'stale': 2, 'channel_silent': 3},
+                         'the flag names what made it true, so a yellow status is readable without the block')
+
     def test_a_build_that_never_reported_is_not_degraded_by_default(self):
         # the failure path has no report to read, so the flag must not invent one: `ok` false is the verdict there
         r, doc = run(None)

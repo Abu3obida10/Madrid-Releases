@@ -792,6 +792,10 @@ REPORTING_CHECKS = frozenset({
     # 2026-12-11 (owner): a crest is displayed and not cited, so its hotlink reports instead of blocking - the list
     # is what the move onto our own storage works from, and blanking every badge would be the worse defect.
     "crest_hotlinked_from_a_banned_host",
+    # The same line one file family over. 2026-12-11: the per-match documents draw 6,150 images from a host the
+    # owner forbids (999 documents) and nothing counted them. Reported by document and never blocking, for the
+    # reason the crests are: a screen with no photograph is worse than the hotlink. The claim beside it blocks.
+    "asset_hotlinked_from_a_banned_host",
     # 2026-12-11 (owner): the three name classes. A name nobody states, a name that exists and is not Arabic, and a
     # city nobody states - they report by row and never block, because they are the size of the work and not a
     # defect that stops a publish. The gate looked at none of them before, and a silent field reads clean.
@@ -6474,6 +6478,25 @@ def _key_claim(key):
     return '%s|%s' % (date, time)
 
 
+# A reference to a page the owner forbids, read the way the write path records it: a claim carries
+# `not_permitted_source` with `value_source_banned_was` beside it, and an image the app draws is reported and not
+# failed. The record holds the forbidden url itself, so reading it as a claim would make the record the defect.
+_DETAILS_ASSET_FIELDS = frozenset(('photo', 'crest', 'logo', 'image', 'photo_url'))
+_DETAILS_BANNED_RECORD_FIELDS = frozenset(('value_source_banned_was',))
+
+
+def _banned_in_a_document(doc, key):
+    """The claims and the images a document carries from a host the owner forbids, as (key, path, host)."""
+    claims, assets = [], []
+    for hit in publish_guard.find_banned_sources(doc):
+        leaf = str(hit['path']).split('.')[-1]
+        if leaf in _DETAILS_BANNED_RECORD_FIELDS:
+            continue
+        row = (key, hit['path'], hit['host'])
+        (assets if leaf in _DETAILS_ASSET_FIELDS else claims).append(row)
+    return claims, assets
+
+
 def check_per_match_files(res, directory):
     """A per-match file must not explain a block as absent while carrying data for it.
 
@@ -6495,6 +6518,7 @@ def check_per_match_files(res, directory):
     unreadable, contradiction, not_reverified, unstamped = [], [], [], []
     mtime_stamp, shadowed_served, citations_corrected, shadowed_ok = [], [], [], 0
     key_disagrees = []
+    banned_claims, banned_assets = [], []
     served = _served_keys(directory)
     for name in names:
         try:
@@ -6506,6 +6530,14 @@ def check_per_match_files(res, directory):
         if not isinstance(doc, dict):
             continue
         key = doc.get('match_key') or name[:-5]
+        # "A claim may not cite a page the owner forbids" was enforced at the centre's write path and read back
+        # there by this gate, while the per-match documents carried the same shape and nothing read them: 51,954
+        # references to a forbidden host were published with no number against them. The count is here now, split
+        # the way the record is written - a claim that still names the host is an error, an image it draws is a
+        # warning, because taking every badge off the screen is the worse defect.
+        _c, _a = _banned_in_a_document(doc, key)
+        banned_claims += _c
+        banned_assets += _a
         # "every per-match file written from today carries a write-time stamp. Not a
         # deletion, not a decision - a stamp. A file that cannot say its age is a file lying by silence, even when
         # it is new." All 773 per-match files carry no stamp at all today, so nothing can tell a file written an
@@ -6575,6 +6607,25 @@ def check_per_match_files(res, directory):
             not_reverified.append((key, 'stats', 'absent still explains stats as missing',
                                    str(absent_stats)[:120]))
     res.setdefault("metrics", {})["per_match_files"] = {"count": len(names)}
+    # The index ships beside them and carries the pages a withheld field was read from - three rows named
+    # `stats_withheld.cited_pages[].page_url` on a forbidden host - so the same claim is read there. The centre's
+    # `check_source_banned` reads only a path containing `_provenance`, which is the centre's shape and not this
+    # file family's: here a reference lives in `sources[].url`, `last5[].source_url` and `cited_pages[].page_url`.
+    _idx_path = os.path.join(folder, 'index.json')
+    if os.path.exists(_idx_path):
+        try:
+            with open(_idx_path, encoding='utf-8') as fh:
+                _idx = json.load(fh)
+        except (OSError, ValueError):
+            _idx = None
+        _idx_rows = (_idx.get('matches') if isinstance(_idx, dict) else None) or {}
+        if isinstance(_idx_rows, dict):
+            for _k, _row in _idx_rows.items():
+                if not isinstance(_row, dict):
+                    continue
+                _c, _a = _banned_in_a_document(_row, _k)
+                banned_claims += _c
+                banned_assets += _a
     if shadowed_ok:
         res["metrics"]["shadowed_not_served"] = {"count": shadowed_ok}
     if unreadable:
@@ -6616,6 +6667,20 @@ def check_per_match_files(res, directory):
                   "a block is explained as absent while the same file carries data for it "
                   "(%d file-level finding(s) across %d match(es))"
                   % (len(contradiction), len({k for k, _f, _r in contradiction})), contradiction[:50])
+    if banned_claims:
+        add_error(res, "source_banned", len(banned_claims),
+                  "%d claim(s) in the per-match documents cite a page on a host the owner forbids and carry no "
+                  "record that it was not permitted (%d document(s) across %d match(es)): the write path records "
+                  "it as `not_permitted_source` with `value_source_banned_was`, so a row still naming the host is "
+                  "a row that was written before that rule"
+                  % (len(banned_claims), len({k for k, _p, _h in banned_claims}),
+                     len({k for k, _p, _h in banned_claims})), banned_claims[:50])
+    if banned_assets:
+        add_warning(res, "asset_hotlinked_from_a_banned_host", len(banned_assets),
+                    "%d image(s) the per-match documents draw are served from a host the owner forbids (%d "
+                    "document(s)): the same class as a crest hotlinked from a banned host - reported, not failed, "
+                    "because a screen with no photograph is worse than the hotlink"
+                    % (len(banned_assets), len({k for k, _p, _h in banned_assets})), banned_assets[:50])
 
 
 def md_change_summary(block):

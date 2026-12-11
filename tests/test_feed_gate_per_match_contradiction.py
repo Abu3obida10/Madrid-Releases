@@ -55,7 +55,10 @@ class TheCorrectionNobodyActedOn(unittest.TestCase):
     """
 
     def stat(self, key='possession', state='id_unverified', corrected='4818347'):
-        src = {'source': 'FotMob', 'url': 'https://www.fotmob.com/match/6050105', 'home': 52, 'away': 48}
+        # The url here is a permitted page on purpose: this file tests the id-correction finding, and a fixture that
+        # cited a forbidden host would also raise `source_banned` and stop the assertion being about one thing.
+        src = {'source': '365scores', 'url': 'https://webws.365scores.com/web/game/?gameId=6050105',
+               'home': 52, 'away': 48}
         if corrected:
             src['id_corrected_from'] = corrected
         return {'key': key, 'home': 52, 'away': 48, 'state': state, 'sources': [src]}

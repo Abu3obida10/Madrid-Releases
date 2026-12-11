@@ -47,6 +47,7 @@ from competition_display import display_ar  # noqa: E402
 import club_name_key  # noqa: E402  one key for a club name, so a table row is not matched by eye
 import carry_mark  # noqa: E402  a carried value says which file it came from and how old its read is
 import check_layer_freshness as freshness  # noqa: E402  a write reports how old the file it replaced was
+import publish_guard  # noqa: E402  the one predicate for a host the owner forbids, and the record a row keeps
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
@@ -1286,6 +1287,71 @@ def retire_a_block_with_no_permitted_source(doc):
             doc['has'][name] = False
             changed = True
     return changed
+
+
+# A reference to a page this lane may not read is recorded on the row: not erased, and not left standing.
+# Owner 2026-12-11 (parent): "النضف بيقول إن القيمة كانت من مصدر مش مسموح - مش بيشيلها في صمت." The shape is the
+# centre's (`publish_guard.scrub_provenance_banned_sources`): the reference becomes `not_permitted_source` and the
+# value it held stays beside it in `value_source_banned_was` with `value_source_banned_host`, so a reader who asks
+# "فين المرجع؟" finds the answer on the row. Erasing it instead would leave the file claiming the value has no
+# source at all, which is the worse lie.
+#
+# An image the app draws is a different defect with its own name in the gate: blanking every photograph and crest
+# would be the worse one, so an asset is left alone and reported.
+ASSET_FIELDS = frozenset(('photo', 'crest', 'logo', 'image', 'photo_url'))
+# The record itself holds the forbidden url, and reading it as a claim would make the record the defect.
+BANNED_RECORD_FIELDS = frozenset(('value_source_banned_was',))
+
+
+def _host_of_a_url(url):
+    try:
+        return (url.split('://', 1)[1].split('/', 1)[0] or '').lower()
+    except IndexError:
+        return ''
+
+
+def a_forbidden_source_is_recorded_not_erased(doc):
+    """Record every reference to a page the policy forbids, and keep on the row what it held.
+
+    Returns [(path, host)] so the build can print how many moved: a record nobody can see is a record that gets
+    argued about a week later. The banned test is `publish_guard.is_banned_source`, the same predicate the write
+    path and the gate use, so the three cannot drift into disagreeing about what a banned host is.
+    """
+    moved = []
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            for k, v in list(node.items()):
+                sub = '%s.%s' % (path, k) if path else str(k)
+                if (isinstance(v, str) and k not in ASSET_FIELDS and k not in BANNED_RECORD_FIELDS
+                        and publish_guard.is_banned_source(v)):
+                    node['value_source_banned_was'] = v
+                    node['value_source_banned_host'] = _host_of_a_url(v)
+                    node[k] = publish_guard.NOT_PERMITTED_SOURCE
+                    moved.append((sub, node['value_source_banned_host']))
+                else:
+                    walk(v, sub)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, '%s[%d]' % (path, i))
+
+    walk(doc, '')
+    return moved
+
+
+def no_forbidden_source_survives_the_record(doc, path=None):
+    """Refuse to write a document that still names a forbidden page in a shape the record did not reach.
+
+    The record only reaches the values it walks, and a shape it missed would ship quietly. The assert is what turns
+    that into a failed run instead of a leak - the same split the centre's write path uses.
+    """
+    left = [(h['path'], h['host']) for h in publish_guard.find_banned_sources(doc)
+            if str(h['path']).split('.')[-1] not in ASSET_FIELDS
+            and str(h['path']).split('.')[-1] not in BANNED_RECORD_FIELDS]
+    if left:
+        raise publish_guard.BannedSource(
+            '%s: %d reference(s) to a page the policy forbids survived the record, first at %s (%s)'
+            % (path or 'document', len(left), left[0][0], left[0][1]))
 
 
 ROUND_WITHDRAWN = ('the centre withdrew this round and recorded the reason; the feed follows the centre rather '
@@ -7649,6 +7715,7 @@ def main():
         # comes to look fresh. A doc this cycle built is written now, so its stamp is now.
         _stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
         _wrote = set()
+        _banned_refs = _banned_docs = 0
         _strip_total = {'venue': 0, 'city': 0, 'parked': 0}
         _refused = []
         for mk, doc in docs.items():
@@ -7726,7 +7793,16 @@ def main():
             # last thing before the write, on the document that ships: a removal record this build reads back as
             # a value stops the row for a field that never existed, and the record of that stop deepens it.
             collapse_self_referential_stop_records(doc)
+            # Last thing before the write, on the document that ships: a reference to a page this lane may not
+            # read is recorded on the row, not erased and not left standing. The carried copies below go through
+            # the same function - a record applied only where the row is rebuilt leaves most of the tree
+            # publishing the old shape.
+            _moved = a_forbidden_source_is_recorded_not_erased(doc)
             _name = slug(mk) + '.json'
+            no_forbidden_source_survives_the_record(doc, _name)
+            if _moved:
+                _banned_refs += len(_moved)
+                _banned_docs += 1
             _wrote.add(_name)
             with open(os.path.join(out, _name), 'w', encoding='utf-8') as f:
                 json.dump(doc, f, ensure_ascii=False, indent=1)
@@ -7833,6 +7909,11 @@ def main():
                 _changed = True
             if collapse_self_referential_stop_records(_d):
                 _changed = True
+            _moved = a_forbidden_source_is_recorded_not_erased(_d)
+            if _moved:
+                _changed = True
+                _banned_refs += len(_moved)
+                _banned_docs += 1
             _age_before = json.dumps([_d.get('data_as_of'), _d.get('data_as_of_absent')], sort_keys=True,
                                      ensure_ascii=False)
             say_why_a_block_is_missing(_d)
@@ -7841,11 +7922,16 @@ def main():
                           ensure_ascii=False) != _age_before:
                 _changed = True
             if _changed:
+                no_forbidden_source_survives_the_record(_d, _p)
                 with open(_p, 'w', encoding='utf-8') as f:
                     json.dump(_d, f, ensure_ascii=False, indent=1)
         if _stamped or _shadowed:
             print('per-match stamps: written_at added to %d file(s) this build did not rebuild, shadowed_by on %d'
                   % (_stamped, _shadowed))
+        # Printed every build, at 0 as well: the number is the size of the work, and a line that only appears when
+        # it is large reads as an incident instead of a count.
+        print('references to a page the policy forbids: recorded on %d row(s) across %d document(s)'
+              % (_banned_refs, _banned_docs))
         if _refused:
             print('refused to write %d document(s) whose key disagrees with their own kickoff_utc: %s'
                   % (len(_refused), json.dumps(_refused[:3], ensure_ascii=False)))
@@ -7901,6 +7987,13 @@ def main():
         # clock that carries the stall is the one the file held before this write, so the first run after a stall
         # reports it, with no cron involved.
         _prev_read = str((_prev_idx or {}).get('source_read_at') or '')
+        # The index ships too, and it carries the pages a withheld field was read from: three rows name a
+        # `stats_withheld.cited_pages[].page_url` on a forbidden host, which is the same claim one file over.
+        _moved = a_forbidden_source_is_recorded_not_erased(index)
+        if _moved:
+            _banned_refs += len(_moved)
+            _banned_docs += 1
+        no_forbidden_source_survives_the_record(index, INDEX)
         with open(os.path.join(ROOT, INDEX), 'w', encoding='utf-8') as f:
             json.dump(index, f, ensure_ascii=False, indent=1)
         print('wrote %d match files + %s' % (len(docs), INDEX))

@@ -243,7 +243,15 @@ jobs:
           # `no change` branch then exited 0, so the run was green while main kept a file stamped 2026-12-06.
           # Measured on run 1796: the scorer step wrote at 10:17:52Z, the rebase conflicted on state.json, and the
           # step ended with "no change". Every file a build step in this job writes belongs in this list.
-          BUILT="competition_standings.json competition_scorers.json league_scorers.json $DEDUP_FILE $CUP_FILE"
+          # A file in this list that the run did not produce makes `cp` fail and the publish step return 1: the
+          # optional members are each guarded by `if [ -f ... ]` above for exactly that reason, and
+          # league_scorers.json was added unguarded. An optional file must not be able to stop the step that publishes
+          # the files that do exist - that is how match_live.json sat frozen for 41 minutes today.
+          BUILT="competition_standings.json competition_scorers.json $DEDUP_FILE $CUP_FILE"
+          for _f in league_scorers.json; do
+            if [ -f "$_f" ]; then BUILT="$BUILT $_f"
+            else echo "::warning::$_f was not produced this run; it is left exactly as main has it"; fi
+          done
           if [ -f /tmp/names_built ]; then
             BUILT="player_names_ar.json $BUILT"
           else

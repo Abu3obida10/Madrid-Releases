@@ -3217,7 +3217,12 @@ def h2h_block(h):
     # The fixture entry this block was built from states when its meetings were read, and the block is the only
     # thing a screen sees: without the stamp here, 483 published blocks said where their rows came from and not
     # when, which is the one question a reader asks of a head-to-head list.
-    out = {'matches': rows, 'shown': len(rows), 'finished_matches': h.get('finished_matches'), 'source': S_H2H,
+    # `h2h_count` is the same number as `shown`, under the name the screen reads. Two names for one value is not a
+    # second fact: `shown` was written for the block's own reader and reads like an internal flag, and a screen that
+    # has to know a block is short should not have to learn that word (parent 2026-12-11 16:20: "الشاشة تقرا اسم واحد
+    # مش shown/available اللي شكلها داخلي"). Nothing about the value changes.
+    out = {'matches': rows, 'shown': len(rows), 'h2h_count': len(rows),
+           'finished_matches': h.get('finished_matches'), 'source': S_H2H,
            'source_url': h.get('source_url'), 'read_at_utc': h.get('read_at_utc')}
     if unreadable:
         out['finished_matches_source'] = h.get('finished_matches')
@@ -4471,6 +4476,25 @@ def load_team_results(path=None):
                 continue
             rows.append(g)
         index.setdefault(norm(name), rows)
+    # A club the archive was never asked about still has its matches in `games`: it turns up as the opponent of a club
+    # that was asked about. Indexing only `teams` left those rows in the file and out of reach - on 2026-12-11 Al Ahly
+    # and Petrol Asyut had 13 finished matches each inside `games` and no entry in this index, so their form block
+    # fell back to the centre's three and two rows while the file held thirteen (parent: "الملف مايقولش «فاضي» لما
+    # يكون «مقصود»"). The second pass indexes every club named in a finished game that carries a score, so a row the
+    # archive holds is a row a caller can reach. It adds keys only: a club already indexed keeps the rows it had.
+    for g in games.values():
+        if not isinstance(g, dict) or g.get('status_text') != 'انتهت':
+            continue
+        h, a = g.get('score_home'), g.get('score_away')
+        if not isinstance(h, (int, float)) or not isinstance(a, (int, float)):
+            continue
+        for side in ('home', 'away'):
+            name = (g.get(side) or {}).get('name_ar')
+            if not name:
+                continue
+            rows = index.setdefault(norm(name), [])
+            if not any(r is g for r in rows):
+                rows.append(g)
     meta = {'read_at_utc': doc.get('read_at_utc'), 'partial': bool(doc.get('partial')),
             'requests_refused': doc.get('requests_refused') or 0,
             'source': 'team_results_365', 'path': TEAM_RESULTS_FILE,
@@ -4656,6 +4680,9 @@ def set_form_side_from_centre(doc, rec, side, index, computed_at=None, archive=N
     block = {
         'last5': rows[:FORM_ASKED],
         'available': available,
+        # The same number under the name the screen reads: how many results this side has behind it. `available` is
+        # kept because the block's own readers and the derivation text name it; `count` is the one a card asks for.
+        'count': available,
         'asked': FORM_ASKED,
         'source': 'match_center+team_results_365' if extra else 'match_center',
         'derived': True,

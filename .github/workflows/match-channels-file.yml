@@ -37,13 +37,12 @@ jobs:
     # A chained run is only worth starting when the upstream lane reached the point where the channel layers are
     # written. A failed run may have written half a layer, and publishing what that left would be worse than waiting
     # for the cron. The cron and a manual dispatch are never gated by this.
-    # 2026-12-11 (parent 11:50Z): 'cancelled' is this lane's normal upstream conclusion, not an anomaly.
-    # refresh-channels-30 shares the match-channels group with refresh-live, which takes it every few minutes, so
-    # the run that would have fired this lane is cancelled mid-work - and the gate above read that as "not success"
-    # and skipped every chained run: 11:21, 11:26, 11:30, 11:30 all completed/skipped while the served file sat at
-    # 09:56:27Z. A cancelled upstream still means the layers may have moved, which is the only thing this gate is
-    # about. A failure is still refused, because a failed run may have written half a layer.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'cancelled'
+    # 2026-12-11 (parent 12:02Z): no upstream-conclusion gate at all. It went success-only, then success-or-cancelled,
+    # and the upstream still skipped or blocked this lane every time - refresh-channels-30 is cancelled at 11:30:56 and
+    # 11:50:56, failed at 11:25:56, and the chained run at 12:00:51Z was skipped again while the served file sat at
+    # 09:56:27Z. The conclusion of the upstream run says nothing about whether the layers moved; the step below says
+    # exactly that, on the files' own stamps, and it is the only guard this question needs. A publisher that waits for
+    # another lane's exit code is a publisher that publishes when that lane is healthy, which is not the same thing.
     # One lane pushes to main at a time. This is job-level on purpose: the workflow keeps its own group, so
     # this lane still cannot overlap itself, and the lock below is held only while this job runs. The lock is
     # global across the repository, so a lane whose job is longer than this one delays it - which is why only

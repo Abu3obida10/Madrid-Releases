@@ -88,5 +88,37 @@ class TheClaimAndTheDocument(unittest.TestCase):
         self.assertEqual(B.has_document_mismatches(rows, docs)['count'], 0)
 
 
+class TheThirdNumber(unittest.TestCase):
+    """`not_read` and `no_block` are different facts and may not wear one name.
+
+    2026-12-11 (parent 18:17): 87 rows took the not_read_this_cycle token. "Nobody looked" and "a source was read
+    and has no block" both arrived as an absence, and if the two wear the same name on screen the same mistake is
+    made twice in a new shape.
+    """
+
+    def test_not_read_and_no_block_are_counted_apart(self):
+        got = B.fields_coverage({'form': {'present': 10, 'checked_absent': 4, 'not_probed': 6, 'missing': 1}}, 21)
+        entry = got['form']
+        self.assertEqual(entry['not_read'], 6)
+        self.assertEqual(entry['no_block'], 4)
+        self.assertEqual(entry['claimed'], 10)
+        self.assertEqual(entry['rows_looked_at'], 21)
+
+    def test_form_full_counts_the_block_a_screen_can_draw(self):
+        def doc(home, away):
+            return {'form': {'home': {'last5': [{}] * home}, 'away': {'last5': [{}] * away}}}
+        got = B.form_full_counts({'a': doc(5, 5), 'b': doc(5, 0), 'c': doc(3, 4)})
+        self.assertEqual(got['form_full'], 1)
+        self.assertEqual(got['one_side_empty'], 1)
+        self.assertEqual(got['rows_looked_at'], 3)
+
+    def test_a_lineup_file_is_matched_on_the_key_it_carries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, 'x.json'), 'w', encoding='utf-8') as fh:
+                json.dump({'match_key': 'k1'}, fh)
+            keys, files = B.lineup_keys(tmp)
+            self.assertEqual((keys, files), ({'k1'}, 1))
+
+
 if __name__ == '__main__':
     unittest.main()

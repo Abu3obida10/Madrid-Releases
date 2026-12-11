@@ -6449,6 +6449,7 @@ def fields_coverage(counts, total, verified=None):
         c = counts[field] or {}
         present = int(c.get('present') or 0)
         held = verified.get(field)
+        not_read = int(c.get('not_probed') or 0)
         out[field] = {
             # `claimed` is what the row's own has map says; `verified` is what the document that ships actually
             # holds. They are two numbers under two names because one number that mixes them is how a row that
@@ -6456,11 +6457,17 @@ def fields_coverage(counts, total, verified=None):
             'present': present,
             'claimed': present,
             'verified': held,
+            # `not_read` is "nobody looked" and `no_block` is "a source was read and has no block". They were both
+            # arriving as an absence with no name, and on 2026-12-11 87 rows took the not_read_this_cycle token -
+            # if the two wear the same name on screen, the same mistake is made twice in a new shape.
+            'not_read': not_read,
+            'no_block': int(c.get('checked_absent') or 0),
             'total': total,
+            'rows_looked_at': total,
             'pct': round(100.0 * present / total, 1) if total else 0.0,
             'verified_pct': (round(100.0 * held / total, 1) if (held is not None and total) else None),
             'checked_absent': int(c.get('checked_absent') or 0),
-            'not_probed': int(c.get('not_probed') or 0),
+            'not_probed': not_read,
             'missing': int(c.get('missing') or 0),
         }
     return out
@@ -6509,6 +6516,57 @@ def has_document_mismatches(index_rows, docs):
             if len(out['first']) < 8:
                 out['first'].append({'match_key': mk, 'field': field, 'claimed': claimed, 'document': held})
     return out
+
+
+def lineup_keys(lineup_dir=None):
+    """The fixture keys that have a lineup file, and how many files were read to say so."""
+    if lineup_dir is None:
+        lineup_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'lineups')
+    keys, files = set(), 0
+    try:
+        names = sorted(os.listdir(lineup_dir))
+    except OSError:
+        names = []
+    for name in names:
+        if not name.endswith('.json'):
+            continue
+        files += 1
+        try:
+            with open(os.path.join(lineup_dir, name), encoding='utf-8') as fh:
+                mk = json.load(fh).get('match_key')
+        except (OSError, ValueError):
+            continue
+        if mk:
+            keys.add(mk)
+    return keys, files
+
+
+def form_full_counts(docs):
+    """How many documents carry five results for BOTH sides - the only form block a screen can fill.
+
+    2026-12-11 (parent 18:17): the number to follow is not "the block exists" (780) but "the block can be drawn"
+    (246 of 1,063). A block present with one side empty prints half a card, which is the same empty block from the
+    reader's side.
+    """
+    both = one_empty = looked = 0
+    for doc in (docs or {}).values():
+        if not isinstance(doc, dict):
+            continue
+        looked += 1
+        form = doc.get('form') or {}
+
+        def _len(side):
+            block = form.get(side)
+            last = block.get('last5') if isinstance(block, dict) else None
+            return len(last) if isinstance(last, list) else 0
+        home, away = _len('home'), _len('away')
+        if home >= 5 and away >= 5:
+            both += 1
+        if home == 0 or away == 0:
+            one_empty += 1
+    return {'form_full': both, 'one_side_empty': one_empty, 'rows_looked_at': looked,
+            'counts': 'form_full is five results on both sides - the only form block a screen can fill; '
+                      'one_side_empty is a block that would print half a card'}
 
 
 def lineups_coverage(match_keys, lineup_dir=None):
@@ -9687,6 +9745,30 @@ def main():
           % (_has_before['count'],
              ', '.join('%s %d' % kv for kv in sorted(_has_before['by_field'].items())) or 'none',
              _has_corrected, _reasons_written))
+
+    # 2026-12-11 (parent 18:17): the lineup is a block the index never named, and 232 lineup files sit on fixtures
+    # the index does not carry - a published file nothing reads. Every row now states whether it has one, and a row
+    # that does not says so with the read-act token: nobody has read a lineup for it, which is not a source saying
+    # there is no lineup.
+    _lineup_keys, _lineup_files = lineup_keys()
+    _lineups_stated = 0
+    for _mk, _row in index_rows.items():
+        _has = _row.get('has') if isinstance(_row.get('has'), dict) else {}
+        _has['lineups'] = _mk in _lineup_keys
+        _row['has'] = _has
+        _lineups_stated += 1
+        if not _has['lineups'] and not ((_row.get('absent') or {}).get('lineups')):
+            _row.setdefault('absent', {})['lineups'] = 'not_probed'
+            _row.setdefault('absent_reason', {})['lineups'] = (
+                'no lineup file for this fixture; nobody has read a lineup for it')
+    _form_full = form_full_counts(docs)
+    print('lineups: %d row(s) looked at, %d have a lineup file (%d file(s) on disk, %d for fixtures this index '
+          'does not carry)' % (_lineups_stated, sum(1 for r in index_rows.values()
+                                                   if (r.get('has') or {}).get('lineups')),
+                               _lineup_files, max(0, _lineup_files - sum(
+                                   1 for r in index_rows.values() if (r.get('has') or {}).get('lineups')))))
+    print('form_full: %d of %d document(s) carry five results on both sides; %d have a side empty'
+          % (_form_full['form_full'], _form_full['rows_looked_at'], _form_full['one_side_empty']))
     cov_counts = coverage_counts(index_rows)
     cov_buckets = coverage_buckets(index_rows)
     for _f, _b in cov_buckets.items():
@@ -9737,7 +9819,11 @@ def main():
             fields_coverage(cov_counts, len(index_rows),
                             {f: sum(1 for _d in docs.values() if document_has(f, _d))
                              for f in COVERAGE_FIELDS}),
-            lineups=lineups_coverage(list(index_rows))),
+            lineups=dict(lineups_coverage(list(index_rows)),
+                         claimed=sum(1 for r in index_rows.values() if (r.get('has') or {}).get('lineups')),
+                         not_read=sum(1 for r in index_rows.values() if not (r.get('has') or {}).get('lineups')),
+                         rows_looked_at=len(index_rows))),
+        'form_full': _form_full,
         'has_vs_document': _has_before,
         'coverage_absent_reasons': cov_reasons,
         'coverage_read_act_reasons': coverage_read_act_reasons(index_rows, cov_counts),
@@ -9754,7 +9840,8 @@ def main():
     }
 
     print('fields_coverage: ' + ' | '.join(
-        '%s claimed %d, verified %s of %d' % (f, v['present'], v['verified'], v['total'])
+        '%s claimed %d, verified %s, not_read %d of %d' % (f, v['present'], v['verified'], v.get('not_read') or 0,
+                                                           v['total'])
         for f, v in index['fields_coverage'].items()))
 
     # A write that lowers a field's `present` count without moving the same

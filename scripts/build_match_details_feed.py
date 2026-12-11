@@ -4865,6 +4865,58 @@ def coverage_reason_maps(index_rows, cov_counts):
     return reasons, missing
 
 
+def files_the_index_does_not_name(out_dir, index_rows):
+    """The match files on disk that no index row points at, as file names.
+
+    A file is what the consumer fetches by path; a row is how it learns the file exists. A file with no row is a match
+    nobody can reach from the index, and 391 of them were on the served tree on 2026-12-11: 286 are older files for a
+    fixture the index carries under another key (the hash-keyed name from before the team ids were resolved), 1 is the
+    file a rekeyed row points at under its old name, and 104 are fixtures that have left the centre. Counted by name,
+    never by reading the file: the question is reachability, and reading 1400 documents to answer it is how a build
+    turns a count into a cost.
+    """
+    named = {os.path.basename(str((r or {}).get('file') or '')) for r in (index_rows or {}).values()}
+    named.discard('')
+    try:
+        on_disk = {n for n in os.listdir(out_dir) if n.endswith('.json') and n != 'index.json'}
+    except OSError:
+        return []
+    return sorted(on_disk - named)
+
+
+def classify_unnamed_files(out_dir, names, index_rows):
+    """Split the match files no row names into the two things they are.
+
+    A file with no row is one of two facts and the count has to say which. On the served tree at 2026-12-11 there were
+    391: 286 are older files for a fixture the index carries under another key - the hash-keyed name from before the
+    team ids were resolved - so the match is reachable and the file is a leftover; and 104 are fixtures that have left
+    the centre, so nothing can reach them at all. One reason for both would be a counter that is wrong about 73% of
+    what it counts, which is the defect this lane spent the night closing.
+    """
+    by_day = {}
+    for row in (index_rows or {}).values():
+        if not isinstance(row, dict):
+            continue
+        day = str(row.get('kickoff_utc') or '')[:10]
+        if day:
+            by_day.setdefault(day, set()).add((row.get('home_ar'), row.get('away_ar')))
+    out = {'same_match_other_key': [], 'match_not_in_centre': []}
+    for name in names or []:
+        try:
+            with open(os.path.join(out_dir, name), encoding='utf-8') as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            out['match_not_in_centre'].append(name)
+            continue
+        day = str(doc.get('kickoff_utc') or '')[:10]
+        pair = (doc.get('home_ar'), doc.get('away_ar'))
+        if day and pair in by_day.get(day, set()):
+            out['same_match_other_key'].append(name)
+        else:
+            out['match_not_in_centre'].append(name)
+    return out
+
+
 def not_indexed_block(centre_rows, index_rows, held):
     """Every centre fixture the index does not carry, with the reason it is not there.
 
@@ -7304,6 +7356,19 @@ def main():
     # could only notice by diffing two files, and even then it could not tell "nothing has been read for this
     # fixture" from "the build dropped it". It is declared here, keyed by its reason.
     not_indexed = not_indexed_block(rows, index_rows, held_details)
+    _dir = os.path.join(ROOT, OUT_DIR)
+    _unnamed = files_the_index_does_not_name(_dir, index_rows)
+    for _why, _names in sorted(classify_unnamed_files(_dir, _unnamed, index_rows).items()):
+        if _names:
+            not_indexed['reasons'][_why] = _names
+    # A row that points at a file which is not there is a defect, not an archive: the consumer follows the row and
+    # gets nothing. Counted apart from the files, because the two are opposite ends of the same question.
+    _row_no_file = sorted(k for k, r in (index_rows or {}).items()
+                          if isinstance(r, dict) and r.get('file')
+                          and not os.path.exists(os.path.join(ROOT, str(r['file']))))
+    if _row_no_file:
+        not_indexed['reasons']['row_without_file'] = _row_no_file
+    not_indexed['count'] = sum(len(v) for v in not_indexed['reasons'].values())
 
     # This index is built against a centre that moves every three minutes, so every
     # rebuild states the age of the centre it was built from. Three gate reds tonight were the index lagging a

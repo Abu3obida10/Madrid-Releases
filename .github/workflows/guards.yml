@@ -90,6 +90,10 @@ jobs:
         # by nothing in one day, and each was found by hand. Report mode: the number is the point, and 27 files are
         # orphans on the day this landed.
         scripts/check_every_written_file_has_a_reader.py
+        # 2026-12-11 (state contract §13, one level down): every published lineup shard is named by the index. 232
+        # entries named a file whose own match_key was the old slug form, and 3 shards no entry named at all - a
+        # shard the index does not name is a shard no screen can open. Prints claimed / verified / not_read.
+        scripts/check_every_lineup_file_is_indexed.py
         scripts/canon_writer_guard.py
         scripts/centre_guard.py
         # 2026-12-11: every channel the centre carries has to be in the channel file the app reads. A published

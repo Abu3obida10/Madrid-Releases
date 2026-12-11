@@ -846,6 +846,96 @@ def carry_rule_built_names(doc, prev):
     return carried[0]
 
 
+def rekey_lineup_shards(root, idx, limit=None):
+    """Make the shard and the index agree about which match it is.
+
+    Measured 2026-12-11: 232 entries named a file whose own `match_key` was the old slug form
+    (`2026-12-01|10:00|kashiwa-reysol|cong-an-ha-noi-fc`) while the index keyed the same shard by the ys id form
+    (`2026-12-01|10:00|ys:8699|ys:614354`). Two keys for one shard: the index is the key space the centre and the app
+    use, so the index's key is written into the file, and the key the file carried is kept in `rekeyed_from` so the
+    move is recorded rather than erased. Nothing is deleted and no entry is dropped.
+    """
+    entries = idx.get('matches') or {}
+    rekeyed = 0
+    for key, entry in entries.items():
+        if not isinstance(entry, dict):
+            continue
+        rel = str(entry.get('file') or '')
+        if not rel:
+            continue
+        path = os.path.join(root, rel)
+        try:
+            with open(path, encoding='utf-8') as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if str(doc.get('match_key')) == str(key):
+            continue
+        doc['rekeyed_from'] = doc.get('match_key')
+        doc['match_key'] = key
+        write_if_changed(path, doc, stamp='read_at_utc')
+        rekeyed += 1
+        if limit and rekeyed >= limit:
+            break
+    return rekeyed
+
+
+def recover_unindexed_lineups(root, idx, limit=None):
+    """Give every lineup file on disk an index entry, and say where the entry came from.
+
+    The index is the only reader a shard has: a file the index does not name is a file no screen can open. An entry
+    is recovered from the file's own bytes (match_key, lineup_type, read_at_utc), so a recovered entry never claims
+    a read the file does not record, and `recovered_from` says the entry was not built by a page read.
+    """
+    directory = os.path.join(root, LINEUP_DIR)
+    try:
+        names = sorted(os.listdir(directory))
+    except OSError:
+        return 0
+    known = {str(entry.get('file')) for entry in (idx.get('matches') or {}).values() if isinstance(entry, dict)}
+    added = 0
+    for name in names:
+        if not name.endswith('.json'):
+            continue
+        rel = '%s/%s' % (LINEUP_DIR, name)
+        if rel in known:
+            continue
+        path = os.path.join(directory, name)
+        try:
+            with open(path, encoding='utf-8') as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        key = doc.get('match_key')
+        if not key:
+            continue
+        if key in (idx.get('matches') or {}):
+            # the key is already spoken for by another file. A second entry under one key would make the index
+            # ambiguous, so the shard is named in `orphan_shards` with the reason: named, not silently dropped.
+            orphans = idx.setdefault('orphan_shards', [])
+            if not any(o.get('file') == rel for o in orphans if isinstance(o, dict)):
+                orphans.append({'file': rel, 'match_key': key,
+                                'reason': 'another entry in matches already holds this key'})
+                added += 1
+            continue
+        idx.setdefault('matches', {})[key] = {
+            'file': rel,
+            'lineup_type': doc.get('lineup_type'),
+            'home_team_id': doc.get('home_team_id'),
+            'away_team_id': doc.get('away_team_id'),
+            'bytes': os.path.getsize(path),
+            'checked_at': doc.get('read_at_utc'),
+            'recovered_from': 'the directory: this file was published and no entry named it',
+        }
+        added += 1
+        if limit and added >= limit:
+            break
+    if added:
+        idx.setdefault('counts', {})['matches'] = len(idx['matches'])
+        idx['counts']['recovered'] = idx['counts'].get('recovered', 0) + added
+    return added
+
+
 def main():
     write = '--write' in sys.argv
     reindex = '--reindex' in sys.argv
@@ -1274,6 +1364,17 @@ def main():
         idx['updated_at'] = prev['updated_at']
     else:
         idx['updated_at'] = now()
+    # 2026-12-11 (state contract §13): a lineup file on disk that no index entry names is a published file with no
+    # reader. Measured that day: 232 files keyed by the hash form (`h967e627d`) while the index held only `ys:` keys,
+    # so the shard was served and nothing could find it. The entry is recovered from the file itself and says so -
+    # nothing is invented, and no file is deleted.
+    _rekeyed = rekey_lineup_shards(ROOT, idx)
+    if _rekeyed:
+        print('lineups_index: %d shard(s) carried a key the index does not use and now carry the index\'s key '
+              '(the old one kept in rekeyed_from)' % _rekeyed)
+    _recovered = recover_unindexed_lineups(ROOT, idx)
+    if _recovered:
+        print('lineups_index: %d file(s) on disk had no entry and now carry one (recovered from the file)' % _recovered)
     write_if_changed(os.path.join(ROOT, INDEX), idx)
     write_if_changed(os.path.join(ROOT, TEAM_INDEX), tidx)
     # staging for the centre lane: stadium and referee in Arabic, keyed by the centre's own match_key.

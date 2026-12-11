@@ -5276,8 +5276,15 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                 # beside the number so the split is visible instead of a single total.
                 n_all = set((now_cov.get("sets") or {}).get("rows") or [])
                 gone = sorted(set((base_cov.get("sets") or {}).get("rows") or []) - n_all)
-                classes = classify_missing_records(gone, centre, now)
-                if classes["lost"]:
+                # A baseline that carries counts and no row keys cannot say which rows left, and a comparison with
+                # nothing in it is not a clean comparison: the count stands and the drop fails, as it did before the
+                # classes existed. Silence here would be the one outcome the classes must never buy.
+                classes = classify_missing_records(gone, centre, now) if gone else None
+                if classes is None:
+                    out.append({"check": "records_dropped",
+                                "detail": "records %d -> %d (baseline %d): only %d key(s) are accounted for by a "
+                                          "merge, so %d row(s) are gone" % (b_rec, n_rec, b_rec, merged, lost - merged)})
+                elif classes["lost"]:
                     out.append({"check": "records_dropped",
                                 "detail": "records %d -> %d (baseline %d): %d row(s) the centre still publishes are "
                                           "not in this file - %s - %s%s"

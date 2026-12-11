@@ -127,6 +127,12 @@ def reapply_team_names_on_tables(doc):
         return None
     import team_names  # local: it reads data/team_names.json and this module is imported by everything
     decided = team_names.load()
+    # A row whose table was never joined to our id still names its club by the source's own competitor id, and the
+    # crosswalk is the bridge the decision travels on. Without this fallback the row keeps whatever spelling the
+    # table's page printed - measured 2026-12-11: `بودو جليمت` on two rows whose `ys_team_id` is null and whose
+    # `source_competitor_id` is 1978, a competitor the crosswalk already maps to ys:8402, where the table says
+    # `بودو/جليمت`.
+    by_competitor = team_names.by_competitor()
     changed = stamped = 0
     touched = set()   # rows, not changes: one row that gets both a name and a stamp is one row touched
     for t in tables:
@@ -143,7 +149,15 @@ def reapply_team_names_on_tables(doc):
             tid = str(r.get('ys_team_id') or '')
             row = decided.get(tid) if tid else None
             cur = r.get('name_ar')
-            if not row or not cur or cur == row.get('name'):
+            if not row:
+                want = by_competitor.get(str(r.get('source_competitor_id') or ''))
+                if want and cur and cur != want and team_names.ar.key(cur) == team_names.ar.key(want):
+                    r['name_ar_from_source'] = cur
+                    r['name_ar'] = want
+                    changed += 1
+                    touched.add(id(r))
+                continue
+            if not cur or cur == row.get('name'):
                 continue
             r['name_ar_from_source'] = cur
             r['name_ar'] = row['name']

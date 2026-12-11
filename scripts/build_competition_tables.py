@@ -911,8 +911,13 @@ def direct_rows(tables, names, comps, stat_type_id):
             # null when the source says there is no image.
             _aid = ent.get('id')
             _photo = (ATHLETE_365 % _aid) if (_aid and ent.get('imageVersion')) else None
+            # the decided spelling, where this row still holds the club's own id (team_names.decided_for_competitor:
+            # no pair, no decision, or a genuinely different name leaves the row exactly as the source printed it)
+            _cid = str(ent.get('competitorId') or '')
+            _team = comps.get(ent.get('competitorId'))
             out.append({'rank': i + 1, 'player_ar': ent.get('name'), 'player_en': ent.get('shortName'),
-                        'team_ar': comps.get(ent.get('competitorId')), 'value': val, 'penalties': pen,
+                        'team_ar': team_names.decided_for_competitor(_cid, _team) or _team,
+                        'value': val, 'penalties': pen,
                         'matches': None, 'photo': _photo})
         correct_team_names(out)
         return out

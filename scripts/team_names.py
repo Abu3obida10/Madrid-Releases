@@ -318,6 +318,29 @@ def by_competitor(table=None, path=None):
     return out
 
 
+def decided_for_competitor(cid, current, table=None, decided=None):
+    """The decided name for a source competitor id, when `current` is the same word written another way.
+
+    The league table, the cup bracket and the scorer rows are keyed by the source's own competitor id, and the
+    decision is keyed by ours; `by_competitor` is the bridge. This answers the same question `decided_name` asks for
+    a row that carries our id directly, and returns None for every row it must not touch: no id, no pair in the
+    crosswalk, no decided row, an empty current name, or a genuinely different name.
+
+    It exists so a builder can correct the name where it still holds the source id, instead of publishing the id in
+    the row: a new field on a published row is a shape change every reader has to learn, and the correction does not
+    need one.
+    """
+    if not cid or not isinstance(current, str) or not current.strip():
+        return None
+    decided = by_competitor(table) if decided is None else decided
+    want = decided.get(str(cid))
+    if not want or current == want:
+        return None
+    if ar.key(current) != ar.key(want):
+        return None
+    return want
+
+
 def decided_name(tid, current, table=None):
     """The name this table decided for `tid`, when `current` is the same word written another way; else None.
 

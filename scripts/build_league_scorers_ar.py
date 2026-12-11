@@ -26,6 +26,7 @@ import urllib.request
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
+import team_names  # noqa: E402  the decided Arabic name per team id, through the crosswalk
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -233,8 +234,15 @@ def rows_of(table, teams, prefer=None, penalties=False):
                         pen = None
                     break
         pname = re.sub(r'\s+', ' ', (ent.get('name') or '')).strip()
+        # The decided spelling, where the row still holds the club's own id. `team_ar` above comes from the crests
+        # file, which carries whatever spelling the crest source used; data/team_names.json has the decision and the
+        # crosswalk turns the competitor id into the team id it is keyed by. Measured 2026-12-11: 13 scorer and
+        # assist rows printed a spelling the table had decided against, because nothing in this lane read the table.
+        _cid = str(ent.get('competitorId') or '')
+        _team = teams.get(str(ent.get('competitorId')))
+        _decided = team_names.decided_for_competitor(_cid, _team)
         row = {'rank': (r.get('position') or 0) + 1, 'player_ar': pname,
-               'player_365_id': str(ent.get('id')), 'team_ar': teams.get(str(ent.get('competitorId'))),
+               'player_365_id': str(ent.get('id')), 'team_ar': _decided or _team,
                'photo': (ATHLETE_365 % ent['id']) if ent.get('id') else None,
                'value': val}
         if penalties:

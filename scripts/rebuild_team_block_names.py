@@ -89,7 +89,13 @@ def main(argv=None):
             # 2026-12-11: a row this rebuild withdrew is `missing` with no Arabic, and it must stay restorable -
             # otherwise withdrawal is one-way and a name the map learns later can never come back to the block.
             # The skip is "the row already carries an Arabic a source stated", not "the row is not generated".
-            if node.get('name_ar') and src != 'generated':
+            # 2026-12-11: a row stamped with a source is skipped only when it AGREES with the map. One block
+            # carried `Carlos Martinez -> كريستيان مارتينيز` stamped curated while the map says كارلوس مارتينيز -
+            # a stale copy a "do not touch a stated name" rule would keep for ever. The map is the record; a row
+            # that disagrees with it is what this tool exists to correct.
+            rec, _how = names.resolve(latin)
+            if node.get('name_ar') and src != 'generated' and (
+                    not rec or (node.get('name_ar') or '').strip() == rec['ar'].strip()):
                 from_map += 1
                 continue
             if src == 'generated':
@@ -140,7 +146,7 @@ def main(argv=None):
                     fh.write('\n')
 
     if not a.quiet:
-        print('blocks %d | names carrying a Latin and an Arabic form %d' % (len(files), total))
+        print('blocks %d | rows examined %d (every row carrying a Latin and an Arabic form)' % (len(files), total))
         print('before: from the map %d | generated %d | withdrawn by an earlier run %d | no decision in the map %d'
               % (from_map, generated, withdrawn_rows, no_decision))
         print('rebuild: %d name(s) in %d file(s) take the map\'s Arabic' % (applied, changed_files))

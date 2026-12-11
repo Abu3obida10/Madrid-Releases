@@ -121,8 +121,17 @@ def arabic_titles(titles):
         try:
             d = get_json(url)
         except Exception as e:  # noqa: BLE001
-            for t in chunk:
-                missing[t] = 'the English Wikipedia lookup failed (%r)' % (e,)
+            # 2026-12-11 (parent): a batch that fails as a whole must be split, or the failure looks like absence.
+            # A 429 on one request marked fifty cities "no Arabic article", and four of them had one all along -
+            # the tool reported a source gap that was its own. Halve the chunk until a request answers or holds a
+            # single title, and only then record the failure against that title.
+            if len(chunk) > 1:
+                half = len(chunk) // 2
+                sub_out, sub_missing = arabic_titles(chunk[:half] + chunk[half:])
+                out.update(sub_out)
+                missing.update(sub_missing)
+            else:
+                missing[chunk[0]] = 'the English Wikipedia lookup failed for this one title (%r)' % (e,)
             continue
         q = d.get('query') or {}
         norm = {}

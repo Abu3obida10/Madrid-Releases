@@ -153,6 +153,11 @@ jobs:
             echo "::warning::team results: exit $TEAM_RESULTS_RC - the file says partial; see /tmp/team_results_365.log"
           fi
           python3 scripts/build_match_details_feed.py --write
+          # 2026-12-11 (parent 06:47): a feed that stopped rebuilding looks exactly like a feed with nothing to say.
+          # This measures the age of the index the WORKER serves, not the one just written: the local file proves
+          # something wrote it, the served one proves Mustafa can see it. Build mode warns past ninety minutes; the
+          # publish cycle runs the same guard with --mode publish, where it fails instead.
+          python3 scripts/feed_freshness_guard.py --mode build
           # 2026-12-09 (parent 09:51): this comment used to say the seven day shards are "what the app asks for".
           # It was wrong, and the shards are gone with the builder that wrote them: the app reads lineups_index.json
           # and expected_lineups.json. `grep -rn "lineups_" --include=*.kt` over the app returns two hits, both

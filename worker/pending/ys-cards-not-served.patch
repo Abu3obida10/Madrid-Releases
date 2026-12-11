@@ -1,0 +1,19 @@
+diff --git a/worker/madrid-live.deployed b/worker/madrid-live.deployed
+index bab4ded0..05bf9c66 100644
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -1622,7 +1622,13 @@ function __lvDirFile(file) {
+ // generated_utc 2026-12-05T23:53:00Z with window_to_utc 2026-12-07T05:53:00Z, and cycle_decisions.json carries
+ // heartbeat_at 2026-12-05T23:53:32Z. Neither has a writer in CI. They are served because a 404 is not a
+ // retirement notice, it is an empty screen, and their own fields carry how old they are.
+-const __LV_HIDDEN = new Set([]);
++// ys_cards.json (2026-12-11): no reader, and no producer since 2026-12-08T22:17:12Z. Measured on the app newest
++// branch (release, 2026-12-06): the name appears three times, all of them doc comments in
++// core-contracts/src/main/kotlin/com/uobidah/madridtv/contracts/Published.kt describing row types, and nowhere as a
++// load() or a URL. In this repo only live_job.py (its writer) and make_state.py name it. It was served, so /v1/files
++// listed it as a live file while it carried a four-day-old stamp. The undo is removing the name from this set; the
++// file stays in the repo and the lane that writes it is unchanged.
++const __LV_HIDDEN = new Set(["ys_cards.json"]);
+ // cycle_decisions.json (parent 2026-12-08 06:29Z): the retired publisher lane's decision log. The app lane
+ // measured 0 hits in launcher/src/main and 0 in the tests; nothing reads it. It is deliberately NOT hidden from
+ // /v1/publish, so scripts/publish/pub_api.py still fails loudly (400 unknown_file) if that dead lane is ever run

@@ -195,23 +195,69 @@ def get(url, token):
 
 
 def run_history(repo, filename, token):
-    """(total runs ever, newest run's created_at). The run history is the only record of what actually fired."""
-    doc = get('%s/repos/%s/actions/workflows/%s/runs?per_page=1' % (API, repo, filename), token)
+    """(total runs ever, newest run's created_at, the recent runs).
+
+    The run history is the only record of what actually fired. The recent runs come back with it because a lane's
+    length is the other half of whether it can work: a lane that takes longer than the gap between its own runs
+    cancels itself however its concurrency is set, and the run history is the only place that shows both numbers.
+    """
+    doc = get('%s/repos/%s/actions/workflows/%s/runs?per_page=20' % (API, repo, filename), token)
     # the runs endpoint calls the list `workflow_runs`; `runs` is the key on a single run, not on the list. The first
     # version read `runs`, got nothing, and reported every lane as "newest=never" while its total_count was correct.
     runs = doc.get('workflow_runs') or []
     newest = parse_iso(runs[0].get('created_at')) if runs else None
-    return int(doc.get('total_count') or 0), newest
+    return int(doc.get('total_count') or 0), newest, runs
+
+
+def _median(values):
+    vals = sorted(values)
+    if not vals:
+        return None
+    mid = len(vals) // 2
+    return vals[mid] if len(vals) % 2 else (vals[mid - 1] + vals[mid]) / 2.0
+
+
+def duration_vs_cadence(runs, min_runs=4):
+    """(median minutes a run takes, median minutes between runs), or (None, None).
+
+    Owner 2026-12-11 (parent): a workflow whose duration is longer than its period cancels itself - that is a defect
+    in the lane, not a delay in it, and it is invisible in any counter that only asks whether a lane ran recently.
+    Measured from the run history, so it holds for a dispatch-only lane whose period lives in the dispatcher rather
+    than in a cron line.
+    """
+    done = [r for r in runs if r.get('status') == 'completed']
+    spans, created = [], []
+    for r in done:
+        a, b = parse_iso(r.get('created_at')), parse_iso(r.get('updated_at'))
+        if a and b and b >= a:
+            spans.append((b - a).total_seconds() / 60.0)
+    for r in runs:
+        c = parse_iso(r.get('created_at'))
+        if c:
+            created.append(c)
+    created.sort()
+    gaps = [(created[i + 1] - created[i]).total_seconds() / 60.0 for i in range(len(created) - 1)]
+    if len(spans) < min_runs or len(gaps) < min_runs - 1:
+        return None, None
+    return _median(spans), _median(gaps)
 
 
 def audit(files, history, now):
-    """files: {filename: text}; history: {filename: (total_count, newest_created)}. One row per workflow."""
+    """files: {filename: text}; history: {filename: (total_count, newest_created, runs)}. One row per workflow."""
     rows = []
     for filename in sorted(files):
         parsed = parse_workflow(files[filename])
-        total, newest = history.get(filename, (0, None))
+        entry = history.get(filename, (0, None, []))
+        total, newest = entry[0], entry[1]
+        runs = entry[2] if len(entry) > 2 else []
         state, problems = classify(parsed, total, newest, now)
+        took, cadence = duration_vs_cadence(runs)
+        if took is not None and cadence is not None and took > cadence:
+            problems.append('takes %.0f minutes a run against a %.0f minute cadence, so a run cannot finish before '
+                            'the next one is asked for: it cancels itself, whatever its concurrency says'
+                            % (took, cadence))
         rows.append({'workflow': filename, 'state': state, 'runs': total, 'newest': newest,
+                     'took_min': took, 'cadence_min': cadence,
                      'live_crons': parsed['live_crons'], 'paused_crons': parsed['paused_crons'],
                      'triggers': parsed['triggers'], 'problems': problems,
                      'manual_only': parsed.get('manual_only')})
@@ -240,6 +286,9 @@ def render(rows, now):
                  % (len(rows), count('running'), count('event', 'event-idle'), count('called', 'paused'),
                     count('declared'), count('idle', 'paused-idle', 'event-idle'), count('never'),
                     count('silent', 'stale')))
+    slow = [r for r in rows if r.get('took_min') and r.get('cadence_min') and r['took_min'] > r['cadence_min']]
+    lines.append('%d workflow(s) take longer than the gap between their own runs%s'
+                 % (len(slow), (': ' + ', '.join(r['workflow'] for r in slow)) if slow else ''))
     declared = [r for r in rows if r['state'] == 'declared']
     if declared:
         lines.append('')

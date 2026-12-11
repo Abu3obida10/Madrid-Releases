@@ -216,5 +216,43 @@ class RepoTests(unittest.TestCase):
                 self.assertTrue(G.looks_like_cron(value), '%s: %r is not a cron' % (name, value))
 
 
+
+class ALaneLongerThanItsOwnCadence(unittest.TestCase):
+    """Owner 2026-12-11 (parent): a workflow whose duration is longer than its period cancels itself.
+
+    That is a defect in the lane, not a delay in it, and no counter that only asks "did this run recently" can see it.
+    Measured on refresh-channels-30 at 12:47Z: 26 minutes a run against a 20 minute cadence, which is why four of its
+    last six runs are `cancelled` while the lane looks alive.
+    """
+
+    def _run(self, created, minutes, status='completed'):
+        a = dt.datetime(2026, 12, 11, 12, 0, tzinfo=dt.timezone.utc) + dt.timedelta(minutes=created)
+        return {'created_at': a.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                'updated_at': (a + dt.timedelta(minutes=minutes)).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                'status': status}
+
+    def test_a_lane_that_takes_26_minutes_on_a_20_minute_cadence_is_named(self):
+        runs = [self._run(i * 20, 26) for i in range(5)]
+        took, cadence = G.duration_vs_cadence(runs)
+        self.assertEqual((took, cadence), (26.0, 20.0))
+
+    def test_a_lane_that_fits_its_cadence_is_not_named(self):
+        runs = [self._run(i * 30, 5) for i in range(5)]
+        took, cadence = G.duration_vs_cadence(runs)
+        self.assertLess(took, cadence)
+
+    def test_too_few_runs_is_no_answer_rather_than_a_guess(self):
+        self.assertEqual(G.duration_vs_cadence([self._run(0, 26)]), (None, None))
+
+    def test_the_problem_reaches_the_row_and_the_counter(self):
+        files = {'slow.yml': 'on:\n  workflow_dispatch:\n'}
+        history = {'slow.yml': (5, dt.datetime(2026, 12, 11, 13, 20, tzinfo=dt.timezone.utc),
+                                [self._run(i * 20, 26) for i in range(5)])}
+        rows = G.audit(files, history, dt.datetime(2026, 12, 11, 13, 30, tzinfo=dt.timezone.utc))
+        self.assertTrue(any('cancels itself' in p for p in rows[0]['problems']), rows[0]['problems'])
+        self.assertIn('1 workflow(s) take longer', G.render(rows, dt.datetime(2026, 12, 11, 13, 30,
+                                                                            tzinfo=dt.timezone.utc)))
+
+
 if __name__ == '__main__':
     unittest.main()

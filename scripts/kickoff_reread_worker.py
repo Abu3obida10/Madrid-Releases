@@ -145,7 +145,7 @@ def find_listed(day_rows, match_key):
     return None
 
 
-def read_entry(url, read_at, value_utc, zone=None, clock=None, day=None):
+def read_entry(url, read_at, value_utc, zone=None, clock=None, day=None, match_id=None):
     """The record a listing read leaves behind: the page, the moment, the value, and the two things that make the
     value checkable - the zone it was converted in and the clock the page printed.
 
@@ -163,6 +163,12 @@ def read_entry(url, read_at, value_utc, zone=None, clock=None, day=None):
     like the venue's zone to a reader who did not already know better.
     """
     out = {'kind': 'listing_read', 'feed': 'ys_day', 'url': url, 'read_at_utc': read_at, 'value_utc': value_utc}
+    # Pipeline parent 2026-12-11: the listing prints the match page id beside the fixture and this record dropped it,
+    # so a fixture whose kickoff came from a day listing could never be pointed at its own page - the page reader
+    # maps a fixture to a page by that id, and eight rows inside 48 hours had no id anywhere on disk. The read that
+    # produced the time is the read that knows which page the time came from.
+    if match_id:
+        out['match_id'] = str(match_id)
     if zone:
         out['source_display_zone'] = zone
         out['source_display_zone_kind'] = 'reader_locale'
@@ -271,7 +277,8 @@ def plan(rows, listings, competition_hours=None, pins=None):
             out['refused'].append({'match_key': r.get('match_key'), 'date': day, 'at': got['read_at_utc'],
                                    'why': 'the listing clock could not be read: %s' % e})
             continue
-        entry = read_entry(got['url'], got['read_at_utc'], ko, zone=zone, clock=hit.get('clock'), day=day)
+        entry = read_entry(got['url'], got['read_at_utc'], ko, zone=zone, clock=hit.get('clock'), day=day,
+                           match_id=hit.get('match_id'))
         if ko == r.get('kickoff_utc'):
             out['recorded'].append({'match_key': r.get('match_key'), 'entry': entry})
             continue

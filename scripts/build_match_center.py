@@ -106,7 +106,7 @@ FREQ = os.path.join(ROOT, 'channels_frequencies.json')
 
 # the per-match channels[] array is drafted behind this flag. Off, every row carries exactly
 # the fields it publishes today; on, a row that can prove a broadcaster carries it with its transponders.
-CHANNELS_ARRAY = os.environ.get('MATCH_CENTER_CHANNELS_ARRAY') == '1'
+CHANNELS_ARRAY = True
 
 UA = 'Mozilla/5.0 (compatible; MadridTV-personal-app; +personal use)'
 LIVE_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/match_live.json'

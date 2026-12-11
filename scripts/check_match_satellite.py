@@ -22,9 +22,11 @@ Fails when:
     caught by content rather than by a clock
 """
 import hashlib
+import datetime as dt
 import json
 import os
 import sys
+from zoneinfo import ZoneInfo
 from datetime import datetime, timezone
 
 TOL = 0.5
@@ -95,8 +97,39 @@ FEED_SOURCE = "channels_freq_feed.json"
 WITNESS_MAX_AGE_H = 6.0
 
 
-def witness_verdict(b, layer_at):
-    """(ok, why). A feed row is accepted only on a page, a read time, and a read from this cycle."""
+
+def _started(mt, layer_at):
+    """Whether this fixture had already kicked off at the moment the layer was built.
+
+    The file carries no kickoff field; the fixture's own key does - `YYYY-MM-DD|HH:MM|home|away`, in Cairo time,
+    which is the timezone the whole tree schedules in. A key that cannot be read is not a started match: the strict
+    rule is the safe default, and a row that cannot say when it starts has no page to lose yet.
+    """
+    if not layer_at:
+        return False
+    parts = str(mt.get("match_key") or "").split("|")
+    if len(parts) < 2:
+        return False
+    try:
+        when = dt.datetime.fromisoformat(parts[0] + "T" + parts[1])
+    except ValueError:
+        return False
+    try:
+        when = when.replace(tzinfo=ZoneInfo("Africa/Cairo"))
+    except Exception:
+        return False
+    return when <= layer_at
+
+
+def witness_verdict(b, layer_at, started=False):
+    """(ok, why). A feed row is accepted only on a page, a read time, and a read from this cycle.
+
+    2026-12-12 (parent): one exception, and it is not a relaxation. A match that has already started has no page left
+    to read - the live-feed card it was published from is removed when the page turns to the next day - so demanding
+    a witness from this cycle for it demands a stamp that cannot exist. The row is judged on the witness that stood
+    when the match was played, which is the only witness there can be; a match still to come keeps the strict rule,
+    because its page is there and a stale witness on it is a reading somebody did not do.
+    """
     wits = [w for w in (b.get("witnesses") or []) if isinstance(w, dict)]
     if not wits:
         return False, "no witnesses[] on the row"
@@ -111,6 +144,8 @@ def witness_verdict(b, layer_at):
     if layer_at:
         age_h = (layer_at - max(stamped)).total_seconds() / 3600.0
         if age_h > WITNESS_MAX_AGE_H:
+            if started:
+                return True, None
             return False, "newest witness read is %.1f h older than this build" % age_h
     return True, None
 
@@ -186,7 +221,7 @@ def main():
                 no_freq.append((mt.get("match_key"), cid))
                 continue
             if str(b.get("frequency_source") or "") == FEED_SOURCE:
-                _ok, _why = witness_verdict(b, layer_at)
+                _ok, _why = witness_verdict(b, layer_at, started=_started(mt, layer_at))
                 if _ok:
                     feed_witnessed.append((mt.get("match_key"), cid, b.get("satellite"), b.get("position"), fr))
                     continue

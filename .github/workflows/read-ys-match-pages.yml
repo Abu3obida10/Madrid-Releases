@@ -58,6 +58,10 @@ jobs:
           git config user.email "madrid-ys-pages-bot@users.noreply.github.com"
           git add ys_match_page.json data/ys_lineup_players.json
           if git diff --cached --quiet; then echo "nothing read this run"; exit 0; fi
+          # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
+          # lane stages a list rather than everything, and the list is how data/team_results_365.json
+          # was written, read in the same job and never committed.
+          python3 scripts/assert_nothing_written_is_left_unstaged.py
           git commit -qm "ys match pages: $(date -u +%H:%MZ) pages carrying their own read time"
           PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_read_ys_match_pages tests.test_ys_lineup_players_reader' bash scripts/push.sh
       - name: A blocked read is reported, not retried

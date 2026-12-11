@@ -167,6 +167,10 @@ jobs:
             # commit did not contain: 4d8642e said "match_stats cycle" and carried match_events, match_satellite_verified
             # and state. A commit count is not a file-update count, and the subject must not make it look like one.
             changed=$(git diff --cached --name-only | tr '\n' ' ' | sed 's/ $//')
+            # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
+            # lane stages a list rather than everything, and the list is how data/team_results_365.json
+            # was written, read in the same job and never committed.
+            python3 scripts/assert_nothing_written_is_left_unstaged.py
             git commit -qm "refresh-stats cycle $(date -u +%H:%MZ): $changed"
             last="/tmp/push_attempt_$i.log"
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_stats tests.test_workflow_build_once tests.test_page_cache tests.test_canon_unresolved_flag tests.test_stats_join_key' bash scripts/push.sh > "$last" 2>&1; then

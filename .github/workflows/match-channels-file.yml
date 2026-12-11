@@ -153,12 +153,16 @@ jobs:
           git add -A -- . ':(exclude)pipeline/lineup_candidates.json'
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "channels: the served file, built in its own lane"
+          # 2026-12-11 (parent): the merge log and the file it describes are compared after the push, reading
+          # origin/main, because before the push the local file is by definition the one being sent and the
+          # comparison means nothing. A cycle that reported changes: 1 and whose file is not on main is the
+          # 06:24 case - the log landed and the file did not - and this is what makes it red.
           # The ref moves under this lane several times a minute: other lanes push on their own cron, and the
           # rejection is always `fetch first`, never a permission. A fixed sleep lines the next attempt up with the
           # same collision, so the wait is jittered, and every rejection is printed - a silent retry that finally
           # gives up looks the same on the run page as a lane that never tried.
           for i in $(seq 1 8); do
-            if PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel' bash scripts/push.sh; then exit 0; fi tests.test_one_lane_publishes_match_channels
+            if PUSH_CMD='git push origin HEAD:main 2>/tmp/push.err' SUITE_CMD='python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then git fetch -q origin main && python3 scripts/channel_merge_log_agrees.py --rev origin/main && exit 0; fi
             echo "::warning::match-channels-file: push attempt $i rejected: $(head -1 /tmp/push.err)"
             sleep $(( (RANDOM % 4) + 1 ))
             git fetch -q origin main && git rebase -q origin/main || exit 1

@@ -57,6 +57,10 @@ jobs:
           # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
           if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
+          # lane stages a list rather than everything, and the list is how data/team_results_365.json
+          # was written, read in the same job and never committed.
+          python3 scripts/assert_nothing_written_is_left_unstaged.py
           git commit -qm "news: live_news.json rebuilt from telegram previews and RSS"
           for i in 1 2 3; do
             git fetch -q origin main

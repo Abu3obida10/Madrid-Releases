@@ -46,6 +46,10 @@ jobs:
           python3 scripts/run_tests.py tests.test_build_club_profile
           git add club_profile/index.json data/club_pages.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
+          # lane stages a list rather than everything, and the list is how data/team_results_365.json
+          # was written, read in the same job and never committed.
+          python3 scripts/assert_nothing_written_is_left_unstaged.py
           git commit -qm "club profile: rebuilt from the FotMob team pages $(date -u +%H:%MZ)"
           for i in 1 2 3; do
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_club_profile' bash scripts/push.sh; then exit 0; fi
@@ -53,6 +57,10 @@ jobs:
             git fetch -q origin main
             git reset -q --soft FETCH_HEAD
             git add club_profile/index.json data/club_pages.json
+            # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
+            # lane stages a list rather than everything, and the list is how data/team_results_365.json
+            # was written, read in the same job and never committed.
+            python3 scripts/assert_nothing_written_is_left_unstaged.py
             git commit -qm "club profile: rebuilt from the FotMob team pages $(date -u +%H:%MZ)" || true
           done
           echo "::error::refresh-club-profile lost three races on main; the file was built but not published"

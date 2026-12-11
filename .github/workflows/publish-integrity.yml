@@ -53,6 +53,10 @@ jobs:
               echo "no change to the integrity record"
               exit "$status"
             fi
+            # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
+            # lane stages a list rather than everything, and the list is how data/team_results_365.json
+            # was written, read in the same job and never committed.
+            python3 scripts/assert_nothing_written_is_left_unstaged.py
             git commit -qm "integrity: served files read from the worker, $(date -u +%H:%MZ)"
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_publish_integrity_state tests.test_publish_integrity_chalked_off tests.test_publish_integrity_key_time tests.test_publish_integrity_vanished tests.test_push_verify_directory' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files health/publish_integrity.json

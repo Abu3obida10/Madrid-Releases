@@ -296,6 +296,10 @@ jobs:
             # file above, found by running the lane's own writers one at a time and reading git status after each.
             if [ -e data/player_ids_365.json ]; then git add data/player_ids_365.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
+            # lane stages a list rather than everything, and the list is how data/team_results_365.json
+            # was written, read in the same job and never committed.
+            python3 scripts/assert_nothing_written_is_left_unstaged.py
             git commit -qm "lineups: today and tomorrow rebuilt near kickoff ($(date -u +%H:%MZ)) [skip ci]"
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache tests.test_a_latin_sheet_gets_its_arabic_by_id' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files lineups_index.json state.json

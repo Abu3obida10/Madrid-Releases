@@ -55,6 +55,10 @@ jobs:
               exit 0
             fi
             git add channels_frequencies.json pipeline/kingofsat_channels.json
+            # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
+            # lane stages a list rather than everything, and the list is how data/team_results_365.json
+            # was written, read in the same job and never committed.
+            python3 scripts/assert_nothing_written_is_left_unstaged.py
             git commit -q -m "channels_frequencies: hourly refresh of the kingofsat directory" || true
             # 2026-12-10 (parent): `git push` with no refspec pushes to whatever upstream the checkout has, and an
             # upstream that moves is a behaviour nobody wrote down. The two lines below are the proof needed before

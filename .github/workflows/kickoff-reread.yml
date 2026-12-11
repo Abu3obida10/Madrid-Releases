@@ -60,6 +60,10 @@ jobs:
           git checkout -- match_channels.json
           git add fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || git add fixture_layer.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json
           if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing to publish"; exit 0; fi
+          # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
+          # lane stages a list rather than everything, and the list is how data/team_results_365.json
+          # was written, read in the same job and never committed.
+          python3 scripts/assert_nothing_written_is_left_unstaged.py
           git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
           # actions/checkout is a depth-1 clone, so a rebase replays this commit as add/add on every file. Rebuild
           # the commit on the newest main instead, carrying exactly what the commit touched - a diff cannot miss a
@@ -75,8 +79,12 @@ jobs:
             done
             git add fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || true
             if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing left to publish on attempt $i"; exit 0; fi
+            # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
+            # lane stages a list rather than everything, and the list is how data/team_results_365.json
+            # was written, read in the same job and never committed.
+            python3 scripts/assert_nothing_written_is_left_unstaged.py
             git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_kickoff_reread_worker' bash scripts/push.sh; then echo "KICKOFF REREAD: pushed on attempt $i"; exit 0; fi tests.test_one_lane_publishes_match_channels
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_kickoff_reread_worker tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then echo "KICKOFF REREAD: pushed on attempt $i"; exit 0; fi
             echo "KICKOFF REREAD: push raced, rebuilding on the newest main in $((i*5))s"
             sleep $((i*5))
           done

@@ -69,6 +69,10 @@ jobs:
               if [ -f "$f" ]; then git add "$f"; fi
             done
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
+            # lane stages a list rather than everything, and the list is how data/team_results_365.json
+            # was written, read in the same job and never committed.
+            python3 scripts/assert_nothing_written_is_left_unstaged.py
             git commit -qm "match_scorers: goals parsed from the ysscores match pages"
             PUSH_CMD="git push origin HEAD:$B" SUITE_CMD='python3 scripts/run_tests.py tests.test_match_scorers' bash scripts/push.sh && exit 0
             echo "push raced, retrying on top of the new tip"

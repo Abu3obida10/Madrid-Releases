@@ -278,7 +278,7 @@ def main():
         h = {'ok': False, 'photos': 0, 'readable': 0, 'unreadable': 0, 'contributed': 0,
              'text_read': 0, 'image_read': 0, 'contributed_text': 0, 'contributed_image': 0}
         try:
-            html = get('https://t.me/s/%s?_=%d' % (name, int(time.time())))
+            html = get('https://t.me/s/%s?_=%d' % (quote_url(name), int(time.time())))
         except Exception as e:  # noqa: BLE001
             h['error'] = '%s: %s' % (type(e).__name__, str(e)[:80])
             health[name] = h

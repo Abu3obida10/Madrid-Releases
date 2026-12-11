@@ -5536,7 +5536,7 @@ def main(argv):
             per[name]['cache_age_min'] = int(minutes_since(cached.get('fetched_at'), now) or 0)
             continue
         try:
-            html = get('https://t.me/s/%s?_=%d' % (name, int(time.time())))
+            html = get('https://t.me/s/%s?_=%d' % (urllib.parse.quote(name), int(time.time())))
         except Exception as e:  # noqa: BLE001
             per[name] = {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
             # a failed read must not stand in for a read on the next build: the entry goes, so the next run asks

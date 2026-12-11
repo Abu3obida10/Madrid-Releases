@@ -78,3 +78,46 @@ class Telegram(unittest.TestCase):
     def test_a_post_with_no_fixture_claims_nothing(self):
         out, n, _ = cm.telegram_records({'c': ['بي إن سبورت 1 بث مباشر']}, self.ROWS, self.LABELS)
         self.assertEqual(n, 0)
+
+
+class PrimaryValueFromBroadcasts(unittest.TestCase):
+    """A channel in broadcasts is the row's primary value too - and a filled field is never rewritten.
+
+    Pipeline parent 2026-12-11: 61 rows in his list carried a channel inside `broadcasts` with `channel` null
+    and `channel_state` `not_yet`, because `build_broadcasts.py` fills the single fields from what it found and
+    runs before this lane, and the channel these lanes add never reached them.
+    """
+
+    def test_a_row_with_a_broadcast_and_no_primary_gets_one(self):
+        rows = [{'match_key': 'k1', 'channel': None, 'commentator_ar': None, 'channel_state': 'not_yet',
+                 'broadcasts': [{'channel': 'بي إن سبورت 1', 'commentator_ar': 'خليل البلوشي'}]}]
+        self.assertEqual(cm.fill_singles_from_broadcasts(rows), 1)
+        self.assertEqual(rows[0]['channel'], 'بي إن سبورت 1')
+        self.assertEqual(rows[0]['commentator_ar'], 'خليل البلوشي')
+
+    def test_a_row_that_already_names_a_channel_is_not_touched(self):
+        rows = [{'match_key': 'k1', 'channel': 'بي إن سبورت 2', 'commentator_ar': 'أحمد',
+                 'broadcasts': [{'channel': 'بي إن سبورت 1', 'commentator_ar': 'خليل'}]}]
+        self.assertEqual(cm.fill_singles_from_broadcasts(rows), 0)
+        self.assertEqual(rows[0]['channel'], 'بي إن سبورت 2')
+        self.assertEqual(rows[0]['commentator_ar'], 'أحمد')
+
+    def test_a_filled_commentator_is_kept_and_only_the_channel_is_filled(self):
+        rows = [{'match_key': 'k1', 'channel': '', 'commentator_ar': 'أحمد',
+                 'broadcasts': [{'channel': 'بي إن سبورت 1', 'commentator_ar': 'خليل'}]}]
+        self.assertEqual(cm.fill_singles_from_broadcasts(rows), 1)
+        self.assertEqual(rows[0]['channel'], 'بي إن سبورت 1')
+        self.assertEqual(rows[0]['commentator_ar'], 'أحمد')
+
+    def test_a_row_with_no_broadcast_is_left_alone(self):
+        rows = [{'match_key': 'k1', 'channel': None, 'commentator_ar': None, 'broadcasts': []}]
+        self.assertEqual(cm.fill_singles_from_broadcasts(rows), 0)
+        self.assertIsNone(rows[0]['channel'])
+        self.assertIsNone(rows[0]['commentator_ar'])
+
+    def test_a_broadcast_with_no_channel_name_fills_nothing(self):
+        rows = [{'match_key': 'k1', 'channel': None, 'commentator_ar': None,
+                 'broadcasts': [{'channel': '  ', 'commentator_ar': 'خليل'}]}]
+        self.assertEqual(cm.fill_singles_from_broadcasts(rows), 0)
+        self.assertIsNone(rows[0]['channel'])
+        self.assertIsNone(rows[0]['commentator_ar'])

@@ -633,6 +633,38 @@ def apply_read_state(row, verdict):
     return ''
 
 
+def fill_singles_from_broadcasts(rows):
+    """A channel the row carries in broadcasts is the row's primary value too, when that field is empty.
+
+    Pipeline parent 2026-12-11: `build_broadcasts.py` fills `channel` and `commentator_ar` from the broadcasts
+    it found, and it runs *before* this lane. A channel this merge adds from the centre, the early page read or
+    telegram landed in `broadcasts[]` and never in the two fields the card reads: 61 rows in his list carried a
+    channel inside `broadcasts` with `channel` null and `channel_state` `not_yet` - Crystal Palace-Manchester
+    United and Real Madrid-Osasuna on 2026-12-13 among them, with beIN Sports 1 and 2 sitting in the row.
+
+    A field that already holds a value is never touched: this fills what is empty, it does not choose between
+    two values. Returns the number of rows it filled.
+    """
+    filled = 0
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        first = next((b for b in (r.get('broadcasts') or [])
+                      if isinstance(b, dict) and str(b.get('channel') or '').strip()), None)
+        if first is None:
+            continue
+        wrote = False
+        if not str(r.get('channel') or '').strip():
+            r['channel'] = first['channel']
+            wrote = True
+        if not str(r.get('commentator_ar') or '').strip() and str(first.get('commentator_ar') or '').strip():
+            r['commentator_ar'] = first['commentator_ar']
+            wrote = True
+        if wrote:
+            filled += 1
+    return filled
+
+
 def read_early_page_read(rows):
     """The channel the fixture's own page printed, read early - written into the file that carries channels.
 
@@ -1687,6 +1719,12 @@ def main():
     if rejected:
         print('platform rejected as a channel name: %d rows | %s'
               % (len(rejected), ', '.join('%s=%s' % (x['channel'], x['platform_rejected']) for x in rejected[:5])))
+    # Pipeline parent 2026-12-11: the row's primary value follows its broadcasts. This runs last, on the
+    # broadcasts the merge actually publishes, so a channel the row kept from the file or gained from a lane
+    # reaches the field the card reads instead of only the list.
+    singles_filled = fill_singles_from_broadcasts(rows)
+    print('primary value from broadcasts: %d row(s) carried a channel in broadcasts and none in the single '
+          'fields' % singles_filled)
     # owner 2026-12-07: platform stays null for a TV channel (channel_kind says it is a channel, not a
     # platform). An added row may carry no platform; a platform the file already carried may not be lost.
     file_rows = rows + hidden_rows

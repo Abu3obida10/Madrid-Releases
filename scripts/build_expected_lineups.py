@@ -728,7 +728,13 @@ def player(m, photo_by_id):
         'name_ar': name_ar,
         'name_latin': name_latin,
         'name_needs_arabic': bool(name_latin),
-        'name_ar_source': '365scores' if name_ar else 'missing',
+        # 2026-12-12 (parent): 'missing' is not a state - it says a value is absent and not why, and the test that
+        # holds every published row to a declared state refused 82 rows on the runner for it. A row whose printed
+        # name is the Latin one says exactly that: name_script says which script the printed name is in, and
+        # name_ar_absent says the Arabic is not in the map. Both are facts the row carries; neither is a guess.
+        'name_script': 'ar' if name_ar else 'latin',
+        'name_ar_source': '365scores' if name_ar else 'latin',
+        'name_ar_absent': None if name_ar else 'not_in_map',
         'position': pos[0],
         'position_ar': pos[1],
         # 365 answers jerseyNumber 0 when it does not know the number,

@@ -87,11 +87,16 @@ class TheFourStandingRedsAreWrittenDown(unittest.TestCase):
     def test_stats_guard(self):
         got = B.read(os.path.join(ROOT, 'scripts', 'stats_guard.baseline'))
         # 2026-12-09 10:10 EET: both recorded on the one Ghazl x Ahly row, rekeyed by hand in 3e11d55e5.
-        # 2026-12-10: no_centre is 135, not 0. The competition fence took those rows' centre rows out of
-        # match_center.json, and all 135 are named in data/scope_dropped.json (checked row by row, 135 of 135).
+        # 2026-12-10: no_centre was 135, not 0. The competition fence took those rows' centre rows out of
+        # match_center.json, and all 135 were named in data/scope_dropped.json (checked row by row, 135 of 135).
+        # 2026-12-11: it is 0, and that is the same fact seen after the file caught up. The 135 are gone from
+        # match_stats.json, all 135 as out_of_scope_34 (135 of 135, 0 unexplained), and the rebuilt file carries
+        # 353 rows with none outside the centre: 309 that were already in scope plus 44 that entered it. The
+        # baseline came down in the commit that rebuilt the file, which is the only way this guard can tell an
+        # improvement from a defect - held at 135 it read the improvement as a regression and stopped the lane.
         # The guard counts only rows the fence record names; a row with no centre row and no record fails it
         # at any size, so this number cannot absorb a row the centre should carry.
-        self.assertEqual(got.get('no_centre'), 135)
+        self.assertEqual(got.get('no_centre'), 0)
         self.assertEqual(got.get('dangling_key'), 0)
 
     def test_check_update_manifest(self):

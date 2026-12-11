@@ -1,8 +1,13 @@
-# stats_guard, measured on match_stats.json against match_center.json at 2026-12-10T00:20Z (main e1c67689b);
-# previous measurement 2026-12-09T06:50Z (main df08a6d8d).
-# no_centre 135: the competition fence took these rows' centre rows out of match_center.json, and every one of the
-# 135 is named in data/scope_dropped.json - verified row by row on 2026-12-10 (135 of 135 covered, 0 unexplained).
+# stats_guard, measured on match_stats.json against match_center.json at 2026-12-11T04:13Z (main b77bd5c7).
+# Previous measurements: 2026-12-10T00:20Z (main e1c67689b) and 2026-12-09T06:50Z (main df08a6d8d), when
+# this line read 135.
+# no_centre 0: the 135 rows that were recorded here are gone from the file, and every one of them is named in
+# data/scope_dropped.json as out_of_scope_34 - verified 135 of 135 on 2026-12-11, 0 unexplained. The file now
+# carries 353 rows and none whose key has no match_center row (309 that were already in scope, plus 44 fixtures
+# that entered it). A number that improves has to come down here in the same commit as the file that improved it:
+# left at 135, this guard reads the improvement as a defect and stops the lane, which is what held match_stats.json
+# frozen at 2026-12-10T09:36:39Z for nineteen hours while 42 finished matches showed no stats.
 # A row with no centre row and no scope_dropped record is not counted here at all: it fails the guard on its own,
 # at any size, because that row is one the centre should carry.
-no_centre 135
+no_centre 0
 dangling_key 0

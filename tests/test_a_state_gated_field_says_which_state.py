@@ -85,6 +85,23 @@ class AStateGatedFieldSaysWhichState(unittest.TestCase):
         self.assertNotIn(B.NOT_ENDED, got.values())
         self.assertNotIn(B.NOT_STARTED, got.values())
 
+    def test_a_finished_row_keeps_no_live_minute_and_says_so(self):
+        """111 finished rows carried one on the served file at 13:30Z: 86, 92, 3, 93, beside a result that ended
+        hours earlier. The note the source printed stays; the number does not."""
+        r = finished(minute=92, status_note="90+2'")
+        d = doc(r)
+        self.assertEqual(B.clear_the_live_minute(d), 1)
+        row = d['matches'][0]
+        self.assertNotIn('minute', row)
+        self.assertEqual(row['absent']['minute'], B.LIVE_MINUTE_GONE)
+        self.assertEqual(row['status_note'], "90+2'", 'the source\'s own display text is not this build\'s to remove')
+
+    def test_a_row_that_is_not_finished_keeps_its_minute(self):
+        r = {'match_key': 'k5', 'status': 'live', 'minute': 63}
+        d = doc(r)
+        self.assertEqual(B.clear_the_live_minute(d), 0)
+        self.assertEqual(d['matches'][0]['minute'], 63)
+
     def test_a_finished_row_with_its_values_gets_no_reason(self):
         d = doc(finished())
         B.mark_state_gated_absence(d)

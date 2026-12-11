@@ -1193,6 +1193,11 @@ def apply_live(rec, lv, tick):
         # live read. A schedule cannot unplay a match whose result is already on the row, so it is restored to
         # finished here instead of waiting for a source that has nothing left to say.
         rec['status'] = 'finished'
+        # 2026-12-11 (parent): the transition to finished did not clear the live minute, so 111 finished rows on the
+        # served file carried the last minute a tick had reported - 86, 92, 3, 93 - beside a result that ended hours
+        # earlier. A finished match has no live minute; the display text it came with stays in status_note, which is
+        # the source's own words.
+        rec['minute'] = None
         if str(rec.get('status_note') or '').strip().lower() == 'delayed':
             rec.pop('status_note', None)
         final = True
@@ -6712,6 +6717,30 @@ def _empty(v):
 # exist. `minute_stale` is empty on all 806 served rows, and no script, test or workflow in this repo names it at all -
 # measured 2026-12-11, grep over scripts/, tests/ and .github/: zero mentions. It was carried from row to row because
 # rows are carried, so leaving it in place would have sat there for a year looking like a decision.
+LIVE_MINUTE_GONE = ('a finished match has no live minute: the number it carried was read while it was being '
+                     'played, and the source\'s own display text for it stays in status_note')
+
+
+def clear_the_live_minute(doc):
+    """A finished row carries no live minute, and says why the one it had is gone.
+
+    Measured on the served centre at 13:30Z: 111 finished rows carried one - 86, 92, 3, 93, 94 - and their
+    `status_note` held the same claim as text ("90+4'", "90+7'", "3"). The number was set by the live tick while the
+    match was being played and survived the transition to finished, which is a value on the card that describes a
+    moment that has passed. The note stays: it is the source's word, not this build's.
+    """
+    cleared = 0
+    for rec in (doc.get('matches') or []):
+        if not isinstance(rec, dict) or str(rec.get('status') or '') != 'finished':
+            continue
+        if rec.get('minute') in (None, ''):
+            continue
+        rec.pop('minute', None)
+        _set_absent(rec, 'minute', LIVE_MINUTE_GONE)
+        cleared += 1
+    return cleared
+
+
 def mark_state_gated_absence(doc):
     """Say why a state-gated field is empty, in the row's own `absent` map, and clear the reason when a value arrives.
 
@@ -7081,6 +7110,9 @@ def main(argv=None):
     print('channel_ar: %d rows say not_checked | %d say none_available' % (nc, na))
     fresh, stale, no_read = settle_referee_reading(doc, now_utc())
     print('referee_ar: %d read for this build | %d older | %d with no read time' % (fresh, stale, no_read))
+    _late = clear_the_live_minute(doc)
+    if _late:
+        print('minute: %d finished row(s) no longer carry the live minute they were read at' % _late)
     _stated = mark_state_gated_absence(doc)
     if _stated:
         print('absence: %d row field(s) now say whether they do not apply yet, do not apply, or are not known'

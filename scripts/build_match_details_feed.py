@@ -3639,7 +3639,20 @@ def competition_entry(doc, name):
     competition is tried, and only an exact string counts: a near match here would put another league's table on
     this fixture, which is the defect this lookup exists to avoid.
     """
-    comps = (doc or {}).get('competitions') or {}
+    comps = (doc or {}).get('competitions')
+    if comps is None:
+        # A caller handed the competitions map instead of the file that holds it. That used to answer "no
+        # table" for every row it was asked about - a plausible word instead of an exception - and on
+        # 2026-12-11 it cost two people time in one morning. A wrong argument is a defect, not a state.
+        looks_like_the_map = (isinstance(doc, dict) and bool(doc)
+                              and all(isinstance(v, dict) for v in doc.values())
+                              and any('tables' in v or 'status' in v for v in doc.values() if isinstance(v, dict)))
+        if looks_like_the_map:
+            raise ValueError('competition_entry wants the published document (the one with "competitions" '
+                             'in it), not the map inside it; got %d entries keyed %s'
+                             % (len(doc), sorted(doc)[:4]))
+        return None
+    comps = comps or {}
     name = str(name or '').strip()
     if not name:
         return None
@@ -3659,7 +3672,7 @@ def competition_entry(doc, name):
     return None
 
 
-def standings_sides(rec, standings, ties, name_competitions=None):
+def standings_sides(rec, standings_doc, ties, name_competitions=None):
     """Where each side of this fixture sits in its competition's table, or the reason it cannot be said.
 
     The table is published whole because the screen shades the two rows in it, and the two rows are named here
@@ -3673,7 +3686,7 @@ def standings_sides(rec, standings, ties, name_competitions=None):
     reviewed by name later; it does not change the match, which is decided inside the fixture's own competition.
     """
     competition = str(rec.get('competition_ar') or '').strip()
-    comp = competition_entry(standings, competition)
+    comp = competition_entry(standings_doc, competition)
     if not isinstance(comp, dict):
         # no entry states this competition under any of its names: a table is expected and missing, which is a
         # gap to close
@@ -3753,7 +3766,7 @@ def standings_sides(rec, standings, ties, name_competitions=None):
         'as_of_rule': ('the competition table as it stands at this stamp, not as it stood when the fixture was '
                        'played'),
         'detail_source': {'file': 'competition_standings.json',
-                          'file_updated_at': (standings or {}).get('updated_at'),
+                          'file_updated_at': (standings_doc or {}).get('updated_at'),
                           'value_read_at_utc': read_times.pop() if len(read_times) == 1 else None},
     }
     return block, None
@@ -5616,6 +5629,66 @@ def field_coverage(doc, sources=None, not_read=None):
     themselves come from `coverage_from_has`, which the index uses too.
     """
     return coverage_from_has(doc, (doc or {}).get('absent'), sources, not_read)
+
+
+def rebuild_table_full(index_rows, docs, standings_doc, ties, names):
+    """A carried row whose competition table we hold gets the table, not a note about the index.
+
+    Measured on the served index at 2026-12-11T07:16:18Z: 257 rows carried no `table_full` and no reason at all.
+    Running this lane's own resolver over them - `standings_sides` then `table_full_from_standings`, the same two
+    calls the build makes for a row it rebuilds - says 149 of them would carry a table today: the competition is
+    in `competition_standings.json` and both clubs are in its rows. Those 149 were never missing data; they were
+    rows nobody rebuilt. The other 108 get the reason the resolver states - 67 `team_not_in_the_table`,
+    33 `no_standings_for_competition`, 8 `source_unreachable` - and that reason is evidence, because a path
+    tried and failed rather than a backfill reading a `has` map.
+
+    A row whose document has no club block is left to the caller: a table lives under a side of `teams`, and
+    `backfill_block_reasons` carries that block's own reason instead. Nothing a row already publishes is
+    replaced, and a row that already carries the block is not touched.
+    """
+    filled, reasoned, skipped = [], [], 0
+    for mk, row in (index_rows or {}).items():
+        if not isinstance(row, dict):
+            continue
+        doc = (docs or {}).get(mk)
+        if not isinstance(doc, dict):
+            continue
+        # The document decides, not the `has` map: before this cycle's reconcile no row carried
+        # `has.table_full` at all, so a guard on `has` would have rebuilt 1,063 rows - and rewritten a reason
+        # over 616 documents that already carry the block. A row that has the table is not a row to rebuild.
+        if field_present('table_full', doc):
+            continue
+        teams = doc.get('teams')
+        if not isinstance(teams, dict) or not teams:
+            skipped += 1
+            continue
+        rec = {'competition_ar': row.get('competition_ar'), 'home_ar': row.get('home_ar'),
+               'away_ar': row.get('away_ar'), 'match_key': mk}
+        block, why = standings_sides(rec, standings_doc, ties, names)
+        table, table_why = table_full_from_standings(block, why)
+        absent = row.get('absent')
+        if not isinstance(absent, dict):
+            absent = {}
+            row['absent'] = absent
+        if table:
+            for side, side_block in table.items():
+                team = teams.get(side)
+                if not isinstance(team, dict):
+                    continue
+                team['table_full'] = side_block
+                team.setdefault('provenance', {})['table_full'] = pv('competition_standings', None, None,
+                                                                     computed=True)
+            row.setdefault('has', {})['table_full'] = True
+            absent.pop('table_full', None)
+            doc_absent = doc.get('absent')
+            if isinstance(doc_absent, dict):
+                doc_absent.pop('table_full', None)
+            filled.append(mk)
+        else:
+            absent['table_full'] = table_why
+            doc.setdefault('absent', {})['table_full'] = table_why
+            reasoned.append(mk)
+    return filled, reasoned, skipped
 
 
 def reconcile_has_with_documents(index_rows, docs):
@@ -8494,6 +8567,12 @@ def main():
     # The states are read from the row as it will be served, not from the doc that was built for it: a stopped
     # row publishes the previous file, and its absent map is the one the gate will see. Computing the states here
     # is what keeps the two from disagreeing.
+    # The rebuild comes first of the three: a row we can rebuild is not a row that needs a reason, and a row
+    # we cannot rebuild states why from the path that tried. Printed every cycle with its three counts.
+    _tf_filled, _tf_reasoned, _tf_skipped = rebuild_table_full(index_rows, docs, _standings_doc,
+                                                              standings_ties, standings_names)
+    print('table_full rebuilt: %d row(s) gained the block, %d stated a reason, %d had no club block'
+          % (len(_tf_filled), len(_tf_reasoned), _tf_skipped))
     # `has` first, then the reasons: a row whose document carries the table is not a row that needs a reason
     # for not carrying it. Printed every cycle, including the one that changes nothing.
     print('has reconciled with the document: %d row(s)' % len(reconcile_has_with_documents(index_rows, docs)))

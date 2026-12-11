@@ -39,6 +39,59 @@ def fixture(**over):
     return rec
 
 
+class RebuildTableFull(unittest.TestCase):
+    """A carried row whose competition table we hold is rebuilt, not annotated.
+
+    257 rows on the served index at 2026-12-11T07:16:18Z carried no table and no reason. 143 of them are rows
+    nobody rebuilt: the competition is in the file and both clubs are in its rows. A reason written over one of
+    those would be a note claiming absence over data that exists - the same lie as a `has` that says empty.
+    """
+
+    def _doc(self, carries=False, teams=True):
+        doc = {'match_key': 'k', 'absent': {}}
+        if teams:
+            doc['teams'] = {'home': {'name_ar': 'ريال مدريد'}, 'away': {'name_ar': 'ملقا'}}
+        if carries:
+            doc['teams']['home']['table_full'] = {'position': 1}
+        return doc
+
+    def _row(self, **over):
+        row = {'competition_ar': 'الدوري الإسباني', 'home_ar': 'ريال مدريد', 'away_ar': 'ملقا',
+               'has': {}, 'absent': {}}
+        row.update(over)
+        return row
+
+    def test_a_carried_row_whose_competition_we_hold_gets_the_table(self):
+        rows, docs = {'k': self._row()}, {'k': self._doc()}
+        filled, reasoned, skipped = feed.rebuild_table_full(rows, docs, STANDINGS, {}, {})
+        self.assertEqual(['k'], filled)
+        self.assertEqual(([], 0), (reasoned, skipped))
+        self.assertTrue(rows['k']['has']['table_full'])
+        self.assertEqual(3, docs['k']['teams']['away']['table_full']['position'])
+        self.assertNotIn('table_full', rows['k']['absent'])
+
+    def test_a_row_whose_document_already_carries_the_table_is_not_touched(self):
+        rows, docs = {'k': self._row()}, {'k': self._doc(carries=True)}
+        self.assertEqual(([], [], 0), feed.rebuild_table_full(rows, docs, STANDINGS, {}, {}))
+        self.assertNotIn('table_full', rows['k']['absent'])
+
+    def test_a_competition_with_no_table_gets_the_resolvers_reason(self):
+        rows, docs = {'k': self._row(competition_ar='دوري آخر')}, {'k': self._doc()}
+        filled, reasoned, _ = feed.rebuild_table_full(rows, docs, STANDINGS, {}, {})
+        self.assertEqual(([], ['k']), (filled, reasoned))
+        self.assertEqual('no_standings_for_competition', rows['k']['absent']['table_full'])
+
+    def test_a_row_with_no_club_block_is_left_to_the_blocks_own_reason(self):
+        rows, docs = {'k': self._row()}, {'k': self._doc(teams=False)}
+        self.assertEqual(([], [], 1), feed.rebuild_table_full(rows, docs, STANDINGS, {}, {}))
+
+    def test_the_map_inside_the_document_is_refused_loudly(self):
+        """Handed the competitions map, the lookup used to answer "no table" for every row, quietly."""
+        with self.assertRaises(ValueError):
+            feed.competition_entry(STANDINGS['competitions'], 'الدوري الإسباني')
+        self.assertIsNone(feed.competition_entry({}, 'الدوري الإسباني'))
+
+
 class StandingsSides(unittest.TestCase):
     def test_a_competition_keyed_by_the_sources_own_name_is_found_by_the_name_it_carries(self):
         keyed = {'updated_at': 'x', 'competitions': {'دوري ORA': {

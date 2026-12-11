@@ -5634,6 +5634,49 @@ def script_of(text):
     return None
 
 
+def a_star_row_asks_the_map_again(doc, names):
+    """A carried star block asks the map again, because the map grew after the block was written.
+
+    Measured 2026-12-11 on the documents written that hour: 1,267 star rows published `name_ar_absent: not_published`
+    while `player_names_ar.json` held their Arabic name under the exact same Latin string. The block was not wrong
+    when it was written - it is a carried copy of a team-block read taken before the map learned the name - and
+    nothing asked again, so the name never arrived: the screen showed Latin for a player whose Arabic this tree
+    already had. The same question `player_entry` asks, asked on the document that ships, so a carried block is not
+    a copy that can never improve. The count is returned and printed: a sweep that reaches no row proves nothing.
+    """
+    if isinstance(names, tuple):
+        exact, by_norm, by_id = (list(names) + [{}, {}, {}])[:3]
+    else:
+        exact, by_norm, by_id = (names or {}), {}, {}
+    asked = filled = 0
+    for side in ('home', 'away'):
+        for row in ((doc.get('players') or {}).get(side) or {}).get('stars') or []:
+            latin = str(row.get('name_latin') or '')
+            if not latin or row.get('name_ar'):
+                continue
+            asked += 1
+            cur, how = None, None
+            pid = str(row.get('player_id') or '')
+            if pid and pid in by_id:
+                cur, how = by_id[pid], 'athlete_id'
+            elif latin in exact:
+                cur, how = exact[latin], 'exact_name'
+            elif by_norm.get(norm(latin)):
+                cur, how = by_norm[norm(latin)], 'folded_name'
+            ar = cur.get('ar') if isinstance(cur, dict) else cur
+            if not ar:
+                continue
+            row['name_ar'] = ar
+            row['name_ar_source'] = 'source'
+            row['name_ar_matched_by'] = how
+            url = cur.get('source_url') if isinstance(cur, dict) else None
+            if url:
+                row['name_ar_source_url'] = url
+            row.pop('name_ar_absent', None)
+            filled += 1
+    return {'asked': asked, 'filled': filled}
+
+
 def a_field_states_the_language_it_is_in(doc):
     """A value is published under the field for the script it is written in, and the other field is left empty.
 
@@ -10029,6 +10072,7 @@ def main():
         # returns now, so a fifth counter cannot kill the publish the day it is added.
         _strip_total = {'venue': 0, 'city': 0, 'parked': 0, 'marker': 0}
         _city_total = {'filled': 0, 'absent': 0}
+        _star_total = {'asked': 0, 'filled': 0}
         _refused = []
         for mk, doc in docs.items():
             # A document whose key states one kickoff and whose own kickoff_utc
@@ -10083,6 +10127,10 @@ def main():
             # room, so the script rule has to reach it here as well as on a rebuilt row: the value moves to the
             # field for the script it is written in, or the field it should not be in is emptied with a reason.
             a_field_states_the_language_it_is_in(doc)
+            # the map grows between builds and a carried star block never asked again: ask on the document that ships
+            _stars = a_star_row_asks_the_map_again(doc, player_names_ar)
+            _star_total['asked'] += _stars['asked']
+            _star_total['filled'] += _stars['filled']
             # A block the published document already carried was not read this cycle, and one of them still says
             # the day the ys file was built as if it were the day its page was read. The stamp is not a read time
             # and cannot be left standing, and it is not this build's to replace: the block says where it came from
@@ -10348,6 +10396,8 @@ def main():
               % (_strip_total['venue'], _strip_total['city'], _strip_total['parked']))
         print('city names: %d filled from data/city_names_ar.json | %d published with no_arabic_page'
               % (_city_total['filled'], _city_total['absent']))
+        print('star rows: %d asked player_names_ar.json again | %d filled from it'
+              % (_star_total['asked'], _star_total['filled']))
         _stall = freshness.stalled_before_write(INDEX, _prev_read)
         if _stall:
             # Pipeline parent 2026-12-10: an annotation, not a print. A 6000-line log swallows a plain line; the

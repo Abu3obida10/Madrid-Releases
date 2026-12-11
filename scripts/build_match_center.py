@@ -2625,6 +2625,47 @@ def score_read_instant(rec):
         return None
 
 
+COMMENTATOR_FILL = os.path.join(ROOT, 'pipeline', 'commentator_fill.json')
+
+
+def apply_announced_commentators(rows, path=None):
+    """The commentator the commentator lane announced, read by its own path.
+
+    The fill file reaches the centre through merge_channel_fill, which gates on a row's channel_state and
+    channel_ar - and a commentator row carries neither, so it was recorded 'noted only' and the name never landed:
+    eight names announced in the 15:39 round were still missing from the 16:08 and 16:36 builds while
+    pipeline/commentator_fill.json held them. Asking the commentator lane to stamp channel fields on its rows would
+    make its rows claim to come from the channels pass, which is not true. So the centre reads the file itself, and
+    only the rows the lane marked `announced`: a row the lane has not published says nothing about the commentator.
+    """
+    try:
+        with open(path or COMMENTATOR_FILL, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return 0
+    said = {}
+    for r in doc.get('rows') or []:
+        if str(r.get('state') or '') != 'announced':
+            continue
+        name = str(r.get('commentator_ar') or '').strip()
+        key = str(r.get('match_key') or '').strip()
+        if key and name:
+            said[key] = name
+    filled = 0
+    for rec in rows:
+        name = said.get(str(rec.get('match_key') or ''))
+        if not name or str(rec.get('commentator_ar') or '').strip() == name:
+            continue
+        if rec.get('commentator_ar'):
+            rec['commentator_was'] = rec['commentator_ar']
+        rec['commentator_ar'] = name
+        rec['commentator_source'] = 'commentator_fill.json:announced'
+        filled += 1
+    print('commentator: %d row(s) took an announced name from commentator_fill.json (%d announced in the file)'
+          % (filled, len(said)))
+    return filled
+
+
 def annotate_score_read(rows):
     """score_read_minutes and score_read_before_end on every row that carries a result.
 
@@ -5874,6 +5915,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         if isinstance(rec.get('scorers'), dict):
             _final_score = rec.get('score') or {'home': rec.get('score_home'), 'away': rec.get('score_away')}
             rec['scorers'] = cap_scorers_to_score(rec['scorers'], _final_score, label=rec.get('match_key') or '')
+    apply_announced_commentators(out)
     annotate_score_read(out)
     annotate_goals_state(out, page_keys=load_filgoal_page_keys())
     annotate_score_verification(out)

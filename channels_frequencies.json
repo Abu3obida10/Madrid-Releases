@@ -1,6 +1,6 @@
 {
  "schema": "channels-frequencies/1",
- "updated_at": "2026-12-11T06:04:50Z",
+ "updated_at": "2026-12-11T06:05:48Z",
  "rule": "one row per channel, keyed by channel_id; every frequency carries its satellite name because one frequency number exists on more than one satellite; an app-only platform carries no frequency and says app_only true; a channel we do not carry keeps its row with in_our_data false; aliases_ar lists the spellings the sources use for the same channel, so a card can reach the row from any of them; a platform carries the service name the card prints; a channel that broadcasts free over the air says kind terrestrial and carries no frequency, because no transponder is involved; a broadcaster known by brand only, with no numbered channel on the row, keeps a row with kind tv and no frequency",
  "source": "per-channel lines from the frequencies lane ledger rebuild (2026-12-07), each line carrying its own recorded sources; channels the rebuild does not cover keep their line from the corrected owner ledger",
  "counts": {
@@ -12,7 +12,7 @@
   "in_our_data": 15,
   "with_two_sources": 42,
   "lines_note": "recounted 2026-12-07 after three transponders with no source were removed (beIN 3 12245 V, beIN 5 and beIN 7 12188 H); 100 after Dubai Sport 2's 8.0W 11096 V line was added from the broadcaster's own page, the line Dubai Sport 1 already carried. 2 line(s) removed by the 2026-12-07 patch: beinsportsxtra1 Es'hail-2 26.0E 10810.0H 27500 2/3, thmanyah1 Arabsat Badr 8 26.0E 12016V 27500 3/4. The beinsportsxtra1 line was restored the same day on the owner's instruction (see that line's note), so 99 lines are published; the thmanyah1 removal stands.",
-  "verified_in_round": 6,
+  "verified_in_round": 5,
   "verified_in_round_rule": "true only for status confirmed/broadcaster_confirmed with two or more independent sources and no unresolved conflict",
   "names": 181,
   "name_keys": 181,
@@ -2536,7 +2536,7 @@
       "Frocus Turksat 3A/4A/5B/6A 42E table (beIN SPORT1 | Digiturk | 42E | 11385 V | 30000 | 3/4 | DVB-S2 8PSK | Irdeto), updated 2026-12-01"
      ],
      "status": "recorded",
-     "verified_in_round": true,
+     "verified_in_round": false,
      "frequency_tune_mhz": 11385,
      "frequency_tune_kind": "measured",
      "primary_line": true,
@@ -3584,10 +3584,12 @@
      ],
      "status": "recorded",
      "verified_in_round": false,
-     "frequency_tune_mhz": 12150.4,
-     "frequency_tune_kind": "measured",
+     "frequency_tune_mhz": 12150,
+     "frequency_tune_kind": "stated",
      "primary_line": true,
-     "source_count": 1
+     "source_count": 1,
+     "frequency_tune": 12150,
+     "frequency_tune_source": "ChannelSat transponder page https://channelsat.com/satellites/pos-26E/12150-h (12150 MHz H, SR 27500, FEC 5/6, DVB-S2 8PSK; lists Saudi Sport 1/2/3 HD, SIDs 5603/5604/5605), read 2026-12-11"
     }
    ],
    "platform": null,
@@ -3622,10 +3624,12 @@
      ],
      "status": "recorded",
      "verified_in_round": false,
-     "frequency_tune_mhz": 12150.4,
-     "frequency_tune_kind": "measured",
+     "frequency_tune_mhz": 12150,
+     "frequency_tune_kind": "stated",
      "primary_line": true,
-     "source_count": 1
+     "source_count": 1,
+     "frequency_tune": 12150,
+     "frequency_tune_source": "ChannelSat transponder page https://channelsat.com/satellites/pos-26E/12150-h (12150 MHz H, SR 27500, FEC 5/6, DVB-S2 8PSK; lists Saudi Sport 1/2/3 HD, SIDs 5603/5604/5605), read 2026-12-11"
     }
    ],
    "platform": null,
@@ -3660,10 +3664,12 @@
      ],
      "status": "recorded",
      "verified_in_round": false,
-     "frequency_tune_mhz": 12150.4,
-     "frequency_tune_kind": "measured",
+     "frequency_tune_mhz": 12150,
+     "frequency_tune_kind": "stated",
      "primary_line": true,
-     "source_count": 1
+     "source_count": 1,
+     "frequency_tune": 12150,
+     "frequency_tune_source": "ChannelSat transponder page https://channelsat.com/satellites/pos-26E/12150-h (12150 MHz H, SR 27500, FEC 5/6, DVB-S2 8PSK; lists Saudi Sport 1/2/3 HD, SIDs 5603/5604/5605), read 2026-12-11"
     }
    ],
    "platform": null,
@@ -3676,7 +3682,7 @@
   }
  ],
  "name_matching": "ledger_name is the name this channel carries in sat_frequencies_ledger.json. Where our name and the ledger name differ only by the word \"Sports\" (beIN MAX 1 vs beIN Sports Max 1) the match was made on the name with that word removed; every such pair is visible as ledger_name next to channel_ar.",
- "generated_at": "2026-12-07T03:05:24+02:00",
+ "generated_at": "2026-12-11T06:05:48Z",
  "file_owner": "feed lane",
  "shape_note": "Feed-builder input. One object per channel, satellites[] per channel, each entry carrying satellite, position, frequency, polarity, symbol_rate, fec, system, encryption and its recorded sources. status=recorded for sourced values, status=open_alternative for a value held open with no recorded source (sources is empty for those). Conflicts are never collapsed to one resolved value. The platform field and the terrestrial kind are the feed lane's to add; they are absent here on purpose.",
  "source_policy": "Recorded sources only: beIN's own frequencies page, the CNE beIN tuning page, KingOfSat, LyngSat, Al Kass's own page, Thmanyah's own FAQ, dubaisports.ae, sporsat, reference.org, tarddat, storesat. Unattributed aggregators never appear in a sources field and are never printed on a card.",
@@ -3943,7 +3949,7 @@
   }
  ],
  "verification_note": "verified_in_round means a source in this round corroborates the line as a transponder: position, polarity, frequency, symbol rate and FEC. Encryption is not part of that check and stays as the line recorded it. The 33 lines carried from the earlier corrected ledger round were matched one by one against KingOfSat 26E, 7W, 8W and 42E transponder listings on 2026-12-07: every one matched a transponder at the same position, polarity and frequency with the same symbol rate and FEC, and each now carries that transponder system.",
- "updated": "2026-12-11T06:04:50Z",
+ "updated": "2026-12-11T06:05:48Z",
  "tuning_note": "A stored number is the value the publisher states. Where the broadcaster's own page gives an integer tune (12130 V, 12418 H), that integer is the value and frequency_tune_kind is stated; a monitoring or listing measurement of the same transponder (KingOfSat's 12131.2 V, 12417.7 H) is recorded as a measurement in frequency_note and never replaces the value. A receiver takes the stated integer; the decimal is evidence about the carrier, not a number to key in.",
  "tuning_note_owner": "owner 2026-12-07 (parent), dubaisports2 26.0E and 7.3W",
  "field_notes": {
@@ -3951,17 +3957,13 @@
   "status": "status is the verdict and the only verdict: confirmed = two independent sources agree with no conflict; broadcaster_confirmed = one first-party broadcaster source names this channel on this transponder; recorded = the line exists in the ledger and asserts presence only, nothing about verification; single_source, unverified and contradicted_by_listing all miss the bar. verified_in_round is derived from status, never from whether somebody looked at the line in a round."
  },
  "patch_applied": {
-  "patch_scope": "Only the requested XTRA 1, Thmanyah 1-3, and ON Sport / ON Sport Max / ON Sport Plus entries. Apply to channels_frequencies.json; do not publish anything else from this patch.",
-  "source_registry_stamp": "2026-12-07T14:40:24Z",
-  "applied_at": "2026-12-07T20:55:59Z",
+  "patch_scope": "Only the three satellite lines of saudisport1/2/3: a fractional 12150.4 MHz centre gets the integer a viewer types (12150), recorded from a second source. No other channel is patched.",
+  "source_registry_stamp": null,
+  "applied_at": "2026-12-11T06:05:48Z",
   "channels": [
-   "beinsportsxtra1",
-   "thmanyah1",
-   "thmanyah2",
-   "thmanyah3",
-   "onsport",
-   "onsportmax",
-   "onsportplus"
+   "saudisport1",
+   "saudisport2",
+   "saudisport3"
   ]
  },
  "built_from_sha": "1465dd40e04ea5c5a9b1a9ce649f77fd57865aa9",

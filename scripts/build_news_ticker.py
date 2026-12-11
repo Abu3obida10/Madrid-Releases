@@ -3805,14 +3805,18 @@ def get_x(url):
     return urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'replace')
 
 
-def sources_summary(sources, not_carried):
+def sources_summary(sources, not_carried, carried_x=0):
     """The one or two lines the sources page shows: how many sources are read, and one collapsed line for the rest.
 
     A count of what works, stated in Arabic numerals the way the rest of the file states a number, and the family we
     do not carry as a single line - never one row per unreachable address.
+
+    `read` used to be `len(sources)`, which answered neither question: it counted a channel that failed as a source
+    that worked, and it could never count an X account, because those rows are not on the page. It counts the rows
+    that answered, plus the X accounts that answered (`carried_x`, from the same verdict `publish_sources` used).
     """
     digits = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
-    read = len(sources)
+    read = sum(1 for s in sources if s['ok']) + carried_x
     line = '%s مصدر شغال' % str(read).translate(digits)
     missing = []
     for kind, nc in sorted(not_carried.items()):
@@ -3831,7 +3835,7 @@ def sources_summary(sources, not_carried):
 
 
 def publish_sources(per):
-    """(the rows the sources page publishes, the families it does not carry) from the per-source health map.
+    """(the rows the page publishes, the families it does not carry, how many of those it did) from the health map.
 
     Two defects lived in one comprehension here (2026-12-10): it built `https://t.me/s/<name>` for every row, and it
     labelled every row `telegram`, so the fifteen X profiles in `per` (names prefixed `x:`) went out as telegram
@@ -3839,6 +3843,12 @@ def publish_sources(per):
     counted instead of published: x.com refuses this runner and the public syndication endpoint answers 429 with no
     post, so there is no route that is not a login or a bypass, and a list of addresses we cannot reach is the same
     defect as fifteen dead channel rows.
+
+    2026-12-11: the counting had its own defect, and it was the same one. Every X row was counted as not carried
+    whatever it answered, so on the build that served 06:25:30Z the file said «و١٥ حساب X مش متقرا» while that
+    run's own status file said `sources_not_carried: 1` - fourteen of the fifteen had been read. The verdict is now
+    `not_carried_channel()`, the one the run report asks, and the accounts that answered are returned as `carried`
+    so the page's number can include them.
     """
     rows = []
     for n, v in sorted(per.items()):
@@ -3855,18 +3865,23 @@ def publish_sources(per):
                 row[k] = v[k]
         rows.append(row)
     sources = [r for r in rows if r['kind'] != 'x']
+    # the address of an X profile stays off the row list - a row is an address the page claims was read - but an
+    # account that answered this build was read, so it is counted in the number the page states.
     not_carried = {}
+    carried = 0
     for r in rows:
         if r['kind'] != 'x':
             continue
-        nc = not_carried.setdefault('x', {'count': 0, 'names': [],
-                                          'why': 'x.com refuses this runner; the public syndication endpoint '
-                                                 'answers 429 with no post, so no route without a login',
+        v = per.get(r['name']) or {}
+        if not not_carried_channel(r['name'], v):
+            carried += 1 if r['ok'] else 0
+            continue
+        nc = not_carried.setdefault('x', {'count': 0, 'names': [], 'why': X_NOT_CARRIED_WHY,
                                           'state': r.get('state'), 'attempts': r.get('attempts'),
                                           'first_seen': r.get('first_seen'), 'last_seen': r.get('last_seen')})
         nc['count'] += 1
         nc['names'].append(r['name'])
-    return sources, not_carried
+    return sources, not_carried, carried
 
 
 def source_url(name, kind=None):
@@ -4888,6 +4903,18 @@ def source_cadence_minutes(row):
         return None
     mid = len(gaps) // 2
     return gaps[mid] if len(gaps) % 2 else (gaps[mid - 1] + gaps[mid]) / 2.0
+
+
+def not_carried_channel(name, row=None):
+    """Whether this channel is excluded by decision rather than failing - the one verdict both files ask.
+
+    2026-12-11: `publish_sources` put every X row into `not_carried` whatever its `ok` and `posts` were, while the
+    run report counted only the ones that actually failed. Measured on the build that served 06:25:30Z: news.json
+    said fifteen X accounts were not read and the status file from the same commit said one, because fourteen of
+    them had answered. Two answers about one run, from one commit, is worse than either answer being wrong, so the
+    question is asked here and both files ask it.
+    """
+    return not (row or {}).get('ok') and bool(not_carried_kind(name, row))
 
 
 def not_carried_kind(name, row=None):
@@ -5932,7 +5959,7 @@ def main(argv):
     feeds_failed = sorted(n for n, v in feed_health.items() if not v.get('ok'))
     throttled_feeds = sorted(n for n, v in feed_health.items() if v.get('throttled'))
     blocked_feeds = sorted(n for n, v in feed_health.items() if v.get('blocked'))
-    sources, not_carried = publish_sources(per)
+    sources, not_carried, carried_x = publish_sources(per)
     sources += []  # feeds ride in their own list: the served 'sources' array stays one row per channel
     health_block = source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health,
                                        x_cache=x_cache_state)
@@ -5970,12 +5997,12 @@ def main(argv):
            'sources': sources,
            # how many sources this build actually reads, and what it does not carry. A count beside the list, so a
            # reader can tell a short list from a filtered one.
-           'sources_read': len(sources),
+           'sources_read': sum(1 for s in sources if s['ok']) + carried_x,
            'sources_not_carried': not_carried,
            # the screen draws a count of what works, not a list of what failed: one line that states the sources
            # this build reads, and one collapsed line for the family it does not carry, with the names kept in the
            # block for anyone who opens it (2026-12-10, owner: fifteen rows of apology is not a status page)
-           'sources_summary': sources_summary(sources, not_carried),
+           'sources_summary': sources_summary(sources, not_carried, carried_x),
            'feed_sources': feed_sources,
            'items': items}
     log = {'run_at': doc['updated_at'], 'window_hours': WINDOW_H,
@@ -6016,7 +6043,7 @@ def main(argv):
     # A source excluded by decision is not a failure, and the report the diagnostics screen reads has to say what
     # the served file says: read 21, not carried 15, failed 0. Measured before this change: sources_failed 16 and
     # degraded true on every build, so the one warning that matters had sixteen known names in front of it.
-    _not_carried_channels = sorted(n for n, v in per.items() if not v.get('ok') and not_carried_kind(n, v))
+    _not_carried_channels = sorted(n for n, v in per.items() if not_carried_channel(n, v))
     _not_carried_feeds = sorted(n for n, v in feed_health.items() if not v.get('ok') and feed_not_carried(n, v))
     _not_carried_reasons = {}
     if _not_carried_channels:
@@ -6031,6 +6058,10 @@ def main(argv):
                        for n in _failed_names}
     report = {'attempt_utc': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'ok': True,
               'channels_read': log['counts']['channels_read'], 'channels_failed': log['counts']['channels_failed'],
+              # a channel that answered and carried nothing is neither failed nor a source we decided not to
+              # carry, so without this list it exists only in the run log: a reader who finds an account in
+              # neither `failed` nor `not_carried` goes hunting a network problem that is an empty account.
+              'channels_empty': log['counts']['channels_empty'],
               'feeds_read': log['counts']['feeds_read'], 'feeds_failed': log['counts']['feeds_failed'],
               'throttled': throttled_feeds, 'blocked': blocked_feeds, 'items': len(items),
               # which freshness tier this build served, and the widest age it declared: the status file is what the

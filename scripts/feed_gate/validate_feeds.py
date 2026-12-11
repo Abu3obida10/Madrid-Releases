@@ -3794,21 +3794,21 @@ def check_in_play_clock(res, rows, spec):
     missing = [str(k) for k, r in in_play if not nonempty(field_value(r, clock))]
     done = [(k, r) for k, r in rows if str(r.get("status") or "").upper() not in playing]
     done_with = sum(1 for _k, r in done if nonempty(field_value(r, clock)))
-    # Four counters, no denominator on any of them, so the regression comparison borrowed the file's record count
-    # and printed `0.0% -> 0.0%` about a comparison that never ran. A metric counts defects against the population
-    # that can carry them, and two of these four were populations wearing a metric's name: `in_play_rows` is however
-    # many fixtures are being played, and `finished_without_clock` is the normal state of a finished row because the
-    # minute is stripped at FT by design. Those two are printed with the run and no longer compared. The other two
-    # are defects with a real population: in play with no clock is a lost clock out of the rows in play, and a
-    # finished row that still carries a clock is the strip rule not running out of the rows that finished.
+    # These four describe the clock's lifecycle and three of them are populations, not defects: `in_play_rows` is
+    # however many fixtures are being played, and a finished row's clock - present or absent - is a fact about the
+    # strip rule, which has removed the minute at FT by design since the strip landed. So
+    # `finished_with_clock` counts the rows that finished before that rule existed (83 of 267 on the served file) and
+    # `finished_without_clock` the ones after it: neither is a row that should be fixed, and freezing 83 as a defect
+    # to track to zero would have accepted history as a bug. They stay in `metrics` because another report reads them
+    # by name (`clock_field_out_of_play` prints all four), and POPULATION_COUNTERS is where the comparison is told not
+    # to treat them as defect counts.
+    res["metrics"]["in_play_rows"] = {"count": len(in_play)}
+    res["metrics"]["in_play_with_clock"] = {"count": len(in_play) - len(missing)}
+    res["metrics"]["finished_with_clock"] = {"count": done_with}
+    res["metrics"]["finished_without_clock"] = {"count": len(done) - done_with}
+    # The one defect in this function: a row in play with no clock, out of the rows in play. Without the denominator
+    # the comparison borrowed the file's record count and printed `0.0% -> 0.0%` about a comparison that never ran.
     res["metrics"]["in_play_without_clock"] = {"count": len(missing), "total": len(in_play)}
-    res["metrics"]["finished_with_clock"] = {"count": done_with, "total": len(done)}
-    res["reports"] = (res.get("reports") or []) + [
-        {"check": "population_not_metric",
-         "detail": "in_play_rows %d and finished_without_clock %d are populations, not defect counts: in play is "
-                   "however many fixtures are being played, and a finished row's clock is stripped by design. They "
-                   "are printed here and are no longer compared against a baseline"
-                   % (len(in_play), len(done) - done_with)}]
     if missing:
         add_error(res, "in_play_no_clock", len(missing),
                   "%d row(s) in play carry no %s: %s" % (len(missing), clock, ", ".join(missing[:6])),
@@ -4900,6 +4900,17 @@ def _ratio_of(v):
 
 # Maps of what a row does NOT carry. A row that gains a value drops out of the count, so a fall in one of these
 # is fewer gaps, not a lost value, and it is reported instead of failed.
+# Counters that describe a population and not a defect: the comparison does not ask whether they rose or fell,
+# because a bigger number is not a worse one. They stay in `metrics` because a report reads them by name
+# (`clock_field_out_of_play` prints all four), and they are named here so the skip is a decision in the code and not a
+# silence. Every one of them is printed with the run by `population_not_metric`.
+POPULATION_COUNTERS = frozenset({
+    "in_play_rows",            # how many fixtures are being played
+    "in_play_with_clock",      # how many of them carry a clock
+    "finished_with_clock",     # finished rows that finished before the minute was stripped at FT
+    "finished_without_clock",  # finished rows that finished after it
+})
+
 ABSENCE_MAPS = ("absent", "dropped")
 
 
@@ -5249,10 +5260,14 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                             "detail": "%d team id(s) are new to the file with no crest yet (%s); "
                                       "%d missing crest(s) resolved"
                                       % (len(fresh), ", ".join(fresh[:4]) or "-", len(back))})
+    populations = []
     for m, b in (base_cov.get("metrics") or {}).items():
         if m not in now_cov["metrics"]:
             continue
         n = now_cov["metrics"][m]
+        if m in POPULATION_COUNTERS:
+            populations.append("%s %s" % (m, _count_of(n, n_rec)))
+            continue
         allowed = metric_margin.get(m, metric_margin.get("default", margin_ratio))
         if m == "crest_missing_for_team_id" and crest_sets:
             continue                      # decided by the sets above
@@ -5349,6 +5364,10 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
                                           "the ratio rose, the count did not fall"
                                           % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _rows_measured(b, n),
                                              (" (fine %d -> %d)" % (b_ok, n_ok)) if fine_known else "")})
+    if populations:
+        reports.append({"check": "population_not_metric",
+                        "detail": "%s: populations, not defect counts - a bigger number is not a worse one, so they "
+                                  "are printed and not compared against the baseline" % ", ".join(populations)})
     # A counter the baseline does not carry cannot be compared, and saying nothing about it is the silent
     # pass this gate exists to avoid: on 2026-12-07 four matches lost their status and three rows lost their
     # provenance while every counter in the baseline was still satisfied. A new counter says so until someone

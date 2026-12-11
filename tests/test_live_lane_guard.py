@@ -105,3 +105,35 @@ class TheAgeIsTheCommitNotTheCheckout(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheArraysHaveNoReaderSoTheEventsCarryThem(unittest.TestCase):
+    """Pipeline parent 2026-12-11: `cards` and `subs` are arrays nothing reads - the app takes cards and
+    substitutions out of `events` (LiveMatch.kt:708 and :717). Measured on the served live_ticks.json: 9 rows with
+    a `cards` array, 103 with `subs`, and every one of them also carried the same facts as events. The screen was
+    whole by a coincidence of the writer. These tests make it a contract."""
+
+    def test_a_cards_array_with_no_card_event_fails(self):
+        checked, bad = G.a_list_with_no_reader_is_still_the_same_fact(
+            {'matches': {'k': {'cards': [{'type': 'yellow_card'}], 'events': [{'type': 'goal'}]}}})
+        self.assertEqual(checked, 1)
+        self.assertEqual(len(bad), 1)
+        self.assertEqual(bad[0][:2], ('k', 'cards'))
+
+    def test_a_subs_array_with_no_substitution_event_fails(self):
+        checked, bad = G.a_list_with_no_reader_is_still_the_same_fact(
+            {'matches': {'k': {'subs': [{'player': 'A'}], 'events': [{'type': 'yellow_card'}]}}})
+        self.assertEqual(checked, 1)
+        self.assertEqual(bad[0][:2], ('k', 'subs'))
+
+    def test_the_arrays_and_the_events_together_pass(self):
+        checked, bad = G.a_list_with_no_reader_is_still_the_same_fact(
+            {'matches': {'k': {'cards': [{'type': 'red_card'}], 'subs': [{'player': 'A'}],
+                               'events': [{'type': 'red_card'}, {'type': 'substitution'}]}}})
+        self.assertEqual(checked, 2)
+        self.assertEqual(bad, [])
+
+    def test_a_row_with_neither_is_not_counted_and_not_refused(self):
+        checked, bad = G.a_list_with_no_reader_is_still_the_same_fact(
+            {'matches': {'k': {'events': [{'type': 'goal'}]}}})
+        self.assertEqual((checked, bad), (0, []))

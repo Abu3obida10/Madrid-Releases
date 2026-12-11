@@ -141,6 +141,42 @@ def in_play(root, now=None):
     return keys
 
 
+CARD_TYPES = ('yellow_card', 'red_card')
+SUB_TYPE = 'substitution'
+
+
+def a_list_with_no_reader_is_still_the_same_fact(doc):
+    """Rows carrying `cards`/`subs` arrays must carry the same events inside `events`.
+
+    Pipeline parent 2026-12-11. The app reads cards and substitutions out of `events` (`LiveMatch.kt:708` and
+    `:717`); the separate `cards`/`subs` arrays have no reader at all. Measured on the served live_ticks.json
+    (267 matches): 9 rows carried a `cards` array and all 9 also carried the card events, 103 carried `subs` and
+    all 103 also carried the substitutions - so the screen was whole by a coincidence of the writer, not by a rule.
+    If the worker ever leaves only the arrays, the screen loses them silently and nothing fails. This is the
+    assertion that makes today's coincidence tomorrow's contract: a row may carry the array only if the events
+    carry the same facts.
+
+    Returns (rows_checked, [(key, field, why)]).
+    """
+    checked, bad = 0, []
+    for key, row in ((doc or {}).get('matches') or {}).items():
+        if not isinstance(row, dict):
+            continue
+        events = [e for e in (row.get('events') or []) if isinstance(e, dict)]
+        types = [str(e.get('type') or '') for e in events]
+        if row.get('cards'):
+            checked += 1
+            if not any(t in CARD_TYPES for t in types):
+                bad.append((key, 'cards', '%d card(s) in the array and no card event in `events`'
+                            % len(row.get('cards') or [])))
+        if row.get('subs'):
+            checked += 1
+            if SUB_TYPE not in types:
+                bad.append((key, 'subs', '%d substitution(s) in the array and no substitution event in `events`'
+                            % len(row.get('subs') or [])))
+    return checked, bad
+
+
 def main(argv=None):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     path = os.path.join(root, 'live_ticks.json')
@@ -157,6 +193,20 @@ def main(argv=None):
         print('  in play by status: %s' % ', '.join(str(k) for k in playing[:6]))
     print('%s: %s' % ('live-lane' if ok else '::error::live-lane', msg))
     print('  reported, not used: %s' % ', '.join('%s=%s' % (k, doc.get(k)) for k in REPORTED_ONLY if k in doc))
+    # Pipeline parent 2026-12-11: the cards/subs arrays have no reader, so the screen only has them because the
+    # writer also puts the same facts in `events`. A row that carries one without the other is the screen losing
+    # them, silently, on the day the writer changes - so it fails here first.
+    checked, missing = a_list_with_no_reader_is_still_the_same_fact(doc)
+    if missing:
+        print('::error::live-lane: %d row(s) carry a cards/subs array that `events` does not repeat - the app reads '
+              'events, so the screen would lose them' % len(missing))
+        for key, field, why in missing[:10]:
+            print('  %s %s: %s' % (key, field, why))
+        if len(missing) > 10:
+            print('  ... %d more' % (len(missing) - 10))
+        ok = False
+    else:
+        print('  cards/subs arrays: %d row-field(s) checked, every one also in `events`' % checked)
     return 0 if ok else 1
 
 

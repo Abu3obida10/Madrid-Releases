@@ -1238,16 +1238,10 @@ def reject_channel_name_platforms(rows, doc=None):
     return rejected
 
 
-def platform_counts(rows):
-    entries = value = null = 0
-    for r in rows:
-        for b in (r.get('broadcasts') or []):
-            entries += 1
-            if b.get('platform'):
-                value += 1
-            else:
-                null += 1
-    return entries, value, null
+# Pipeline parent 2026-12-11: the log's platform counts are counted from the file it names, so the rule lives where
+# every writer of that file can reach it. This was a second copy here, and a later writer that moved the file could
+# not update the numbers it left behind: the served file carried 330/315/15 while the log said 329/314/15.
+platform_counts = merge_log_identity.platform_counts
 
 
 def platform_refusal(entries, value, null, floor=None):

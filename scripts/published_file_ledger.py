@@ -89,6 +89,54 @@ def excluded(text, name):
     return bool(re.search(r"\(exclude\)%s" % re.escape(name), text))
 
 
+def executed(text):
+    """The workflow's shell, not the whole file: a script named in a comment or in a `paths:` filter is not run.
+
+    2026-12-12 (parent): `--audit-add` read every line of the file, so feed-gate "ran" channel_merge.py because a
+    comment said `330850df3 rewrote match_channels.json outside channel_merge.py`, and identity-rule "ran"
+    fill_channels_from_centre.py because that name is a trigger path. Both were reported to the owner as a lane that
+    writes a file and never stages it, and both lanes write neither. The question is what the lane executes, so only
+    `run:` blocks are read and comments are dropped. A script named in a `paths:`, `env:` or `SKIP` block is data
+    about the lane, never a command it runs.
+    """
+    out, inside = [], None
+    for line in text.replace('\\\n', ' ').split('\n'):
+        stripped = line.lstrip()
+        if not stripped or stripped.startswith('#'):
+            continue
+        indent = len(line) - len(stripped)
+        m = re.match(r'\s*(?:- )?run:\s*(.*)$', line)
+        if m:
+            rest = m.group(1).strip()
+            if rest[:1] in ('|', '>'):
+                inside = indent
+            else:
+                out.append(rest.split(' #')[0])
+                inside = None
+            continue
+        if inside is not None:
+            if indent > inside:
+                out.append(line.split(' #')[0])
+            else:
+                inside = None
+    return '\n'.join(out)
+
+
+def restored(text, name):
+    """A lane that puts the file back has decided not to publish it, and wrote that decision in the file.
+
+    kickoff-reread reads match_channels.json, corrects a kickoff into it, and then `git checkout -- match_channels.json`
+    because one lane publishes that file and the correction travels in match_center.json instead. That is a decision
+    with a reason above it, not a missing `git add`, and the audit reported it as one for a day.
+    """
+    return bool(re.search(r'git\s+(?:checkout\s+--|restore\s+(?:--source=\S+\s+)?)[^\n]*%s' % re.escape(name), text))
+
+
+def commits(shell):
+    """Whether the lane publishes anything at all. A lane that commits nothing cannot leave a write out of a commit."""
+    return 'git commit' in shell or 'push.sh' in shell
+
+
 def writer_for(name, flows, scripts, scanned=None):
     """(writer, how) from the workflow that stages it, else the script the AST scan sees writing it.
 
@@ -159,31 +207,45 @@ def audit_add(flows, scanned):
     """Workflows that run a script which writes a file, and never stage that file.
 
     The first version listed every `.json` named anywhere in a workflow and reported 161 - comments and read-only
-    inputs counted as writes. A finding has to be a write: the file has a writer in the AST scan, that writer is a
-    script the workflow runs, and no `git add` line in the same workflow stages the file.
+    inputs counted as writes. The second read the whole file for a script name, so a comment or a trigger path made a
+    lane look like a writer, and it did not know that `git checkout -- <file>` is a lane saying out loud that it will
+    not publish that file: on 2026-12-12 it reported 13 and the owner spent a review on lanes that were already right.
+
+    A finding is now: the lane commits, a script it **executes** writes the file, and the lane neither stages it, nor
+    puts it back, nor excludes it by name. What the lane puts back is printed with its count, because a decision to
+    discard a write is a fact about the pipeline and not a silent pass.
     """
-    bad = []
+    bad, put_back, rows = [], [], 0
     for flow, text in flows.items():
-        staged_now = staged(text)
+        shell = executed(text)
+        if not commits(shell):
+            continue
+        staged_now = staged(shell)
         all_staged = '*' in staged_now
-        runs = {rel for rel in scanned_writers(scanned) if rel in text or os.path.basename(rel) in text}
         for name, entry in scanned.items():
             writers = set(entry.get('writers') or [])
-            if not writers or name in staged_now:
+            if not writers:
+                continue
+            runs = {w for w in writers if w in shell or os.path.basename(w) in shell}
+            if not runs:
+                continue
+            rows += 1
+            if restored(text, name):
+                put_back.append({'workflow': flow, 'file': name, 'writer': sorted(runs)[0]})
+                continue
+            if name in staged_now:
                 continue
             if all_staged and not excluded(text, name):
                 continue
             if excluded(text, name):
-                bad.append({'workflow': flow, 'file': name, 'writer': sorted(writers & runs)[0] if writers & runs else '',
+                bad.append({'workflow': flow, 'file': name, 'writer': sorted(runs)[0],
                             'why': 'staged with -A and then excluded by name: written every run, committed by no run'})
                 continue
-            if not (writers & runs):
+            if not os.path.exists(os.path.join(ROOT, name)):
                 continue
-            if not os.path.exists(os.path.join(ROOT, name)) and name not in staged_now:
-                continue
-            bad.append({'workflow': flow, 'file': name, 'writer': sorted(writers & runs)[0],
+            bad.append({'workflow': flow, 'file': name, 'writer': sorted(runs)[0],
                         'why': 'the workflow runs the script that writes it and no git add line stages it'})
-    return bad
+    return bad, put_back, rows
 
 
 def scanned_writers(scanned):
@@ -243,13 +305,20 @@ def main(argv=None):
                      'last_write': last,
                      'state': state_of(name, writer, readers, last, recorded, a.days)})
     if a.audit_add:
-        bad = audit_add(flows, scanned)
+        bad, put_back, rows = audit_add(flows, scanned)
         if a.json:
-            print(json.dumps({'unstaged': bad}, ensure_ascii=False, indent=1))
+            print(json.dumps({'unstaged': bad, 'put_back_on_purpose': put_back,
+                              'counts': {'unstaged': len(bad), 'put_back_on_purpose': len(put_back),
+                                         'writer_and_commits_pairs': rows,
+                                         'workflows': len(flows)}}, ensure_ascii=False, indent=1))
         else:
-            print('writes a tracked file and never stages it: %d' % len(bad))
+            print('writes a tracked file and never stages it: %d  (looked at %d workflows, %d file-writer pairs in a '
+                  'lane that commits)' % (len(bad), len(flows), rows))
             for b in bad:
                 print('  %-34s %s' % (b['workflow'], b['file']))
+            print('put back on purpose, not a finding: %d' % len(put_back))
+            for b in put_back:
+                print('  %-34s %s  (writer %s)' % (b['workflow'], b['file'], b['writer']))
         return 1 if bad else 0
     counts = {}
     for r in rows:

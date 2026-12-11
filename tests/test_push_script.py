@@ -142,6 +142,11 @@ class TheNarrowDefault(unittest.TestCase):
 
     def run_script(self, **env):
         e = dict(os.environ)
+        # The guard's own settings must come from this test, not from whatever called the test: a suite run
+        # inside push.sh inherits that push's SUITE_CMD, and the "declares no suite" case would then never see
+        # the default it is testing.
+        for inherited in ('SUITE_CMD', 'FULL_SUITE_CMD', 'GATE_CMD', 'PUSH_CMD', 'DIFF_CMD'):
+            e.pop(inherited, None)
         e['PUSH_RECEIPT_DIR'] = os.path.join(self.dir, 'receipts')
         e['PUSH_CMD'] = ''
         e['GATE_CMD'] = 'echo gate >> %s' % self.gate_runs

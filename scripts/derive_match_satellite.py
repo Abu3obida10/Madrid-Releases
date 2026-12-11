@@ -45,6 +45,9 @@ import hashlib
 import json
 import os
 import sys
+
+# the tree this script reads and writes, the same convention the other builders use (make_state.py:16)
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from datetime import datetime, timezone
 
 # The statuses the registry records but declares unfit to print are defined in the module that owns the primary

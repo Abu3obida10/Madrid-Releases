@@ -9713,7 +9713,32 @@ def main():
     # withheld, and the index row says so - before the counts and the coverage states are computed, so a withheld
     # block is a checked absence with a written reason and never a lost fact. This runs on the finished documents,
     # which is the only place a row rebuilt this cycle and a row carried from an earlier one are judged alike.
+    # 2026-12-12 (parent 01:13): the coach read Arabic on the team page and Latin on the match page, because the
+    # block that holds his Arabic was never consulted here - measured that night, 1,490 of 2,072 published coach rows
+    # had no Arabic and 1,065 of them sat at a club whose block names the same coach in Arabic. This pass runs on the
+    # finished documents, before the coverage counts, so a filled row is counted as present and a row that is still
+    # Latin keeps its written reason. The spelling is the block's, and the guard is the block's coach name folded
+    # against the document's: a club two blocks claim is dropped rather than guessed.
+    import coach_names_from_blocks as _coach_names_from_blocks
+    _coach_by_club, _coach_dup = {}, set()
+    for _tid, _tb in (team_blocks or {}).items():
+        if not isinstance(_tb, dict):
+            continue
+        _club = (_tb.get('name_latin') or '').strip()
+        _bc = _tb.get('coach') or {}
+        if not _club or not (_bc.get('name_latin') or '').strip():
+            continue
+        if _club in _coach_by_club:
+            _coach_dup.add(_club)
+        _coach_by_club[_club] = {'coach': _bc, 'team_id': _tid,
+                                 'read_at_utc': _tb.get('read_at_utc'), 'source_url': _tb.get('source_url')}
+    for _club in _coach_dup:
+        _coach_by_club.pop(_club, None)
+    _coach_filled = _coach_refused = 0
     for _mk, _doc in docs.items():
+        _f, _r = _coach_names_from_blocks.fill(_doc, _coach_by_club, names_guard.fold_latin)
+        _coach_filled += _f
+        _coach_refused += _r
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         stamps_dropped_from_docs += strip_build_stamps(_doc)
         stop_names_rejected += len(reject_non_field_names(_doc, published_doc(_mk)))
@@ -9906,6 +9931,9 @@ def main():
           % (_has_before['count'],
              ', '.join('%s %d' % kv for kv in sorted(_has_before['by_field'].items())) or 'none',
              _has_corrected, _reasons_written))
+
+    print('coach_names_from_blocks: %d coach name(s) taken from the team block, %d refused because the block names a '
+          'different coach' % (_coach_filled, _coach_refused))
 
     # 2026-12-11 (parent 18:19): two letters the app font does not draw are written into names all over this tree -
     # ک and ی are the same two letters as ك and ي on a Persian keyboard, so normalising them changes no word. گ and چ

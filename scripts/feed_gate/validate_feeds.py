@@ -43,6 +43,8 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 import competition_display  # noqa: E402  one name per competition, one owner for the rule
+import kickoff_policy  # noqa: E402  the kinds a source record may name
+import publish_guard  # noqa: E402  BANNED_HOSTS: the same predicate the write path scrubs with
 
 # ---------------------------------------------------------------- vocabulary
 
@@ -734,6 +736,11 @@ FAILING_CHECKS = frozenset({
     # fixture that disagree, are not rows with an odd field: the first is a clock the feed invented and the second is
     # a clock it cannot choose between. Both read 0 today and any number above 0 is a session or a source that moved.
     "clock_zone_conversion_off", "clock_zone_reads_disagree",
+    # 2026-12-11 (parent): a row may not document itself with a page the owner's rule forbids, and a source
+    # record may not name a kind the policy does not define. The first is the same family as a row that says
+    # something nobody said - one degree worse, because it cites the evidence - and the second is a record that
+    # claims to say where the time came from and cannot be read. Both block, by name and by row.
+    "source_banned", "source_kind_outside_the_policy",
     # 2026-12-11: the field was renamed because it held the zone the page printed its clocks in, not the zone
     # the match is played in. A source still writing the old name is a source whose zone no reader can judge,
     # so it stops the run rather than passing as a row with an odd field.
@@ -3770,13 +3777,61 @@ def check_channels_scope(res, rows, ctx):
                       "scope (%d -> %d)" % (field, now, was, len(in_scope), was, now))
 
 
+def check_source_banned(res, rows, ctx):
+    """A published row may not carry a URL on a source the owner's rule forbids.
+
+    2026-12-11 (parent): the centre published a FotMob URL in `kickoff_source` and in `kickoff_evidence.source_url`,
+    so a row documented itself with a page we are not allowed to read - the same family as a row that says something
+    nobody said, one degree worse, because it cites the evidence. The write path scrubs it
+    (`publish_guard.scrub_banned_sources`); this asks the served bytes the same question, because the scrub is a
+    promise about the writer and the file on the wire is the fact. One predicate - `publish_guard.BANNED_HOSTS` -
+    so the two cannot drift into disagreeing about what a banned host is.
+    """
+    hits = []
+    for key, m in rows:
+        for hit in publish_guard.find_banned_sources(m):
+            hits.append((key, hit['path'], hit['host'], hit['was']))
+    if hits:
+        add_error(res, 'source_banned', len(hits),
+                  '%d published source URL(s) sit on a host the owner forbids: %s'
+                  % (len(hits), '; '.join('%s %s -> %s' % (k, p, h) for k, p, h, _ in hits[:5])),
+                  [list(h) for h in hits[:5]])
+
+
+def check_source_kind(res, rows, ctx):
+    """A source record names its kind out of the policy's vocabulary, or it does not publish.
+
+    2026-12-11 (parent): a row carried `kind: "restore"` - not one of `kickoff_policy.KINDS`, and written by no
+    script in the tree - beside a `value_utc` taken from one read and a `raw_clock` and zone taken from another. The
+    published kickoff was right and the record of where it came from described something that never happened. A kind
+    nobody defined is not a row with an odd field: it is a record that claims to say where the time came from and
+    cannot be read. The conversion question itself is `clock_zone_conversion_off`, which already asks whether an
+    entry's own clock and zone reach its own value; this asks the other half, whether the entry's vocabulary exists.
+    """
+    known = set(kickoff_policy.KINDS)
+    bad = []
+    for key, m in rows:
+        for i, src in enumerate(m.get('kickoff_sources') or []):
+            if not isinstance(src, dict):
+                continue
+            kind = str(src.get('kind') or '').strip()
+            if kind and kind not in known:
+                bad.append((key, 'kickoff_sources[%d].kind' % i, kind))
+    if bad:
+        add_error(res, 'source_kind_outside_the_policy', len(bad),
+                  '%d source record(s) name a kind the policy does not define (%s): %s'
+                  % (len(bad), ', '.join(sorted(known)), '; '.join('%s %s=%s' % b for b in bad[:5])),
+                  [list(b) for b in bad[:5]])
+
+
 CUSTOM = {
     "match_center.json": [check_match_center, check_score_read, check_crest_coverage, check_legacy_keys,
                           check_score_provenance, check_clock_zone, check_clock_zone_coverage,
-                          check_canon_fallback_backing],
+                          check_canon_fallback_backing, check_source_banned, check_source_kind],
     # the file the trap is written in, not only the copy the centre serves: the centre carries a window, so twelve
     # rows read in another zone showed three and the file holding all twelve was never asked.
-    "match_channels.json": [check_clock_zone, check_clock_zone_coverage, check_channels_scope],
+    "match_channels.json": [check_clock_zone, check_clock_zone_coverage, check_channels_scope,
+                             check_source_banned, check_source_kind],
     "match_stats.json": [check_match_stats],
     "match_satellite_verified.json": [check_frequencies],
     "channels_frequencies.json": [check_channel_frequencies],

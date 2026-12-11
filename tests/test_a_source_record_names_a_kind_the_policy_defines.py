@@ -1,0 +1,99 @@
+"""A source record names a kind the policy defines, and no row documents itself with a forbidden page.
+
+Owner 2026-12-11 (parent): a row carried `kickoff_sources[0].kind = "restore"` - a name outside
+`kickoff_policy.KINDS` that no script in the tree writes - beside a `value_utc` from one read and a `raw_clock`
+and zone from another. The published kickoff was right; the record of where it came from described something that
+never happened. And the same row published a FotMob URL in `kickoff_source`, so it cited the page it is not
+allowed to read. Both are checked here by name and by row, because a guard that only counts cannot say which row.
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts', 'feed_gate'))
+
+import kickoff_policy  # noqa: E402
+import publish_guard  # noqa: E402
+import validate_feeds as V  # noqa: E402
+
+
+def _res():
+    return {'errors': [], 'warnings': []}
+
+
+def _codes(res):
+    return [e['check'] for e in res['errors']]
+
+
+def _row(kind, **extra):
+    entry = {'kind': kind, 'url': 'https://www.ysscores.com/ar/match_date_to?December 12,2026',
+             'read_at_utc': '2026-12-10T16:18:34Z', 'value_utc': '2026-12-12T12:30:00Z',
+             'raw_clock': '04:30 ص', 'source_display_zone': 'America/Los_Angeles',
+             'source_display_zone_kind': 'reader_locale'}
+    entry.update(extra)
+    return {'match_key': '2026-12-12|12:30|ys:8411|ys:8549', 'kickoff_utc': '2026-12-12T12:30:00Z',
+            'kickoff_sources': [entry]}
+
+
+class AKindOutsideThePolicyIsNamed(unittest.TestCase):
+    def test_the_kind_this_defect_carried_is_not_in_the_policy(self):
+        # The vocabulary is the policy's, not this test's: if `restore` ever becomes a real kind, this case must
+        # change with it rather than keep passing against a stale list.
+        self.assertNotIn('restore', kickoff_policy.KINDS)
+
+    def test_a_row_naming_it_is_reported_by_row_and_by_path(self):
+        res = _res()
+        V.check_source_kind(res, [('#414', _row('restore'))], {'file_name': 'match_channels.json'})
+        self.assertEqual(_codes(res), ['source_kind_outside_the_policy'])
+        self.assertEqual(res['errors'][0]['count'], 1)
+        self.assertIn('kickoff_sources[0].kind', res['errors'][0]['detail'])
+        self.assertIn('restore', res['errors'][0]['detail'])
+
+    def test_every_kind_the_policy_defines_passes(self):
+        for kind in kickoff_policy.KINDS:
+            res = _res()
+            V.check_source_kind(res, [('#1', _row(kind))], {'file_name': 'match_channels.json'})
+            self.assertEqual(res['errors'], [], '%s is a policy kind and was reported' % kind)
+
+    def test_a_record_with_no_kind_is_not_this_check(self):
+        # A missing kind is `unrecorded` machinery's question, not an unknown word. This check names a word that
+        # does not exist; it must not absorb a record that says nothing, or the two numbers become one.
+        res = _res()
+        V.check_source_kind(res, [('#1', _row(None))], {'file_name': 'match_channels.json'})
+        self.assertEqual(res['errors'], [])
+
+
+class AForbiddenHostIsNamed(unittest.TestCase):
+    def test_the_predicate_is_the_write_paths_own(self):
+        # One predicate, so the scrub and the check cannot drift about what a banned host is.
+        self.assertIn('fotmob.com', publish_guard.BANNED_HOSTS)
+
+    def test_a_row_citing_a_forbidden_page_is_reported_by_path(self):
+        row = _row('listing_read')
+        row['kickoff_source'] = 'https://www.fotmob.com/match/5996784'
+        res = _res()
+        V.check_source_banned(res, [('2026-12-14|18:00|ys:585662|ys:103017', row)], {})
+        self.assertEqual(_codes(res), ['source_banned'])
+        self.assertIn('kickoff_source', res['errors'][0]['detail'])
+        self.assertEqual(res['errors'][0]['sample'][0][1], 'kickoff_source')
+
+    def test_a_subdomain_of_a_banned_host_is_banned(self):
+        row = {'away_crest': 'https://images.fotmob.com/image_resources/logo/teamlogo/8650.png'}
+        res = _res()
+        V.check_source_banned(res, [('#1', row)], {})
+        self.assertEqual(_codes(res), ['source_banned'])
+
+    def test_a_permitted_source_is_left_alone(self):
+        res = _res()
+        V.check_source_banned(res, [('#1', _row('listing_read'))], {})
+        self.assertEqual(res['errors'], [])
+
+    def test_a_bare_host_is_not_a_url(self):
+        res = _res()
+        V.check_source_banned(res, [('#1', {'note': 'fotmob.com is excluded'})], {})
+        self.assertEqual(res['errors'], [])
+
+
+if __name__ == '__main__':
+    unittest.main()

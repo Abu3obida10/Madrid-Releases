@@ -132,12 +132,17 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # a publish. It reports now, by name, as channel-only. The direction that is a defect blocks instead: a
         # centre key the channels file does not carry, where the centre says there is a fixture and the lane that
         # feeds it has nothing.
+        # 2026-12-11 (parent): two more names joined the set. A row may not document itself with a page the
+        # owner's rule forbids (`source_banned`), and a source record may not name a kind the policy does not
+        # define (`source_kind_outside_the_policy`) - the entry that carried `kind: "restore"` beside a value
+        # from one read and a clock from another. Both are named by row, never counted alone.
         self.assertEqual(set(V.FAILING_CHECKS), {'score_read_before_end_up', 'score_read_before_end_ceiling_stale', 'clock_zone_name_still_written', 'scorer_rows_two_keys_one_match',
                                                 'goals_state_absent', 'ok_but_empty', 'goals_missing_broken',
                                                 'clock_zone_conversion_off', 'clock_zone_reads_disagree',
                                                 'centre_key_missing_from_channels', 'channels_scope_row_drop',
                                                 'channels_scope_coverage_drop', 'channels_scope_no_baseline',
-                                                'channels_scope_baseline_without_reason'})
+                                                'channels_scope_baseline_without_reason',
+                                                'source_banned', 'source_kind_outside_the_policy'})
         for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_up',
                       'stats_conflict_ceiling_stale', 'scorers_empty_no_reason', 'verified_without_page',
                       'clock_zone_missing_on_a_row_with_sources', 'clock_zone_single_source_only'):

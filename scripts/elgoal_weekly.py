@@ -203,11 +203,20 @@ def rows_from_html(text, now=None):
         ref_year = int(ym.group(0))
     wanted = {norm(c) for c in COLUMNS}
     rows, undated = [], []
-    for before, heads, body in _html_tables(text):
+    tables = _html_tables(text)
+    for position, (before, heads, body) in enumerate(tables):
         header = {norm(h): i for i, h in enumerate(heads) if norm(h) in wanted}
         if len(header) < 3:
             continue
         current_date = _date_before(before, ref_year)
+        date_source = 'page_heading' if current_date else None
+        # 2026-12-12 (parent): the page's first block is titled «مباريات اليوم» and carries no date line, so its
+        # date is the Cairo date at the moment of the read, written on the row with the rule that produced it. Any
+        # other table with no date is dropped and counted; a date is never guessed.
+        if not current_date and position == 0 and ('اليوم' in before or 'اليوم' in _plain(text[:20000])):
+            _cairo = (now or dt.datetime.now(dt.timezone.utc)) + dt.timedelta(hours=2)
+            current_date = (_cairo.year, _cairo.month, _cairo.day)
+            date_source = 'page_today_block'
         competition = None
 
         def cell(cells, label):
@@ -231,6 +240,7 @@ def rows_from_html(text, now=None):
             if not home or not away:
                 continue
             rows.append({
+                'date_source': date_source,
                 'date': current_date,
                 'cairo_time': _cairo_time(cell(cells, 'القاهرة') or cell(cells, 'مكة')),
                 'competition_ar': competition,

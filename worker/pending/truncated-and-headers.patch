@@ -1,0 +1,55 @@
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -2034,7 +2034,12 @@
+     const nested = [];
+     const dirs = [];
+     let dirErr = null;
+-    if (__audFresh) { for (const __x of __AUD.nested) nested.push(__x); for (const __x of __AUD.dirs) dirs.push(__x); dirErr = __AUD.dirErr; }
++    /* 2026-12-11 (parent): a recursive tree above GitHub's own limit comes back with `truncated: true` and fewer
++       blobs than the repo holds. This read `tr.tree` and nothing else, so a truncated tree looked exactly like a
++       small one: nested_count 0 with ok:true, and a caller counting directories read the number as a fact. A
++       truncated tree is unmeasured, not empty: it fails the audit and the count says null instead of a number. */
++    let treeTruncated = false;
++    if (__audFresh) { for (const __x of __AUD.nested) nested.push(__x); for (const __x of __AUD.dirs) dirs.push(__x); dirErr = __AUD.dirErr; treeTruncated = !!__AUD.treeTruncated; }
+     else try {
+       // 2026-12-09 (parent 02:55Z): three contents/ calls became one git/trees?recursive=1 call. Same answer
+       // (every blob under the three served directories, plus the root directory names), one third of the budget.
+@@ -2042,14 +2047,23 @@
+       const shaD = await __ghSha();
+       const rt = await fetch(`https://api.github.com/repos/Abu3obida10/Madrid-Releases/git/trees/${shaD}?recursive=1`, { headers: { "user-agent": "madrid-live", accept: "application/vnd.github+json" } });
+       if (!rt.ok) {
+-        dirErr = "tree http " + rt.status;
++        /* 2026-12-11 (parent): the status alone cannot say why. A 403 from a token that has contents:write is what
++           GitHub returns when the caller is rate-limited, and it reads identically to a refusal in a log that keeps
++           only the number. The worker is the only place that sees this response, so it keeps the three headers that
++           tell the two apart and the first 200 characters of the body, on the failure itself. */
++        let __rl = "";
++        try { __rl = " remaining=" + (rt.headers.get("x-ratelimit-remaining") || "-") + " reset=" + (rt.headers.get("x-ratelimit-reset") || "-") + " retry_after=" + (rt.headers.get("retry-after") || "-"); } catch (e) {}
++        let __rb = "";
++        try { __rb = String(await rt.text() || "").replace(/\s+/g, " ").slice(0, 200); } catch (e) {}
++        dirErr = "tree http " + rt.status + __rl + (__rb ? " body=" + __rb : "");
+         for (const d of __DIRS) dirs.push({ dir: d, json_files: null, served: true });
+       } else {
+         const tr = await rt.json();
++        treeTruncated = tr.truncated === true;
+         const tree = Array.isArray(tr.tree) ? tr.tree : [];
+         for (const d of __DIRS) {
+           const names = tree.filter((x) => x.type === "blob" && x.path.indexOf(d + "/") === 0 && x.path.indexOf("/", d.length + 1) === -1 && /\.json$/.test(x.path)).map((x) => ({ name: x.path.slice(d.length + 1), size: x.size }));
+-          dirs.push({ dir: d, json_files: names.length, served: true });
++          dirs.push({ dir: d, json_files: treeTruncated ? null : names.length, served: true });
+           for (const x of names) nested.push({ file: d + "/" + x.name, served: "repo-dir", bytes: x.size, source: "repo" });
+         }
+         repoDirs = tree.filter((x) => x.type === "tree" && x.path.indexOf("/") === -1).map((x) => x.path);
+@@ -2057,8 +2071,10 @@
+       }
+     } catch (e) { dirErr = String(e && e.message || e).slice(0, 80); }
+     /* stored only when the audit succeeded - see the __audFresh note above */
+-    const __auditOk = __audStale ? false : !(repoErr || dirErr || (repoMissing && repoMissing.length)); if (!__audFresh && !__audStale) { if (__auditOk) { __AUD = { repoFiles, repoDirs, repoMissing, repoExtra, repoErr, nested, dirs, dirErr }; __AUD_T = Date.now(); __AUD_OK = true; __AUD_FAIL = null; } else { __AUD_FAIL = { t: Date.now(), err: (repoErr || dirErr || 'repo_missing') }; } }
+-    const __BODY = JSON.stringify({ ok: __auditOk, complete: __auditOk, audit_ok: __auditOk, stale_audit: __audStale, audit_age_s: (__AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null), error: (__auditOk ? null : ((__AUD_FAIL && __AUD_FAIL.err) || repoErr || dirErr || "repo_missing")), service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, nested_count: nested.length, nested_files: nested, dirs, dir_error: dirErr, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, registered_but_not_in_repo: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, api_calls: __API_N, kv_error: __KV_ERR, files: out });
++    const __auditErr = repoErr || dirErr || (treeTruncated ? "tree_truncated" : null) || ((repoMissing && repoMissing.length) ? "repo_missing" : null);
++    const __auditOk = __audStale ? false : !__auditErr; if (!__audFresh && !__audStale) { if (__auditOk) { __AUD = { repoFiles, repoDirs, repoMissing, repoExtra, repoErr, nested, dirs, dirErr, treeTruncated }; __AUD_T = Date.now(); __AUD_OK = true; __AUD_FAIL = null; } else { __AUD_FAIL = { t: Date.now(), err: (__auditErr || 'repo_missing') }; } }
++    const __nestedMeasured = !(dirErr || treeTruncated);
++    const __BODY = JSON.stringify({ ok: __auditOk, complete: __auditOk, audit_ok: __auditOk, stale_audit: __audStale, audit_age_s: (__AUD_T ? Math.round((Date.now() - __AUD_T) / 1000) : null), error: (__auditOk ? null : ((__AUD_FAIL && __AUD_FAIL.err) || __auditErr || "repo_missing")), service: "madrid-live", ts: new Date().toISOString(), count: out.length, kv_count: kvN, nested_count: (__nestedMeasured ? nested.length : null), nested_measured: __nestedMeasured, tree_truncated: treeTruncated, nested_files: (__nestedMeasured ? nested : []), dirs, dir_error: dirErr, repo_fresh_count: out.filter((x) => x.served === "repo-fresh").length, repo_file_count: repoFiles ? repoFiles.length : null, repo_missing: repoMissing, served_but_not_registered: repoExtra, repo_check_error: repoErr, dyn_files: __dyn.size, dyn_only: __dynOnly, api_calls: __API_N, kv_error: __KV_ERR, files: out });
+     // 2026-12-09 (parent 02:55Z): a failed audit is never cached. One 403 used to blind this listing for the
+     // full 600 s of its isolate; the list still serves, but the next request rebuilds it.
+     // 2026-12-09 (parent 07:13Z): the list is cached only when the audit that validated it succeeded.

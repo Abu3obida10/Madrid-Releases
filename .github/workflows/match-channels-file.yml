@@ -126,22 +126,28 @@ jobs:
         run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures tests.test_a_page_is_backfilled_from_the_read tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels
       - name: Build match_channels.json
         if: steps.gate.outputs.fresh == 'yes'
+        # 2026-12-11 (parent 18:07): every step below goes through lane_run_step.py, so this lane records what it
+        # ran and when. Measured that evening: six records in data/lane_steps/ read `ok: true` with a `ran_at` of
+        # 09:17-09:20Z while THIS lane published match_channels.json all day (16:00:38Z). The recorder lived in
+        # refresh-channels-30.yml, which is not the lane that publishes the file, so the log said fine and was seven
+        # hours old. A recorded failure is not a stopped lane: lane_run_step.py writes the record and exits 0, and
+        # the last step of the job turns any non-zero record into a red run after the publish.
         run: |
-          MC_YS_PAGES=2 MC_YS_GAP=20 python3 scripts/refresh_channels.py
-          python3 scripts/merge_channel_fill.py --write
+          MC_YS_PAGES=2 MC_YS_GAP=20 python3 scripts/lane_run_step.py --step refresh_channels -- python3 scripts/refresh_channels.py
+          python3 scripts/lane_run_step.py --step merge_channel_fill -- python3 scripts/merge_channel_fill.py --write
           # 2026-12-10: the ys lane writes a pair only when the row does not already carry the
           # channel, so pairs written on earlier cycles keep a site label and no page while channel_ys_layer.json
           # holds the url and fetched_at of the read that produced the name. This puts them back: only where the
           # page is empty, only from a read that happened, and never over a page already there.
-          python3 scripts/backfill_pair_pages.py --write
-          python3 scripts/build_broadcasts.py --write
-          python3 scripts/channel_merge.py --write
-          python3 scripts/channels_side_order.py --write
+          python3 scripts/lane_run_step.py --step backfill_pair_pages -- python3 scripts/backfill_pair_pages.py --write
+          python3 scripts/lane_run_step.py --step build_broadcasts -- python3 scripts/build_broadcasts.py --write
+          python3 scripts/lane_run_step.py --step channel_merge -- python3 scripts/channel_merge.py --write
+          python3 scripts/lane_run_step.py --step channels_side_order -- python3 scripts/channels_side_order.py --write
           # 2026-12-11 (parent): this lane is the file's only publisher, so every step that changes it has to run
           # here. refresh-channels-30.yml ran apply_kickoff_contract.py over the same file; that lane now builds the
           # file for its own guards and publishes nothing of it, so the step moves here rather than leaving the
           # kickoff contract to a lane whose copy is discarded.
-          python3 scripts/apply_kickoff_contract.py --write
+          python3 scripts/lane_run_step.py --step apply_kickoff_contract -- python3 scripts/apply_kickoff_contract.py --write
       - name: Say when the file was last looked at
         if: steps.gate.outputs.fresh == 'yes'
         # 2026-12-11 (parent 11:50Z): this step killed the publish, twice, and the file it protects was already
@@ -185,3 +191,14 @@ jobs:
           done
           echo "::error::match-channels-file could not push after 8 attempts"
           exit 1
+
+      - name: Every recorded step must have succeeded, and neither the records nor the file may be an hour old
+        # 2026-12-11 (parent 18:07): the guard on `ok` was the one that lied. This prints two ages - the newest step
+        # record, and the stamp on the file it publishes - and fails the run when either passes an hour. Either lane
+        # writing a record makes the lane fresh, so the recording lane and the publishing lane do not need to agree
+        # on who writes it; what they may not do is both stop.
+        #
+        # It runs after the push and always, for the runs that built something: what a lane built still publishes,
+        # and the failure is still loud. A run the gate skipped built nothing to judge and is not made red for it.
+        if: always() && steps.gate.outputs.fresh == 'yes'
+        run: python3 scripts/check_lane_steps.py

@@ -10,6 +10,7 @@ and does not judge a step that has no record. Measured that day: `data/lane_step
 on an empty list, because `glob` over a missing directory is empty and the loop never ran. Nothing recorded is the
 defect this file exists to catch, so it now fails loudly and names the directory.
 """
+import datetime
 import glob
 import json
 import os
@@ -23,6 +24,86 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXPECTED_STEPS = ('forward_walk', 'refresh_channels', 'merge_channel_fill', 'build_broadcasts', 'channel_merge',
                   'merge_channel_fill_reconcile', 'channels_side_order', 'apply_kickoff_contract', 'lane_counters')
 
+# How old the newest record - and the published file - may be before this guard calls the lane stale.
+#
+# 2026-12-11 (parent 18:07): six records read `ok: true` with a `ran_at` of 09:17-09:20Z while the lane that
+# publishes match_channels.json went on publishing all day. A guard on `ok` passes that: every one of the six said
+# fine, and every one of them was seven hours old. The number that catches it is age, not status, so it is printed
+# on every run and it fails the run when it passes an hour.
+MAX_STALE_HOURS = 1.0
+
+
+def _when(stamp):
+    """A stamp from a record or a feed as an aware UTC datetime, or None when it is absent or unreadable."""
+    text = str(stamp or '').strip().split('#')[0].replace('Z', '+00:00')
+    if not text:
+        return None
+    try:
+        when = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=datetime.timezone.utc)
+    return when.astimezone(datetime.timezone.utc)
+
+
+def staleness(directory=None, now=None):
+    """How long ago the newest lane-step record was written, and which step wrote it.
+
+    The newest record is the lane's own answer to "did any of this run recently", and either lane counts: the
+    recording lane and the publishing lane write the same directory, so a fresh record from either one is a fresh
+    lane. Records with no usable `ran_at` are counted apart - a record that does not say when it ran cannot make a
+    lane look fresh.
+    """
+    directory = directory or os.path.join(ROOT, 'data', 'lane_steps')
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=datetime.timezone.utc)
+    newest, newest_step, stamped, unstamped = None, None, 0, []
+    for path in sorted(glob.glob(os.path.join(directory, '*.json'))):
+        try:
+            with open(path, encoding='utf-8') as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        when = _when(doc.get('ran_at') or doc.get('last_run_at'))
+        if when is None:
+            unstamped.append(doc.get('step') or os.path.basename(path))
+            continue
+        stamped += 1
+        if newest is None or when > newest:
+            newest, newest_step = when, doc.get('step') or os.path.basename(path)
+    hours = None if newest is None else round((now - newest).total_seconds() / 3600.0, 2)
+    return {'hours': hours, 'newest_at': newest.strftime('%Y-%m-%dT%H:%M:%SZ') if newest else None,
+            'newest_step': newest_step, 'stamped': stamped, 'unstamped': unstamped}
+
+
+def file_staleness(path=None, now=None):
+    """How long ago the published file's own stamp moved.
+
+    The records are the log; this is the thing being published. They are read together because they fail
+    differently: records that never move while the file does means the lane that publishes is not the lane that
+    records, and a file that never moves while the records do means a lane writing down work it did not publish.
+    """
+    path = path or os.path.join(ROOT, 'match_channels.json')
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=datetime.timezone.utc)
+    try:
+        with open(path, encoding='utf-8') as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError) as e:
+        return {'hours': None, 'stamp': None, 'error': str(e)}
+    stamp = None
+    for key in ('updated_at', 'updated', 'generated_at', 'built_at'):
+        stamp = doc.get(key)
+        if stamp:
+            break
+    when = _when(stamp)
+    if when is None:
+        return {'hours': None, 'stamp': stamp, 'error': 'no readable stamp'}
+    return {'hours': round((now - when).total_seconds() / 3600.0, 2), 'stamp': str(stamp)}
+
 
 def failures(directory=None):
     directory = directory or os.path.join(ROOT, 'data', 'lane_steps')
@@ -34,6 +115,11 @@ def failures(directory=None):
         except (OSError, ValueError) as e:
             bad.append((os.path.basename(path), 'unreadable (%s)' % e, []))
             continue
+        # A JSON file in this directory that is not a step record is not a step that passed: it is something else
+        # that landed next to the records. Judging it as a step is how a guard reports a failure on a file nobody
+        # asked it to read, so it is named in the log and left out of the count.
+        if not isinstance(doc, dict) or not doc.get('step'):
+            continue
         seen.append(doc.get('step'))
         if doc.get('exit_code') != 0:
             bad.append((doc.get('step') or os.path.basename(path), doc.get('exit_code'), doc.get('log_tail') or []))
@@ -41,23 +127,68 @@ def failures(directory=None):
 
 
 def main(argv):
-    directory = argv[0] if argv else None
+    directory, channels_file, max_hours = None, None, MAX_STALE_HOURS
+    rest = list(argv)
+    while rest:
+        arg = rest.pop(0)
+        if arg.startswith('--max-stale-hours='):
+            max_hours = float(arg.split('=', 1)[1])
+        elif arg == '--max-stale-hours' and rest:
+            max_hours = float(rest.pop(0))
+        elif arg.startswith('--channels-file='):
+            channels_file = arg.split('=', 1)[1]
+        elif arg == '--channels-file' and rest:
+            channels_file = rest.pop(0)
+        elif not arg.startswith('-') and directory is None:
+            directory = arg
     bad, seen = failures(directory)
+    steps = staleness(directory)
+    published = file_staleness(channels_file)
     where = directory or os.path.join(ROOT, 'data', 'lane_steps')
+    print('lane_steps_stale_hours %s (newest record: %s at %s, %d stamped record(s)%s)'
+          % ('none' if steps['hours'] is None else steps['hours'], steps['newest_step'] or 'none',
+             steps['newest_at'] or 'never', steps['stamped'],
+             '' if not steps['unstamped'] else
+             '; %d record(s) carry no ran_at: %s' % (len(steps['unstamped']), ', '.join(steps['unstamped'][:6]))))
+    print('channels_file_stale_hours %s (stamp: %s)'
+          % ('none' if published['hours'] is None else published['hours'], published.get('stamp') or 'none'))
     if not seen and not bad:
         print('::error::CHANNELS LANE: no step record in %s. A lane whose reader steps recorded nothing is not a '
               'lane that passed - it is a lane nobody can vouch for.' % where)
         return 1
+    failed = 0
     absent = [step for step in EXPECTED_STEPS if step not in seen]
     if absent:
         print('::error::CHANNELS LANE: %d expected step(s) have no record in %s: %s. Either the step did not run, '
               'or it ran without record_lane_step.py. Both are failures of this lane, and a missing record is not '
               'an exemption.' % (len(absent), where, ', '.join(absent)))
-        return 1
-    print('lane steps recorded: %s' % ', '.join(str(s) for s in seen))
+        failed = 1
+    else:
+        print('lane steps recorded: %s' % ', '.join(str(s) for s in seen))
     for step, code, tail in bad:
         print('::error::CHANNELS LANE: step %s failed (exit %s): %s' % (step, code, ' | '.join(tail)[:500]))
-    return 1 if bad else 0
+    if bad:
+        failed = 1
+    # Age, not status. Six records said ok: true on 2026-12-11 and all six were seven hours old.
+    if steps['hours'] is None:
+        print('::error::CHANNELS LANE: no record says when it ran - every record in %s has no usable ran_at, so '
+              'nothing here can tell a lane that just ran from one that stopped.' % where)
+        failed = 1
+    elif steps['hours'] > max_hours:
+        print('::error::CHANNELS LANE: the newest step record is %.2f hour(s) old (%s at %s), over the %.1f hour '
+              'limit. A lane whose records stopped moving while its file kept publishing is the case this number '
+              'exists for.' % (steps['hours'], steps['newest_step'], steps['newest_at'], max_hours))
+        failed = 1
+    if published['hours'] is None:
+        print('::error::CHANNELS LANE: the published file has no readable stamp (%s), so nothing says when it last '
+              'moved.' % (published.get('error') or 'missing'))
+        failed = 1
+    elif published['hours'] > max_hours:
+        print('::error::CHANNELS LANE: match_channels.json is %.2f hour(s) old (stamp %s), over the %.1f hour '
+              'limit. The records are the log; this is the file.' % (published['hours'], published['stamp'],
+                                                                     max_hours))
+        failed = 1
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':

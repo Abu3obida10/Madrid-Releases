@@ -792,6 +792,10 @@ REPORTING_CHECKS = frozenset({
     # 2026-12-11 (owner): a crest is displayed and not cited, so its hotlink reports instead of blocking - the list
     # is what the move onto our own storage works from, and blanking every badge would be the worse defect.
     "crest_hotlinked_from_a_banned_host",
+    # 2026-12-11 (owner): the three name classes. A name nobody states, a name that exists and is not Arabic, and a
+    # city nobody states - they report by row and never block, because they are the size of the work and not a
+    # defect that stops a publish. The gate looked at none of them before, and a silent field reads clean.
+    "ground_name_absent", "ground_name_no_arabic_source", "city_name_absent",
     # "ادفع دلوقتي والعدّاد يتحسب ومش blocking، واقلبه blocking بعد الديبلوي بكوميت
     # سطر واحد. الديبلوي بتاع ٢١:٠٠Z مش هو المشكلة — الـ١٨١ صف هما المشكلة، وقرايتهم محتاجة وقت. بوابة حمرا أثناء
     # الديبلوي بتوقف الحاجة اللي مصطفى بيستخدمها، ومش بتسرّع قراية ولا صف. بس العدّاد يبان من أول ثانية."
@@ -3861,11 +3865,48 @@ def check_source_kind(res, rows, ctx):
                   [list(b) for b in bad[:5]])
 
 
+ARABIC_LETTERS = re.compile('[\u0600-\u06FF]')
+LATIN_LETTERS = re.compile('[A-Za-z]')
+
+
+def check_ground_names(res, rows, ctx):
+    """A name that no source states is known debt; a name that exists and is not Arabic is a different class.
+
+    Owner 2026-12-11: "اللي اسمه فاضي واللي اسمه لاتيني صنفين مختلفين - الأول «مفيش مصدر»، والتاني «فيه اسم ومش
+    عربي». عدّهم في سطرين." The gate did not look at `stadium_ar` at all, so 205 empty rows and any Latin one passed
+    silently - and silent reads clean, which is worse than either answer. Both report and neither blocks: the number
+    is the size of the work, not a defect that stops a publish. `city_ar` is the same question one field over.
+    """
+    absent, latin, cities = [], [], []
+    for key, m in rows:
+        ground = str((m or {}).get('stadium_ar') or '').strip()
+        if not ground:
+            absent.append(key)
+        elif LATIN_LETTERS.search(ground) and not ARABIC_LETTERS.search(ground):
+            latin.append((key, ground))
+        if not str((m or {}).get('city_ar') or '').strip():
+            cities.append(key)
+    if absent:
+        add_warning(res, 'ground_name_absent', len(absent),
+                    '%d row(s) name no ground at all: no source states one, which is debt and not a failed read'
+                    % len(absent), absent[:5])
+    if latin:
+        add_warning(res, 'ground_name_no_arabic_source', len(latin),
+                    '%d row(s) carry a ground name that is not Arabic: a name exists and no Arabic source states '
+                    'it, which is a different class from a row that names none: %s'
+                    % (len(latin), '; '.join('%s=%s' % x for x in latin[:5])),
+                    [[k, v] for k, v in latin[:5]])
+    if cities:
+        add_warning(res, 'city_name_absent', len(cities),
+                    '%d row(s) name no city: the same class as a missing ground name, one field over' % len(cities),
+                    cities[:5])
+
+
 CUSTOM = {
     "match_center.json": [check_match_center, check_score_read, check_crest_coverage, check_legacy_keys,
                           check_score_provenance, check_clock_zone, check_clock_zone_coverage,
                           check_canon_fallback_backing, check_source_banned, check_source_kind,
-                          check_crest_hotlinked],
+                          check_crest_hotlinked, check_ground_names],
     # the file the trap is written in, not only the copy the centre serves: the centre carries a window, so twelve
     # rows read in another zone showed three and the file holding all twelve was never asked.
     "match_channels.json": [check_clock_zone, check_clock_zone_coverage, check_channels_scope,

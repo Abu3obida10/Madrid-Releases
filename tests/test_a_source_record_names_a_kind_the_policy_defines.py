@@ -187,5 +187,30 @@ class TheSettleNormalisesAKindNobodyDefined(unittest.TestCase):
         self.assertNotIn('kind_was', entry)
 
 
+class TheThreeNameClassesAreCountedApart(unittest.TestCase):
+    def _warn(self, rows):
+        res = _res()
+        V.check_ground_names(res, rows, {})
+        return {w['check']: w['count'] for w in res['warnings']}, res['errors']
+
+    def test_no_ground_and_a_non_arabic_ground_are_two_lines(self):
+        # Owner 2026-12-11: "الأول مفيش مصدر، والتاني فيه اسم ومش عربي. عدّهم في سطرين."
+        counts, errors = self._warn([('a', {}), ('b', {'stadium_ar': 'Estadio Nacional'}),
+                                     ('c', {'stadium_ar': 'ملعب برامول لين', 'city_ar': 'لندن'})])
+        self.assertEqual(counts.get('ground_name_absent'), 1)
+        self.assertEqual(counts.get('ground_name_no_arabic_source'), 1)
+        self.assertEqual(errors, [])
+
+    def test_a_city_nobody_states_is_its_own_line(self):
+        counts, _ = self._warn([('a', {'stadium_ar': 'ملعب كارديف سيتي'})])
+        self.assertEqual(counts.get('city_name_absent'), 1)
+        self.assertNotIn('ground_name_absent', counts)
+
+    def test_none_of_them_blocks(self):
+        for name in ('ground_name_absent', 'ground_name_no_arabic_source', 'city_name_absent'):
+            self.assertFalse(V.is_blocking(name), name)
+            self.assertIn(name, V.REPORTING_CHECKS)
+
+
 if __name__ == '__main__':
     unittest.main()

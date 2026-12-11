@@ -18,7 +18,8 @@ Rules:
   `league_ar_source: absent`): an English name is better than an absent row, and the screen can
   decide how to print it. Nothing is guessed - the Latin string is the page's own.
 * Nothing is invented: the score is the page's own scoreStr, split into its two integers. The
-  win/draw/loss split is counted from the list this file carries, and says so.
+  win/draw/loss split is counted over every meeting the fixture has - `matches_total` rows - and not
+  over the ten rows `matches` publishes, so the two numbers a screen shows are allowed to disagree.
 * An entry is kept from the previous file when this run did not read that fixture, so a fixture
   outside today's window does not lose its meetings.
 * A fixture whose page could not be read keeps its previous entry and records why; it is not
@@ -58,7 +59,10 @@ NOTE = ('Head-to-head meetings per fixture, keyed by the canonical match_key. Re
         'FotMob match page (content.h2h) - the same page the stats lane reads. A meeting is '
         'written only with a date, an Arabic competition and a finished score; a row without '
         'an Arabic team name or an Arabic competition is dropped and counted in '
-        'dropped_detail. split is counted over the rows this entry carries and says so. An '
+        'dropped_detail. split is counted over every meeting this fixture has - the matches_total '
+        'rows - and not over the list: matches carries at most ten rows and matches_total says how '
+        'many exist, so a screen that prints both is telling the truth when it says "the last six '
+        'of thirty-six". An '
         'entry this run did not read keeps its previous value rather than being emptied. An '
         'entry may lack matches_total: it is an entry this builder could not rekey, kept as it '
         'was, and it carries no rows. counts describes this file; the run that wrote it is '
@@ -213,7 +217,13 @@ def _page_row(r):
 
 
 def split_of(rows, home_id):
-    """Win/draw/win from the fixture's own home side, counted over the rows in this file."""
+    """Win/draw/win from the fixture's own home side, counted over every meeting the fixture has.
+
+    2026-12-12 (parent): `matches` publishes ten rows and `matches_total` says how many there are, so a split counted
+    from the published list would have been a different number from the one the count promises - and the note said the
+    opposite of what the code did. The split is counted here, before the ten-row cut, and `list_count` says how many
+    meetings it counted.
+    """
     hw = dr = aw = 0
     for r in rows:
         if r['score_home'] == r['score_away']:

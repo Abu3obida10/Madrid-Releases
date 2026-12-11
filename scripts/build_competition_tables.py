@@ -2529,6 +2529,29 @@ def mark_table_in_source(doc):
     return seen
 
 
+def decide_standings_names(doc):
+    """Write the decided spelling onto every league-table row this file serves, merged entries included.
+
+    A merged competition keeps the dropped spelling as a whole record under `merged_entries`, tables and rows and
+    all, and those rows are served exactly like the drawn ones. The pass walked only the top-level `tables`, so a
+    row under a merged entry kept the source's spelling although its crosswalk pair and its decided name both
+    existed - measured on the served file 2026-12-11: six of the nine rows still printing a spelling the table
+    decided against were under `merged_entries` (البنك الاهلي twice, ابو قير للاسمدة twice, بترول اسيوط twice).
+
+    The league table is keyed by the source's own competitor id, so the decided name reaches it only through the
+    crosswalk: a row the crosswalk has no pair for is left exactly as the source printed it and counted, because
+    this pass fixes a spelling and never decides which club a name is.
+
+    Returns (rewritten, holds another name, no crosswalk pair), the same shape as the pass it replaces.
+    """
+    recs = []
+    for comp in (doc.get('competitions') or {}).values():
+        recs.append(comp)
+        recs.extend((comp.get('merged_entries') or {}).values())
+    rows = [r for c in recs for t in (c.get('tables') or []) for r in (t.get('rows') or [])]
+    return team_names.apply_competitor_rows(rows, 'source_competitor_id', 'name_ar')
+
+
 def apply_empty_state_ar(doc):
     """Every competition with no table says so in a state name and in Arabic.
 
@@ -3564,9 +3587,7 @@ def main():
     # The league table is keyed by the source's own competitor id, so the decided spelling in data/team_names.json
     # reaches it only through the crosswalk. A row the crosswalk has no pair for is left exactly as the source
     # printed it and counted here: this pass fixes a spelling, it never decides which club a name is.
-    _rows = [r for _c in (st.get('competitions') or {}).values()
-             for _t in (_c.get('tables') or []) for r in (_t.get('rows') or [])]
-    _fixed, _other, _unknown = team_names.apply_competitor_rows(_rows, 'source_competitor_id', 'name_ar')
+    _fixed, _other, _unknown = decide_standings_names(st)
     print('standings names: %d rewritten to the decided spelling, %d hold another name, %d with no crosswalk pair'
           % (_fixed, _other, _unknown))
     ok = True

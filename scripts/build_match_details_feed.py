@@ -5584,6 +5584,11 @@ def reconcile_probed_reasons(doc, row_probed):
     return fixed
 
 
+# The vocabulary is a list of fields the index can **name**, not a list of fields that are **filled**. Two people
+# read it the other way on 2026-12-11 and both times it cost a measurement: a field absent from this tuple is a
+# column the screen can only report as zero, with no way to say "not published, and here is why". `team_rating` is
+# the case in point - present 0 on every row, and it stays here because the reason it is never filled
+# (`not_permitted_source`) has to reach the screen as a reason rather than as an empty block or a zero.
 COVERAGE_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
                    'teams', 'players', 'table_full', 'team_rating')
 

@@ -7268,6 +7268,14 @@ def lineups_carried(lineup_entry, absent):
         for p in (s.get('starters') or []):
             row = {k: p[k] for k in ('name_ar', 'name_latin', 'shirt_number', 'position', 'position_ar', 'photo')
                    if p.get(k) not in (None, '')}
+            # owner rule 2026-12-11: a field named `_ar` never carries a Latin spelling. The lineup lane wrote the
+            # Latin original into `name_ar` for a player it had no Arabic for (260 rows in expected_lineups.json on
+            # this date), and the screen prints what it is handed, so the field read Latin while claiming Arabic.
+            # The name is not lost: it stays in `name_latin`, and the row says what is missing.
+            if row.get('name_ar') and name_script.script_of(row['name_ar']) != 'ar':
+                row['name_latin'] = row.get('name_latin') or row['name_ar']
+                row.pop('name_ar', None)
+                row['name_needs_arabic'] = True
             if row.get('name_ar') or row.get('name_latin'):
                 rows.append(row)
         if not rows:

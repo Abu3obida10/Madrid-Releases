@@ -35,6 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import build_expected_lineups as bx  # noqa: E402  POSITION labels and the shared counts, so the two writers agree
+import name_script  # noqa: E402  which script a published name is written in
 import lineup_order  # noqa: E402  display order: goalkeeper first, never the order the source listed
 
 POSITION = bx.POSITION
@@ -86,11 +87,18 @@ def player_row(p):
     latin = str(p.get('name_latin') or '').strip() or None
     ar = str(p.get('name_ar') or '').strip() or None
     src = p.get('name_ar_source')
+    if ar and name_script.script_of(ar) != 'ar':
+        # owner rule 2026-12-11: a field named `_ar` never carries a Latin spelling. Until this date the Latin
+        # original was written into `name_ar` with `name_ar_source: latin`, which is a name in the wrong field -
+        # the screen prints `name_ar` and got Latin on an Arabic card. The name moves to `name_latin`, and the row
+        # says what it is missing instead of claiming an Arabic name it does not have.
+        latin = latin or ar
+        ar = None
     if ar and src and src != 'generated':
         name_ar, name_ar_source = ar, src
     else:
-        # a generated Arabic name is a transliteration of the Latin one, so the Latin one is what a reader gets
-        name_ar, name_ar_source = latin, ('latin' if latin else 'missing')
+        # a generated Arabic name is a transliteration of the Latin one, so there is no Arabic name to publish
+        name_ar, name_ar_source = None, 'missing'
     pos = position_of(p)
     x, y = pitch_xy(p)
     shirt = p.get('shirt_number')
@@ -104,6 +112,7 @@ def player_row(p):
         'player_id_source': None,
         'name_ar': name_ar,
         'name_ar_source': name_ar_source,
+        'name_needs_arabic': bool(latin) and not name_ar,
         'name_latin': latin,
         'name_ar_full': None,
         'name_ar_shortened': None,

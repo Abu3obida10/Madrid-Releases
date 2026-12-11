@@ -1,8 +1,12 @@
 """Which script a published name is written in.
 
 A field called player_ar that holds "Jean Claude Girumugisha" makes every reader that filters on Arabic treat a Latin
-name as an Arabic one, and puts Latin on a card that is otherwise Arabic. The name stays - a real Latin name is better
-than no name - and the field says what it is, so the reader decides instead of guessing from the field's name.
+name as an Arabic one, and puts Latin on a card that is otherwise Arabic.
+
+Owner rule 2026-12-11 (parent): a field named `_ar` never carries a Latin spelling at all. The Latin name goes in the
+Latin field, the `_ar` field is null, and the row says what is missing (`name_needs_arabic`). This module answers
+*which script a value is in* - the question a writer asks before it decides where the value belongs - and it is not a
+licence to publish Latin under an Arabic field name, which is what the earlier policy here read as.
 """
 import re
 

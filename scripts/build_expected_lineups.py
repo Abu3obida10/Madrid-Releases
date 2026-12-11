@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import backfill_scores as b365  # noqa: E402  (get_json, pick_game, ALLSCORES, C365, parse helpers)
 import fixture_match  # noqa: E402  the shared name reading: this lane adds one tolerance on top of it, below
 import formation_pitch  # noqa: E402
+import name_script  # noqa: E402  which script a published name is written in
 import lineup_carry  # noqa: E402  a resolved match keeps its game id
 import listing_ttl  # noqa: E402  how long a day's listing may be reused
 import unmapped_coverage  # noqa: E402  why a fixture is unmapped: name, kickoff, or coverage
@@ -716,11 +717,18 @@ def player(m, photo_by_id):
         return None
     a = photo_by_id.get(m.get('id')) or {}
     x, y = yard_coords(m)
+    # owner rule 2026-12-11: a field named `_ar` never carries a Latin spelling. 365 answers in Latin for the
+    # leagues it does not localise, and that answer used to be written straight into `name_ar`; it belongs in
+    # `name_latin`, with the row saying the Arabic is missing.
+    raw = text(a.get('name'))
+    name_ar = raw if name_script.script_of(raw) == 'ar' else None
+    name_latin = None if name_ar else raw
     return {
         'player_id': m.get('id'),
-        'name_ar': text(a.get('name')),
-        'name_latin': None,
-        'name_ar_source': '365scores',
+        'name_ar': name_ar,
+        'name_latin': name_latin,
+        'name_needs_arabic': bool(name_latin),
+        'name_ar_source': '365scores' if name_ar else 'missing',
         'position': pos[0],
         'position_ar': pos[1],
         # 365 answers jerseyNumber 0 when it does not know the number,

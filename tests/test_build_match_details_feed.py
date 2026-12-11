@@ -1846,3 +1846,34 @@ class ADroppedCompetitionNameDoesNotComeBack(unittest.TestCase):
         doc = {'h2h': {'matches': [{'utc': 'u1', 'home_ar': 'أ', 'away_ar': 'ب'}]}}
         self.assertEqual(b.carry_h2h_labels(doc, prev, dropped={('u2', 'ج', 'د')}), 1)
         self.assertEqual(doc['h2h']['matches'][0]['competition_ar'], 'دوري أبطال آسيا')
+
+
+class TheStripAccumulatorCoversItsFunction(unittest.TestCase):
+    """2026-12-11: `strip_generated_names` grew a fourth counter ('marker') and the accumulator in `main()` stayed
+    three keys, so the first document raised `KeyError: 'marker'` and the lane died after every row had already been
+    built - runs 171 (04:02Z) and 172 (04:28Z) both failed on it. The module imported and its own tests passed;
+    nothing ran `main()`. This asks the one question that would have caught it before a run: is every counter the
+    function returns a key the accumulator holds?"""
+
+    def test_every_counter_the_function_returns_is_a_key_of_the_accumulator(self):
+        import ast
+        returned = set(b.strip_generated_names({}))
+        self.assertTrue(returned, 'strip_generated_names returned no counters at all')
+        with open(b.__file__, encoding='utf-8') as f:
+            tree = ast.parse(f.read())
+        keys = set()
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Assign):
+                continue
+            if not any(isinstance(t, ast.Name) and t.id == '_strip_total' for t in node.targets):
+                continue
+            if not isinstance(node.value, ast.Dict):
+                continue
+            for k in node.value.keys:
+                if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                    keys.add(k.value)
+        self.assertTrue(keys, '_strip_total was not found as a literal in build_match_details_feed.py, so this test '
+                              'cannot say whether a new counter would be accumulated')
+        self.assertEqual(sorted(returned - keys), [],
+                         'strip_generated_names returns counters the accumulator in main() does not hold; the first '
+                         'document raises KeyError and the lane dies before the commit')

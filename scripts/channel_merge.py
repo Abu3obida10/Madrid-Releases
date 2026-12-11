@@ -30,6 +30,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ar_text as ar  # noqa: E402  the one Arabic fold
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
+from placeholder_values import not_a_placeholder  # a word for having nothing is not a name
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MC = os.path.join(ROOT, 'match_channels.json')
@@ -1186,6 +1187,92 @@ def carried_fields(row):
     return {k: row.get(k) for k in CARRY_FIELDS if row.get(k) not in (None, '')}
 
 
+# ------------------------------------------------------------------ commentator state
+# Pipeline parent 2026-12-11: `2026-12-11|19:45|ys:8577|ys:2530` carried a commentator from the tvguide pair and no
+# `commentator_state` at all - the file published a name and hid whether anyone had confirmed it. The field is
+# row-level, and this file derives no row-level state: a row inherits whatever the seed row carried and nothing
+# computes it here. CARRY_FIELDS is not where this belongs (every key in it is a field of one broadcast, and
+# carried_fields() is only ever called on a broadcast), so the state gets its own writer instead of a carry.
+COMMENTATOR_STATES = ('announced', 'not_listed', 'not_announced_yet', 'unknown')
+COMMENTATOR_READ_NO_NAME = 'not_announced_yet'
+
+
+def commentator_witness(row):
+    """The source that named this row's commentator, or '' when nothing on the row says where the name came from.
+
+    The name travels on the row, on the broadcast and on the pair, and only the pair records where it was read
+    (`source_label`, and `sources` with their read times). A name with no witness is one nobody can re-check, so
+    it is not a confirmation: the row says `unknown` rather than `announced`.
+    """
+    top = str(row.get('commentator_ar_source') or '').strip()
+    if top:
+        return top
+    for b in row.get('broadcasts') or []:
+        if not_a_placeholder(b.get('commentator_ar')):
+            w = str(b.get('commentator_ar_source') or b.get('source_label') or '').strip()
+            if w:
+                return w
+    for p in row.get('pairs') or []:
+        if not_a_placeholder(p.get('commentator')):
+            w = str(p.get('source_label') or '').strip()
+            if not w:
+                w = ' '.join(str(x) for x in (p.get('sources') or []) if str(x).strip()).strip()
+            if w:
+                return w
+    return ''
+
+
+def commentator_state_of(row, read_at=None):
+    """The state this row's own evidence supports.
+
+    A name with a recorded source is `announced`. A list that was read and printed nobody is `not_listed`. A
+    fixture whose page was opened and named no commentator is `not_announced_yet`. Everything else is `unknown`,
+    which is the honest word for "nobody recorded a read" - the same distinction `not_yet`/`not_listed` draws for
+    the channel.
+    """
+    if not_a_placeholder(row.get('commentator_ar')):
+        return 'announced' if commentator_witness(row) else 'unknown'
+    if row.get('commentators') or row.get('pairs'):
+        return 'not_listed'
+    if read_at:
+        return COMMENTATOR_READ_NO_NAME
+    return 'unknown'
+
+
+def fmt_states(counts):
+    """`absent=735 announced=248 ...` - one line a reader can diff between two builds."""
+    return ' '.join('%s=%d' % (k, counts[k]) for k in sorted(counts))
+
+
+def write_commentator_state(rows, reads=None):
+    """Give every row a state, and never one its own evidence contradicts.
+
+    `announced` is not inheritable (the centre's 2026-12-10 rule): a row with no name never keeps the word, however
+    many earlier builds wrote it. The other states are: a build that says nothing about a fixture does not undo a
+    read an earlier build recorded, so a carried `not_listed` / `not_announced_yet` / `unknown` survives this run's
+    silence while a carried `announced` does not.
+    """
+    reads = reads or {}
+    before, after, changed, refused = {}, {}, [], 0
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        carried = str(r.get('commentator_state') or '').strip()
+        read = reads.get(r.get('match_key')) or {}
+        read_at = str(r.get('read_attempted_at') or read.get('read_at_utc') or '').strip()
+        state = commentator_state_of(r, read_at)
+        if state == 'unknown' and carried in ('not_listed', COMMENTATOR_READ_NO_NAME, 'unknown'):
+            state = carried
+        if carried == 'announced' and not not_a_placeholder(r.get('commentator_ar')):
+            refused += 1
+        before[carried or 'absent'] = before.get(carried or 'absent', 0) + 1
+        after[state] = after.get(state, 0) + 1
+        if carried != state:
+            changed.append({'match_key': r.get('match_key'), 'from': carried or None, 'to': state})
+        r['commentator_state'] = state
+    return {'before': before, 'after': after, 'changed': changed, 'refused_announced': refused}
+
+
 def merge_match(recs_by_source, ids):
     """(platform, channel_id) -> one row. Presence beats absence; two real values are both kept."""
     keyed = {}
@@ -1852,6 +1939,17 @@ def main():
         print('zone kind written from what the page said: %d block(s)' % _kinds)
     if _self_dropped:
         print('a row named its own live key as dead or as a legacy alias: %d row(s) cleared' % _self_dropped)
+    # Pipeline parent 2026-12-11: every row leaves with the commentator state its evidence supports. Measured on
+    # the file this run replaced: 735 of 1051 rows carried no state at all, so a card could not tell "not announced
+    # yet" from "nobody looked".
+    _comm = write_commentator_state(file_rows, early_verdicts)
+    log['commentator_state'] = {'before': _comm['before'], 'after': _comm['after'],
+                                'changed': len(_comm['changed']),
+                                'refused_announced_with_no_name': _comm['refused_announced'],
+                                'samples': _comm['changed'][:20]}
+    print('commentator state: %d row(s) changed | before %s | after %s | a carried `announced` refused on %d row(s) '
+          'with no name' % (len(_comm['changed']), fmt_states(_comm['before']), fmt_states(_comm['after']),
+                            _comm['refused_announced']))
     doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
     if write:
         changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',

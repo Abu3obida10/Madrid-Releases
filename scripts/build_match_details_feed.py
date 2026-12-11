@@ -261,6 +261,13 @@ def needs_365(doc, prev_doc=None):
     for block in ('venue', 'referee', 'round'):
         if not doc.get(block):
             return True
+    # 2026-12-11 (parent): the per-player numbers travel in the same 365 read as the venue and the referee, and
+    # this asked only about those three blocks - so a finished row with a complete header never asked, and 554 of
+    # them published no player block and no reason for its absence. A finished match that carries no numbers is a
+    # row with something to ask for.
+    if (str(doc.get('status') or '') == 'finished' and not doc.get('player_stats')
+            and not (doc.get('absent') or {}).get('player_stats')):
+        return True
     if not isinstance(prev_doc, dict):
         return False
     was = field_values(prev_doc) or {}
@@ -5955,7 +5962,8 @@ def player_stats_verdict(reply, game_id, home_ar, away_ar, kickoff_utc=None):
 # tests/test_details_a_carried_reason_is_not_repeated.py, so a new branch that forgets it here fails there.
 REASON_WORDING = {
     'player_stats': ('read_failed (365', 'the 365 game names ', 'not_played_yet:',
-                     'the 365 game finished and states no per-player numbers'),
+                     'the 365 game finished and states no per-player numbers',
+                     'no_365_id:', 'outside_resolver_days:'),
 }
 
 
@@ -6390,6 +6398,10 @@ def main():
     _prev_index_doc = load(INDEX) or {}
     prev_index = _prev_index_doc.get('matches') or {}
     g365 = load_365_ids()
+    # 2026-12-11 (parent): the days the resolver carries a fixture for at all, proved or not. A finished match with
+    # no id on a day the resolver never looked at and one on a day it read and proved nothing are two different
+    # facts, and the reason a row publishes now says which one it is.
+    g365_days = {str(k).split('|')[0] for k in ((load(G365_FILE) or {}).get('fixtures') or {})}
     unread = 0
     not_probed_on_probed = 0
     coach_photo_only = 0
@@ -7026,6 +7038,12 @@ def main():
                         doc.setdefault('absent', {})[_f] = (
                             'read_failed (365, %s): the 365 game for this fixture could not be read this '
                             'cycle, so no source states it' % _e365)
+                # The player numbers ride in the same read, so a read that failed is also why there are none: the
+                # row states the same failure rather than leaving the block absent with nothing said about it.
+                if not doc.get('player_stats'):
+                    doc.setdefault('absent', {})['player_stats'] = (
+                        'read_failed (365, %s): the 365 game for this fixture could not be read this cycle, so '
+                        'no per-player numbers were read' % _e365)
             fill_from_365(doc, _g365, fid, restate=(_fid_from == 'provenance'))
             # The player numbers travel in the same read as the venue and the referee: the game is already here,
             # so this is a second look at one response rather than a new request. A game with no player numbers
@@ -7051,6 +7069,21 @@ def main():
                                 ((_g_365.get('officials') or [{}])[0] or {}).get('name')))
                 for _f in ('venue', 'referee'):
                     _cov_not_read[_f] = [n for n in (_cov_not_read.get(_f) or []) if n != S_365]
+
+        # 2026-12-11 (parent): a finished match that carries no per-player numbers says which fact stops it. The
+        # read above only happens when a proved 365 id exists, so a row without one kept no numbers and no reason:
+        # 498 of the 554 published that way. The two facts are different and the sentence says which one it is.
+        if (str(doc.get('status') or '') == 'finished' and not doc.get('player_stats')
+                and not (doc.get('absent') or {}).get('player_stats')):
+            _mk_day = str(mk).split('|')[0]
+            if _mk_day not in g365_days:
+                doc.setdefault('absent', {})['player_stats'] = (
+                    'outside_resolver_days: the id resolver carries no fixture for %s at all, so no 365 game was '
+                    'proved for this match and its per-player numbers were never asked for' % _mk_day)
+            else:
+                doc.setdefault('absent', {})['player_stats'] = (
+                    'no_365_id: the resolver read this day and proved no 365 game for this fixture, and no other '
+                    'source states its per-player numbers')
 
         # the attempt path's own match page: filled after the 365 game and the centre, so it adds the fields they
         # do not carry (the coach of each side) instead of replacing an Arabic venue with a Latin one.

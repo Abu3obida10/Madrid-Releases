@@ -483,6 +483,95 @@ def keys_still_carried(root, moved):
     return rows
 
 
+PAGE_READ_KINDS = ('own_read', 'match_page', 'page_read')
+
+
+def _read_is_the_fixtures_own_page(src):
+    """A day listing is not the fixture's page: it is one row among every match of that day.
+
+    The listing is how the walker finds the fixture, and it repeats whatever slot the list prints - including the
+    slot nine fixtures of a round share. Only a read of the fixture's own page states this match's kickoff, so only
+    that read can weigh against a pin.
+    """
+    if not isinstance(src, dict):
+        return False
+    kind = str(src.get('kind') or '').strip().lower()
+    if kind == 'listing_read':
+        return False
+    url = str(src.get('url') or '')
+    if 'match_date_to' in url or 'scoreboard?dates=' in url:
+        return False
+    return kind in PAGE_READ_KINDS or '/match/' in url
+
+
+def _pin_strength(pin):
+    """The number of independent pages a pin states: the page it was read from, plus each corroboration.
+
+    The file's own rule is that a correction is a time two independent pages state. A pin with no corroboration is
+    one read, not a correction, and it is weighed as one.
+    """
+    ev = pin.get('evidence') if isinstance(pin.get('evidence'), dict) else {}
+    return 1 + len([c for c in (ev.get('corroborated_by') or []) if str(c).strip()])
+
+
+def _agreeing_page_reads(row, newer_than=''):
+    """The row's own reads that state the row's time, from the fixture's page, optionally newer than a stamp."""
+    out = []
+    for src in (row.get('kickoff_sources') or []):
+        if not isinstance(src, dict):
+            continue
+        if str(src.get('value_utc') or '') != str(row.get('kickoff_utc') or ''):
+            continue
+        if newer_than and not (str(src.get('read_at_utc') or '') > newer_than):
+            continue
+        if not _read_is_the_fixtures_own_page(src):
+            continue
+        out.append(src)
+    return out
+
+
+def carry_pin_evidence(pins_doc, centre_doc):
+    """C. A pin's evidence is written onto the row it settled, so the row is not read as unsourced.
+
+    A pin's evidence lives in data/kickoff_pins.json, and a reader of the centre sees only the row. A row whose time
+    came from a pin therefore published a time with nothing behind it, and a later patch called that row unsourced
+    while it was the best-sourced row in the set. The row carries the pin's evidence and says where it came from.
+    """
+    rows = centre_doc.get('matches') or []
+    carried = []
+    for pin in pins_doc.get('corrections') or []:
+        want = str(pin.get('kickoff_utc') or '')
+        if not want:
+            continue
+        if _pin_strength(pin) < 2:
+            # the file's own rule: a correction is a time two independent pages state. A single read is a read, and
+            # a row backed by one is not a row the lane can call recorded on that alone.
+            continue
+        for row in rows:
+            if str(row.get('home_team_id') or '') != str(pin.get('home_team_id') or '') or \
+                    str(row.get('away_team_id') or '') != str(pin.get('away_team_id') or ''):
+                continue
+            if str(row.get('kickoff_utc') or '') != want:
+                continue
+            touched = False
+            if not row.get('kickoff_evidence'):
+                ev = dict(pin.get('evidence') or {})
+                ev['pin_evidence_from'] = 'data/kickoff_pins.json'
+                ev['pin_note_ar'] = pin.get('note_ar')
+                row['kickoff_evidence'] = ev
+                touched = True
+            # a row a pin states is not unrecorded: the state is what a later reader weighs the row by, and a row
+            # with two pages behind it publishing `unrecorded` is a row a patch will call unsourced
+            if str(row.get('kickoff_state') or '') in ('', 'unrecorded'):
+                row['kickoff_state'] = 'recorded'
+                touched = True
+            if not touched:
+                continue
+            carried.append({'match_key': row.get('match_key'), 'kickoff_utc': want,
+                            'pin_sources': _pin_strength(pin)})
+    return carried
+
+
 def retire_contradicted_pins(pins_doc, centre_doc, moved):
     """D. A pin on a fixture step C moved leaves `corrections`, with both readings named."""
     if not moved:
@@ -506,10 +595,12 @@ def retire_contradicted_pins(pins_doc, centre_doc, moved):
             continue
         ev = pin.get('evidence') if isinstance(pin.get('evidence'), dict) else {}
         pin_read = str(ev.get('read_at_utc') or '')
-        backing = [x for x in (row.get('kickoff_sources') or [])
-                   if isinstance(x, dict) and str(x.get('value_utc') or '') == str(row.get('kickoff_utc'))
-                   and str(x.get('read_at_utc') or '') > pin_read]
-        if not backing:
+        # newer is not stronger: the pin stands unless the row's own pages outnumber the pages the pin states, and
+        # only a read of the fixture's page counts - a day listing agrees with whatever slot the list prints
+        pin_sources = _pin_strength(pin)
+        backing = _agreeing_page_reads(row, newer_than=pin_read)
+        row_sources = len(_agreeing_page_reads(row))
+        if not backing or row_sources <= pin_sources:
             keep.append(pin)
             continue
         retired.append(dict(pin, retired_why=(
@@ -549,6 +640,7 @@ def main(argv=None):
                            for r in centre_doc.get('matches') or []]) if r]
     moved = follow_declared_rekey(centre_doc, channels)
     retired = retire_contradicted_pins(pins, centre_doc, moved)
+    carried = carry_pin_evidence(pins, centre_doc)
     migrated = migrate_keys(a.root, moved)
     audited = list(moved)
     if a.audit_key:
@@ -576,6 +668,9 @@ def main(argv=None):
     print('rekeys followed: %d' % len(moved))
     for m in moved:
         print('  %s -> %s (%s -> %s)' % (m['from'], m['to'], m['was'], m['now']))
+    print('pin evidence carried onto the row: %d' % len(carried))
+    for c in carried:
+        print('  %s | pin %s (%d page(s))' % (c['match_key'], c['kickoff_utc'], c['pin_sources']))
     print('pins retired: %d' % len(retired))
     for p in retired:
         print('  %s x %s %s | pin %s -> %s' % (p.get('home_team_id'), p.get('away_team_id'), p.get('date'),

@@ -57,6 +57,11 @@ class CompetitionTablesPushLoop(unittest.TestCase):
                      'json.dump({"generated_at": "x", "files": {"n": 1}}, open(p, "w"))\n')
         with open(os.path.join(self.work, 'scripts', 'push_verify.py'), 'w', encoding='utf-8') as fh:
             fh.write('import sys\nsys.exit(0)\n')
+        # the step runs its own suite before pushing; this harness is about the retry loop, so the fixture carries a
+        # suite that passes. Without the file the step died on 'can't open file scripts/run_tests.py' - a harness gap
+        # that read as a publish failure.
+        with open(os.path.join(self.work, 'scripts', 'run_tests.py'), 'w', encoding='utf-8') as fh:
+            fh.write('import sys\nprint("fixture suite: ok")\nsys.exit(0)\n')
         # the step pushes through scripts/push.sh; the guard itself is proved in tests/test_push_script.py, and this
         # harness is about the loop, so the fixture carries a guard that runs the command it is given.
         with open(os.path.join(self.work, 'scripts', 'push.sh'), 'w', encoding='utf-8') as fh:

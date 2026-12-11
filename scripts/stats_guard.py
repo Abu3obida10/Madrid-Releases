@@ -197,8 +197,12 @@ def main(argv):
     compared = '--root' not in argv
     ok = True
     if compared:
+        # 2026-12-11 (parent 06:41): only `no_centre` moves with the data - it counts rows the competition fence
+        # took out of the centre, and it fell 135 -> 0 on 2026-12-11 when the stats build was fixed. `dangling_key`
+        # is a defect, not a measurement, so a fall there still fails the run: a movable defect is a regression
+        # that leaves through the door the baseline was meant to close.
         ok = guard_baseline.compare('stats_guard', {'no_centre': len(fenced), 'dangling_key': len(dead_targets)},
-                                    guard_baseline.path_for(__file__))
+                                    guard_baseline.path_for(__file__), moving={'no_centre'})
     # 2026-12-11 (parent): a line that says FAIL inside a run that exits 0 is a trap - the next reader takes it for
     # a failure and deletes the check that protects the recorded rows. The word is the verdict, so it comes from the
     # list the line is in: `problems` is a defect, `recorded` is a number that is known and counted against a baseline.

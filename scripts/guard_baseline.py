@@ -57,6 +57,12 @@ def compare(guard, counts, path, moving=False, out=print):
     lineup document in the repo, so matches ageing out lower it without anything being fixed. A fall there is a
     number to bring down, not a failure. Everywhere else a fall is a failure too, because a recorded number that
     stops being the number lets the next regression pass underneath it.
+
+    It is per count, not per guard (parent 2026-12-11 06:41: "moving per-count هو التصميم الصح"). True means every
+    count here tracks the data; a collection of names means only those do. A guard that mixes the two - stats_guard
+    reads `no_centre` off the data and `dangling_key` off a defect - must not make its defect movable to keep its
+    data quiet. A defect that falls is still a defect, and a line that moves for both hides the next regression:
+    a guard that fails when it is right teaches everyone to ignore it, and then it stops being a guard.
     """
     known = read(path)
     if not known:
@@ -77,7 +83,7 @@ def compare(guard, counts, path, moving=False, out=print):
             out('GREW     %s: %s %d, recorded %d in %s' % (guard, name, now, was, path))
             bad.append(name)
         elif now < was:
-            if moving:
+            if moving is True or (moving and name in moving):
                 out('LOWER    %s: %s %d, recorded %d - bring the line down to %d in %s'
                     % (guard, name, now, was, now, path))
             else:

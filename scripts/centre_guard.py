@@ -328,7 +328,16 @@ def main(argv):
                                  'index_missing': 0 if index_stated is None else len(index_stated),
                                  'index_unlisted_no_kickoff': (0 if index_no_kickoff is None
                                                                else len(index_no_kickoff))},
-                                guard_baseline.path_for(__file__))
+                                guard_baseline.path_for(__file__),
+                                # 2026-12-11 (parent 06:41: "centre_guard كمان عنده نفس العيب، ضيفه بنفس الشكل"):
+                                # the two name counts move with the data. `two_names` and `one_id_two_names` count how
+                                # many names the centre states twice, so a fall there is the names line working, not
+                                # a measurement that stopped - and a guard that goes red when it is right teaches
+                                # everyone to ignore it. The other four stay still: `missing_in_scope`,
+                                # `centre_only`, `kickoff_vs_key` and `key_declares_time_row_silent` count fixtures
+                                # that are absent or wrong, and a defect that falls is still a defect until the
+                                # baseline is brought down with it.
+                                moving={'two_names', 'one_id_two_names'})
     # Owner 2026-12-09 (parent, 19:28): "MISSING يبقى blocking-class. ماتش موجود في القنوات ومش في المركز = صف مش
     # هيظهر على الشاشة، ومحدش هيسأل عنه. مش تنبيه - حجب." So it is not held at a recorded number like the two name
     # counts: a single missing fixture fails this guard whatever the baseline says, because the baseline could be

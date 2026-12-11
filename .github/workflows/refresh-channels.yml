@@ -31,6 +31,49 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      # 2026-12-12: refresh-lineups ran every three minutes and died every three minutes for eight hours, and
+      # nothing said so. It was not a stuck run: a test at push time failed, so the build never committed, and
+      # cycle_stamp.json - which is written by the commit - never moved. The owner found it by opening the app.
+      #
+      # A guard inside refresh-lineups could not have caught this: every step of it that could have complained runs
+      # before the failing one, and the failing one is the last. This guard lives in a lane that does commit, and it
+      # reads the stamp each lane writes for itself, so a lane that goes quiet is red by name on this lane's next fire.
+      #
+      # A guard can only watch what it can reach: if every scheduled workflow stops, this one stops too. That case is
+      # not silent for long - the whole repository stops committing - and it is a different failure from this one,
+      # which was one lane of six.
+      - name: Every lane published inside three of its own cadences
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime, json, sys
+          stamp = json.load(open('cycle_stamp.json', encoding='utf-8'))
+          lanes = stamp.get('lanes') or {}
+          if not lanes:
+              print('::error::cycle_stamp.json carries no lanes: nothing can be watched')
+              sys.exit(1)
+          now = datetime.datetime.now(datetime.timezone.utc)
+          stale = []
+          for name in sorted(lanes):
+              lane = lanes[name] or {}
+              last = lane.get('last_run_at')
+              cadence = int(lane.get('cadence_min') or 30)
+              if not last:
+                  stale.append((name, None, cadence))
+                  continue
+              at = datetime.datetime.fromisoformat(last.replace('Z', '+00:00'))
+              age = (now - at).total_seconds() / 60
+              print('%-10s last published %s, %4.0f minutes ago (cadence %d min)' % (name, last, age, cadence))
+              if age > 3 * cadence:
+                  stale.append((name, age, cadence))
+          if stale:
+              for name, age, cadence in stale:
+                  if age is None:
+                      print('::error::%s has never published a run time' % name)
+                  else:
+                      print('::error::%s has not published for %.0f minutes, three cadences of %d' % (name, age, cadence))
+              sys.exit(1)
+          PY
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_channels_side_order
       - name: Refresh, state, commit, push (re-runs on top of the latest main if the push races)

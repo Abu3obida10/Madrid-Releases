@@ -69,12 +69,37 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
+  # the first step cancels a run of this workflow that has been waiting for a runner too long
+  actions: write
 jobs:
   shards:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # 2026-12-12: this lane stood still from 15:57Z to 23:40Z - fifteen cycles - and nothing said so. The
+      # concurrency group is `lineups-near-kickoff` with cancel-in-progress: false, so a run waiting for a runner
+      # holds the group, and the job's timeout-minutes starts counting once the job runs, not while it waits. Every
+      # fire behind it was superseded before its first step, so no step failed and no log carried the stall.
+      #
+      # The watchdog that makes a quiet lane red lives in refresh-channels.yml, not here: a guard inside a workflow
+      # that is not starting never runs, and that was exactly this failure.
+      - name: Clear a run of this lane that has been waiting for a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          now=$(date -u +%s)
+          gh api "repos/${{ github.repository }}/actions/workflows/refresh-lineups.yml/runs?per_page=30" \
+            --jq '.workflow_runs[] | select((.status == "queued") or (.status == "waiting")) | "\(.id) \(.created_at)"' \
+          | while read -r rid created; do
+              [ -z "${rid:-}" ] && continue
+              age=$(( now - $(date -u -d "$created" +%s) ))
+              if [ "$age" -gt 1200 ]; then
+                echo "run $rid has been waiting ${age}s for a runner: cancelling it so this fire can take the group"
+                gh api -X POST "repos/${{ github.repository }}/actions/runs/$rid/cancel" || true
+              fi
+            done
       - name: Is a fixture inside the lineups window around now?
         id: gate
         env:
@@ -141,6 +166,8 @@ jobs:
         # runs unchanged in this lane's SUITE_CMD at the push, after the file is written.
         run: python3 scripts/run_tests.py tests.test_lineups_near_kickoff tests.test_lineup_shards tests.test_index_lineups_window tests.test_expected_lineups tests.test_page_cache
       - name: Read those XIs, rebuild today and tomorrow, commit
+        # a step timeout is the ceiling that covers a step; the job's own covers all of them together
+        timeout-minutes: 12
         if: steps.gate.outputs.count != '0'
         env:
           # 2026-12-08: inside the workspace, so actions/cache can keep it between fires. A cache in the

@@ -1,0 +1,50 @@
+diff --git a/worker/madrid-live.deployed b/worker/madrid-live.deployed
+index bab4ded0..be97fbb6 100644
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -366,7 +366,7 @@ function mlFillFinal(r,t,at){
+     const ts=at||new Date().toISOString();
+     const sc=(r.score&&typeof r.score==='object')?Object.assign({},r.score,{home:h,away:a,as_of:ts}):{home:h,away:a,as_of:ts};
+     return Object.assign({},r,{status:'finished',minute:null,score_home:h,score_away:a,read_at_utc:ts,score_as_of_utc:ts,
+-      score_is_current:true,score_unknown:null,overlay_source:'worker-ticks',ticks_status:t.status||null,
++      score_unknown:null,overlay_source:'worker-ticks',ticks_status:t.status||null,
+       ticks_status_text:t.status_text||null,score_source:t.score_source||null,score_state:(t.score_state||null),score:sc});
+   }
+   if(fin&&h==null&&a==null){
+@@ -472,7 +472,14 @@ export class Hub{
+       // which excludes kicks. A goal-event count is not safe there either: Spain U17 v Argentina U17 published 2-3 because
+       // one Argentina kick was logged as a goal at minute 120. No Tr means no score - null, and score_state says why.
+       if(__kicks){ if(__lf0&&Array.isArray(__lf0.score)){ hg=__lf0.score[0]; ag=__lf0.score[1]; scoreSource='livescore_tr'; } else { hg=null; ag=null; scoreSource=null; scoreState='penalties_unknown'; } }
+-      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:m.status365||m.status,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,score_is_current:(!!scoreSource&&scoreSource!=='365_goal_events'),last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE'}; const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
++      // 2026-12-11 (parent): `score_is_current` is gone from this row. It was computed as
++      // `!!scoreSource && scoreSource !== '365_goal_events'`, which measures where the score came from and calls it
++      // current: on the 16:10Z served ticks it read true on 233 finished rows whose score had been read 6.7 days
++      // earlier. Nothing in the app reads it - `git grep score_is_current` is empty on all ten branches (main,
++      // release, alpha25/alpha26, preview-*, live-score-from-lane, match-details-lane, standings-wip) - so the
++      // honest change is removal, not a second meaning for the same word. Freshness has its own fields: `stale`,
++      // `score_read_age_s`, `read_at_utc`, and `stale` already says so for a live row past 180 s.
++      else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:m.status365||m.status,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE'}; const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
+         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
+         // match. In those phases the minute stops being a number, the phase gets its own token, and the moment the
+@@ -517,9 +524,9 @@ export class Hub{
+         continue; }
+       ms[f.key]={held_events:0,minute:null,minute_text:null,minute_at:null,status_text:'Delayed',status:'delayed',status_source:'schedule',
+         delayed:true,kickoff_utc:new Date(f.ko).toISOString(),delayed_since_utc:new Date(f.ko+300e3).toISOString(),minutes_past_kickoff:Math.floor(late/60000),
+-        score_365_folded:null,shootout:null,score_source:null,score_is_current:false,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
++        score_365_folded:null,shootout:null,score_source:null,covered_by:{telegram:'not_seen_yet','365scores':'not_mapped_or_not_live'},
+         home_goals:0,away_goals:0,last_event_seq:0,events:[],confidence:{score:'none',baseline:'schedule'},seen_by:[],stale:false,coverage:'score_only'}; }
+-    /* 2026-12-09 (parent 04:52Z): a SCHEDULE-generated LIVE status may not outlive the lane's 3 h window. With a score it becomes FT, without one UNKNOWN, and a stale row never claims a current score. */ for(const __k of Object.keys(ms)){const row=ms[__k];if(String(row.status_source||'')==='schedule'&&String(row.status||'').toUpperCase()==='LIVE'){const ko=Date.parse(__k.slice(0,10)+'T'+__k.slice(11,16)+':00Z');if(ko&&now-ko>3*3600e3){row.status=(row.home_goals!=null&&row.away_goals!=null)?'FT':'UNKNOWN';row.status_note='schedule status past the 3 h window';row.status_source='schedule_window_guard';}}row.status_stale=(row.stale===true);if(row.stale===true)row.score_is_current=false;}
++    /* 2026-12-09 (parent 04:52Z): a SCHEDULE-generated LIVE status may not outlive the lane's 3 h window. With a score it becomes FT, without one UNKNOWN, and a stale row never claims a current score. */ for(const __k of Object.keys(ms)){const row=ms[__k];if(String(row.status_source||'')==='schedule'&&String(row.status||'').toUpperCase()==='LIVE'){const ko=Date.parse(__k.slice(0,10)+'T'+__k.slice(11,16)+':00Z');if(ko&&now-ko>3*3600e3){row.status=(row.home_goals!=null&&row.away_goals!=null)?'FT':'UNKNOWN';row.status_note='schedule status past the 3 h window';row.status_source='schedule_window_guard';}}row.status_stale=(row.stale===true);}
+     /* 2026-12-10 (parent 17:00Z): the app's freshness gate reads this file's build time, and the file is rebuilt on every
+        request, so a match whose score stopped being read still looks live. A row's score is as old as the read behind it:
+        lastSeenAt is stamped at every read that can move a score (365 detail, 365 list, telegram), and the row's own stale
+@@ -646,7 +653,7 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
+       if(mlDelayedTick(t)){
+         const atD=new Date(now).toISOString();
+         rows.push(Object.assign({},r,{status:'scheduled',status_note:'delayed',minute:null,
+-          score_home:null,score_away:null,score:null,score_as_of_utc:null,score_is_current:false,
++          score_home:null,score_away:null,score:null,score_as_of_utc:null,
+           overlay_source:'worker-ticks',ticks_status:t.status||null,ticks_status_text:t.status_text||null,
+           minutes_past_kickoff:(t.minutes_past_kickoff==null?null:t.minutes_past_kickoff)}));
+         touched++; if(sample.length<40) sample.push(r.match_key);

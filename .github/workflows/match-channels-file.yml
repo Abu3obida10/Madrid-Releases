@@ -18,6 +18,15 @@ on:
   schedule:
     # offset from the 30-minute lane so the two writers do not meet in the same concurrency group
     - cron: '5,35 * * * *'
+  # 2026-12-11 (parent): the cron is a fallback, not the clock. Measured on this workflow's twenty most recent runs:
+  # they span 34.7 hours, one every ~104 minutes, against a schedule that asks for one every 30. refresh-channels-30's
+  # twenty most recent span 6h40m - one every ~20 minutes - because madrid-centre-dispatch fires it and nothing fires
+  # this lane. So this lane now runs when that one finishes: its completion is a better clock than any cron here, and
+  # it needs no token, no dispatcher change and no new moving part. The two gates below keep a chain from stampeding:
+  # the job does not run on a failed upstream, and it does not rebuild when the upstream wrote nothing newer.
+  workflow_run:
+    workflows: ["refresh-channels-30"]
+    types: [completed]
 concurrency:
   group: match-channels-file
   cancel-in-progress: true
@@ -25,6 +34,10 @@ permissions:
   contents: write
 jobs:
   channels-file:
+    # A chained run is only worth starting when the upstream lane reached the point where the channel layers are
+    # written. A failed run may have written half a layer, and publishing what that left would be worse than waiting
+    # for the cron. The cron and a manual dispatch are never gated by this.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     # One lane pushes to main at a time. This is job-level on purpose: the workflow keeps its own group, so
     # this lane still cannot overlap itself, and the lock below is held only while this job runs. The lock is
     # global across the repository, so a lane whose job is longer than this one delays it - which is why only
@@ -36,9 +49,78 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - name: Is there anything newer than the served file?
+        id: gate
+        # Chained runs land every ~20 minutes, and most of them carry no change to the layers this lane consumes.
+        # Rebuilding on those would rewrite the file every twenty minutes for nothing, which is the stamp-only
+        # churn this repo already has a tool to strip. Compared on the files' own stamps and not their mtimes: a
+        # fresh checkout stamps every file with the time it was checked out.
+        run: |
+          FRESH=$(python3 - <<'PY'
+          import datetime as dt, json, os, subprocess, sys
+          LAYERS = ('channel_ys_layer.json', 'fixture_layer.json', 'pipeline/ys_day_layer.json',
+                    'pipeline/channel_listing_layer.json')
+          # 2026-12-11 (parent): the layers are not the only input. The name corrections, the fill and the order
+          # steps are code and data in this repo, and a fix that lives there - the hamza spelling on 2026-12-11 was
+          # one - changes the file without moving any layer. A gate that watched only the layers would refuse to
+          # run on exactly the runs that carry a fix, so the newest commit to these paths counts as newer too.
+          CODE = ('scripts/refresh_channels.py', 'scripts/merge_channel_fill.py', 'scripts/build_broadcasts.py',
+                  'scripts/channel_merge.py', 'scripts/channels_side_order.py', 'scripts/apply_kickoff_contract.py',
+                  'scripts/backfill_pair_pages.py', 'data/name_corrections.json')
+          STAMPS = ('updated', 'updated_at', 'generated_at', 'last_read_at')
+
+          def commit_time(paths):
+              try:
+                  out = subprocess.run(['git', 'log', '-1', '--format=%cI', '--'] + list(paths),
+                                       capture_output=True, text=True, check=True).stdout.strip()
+              except Exception:
+                  return None
+              if not out:
+                  return None
+              try:
+                  return dt.datetime.fromisoformat(out).astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+              except Exception:
+                  return None
+
+          def stamp(path):
+              if not os.path.exists(path):
+                  return None
+              try:
+                  doc = json.load(open(path, encoding='utf-8'))
+              except Exception:
+                  return None
+              if not isinstance(doc, dict):
+                  return None
+              for k in STAMPS:
+                  v = doc.get(k)
+                  if isinstance(v, str) and v.strip():
+                      return v
+              return None
+
+          served = stamp('match_channels.json')
+          newest = None
+          for name in LAYERS:
+              at = stamp(name)
+              if at and (newest is None or at > newest[1]):
+                  newest = (name, at)
+          code_at = commit_time(CODE)
+          if code_at and (newest is None or code_at > newest[1]):
+              newest = ('the last commit to the builder and its corrections', code_at)
+          if newest and (served is None or newest[1] > served):
+              print('::notice::%s is at %s, later than the served file at %s'
+                    % (newest[0], newest[1], served or 'no stamp'), file=sys.stderr)
+              print('yes')
+          else:
+              print('::notice::no layer is newer than the served file (%s against %s); this run rebuilds nothing'
+                    % ((newest[1] if newest else 'no layer file'), served or 'no stamp'), file=sys.stderr)
+              print('no')
+          PY
+          )
+          echo "fresh=$FRESH" >> "$GITHUB_OUTPUT"
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_merge_channel_fill tests.test_build_broadcasts tests.test_channel_merge tests.test_channels_side_order tests.test_feed_stamp tests.test_stamp_feed_freshness tests.test_ys_day_fixtures tests.test_a_page_is_backfilled_from_the_read tests.test_one_spelling_per_channel tests.test_one_lane_publishes_match_channels
       - name: Build match_channels.json
+        if: steps.gate.outputs.fresh == 'yes'
         run: |
           MC_YS_PAGES=2 MC_YS_GAP=20 python3 scripts/refresh_channels.py
           python3 scripts/merge_channel_fill.py --write
@@ -56,8 +138,10 @@ jobs:
           # kickoff contract to a lane whose copy is discarded.
           python3 scripts/apply_kickoff_contract.py --write
       - name: Say when the file was last looked at
+        if: steps.gate.outputs.fresh == 'yes'
         run: python3 scripts/stamp_feed_freshness.py
       - name: State, commit, push
+        if: steps.gate.outputs.fresh == 'yes'
         run: |
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check || true

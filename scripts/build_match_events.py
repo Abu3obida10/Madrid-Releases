@@ -20,6 +20,7 @@ Rules this builder keeps:
 
 Usage: build_match_events.py [--hours-back 48] [--hours-ahead 0] [--limit N] [--budget-seconds S]
 """
+import name_script
 import argparse, datetime as dt, difflib, json, os, re, sys, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -339,6 +340,7 @@ def scorer_list(events):
                 s['merged_spellings'] = len(s['names_seen']) - 1
             continue
         s = {'team': r['team'], 'player_ar': r.get('player_ar'),
+             'player_script': name_script.script_of(r.get('player_ar')),
              'name_state': r.get('name_state'), 'player_photo': r.get('player_photo'),
              'player_id': pid, 'grouped_by': 'player_id' if pid else 'name',
              'minutes': [r['minute']]}

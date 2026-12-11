@@ -745,8 +745,11 @@ class AGoalTheLaneStatesReachesTheRow(unittest.TestCase):
 
     def test_the_shape_is_the_one_the_details_documents_publish(self):
         g = self._apply(self.TICK)['goals'][0]
-        self.assertEqual(sorted(g), ['assist_ar', 'minute', 'player_ar', 'player_photo', 'source', 'source_urls',
-                                     'state', 'team', 'type'])
+        # one shape, widened on purpose (parent 2026-12-11): a name field says which script it is written in, on
+        # every goal row, so a reader never has to guess from the field's name. The set stays single and exact -
+        # this is the guard that stops a second shape appearing on a second screen.
+        self.assertEqual(sorted(g), ['assist_ar', 'assist_script', 'minute', 'player_ar', 'player_photo',
+                                     'player_script', 'source', 'source_urls', 'state', 'team', 'type'])
         self.assertEqual((g['type'], g['source_urls']), ('goal', []))
 
     def test_an_empty_event_list_is_a_list_and_not_a_gap(self):

@@ -27,6 +27,7 @@ Rules it follows (docs/publishing-rules.md):
 
 Usage: build_match_center.py [--no-network] [--print-summary]
 """
+import name_script
 import argparse
 
 import apply_follow_flags  # the follow flag and its stamp, one owner for the rule
@@ -1348,6 +1349,7 @@ def tick_scorers(tick):
         # the tick is the 365 game detail, which is the provenance match_scorers.json already publishes for the
         # entries it backfilled from the same feed - the same label, not a new one
         out[side].append({'player': e.get('player_name') or None, 'minute': e.get('minute'),
+                          'player_script': name_script.script_of(e.get('player_name')),
                           'type': 'goal', 'photo': e.get('player_photo'),
                           'state': 'live_ticks_365'})
     return out

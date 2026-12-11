@@ -28,6 +28,7 @@ already publish (stats, events, h2h).
 
 Usage: build_match_details_feed.py [--write] [--limit N] [--only-match KEY]
 """
+import name_script
 import difflib
 import calendar
 import datetime
@@ -3300,16 +3301,20 @@ def goals_block(events, scorers, match_key=None):
         if (e.get('type') or '') not in ('goal', 'penalty_goal', 'own_goal'):
             continue
         out.append({'minute': e.get('minute'), 'team': e.get('team'), 'player_ar': e.get('player_ar'),
+                    'player_script': name_script.script_of(e.get('player_ar')),
                     'player_photo': e.get('player_photo'), 'type': e.get('type'),
-                    'assist_ar': e.get('assist_ar'), 'state': e.get('state'),
+                    'assist_ar': e.get('assist_ar'),
+                    'assist_script': name_script.script_of(e.get('assist_ar')), 'state': e.get('state'),
                     'source_urls': e.get('source_urls') or []})
     if out:
         return out
     for side in ('home', 'away'):
         for s in ((scorers or {}).get(side) or []):
             out.append({'minute': s.get('minute'), 'team': side, 'player_ar': s.get('player'),
+                        'player_script': name_script.script_of(s.get('player')),
                         'player_photo': s.get('photo'), 'type': s.get('type'), 'assist_ar': None,
-                        'state': None, 'source_urls': [witness['url']] if witness else []})
+                        'assist_script': None, 'state': None,
+                        'source_urls': [witness['url']] if witness else []})
     return out or None
 
 

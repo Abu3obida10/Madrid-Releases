@@ -21,6 +21,7 @@ it - the paused snapshot is the published state); 3 when the lane could not be r
 unreadable lane: this sentence said it did, live-lane-mirror.yml believed it, and that is how a run that never
 read the lane went green. scripts/mirror_exit.py owns what each code means for the run.
 """
+import name_script
 import argparse, datetime as dt, io, json, os, re, sys, time, urllib.request
 
 from feed_stamp import save_feed
@@ -403,6 +404,8 @@ def lane_goals(t, home_ar=None, away_ar=None):
         fallback = None if nm else (('هدف %s' % team_ar) if isinstance(team_ar, str) and team_ar.strip() else None)
         out.append({'minute': m, 'team': team,
                     'player_ar': nm or fallback,
+                    'player_script': name_script.script_of(nm),
+                    'assist_script': name_script.script_of(asst.strip() if isinstance(asst, str) else None),
                     'player_photo': (e.get('player_photo') or None) if isinstance(e.get('player_photo'), str) else None,
                     'type': 'goal',
                     'assist_ar': asst.strip() if isinstance(asst, str) and asst.strip() else None,

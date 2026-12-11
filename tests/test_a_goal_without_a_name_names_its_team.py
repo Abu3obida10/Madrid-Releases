@@ -31,10 +31,21 @@ class GoalNameTest(unittest.TestCase):
                              "يابلونك", "سبارتاك")
         self.assertEqual(gs[0]["player_ar"], "أحمد سيد")
 
+    def test_a_fallback_name_has_no_script_because_it_is_not_a_name(self):
+        gs, _ = L.lane_goals(_tick({"type": "goal", "minute": 34, "team": "home"}), "يابلونك", "سبارتاك")
+        self.assertIsNone(gs[0]["player_script"])
+
+    def test_a_latin_name_says_latin_and_an_arabic_one_says_ar(self):
+        gs, _ = L.lane_goals(_tick({"type": "goal", "minute": 5, "team": "home", "player_name": "Fiston Mayele"},
+                                   {"type": "goal", "minute": 6, "team": "away", "player_name": "أحمد سيد"}),
+                             "يابلونك", "سبارتاك")
+        self.assertEqual([g["player_script"] for g in gs], ["latin", "ar"])
+
     def test_the_row_keeps_the_one_shape(self):
         gs, _ = L.lane_goals(_tick({"type": "goal", "minute": 34, "team": "home"}), "يابلونك", "سبارتاك")
-        self.assertEqual(sorted(gs[0]), sorted(["minute", "team", "player_ar", "player_photo", "type",
-                                                "assist_ar", "state", "source_urls", "source"]))
+        self.assertEqual(sorted(gs[0]), sorted(["minute", "team", "player_ar", "player_script", "player_photo",
+                                                "type", "assist_ar", "assist_script", "state", "source_urls",
+                                                "source"]))
 
     def test_a_goal_with_no_team_name_stays_null_rather_than_inventing_one(self):
         gs, _ = L.lane_goals(_tick({"type": "goal", "minute": 34, "team": "home"}), None, None)

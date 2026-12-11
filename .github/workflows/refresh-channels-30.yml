@@ -213,6 +213,9 @@ jobs:
             # a stamp that moved over a body that did not is not a change; drop those and keep the real ones
             python3 scripts/stamp_only_files.py --drop
             git add -A
+            # 2026-12-11: the merge log reached main twice recording a file the commit did not carry. The log and
+            # the file it describes go in together or the run goes red before the push.
+            python3 scripts/log_and_file_ship_together.py
             # Owner 2026-12-08 (parent): the layer that produces fixtures went missing twice without a run saying
             # so. The lane prints its own counts, so a lost layer shows on the run page.
             python3 scripts/lane_counters.py

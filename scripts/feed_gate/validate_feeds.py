@@ -713,7 +713,8 @@ FAILING_CHECKS = frozenset({
     # The channels file's scope: its rows inside the centre, its keys against the centre's keys, and the
     # coverage on the rows that stayed. Added after the 11:07:42Z rebuild dropped 367 rows and the gate said
     # nothing - the drop was a decision, but nothing in the tree recorded it as one.
-    "channels_key_outside_the_centre", "channels_scope_row_drop", "channels_scope_coverage_drop",
+    "centre_key_missing_from_channels",
+    "channels_scope_row_drop", "channels_scope_coverage_drop",
     "channels_scope_no_baseline", "channels_scope_baseline_without_reason",
     # The block for a real outage, and the only one on this pair. A source half an hour late is
     # not a defect and the two halves below report; missing goal lists above max(20 rows, 10% of the finished rows)
@@ -741,6 +742,10 @@ FAILING_CHECKS = frozenset({
 # anyone deciding its severity is a fact the next reader needs. A check missing from here still reports - the
 # direction of the default does not change - it just says out loud that nobody has classified it yet.
 REPORTING_CHECKS = frozenset({
+    # The channels file carries fixtures the centre does not: rows outside the 34 competitions and rows for days the
+    # centre has not built. Counting that surplus as drift made one structural fact 87% of everything blocking, so it
+    # reports by name. The direction that is a defect - a centre key the channels file lacks - blocks instead.
+    "channels_key_outside_the_centre",
     # The census of what the kickoff reads can support. A file where no fixture carries a second read says so on
     # every run, because a green gate that only checked conversions is a gate that never confirmed a clock.
     "clock_zone_single_source_only",
@@ -815,7 +820,8 @@ REPORTING_CHECKS = frozenset({
     # legacy key in a notation no comparison can match. Both report as errors beside the three above, and both read
     # 0 once the centre stops writing them.
     "legacy_key_is_the_own_key", "legacy_key_unmatchable",
-    "live_fixture_field_dropped", "match_details_baseline", "metric_worse", "name_missing",
+    "live_fixture_field_dropped", "match_details_baseline", "metric_worse", "metric_not_measured",
+    "name_missing",
     # The satellite file copies its match key from the centre, so it answers the
     # membership question and not the shape one. A key the centre does not publish is the centre's missing fixture,
     # which centre_guard counts - same severity as channel_name_absent_from_centre, and a warning when the centre
@@ -3624,12 +3630,30 @@ def check_channels_scope(res, rows, ctx):
     # on its first live run - 699 of 699 rows reported as drift - and it is worth the two lines to never make it.
     keys = [str((r or {}).get("match_key") or k) for k, r in rows]
     if centre:
-        outside = [k for k in keys if k not in centre]
+        # Two directions, two questions, and only one of them is a defect. The channels file carries fixtures the
+        # centre does not: rows outside the 34 competitions and rows for days the centre has not built yet. That
+        # surplus is structural, and as drift it was 217 of the 249 the gate blocked on - 87% of the number standing
+        # between the tree and a publish - while the question that matters went unasked. A key the CENTRE publishes
+        # and the channels file does not carry is the defect: the centre says there is a fixture and the lane that
+        # feeds it has nothing. So the surplus reports by name, and the gap blocks. Measured on the served pair:
+        # 217 surplus, 1 gap.
+        outside = sorted(k for k in keys if k not in centre)
         if outside:
+            # An error entry carrying `blocking: False`, not a warning: a warning lives only in this file's
+            # `warnings` list, and the count nobody can read in health.json's reason_fields is the count nobody
+            # reads at all. This one is named, printed with the reasons, and does not stop a publish.
             add_error(res, "channels_key_outside_the_centre", len(outside),
-                      "%d key(s) in match_channels.json that match_center.json does not carry - this file is the "
-                      "centre's fixtures, so a key the centre lacks is drift and not an extra row" % len(outside),
-                      outside[:5])
+                      "%d key(s) in match_channels.json that match_center.json does not carry - channel-only: "
+                      "outside the centre's scope, or a day it has not built yet (%s%s)"
+                      % (len(outside), ", ".join(outside[:3]), ", ..." if len(outside) > 3 else ""),
+                      outside[:5], blocking=False)
+        carried = set(keys)
+        gap = sorted(k for k in centre if k not in carried)
+        if gap:
+            add_error(res, "centre_key_missing_from_channels", len(gap),
+                      "%d key(s) match_center.json publishes that match_channels.json does not carry - the centre says "
+                      "there is a fixture and the lane that feeds it has nothing (%s%s)"
+                      % (len(gap), ", ".join(gap[:3]), ", ..." if len(gap) > 3 else ""), gap[:5])
     base = load_channels_scope_baseline()
     if not base:
         add_error(res, "channels_scope_no_baseline", 1,
@@ -3749,10 +3773,21 @@ def check_in_play_clock(res, rows, spec):
     missing = [str(k) for k, r in in_play if not nonempty(field_value(r, clock))]
     done = [(k, r) for k, r in rows if str(r.get("status") or "").upper() not in playing]
     done_with = sum(1 for _k, r in done if nonempty(field_value(r, clock)))
-    res["metrics"]["in_play_rows"] = {"count": len(in_play)}
-    res["metrics"]["in_play_with_clock"] = {"count": len(in_play) - len(missing)}
-    res["metrics"]["finished_with_clock"] = {"count": done_with}
-    res["metrics"]["finished_without_clock"] = {"count": len(done) - done_with}
+    # Four counters, no denominator on any of them, so the regression comparison borrowed the file's record count
+    # and printed `0.0% -> 0.0%` about a comparison that never ran. A metric counts defects against the population
+    # that can carry them, and two of these four were populations wearing a metric's name: `in_play_rows` is however
+    # many fixtures are being played, and `finished_without_clock` is the normal state of a finished row because the
+    # minute is stripped at FT by design. Those two are printed with the run and no longer compared. The other two
+    # are defects with a real population: in play with no clock is a lost clock out of the rows in play, and a
+    # finished row that still carries a clock is the strip rule not running out of the rows that finished.
+    res["metrics"]["in_play_without_clock"] = {"count": len(missing), "total": len(in_play)}
+    res["metrics"]["finished_with_clock"] = {"count": done_with, "total": len(done)}
+    res["reports"] = (res.get("reports") or []) + [
+        {"check": "population_not_metric",
+         "detail": "in_play_rows %d and finished_without_clock %d are populations, not defect counts: in play is "
+                   "however many fixtures are being played, and a finished row's clock is stripped by design. They "
+                   "are printed here and are no longer compared against a baseline"
+                   % (len(in_play), len(done) - done_with)}]
     if missing:
         add_error(res, "in_play_no_clock", len(missing),
                   "%d row(s) in play carry no %s: %s" % (len(missing), clock, ", ".join(missing[:6])),
@@ -3812,12 +3847,15 @@ def check_finished_but_not_over(res, rows, spec, ctx=None):
     """
     finished = str(spec.get("finished_status") or "").upper()
     words = {str(w).lower() for w in (spec.get("not_finished_texts") or ())}
+    finished_rows = [str(k) for k, r in rows if str(r.get("status") or "").upper() == finished]
     hits = [str(k) for k, r in rows
             if str(r.get("status") or "").upper() == finished
             and str(r.get("status_text") or "").strip().lower() in words]
     file_time = file_time_of(ctx)
     live, history, no_age = split_by_age(hits, rows, spec, file_time)
-    res["metrics"]["finished_but_not_over"] = {"count": len(hits), "live": len(live),
+    # The population is the rows whose own status says finished: those are the rows whose text can disagree with it.
+    res["metrics"]["finished_but_not_over"] = {"count": len(hits), "total": len(finished_rows),
+                                               "live": len(live),
                                                "history": len(history), "no_age": len(no_age)}
     if live:
         add_error(res, "finished_but_not_over", len(live),
@@ -3892,7 +3930,10 @@ def check_live_score_vs_centre(res, rows, spec, ctx=None):
             unverified[str(k)] = line + ", centre source %s" % ((sc.get("source") or "unstated"),)
     file_time = file_time_of(ctx)
     live, history, no_age = split_by_age(list(differs), rows, spec, file_time)
-    res["metrics"]["live_score_vs_centre"] = {"count": len(differs) + len(unverified), "live": len(live),
+    # The population is the rows the comparison actually ran on, not the rows live at this minute: this counter
+    # counts a disagreement on any row that carried both scores, and a row nobody could compare is not one of them.
+    res["metrics"]["live_score_vs_centre"] = {"count": len(differs) + len(unverified), "total": compared,
+                                              "live": len(live),
                                               "history": len(history), "no_age": len(no_age),
                                               "compared": compared, "not_compared": skipped,
                                               "centre_unverified": len(unverified)}
@@ -3973,7 +4014,10 @@ def check_disputed_score_published(res, rows, spec, ctx=None):
     hits = [k for k in hits if k not in named]
     file_time = file_time_of(ctx)
     live, history, no_age = split_by_age(hits, rows, spec, file_time)
-    res["metrics"]["disputed_score_published"] = {"count": len(hits), "live": len(live),
+    res["metrics"]["disputed_score_published"] = {"count": len(hits),
+                                                  "total": sum(1 for _k, r in rows
+                                                               if str(r.get("status") or "").upper() == finished),
+                                                  "live": len(live),
                                                   "history": len(history), "no_age": len(no_age),
                                                   "any_status": len(disputed),
                                                   "named_disagreement": len(named)}
@@ -4029,7 +4073,12 @@ def check_stale_flag_honesty(res, rows, spec, ctx=None):
     # it counts something that exists.
     file_time = file_time_of(ctx)
     live, history, no_age = split_by_age(hits, rows, spec, file_time)
-    res["metrics"]["stale_flag_lies"] = {"count": len(hits), "live": len(live),
+    # The population is the rows that carry the claim: a row with no `stale` field has not said anything, so it is
+    # not one of the rows this metric could be wrong about. Without the denominator the counter was compared against
+    # the file's record count, which is every row including the ones that never made the claim.
+    res["metrics"]["stale_flag_lies"] = {"count": len(hits),
+                                         "total": sum(1 for _k, r in rows if r.get(field) is not None),
+                                         "live": len(live),
                                          "history": len(history), "no_age": len(no_age)}
     if live:
         add_error(res, "stale_flag_lies", len(live),
@@ -5239,9 +5288,22 @@ def check_regression(res, base, margin_ratio, margin_records, min_rows, metric_m
         # The fine count is this metric's rows minus this metric's defects. It used the file's coverage records as
         # its denominator, so a metric measuring 414 past rows reported a fine count out of 436.
         b_den, n_den = _measured(b), _measured(n)
-        b_ok = max(0, (b_den if b_den is not None else b_rec) - _count_of(b, b_rec))
-        n_ok = max(0, (n_den if n_den is not None else n_rec) - _count_of(n, n_rec))
         fine_known = b_den is not None and n_den is not None
+        if not fine_known:
+            # A metric whose denominator is not recorded on both sides is not measured, and `0.0% -> 0.0%` is a
+            # statement about a comparison that never ran. The fallback below borrowed the FILE's record count as
+            # the metric's denominator - the one thing `_measured`'s own docstring says never to do - so three
+            # metrics that measured nothing were counted as three regressions: `status_stale` and
+            # `score_read_before_end` had no baseline denominator, `finished_without_clock` had none on either
+            # side, and the regression list read 14 where 11 were measured. A count has to tell zero from
+            # not-measured; a metric with no denominator is the second, and it says so.
+            reports.append({"check": "metric_not_measured",
+                            "detail": "%s %.1f%% -> %.1f%% over %s: the metric is not measured, and a metric "
+                                      "nobody measured is not a metric that held"
+                                      % (m, _ratio_of(b) * 100, _ratio_of(n) * 100, _rows_measured(b, n))})
+            continue
+        b_ok = max(0, b_den - _count_of(b, b_rec))
+        n_ok = max(0, n_den - _count_of(n, n_rec))
         rose = _ratio_of(n) > _ratio_of(b) + allowed
         if b_ok and n_ok < b_ok - 1:
             where = [str(x) for x in (((res.get("metrics") or {}).get(m) or {}).get("rows") or []) if x][:6]
@@ -6782,7 +6844,10 @@ def main(argv=None):
     health = {
         "schema": 1,
         "generated_at": now_utc().strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "commit": a.commit or None,
+        # A count with no commit is half a count: it cannot say which tree it describes, and the number people quote
+        # in the commit message is then whatever the last dispatch wrote - measured once at 238 while the run in the
+        # tree said 249. Absent is `unknown`, said out loud, because null reads as a field nobody filled.
+        "commit": a.commit or "unknown",
         "ref": a.ref or None,
         "ok": ok,
         "summary": {
@@ -6894,7 +6959,16 @@ def main(argv=None):
                 fh.write("\n")
 
     if not a.quiet:
-        print("feed gate: %s" % ("OK" if ok else "NOT OK"))
+        # The verdict without its numbers is a sign, not a gate: "NOT OK" on its own leaves every reader to find
+        # `blocking` and the reasons for themselves, and the number they find in the commit message is whatever the
+        # last dispatch wrote. So the verdict line carries the counts, the list below says which of them block, and a
+        # line at the end says which run these numbers came from - this one, not the committed file's.
+        _sum = health["summary"]
+        print("feed gate: %s  blocking=%d reasons=%d  files %d (%d ok, %d failed, %d absent)  "
+              "errors %d  warnings %d  regressions %d  reporting %d"
+              % ("OK" if ok else "NOT OK", _sum["blocking"], len(reason_fields), _sum["files"],
+                 _sum["files_ok"], _sum["files_failed"], _sum["files_absent"], _sum["errors"],
+                 _sum["warnings"], _sum["regressions"], _sum["reporting"]))
         for name, res in results.items():
             # A counter that changes what another counter means is printed beside it,
             # on the same line. `records` (48 keys) and `coverage` (39 keys that publish) are two different
@@ -6910,8 +6984,37 @@ def main(argv=None):
                   % (name, res["status"], res.get("records", 0), _cov, int(round(_ratio * _cov)),
                      100.0 * _ratio, res.get("partial", 0), res.get("empty", 0),
                      len(res["errors"]), len(res["warnings"])))
-        for line in reasons:
-            print("  ! %s" % line)
+        # Blocking and reported were one list with one prefix, so a run that stops the pipeline and a run that
+        # publishes with a note looked identical. They are printed apart, and the blocking ones are repeated as a
+        # count-sorted table because that is the list somebody actually has to work through.
+        _blocking = [r for r in reason_fields if r.get("blocking")]
+        _reporting = [r for r in reason_fields if not r.get("blocking")]
+        if _blocking:
+            print("  blocking (%d checks):" % len(_blocking))
+            for line in [r["text"] for r in _blocking]:
+                print("  ! %s" % line)
+        if _reporting:
+            print("  reported, not blocking (%d checks):" % len(_reporting))
+            for line in [r["text"] for r in _reporting]:
+                print("  . %s" % line)
+        if _blocking:
+            print("  blocking by count:")
+            for r in sorted(_blocking, key=lambda r: -int(r.get("count") or 0)):
+                print("    %-32s %-38s %5d" % (r["file"], r["check"], int(r.get("count") or 0)))
+        print("  numbers: computed by this run at %s over %d files under %s; written to %s"
+              % (health["generated_at"], _sum["files"], os.path.abspath(a.dir),
+                 os.path.abspath(a.health)))
+        if os.path.exists(a.health):
+            try:
+                with open(a.health, encoding="utf-8") as _fh:
+                    _prev = json.load(_fh)
+            except (ValueError, OSError):
+                _prev = None
+            if isinstance(_prev, dict) and _prev.get("generated_at") != health["generated_at"]:
+                print("  the file it replaced said blocking=%s reasons=%s at %s for commit %s; those were that "
+                      "run's numbers, not these"
+                      % ((_prev.get("summary") or {}).get("blocking"), len(_prev.get("reason_fields") or []),
+                         _prev.get("generated_at"), (_prev.get("commit") or "unknown")[:10]))
         for r in reports:
             print("  ~ %s: %s - %s" % (r["file"], r["check"], r["detail"]))
         for line in gap_lines:

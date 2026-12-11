@@ -65,17 +65,29 @@ class ScopeFloor(unittest.TestCase):
         self.assertEqual([], checks)
         self.assertEqual([], res['warnings'])
 
-    def test_a_key_the_centre_does_not_carry_is_drift(self):
+    def test_a_key_the_centre_does_not_carry_is_channel_only(self):
+        # The surplus is structural - rows outside the 34 competitions and rows for days the centre has not built -
+        # so it is named and counted and does not block. It is still an error entry: a warning lives in this file's
+        # `warnings` list, which no report reads.
         rows = self.rows() + [('k-outside', {'match_key': 'k-outside'})]
-        _res, checks = self.run_check(rows)
+        res, checks = self.run_check(rows)
         self.assertEqual(['channels_key_outside_the_centre'], checks)
+        self.assertFalse(V.error_blocks(res['errors'][0]))
+
+    def test_a_key_the_centre_carries_and_the_file_does_not_is_the_defect(self):
+        _res, checks = self.run_check(self.rows(n=698))
+        self.assertEqual(['centre_key_missing_from_channels'], checks)
 
     def test_ten_percent_fewer_rows_fails(self):
+        # Two findings, and both are true: the rows dropped, and the centre still publishes keys the file lost.
         _res, checks = self.run_check(self.rows(n=629))
-        self.assertEqual(['channels_scope_row_drop'], checks)
+        self.assertEqual(['centre_key_missing_from_channels', 'channels_scope_row_drop'], sorted(checks))
 
     def test_three_percent_fewer_rows_passes(self):
-        _res, checks = self.run_check(self.rows(n=678))
+        # The centre shrinks with the file here: this test is about the row count, and a key the centre still
+        # publishes would be the other question.
+        centre = {'k%d' % n: {} for n in range(678)}
+        _res, checks = self.run_check(self.rows(n=678), centre=centre)
         self.assertEqual([], checks)
 
     def test_sixty_names_lost_on_the_rows_that_stayed_fails(self):
@@ -90,7 +102,8 @@ class ScopeFloor(unittest.TestCase):
 
     def test_a_moved_floor_with_both_numbers_is_accepted(self):
         base = dict(BASE, rows=650, rows_before=697, reason='697 -> 650 because twelve days left the window')
-        _res, checks = self.run_check(self.rows(n=650), baseline=base)
+        centre = {'k%d' % n: {} for n in range(650)}
+        _res, checks = self.run_check(self.rows(n=650), centre=centre, baseline=base)
         self.assertEqual([], checks)
 
     def test_no_baseline_is_a_failure_not_a_pass(self):

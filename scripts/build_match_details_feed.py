@@ -4855,6 +4855,36 @@ def fill_referee_from_the_live_layer(doc, row, match_key=None):
     return True
 
 
+def _carry_the_centres_kickoff_statement(rec, target):
+    """Put the centre's own words about a missing kickoff on the row this build writes.
+
+    A row with no clock has to say why, and the gate asks it in the centre's vocabulary: an `NA` in the time field
+    is excused only when the row carries `kickoff_state: not_announced` and a `kickoff_reason_ar` beside it, because
+    an NA with nothing written next to it is a deleted field and not a stated unknown. This index published neither
+    name, so fourteen rows that state the unknown correctly - no kickoff, `kickoff_time_unknown: true`, the
+    documented `date|NA|home|away` key - were read as keys nobody can split, and the gate blocked on the shape of a
+    row whose shape was right.
+
+    The wording is the centre's and is copied verbatim: this build writes no sentence of its own about a source's
+    silence. A fixture the centre carries no statement for keeps the hole it has - `reason_not_recorded` says the
+    read did not record why, and widening that to pass as a reason would be the same defect in the other direction.
+    """
+    if not isinstance(target, dict) or rec.get('kickoff_utc'):
+        return target
+    parts = str(rec.get('match_key') or '').split('|')
+    if len(parts) < 2 or parts[1].strip().upper() != 'NA':
+        return target
+    # The key states the time is unknown and the row agrees with its own key. The flag is the same one
+    # `a_dateless_key_the_centre_publishes` sets on the way into the index, set here so the row is complete the
+    # moment it is built and a reader of either name reads the same fact.
+    target['kickoff_time_unknown'] = True
+    for field in ('kickoff_state', 'kickoff_reason_ar'):
+        value = rec.get(field)
+        if value not in (None, ''):
+            target[field] = value
+    return target
+
+
 def unread_followed_row(rec, comp, fg=None):
     """The document and the index row for a followed fixture nothing has been read for.
 
@@ -4881,6 +4911,7 @@ def unread_followed_row(rec, comp, fg=None):
            'status': rec.get('status'), 'score': rec.get('score'),
            'absent': dict(absent), 'conflicts': [], 'renderings': [], 'probed': False, 'index_only': True}
     code = unread_reason_code(fg, rec) or 'reason_not_recorded'
+    _carry_the_centres_kickoff_statement(rec, doc)
     why = NO_READ_REASONS[code]
     doc['no_read_reason_code'] = code
     doc['no_read_reason'] = why
@@ -4892,6 +4923,7 @@ def unread_followed_row(rec, comp, fg=None):
            'no_read_reason_code': code,
            'no_read_reason': why + ' (this fixture is followed and nothing has been read for it, so every block '
                                    'is not_probed: the row is in the index so the population includes it)'}
+    _carry_the_centres_kickoff_statement(rec, row)
     return doc, row
 
 

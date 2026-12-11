@@ -126,10 +126,16 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # Pipeline parent 2026-12-10 (0232): the channels file's scope joins the set - its rows inside the centre,
         # its keys against the centre's keys, and the coverage on the rows that stayed. A rebuild that drops a
         # fifth of them, or keeps the rows and drops what is on them, stops the run.
+        # The key question was being asked in one direction and it was the wrong one. The channels file carries
+        # fixtures the centre does not - rows outside the 34 competitions, rows for days the centre has not built -
+        # so `channels_key_outside_the_centre` was 217 of the 249 blocking and 87% of what stood between the tree and
+        # a publish. It reports now, by name, as channel-only. The direction that is a defect blocks instead: a
+        # centre key the channels file does not carry, where the centre says there is a fixture and the lane that
+        # feeds it has nothing.
         self.assertEqual(set(V.FAILING_CHECKS), {'score_read_before_end_up', 'score_read_before_end_ceiling_stale', 'clock_zone_name_still_written',
                                                 'goals_state_absent', 'ok_but_empty', 'goals_missing_broken',
                                                 'clock_zone_conversion_off', 'clock_zone_reads_disagree',
-                                                'channels_key_outside_the_centre', 'channels_scope_row_drop',
+                                                'centre_key_missing_from_channels', 'channels_scope_row_drop',
                                                 'channels_scope_coverage_drop', 'channels_scope_no_baseline',
                                                 'channels_scope_baseline_without_reason'})
         for check in ('goals_missing_up', 'goals_missing_ceiling_stale', 'stats_conflict_up',
@@ -137,6 +143,9 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
                       'clock_zone_missing_on_a_row_with_sources', 'clock_zone_single_source_only'):
             self.assertIn(check, V.REPORTING_CHECKS)
             self.assertFalse(V.is_blocking(check), check)
+        # The surplus of channel rows over the centre's keys is reported and named, never blocking.
+        self.assertIn('channels_key_outside_the_centre', V.REPORTING_CHECKS)
+        self.assertFalse(V.is_blocking('channels_key_outside_the_centre'))
         for check in sorted(V.FAILING_CHECKS):
             self.assertTrue(V.is_blocking(check), check)
         self.assertEqual(set(V.BLOCKING_CHECKS) & set(V.FAILING_CHECKS), set())

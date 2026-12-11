@@ -1145,6 +1145,15 @@ class ProbedRowCannotSayUnread(unittest.TestCase):
 
     def test_the_h2h_path_says_not_read_this_cycle_on_a_probed_row(self):
         self.assertEqual(b.h2h_absent_reason(False, True, False, True), 'not_read_this_cycle')
+        # A fixture with no FotMob id has no page to read: the queue did not skip a readable page, there was none.
+        # Measured 2026-12-11 on the served index: 133 of the 139 h2h cells labelled not_read / not_probed /
+        # not_read_this_cycle belong to a fixture with no id (312 of 1,063 rows carry one).
+        self.assertEqual(b.h2h_absent_reason(False, True, False, False, has_source_id=False), 'no_source_id')
+        self.assertEqual(b.h2h_absent_reason(False, True, False, True, has_source_id=False), 'no_source_id')
+        # a page that was read this cycle still answers for itself, whatever the id map says now
+        self.assertEqual(b.h2h_absent_reason(True, True, False, False, has_source_id=False), 'probed_empty')
+        # and a fixture that has an id keeps the queue words, because there the words are true
+        self.assertEqual(b.h2h_absent_reason(False, True, False, False, has_source_id=True), 'not_probed')
 
     def test_the_h2h_path_still_says_not_probed_on_an_unprobed_row(self):
         self.assertEqual(b.h2h_absent_reason(False, True, False, False), 'not_probed')

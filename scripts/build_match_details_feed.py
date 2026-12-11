@@ -3236,7 +3236,7 @@ def h2h_block(h):
     return h2h_block_stated(out)
 
 
-def h2h_absent_reason(read_now, page_published, has_h2h, row_probed=False):
+def h2h_absent_reason(read_now, page_published, has_h2h, row_probed=False, has_source_id=None):
     """Why h2h has no value this cycle.
 
     A page-h2h file the lineup lane has not published yet is not "these two have never
@@ -3255,6 +3255,14 @@ def h2h_absent_reason(read_now, page_published, has_h2h, row_probed=False):
         return 'no_source'
     if read_now:
         return 'probed_empty'
+    # A fixture with no FotMob id has no page to read, so `not_probed` and `not_read_this_cycle` were both wrong
+    # words for it: they describe a queue that skipped a readable page. Measured on the served index on 2026-12-11:
+    # 133 of the 139 h2h cells labelled `not_read`/`not_probed`/`not_read_this_cycle` belong to a fixture with no id
+    # at all (only 312 of 1,063 rows carry one), and the id resolver's 10-day window against the backfill's 400 days
+    # is why they never get one. `no_source_id` says what is true - there is no address, not a missed read - and it
+    # is the same word the stats lane uses for the same fact (parent 2026-12-11 16:52: "عيب تسمية").
+    if has_source_id is False:
+        return 'no_source_id'
     return 'not_read_this_cycle' if row_probed else 'not_probed'
 
 
@@ -8647,7 +8655,8 @@ def main():
             # (owner 2026-12-10). The published file's own row knows why; a fixture it does not cover falls back to
             # what this cycle read.
             doc['absent']['h2h'] = (h2h_absence(pick(h2h, rec))
-                                    or h2h_absent_reason(field_reads['h2h'], bool(page_h2h_doc), False, probed))
+                                    or h2h_absent_reason(field_reads['h2h'], bool(page_h2h_doc), False, probed,
+                                                         has_source_id=bool(pick(fotmob_map, rec))))
         # ---- coverage: which sources were read for venue and referee, and what each of them did not carry
         _att_page = (attempt or {}).get('page') or {}
         _fm_v = lu.get('venue') or vr or None

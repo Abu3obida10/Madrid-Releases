@@ -19,7 +19,12 @@ on:
   workflow_dispatch:
 concurrency:
   group: match-details
-  cancel-in-progress: true
+  # 2026-12-11 (parent 07:22): this was `true`, and it killed the lane's own publish. The build now runs to
+  # the end of every row instead of dying on the first one, so it takes longer than the gap between
+  # dispatches - and every dispatch cancelled the run that was about to push. Four hours of "the feed is
+  # stopped" were this line, not the code. A queued run that waits is the truth; a cancelled run that never
+  # finishes publishes nothing. The schedule stays as it is: shortening the gap only moves the wall.
+  cancel-in-progress: false
 permissions:
   contents: write
   actions: read

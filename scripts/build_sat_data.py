@@ -245,6 +245,31 @@ def build(raw_files, now):
             if any(re.search(rx, ch['name'], re.I) for rx in p.get('match', [])):
                 ch['mobile'].append(p['id'])
 
+    # 2026-12-11 (parent): every row in this layer says what supports it. The registry (channels_frequencies.json)
+    # is the file we verify against; this layer is what the card reads. So a channel the registry carries with a
+    # frequency is `recorded` from it, and a channel only this layer knows is `unverified` and says so - a
+    # published row is not allowed to look verified because it happens to be published.
+    reg = {}
+    rp = os.path.join(ROOT, 'channels_frequencies.json')
+    if os.path.exists(rp):
+        for c in load(rp).get('channels') or []:
+            lines = [x for x in (c.get('satellites') or []) if x.get('frequency')]
+            if lines:
+                reg[c['channel_id']] = {'channel_ar': c.get('channel_ar'), 'lines': len(lines),
+                                        'statuses': sorted({x.get('status') for x in lines if x.get('status')})}
+    for ch in channels.values():
+        r = reg.get(ch['id'])
+        if r:
+            ch['status'] = 'recorded'
+            ch['evidence'] = 'channels_frequencies.json'
+            ch['evidence_lines'] = r['lines']
+            ch['evidence_line_statuses'] = r['statuses']
+            if r['channel_ar'] and not ch.get('name_ar'):
+                ch['name_ar'] = r['channel_ar']
+        else:
+            ch['status'] = 'unverified'
+            ch['evidence'] = ('channel_sat_map.json only: channels_frequencies.json carries no row with a '
+                              'frequency for this channel, so the capture is all this row has')
     coverage = {
         'satellites': len(sats),
         'transponders': len(tps),
@@ -281,7 +306,10 @@ def build(raw_files, now):
                    'note': 'Every row comes from the capture named in its source. FEC/standard/modulation are the capture\'s own values; null means the capture did not state it.',
                    'transponders': sorted(tps.values(), key=lambda t: (t['position'], -t['frequency_mhz']))}
     channel_map = {'schema': 'channel-sat-map/1', 'generated_at': now,
-                   'note': 'A channel is verified when at least one captured transponder carries it. name_ar is null until an official Arabic name is verified; it is never guessed.',
+                   'note': ('Every row carries status and evidence. recorded means channels_frequencies.json carries the '
+                            'channel with a frequency and this row comes from it; unverified means this layer is the only thing '
+                            'that carries the channel. name_ar is null until an official Arabic name is verified; it is never '
+                            'guessed, and it is filled here only from the registry own recorded name.'),
                    'channels': sorted(channels.values(), key=lambda c: c['name'].lower())}
     return satellites, frequencies, channel_map, coverage
 

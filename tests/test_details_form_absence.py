@@ -143,6 +143,28 @@ class TableFullReasonTest(unittest.TestCase):
         self.assertNotIn('table_full', rows['k']['absent'])
 
 
+class VocabularyTest(unittest.TestCase):
+    """The token a writer produces and the token a reader accepts are one value, or the branch is dead.
+
+    The sweep over 190 `startswith`/`endswith` comparisons in `scripts/` found one dead branch in this file:
+    `field_state` accepted `not_permitted_source` and the build writes `source_not_permitted`. It never fired
+    once, so every "the source refused this" case counted as our failure. These assertions pin the pair.
+    """
+
+    def test_the_counter_reads_both_spellings_of_the_refusal(self):
+        for token in ('source_not_permitted', 'not_permitted_source'):
+            self.assertEqual('checked_absent', b.field_state(False, token + ': a page this lane may not read'),
+                             'the counter does not read the refusal token %r' % token)
+
+    def test_the_stop_rule_excuses_both_spellings_of_the_refusal(self):
+        for token in ('source_not_permitted', 'not_permitted_source'):
+            self.assertIn(token, b.LOSS_EXCUSING_STATES,
+                          'a row losing a value to %r would be frozen as a defect' % token)
+
+    def test_the_sentence_the_build_writes_is_read_by_the_counter(self):
+        self.assertEqual('checked_absent', b.field_state(False, b.TEAM_RATING_ABSENT))
+
+
 class PublishedTreeTest(unittest.TestCase):
     """The condition the next build has to meet, checked on whatever tree it runs on."""
 

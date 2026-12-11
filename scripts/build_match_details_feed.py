@@ -1471,8 +1471,11 @@ LOSS_EXCUSING_STATES = frozenset((
     'removed_unwitnessed',  # the centre withdrew it and recorded that nothing witnessed it
     'page_has_no_round', 'not_read',
     # the page that states this field is one this build is not allowed to read: the value is not missing from the
-    # world, it is missing from the sources this lane may use
-    'source_not_permitted',
+    # world, it is missing from the sources this lane may use. Both spellings are the same refusal: the build
+    # writes `source_not_permitted` (build_match_details_feed.py:529 and :8088) and the publish guard's marker,
+    # which the club-rating sentence was written with, is `not_permitted_source` (publish_guard.py:44). A reader
+    # that knows only one of them excuses half the refusals this lane writes.
+    'source_not_permitted', 'not_permitted_source',
     # form is computed from the centre now, so it can be absent for a reason the centre states about itself: a
     # team with no finished match behind this fixture, or a team the centre does not carry at all. Both are the
     # build's own vocabulary and both are read here, so a row that publishes fewer results this cycle is not

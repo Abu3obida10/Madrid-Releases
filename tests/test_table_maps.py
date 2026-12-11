@@ -33,6 +33,73 @@ class T(unittest.TestCase):
 
 
 
+class ALaneRowHasToNameTheTeamsItJoined(unittest.TestCase):
+    """A row another lane joins to the centre by match_key contributes its names to the centre row's team ids.
+    A row whose names describe another fixture then puts a wrong name beside a real id, and the map reads that as
+    two catalogues claiming the name - which turns a settled name into an ambiguous one. Owner (parent): the check
+    has to be on a field that tells the two candidates apart, and a contradiction is refused with a written reason,
+    not silently.
+
+    The field that discriminates is the id this index already ties the name to: the centre row's own id for that
+    side. A name the index has never seen is not a contradiction, it is the lane's spelling, and it is taken.
+    """
+
+    def _files(self):
+        f = files()
+        # the centre keys T1 x T2 on k0; this lane row joined to k0 names T3 and T4 - another fixture entirely
+        f['kickoff_map']['matches'] = [{'match_key': 'k0', 'home': 'T3', 'away': 'T4'}]
+        return f
+
+    def test_a_row_naming_another_fixture_is_refused_and_named(self):
+        t, _, s = B.build(self._files(), 'D', 'x')
+        self.assertEqual(s['joins_refused'], 1)
+        self.assertEqual(t['joins_refused'][0]['match_key'], 'k0')
+        self.assertEqual(t['joins_refused'][0]['centre_ids'], [1, 2])
+        self.assertIn('T3', t['joins_refused'][0]['row_home'])
+        self.assertTrue(t['joins_refused'][0]['reason'])
+
+    def test_the_refused_row_does_not_make_a_settled_name_ambiguous(self):
+        t, _, _ = B.build(self._files(), 'D', 'x')
+        # T3 belongs to id 3 and to nothing else: the refused row must not have tied it to id 1 as well
+        self.assertEqual(t['resolved']['T3']['team_id'], '3')
+        self.assertNotIn('T3', t['ambiguous_names_in_index'])
+
+    def test_a_row_naming_the_two_teams_the_other_way_round_is_refused(self):
+        f = files()
+        f['kickoff_map']['matches'] = [{'match_key': 'k0', 'home': 'T2', 'away': 'T1'}]
+        t, _, s = B.build(f, 'D', 'x')
+        self.assertEqual(s['joins_refused'], 1)
+        self.assertIn('the other way round', t['joins_refused'][0]['reason'])
+
+    def test_a_row_that_names_the_same_teams_is_taken(self):
+        f = files()
+        f['kickoff_map']['matches'] = [{'match_key': 'k0', 'home': 'T1', 'away': 'T2'}]
+        t, _, s = B.build(f, 'D', 'x')
+        self.assertEqual(s['joins_refused'], 0)
+        self.assertEqual(t['resolved']['T1']['team_id'], '1')
+
+    def test_a_spelling_the_index_does_not_know_is_taken_under_the_centre_id(self):
+        """a lane's own spelling for a team is the reason this join exists; it is not a contradiction.
+
+        It is taken into the index the table rows read (it is not in `resolved`, which lists the names
+        match_center itself publishes), and taking it must not create a second id for a name that is settled.
+        """
+        f = files()
+        f['kickoff_map']['matches'] = [{'match_key': 'k0', 'home': 'اسم جديد تماما', 'away': 'T2'}]
+        t, _, s = B.build(f, 'D', 'x')
+        self.assertEqual(s['joins_refused'], 0)
+        self.assertNotIn('اسم جديد تماما', t['ambiguous_names_in_index'])
+        self.assertEqual(t['resolved']['T2']['team_id'], '2')
+
+    def test_a_centre_row_with_no_ids_has_nothing_to_contradict(self):
+        f = files()
+        f['match_center']['matches'].append({'match_key': 'k9', 'date': 'D', 'competition_ar': 'دوري',
+                                             'home_ar': 'بلا', 'away_ar': 'معرف'})
+        f['kickoff_map']['matches'] = [{'match_key': 'k9', 'home': 'T5', 'away': 'T6'}]
+        t, _, s = B.build(f, 'D', 'x')
+        self.assertEqual(s['joins_refused'], 0)
+
+
 class TheNameLayerIsNotTheScope(unittest.TestCase):
     """A name the centre publishes resolves even when its match is outside the scope dates.
 

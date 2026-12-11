@@ -79,13 +79,46 @@ def build(files, scope_date, now):
     for tb in mt['tables']:
         for r in tb.get('dropped_no_arabic', []):
             add(r.get('name_latin'), r['ys_team_id'], 'match_table')
+    # A lane row joined to a centre row by match_key still has to name the same two teams. The key is the join; the
+    # names are what the row contributes, and a row whose names describe another fixture puts a wrong name beside a
+    # real team id - which then reads as two catalogues claiming that name and turns a settled name into an
+    # ambiguous one. The check is on the field that tells the two candidates apart: the id the index already ties
+    # the name to. A name the index does not know yet is not a contradiction and is taken as the lane's spelling.
+    def lane_names_agree(row, centre_row, hk, ak):
+        """(True, None) when the row's names fit the centre row it joined, (False, reason) when they contradict it."""
+        want = {'home': str(centre_row.get('home_team_id') or ''), 'away': str(centre_row.get('away_team_id') or '')}
+        if not (want['home'] and want['away']):
+            return True, None
+        got = {}
+        for side, field in (('home', hk), ('away', ak)):
+            n = row.get(field)
+            got[side] = set(names.get(norm(n), {})) if n else set()
+        if got['home'] and got['away'] and got['home'] == {want['away']} and got['away'] == {want['home']}:
+            return False, ('the row names the two teams the other way round: its home name is the centre row\'s '
+                           'away team and its away name is its home team')
+        for side in ('home', 'away'):
+            if not got[side] or want[side] in got[side]:
+                continue
+            return False, ('the row\'s %s name is tied to %s elsewhere in this index, and the centre row it joined '
+                           'by key carries %s at %s' % (side, ', '.join(sorted(got[side])), want[side], side))
+        return True, None
+
     # other lanes' spellings, joined to match_center by match_key
+    refused_joins = []
     for src, rows, hk, ak in (('kickoff_map', files['kickoff_map']['matches'], 'home', 'away'),
                               ('match_live', files['match_live']['rows'], 'home_ar', 'away_ar'),
                               ('match_channels', files['match_channels']['matches'], 'home', 'away')):
         for r in rows:
             m = by_key.get(r.get('match_key'))
             if not m:
+                continue
+            agrees, why = lane_names_agree(r, m, hk, ak)
+            if not agrees:
+                refused_joins.append({
+                    'source': src, 'match_key': r.get('match_key'),
+                    'row_home': r.get(hk), 'row_away': r.get(ak),
+                    'centre_home': m.get('home_ar'), 'centre_away': m.get('away_ar'),
+                    'centre_ids': [m.get('home_team_id'), m.get('away_team_id')], 'reason': why})
                 continue
             add(r.get(hk), m.get('home_team_id'), src)
             add(r.get(ak), m.get('away_team_id'), src)
@@ -259,12 +292,15 @@ def build(files, scope_date, now):
     team_out_doc = {'schema': 1, 'generated_at': now, 'scope_date': scope_date,
                     'name_layer': 'every name match_center.json publishes, not only the scope dates',
                     'rule': 'name -> team_id when exactly one id carries that normalised name, or when match_center itself uses the name beside exactly one id (the other ids are written as refused, and the name is listed in unresolved with them). Ambiguous or unknown names with no centre use stay unresolved with their candidates. team_id is the id used by team_crests.json ys_team_id and by match_table.json rows.',
-                    'resolved': team_out, 'unresolved': unresolved, 'ambiguous_names_in_index': ambiguous, 'name_fills_for_dropped_teams': fills, 'index_teams': len(teams_idx)}
+                    'resolved': team_out, 'unresolved': unresolved, 'ambiguous_names_in_index': ambiguous, 'name_fills_for_dropped_teams': fills, 'index_teams': len(teams_idx),
+                    'joins_refused': refused_joins,
+                    'joins_refused_rule': 'a row another lane joins to the centre by match_key contributes its names only when those names fit the centre row: a name this index already ties to another team id is a contradiction and the row is refused with the reason written here, never silently dropped'}
     summary = {'scope_date': scope_date, 'matches': len(scope), 'before_ids_only': cov_before, 'after': len(proven),
                'names_considered': len(seen_names),
                'teams_resolved': len(team_out),
                'teams_unresolved': sum(1 for e in unresolved if e.get('status') == 'unresolved'),
                'ids_refused_by_the_centre': sum(1 for e in unresolved if e.get('status') == 'refused_centre_use'),
+               'joins_refused': len(refused_joins),
                'not_covered_reasons': dict(reasons),
                'matches_unlocked_if_names_filled': sum(unlock.values()), 'unlock_by_table': unlock, 'dropped_teams': len(fills), 'dropped_with_one_arabic_name': sum(1 for f in fills.values() if f['proposed_name_ar']), 'competitions_resolved': sum(1 for e in league.values() if e['status'] == 'resolved'), 'competitions_total': len(league)}
     return team_out_doc, league_out, summary

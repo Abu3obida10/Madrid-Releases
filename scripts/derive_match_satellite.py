@@ -785,7 +785,11 @@ def main():
             prev.setdefault(b.get("channel_id"), set()).add(
                 (b.get("satellite"), position_norm(b.get("position")), b.get("frequency_mhz")))
 
-    for cid, old_set in sorted(prev.items()):
+    # 2026-12-12: a broadcast with no channel_id keys this map under None, and sorted() compares the keys - so
+    # `TypeError: '<' not supported between instances of 'NoneType' and 'str'` stopped every run that reached it
+    # (refresh-stats 23:14Z, after the served-file guard had already passed). None sorts first and the comparison
+    # stays total; the row itself is unchanged and still reported under channel_id None.
+    for cid, old_set in sorted(prev.items(), key=lambda kv: (kv[0] is None, kv[0] or '')):
         new_set = {(l["satellite"], position_norm(l["position"]), l["frequency_mhz"])
                    for l in sat_lines.get(cid, [])}
         gone = old_set - new_set

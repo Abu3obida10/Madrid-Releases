@@ -2167,3 +2167,36 @@ class EveryChannelAndEverySatelliteReachesTheDocument(unittest.TestCase):
         out, why = b.broadcasts_block({'broadcasts': []}, 'S')
         self.assertIsNone(out)
         self.assertTrue(why.startswith('no_channel_for_this_fixture'))
+
+
+class TheSplitRidesOnThePerMatchFile(unittest.TestCase):
+    """2026-12-12 (parent, from the details design): the app downloads match_h2h.json - 1.3 MB - to draw three
+    numbers and six rows for one match, and it already downloads match_details/<key>.json for that match. The
+    split is three numbers, so it goes on the per-match file; match_h2h.json stays where it is until the app is
+    known to read everything from the details file."""
+
+    def setUp(self):
+        self.fx = {'match_key': 'k1', 'split': {'home_wins': 3, 'draws': 1, 'away_wins': 2,
+                                                'from_list': True, 'list_count': 6},
+                   'matches': [{'utc': 'x'}], 'read_at_utc': '2026-12-11T00:00:00Z'}
+        self._orig = b._h2h_split_index
+        b._h2h_split_index = lambda: {'k1': self.fx}
+
+    def tearDown(self):
+        b._h2h_split_index = self._orig
+
+    def test_the_split_and_its_count_land_on_the_doc(self):
+        doc = b._attach_h2h_split({'match_key': 'k1'})
+        self.assertEqual(6, doc['h2h']['list_count'])
+        self.assertEqual(3, doc['h2h']['split']['home_wins'])
+        self.assertEqual('match_h2h.json', doc['h2h']['split_source'])
+        self.assertEqual('2026-12-11T00:00:00Z', doc['h2h']['split_read_at_utc'])
+
+    def test_a_page_block_keeps_its_meetings(self):
+        doc = b._attach_h2h_split({'match_key': 'k1', 'h2h': {'matches': [{'a': 1}]}})
+        self.assertEqual([{'a': 1}], doc['h2h']['matches'])
+        self.assertEqual(6, doc['h2h']['list_count'])
+
+    def test_a_match_the_table_does_not_carry_is_left_alone(self):
+        doc = b._attach_h2h_split({'match_key': 'nope'})
+        self.assertNotIn('h2h', doc)

@@ -562,6 +562,49 @@ def parse_match_page(html):
             'coach_home': coach('homeTeam'), 'coach_away': coach('awayTeam')}
 
 
+def _h2h_split_index():
+    """{match_key: fixture} from match_h2h.json, read once per process.
+
+    2026-12-12 (parent, from the details design): the app downloads match_h2h.json - 1.3 MB - to draw three
+    numbers and six rows for one match, while it already downloads match_details/<key>.json (15 kB) for that same
+    match. The split the page states is three numbers; carrying it on the per-match file means the app never has to
+    ask for the whole table. match_h2h.json stays where it is: the app keeps reading it until the details file is
+    known to carry everything.
+    """
+    global _H2H_SPLIT
+    try:
+        return _H2H_SPLIT
+    except NameError:
+        pass
+    _H2H_SPLIT = {}
+    try:
+        with open(os.path.join(ROOT, 'match_h2h.json'), encoding='utf-8') as fh:
+            for fx in (json.load(fh) or {}).get('fixtures') or []:
+                k = fx.get('match_key')
+                if k:
+                    _H2H_SPLIT[k] = fx
+    except (OSError, ValueError):
+        _H2H_SPLIT = {}
+    return _H2H_SPLIT
+
+
+def _attach_h2h_split(doc):
+    """Put the split the page states on the per-match file, inside the h2h block the page block already owns."""
+    fx = _h2h_split_index().get(doc.get('match_key'))
+    if not fx or not fx.get('split'):
+        return doc
+    block = doc.get('h2h')
+    if not isinstance(block, dict):
+        block = doc['h2h'] = {}
+    block['split'] = fx['split']
+    block['list_count'] = fx['split'].get('list_count')
+    if block['list_count'] is None:
+        block['list_count'] = len(fx.get('matches') or [])
+    block['split_source'] = 'match_h2h.json'
+    block['split_read_at_utc'] = fx.get('read_at_utc')
+    return doc
+
+
 def match_page(fotmob_id, refresh=False):
     """One FotMob match page, parsed from its own JSON and cached on disk like the 365 game read.
 
@@ -598,6 +641,7 @@ def match_page(fotmob_id, refresh=False):
     if doc.get('error'):
         return doc
     doc['read_at_utc'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    _attach_h2h_split(doc)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(doc, f, ensure_ascii=False)

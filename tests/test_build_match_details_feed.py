@@ -100,13 +100,17 @@ class NamingRule(unittest.TestCase):
     spelling is an invented value, and a wrong Arabic name is worse than a correct Latin one."""
 
     def test_a_rule_built_referee_name_is_not_written_as_the_name(self):
-        vr = {'referee': 'Michael Oliver', 'referee_ar': 'ميتشايل أوليفير',
+        # 2026-12-11: this used Michael Oliver, who was not in the curated table then and is now - the source-list
+        # lane added him from an Arabic match page, so the lookup supplied a stated spelling and the assertion was
+        # testing the table rather than the rule. The subject is a name the table does not carry, so the generated
+        # spelling is the only candidate and the rule is what the test measures.
+        vr = {'referee': 'Anthony Taylor', 'referee_ar': 'أنتوني تايلور',
               'referee_ar_source': 'generated', 'source_url': 'u', 'read_at_utc': 't'}
         r = b.build_referee({}, {}, vr, {}, {}, '', None)
         self.assertNotIn('name_ar', r)
         self.assertEqual(r['name_ar_absent'], 'not_published')
         self.assertNotIn('name_ar_generated', r)
-        self.assertEqual(r['name_latin'], 'Michael Oliver')
+        self.assertEqual(r['name_latin'], 'Anthony Taylor')
 
     def test_a_source_stated_referee_name_is_kept(self):
         fg = {'aux': {'referee': 'أندرو كيتشن'}, 'source_url': 'fg', 'read_at_utc': 't'}

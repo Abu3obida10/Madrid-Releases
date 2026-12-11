@@ -749,6 +749,10 @@ REPORTING_CHECKS = frozenset({
     # The census of what the kickoff reads can support. A file where no fixture carries a second read says so on
     # every run, because a green gate that only checked conversions is a gate that never confirmed a clock.
     "clock_zone_single_source_only",
+    # The owner's rule of 2026-12-11: a block that carries both names keeps both. The four blocks that do carry the
+    # same value in each, so they are reported by name and never block. A row still writing the old name alone has
+    # no zone a reader can judge and stays in FAILING_CHECKS above.
+    "clock_zone_name_duplicated",
     # A row whose kickoff this feed cannot defend, and a row that carries no status
     # and no reason. Neither is a violation of the row's own data: the first is a measurement nobody can stand
     # behind, the second is a sentence the writer owes and has not written. Both name their rows.
@@ -3434,12 +3438,24 @@ def check_clock_zone(res, rows, ctx):
     off = []
     unchecked = []
     stale_name = []
+    duplicated_name = []
     for key, m in rows:
         srcs = [src for src in (m.get('kickoff_sources') or []) if isinstance(src, dict)]
         if not srcs:
             continue
-        if any('clock_zone' in src for src in srcs):
-            stale_name.append(key)
+        stale = [src for src in srcs if 'clock_zone' in src]
+        # 2026-12-11, the owner's rule: a block that carries both names keeps both, and the two values are the same
+        # - the four blocks in the centre say UTC in both fields. That is a duplicated name, not a row nobody can
+        # judge, so it reports by name and does not block. A source still writing the old name alone has no zone a
+        # reader can judge, and that one still stops the run.
+        if stale:
+            same = [src for src in stale
+                    if 'source_display_zone' in src
+                    and str(src.get('clock_zone')) == str(src.get('source_display_zone'))]
+            if len(same) == len(stale):
+                duplicated_name.append(key)
+            else:
+                stale_name.append(key)
             continue
         zoned = [src for src in srcs if str(src.get('source_display_zone') or '').strip()]
         if not zoned:
@@ -3459,6 +3475,11 @@ def check_clock_zone(res, rows, ctx):
             states['single_source'].append(key)
         else:
             states['ok'].append(key)
+    if duplicated_name:
+        add_error(res, 'clock_zone_name_duplicated', len(duplicated_name),
+                  "a source carries both `clock_zone` and `source_display_zone` with the same value: the source used "
+                  "both names for one zone, which is a duplicate and not a disagreement, and the row is kept as it "
+                  "stands", duplicated_name[:5])
     if stale_name:
         add_error(res, 'clock_zone_name_still_written', len(stale_name),
                   "a source still carries `clock_zone`: that name claimed the venue zone and held the zone the page "

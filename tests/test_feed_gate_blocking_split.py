@@ -146,6 +146,11 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # The surplus of channel rows over the centre's keys is reported and named, never blocking.
         self.assertIn('channels_key_outside_the_centre', V.REPORTING_CHECKS)
         self.assertFalse(V.is_blocking('channels_key_outside_the_centre'))
+        # 2026-12-11, the owner's rule: a block that carries both names keeps both. The four blocks that do carry the
+        # same value in each, so they report by name. A row still writing the old name alone still blocks.
+        self.assertIn('clock_zone_name_duplicated', V.REPORTING_CHECKS)
+        self.assertFalse(V.is_blocking('clock_zone_name_duplicated'))
+        self.assertIn('clock_zone_name_still_written', V.FAILING_CHECKS)
         for check in sorted(V.FAILING_CHECKS):
             self.assertTrue(V.is_blocking(check), check)
         self.assertEqual(set(V.BLOCKING_CHECKS) & set(V.FAILING_CHECKS), set())

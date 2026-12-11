@@ -259,6 +259,11 @@ if __name__ == "__main__":
                  "--matches", os.path.join(ROOT, "match_channels.json"),
                  "--frequencies", os.path.join(ROOT, "channels_frequencies.json"),
                  "--channel-map", os.path.join(ROOT, "data", "channel_id_map.json"),
+                 # 2026-12-11 (parent): the channels pass's per-match answer replaces what the derive builds for
+                 # the fixtures it covers. This is the call every lane makes - the centre, the lineups and the stats
+                 # lane all rebuild this file - so the feed is passed here or a lane that rebuilds without it
+                 # silently drops the pass's channels and its witnesses on the next run.
+                 "--feed", os.path.join(ROOT, "pipeline", "channels_freq_feed.json"),
                  "--out", os.path.join(ROOT, "match_satellite_verified.json")],
                 [sys.executable, os.path.join(ROOT, "scripts", "check_match_satellite.py"),
                  os.path.join(ROOT, "match_satellite_verified.json"),

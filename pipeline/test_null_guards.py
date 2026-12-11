@@ -45,8 +45,15 @@ SCRIPTS = ['build_merge.py', 'dedupe.py', 'unk.py', 'reconcile_live.py', 'kickma
 # that relative path points nowhere, so the guard died on every run with ModuleNotFoundError: ar_text -
 # a red that says nothing about the build it is meant to judge. The module the build imports is copied
 # in with the rest of what the build reads.
+#
+# 2026-12-11 (parent): the same shape again, and it stopped the lane for 33 hours. kickmap.py imports
+# team_key_check as well (the field join and the club-registry guard that went in on 2026-12-10), and the
+# scratch dir did not carry it: ModuleNotFoundError: team_key_check, kickmap.py exited 1, the guards step
+# red before the build, so kickoff_map.json has not been published since 2026-12-10T13:01Z. Every module
+# kickmap.py imports from ../scripts belongs in this list; a shared module that is missing here is a red
+# that says nothing about the map.
 SCRIPTS_DIR = os.path.join(os.path.dirname(HERE), 'scripts')
-SHARED = ['ar_text.py']
+SHARED = ['ar_text.py', 'team_key_check.py']
 INPUTS = ['fg_all2.json', 'mc_live3.json', 'channel_fill.json', 'ak_days.json', 'ml_live.json',
           'ys_list_links2.json', 'ys_check1.jsonl', 'ys_check2.jsonl']
 OUT_INPUTS = ['schedule_merge_dec4_7.json', 'live_recon.json', 'added_rows.json', 'kickoff_overrides.json',

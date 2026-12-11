@@ -56,7 +56,11 @@ jobs:
           set -euo pipefail
           git config user.name "madrid-ys-pages-bot"
           git config user.email "madrid-ys-pages-bot@users.noreply.github.com"
-          git add ys_match_page.json data/ys_lineup_players.json
+          # 2026-12-11 (parent): read_ys_match_pages.py writes pipeline/channel_early_reads.json too - the
+          # early channel read it takes days ahead of the fixture. The list staged two paths, so the assert
+          # below refused the 13:16Z run on a file the read itself had just written, and this lane has not
+          # committed since. The list is every path the two readers write, not the two that were remembered.
+          git add ys_match_page.json data/ys_lineup_players.json pipeline/channel_early_reads.json
           if git diff --cached --quiet; then echo "nothing read this run"; exit 0; fi
           # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
           # lane stages a list rather than everything, and the list is how data/team_results_365.json

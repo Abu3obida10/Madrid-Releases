@@ -60,6 +60,10 @@ ARCHIVED = {
     # it again would hand the app a four-day-old file as if it were current. It comes back when it has a producer and
     # a reader at the same time; the record leaves with it.
     'ys_cards.json': ('hidden', 'the worker hides it by decision (`__LV_HIDDEN`) because no reader was measured on the app, and `scripts/live_job.py` last wrote it on 2026-12-08T22:17:12Z. It returns to the served set when a producer and a reader exist together.'),
+    # 2026-12-12 (parent): checked the launcher tree - zero references to this name in any .kt, .java or
+    # .json file, and no lane writes it any more; its source (live-feed.net/tv-guide) is closed. The app does
+    # not read it, so a lane failing because the worker stopped serving it protects nothing.
+    'match_satellite.json': ('hidden', 'the app does not read it (checked in the launcher tree: no reference in any .kt, .java or .json) and no lane writes it since its source, live-feed.net/tv-guide, closed. It comes back when a reader and a producer exist together.'),
 }
 
 

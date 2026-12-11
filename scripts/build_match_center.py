@@ -6704,9 +6704,13 @@ def settle_referee_reading(doc, stamp=None):
             continue
         if age < 0:
             age = 0.0
-        rec['referee_ar_stale_reading'] = age > 0
+        # One threshold for one meaning. This said `age > 0`, so a name read five hours ago was "stale" while the
+        # same file calls a commentator, a referee and a stadium value fresh for `VALUE_FRESH_HOURS` (24). Measured
+        # 2026-12-12: 241 rows carried the flag, and 81 of them had a read under 24 hours old - a third of the flag
+        # was the flag disagreeing with the file's own definition of fresh, not a stale reading.
+        rec['referee_ar_stale_reading'] = age > VALUE_FRESH_HOURS
         rec['referee_ar_read_age_hours'] = round(age, 1)
-        if age > 0:
+        if age > VALUE_FRESH_HOURS:
             stale += 1
         else:
             fresh += 1

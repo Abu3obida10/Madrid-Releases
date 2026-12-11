@@ -7081,17 +7081,32 @@ def unread_reason_code(fg, rec=None):
     return 'page_for_the_same_two_clubs' if fg.get('slug_both') else 'page_found_for_other_fixture'
 
 
-def layer_read_is_from_the_match_day(row, match_key):
-    """Whether the lane's read of this page happened on the day the fixture is played.
+# One threshold for one meaning. The centre calls a referee, a commentator and a stadium value fresh for
+# `VALUE_FRESH_HOURS` (24) in build_match_center.py; this build refused anything not read on the match's own calendar
+# day, which is stricter than the file's own definition and refused a name five hours old because the clock had
+# crossed midnight (Preston x Middlesbrough, read 2026-12-11T20:31:51Z, kickoff 2026-12-12T12:30Z). A referee is
+# appointed before kickoff and a read inside this window is what the rest of the file already calls fresh.
+LAYER_READ_FRESH_HOURS = 24
 
-    A referee is appointed hours before kickoff, and the lane's file is not re-read every cycle, so a name read the
-    day before can be a name that has since changed. A read from the match's own day is the only one this build
-    publishes; an older one leaves the field absent with `stale_read`, which states a fact about our data instead of
-    putting a name on the screen that the appointment may have replaced.
+
+def layer_read_is_from_the_match_day(row, match_key):
+    """Whether the lane's read of this page is fresh for the fixture it names.
+
+    A referee is appointed hours before kickoff, and the lane's file is not re-read every cycle, so an old read can
+    name a referee the appointment has replaced. The bound is the one the centre already uses for the same value
+    (`VALUE_FRESH_HOURS = 24`), measured against the kickoff the match key states - not the calendar day, which
+    refused a five-hour-old read for crossing midnight.
     """
-    read = str((row or {}).get('fetched_at') or '')[:10]
-    day = str(match_key or '').split('|')[0]
-    return bool(read) and bool(day) and read == day
+    read = str((row or {}).get('fetched_at') or '')
+    parts = str(match_key or '').split('|')
+    if not read or len(parts) < 2:
+        return False
+    try:
+        rt = calendar.timegm(time.strptime(read[:19], '%Y-%m-%dT%H:%M:%S'))
+        ko = calendar.timegm(time.strptime(parts[0] + 'T' + parts[1] + ':00', '%Y-%m-%dT%H:%M:%S'))
+    except (TypeError, ValueError):
+        return False
+    return abs(rt - ko) <= LAYER_READ_FRESH_HOURS * 3600
 
 
 def fill_referee_from_the_live_layer(doc, row, match_key=None):

@@ -1,9 +1,11 @@
-"""A referee read before the day of the match is not published.
+"""A referee read long before the match is not published; one read inside the file's own freshness window is.
 
 The channel lane reads a ysscores page and records when it read it. A referee is appointed hours before kickoff, so
-a name read the day before can be a name that changed. These tests pin the boundary: a read from the match's own day
-publishes the name, an older read leaves the field absent with `stale_read`, and a page that does not name both teams
-is still refused before the date is even looked at.
+a stale read can name a referee the appointment replaced. The bound used to be the match's own calendar day, which
+refused a name read five hours before kickoff because the clock had crossed midnight (Preston x Middlesbrough, read
+2026-12-11T20:31:51Z, kickoff 2026-12-12T12:30Z). It is now the number the centre already uses for the same value,
+`VALUE_FRESH_HOURS = 24`, measured against the kickoff the key states. A page that does not name both teams is still
+refused before any date is looked at.
 """
 import os
 import sys
@@ -27,9 +29,10 @@ class TheReadIsFromTheMatchDay(unittest.TestCase):
         self.assertEqual(doc['referee']['name_ar'], 'جاسبر فيرجوت')
         self.assertNotIn('referee', doc['absent'])
 
-    def test_a_read_the_day_before_is_not_published_and_says_so(self):
+    def test_a_read_outside_the_freshness_window_is_not_published_and_says_so(self):
+        # 2026-12-08T18:41:04Z is 47 hours before this key's kickoff: outside the 24-hour bound the centre uses
         doc = {'absent': {'referee': 'not_read_this_cycle'}}
-        self.assertFalse(bf.fill_referee_from_the_live_layer(doc, layer(fetched_at='2026-12-09T18:41:04Z'), KEY))
+        self.assertFalse(bf.fill_referee_from_the_live_layer(doc, layer(fetched_at='2026-12-08T18:41:04Z'), KEY))
         self.assertNotIn('referee', doc)
         self.assertEqual(doc['absent']['referee'], 'stale_read')
 
@@ -39,10 +42,11 @@ class TheReadIsFromTheMatchDay(unittest.TestCase):
         self.assertNotIn('referee', doc)
         self.assertNotEqual(doc['absent'].get('referee'), 'stale_read')
 
-    def test_the_day_is_the_keys_own_date(self):
-        self.assertTrue(bf.layer_read_is_from_the_match_day(layer('2026-12-10T23:59:00Z'), KEY))
-        self.assertFalse(bf.layer_read_is_from_the_match_day(layer('2026-12-11T00:01:00Z'), KEY))
-        self.assertFalse(bf.layer_read_is_from_the_match_day(layer('2026-12-09T23:59:00Z'), KEY))
+    def test_the_bound_is_the_keys_own_kickoff(self):
+        # kickoff is 2026-12-10T17:45Z: 23 hours either side is inside the bound, 25 hours is outside
+        self.assertTrue(bf.layer_read_is_from_the_match_day(layer('2026-12-09T18:45:00Z'), KEY))
+        self.assertTrue(bf.layer_read_is_from_the_match_day(layer('2026-12-11T16:45:00Z'), KEY))
+        self.assertFalse(bf.layer_read_is_from_the_match_day(layer('2026-12-09T16:45:00Z'), KEY))
 
     def test_a_read_with_no_time_is_not_from_any_day(self):
         self.assertFalse(bf.layer_read_is_from_the_match_day(layer(''), KEY))

@@ -44,10 +44,11 @@ class TheLiveRowFillsTheField(unittest.TestCase):
         self.assertEqual(prov['read_at_utc'], '2026-12-10T09:40:35Z')
         self.assertEqual(ref['sources'][0]['source_url'], 'https://www.ysscores.com/ar/match/6112340/x')
 
-    def test_a_read_from_the_day_before_is_not_published(self):
-        # 5e6c5870e: a referee is appointed hours before kickoff, so a name read the day before can be a name that
-        # has since changed. The rule is in the builder; this pins it so the fixture cannot drift back.
-        self.assertIsNone(build(layer=layer_row(fetched_at='2026-12-09T20:40:35Z')))
+    def test_a_read_outside_the_freshness_window_is_not_published(self):
+        # 5e6c5870e: a referee is appointed hours before kickoff, so a stale read can name a referee that has since
+        # changed. The bound is the centre's own VALUE_FRESH_HOURS (24) measured against this key's kickoff, so a
+        # read two days out is refused and one inside the window is published; this pins the refused side.
+        self.assertIsNone(build(layer=layer_row(fetched_at='2026-12-08T20:40:35Z')))
 
     def test_a_close_name_join_is_refused(self):
         self.assertIsNone(build(layer=layer_row(match_score=1.47)))

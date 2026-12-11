@@ -5,6 +5,7 @@ import io
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 
@@ -119,10 +120,13 @@ class NamingRule(unittest.TestCase):
         self.assertEqual(r['name_ar_source'], 'source')
 
     def test_a_rule_built_coach_name_is_not_written_as_the_name(self):
-        c = b.build_coach(None, {}, {'name_latin': 'Freyr Alexandersson',
-                                     'name_ar': 'فراير أليكسانديرسون',
-                                     'name_ar_source': 'generated'},
-                          {'source_url': 'tb', 'read_at_utc': 't'})
+        # the curated coach table is held empty for this call: it states an Arabic for this coach, and a name the
+        # table states IS published (tests/test_coach_names_rule.py). The rule is what is under test.
+        with mock.patch.object(b, 'coach_ar_lookup', return_value=None):
+            c = b.build_coach(None, {}, {'name_latin': 'Freyr Alexandersson',
+                                         'name_ar': 'فراير أليكسانديرسون',
+                                         'name_ar_source': 'generated'},
+                              {'source_url': 'tb', 'read_at_utc': 't'})
         self.assertNotIn('name_ar', c)
         self.assertEqual(c['name_ar_absent'], 'not_published')
         self.assertEqual(c['name_latin'], 'Freyr Alexandersson')

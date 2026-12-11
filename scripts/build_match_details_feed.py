@@ -39,6 +39,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 import calendar
 import urllib.error
 import urllib.request
@@ -83,6 +84,7 @@ S_STATS = 'match_stats.json'
 S_EVENTS = 'match_events.json'
 S_H2H = 'match_h2h.json'
 S_REF_TABLE = 'data/referee_names_ar.json (curated referee Arabic table)'
+S_COACH_NAMES = 'data/coach_names_ar.json (curated coach Arabic table)'
 S_365 = '365scores game endpoint'
 S_CLUB_PROFILE = 'club_profile/index.json (FotMob team page)'
 S_TEAM_PAGE = 'team_blocks/<team id>.json (FotMob team page)'
@@ -2840,8 +2842,15 @@ _REF_AR = None
 
 
 def _ref_key(name):
-    """The lookup key for a Latin name: punctuation and accents out, one space between words."""
-    k = re.sub(r'[^a-z0-9\u0600-\u06FF ]+', ' ', str(name or '').strip().lower())
+    """The lookup key for a Latin name: punctuation and accents out, one space between words.
+
+    Accents are stripped by decomposition, not left to the punctuation sweep: a name written "Jöllenbeck" on the
+    page that states it and "Jollenbeck" on the page that names the fixture is one person, and a key that turned
+    the umlaut into a space would answer nothing for the second.
+    """
+    k = unicodedata.normalize('NFD', str(name or '').strip().lower())
+    k = ''.join(c for c in k if not unicodedata.combining(c))
+    k = re.sub(r'[^a-z0-9\u0600-\u06FF ]+', ' ', k)
     return re.sub(r'\s+', ' ', k).strip()
 
 
@@ -2875,6 +2884,42 @@ def ref_ar_lookup(name_latin):
     k = _ref_key(name_latin)
     e = ref_ar_table().get(k)
     if not e or not e.get('name_ar') or e.get('state') == 'conflict':
+        return None
+    return e
+
+
+_COACH_AR = None
+
+
+def coach_ar_table():
+    """The curated coach Arabic table, loaded once, on the referee table's contract.
+
+    A coach is not a player: the player map answers how a Latin string is written in Arabic, which is right for a
+    name it holds and no claim at all for a coach it does not. This table is where a coach's own spelling is kept -
+    stated by the page that named him, or reviewed by a person - so the build never has to build one. Only a page
+    that states both the Latin and the Arabic of the same coach contributes a row: a match page names the coach of
+    that match while a team page names whoever is in charge now, and on 2026-12-11 pairing the two had Adolf
+    Hutter carrying Albert Riera's Arabic.
+    """
+    global _COACH_AR
+    if _COACH_AR is None:
+        doc = load('data/coach_names_ar.json', {}) or {}
+        index = {}
+        for k, v in (doc.get('entries') or {}).items():
+            if not isinstance(v, dict):
+                continue
+            index.setdefault(_ref_key(k), v)
+            if v.get('name_latin'):
+                index.setdefault(_ref_key(v['name_latin']), v)
+        _COACH_AR = index
+    return _COACH_AR
+
+
+def coach_ar_lookup(name_latin):
+    if not name_latin:
+        return None
+    e = coach_ar_table().get(_ref_key(name_latin))
+    if not e or not e.get('name_ar'):
         return None
     return e
 
@@ -3008,23 +3053,39 @@ def build_coach(fg_name, fg, tb_coach, tb, photos=None):
         out.setdefault('sources', []).append({'source': S_FOTMOB_TEAM, 'source_url': tb.get('source_url'),
                                               'read_at_utc': tb.get('read_at_utc')})
         if not out.get('name_ar'):
-            # owner rule 2026-12-11 (parent): no Latin name on the screen. The map answers how this Latin string
-            # is written in Arabic - it is not a claim that the coach is a player of that name (player_entry's
-            # docstring draws the same line). A name the map does not hold leaves the coach in Latin and says so.
-            _map_ar = names_guard.arabic_from_map(out.get('name_latin'))
-            if _map_ar:
-                out['name_ar'] = _map_ar
-                out['name_ar_source'] = 'curated'
-                out['name_ar_matched_by'] = 'player_names_ar.json'
-                out.setdefault('provenance', {})['name_ar'] = pv(S_PLAYER_NAMES, None, None)
-            elif tb_coach.get('name_ar_source') == 'generated':
-                # same rule as the referee: a person's Arabic name is never rule-built, and the rule-built
-                # spelling is not carried on the record either
-                out['name_ar_absent'] = 'not_published'
-            else:
-                out['name_ar'] = tb_coach.get('name_ar')
-                out['name_ar_source'] = tb_coach.get('name_ar_source')
-                out['provenance']['name_ar'] = pv(S_FOTMOB_TEAM, tb.get('source_url'), tb.get('read_at_utc'))
+            # owner rule 2026-12-11 (parent): no Latin name on the screen. The coach table states how this coach
+            # is written in Arabic - stated by the page that named him or reviewed by a person - and it is asked
+            # before the player map, because a spelling kept for this coach beats one kept for a player who
+            # happens to share the string. The map answers how this Latin string is written in Arabic; it is not a
+            # claim that the coach is a player of that name (player_entry's docstring draws the same line). A name
+            # neither holds leaves the coach in Latin and says so.
+            _tab_ar = coach_ar_lookup(out.get('name_latin'))
+            if _tab_ar:
+                out['name_ar'] = _tab_ar['name_ar']
+                out['name_ar_source'] = _tab_ar.get('name_ar_source') or 'source'
+                out['name_ar_via'] = 'data/coach_names_ar.json'
+                out.setdefault('provenance', {})['name_ar'] = pv(
+                    _tab_ar.get('source') or S_COACH_NAMES, _tab_ar.get('source_url'),
+                    _tab_ar.get('read_at_utc'),
+                    note='stated for this coach on the page listed, or reviewed, and carried in from the curated table')
+                out.setdefault('sources', []).append({'source': _tab_ar.get('source') or S_COACH_NAMES,
+                                                      'source_url': _tab_ar.get('source_url'),
+                                                      'read_at_utc': _tab_ar.get('read_at_utc')})
+            if not _tab_ar:
+                _map_ar = names_guard.arabic_from_map(out.get('name_latin'))
+                if _map_ar:
+                    out['name_ar'] = _map_ar
+                    out['name_ar_source'] = 'curated'
+                    out['name_ar_matched_by'] = 'player_names_ar.json'
+                    out.setdefault('provenance', {})['name_ar'] = pv(S_PLAYER_NAMES, None, None)
+                elif tb_coach.get('name_ar_source') == 'generated':
+                    # same rule as the referee: a person's Arabic name is never rule-built, and the rule-built
+                    # spelling is not carried on the record either
+                    out['name_ar_absent'] = 'not_published'
+                else:
+                    out['name_ar'] = tb_coach.get('name_ar')
+                    out['name_ar_source'] = tb_coach.get('name_ar_source')
+                    out['provenance']['name_ar'] = pv(S_FOTMOB_TEAM, tb.get('source_url'), tb.get('read_at_utc'))
         else:
             out['name_ar_alternate'] = {'value': tb_coach.get('name_ar'),
                                         'name_ar_source': tb_coach.get('name_ar_source'),

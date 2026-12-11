@@ -2330,6 +2330,18 @@ def main():
             _why = EMPTY_STATS_REASON.get(_m.get('state')) or (
                 'no stats for this fixture and the row records no reason beyond its state')
             _m['stats_absent'] = {'state': _m.get('state'), 'reason': _why}
+    # The two numbers that did not agree on the served file at 2026-12-11T10:46Z: counts.stats_empty said 86 while
+    # the published rows carried 41 with no stats. Both are read from kept.values() with the same predicate, so the
+    # difference is something between the two - a row counted and then not shipped. Printed side by side, because a
+    # counter nobody can reconcile with the file is the same defect as a counter that says zero.
+    _pub = [m for m in kept.values() if m.get('state') != 'id_unverified']
+    _pub_empty = [m for m in _pub if not m.get('stats')]
+    print('stats empty: counted %d of %d kept rows | published %d rows, %d of them empty'
+          % (len([m for m in kept.values() if m.get('state') != 'id_unverified' and not m.get('stats')]),
+             len(kept), len(_pub), len(_pub_empty)))
+    if len(_pub_empty) != len([m for m in kept.values()
+                               if m.get('state') != 'id_unverified' and not m.get('stats')]):
+        print('stats empty: THE TWO NUMBERS DISAGREE - the count is not the file')
     doc = {
         'schema': 1,
         'block': 'match_stats',

@@ -125,19 +125,53 @@ STALE_STOP_WORDS = frozenset(['suspended', 'postponed', 'abandoned', 'cancelled'
 IN_PLAY_STATUSES = ('LIVE', 'HT', '1H', '2H')
 
 
-def stale_of_row(row, quiet_s=None):
+def row_read_age_s(row, now=None):
+    """How long ago this row's own data was read, in seconds, or None when the row carries no read at all.
+
+    Owner 2026-12-11: the in-play branch below used to ask only for `source_quiet_s`, a field the worker does not
+    write - it appears in 0 of 267 published rows and nowhere in worker/madrid-live.deployed - so `quiet_s` was
+    always None and every in-play row came back `live_fresh` however long its source had been silent. The gate was
+    measuring a value nothing publishes, which is the same failure as measuring the file's age: a green result that
+    says nothing about the row.
+
+    The row does carry its own read: `score_read_age_s` is the publisher's count of seconds since it last read this
+    match, and `read_at_utc` is the instant that count starts from. Both are read here, in that order, because the
+    age is the publisher's own number while the instant needs a clock on our side.
+    """
+    age = row.get('score_read_age_s')
+    if isinstance(age, (int, float)) and not isinstance(age, bool):
+        return max(0, int(age))
+    at = row.get('read_at_utc')
+    if isinstance(at, str) and at and now is not None:
+        try:
+            t = dt.datetime.fromisoformat(at.replace('Z', '+00:00'))
+        except ValueError:
+            return None
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=dt.timezone.utc)
+        return max(0, int((now - t).total_seconds()))
+    return None
+
+
+def stale_of_row(row, quiet_s=None, now=None):
     """(stale, reason) for one published live_ticks row, read from the row's own fields.
 
     Same branches, same order, same reasons and same words as the worker's staleFlag(). A finished row is exposed
     when its own confidence marks the score disputed or when the source's word says the match stopped short; a row
-    in play is exposed when its source went quiet for more than three minutes; a row built as coverage 'score_only'
-    carries a claim and no evidence, so it is exposed by construction. Everything else is settled and says so.
+    in play is exposed when its own data was last read more than three minutes ago; a row built as coverage
+    'score_only' carries a claim and no evidence, so it is exposed by construction. Everything else is settled and
+    says so.
     """
     st = str(row.get('status') or '').upper()
     tx = str(row.get('status_text') or '').strip().lower()
     conf = str(((row.get('confidence') or {}).get('score')) or 'none').strip().lower()
     if st in IN_PLAY_STATUSES:
-        q = isinstance(quiet_s, int) and not isinstance(quiet_s, bool) and quiet_s > 180
+        age = row_read_age_s(row, now)
+        if age is None:
+            # No read on the row at all: keep the caller's own measure if it has one, and say "fresh" only when
+            # nothing anywhere contradicts it. A missing field is not a fresh row, but it is not evidence either.
+            age = quiet_s if isinstance(quiet_s, int) and not isinstance(quiet_s, bool) else None
+        q = age is not None and age > 180
         return q, ('live_source_quiet' if q else 'live_fresh')
     if st == 'FT':
         if conf == 'disputed':

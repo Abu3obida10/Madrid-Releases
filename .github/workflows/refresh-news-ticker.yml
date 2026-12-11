@@ -182,7 +182,10 @@ jobs:
           # 2026-12-11: the check answers for the files this lane writes. Measured: it failed on
           # match_satellite_verified.json - another lane's file, not republished - and all five push attempts died
           # before `git push` while news.json was ready, so the strip froze at 23:28:47Z.
-          python3 scripts/make_state.py --check --owned news.json
+          # 2026-12-11 (parent): the lane writes the status file too, and a scope that protects one of the two
+          # files it writes protects half the work: a drift in health/news_status.json would stop the push the
+          # same way the satellite file did.
+          python3 scripts/make_state.py --check --owned news.json,health/news_status.json
           git config user.name "madrid-live-bot"
           git config user.email "madrid-live-bot@users.noreply.github.com"
           # 2026-12-07: this loop merged on a lost race after the ticker had already been built, so a mangled merge

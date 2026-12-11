@@ -1,8 +1,8 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-11T02:37:56Z",
- "generated_at": "2026-12-11T02:37:56Z",
+ "updated_at": "2026-12-11T03:29:10Z",
+ "generated_at": "2026-12-11T03:29:10Z",
  "centre_updated_at": "2026-12-11T02:03:41Z",
  "source_read_at": "2026-12-11T02:03:41Z",
  "source_stamps": {
@@ -11,25 +11,25 @@
   "fotmob_match_ids.json": "2026-12-11T02:13:55Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of four states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_probed (no page was read for this fixture, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the four up per field; only missing is a defect count.",
- "centre_age_min": 34,
+ "centre_age_min": 85,
  "coverage_counts": {
   "venue": {
-   "present": 964,
-   "checked_absent": 62,
+   "present": 965,
+   "checked_absent": 61,
    "not_probed": 30,
    "missing": 0
   },
   "referee": {
    "present": 525,
-   "checked_absent": 500,
+   "checked_absent": 499,
    "not_probed": 31,
-   "missing": 0
+   "missing": 1
   },
   "round": {
    "present": 989,
-   "checked_absent": 34,
+   "checked_absent": 35,
    "not_probed": 32,
-   "missing": 1
+   "missing": 0
   },
   "coaches": {
    "present": 926,
@@ -64,20 +64,20 @@
  },
  "coverage_absent_reasons": {
   "venue": {
-   "no_source": 19,
+   "no_source": 18,
    "not_read_this_cycle": 40,
    "probed_empty": 3
   },
   "referee": {
    "not_read_this_cycle": 216,
    "probed_empty": 210,
-   "no_source": 47,
+   "no_source": 46,
    "removed_unwitnessed": 27
   },
   "round": {
    "not_read_this_cycle": 3,
+   "probed_empty": 4,
    "removed_unwitnessed": 10,
-   "probed_empty": 3,
    "no_source": 18
   },
   "coaches": {
@@ -120,10 +120,10 @@
  },
  "coverage_missing_reasons": {
   "venue": {},
-  "referee": {},
-  "round": {
-   "the sources read this cycle state no round for this fixture, so the value the previous build published is not restated without a source that states it": 1
+  "referee": {
+   "read_failed (365, TimeoutError: The read operation timed out): the 365 game for this fixture could not be read this cycle, so no source states it": 1
   },
+  "round": {},
   "coaches": {},
   "form": {
    "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it": 782
@@ -142,7 +142,7 @@
   "players": {}
  },
  "counts": {
-  "venue": 964,
+  "venue": 965,
   "referee": 525,
   "round": 989,
   "coaches": 926,
@@ -24563,7 +24563,7 @@
     "stopped_removed.data_as_of_absent.channel": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
     "stopped_removed.stopped_removed.data_as_of": "the sources read this cycle (venue/ref page, lineup file) do not state stopped_removed at all",
     "player_stats": "fotmob_source_banned: this fixture was carried by FotMob, which is not a permitted source, and no 365 game was proved for it, so no source states its per-player numbers",
-    "round": "the sources read this cycle state no round for this fixture, so the value the previous build published is not restated without a source that states it",
+    "round": "probed_empty",
     "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
    },
    "conflicts": 0,
@@ -24576,7 +24576,7 @@
    "coverage": {
     "venue": "present",
     "referee": "present",
-    "round": "missing",
+    "round": "checked_absent",
     "coaches": "present",
     "form": "missing",
     "h2h": "missing",
@@ -24599,14 +24599,12 @@
    "stopped": {
     "fields": [
      "players.home.value_source_banned_host",
-     "players.home.value_source_banned_was",
-     "round"
+     "players.home.value_source_banned_was"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
-     "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
-     "round": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
+     "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it"
     }
    }
   },
@@ -46545,7 +46543,7 @@
    "kickoff_utc": "2026-12-15T20:00:00Z",
    "status": "not_started",
    "has": {
-    "venue": false,
+    "venue": true,
     "referee": false,
     "round": true,
     "coaches": true,
@@ -46565,19 +46563,20 @@
     "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
     "standings": "not_applicable:no_table_in_source",
     "events": "no_events_row_for_this_fixture",
-    "venue": "no_source",
-    "referee": "no_source",
+    "referee": "probed_empty",
     "stats": "not_played",
     "goals": "not_played",
-    "venue.city": "not_read_this_cycle",
-    "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+    "venue.city": "the source gives a country id and code, not the city",
+    "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+    "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
+    "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers"
    },
    "conflicts": 0,
    "probed": true,
    "key_mismatch": [],
    "file": "match_details/2026_12_15_20_00_ys_8554_ys_8302.json",
    "coverage": {
-    "venue": "checked_absent",
+    "venue": "present",
     "referee": "checked_absent",
     "round": "present",
     "coaches": "present",
@@ -48553,7 +48552,9 @@
     "teams": "present",
     "players": "checked_absent"
    },
-   "last_read_at": "2026-12-11T01:00:25Z"
+   "last_read_at": "2026-12-11T01:00:25Z",
+   "score": null,
+   "competition_full_ar": null
   },
   "2026-12-17|20:00|ys:10050|ys:8071": {
    "competition_ar": "دوري المؤتمر الأوروبي",
@@ -48667,7 +48668,7 @@
     "teams": "present",
     "players": "checked_absent"
    },
-   "last_read_at": "2026-12-11T01:00:25Z"
+   "last_read_at": "2026-12-11T02:38:08Z"
   },
   "2026-12-17|20:00|ys:439132|ys:8358": {
    "competition_ar": "دوري المؤتمر الأوروبي",
@@ -49288,7 +49289,7 @@
     "teams": "present",
     "players": "checked_absent"
    },
-   "last_read_at": "2026-12-11T01:00:25Z"
+   "last_read_at": "2026-12-11T02:38:08Z"
   },
   "2026-12-17|20:00|ys:10200|ys:10204": {
    "competition_ar": "دوري المؤتمر الأوروبي",
@@ -49670,7 +49671,7 @@
     "teams": "present",
     "players": "checked_absent"
    },
-   "last_read_at": "2026-12-11T01:00:25Z"
+   "last_read_at": "2026-12-11T02:38:08Z"
   },
   "2026-12-17|20:00|ys:480286|ys:8391": {
    "competition_ar": "دوري المؤتمر الأوروبي",
@@ -61528,13 +61529,13 @@
     "standings": "team_not_in_the_table",
     "scorers": "neither_side_has_a_row_in_the_top_scorers",
     "events": "no_events_row_for_this_fixture",
-    "referee": "probed_empty",
+    "referee": "read_failed (365, TimeoutError: The read operation timed out): the 365 game for this fixture could not be read this cycle, so no source states it",
     "h2h": "no_meetings",
     "stats": "not_played",
     "goals": "not_played",
-    "venue.city": "the source gives a country id and code, not the city",
+    "venue.city": "not_read_this_cycle",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
+    "player_stats": "read_failed (365, TimeoutError: The read operation timed out): the game for this fixture could not be read, so no source states its player numbers",
     "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
    },
    "conflicts": 0,
@@ -61543,7 +61544,7 @@
    "file": "match_details/2027_01_01_15_00_ys_8658_ys_8462.json",
    "coverage": {
     "venue": "present",
-    "referee": "checked_absent",
+    "referee": "missing",
     "round": "present",
     "coaches": "present",
     "form": "missing",
@@ -61555,6 +61556,10 @@
    },
    "stopped": {
     "fields": [
+     "identity_365.away_365",
+     "identity_365.home_365",
+     "identity_365.rule",
+     "identity_365.start_time",
      "players.away.value_source_banned_host",
      "players.away.value_source_banned_was",
      "players.home.value_source_banned_host",
@@ -61562,10 +61567,15 @@
      "teams.away.next_match.value_source_banned_host",
      "teams.away.next_match.value_source_banned_was",
      "teams.home.next_match.value_source_banned_host",
-     "teams.home.next_match.value_source_banned_was"
+     "teams.home.next_match.value_source_banned_was",
+     "venue"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "identity_365.away_365": "this build rebuilt identity_365 and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "identity_365.home_365": "this build rebuilt identity_365 and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "identity_365.rule": "this build rebuilt identity_365 and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "identity_365.start_time": "this build rebuilt identity_365 and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.away.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -61573,7 +61583,8 @@
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
+     "teams.home.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "venue": "this build rebuilt venue and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
    },
    "score": null,

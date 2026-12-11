@@ -6,6 +6,7 @@ moves last_success, a failed run keeps the previous last_success and carries the
 reporting still writes a file naming the gap. They also pin the location, because a root *.json would be counted by
 make_state.py and refused by file_manifest_guard.py unless the worker serves it.
 """
+import datetime as dt
 import json
 import os
 import re
@@ -20,7 +21,15 @@ import workflow_steps as W  # noqa: E402
 SCRIPT = os.path.join(ROOT, "scripts", "write_news_status.py")
 
 
-def run(report_doc, existing=None, tests_outcome=None):
+def run(report_doc, existing=None, tests_outcome=None, publish_outcome=None):
+    """The writer, run in a scratch root, with the two step-only variables set only when a test asks for them.
+
+    2026-12-11 (parent): the workflow step that runs this suite exports NEWS_TESTS_OUTCOME and NEWS_PUBLISH_OUTCOME,
+    and this helper copied the whole environment - so inside that step two tests asserted `build_ok` and a fixed
+    last_success while the writer correctly wrote `published` and stamped the publish. The suite went red on every
+    push for four hours and the push was refused each time. A test pins the writer, not the surroundings it happens
+    to run in: both variables are dropped here and set only by the test that is about them.
+    """
     tmp = tempfile.mkdtemp()
     out = os.path.join(tmp, "health", "news_status.json")
     os.makedirs(os.path.dirname(out))
@@ -32,8 +41,12 @@ def run(report_doc, existing=None, tests_outcome=None):
         with open(rp, "w", encoding="utf-8") as f:
             json.dump(report_doc, f)
     env = dict(os.environ, MR_ROOT=tmp, NEWS_RUN_REPORT=rp)
+    env.pop('NEWS_TESTS_OUTCOME', None)
+    env.pop('NEWS_PUBLISH_OUTCOME', None)
     if tests_outcome is not None:
         env['NEWS_TESTS_OUTCOME'] = tests_outcome
+    if publish_outcome is not None:
+        env['NEWS_PUBLISH_OUTCOME'] = publish_outcome
     r = subprocess.run([sys.executable, SCRIPT, "--write"], capture_output=True, text=True, env=env)
     doc = json.load(open(out, encoding="utf-8")) if os.path.exists(out) else None
     return r, doc
@@ -118,6 +131,32 @@ class NewsStatus(unittest.TestCase):
         self.assertEqual(doc["last_attempt_utc"], "2026-12-07T09:15:00Z")
         self.assertEqual(doc["last_success_utc"], doc["last_attempt_utc"])
         self.assertEqual((doc["channels_read"], doc["channels_failed"], doc["items"]), (26, 0, 40))
+
+    def test_a_publish_is_named_as_the_publish_and_stamped_with_its_own_clock(self):
+        # the second write, the one after the push: the writer says `published` and moves last_success to the moment
+        # of the publish. The stamp is compared with this test's own clock, not with a date written by hand - a fixed
+        # date in a test of "when did this happen" is a test that expires.
+        started = dt.datetime.now(dt.timezone.utc)
+        r, doc = run({"attempt_utc": "2026-12-07T09:15:00Z", "ok": True, "channels_read": 26,
+                      "channels_failed": 0, "items": 40, "reason": ""}, publish_outcome='success')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(doc['ok'])
+        self.assertEqual(doc['reason'], 'published')
+        self.assertNotEqual(doc['last_success_utc'], '2026-12-07T09:15:00Z',
+                            'a publish is stamped when it happened, not when the build started')
+        stamp = dt.datetime.strptime(doc['last_success_utc'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
+        self.assertLess(abs((stamp - started).total_seconds()), 120,
+                        'the stamp is this write, not a leftover from another run')
+
+    def test_a_failed_publish_is_not_a_success(self):
+        previous = {"schema": "news-status/1", "last_attempt_utc": "2026-12-07T08:00:00Z",
+                    "last_success_utc": "2026-12-07T06:52:41Z", "ok": True, "reason": "published"}
+        r, doc = run({"attempt_utc": "2026-12-07T09:15:00Z", "ok": True, "items": 40}, existing=previous,
+                     publish_outcome='failure')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(doc['ok'], 'a build that finished and never published is not a success')
+        self.assertEqual(doc['reason'], 'publish_failed')
+        self.assertEqual(doc['last_success_utc'], '2026-12-07T06:52:41Z')
 
     def test_a_failed_run_keeps_the_previous_success_and_names_the_reason(self):
         previous = {"schema": "news-status/1", "last_attempt_utc": "2026-12-07T08:00:00Z",

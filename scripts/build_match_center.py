@@ -2523,7 +2523,18 @@ def guard_channels_array(out, prev_rows):
     """A row never loses a broadcaster it already published, and an entry never loses its transponder.
 
     Same rule as every other guard in this file: the published file is the floor. A row that had two broadcasters
-    keeps two, and an entry that carried a frequency keeps one.
+    keeps two.
+
+    2026-12-12 (parent): "مفيش حاجة تتشال - الحالة تتكتب". A channel that stops listing a transponder has not
+    deleted it, so the transponder stays on the row carrying the time it was last read and `state: not_listed`,
+    and the build goes on. When the source states a different transponder for that channel, the new one is the
+    row's and the old one is carried beside it with `replaced_by` naming what took its place. The screen shows
+    the last known frequency and says it is not confirmed - not an empty row and not a stopped build. What still
+    stops the build is a broadcaster that disappears from the row, because that is a row losing something it had.
+
+    This block was lost once: a whole-file replacement of this script (54523084) carried the version from
+    before the change, so the guard went back to raising and the centre stopped again at 23:22Z. A patch that
+    replaces a file replaces its history too.
     """
     prev = {}
     for r in prev_rows:
@@ -2550,12 +2561,23 @@ def guard_channels_array(out, prev_rows):
             cur = by_name.get(e.get('name'))
             if cur is None:
                 raise ValueError('refusing to drop the broadcaster %r on %s' % (e.get('name'), r.get('match_key')))
-            cur_sats = cur.get('satellites') or []
-            for sat in e.get('satellites') or []:
-                if not any(same_transponder(sat, t) for t in cur_sats):
-                    raise ValueError('refusing to drop the transponder %s %s of %r on %s'
-                                     % (sat.get('position'), sat.get('frequency_mhz'), e.get('name'),
-                                        r.get('match_key')))
+            cur_sats = cur.setdefault('satellites', [])
+            old_sats = e.get('satellites') or []
+            new_ones = [t for t in cur_sats if not any(same_transponder(t, p) for p in old_sats)]
+            carried = []
+            for sat in old_sats:
+                if any(same_transponder(sat, t) for t in cur_sats):
+                    continue
+                gone = dict(sat)
+                gone['state'] = 'not_listed'
+                gone['last_seen'] = (sat.get('last_seen') or e.get('last_seen')
+                                     or old.get('read_at_utc') or old.get('channels_read_at'))
+                if len(new_ones) == 1:
+                    gone['replaced_by'] = {'position': new_ones[0].get('position'),
+                                           'frequency_mhz': new_ones[0].get('frequency_mhz')}
+                carried.append(gone)
+            if carried:
+                cur_sats.extend(carried)
 
 
 def load_venue_ref():

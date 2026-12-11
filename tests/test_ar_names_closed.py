@@ -14,6 +14,7 @@ type a reader takes for the name.
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 
@@ -27,7 +28,13 @@ class TheRuleIsClosed(unittest.TestCase):
         self.assertIsNone(D.translit('El Mahalla Stadium'))
 
     def test_a_name_with_no_source_keeps_its_latin_and_says_why(self):
-        b = D.name_block('Khaled Galal', 'u', 'Egypt')
+        # 2026-12-11: this used `Khaled Galal` as the example of a name with no source, and the map now holds him -
+        # the team pages became a third input and 365scores states `خالد جلال` for him at his club. That is the
+        # outcome this test wanted, not a regression, so the rule is tested against a map that holds nothing
+        # instead of against whatever the published map happens to carry today.
+        import player_name_guard as G
+        with mock.patch.object(D, 'NAMES', G.NameMap({})), mock.patch.object(D, 'CURATED', {}):
+            b = D.name_block('Khaled Galal', 'u', 'Egypt')
         self.assertIsNone(b['name_ar'])
         self.assertEqual(b['name_ar_source'], 'missing')
         self.assertEqual(b['name_latin'], 'Khaled Galal')

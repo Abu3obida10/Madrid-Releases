@@ -47,7 +47,11 @@ class Replay(unittest.TestCase):
         self.assertEqual(row['score'], {'home': 2, 'away': 1})
         self.assertEqual(row['commentator_ar'], 'عصام الشوالي')
         self.assertEqual(row['commentator_read_at_utc'], '2026-12-09T00:29:00Z')
-        self.assertEqual(doc['commentators_checked_at'], '2026-12-09T00:30:00Z')
+        # 2026-12-11 (parent): the header is the newest read the replay carries, not the instant the file was
+        # written. `written_at` here is 00:30 and the newest row read is 00:29 - the read is the fact.
+        self.assertEqual(doc['commentators_checked_at'], '2026-12-09T00:29:00Z')
+        self.assertEqual(doc['commentators_checked_at'],
+                         max(r.get('commentator_read_at_utc') or '' for r in doc['matches']))
         self.assertEqual(out['match_center.json'], 1)
 
     def test_the_live_file_keeps_its_own_fields_too(self):

@@ -248,6 +248,34 @@ def applied_doc(center, live, stamp):
             'centre': rows_of(center.get('matches') or []), 'live': rows_of(live.get('rows') or [])}
 
 
+def header_from_rows(rows):
+    """The header a reader can trust: the newest per-row read stamp, and how many rows carry one.
+
+    Pipeline parent 2026-12-11. Measured on the served files: `commentators_checked_at` said
+    `2026-12-05T16:00:00Z` while the newest per-row `commentator_read_at_utc` was `2026-12-09T20:04Z` on
+    match_live and `2026-12-10T11:28Z` on the centre - the header was a third fact, older than the data it
+    claimed to summarise, and it is the number every lane and every guard reads. A header derived from the rows
+    cannot say something the rows contradict, and carrying the coverage beside it stops "Dec 10" reading as
+    "everything was checked": 103 rows carried a stamp out of 704 that name a commentator.
+
+    `commentators_checked_at` is omitted when no row carries a stamp, so a write cannot replace a real stamp with
+    a blank one.
+    """
+    stamps, named = [], 0
+    for r in rows or []:
+        if not isinstance(r, dict):
+            continue
+        st = str(r.get('commentator_read_at_utc') or '').strip()
+        if st:
+            stamps.append(st)
+        if str(r.get('commentator_ar') or '').strip():
+            named += 1
+    top = {'commentators_rows_read': len(stamps), 'commentators_rows_named': named}
+    if stamps:
+        top['commentators_checked_at'] = max(stamps)
+    return top
+
+
 def replay(path=None, root=None):
     """Owner 2026-12-09 (parent): a lost push race re-applies the reads, it does not restore the files.
 
@@ -258,7 +286,9 @@ def replay(path=None, root=None):
     root = root or ROOT
     with open(path or APPLIED, encoding='utf-8') as f:
         doc = json.load(f)
-    top = {'commentators_checked_at': doc.get('written_at')}
+    # 2026-12-11 (parent): the header is derived from the rows this replay carries, not from when the file
+    # was written. A replay of old reads must not claim a check it never made.
+    top = header_from_rows([r for block in ('centre', 'live') for r in (doc.get(block) or [])])
     out = {}
     for name, block, list_key in (('match_center.json', 'centre', 'matches'),
                                   ('match_live.json', 'live', 'rows')):
@@ -494,10 +524,10 @@ def main(argv=None, fetch=get, sleep=time.sleep):
         # scores, status and goals_state are somebody else's and are taken from the copy on disk, not from ours.
         guard.merge_rows(os.path.join(ROOT, 'match_live.json'), live.get('rows') or [],
                          ('commentator_ar', 'commentators', 'commentator_read_at_utc'),
-                         top={'commentators_checked_at': stamp})
+                         top=header_from_rows(live.get('rows') or []))
         guard.merge_rows(os.path.join(ROOT, 'match_center.json'), center.get('matches') or [],
                          OWN_FIELDS,
-                         top={'commentators_checked_at': stamp})
+                         top=header_from_rows(center.get('matches') or []))
         # Owner 2026-12-09 (parent): what was read is kept apart from the files it was written to, so a lost
         # push race can re-apply it on the winning base instead of putting an older copy of the centre back.
         with open(APPLIED, 'w', encoding='utf-8') as _f:

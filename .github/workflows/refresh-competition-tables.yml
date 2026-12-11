@@ -229,7 +229,12 @@ jobs:
           else
             echo "::warning::competition_standings_dedup.json was not produced this run; the deduped standings on the feed stay at their previous build"
           fi
-          BUILT="competition_standings.json competition_scorers.json $DEDUP_FILE $CUP_FILE"
+          # 2026-12-11 (parent): league_scorers.json was never in this list. The retry below resets the tree to the
+          # new base and copies only these files back, so a lost race threw the scorer build away - and the
+          # `no change` branch then exited 0, so the run was green while main kept a file stamped 2026-12-06.
+          # Measured on run 1796: the scorer step wrote at 10:17:52Z, the rebase conflicted on state.json, and the
+          # step ended with "no change". Every file a build step in this job writes belongs in this list.
+          BUILT="competition_standings.json competition_scorers.json league_scorers.json $DEDUP_FILE $CUP_FILE"
           if [ -f /tmp/names_built ]; then
             BUILT="player_names_ar.json $BUILT"
           else
@@ -252,7 +257,22 @@ jobs:
               git checkout -q -- player_names_ar.json 2>/dev/null || true
             fi
             git add -A
-            if git diff --cached --quiet; then echo "no change"; exit 0; fi
+            if git diff --cached --quiet; then
+              # 2026-12-11 (parent): "nothing staged" is not "nothing to publish". After a lost rebase the reset
+              # drops every built file this job did not copy back, nothing is staged, and this branch reported
+              # success - three runs in a row went green while league_scorers.json stayed five days old. The
+              # question the exit code cannot answer is whether main already carries what this run built.
+              LOST=""
+              for f in $BUILT; do
+                [ -f "$f" ] || continue
+                git diff --quiet origin/main -- "$f" || LOST="$LOST $f"
+              done
+              if [ -n "$LOST" ]; then
+                echo "::error::built but not on main:$LOST - the push was lost, not skipped"
+                exit 1
+              fi
+              echo "no change"; exit 0
+            fi
             git commit -qm "tables: competition standings (groups kept) and scorers/assists per competition"
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_competition_tables_guard tests.test_build_cup_panels' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files competition_standings.json competition_standings_dedup.json competition_scorers.json league_scorers.json league_scorers_ar.json league_scorers_eg.json league_table_map.json player_names_ar.json $CUP_FILE state.json

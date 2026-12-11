@@ -125,5 +125,17 @@ class TheScorerWriteIsPublished(unittest.TestCase):
         self.assertIn('league_scorers.json', verify)
 
 
+    def test_the_retry_preserves_the_scorer_file(self):
+        # the retry resets the tree and copies only $BUILT back, so a file missing from that list is thrown away and
+        # the `no change` branch reports success. Measured on run 1796: league_scorers.json was built at 10:17:52Z
+        # and main kept a 2026-12-06 file.
+        built = self.text[self.text.index('BUILT="'):]
+        built = built[:built.index('\n')]
+        self.assertIn('league_scorers.json', built)
+
+    def test_a_lost_write_is_not_green(self):
+        self.assertIn('built but not on main', self.text)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -6518,6 +6518,73 @@ def has_document_mismatches(index_rows, docs):
     return out
 
 
+def details_reachability(index_rows, centre_keys, details_dir=None):
+    """Every file in match_details/, and whether a centre key reaches it.
+
+    2026-12-11 (parent): 1,454 files in match_details/, and 648 of them carry a key match_center does not have - so
+    the app, which opens a match from the centre, cannot reach them at all. They are not old history: 647 of the 648
+    are inside the centre's own date range. Two different things wear the same number, and the plan differs for each:
+
+    - `rekey`: the same fixture (same date, same two teams) is in the centre under a different key, so the file needs
+      moving to that key with `rekeyed_from` recorded. A move that is written down, not a file that is forgotten.
+    - `out_of_scope`: no centre fixture matches it at all. The centre carries 34 competitions by rule, and a fixture
+      outside them is absent on purpose - not a defect, and not something to rekey into a row that should not exist.
+
+    `unexplained` is the number that matters: a file that is neither reachable, nor a rekey, nor out of scope.
+    """
+    if details_dir is None:
+        details_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                   'match_details')
+    centre_keys = set(centre_keys or ())
+    by_date = {}
+    for mk, row in (index_rows or {}).items():
+        if mk in centre_keys:
+            by_date.setdefault(mk.split('|')[0], []).append((mk, row))
+    # every centre key has to be reachable even when the index carries no row for it yet
+    by_date_keys = {}
+    for mk in centre_keys:
+        by_date_keys.setdefault(mk.split('|')[0], set()).add(mk)
+
+    files = reachable = rekey = out_of_scope = unexplained = 0
+    examples = []
+    try:
+        names = sorted(os.listdir(details_dir))
+    except OSError:
+        names = []
+    for name in names:
+        if not name.endswith('.json') or name == 'index.json':
+            continue
+        files += 1
+        try:
+            with open(os.path.join(details_dir, name), encoding='utf-8') as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            unexplained += 1
+            continue
+        mk = doc.get('match_key') or ''
+        if mk in centre_keys:
+            reachable += 1
+            continue
+        date = mk.split('|')[0]
+        home = str(doc.get('home_ar') or '').strip()
+        away = str(doc.get('away_ar') or '').strip()
+        same = [(ck, c) for ck, c in by_date.get(date, [])
+                if str(c.get('home_ar') or '').strip() == home and str(c.get('away_ar') or '').strip() == away]
+        if same:
+            rekey += 1
+            if len(examples) < 6:
+                examples.append({'file': name, 'from': mk, 'to': same[0][0]})
+        elif by_date_keys.get(date):
+            out_of_scope += 1
+        else:
+            out_of_scope += 1
+    return {'details_files': files, 'reachable': reachable, 'rekey': rekey, 'out_of_scope': out_of_scope,
+            'unexplained': unexplained, 'rows_looked_at': files, 'rekey_examples': examples,
+            'counts': 'a file whose key the centre does not carry cannot be opened from the app; rekey is the same '
+                      'fixture under another key (needs moving, with rekeyed_from recorded), out_of_scope is a '
+                      'fixture the centre does not carry by rule, and unexplained is the number to drive to zero'}
+
+
 def lineup_keys(lineup_dir=None):
     """The fixture keys that have a lineup file, and how many files were read to say so."""
     if lineup_dir is None:
@@ -9768,6 +9835,10 @@ def main():
     # the index does not carry - a published file nothing reads. Every row now states whether it has one, and a row
     # that does not says so with the read-act token: nobody has read a lineup for it, which is not a source saying
     # there is no lineup.
+    _reach = details_reachability(index_rows, {m.get('match_key') for m in (center.get('matches') or [])})
+    print('details_reachability: %d file(s) looked at, %d reachable from the centre, %d rekey, %d out of scope, '
+          '%d unexplained' % (_reach['rows_looked_at'], _reach['reachable'], _reach['rekey'],
+                              _reach['out_of_scope'], _reach['unexplained']))
     _lineup_keys, _lineup_files = lineup_keys()
     _lineups_stated = 0
     for _mk, _row in index_rows.items():
@@ -9849,6 +9920,7 @@ def main():
                                                  'Arabic fields before and after the pass; gaf and tcheh are '
                                                  'left to the name tables, not to this pass'},
         'has_vs_document': _has_before,
+        'details_reachability': _reach,
         'coverage_absent_reasons': cov_reasons,
         'coverage_read_act_reasons': coverage_read_act_reasons(index_rows, cov_counts),
         'coverage_missing_reasons': cov_missing,

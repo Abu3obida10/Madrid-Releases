@@ -108,7 +108,12 @@ class ThePublishedFileCarriesNoTransliteration(unittest.TestCase):
                     for p in (f.get(side) or {}).get(group) or []:
                         if p.get('name_ar_source') not in allowed:
                             bad.append((f.get('match_key'), p.get('name_latin'), p.get('name_ar_source')))
-                        if p.get('name_ar_source') == 'latin' and p.get('name_ar') != p.get('name_latin'):
+                        # 2026-12-12: the property is "a Latin row prints its Latin name", and the assertion
+                        # compared name_ar to name_latin - which the owner rule one screen up forbids: a field
+                        # named `_ar` never carries a Latin spelling, so a Latin row has name_ar None and the
+                        # name it prints is name_latin. The printed name is what this reads now.
+                        printed = p.get('name_ar') or p.get('name_latin')
+                        if p.get('name_ar_source') == 'latin' and printed != p.get('name_latin'):
                             bad.append((f.get('match_key'), p.get('name_latin'), 'latin row whose printed name is '
                                                                               'not its Latin name'))
         self.assertEqual(bad, [])

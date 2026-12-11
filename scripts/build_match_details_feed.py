@@ -6435,6 +6435,69 @@ def coach_photo_only_rows(index_rows, docs):
 COVERAGE_GATED_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')
 
 
+def fields_coverage(counts, total):
+    """One table: how far each block reaches, as present / total / pct, with the four states beside it.
+
+    2026-12-11 (parent 18:13): the index carried `coverage_counts` - four numbers per field and no denominator - so
+    the only way to answer "what share of the matches has form" was to divide by a total the file does not state.
+    The share is the number a person acts on (a block that prints empty in 91% of matches is worse than no block),
+    and a share without its denominator is a number nobody can check, so both are written.
+    """
+    out = {}
+    for field in sorted((counts or {})):
+        c = counts[field] or {}
+        present = int(c.get('present') or 0)
+        out[field] = {
+            'present': present,
+            'total': total,
+            'pct': round(100.0 * present / total, 1) if total else 0.0,
+            'checked_absent': int(c.get('checked_absent') or 0),
+            'not_probed': int(c.get('not_probed') or 0),
+            'missing': int(c.get('missing') or 0),
+        }
+    return out
+
+
+def lineups_coverage(match_keys, lineup_dir=None):
+    """The share of the index that has a lineup, matched on the fixture key the lineup files themselves carry.
+
+    The lineups are their own tree (`lineups/<date>_<time>_<home>_<away>.json`, each naming its match_key), so
+    nothing in the index could say what share of matches has a lineup without opening every document. Read once,
+    here, and published as a number next to the others.
+
+    A fixture with no lineup file is `not_probed`: nobody has read a lineup for it. That is not a source saying the
+    lineup does not exist, and the two must not be counted as one.
+    """
+    if lineup_dir is None:
+        lineup_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'lineups')
+    have, files = set(), 0
+    try:
+        names = sorted(os.listdir(lineup_dir))
+    except OSError:
+        names = []
+    for name in names:
+        if not name.endswith('.json'):
+            continue
+        files += 1
+        try:
+            with open(os.path.join(lineup_dir, name), encoding='utf-8') as fh:
+                mk = json.load(fh).get('match_key')
+        except (OSError, ValueError):
+            continue
+        if mk:
+            have.add(mk)
+    keys = list(match_keys or [])
+    present = sum(1 for mk in keys if mk in have)
+    total = len(keys)
+    return {'present': present, 'total': total,
+            'pct': round(100.0 * present / total, 1) if total else 0.0,
+            'lineup_files': files,
+            'matched_on': 'match_key carried by the lineup file',
+            'not_probed': total - present,
+            'counts': 'a fixture with no lineup file has not been read for one; it is not a source saying there '
+                      'is no lineup'}
+
+
 def coverage_counts(index_rows):
     """The four coverage states added up, per field, for every field in the vocabulary.
 
@@ -9583,6 +9646,10 @@ def main():
         'centre_age_min': _centre_age,
         'coverage_counts': cov_counts,
         'coverage_buckets': cov_buckets,
+        # 2026-12-11 (parent 18:13): the same four states as a share, with the denominator, and the one block
+        # that is not in this file's documents at all - the lineup, which lives in its own tree.
+        'fields_coverage': dict(fields_coverage(cov_counts, len(index_rows)),
+                                lineups=lineups_coverage(list(index_rows))),
         'coverage_absent_reasons': cov_reasons,
         'coverage_read_act_reasons': coverage_read_act_reasons(index_rows, cov_counts),
         'coverage_missing_reasons': cov_missing,
@@ -9596,6 +9663,10 @@ def main():
                        'detail': doc} for mk, doc in held_details.items()} if held_details else None),
         'not_indexed': not_indexed,
     }
+
+    print('fields_coverage: ' + ' | '.join(
+        '%s %d/%d %.1f%%' % (f, v['present'], v['total'], v['pct'])
+        for f, v in index['fields_coverage'].items()))
 
     # A write that lowers a field's `present` count without moving the same
     # rows into checked_absent lost a fact; it did not find the fact wrong. Refuse and write nothing. This is the

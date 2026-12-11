@@ -203,22 +203,39 @@ def club_ar_from_source(latin, cache):
     """
     if latin in cache:
         return cache[latin]
-    slug = re.sub(r'[^a-z0-9]+', '-', (latin or '').casefold()).strip('-')
     cache[latin] = (None, 'the club name has no slug to tie a search to')
-    if not slug:
+    if not (latin or '').strip():
         return cache[latin]
-    try:
-        d = get_json(SEARCH % urllib.parse.quote(latin))
-    except Exception as e:
-        cache[latin] = (None, 'the club search failed (%r)' % (e,))
-        return cache[latin]
-    hits = [c for c in (d.get('competitors') or [])
-            if (c.get('nameForURL') or '').strip().casefold() == slug and AR.search(c.get('name') or '')]
-    if len(hits) == 1:
-        cache[latin] = (' '.join((hits[0].get('name') or '').split()),
-                        'club name search, tied by the club url %s' % slug)
-    else:
-        cache[latin] = (None, '%d competitor(s) carry the club url %s with an Arabic name' % (len(hits), slug))
+    # The page prints the club the way its own league does - `Club Atlético Platense`, `Al-Nasr SC` - and 365's
+    # search answers nothing at all for those; the same club answers as `Platense` or `Al Nasr`. So the query is
+    # tried from the full name down to its last word, and every query is held to the same tie: one competitor whose
+    # own url slug is the name asked for, printing its name in Arabic. A query that returns two such competitors is
+    # refused, not resolved (Boca Juniors answers twice, بوكا جونيورز and بوكا جونيور, and that is a question).
+    words = [w for w in re.split(r'\s+', (latin or '').strip()) if w]
+    drop = {'club', 'fc', 'sc', 'cd', 'ac', 'cs', 'cf', 'afc', 'scd', 'ca'}
+    core = [w for w in words if w.casefold().strip('.') not in drop] or words
+    queries = []
+    for q in (' '.join(words), ' '.join(core), ' '.join(core[-2:]) if len(core) > 1 else '', core[-1] if core else ''):
+        if q and q not in queries:
+            queries.append(q)
+    reasons = []
+    for q in queries:
+        slug = re.sub(r'[^a-z0-9]+', '-', q.casefold()).strip('-')
+        if not slug:
+            continue
+        try:
+            d = get_json(SEARCH % urllib.parse.quote(q))
+        except Exception as e:
+            reasons.append('the club search for %r failed (%r)' % (q, e))
+            continue
+        hits = [c for c in (d.get('competitors') or [])
+                if (c.get('nameForURL') or '').strip().casefold() == slug and AR.search(c.get('name') or '')]
+        if len(hits) == 1:
+            cache[latin] = (' '.join((hits[0].get('name') or '').split()),
+                            'club name search for %r, tied by the club url %s' % (q, slug))
+            return cache[latin]
+        reasons.append('%d competitor(s) carry the url %s for %r' % (len(hits), slug, q))
+    cache[latin] = (None, '; '.join(reasons[-2:]) or 'no club query answered')
     return cache[latin]
 
 

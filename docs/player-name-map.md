@@ -1,0 +1,110 @@
+# The Arabic player-name map
+
+`player_names_ar.json` is the only record of Arabic player names in this repo. Its key is the Latin spelling the
+feed prints; its value is the Arabic 365scores prints for the same athlete, with the URL it came from. Nothing here
+is transliterated: a name is Arabic when a source states it, and the Latin is published otherwise.
+
+This file is the map's notes because the map's own `note` field is written by `scripts/build_player_names_ar.py` on
+every cycle, and a hand-written paragraph there would be overwritten by the next run.
+
+## What the map can hold
+
+The builder reads two inputs: `match_center.json` (the served centre) and `competition_scorers.json`. So the map's
+coverage is *the names the feed prints* - scorers, cards, lineups - and not *the names the squads hold*. A team
+block carries every squad member, and a club whose players never appear in the centre or the scorer file gets no
+records at all. That is a coverage fact, not a spelling rule, and it is what the three zero-resolvable blocks are
+(measured 2026-12-11: 0 of the 48 Gangwon FC, 45 Al Sharkeyah-ENPPI and 50 Club Atlético Platense names appear in
+either input).
+
+## How a Latin name finds its Arabic
+
+1. The exact key, lower-cased.
+2. The folded key: case, accents, punctuation and the letters NFKD does not decompose (`Højbjerg`, `Łukasz`) are
+   folded away, so `Julián Quiñones` finds a map keyed `Julian Quinones`. Folding belongs to the lookup alone; the
+   Latin published beside the Arabic stays exactly as the source wrote it.
+3. Fourteen folded keys in the published map carry two different Arabic names. Those keys are dropped and the exact
+   lookup stays the only answer for them: a wrong name is worse than a generated one.
+
+## A fold may not turn one player into another
+
+The map holds **Jobe Bellingham**, Arabic `جوب بيلينغهام`, athlete id 64350505, read from 365scores game 4755335.
+That is Jude's brother. Nothing in the map is Jude: `Jude Bellingham` has no record under any spelling, and
+`team_blocks/8633.json` carries him as `جودي بيلينغهام` stamped `generated`.
+
+A matcher that reached the brother because the surname matched would put a real player's Arabic on a different real
+player - a wrong name where a true one was available, which is the same defect as a generator inventing one. So a
+match that is not the exact key has to pass `player_name_guard.same_given_name()`: the given name, folded, must be
+the same words on both sides (`jude` is not `jobe`; `pierre emile` is `pierre emile`). The check fails closed - a
+name the map does not hold stays exactly as it is.
+
+As shipped, the fold does **not** merge the two Bellinghams (`jude bellingham` and `jobe bellingham` are different
+folded keys), so today Jude stays a name the map does not hold and keeps its generated spelling. The check exists
+for the shape the defect comes back in: a surname-only, token-subset or fuzzy matcher, where the surname matches and
+the given name is the only thing that separates the players. Measured on the same tree: `Jude Bellingham` scores
+0.571 against the brother's Arabic on the given-name sound check, and `Pierre-Emile Højbjerg` - a real fold match
+that must apply - scores 0.533. No threshold separates those two, which is why the check is on the Latin given name
+and not on the sound score.
+
+## The write guard
+
+`player_name_guard.guard_write()` refuses to stamp `generated` on a name the map holds (exact or accepted fold). It
+is called by `build_match_details.name_block()`, the one function every team block name goes through, so it is live
+at runtime and not only in a rebuild. `scripts/rebuild_team_block_names.py` writes every name through that same
+function and exits non-zero if it would leave an owned name stamped `generated`.
+
+A name the map does not hold is not a defect in the writer: it stays `generated`, it is counted, and the count is a
+worklist for the map.
+
+## Measured 2026-12-11
+
+Over the 410 blocks in `team_blocks/` (16,004 names carrying both a Latin and an Arabic form):
+
+| | before | after the rebuild |
+|---|---|---|
+| from the map | 5,605 | 5,623 |
+| stamped `generated` | 10,399 | 10,381 |
+| of those, no decision in the map | 10,381 | 10,381 |
+
+The rebuild moved 18 names in 9 files. All 18 were folded matches (accents or punctuation), none was an exact key
+that the old lookup would have found, and none was invented.
+
+## Are the 10,381 wrong, or merely unrecorded?
+
+A stratified sample of 150 names, drawn proportionally across the 150 files that carry the population (seed
+20261211), read as Arabic against the Latin beside it. The test is whether a football fan would see a real player's
+name, not whether the spelling matches the map.
+
+| | names | readable | ambiguous | wrong |
+|---|---|---|---|---|
+| all | 150 | 99 (66%) | 34 (23%) | 17 (11%) |
+| non-Arab names | 116 | 90 (78%) | 24 (21%) | 2 (2%) |
+| players from an Arab country | 34 | 9 (26%) | 10 (29%) | 15 (44%) |
+
+The split is by where the name comes from, not by league:
+
+* **Readable** - `Takashi Usami` `تاكاشي أوسامي`, `Chanathip Songkrasin` `تشاناثيب سونغكراسين`, `Kevin Chamorro`
+  `كيفين تشامورو`. These are unrecorded, not wrong.
+* **Ambiguous** - `Luke McCormick` `لوكي مكورميك` (Luke written لوكي), `Aaron Lewis` `أارون ليويس`, `Tom Renaud`
+  `توم ريناود`. A reader gets the player; the spelling is a convention nobody checked.
+* **Wrong** - `Abdel Rahman Osama` `أبديل راهمان أوساما` (عبد الرحمن أسامة), `Abdulrahman Ghareeb` `أبدولراهمان غاريب`
+  (عبد الرحمن غريب), `Khaled Abdelaal` `خالد أبديلال` (خالد عبد العال), `Mohamed Ezz` `محمد إيز` (محمد عز). Every
+  one of these is an Arabic name written as if it were a Latin one.
+
+So the answer is both, and the population says which is which: 1,618 of the 10,381 nodes (1,313 distinct Latin
+names, 15.6%) are players whose country is an Arab country. That subset is where the generated Arabic is wrong and
+where the map can actually resolve a name, so it is the worklist worth building. The other 8,763 are readable
+transliterations the map does not hold, and a worklist of all 10,381 would bury the 1,618 that matter.
+
+## The three zero-resolvable blocks
+
+`10089` (Club Atlético Platense, Argentina), `164734` (Gangwon FC, Korea) and `101754` (Al Sharkeyah-ENPPI, Egypt)
+resolved none of their 63, 61 and 58 generated names. That is not one phenomenon:
+
+* All three squads are absent from both map inputs (0 of 48, 45 and 50 names in `match_center.json` or
+  `competition_scorers.json`). The map never saw them, so zero is a coverage number, not a spelling convention.
+* `10089` and `164734` are readable - `بريان بوستوس`, `بارك تشيونغ هيو` - so nothing is wrong there today.
+* `101754` is an Egyptian squad and its generated Arabic is wrong in the same way as the sample's Arab names:
+  `Reda El Sayed` `ريدا إيل سايد` (رضا السيد), `Mohamed Abdelmonem` `محمد أبديلمونيم` (محمد عبد المنعم).
+
+If the map is to own Arab squads, its inputs need squad lists - the team page a block is built from - and not only
+the centre and the scorer file. That is a change to `build_player_names_ar.py`, not a spelling rule to teach.

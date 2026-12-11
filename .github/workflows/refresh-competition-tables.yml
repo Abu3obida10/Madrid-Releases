@@ -142,6 +142,18 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/rebuild_team_block_names.py --write
+      - name: Put the coach photo on the team block, when the page gave one
+        if: steps.fresh.outputs.skip != '1'
+        # 2026-12-12: 377 of the 410 team blocks carried a coach with no photo, and `data/coach_photos.json` held
+        # 289 verified photos that had never been joined to a block - the block is what the served documents read,
+        # so the coach rendered as a name with an empty tile. Two bounded steps instead of one unbounded refresh:
+        # `--retry-errors` asks only the teams whose last answer was an error, and the full pass resumes from the
+        # committed file, so a run that reaches a hundred teams still leaves a file the next run continues from.
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          python3 scripts/fetch_coach_photos.py --retry-errors --workers 8 || true
+          python3 scripts/apply_coach_photos.py --write
       # 2026-12-10: league_scorers.json is one of the three inputs the scorers build merges, and no workflow ran
       # its writer - the script read and wrote under /downloads/, a sandbox path that exists on one machine. So the
       # lane rebuilt competition_scorers.json every hour from a file last written on 2026-12-07, and three

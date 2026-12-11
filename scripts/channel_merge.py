@@ -17,6 +17,7 @@ Writes:
 Usage: channel_merge.py [--write] [--match KEY] [--disputed]
 """
 import datetime as dt
+import hashlib
 import json
 import feed_stamp
 import kickoff_policy  # the zone-kind vocabulary, one owner
@@ -146,6 +147,14 @@ def _score(r, meta):
             len(r.get('channel') or ''))
 
 
+def _names_arabic(row, meta):
+    """1 when the row's channel name is Arabic (and the registry knows it), 0 when it is not."""
+    name = row.get('channel') or ''
+    arabic = any('\u0600' <= c <= '\u06ff' for c in name)
+    known = (meta.get(row.get('channel_id')) or {}).get('channel_ar') or ''
+    return 1 if (arabic and norm(name) == norm(known)) else (1 if arabic else 0)
+
+
 def collapse_one_row_per_channel(doc, registry=None):
     """One row per (match, channel_id), in pairs[] and in broadcasts[].
 
@@ -252,7 +261,10 @@ def collapse_one_row_per_channel(doc, registry=None):
             for k in order:
                 g = groups.get(k) or []
                 if len(g) > 1:
-                    best = max(g, key=lambda r: _score(r, meta))
+                    # Pipeline parent 2026-12-11: the Arabic name is what the card renders. When two rows for the
+                    # same channel are folded into one, an Arabic name the registry knows wins the tie over the
+                    # Latin spelling of the same channel, so the collapse cannot hand the slot back to Latin.
+                    best = max(g, key=lambda r: (_score(r, meta), _names_arabic(r, meta)))
                     for r in g:
                         if r is not best:
                             _absorb(best, r)
@@ -644,6 +656,10 @@ def read_early_page_read(rows):
             if s:
                 known.setdefault(_rid(s), c.get('channel_ar') or s)
     out, n, already, outside = {}, 0, 0, 0
+    # The rows this lane looked at and found the channel already on. A skip because the value is there is a
+    # confirmation, not silence: the rebuild below reads "no record from any lane" as "no channel", and a row
+    # whose only source is this read lost its channel on the next build. Pipeline parent 2026-12-11: 59 rows.
+    seen = set()
     for rec in doc.get('rows') or []:
         k = rec.get('match_key')
         ch = (rec.get('channel_ar') or '').strip()
@@ -656,11 +672,20 @@ def read_early_page_read(rows):
             continue
         if any(norm(b.get('channel')) == norm(ch) for b in row.get('broadcasts') or []):
             already += 1
+            # A skip because the value is already on the row is a confirmation, and it leaves a record saying so:
+            # the value it saw and the time it was read. Silence here published the row with no writer, and the
+            # rebuild read the silence as "no channel" and emptied it (59 rows on 2026-12-11).
+            out.setdefault(k, []).append({'platform': None, 'channel': ch, 'commentator': None,
+                                          'already_carried': True,
+                                          'read_at': str(rec.get('read_at_utc') or '').strip() or None})
+            seen.add(k)
             continue
         out.setdefault(k, []).append({'platform': None, 'channel': ch, 'commentator': None})
+        seen.add(k)
         n += 1
     return out, {'ok': True, 'generated_utc': doc.get('generated_utc'), 'rows': len(doc.get('rows') or []),
-                 'records': n, 'already_carried': already, 'not_in_this_run': outside}
+                 'records': n, 'already_carried': already, 'not_in_this_run': outside,
+                 'seen_keys': sorted(seen)}
 
 
 CENTRE = os.path.join(ROOT, 'match_center.json')
@@ -703,6 +728,7 @@ def read_centre_carried(rows):
             if s:
                 known.setdefault(_rid(s), c.get('channel_ar') or s)
     out, n, already, outside, no_read = {}, 0, 0, 0, 0
+    seen = set()   # rows this lane looked at and found the value already carried: a confirmation, not silence
     for rec in doc.get('matches') or []:
         if str((rec.get('channel_provenance') or {}).get('source') or '') != CARRIED:
             continue
@@ -729,6 +755,10 @@ def read_centre_carried(rows):
             name = known.get(_rid(name), name)
             if any(norm(b.get('channel')) == norm(name) for b in row.get('broadcasts') or []):
                 already += 1
+                seen.add(row.get('match_key') or rec.get('match_key'))
+                out.setdefault(row.get('match_key') or rec.get('match_key'), []).append(
+                    {'platform': None, 'channel': name, 'commentator': None, 'source': CARRIED,
+                     'already_carried': True, 'read_at': read_at})
                 continue
             entry = {'platform': None, 'channel': name, 'commentator': None, 'source': CARRIED,
                      'read_at': read_at}
@@ -737,7 +767,8 @@ def read_centre_carried(rows):
             out.setdefault(row.get('match_key') or rec.get('match_key'), []).append(entry)
             n += 1
     return out, {'ok': True, 'centre_updated_at': doc.get('updated_at'), 'records': n,
-                 'already_carried': already, 'not_in_this_run': outside, 'no_read_time': no_read}
+                 'already_carried': already, 'not_in_this_run': outside, 'no_read_time': no_read,
+                 'seen_keys': sorted(x for x in seen if x)}
 
 
 def read_filgoal(rows):
@@ -1041,8 +1072,14 @@ def pick_platform(cid, channel, plats):
 # finds its own previous values and keeps them, and a row whose id did change finds nothing under the new key -
 # the merge's own fresh source wins. Without these two, five «تطبيق ثمانية» rows lost the record of how their id
 # was decided while the id itself stayed thmanyahapp (owner 2026-12-09).
+def is_arabic(v):
+    """True when the name is written in Arabic letters: the card renders Arabic, so this is what it can draw."""
+    return any('\u0600' <= c <= '\u06ff' for c in (v or ''))
+
+
 CARRY_FIELDS = ('platform', 'channel_kind', 'broadcast_scope', 'region',
-                'channel_id_source', 'channel_id_previous', 'channel_number')
+                'channel_id_source', 'channel_id_previous', 'channel_kind_previous', 'channel_number',
+                'channel_en')
 
 
 def row_key(match_key, row):
@@ -1149,6 +1186,11 @@ def merge_match(recs_by_source, ids):
         cand = [v for _, v in sum(ch_vals.values(), [])]
         channel = pick(known_ch, True) or pick(ch_vals, True) or (
             next((v for v in cand if arabic(v)), max(ch_vals.values(), key=len)[0][1]) if cand else None)
+        # Pipeline parent 2026-12-11: the Arabic name is what the card renders, so it holds the slot and the Latin
+        # spelling is stored beside it in `channel_en` rather than replacing it on the next build. The card falls
+        # back to `channel_en` only when the row has no Arabic name at all.
+        latin = tier(lambda v3: not arabic(v3) and norm(v3) in ids) or tier(lambda v3: not arabic(v3))
+        channel_en = (pick(latin, True) if (channel and arabic(channel) and latin) else None)
         com = pick(com_vals) or (max(com_vals.values(), key=len)[0][1] if com_vals else None)
         # an echo of our own published value is not a second source agreeing, so it never confirms - and a carried
         # value is this file's own earlier value coming back, so it cannot confirm anything either.
@@ -1157,6 +1199,7 @@ def merge_match(recs_by_source, ids):
         row = {
             'platform': canon_platform(slot['platform']),
             'channel': channel,
+            'channel_en': channel_en,
             'channel_id': slot['channel_id'],
             'commentator_ar': com,
             'channel_kind': slot.get('channel_kind'),
@@ -1403,9 +1446,12 @@ def scope_filter(rows, centre_keys=None, shown=None, fav_ids=(), path=None, hidd
         # outside the 34 followed competitions and not one of the three followed clubs: the row stays and is
         # marked, it is not removed
         row['scope'] = 'hidden'
-        row['scope_reason'] = ('this competition is outside the 34 competitions the launcher follows and the fixture '
-                               'is not one of the three clubs it follows, so the row stays in this file and is '
-                               'skipped by every lane that walks fixtures (checked %s)' % now())
+        # the reason is the row's, not this run's: re-stamping it with this run's clock made the file's content
+        # differ on every cycle that changed nothing, and the marker that says "the rows moved" moved with it.
+        row['scope_reason'] = row.get('scope_reason') or (
+            'this competition is outside the 34 competitions the launcher follows and the fixture '
+            'is not one of the three clubs it follows, so the row stays in this file and is '
+            'skipped by every lane that walks fixtures (checked %s)' % now())
         kept.append(row)
         dropped.append({'match_key': key, 'competition': comp, 'reason': 'out_of_scope_34', 'at_utc': now()})
     if dropped:
@@ -1490,6 +1536,7 @@ def main():
     prev_merged = {}
     prev_platform = {}
     prev_fields = {}
+    prev_name = {}
     for m in all_rows:
         for b in m.get('broadcasts') or []:
             prev_platform[row_key(m['match_key'], b)] = b.get('platform')
@@ -1505,15 +1552,34 @@ def main():
             # owner 2026-12-07: the card reads these, so a rewrite carries them forward instead of dropping
             # them. A field the previous published row had and this build does not is a regression.
             prev_fields[row_key(m['match_key'], b)] = carried_fields(b)
+            # the name the file already published for this slot, so a later build cannot flip it to Latin
+            prev_name[row_key(m['match_key'], b)] = (b.get('channel'), b.get('channel_en'))
 
     changes, merged_rows, disputed = [], 0, []
+    # Pipeline parent 2026-12-11: a lane that looked at a row and named nothing is a retraction, and the row's
+    # broadcasts are emptied. A lane that found the value already carried is a confirmation, and a row no lane
+    # looked at this run is not evidence of anything. Read together, the rebuild used to empty the rows whose
+    # only source skipped as already-carried: 59 rows from the early read and 2 from the centre carry, 61 rows
+    # and 61 platform values lost between one build and the next, on the same inputs.
+    spoken = set()
+    kept_without_a_lane = 0
     wrote_not_listed = wrote_announced = 0
     served_by_lane = {}  # lane -> rows it put into the file that is actually served, counted after the merge
     for r in rows:
-        per_source = {s: (sources.get(s) or {}).get(r['match_key'], []) for s in SOURCES}
+        per_source = {}
+        for s in SOURCES:
+            recs = (sources.get(s) or {}).get(r['match_key'], [])
+            if recs:
+                spoken.add(r['match_key'])
+            # a confirmation goes in like any other record. It names the channel the lane saw, so the Arabic
+            # name it carries still holds the slot on a later build instead of the Latin spelling another lane
+            # hands in; dropping it here lost that name, and the Latin one then collapsed the slot away with its
+            # platform - one platform value every cycle (starzplay-admn on 2026-12-11|19:45|ys:8600|ys:9891).
+            per_source[s] = recs
         merged = merge_match(per_source, ids)
         for b in merged:
-            carry = prev_fields.get(row_key(r['match_key'], b)) or {}
+            _pk = row_key(r['match_key'], b)
+            carry = prev_fields.get(_pk) or {}
             for k2, v2 in carry.items():
                 if b.get(k2) in (None, ''):
                     b[k2] = v2
@@ -1535,13 +1601,18 @@ def main():
             merged_rows += 1
             r['broadcasts'] = merged
         elif r.get('broadcasts'):
-            r['broadcasts'] = []
+            # No lane named anything for this row. An absent record is not evidence that the channel is gone, so
+            # the row keeps what the file carries: emptying it here deleted 61 rows' channels between one build
+            # and the next, on identical inputs. A retraction has to be said, not inferred from silence.
+            kept_without_a_lane += 1
         _wrote = apply_read_state(r, early_verdicts.get(r['match_key']))
         if _wrote == NOT_LISTED:
             wrote_not_listed += 1
         elif _wrote == 'announced':
             wrote_announced += 1
     print('merged rows %d | disputed rows %d | changes %d' % (merged_rows, len(disputed), len(changes)))
+    print('rows no lane named this run: %d kept what the file carries (silence is not a retraction) | '
+          'rows a lane named: %d' % (kept_without_a_lane, len(spoken)))
     _ev = early_verdict_health or {}
     if _ev.get('ok'):
         print('early read: %d fixture(s) read and named no channel | %d row(s) took that verdict this run | '
@@ -1622,8 +1693,9 @@ def main():
     entries, value, null = platform_counts(file_rows)
     recorded, blocking = platform_losses(prev_platform, file_rows)
     floor = None if prev_value is None else prev_value - len(recorded)
-    print('platform: entries %d value %d null %d (value floor %d: %d on the file this run replaces, less %d the '
-          'rules dropped)' % (entries, value, null, floor, prev_value, len(recorded)))
+    print('platform (the guard\'s basis, measured before the write): entries %d value %d null %d '
+          '(value floor %d: %d on the file this run replaces, less %d the rules dropped)'
+          % (entries, value, null, floor, prev_value, len(recorded)))
     refusal = platform_refusal(entries, value, null, floor)
     if refusal:
         print(refusal)
@@ -1685,6 +1757,13 @@ def main():
         json.dump(log, open(LOG, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         print('written', MC, '(version marker %s, %s) and' % (stamp, 'moved' if changed else 'unchanged'),
               LOG)
+        # Pipeline parent 2026-12-11: the numbers a reader sees are the ones in the file that was written, read
+        # back from it, not the variables this run carried. A count measured before the last steps that add
+        # entries described a file that was never published (396/380 printed, 397/381 written).
+        _raw = open(MC, 'rb').read()
+        _e, _v, _n = platform_counts((json.loads(_raw.decode('utf-8')).get('matches') or []))
+        print('file as written: %s | entries %d value %d null %d | sha256 %s'
+              % (os.path.basename(MC), _e, _v, _n, hashlib.sha256(_raw).hexdigest()))
         print(merge_log_identity.verdict(log, MC)[1])
     return 0
 

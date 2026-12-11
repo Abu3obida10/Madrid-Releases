@@ -88,11 +88,19 @@ class TheCarriedChannelIsWritten(unittest.TestCase):
         self.assertEqual(sorted(e['channel'] for e in got[KEY]), sorted(['بي إن سبورت 3', alt]))
         self.assertEqual(len(got[KEY]), 2)
 
-    def test_a_channel_the_row_already_carries_is_not_written_twice(self):
+    def test_a_channel_the_row_already_carries_is_confirmed_not_written_twice(self):
+        # This test used to assert that a lane which found the value already carried handed the merge nothing at
+        # all. That old behaviour was wrong because silence is indistinguishable from a lane that never looked:
+        # the merge dropped the row's Arabic name, the Latin spelling another lane hands in took the slot, and
+        # the collapse then removed the slot with its platform - one platform value lost every cycle. The record
+        # is handed in now, says `already_carried`, and is still not counted as a new write.
         row = channel_row(broadcasts=[{'channel': 'بي إن سبورت 2', 'source': 'ysscores'}])
         got, health = self.read({'matches': [centre_row()]}, [row])
-        self.assertEqual(got, {})
         self.assertEqual(health['already_carried'], 1)
+        self.assertEqual(health['records'], 0, 'a confirmation is not a new record')
+        self.assertEqual([e['channel'] for e in got[KEY]], ['بي إن سبورت 2'])
+        self.assertTrue(got[KEY][0]['already_carried'])
+        self.assertEqual(got[KEY][0]['source'], C.CARRIED)
 
     def test_a_row_read_this_build_is_not_carried(self):
         got, _health = self.read({'matches': [centre_row(source='ysscores')]}, [channel_row()])

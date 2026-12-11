@@ -60,12 +60,19 @@ class TheReadIsWrittenIntoTheFile(unittest.TestCase):
                                  [{'match_key': KEY, 'broadcasts': []}])
         self.assertEqual(got, {})
 
-    def test_a_channel_the_row_already_carries_is_not_written_twice(self):
+    def test_a_channel_the_row_already_carries_is_confirmed_not_written_twice(self):
+        # This test used to assert that the early read handed the merge nothing when the row already carried the
+        # channel it read. That old behaviour was wrong because silence is indistinguishable from a read that
+        # never happened: the merge lost the Arabic name it had just confirmed, the Latin spelling another lane
+        # hands in took the slot, and the collapse removed the slot with its platform - one platform value lost
+        # every cycle. The read is handed in now, says `already_carried`, and is still not a new record.
         got, health = self.read({'rows': [{'match_key': KEY, 'channel_state': 'named',
                                            'channel_ar': 'بي إن سبورت 1'}]},
                                 [{'match_key': KEY, 'broadcasts': [{'channel': 'بي إن سبورت 1'}]}])
-        self.assertEqual(got, {})
         self.assertEqual(health['already_carried'], 1)
+        self.assertEqual(health['records'], 0, 'a confirmation is not a new record')
+        self.assertEqual([e['channel'] for e in got[KEY]], ['بي إن سبورت 1'])
+        self.assertTrue(got[KEY][0]['already_carried'])
 
     def test_a_fixture_this_run_does_not_carry_is_counted_not_invented(self):
         got, health = self.read({'rows': [{'match_key': '2027-01-15|NA|ys:1|ys:2', 'channel_state': 'named',

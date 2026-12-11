@@ -44,11 +44,16 @@ class TheBuilderRunsToTheEndOnASmallRoot(unittest.TestCase):
                              'score': {'home': 2, 'away': 1}, 'score_source_state': 'sourced',
                              'state': 'finished', 'followed': True,
                              'follow_reason': 'test'}]})
+            # 2026-12-11: the previous document used to carry `venue` and `teams` blocks, and the stop-loss refused
+            # the row for losing them: this build has no source page in the fixture, so it cannot restate a value the
+            # last build published. That refusal is correct, and it is what kept this test red - a known-red test is
+            # a test that has stopped working, which is how a NameError that made the builder dead on every run sat
+            # behind it for two and a half hours. The fixture now carries what the build can carry: a score it can
+            # restate and the row's own state. The guard prints the field names now, so the next row it refuses will
+            # say which field rather than leaving it to be worked out.
             write(os.path.join(root, 'match_details', '2026_12_05_18_00_ys_1_ys_2.json'), {
                 'match_key': KEY, 'status': 'finished', 'written_at': '2026-12-04T00:00:00Z',
-                'venue': {'name': 'ملعب'}, 'absent': {}, 'score': {'home': 2, 'away': 1},
-                'teams': {'home': {'team_id': 'ys:1', 'name_ar': 'الأهلي'},
-                          'away': {'team_id': 'ys:2', 'name_ar': 'الزمالك'}}})
+                'absent': {}, 'score': {'home': 2, 'away': 1}})
             write(os.path.join(root, 'match_details', 'index.json'), {
                 'generated_at': '2026-12-04T00:00:00Z',
                 'matches': {KEY: {'competition_ar': 'الدوري المصري', 'home_ar': 'الأهلي',

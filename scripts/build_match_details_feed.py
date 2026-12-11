@@ -7758,6 +7758,10 @@ def main():
     id_proved_unread = []
     docs, index_rows, publication = {}, {}, {}
     stopped_rows = []
+    # 2026-12-11 (parent 14:00Z): a stop-loss that says "I stopped this row" and not what it could not
+    # restate costs an hour every time it fires - it cost one on the fixture today, where the row key was
+    # printed and the field was not, so the guard could not say what it refused. The field goes beside the key.
+    stopped_fields = {}
     conflicts_total = 0
     # form is computed from the centre, so the results index is built once here and every row looks its team up.
     form_index, form_seen = form_centre_material(rows)
@@ -8815,6 +8819,7 @@ def main():
                     for _f in (fixed.get('stats_flagged_fields_dropped') or []):
                         index_rows[mk].setdefault('has', {})[_f] = False
             stopped_rows.append(mk)
+            stopped_fields[mk] = list(stopped)
             continue
         docs[mk] = doc
 
@@ -8822,7 +8827,9 @@ def main():
         # "0 published values changed" and "436 rows stopped" must never look the
         # same from outside, so the line carries its denominator.
         print('stopped %d of %d rows that lost a published field: %s'
-              % (len(stopped_rows), len(index_rows), ', '.join(sorted(stopped_rows)[:5])))
+              % (len(stopped_rows), len(index_rows),
+                 ', '.join('%s (%s)' % (k, ','.join(stopped_fields.get(k) or []) or 'no field named')
+                           for k in sorted(stopped_rows)[:5])))
     carried = carry_forward(prev_index, index_rows, _prev_index_doc.get('updated_at'))
     # A reason written for a build mark is not a reason about a fixture, wherever the row came from. A carried row
     # keeps the previous index entry, so scrubbing only the rows this cycle rebuilt left 152 of them on the index
@@ -9153,6 +9160,10 @@ def main():
     # whichever branch built the row (read, carried, or stopped).
     def _document_passes(_mk, _doc):
         """Every rule that runs on the document that ships, in one place, so no branch can skip it."""
+        # 2026-12-11: without this the counter is a local of this nested function and the += below raises
+        # UnboundLocalError on the first document. bb62188e wrote that line and it never ran once, because the
+        # NameError beside it killed the build first - two bugs in one commit, the second hidden by the first.
+        nonlocal star_portraits_attached
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
         strip_build_stamps(_doc)
         cleared = len(stop_names_a_field_the_document_publishes(_doc))

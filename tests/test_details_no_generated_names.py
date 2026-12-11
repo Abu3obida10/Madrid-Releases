@@ -10,6 +10,7 @@ carried beside it as `name_ar_generated`, because a field that exists gets drawn
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts'))
 
@@ -18,9 +19,14 @@ import build_match_details_feed as b  # noqa: E402
 
 class NoRuleBuiltArabic(unittest.TestCase):
     def test_a_referee_with_no_stated_arabic_publishes_latin_only(self):
+        # The curated table is emptied for this call on purpose. On 2026-12-11 `data/referee_names_ar.json` gained a
+        # stated Arabic for Michael Oliver from the page it was read off, and a name a source states IS published -
+        # so the test as written was measuring today's table, not the rule, and went red on a healthy tree. With the
+        # table held empty the rule is what is under test: nothing built by rule goes out.
         vr = {'referee': 'Michael Oliver', 'referee_ar': 'ميتشايل أوليفير',
               'referee_ar_source': 'generated', 'source_url': 'u', 'read_at_utc': 't'}
-        r = b.build_referee({}, {}, vr, {}, {}, '', None)
+        with mock.patch.object(b, 'ref_ar_lookup', return_value=None):
+            r = b.build_referee({}, {}, vr, {}, {}, '', None)
         self.assertNotIn('name_ar', r)
         self.assertNotIn('name_ar_generated', r)
         self.assertNotIn('name_ar_generated', r.get('provenance') or {})

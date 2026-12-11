@@ -207,3 +207,14 @@ def guard_write(latin, name_ar_source, name_map=None):
     if ok:
         raise OwnedNameWrittenAsGenerated(latin, how)
     return True
+
+
+def arabic_from_map(latin, name_map=None):
+    """The Arabic a source stated for this Latin spelling, or None.
+
+    The lookup a writer asks *before* it falls back to the Latin name, so a name the map holds is
+    never published as Latin and never as a rule-built spelling. The guard is the one above: a fold
+    that reaches a different given name is not a match, and an ambiguous fold is no match at all.
+    """
+    rec, _how = (name_map or load()).resolve(latin)
+    return (rec or {}).get('ar') or None

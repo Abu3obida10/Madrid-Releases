@@ -297,17 +297,12 @@ def main():
     for key in COVERAGE_KEYS:
         best.setdefault(key, coverage[key])
     print(f"coverage compared against: {prev_at or 'no earlier record'}")
-    coverage["at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    for key in COVERAGE_KEYS:
-        coverage[key + "_best"] = best[key]
-    try:
-        os.makedirs(os.path.dirname(coverage_path), exist_ok=True)
-        with open(coverage_path, "w", encoding="utf-8") as fh:
-            json.dump(coverage, fh, ensure_ascii=False, indent=2, sort_keys=True)
-            fh.write("\n")
-    except OSError as e:
-        # the numbers are already printed; a counters file that cannot be written is not a reason to stop a publish
-        print(f"coverage not recorded ({e})")
+    # This guard reads the baseline and never writes it. It runs inside make_state, which every lane calls, and a
+    # file written there is a file the lane did not stage: the push then refuses with 'uncommitted:
+    # data/satellite_coverage.json' and every lane that rebuilds state stops publishing. The baseline moves in its own
+    # commit, by a writer that stages what it writes - never as a side effect of a check.
+    print(f"coverage baseline: rows_without_system {best.get('rows_without_system')}, "
+          f"channels_absent_from_registry {best.get('channels_absent_from_registry')}")
 
     ok = not (bad_freq or bad_sat or no_freq or no_sr or no_fec
               or app_with_number or excluded_with_tuning or stale or feed_refused or grew)

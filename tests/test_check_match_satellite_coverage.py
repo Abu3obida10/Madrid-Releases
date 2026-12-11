@@ -72,13 +72,13 @@ class CoverageTest(unittest.TestCase):
         r, recorded = self._run(_layer([_row(system=None)]))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("rows_without_system: 1", r.stdout)
-        self.assertEqual(recorded["rows_without_system"], 1)
+        self.assertIsNone(recorded)  # the guard reads the baseline and never writes it
 
     def test_a_channel_the_registry_does_not_list_publishes_and_is_counted(self):
         r, recorded = self._run(_layer([_row(channel_id="gone")]))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("channels_absent_from_registry: 1", r.stdout)
-        self.assertEqual(recorded["channels_absent_from_registry"], 1)
+        self.assertIsNone(recorded)
 
     def test_a_frequency_that_contradicts_the_registry_still_refuses(self):
         r, _ = self._run(_layer([_row(frequency_mhz=12000)]))
@@ -97,9 +97,8 @@ class CoverageTest(unittest.TestCase):
         r, recorded = self._run(_layer([_row(system=None)]), prev=prev)
         self.assertEqual(r.returncode, 1)
         self.assertIn("is 1 against a best of 0", r.stdout)
-        # the number is still recorded, so the count moves in front of people while the build is red
-        self.assertEqual(recorded["rows_without_system"], 1)
-        self.assertEqual(recorded["rows_without_system_best"], 0)
+        # the baseline the test wrote is left exactly as it was: this guard never writes it
+        self.assertEqual(recorded["rows_without_system"], 0)
 
     def test_coverage_that_holds_flat_publishes(self):
         prev = {"rows_without_system": 1, "channels_absent_from_registry": 0, "at": "2026-12-11T10:00:00Z"}

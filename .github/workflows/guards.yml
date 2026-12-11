@@ -71,6 +71,9 @@ jobs:
         scripts/guard_callers.py --lane .github/workflows/guards.yml --lane .github/workflows/guards-worker.yml
         scripts/canon_writer_guard.py
         scripts/centre_guard.py
+        # 2026-12-11: every channel the centre carries has to be in the channel file the app reads. A published
+        # channel with no entry there is a name on a card the app cannot resolve, and nothing else measures it.
+        scripts/check_centre_channels_are_in_the_channel_file.py
         scripts/channel_layer_guard.py
         # 2026-12-10: --all, so the gate judges every layer in MANDATORY_LAYERS and not only the day listing.
         # `match_details/index.json` is published and the app reads it, and it was on no call site at all: a
@@ -133,6 +136,12 @@ jobs:
         # when the newest one is older than the limit, so a file nobody refreshes turns red instead of staying green.
         scripts/lineup_alias_evidence_guard.py
         scripts/publish_guard.py
+        # 2026-12-11: the freshness of a published file measured on the field that means alive for THAT file.
+        # It runs bare, it exits 0 on today's tree, and nothing called it: a guard with no call site is a file.
+        scripts/feed_freshness_guard.py
+        # 2026-12-11: a field that was published yesterday and is gone today is a regression the shape guards cannot
+        # see - they judge the file as it is, not against the file it replaced. This compares the two.
+        scripts/field_set_guard.py --current match_center.json --previous-rev HEAD~1 --path match_center.json
       # The guards that cannot run bare, each with the reason. A line here without a reason fails guard_callers,
       # and every line is printed at the top of the run so the log says what did not run, not only what did.
       SKIP: |
@@ -146,10 +155,13 @@ jobs:
         scripts/check_lane_steps.py  # reads data/lane_steps/ written by one run of refresh-channels-30.yml, which calls it as its last step; here it would judge the previous run's records
         scripts/name_spelling_guard.py  # a diagnostic, not a gate: it checks every printed team name against the one decided for its id and fails only on a DEFECT (two spellings, no decision). Today that is 0; the 24 UNAPPLIED ids it prints (19 in match_table.json, 5 in match_channels.json) are work someone owns, not a failed run. Turn it into a lane step once a DEFECT actually appears
         scripts/check_git_revision.py  # a build-time check, not a repo guard: it reads launcher/build/generated/source/buildConfig/release/BuildConfig.java and needs a built tree. scripts/release_build.sh runs it before anything is signed, and nothing in this lane builds an apk
+        scripts/assert_nothing_written_is_left_unstaged.py  # a pre-push step, not a repo guard: it compares what a run wrote in its own working tree against what is staged in the commit it is about to push. This lane pushes nothing, so run here it judges another run's leftovers
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          # 2, not 1: field_set_guard compares the published file against HEAD~1, and with a shallow clone of one
+          # commit there is no previous revision to compare against.
+          fetch-depth: 2
 
       - name: Run every guard, collect the failures, fail once at the end
         shell: bash

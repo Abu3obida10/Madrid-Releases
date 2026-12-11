@@ -30,8 +30,10 @@ class FinishedButNotOver(unittest.TestCase):
         e = res['errors'][0]
         self.assertEqual((e['check'], e['count'], e['sample']), ('finished_but_not_over', 1, ['a']))
         self.assertTrue(e['blocking'])
+        # 2026-12-11 (parent): `total` is the denominator - the finished rows this counter can fire on, here both
+        # rows, one of them live. A count with no population beside it is the defect the denominator rule closed.
         self.assertEqual(res['metrics']['finished_but_not_over'],
-                         {'count': 1, 'live': 1, 'history': 0, 'no_age': 0})
+                         {'count': 1, 'total': 2, 'live': 1, 'history': 0, 'no_age': 0})
 
     def test_the_same_row_three_days_old_is_reported_not_blocking(self):
         res = run([('a', {'status': 'FT', 'status_text': 'Suspended',
@@ -64,7 +66,7 @@ class FinishedButNotOver(unittest.TestCase):
 
     def test_the_count_is_in_the_metrics_even_at_zero(self):
         self.assertEqual(run([])['metrics']['finished_but_not_over'],
-                         {'count': 0, 'live': 0, 'history': 0, 'no_age': 0})
+                         {'count': 0, 'total': 0, 'live': 0, 'history': 0, 'no_age': 0})
 
     def test_the_name_is_classified_and_the_entry_carries_the_severity(self):
         self.assertIn('finished_but_not_over', V.REPORTING_CHECKS)

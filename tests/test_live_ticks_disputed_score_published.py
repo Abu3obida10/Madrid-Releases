@@ -50,8 +50,12 @@ class DisputedScorePublished(unittest.TestCase):
         # owner 2026-12-09 00:16Z) - the rows this check leaves unnamed because the row itself shows the
         # disagreement with every source's number. A live row that names nothing is not one of them, so it reads 0
         # while `any_status` counts it: the two numbers answer different questions and both stay visible.
+        # 2026-12-11 (parent): the metric carries its denominator, `total` - the rows this counter can fire on,
+        # which is the finished ones. A live row is counted in `any_status` and is not part of that population, so
+        # `total` is 0 here while `any_status` is 1: the two numbers answer different questions, and a counter that
+        # cannot say what it counted out of is the defect `test_every_live_ticks_metric_has_a_denominator` closed.
         self.assertEqual(res['metrics']['disputed_score_published'],
-                         {'count': 0, 'live': 0, 'history': 0, 'no_age': 0, 'any_status': 1,
+                         {'count': 0, 'total': 0, 'live': 0, 'history': 0, 'no_age': 0, 'any_status': 1,
                           'named_disagreement': 0})
 
     def test_the_name_is_classified(self):

@@ -1,13 +1,13 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-11T03:10:54Z",
- "refreshed_at": "2026-12-11T03:10:54Z",
- "built_from_sha": "eb3754643448a3fbbcc967f63961208892f91080",
- "newest_item_at": "2026-12-11T03:02:00Z",
- "oldest_item_at": "2026-12-10T23:10:43Z",
- "oldest_item_age_minutes": 240,
- "displayed_past_window": 25,
+ "updated_at": "2026-12-11T03:14:15Z",
+ "refreshed_at": "2026-12-11T03:14:15Z",
+ "built_from_sha": "ae4b601717355c7e510006722930b9ce8b2717cf",
+ "newest_item_at": "2026-12-11T03:09:33Z",
+ "oldest_item_at": "2026-12-10T23:15:23Z",
+ "oldest_item_age_minutes": 238,
+ "displayed_past_window": 24,
  "displayed_outside_fresh": 0,
  "fresh_window_minutes": 240,
  "window_empty": false,
@@ -30,34 +30,34 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-11T03:10:54Z",
+  "checked_at": "2026-12-11T03:14:15Z",
   "mirror_cache": {
    "elwatannews": {
-    "checked_at": "2026-12-11T02:49:40Z",
-    "newest": "2026-12-11T01:48:19Z",
+    "checked_at": "2026-12-11T03:14:15Z",
+    "newest": "2026-12-11T02:07:13Z",
     "publishable_newest": null,
-    "builds_since": 5
+    "builds_since": 0
    },
    "yallakora": {
-    "checked_at": "2026-12-11T02:49:40Z",
-    "newest": "2026-12-10T23:44:00Z",
+    "checked_at": "2026-12-11T03:14:15Z",
+    "newest": "2026-12-10T23:17:00Z",
     "publishable_newest": null,
-    "builds_since": 5
+    "builds_since": 0
    },
    "kooora": {
-    "checked_at": "2026-12-11T02:49:40Z",
+    "checked_at": "2026-12-11T03:14:15Z",
     "newest": "2026-12-10T22:55:02Z",
     "publishable_newest": null,
-    "builds_since": 5
+    "builds_since": 0
    },
    "btolat": {
-    "checked_at": "2026-12-11T02:49:40Z",
+    "checked_at": "2026-12-11T03:14:15Z",
     "newest": "2026-12-10T23:27:53Z",
     "publishable_newest": null,
-    "builds_since": 5
+    "builds_since": 0
    },
    "alarabiya_sport": {
-    "checked_at": "2026-12-11T03:10:54Z",
+    "checked_at": "2026-12-11T03:14:15Z",
     "newest": "2026-12-10T22:55:00Z",
     "publishable_newest": null,
     "builds_since": 0
@@ -65,7 +65,7 @@
   },
   "x_cache": {
    "checked_at": "2026-12-11T03:10:54Z",
-   "builds_since": 0,
+   "builds_since": 1,
    "attempts": 8,
    "first_seen": "2026-12-11T00:37:45Z",
    "last_seen": "2026-12-11T03:10:54Z",
@@ -76,45 +76,49 @@
   "degraded_counts": {
    "refused_known": 0,
    "empty": 0,
-   "stale": 4,
-   "not_carried": 15,
+   "stale": 3,
+   "not_carried": 16,
    "throttled": 0,
    "blocked": 0,
    "blocked_channels": 0,
    "preview_off": 0,
    "not_publishable": 1,
-   "channel_silent": 6,
+   "channel_silent": 5,
    "paused": 2
   },
   "body_counts": {
    "no_body_posts": 0,
-   "no_body_articles": 13,
+   "no_body_articles": 12,
    "no_body_unreachable": 0,
    "articles_with_body": 19,
    "body_summary": 0,
-   "body_ratio": 59.4
+   "body_ratio": 61.3
   },
   "content": {
-   "items_in_window": 37,
-   "newest_item_age_min": 8,
+   "items_in_window": 38,
+   "newest_item_age_min": 4,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": true
   },
   "failed": [],
-  "not_carried": [],
+  "not_carried": [
+   {
+    "name": "masrawy",
+    "kind": "feed",
+    "state": "not_carried",
+    "error": "failed twice: blocked: HTTP Error 403: Forbidden",
+    "status_code": 403,
+    "why": "403 from this runner: the same address and the same headers answer 200 with a valid feed from outside, so the block is on the runner's egress, not on the request"
+   }
+  ],
   "dead_sources": [],
   "not_read": [
    {
     "name": "masrawy",
     "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-10T22:51:49Z",
-    "newest_on_screen": null,
-    "items_kept": 9,
-    "items_display": 0,
-    "error": "answered with 10 rows, kept 9 in 24h, all older than the 240-minute display window; dropped 1 dropped as a listing",
-    "since": "2026-12-11T02:49:40Z"
+    "state": "unread",
+    "error": "declared source was not read and carries no recorded state"
    },
    {
     "name": "shorouknews",
@@ -133,9 +137,9 @@
     "state": "stale",
     "newest_on_wire": "2026-12-10T19:54:56Z",
     "newest_on_screen": null,
-    "items_kept": 7,
+    "items_kept": 6,
     "items_display": 0,
-    "error": "answered with 8 rows, kept 7 in 24h, all older than the 240-minute display window; dropped 1 dropped as archive",
+    "error": "answered with 7 rows, kept 6 in 24h, all older than the 240-minute display window; dropped 1 dropped as archive",
     "since": "2026-12-10T13:43:25Z"
    },
    {
@@ -164,17 +168,6 @@
   "refused_known": [],
   "stale": [
    {
-    "name": "masrawy",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-10T22:51:49Z",
-    "newest_on_screen": null,
-    "items_kept": 9,
-    "items_display": 0,
-    "error": "answered with 10 rows, kept 9 in 24h, all older than the 240-minute display window; dropped 1 dropped as a listing",
-    "since": "2026-12-11T02:49:40Z"
-   },
-   {
     "name": "shorouknews",
     "kind": "feed",
     "state": "stale",
@@ -191,9 +184,9 @@
     "state": "stale",
     "newest_on_wire": "2026-12-10T19:54:56Z",
     "newest_on_screen": null,
-    "items_kept": 7,
+    "items_kept": 6,
     "items_display": 0,
-    "error": "answered with 8 rows, kept 7 in 24h, all older than the 240-minute display window; dropped 1 dropped as archive",
+    "error": "answered with 7 rows, kept 6 in 24h, all older than the 240-minute display window; dropped 1 dropped as archive",
     "since": "2026-12-10T13:43:25Z"
    },
    {
@@ -229,7 +222,7 @@
     "state": "not_publishable",
     "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30",
     "mirror_rows": 30,
-    "since": "2026-12-11T03:10:54Z"
+    "since": "2026-12-11T03:14:15Z"
    }
   ],
   "mirror_only_desks": {
@@ -246,15 +239,7 @@
     "state": "channel_silent",
     "posts_24h": 3,
     "last_post_at": "2026-12-10T18:49:01Z",
-    "since": "2026-12-11T03:10:54Z"
-   },
-   {
-    "name": "Arsenal_Arabic_Channel",
-    "kind": "channel",
-    "state": "channel_silent",
-    "posts_24h": 20,
-    "last_post_at": "2026-12-10T13:43:04Z",
-    "since": "2026-12-11T03:10:54Z"
+    "since": "2026-12-11T03:14:15Z"
    },
    {
     "name": "GOOL53",
@@ -262,7 +247,7 @@
     "state": "channel_silent",
     "posts_24h": 17,
     "last_post_at": "2026-12-10T17:18:51Z",
-    "since": "2026-12-11T03:10:54Z"
+    "since": "2026-12-11T03:14:15Z"
    },
    {
     "name": "Madrid50k",
@@ -270,7 +255,7 @@
     "state": "channel_silent",
     "posts_24h": 17,
     "last_post_at": "2026-12-10T19:39:31Z",
-    "since": "2026-12-11T03:10:54Z"
+    "since": "2026-12-11T03:14:15Z"
    },
    {
     "name": "ReallMadridNews",
@@ -278,7 +263,7 @@
     "state": "channel_silent",
     "posts_24h": 2,
     "last_post_at": "2026-12-10T20:09:18Z",
-    "since": "2026-12-11T03:10:54Z"
+    "since": "2026-12-11T03:14:15Z"
    },
    {
     "name": "mbar181",
@@ -286,7 +271,7 @@
     "state": "channel_silent",
     "posts_24h": 1,
     "last_post_at": "2026-12-10T07:46:29Z",
-    "since": "2026-12-11T03:10:54Z"
+    "since": "2026-12-11T03:14:15Z"
    }
   ],
   "paused": [
@@ -297,7 +282,7 @@
     "posts_24h": 0,
     "last_post_at": "2026-11-28T20:42:39Z",
     "silent_hours": 294.5,
-    "since": "2026-12-11T03:10:54Z"
+    "since": "2026-12-11T03:14:15Z"
    },
    {
     "name": "infosat44",
@@ -306,7 +291,7 @@
     "posts_24h": 0,
     "last_post_at": "2026-12-08T20:07:40Z",
     "silent_hours": 55.1,
-    "since": "2026-12-11T03:10:54Z"
+    "since": "2026-12-11T03:14:15Z"
    }
   ],
   "mirror_only_note": "1 ديسكات مصدرها مرايا بس — مستثناة",
@@ -336,17 +321,17 @@
    ]
   },
   "feeds": {
-   "declared": 13,
+   "declared": 12,
    "read": 7,
-   "known": 5,
-   "not_read": 6,
-   "unexplained": 0,
+   "known": 4,
+   "not_read": 5,
+   "unexplained": 1,
    "total": 16,
    "publishing": 13,
    "off_by_design": 3,
    "failed": 0,
    "refused_known": 0,
-   "stale": 4,
+   "stale": 3,
    "empty": 0,
    "quiet_on_display": 1,
    "cadence_unknown": 0,
@@ -359,17 +344,6 @@
    "redirected": 0
   },
   "known": [
-   {
-    "name": "masrawy",
-    "kind": "feed",
-    "state": "stale",
-    "newest_on_wire": "2026-12-10T22:51:49Z",
-    "newest_on_screen": null,
-    "items_kept": 9,
-    "items_display": 0,
-    "error": "answered with 10 rows, kept 9 in 24h, all older than the 240-minute display window; dropped 1 dropped as a listing",
-    "since": "2026-12-11T02:49:40Z"
-   },
    {
     "name": "shorouknews",
     "kind": "feed",
@@ -387,9 +361,9 @@
     "state": "stale",
     "newest_on_wire": "2026-12-10T19:54:56Z",
     "newest_on_screen": null,
-    "items_kept": 7,
+    "items_kept": 6,
     "items_display": 0,
-    "error": "answered with 8 rows, kept 7 in 24h, all older than the 240-minute display window; dropped 1 dropped as archive",
+    "error": "answered with 7 rows, kept 6 in 24h, all older than the 240-minute display window; dropped 1 dropped as archive",
     "since": "2026-12-10T13:43:25Z"
    },
    {
@@ -637,9 +611,9 @@
     "blocked_streak": 8
    }
   ],
-  "carried": 5,
+  "carried": 4,
   "graphic": {
-   "attempted": 4,
+   "attempted": 5,
    "tried": [
     {
      "post": "Ahly_News72/174779",
@@ -670,16 +644,22 @@
      "image": "https://cdn4.telesco.pe/file/OBhoHvjwB6rmj3WHms8iZfeS8NkGdNRbnUWl8cxAKw1V6WF8kkNDsO5jv-G0oseBdiJgJGvxcYyA0HyiO00EpOGBMVBCQbZmnuDmem9bw2yDTfHyFcp0x5y3fFpsNA59nPGiaJziFpI8clMAXb5BszX9OalWUCIu12ZvBvWowbfun0-tqjQrlbSTOJAb_M-0Kvd7kJrMjoIqyPRbwR-tA630jB-NEnEXlCB2GIZW8HzMaUmMIiNCmnURlxGnYFMBZio7SkimSZxw0pW5YfZQS4JUrOQcjhBWQ12FuXlFP7o6y8rkWfUvD6XGtqgC2HQ05k_gryKQJBhqwz-_YOtAyQ.jpg",
      "team": "ys:10252",
      "roster": 0
+    },
+    {
+     "post": "Arsenal_Arabic_Channel/114793",
+     "image": "https://cdn4.telesco.pe/file/NBOrC9-lkVfrc9OUUbjTEjVXnj5fI_neylOuGrJ0TyoVJyS0S7OKF6nZtxsan82p9_vh9z4fa3RaDBjB_Dz0EgTIPWNAIfhU7yvAp_gfjDeB2NIwY4YvA-7M29gELuPxwSDHvJm3rrvlLk4SuGTg5y_iPFPHzZrNXWolMUZG4b2sZLajte4N96Zg44HRBsnU6JxKuM3dde3OzJ0yaBJYkpmxnxDL6gMv0mdu3eYgbd2ztlCl5XMz2rpql1o3gyU1bBpALdXlPllaVCnW0tBQz8SkKJAAjwgOs6A_CKQDtoycn3wffJv0UyyX6cI5nJTiRIflNqCTxhDdmLCsfZw_wQ.jpg",
+     "team": "ys:9825",
+     "roster": 0
     }
    ],
    "named_total": 0,
    "arabic_mapped_total": 0,
    "too_few": 2,
-   "absent": 2,
-   "asked": 2
+   "absent": 3,
+   "asked": 3
   },
   "articles": {
-   "no_container_desk": 100,
+   "no_container_desk": 98,
    "in_window_with_container": 17,
    "attempted": 17,
    "with_body": 17,
@@ -688,41 +668,41 @@
    "publisher_probe": {
     "elwatannews": {
      "code": 200,
-     "checked_at": "2026-12-11T03:10:54Z"
+     "checked_at": "2026-12-11T03:14:15Z"
     },
     "kooora": {
      "code": 200,
-     "checked_at": "2026-12-11T03:10:54Z"
+     "checked_at": "2026-12-11T03:14:15Z"
     },
     "yallakora": {
      "code": 200,
-     "checked_at": "2026-12-11T03:10:54Z"
+     "checked_at": "2026-12-11T03:14:15Z"
     },
     "btolat": {
      "code": 403,
-     "checked_at": "2026-12-11T03:10:54Z",
+     "checked_at": "2026-12-11T03:14:15Z",
      "article_unreachable": true
     },
     "almasryalyoum": {
      "code": 200,
-     "checked_at": "2026-12-11T03:10:54Z"
+     "checked_at": "2026-12-11T03:14:15Z"
     },
     "alarabiya_sport": {
      "code": 403,
-     "checked_at": "2026-12-11T03:10:54Z",
+     "checked_at": "2026-12-11T03:14:15Z",
      "article_unreachable": true
     },
     "filgoal": {
      "code": 200,
-     "checked_at": "2026-12-11T03:10:54Z"
+     "checked_at": "2026-12-11T03:14:15Z"
     },
     "shorouknews": {
      "code": 200,
-     "checked_at": "2026-12-11T03:10:54Z"
+     "checked_at": "2026-12-11T03:14:15Z"
     }
    },
    "no_body_posts": 0,
-   "no_body_articles": 13,
+   "no_body_articles": 12,
    "no_body_unreachable": 0,
    "articles_with_body": 19,
    "body_summary": 0,
@@ -733,8 +713,8 @@
     "almasryalyoum": 18,
     "btolat": 4
    },
-   "body_ratio_base": 32,
-   "body_ratio": 59.4,
+   "body_ratio_base": 31,
+   "body_ratio": 61.3,
    "sitemap_matched": 0,
    "sitemap_missing": 0,
    "sitemap_ambiguous": 0,
@@ -742,10 +722,10 @@
    "sitemap_no_body": 1,
    "unknown_desk": 1
   },
-  "clips_dropped": 52,
+  "clips_dropped": 51,
   "videos_dropped": 40,
   "story_dupes": 1,
-  "items_before_dedupe": 45,
+  "items_before_dedupe": 44,
   "filtered_short": 6,
   "filtered_short_by_source": {
    "magicoo3": 1,
@@ -810,7 +790,7 @@
    }
   ],
   "dropped_by_reason": {
-   "outside_window": 748,
+   "outside_window": 750,
    "not_sport": 599,
    "video": 40,
    "short_title": 6,
@@ -819,7 +799,7 @@
    "score": 5,
    "seen_title": 13,
    "dup_key": 5,
-   "listing": 11,
+   "listing": 10,
    "archive": 6,
    "not_news": 4,
    "goal_alert": 1,
@@ -838,8 +818,8 @@
    "kind": "telegram",
    "ok": true,
    "posts": 20,
-   "items": 18,
-   "newest": "2026-12-11T00:02:02Z",
+   "items": 16,
+   "newest": "2026-12-11T03:08:26Z",
    "error": null
   },
   {
@@ -883,7 +863,7 @@
    "ok": true,
    "posts": 20,
    "items": 17,
-   "newest": "2026-12-10T13:43:04Z",
+   "newest": "2026-12-11T03:09:33Z",
    "error": null
   },
   {
@@ -1140,7 +1120,7 @@
    "newest": "2026-12-11T02:30:00Z",
    "newest_on_wire": "2026-12-11T03:00:00Z",
    "oldest_displayed": "2026-12-10T23:30:00Z",
-   "oldest_displayed_age_minutes": 220,
+   "oldest_displayed_age_minutes": 224,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1151,24 +1131,21 @@
    "url": "https://www.masrawy.com/rss/feed/27/%D8%B1%D9%8A%D8%A7%D8%B6%D8%A9",
    "lang": "ar",
    "publish": true,
-   "ok": true,
-   "state": "stale",
-   "items": 9,
+   "ok": false,
+   "state": "failed",
+   "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
-   "clips_dropped": 1,
-   "dropped_by_reason": {
-    "listing": 1
-   },
+   "clips_dropped": 0,
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-10T22:51:49Z",
+   "newest_on_wire": null,
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 10 rows, kept 9 in 24h, all older than the 240-minute display window; dropped 1 dropped as a listing",
-   "served_by": "mirror",
-   "since": "2026-12-11T02:49:40Z",
-   "state_ar": "الديسك ده وقف"
+   "error": "failed twice: blocked: HTTP Error 403: Forbidden",
+   "state_ar": "المصدر مش راد",
+   "retried": true
   },
   {
    "name": "almasryalyoum",
@@ -1188,7 +1165,7 @@
    "newest": "2026-12-11T03:02:00Z",
    "newest_on_wire": "2026-12-11T03:02:00Z",
    "oldest_displayed": "2026-12-10T23:24:00Z",
-   "oldest_displayed_age_minutes": 226,
+   "oldest_displayed_age_minutes": 230,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site"
@@ -1229,22 +1206,22 @@
    "videos_dropped": 0,
    "clips_dropped": 3,
    "dropped_by_reason": {
-    "not_sport": 537,
+    "not_sport": 535,
     "clip": 1,
     "listing": 2,
-    "outside_window": 421
+    "outside_window": 423
    },
    "newest": "2026-12-11T01:48:19Z",
    "newest_on_wire": "2026-12-11T02:11:47Z",
    "oldest_displayed": "2026-12-10T23:35:13Z",
-   "oldest_displayed_age_minutes": 215,
+   "oldest_displayed_age_minutes": 219,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 11,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T03:10:54Z"
+    "checked_at": "2026-12-11T03:14:15Z"
    }
   },
   {
@@ -1268,14 +1245,14 @@
    "newest": "2026-12-10T23:17:01Z",
    "newest_on_wire": "2026-12-10T23:44:50Z",
    "oldest_displayed": "2026-12-10T23:17:01Z",
-   "oldest_displayed_age_minutes": 233,
+   "oldest_displayed_age_minutes": 237,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 0,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T03:10:54Z"
+    "checked_at": "2026-12-11T03:14:15Z"
    },
    "state_ar": "الديسك ده وقف"
   },
@@ -1295,7 +1272,7 @@
    "newest": "2026-12-11T00:00:00Z",
    "newest_on_wire": "2026-12-11T00:00:00Z",
    "oldest_displayed": "2026-12-11T00:00:00Z",
-   "oldest_displayed_age_minutes": 190,
+   "oldest_displayed_age_minutes": 194,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site",
@@ -1321,14 +1298,14 @@
    "newest": "2026-12-11T01:18:50Z",
    "newest_on_wire": "2026-12-11T01:18:50Z",
    "oldest_displayed": "2026-12-10T23:57:44Z",
-   "oldest_displayed_age_minutes": 193,
+   "oldest_displayed_age_minutes": 196,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 1,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T03:10:54Z"
+    "checked_at": "2026-12-11T03:14:15Z"
    }
   },
   {
@@ -1350,14 +1327,14 @@
    "newest": "2026-12-10T23:52:06Z",
    "newest_on_wire": "2026-12-10T23:52:06Z",
    "oldest_displayed": "2026-12-10T23:27:53Z",
-   "oldest_displayed_age_minutes": 223,
+   "oldest_displayed_age_minutes": 226,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
    "list_rows_in_window": 0,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-11T03:10:54Z"
+    "checked_at": "2026-12-11T03:14:15Z"
    },
    "state_ar": "الديسك ده وقف"
   },
@@ -1383,7 +1360,7 @@
    "screen_ahead_of_wire": false,
    "error": "answered with 30 rows and kept none in 24h: the filters took them all - 30 mirror_link",
    "served_by": "mirror",
-   "since": "2026-12-11T03:10:54Z",
+   "since": "2026-12-11T03:14:15Z",
    "mirror_rows": 30,
    "state_ar": "كل صفوفه مرايا — مقروء ومش بينشر",
    "degraded": true,
@@ -1397,7 +1374,7 @@
    "publish": true,
    "ok": true,
    "state": "stale",
-   "items": 7,
+   "items": 6,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 1,
@@ -1409,7 +1386,7 @@
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 8 rows, kept 7 in 24h, all older than the 240-minute display window; dropped 1 dropped as archive",
+   "error": "answered with 7 rows, kept 6 in 24h, all older than the 240-minute display window; dropped 1 dropped as archive",
    "served_by": "mirror",
    "since": "2026-12-10T13:43:25Z",
    "state_ar": "الديسك ده وقف"
@@ -1531,6 +1508,19 @@
  ],
  "items": [
   {
+   "id": "1f0b492b9218",
+   "title_ar": "أرسنال لم يعد يريد التعاقد مع فينيسيوس جونيور",
+   "published_at": "2026-12-11T03:09:33Z",
+   "source": "Arsenal_Arabic_Channel",
+   "url": "https://t.me/Arsenal_Arabic_Channel/114793",
+   "has_image": true,
+   "body_ar": "ماركوس بينيتو (CHTV): أرسنال لم يعد يريد التعاقد مع فينيسيوس جونيور - الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
+   "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 4
+  },
+  {
    "id": "be99d54fab45",
    "title_ar": "«المليار جنيه راحوا فين؟».. رسائل نارية من نجم الأهلي السابق لاتحاد الكرة",
    "published_at": "2026-12-11T03:02:00Z",
@@ -1538,7 +1528,7 @@
    "url": "https://www.almasryalyoum.com/news/details/4434980",
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 8
+   "age_minutes": 12
   },
   {
    "id": "52c50d3469d4",
@@ -1548,7 +1538,7 @@
    "url": "https://www.almasryalyoum.com/news/details/4434972",
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 38
+   "age_minutes": 42
   },
   {
    "id": "ccb14ae79f29",
@@ -1560,7 +1550,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 40
+   "age_minutes": 44
   },
   {
    "id": "ac961dced706",
@@ -1573,7 +1563,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 45
+   "age_minutes": 48
   },
   {
    "id": "6822b868c0c9",
@@ -1585,7 +1575,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 68
+   "age_minutes": 72
   },
   {
    "id": "d1bc920db868",
@@ -1598,7 +1588,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 102
+   "age_minutes": 106
   },
   {
    "id": "213d9b0ad3b4",
@@ -1611,7 +1601,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 82
+   "age_minutes": 85
   },
   {
    "id": "eb31b9584da6",
@@ -1624,7 +1614,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 112
+   "age_minutes": 115
   },
   {
    "id": "ec64f20ec2b7",
@@ -1638,7 +1628,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 139
+   "age_minutes": 142
   },
   {
    "id": "c69af411d1a0",
@@ -1647,21 +1637,8 @@
    "source": "x:Khzammm",
    "url": "https://x.com/Khzammm/status/2131140494251917397",
    "body_kind": "none",
-   "age_minutes": 158,
-   "carried_at": "2026-12-11T03:10:54Z",
-   "past_window": true
-  },
-  {
-   "id": "79ca5515a576",
-   "title_ar": "عبدالله فلاته: جماهير الاتحاد والأهلي لا ترتبط بفوز أو خسارة والشواهد موجودة",
-   "published_at": "2026-12-11T00:29:22Z",
-   "source": "x:Khzammm",
-   "url": "https://x.com/Khzammm/status/2131137360914210840",
-   "body_ar": "الاتحاد كان يصارع على البقاء ويحضر له 60 ألف مشجع والأهلي هبط إلى دوري الأولى (يلو) وجمهوره أعاد الفريق وحقق بطولتي النخبة",
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 161,
-   "carried_at": "2026-12-11T03:10:54Z",
+   "age_minutes": 162,
+   "carried_at": "2026-12-11T03:14:15Z",
    "past_window": true
   },
   {
@@ -1672,7 +1649,7 @@
    "url": "https://www.almasryalyoum.com/news/details/4434966",
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 62
+   "age_minutes": 66
   },
   {
    "id": "7c80ae7cc884",
@@ -1684,7 +1661,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 70
+   "age_minutes": 74
   },
   {
    "id": "b6a3c6e43647",
@@ -1694,7 +1671,7 @@
    "url": "https://www.almasryalyoum.com/news/details/4434958",
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 89
+   "age_minutes": 93
   },
   {
    "id": "e3e774a728d1",
@@ -1704,7 +1681,7 @@
    "url": "https://www.almasryalyoum.com/news/details/4434955",
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 99
+   "age_minutes": 103
   },
   {
    "id": "f0f5d8559b44",
@@ -1716,7 +1693,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 100
+   "age_minutes": 104
   },
   {
    "id": "f59b87a0c548",
@@ -1729,7 +1706,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 160
+   "age_minutes": 164
   },
   {
    "id": "d24b22ecfc1c",
@@ -1740,7 +1717,7 @@
    "past_window": true,
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 160
+   "age_minutes": 164
   },
   {
    "id": "3bd76dc6eb75",
@@ -1754,7 +1731,20 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 161
+   "age_minutes": 164
+  },
+  {
+   "id": "79ca5515a576",
+   "title_ar": "عبدالله فلاته: جماهير الاتحاد والأهلي لا ترتبط بفوز أو خسارة والشواهد موجودة",
+   "published_at": "2026-12-11T00:29:22Z",
+   "source": "x:Khzammm",
+   "url": "https://x.com/Khzammm/status/2131137360914210840",
+   "body_ar": "الاتحاد كان يصارع على البقاء ويحضر له 60 ألف مشجع والأهلي هبط إلى دوري الأولى (يلو) وجمهوره أعاد الفريق وحقق بطولتي النخبة",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 164,
+   "carried_at": "2026-12-11T03:14:15Z",
+   "past_window": true
   },
   {
    "id": "13c6ff844016",
@@ -1765,7 +1755,7 @@
    "past_window": true,
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 162
+   "age_minutes": 166
   },
   {
    "id": "ada80b4ae77d",
@@ -1778,7 +1768,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 188
+   "age_minutes": 192
   },
   {
    "id": "b4167094e8fd",
@@ -1791,7 +1781,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 190
+   "age_minutes": 194
   },
   {
    "id": "248ff49a360a",
@@ -1805,7 +1795,7 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 190
+   "age_minutes": 194
   },
   {
    "id": "63328ee59814",
@@ -1819,7 +1809,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 193
+   "age_minutes": 196
   },
   {
    "id": "d6e23d963d1f",
@@ -1830,8 +1820,8 @@
    "body_ar": "انته تهرج الان من خارج الشعور حاجة يسموها اللاشعور خبراء الديربي و المتابعين له منذ ١٣٩٨ هجري يقولون بأن المباراة متكافئة بين النمور والأسود واللي بيلعب بتكتيك صح بيكسب واتوقع بأن المباراة ستؤل لتعادل والله اعلم",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 196,
-   "carried_at": "2026-12-11T03:10:54Z",
+   "age_minutes": 200,
+   "carried_at": "2026-12-11T03:14:15Z",
    "past_window": true
   },
   {
@@ -1846,7 +1836,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 198
+   "age_minutes": 202
   },
   {
    "id": "8a39aca81348",
@@ -1859,7 +1849,7 @@
    "past_window": true,
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 212
+   "age_minutes": 215
   },
   {
    "id": "422e636ad84d",
@@ -1873,7 +1863,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 215
+   "age_minutes": 219
   },
   {
    "id": "24e963f114bf",
@@ -1886,7 +1876,7 @@
    "past_window": true,
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 215
+   "age_minutes": 219
   },
   {
    "id": "f1d49e6e2151",
@@ -1899,7 +1889,7 @@
    "past_window": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 220
+   "age_minutes": 224
   },
   {
    "id": "1f6cb9509184",
@@ -1912,7 +1902,7 @@
    "past_window": true,
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 222
+   "age_minutes": 226
   },
   {
    "id": "c3cac0cda990",
@@ -1926,7 +1916,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 223
+   "age_minutes": 226
   },
   {
    "id": "67fab0b917e9",
@@ -1937,7 +1927,7 @@
    "past_window": true,
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 224
+   "age_minutes": 228
   },
   {
    "id": "9dc9b88c008d",
@@ -1950,7 +1940,7 @@
    "past_window": true,
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 225
+   "age_minutes": 228
   },
   {
    "id": "77c756a5a1e3",
@@ -1961,7 +1951,7 @@
    "past_window": true,
    "publisher_list": null,
    "body_kind": "none",
-   "age_minutes": 226
+   "age_minutes": 230
   },
   {
    "id": "8433b298f718",
@@ -1972,7 +1962,7 @@
    "past_window": true,
    "publisher_list": true,
    "body_kind": "none",
-   "age_minutes": 233
+   "age_minutes": 237
   },
   {
    "id": "7373f10df27e",
@@ -1981,19 +1971,8 @@
    "source": "x:Siiros2",
    "url": "https://x.com/Siiros2/status/2131165912468426807",
    "body_kind": "none",
-   "age_minutes": 235,
-   "carried_at": "2026-12-11T03:10:54Z",
-   "past_window": true
-  },
-  {
-   "id": "7f1d22297212",
-   "title_ar": "مباريات يوم الجمعة 11 ديسمبر",
-   "published_at": "2026-12-10T23:10:43Z",
-   "source": "x:mi2040mim",
-   "url": "https://x.com/mi2040mim/status/2131164738335703284",
-   "body_kind": "none",
-   "age_minutes": 240,
-   "carried_at": "2026-12-11T03:10:54Z",
+   "age_minutes": 238,
+   "carried_at": "2026-12-11T03:14:15Z",
    "past_window": true
   }
  ]

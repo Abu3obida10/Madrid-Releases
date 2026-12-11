@@ -9,6 +9,9 @@ Row count = length of the file's main collection (see MAIN). A file with no know
 so a new data file cannot be published without being counted."""
 import hashlib, json, os, sys, glob, subprocess
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import feed_stamp  # noqa: E402
+
 import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = {
@@ -101,6 +104,28 @@ def lane_of(name):
     return "%s (added in %s)" % (lane.strip(), sha.strip())
 
 
+def content_sha(raw, doc=None):
+    """The sha256 of what the file says, not of the clock it says it at.
+
+    2026-12-11: this table recorded the raw bytes' sha256, and `match_satellite_verified.json` carries its own
+    `generated_at` and `write_attempt.at`. Three derivations on one tree, 2.2s apart, gave three different raw shas
+    (f966768b / 689207c9 / 995c39af) and one identical body sha (d159b9a2) - so `--check` could never pass for that
+    file, and every lane that runs it went red. The definition used here is the repo's own: `feed_stamp.body()`,
+    "the document without its version markers: what the marker is supposed to describe". A file that carries no
+    stamp fields keeps the raw sha, so nothing else in this table changes meaning.
+    """
+    if doc is None:
+        try:
+            doc = json.loads(raw)
+        except (ValueError, TypeError):
+            doc = None
+    if isinstance(doc, dict):
+        body = feed_stamp.body(doc)
+        if body != doc:
+            return hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(raw).hexdigest()
+
+
 def fallback_entry(name, raw, prev):
     """An unregistered root file: warn loudly and count it in the FALLBACK group instead of blocking every lane.
 
@@ -115,7 +140,7 @@ def fallback_entry(name, raw, prev):
     lane = lane_of(name)
     print("WARNING unregistered root file %s (lane: %s) LANDED IN THE FALLBACK GROUP - no row collection is known "
           "for it, so its rows are not counted. Register it in MAIN." % (name, lane))
-    sha = hashlib.sha256(raw).hexdigest()
+    sha = content_sha(raw)
     old = prev.get(name, {})
     stamp = old.get("updated_at") if old.get("sha256") == sha else None
     if stamp is None:
@@ -131,7 +156,7 @@ def entry(name, prev):
     key = MAIN.get(name)
     if key == "cycle_at":
         # a stamp file carries no rows: it is one cycle, and its own stamp is what it reports
-        return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": d.get("cycle_at"), "rows": 1,
+        return {"sha256": content_sha(raw, d), "updated_at": d.get("cycle_at"), "rows": 1,
                 "group": "main"}
     if key is None or key not in d:
         # strict on a branch, a loud fallback on main: the strict exit is right, but it
@@ -152,11 +177,11 @@ def entry(name, prev):
     old = prev.get(name, {})
     if stamp is None:
         # no stamp inside the file: keep the old time while the bytes are unchanged, else now
-        stamp = old.get("updated_at") if old.get("sha256") == hashlib.sha256(raw).hexdigest() else None
+        stamp = old.get("updated_at") if old.get("sha256") == content_sha(raw, d) else None
     if stamp is None:
         import datetime
         stamp = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
-    return {"sha256": hashlib.sha256(raw).hexdigest(), "updated_at": stamp, "rows": rows, "group": "main"}
+    return {"sha256": content_sha(raw, d), "updated_at": stamp, "rows": rows, "group": "main"}
 
 def carry_lane(out, old):
     """Keep the mirror lane's kickoff counts across a rebuild (owner 2026-12-09, 15:50).

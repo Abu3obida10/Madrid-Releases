@@ -715,8 +715,12 @@ def main():
         # the comparison: the timestamp, and change_against_previous_build, which is a diff
         # against whatever file was on disk a moment ago. Including either one makes every
         # run look different from the last, which is how the file churned every cycle.
+        # 2026-12-11 (parent): `write_attempt` is the third field that describes the build rather than the world.
+        # It was left out of this list, so the rebuild put a fresh attempt clock on the document after the
+        # comparison, the next run compared a document without it against a file with it, and every derivation
+        # looked like a change - measured as a dirty tree on every fire and a push.sh refusal in twelve lanes.
         carried = {}
-        for volatile in ("generated_at", "change_against_previous_build"):
+        for volatile in ("generated_at", "change_against_previous_build", "write_attempt"):
             carried[volatile] = prev_cmp.pop(volatile, None)
             new_cmp.pop(volatile, None)
         if carried["generated_at"] and prev_cmp == new_cmp:

@@ -5652,6 +5652,8 @@ def rebuild_table_full(index_rows, docs, standings_doc, ties, names):
             continue
         doc = (docs or {}).get(mk)
         if not isinstance(doc, dict):
+            doc = published_doc(mk)
+        if not isinstance(doc, dict):
             continue
         # The document decides, not the `has` map: before this cycle's reconcile no row carried
         # `has.table_full` at all, so a guard on `has` would have rebuilt 1,063 rows - and rewritten a reason
@@ -5766,6 +5768,8 @@ def backfill_block_reasons(index_rows, docs):
         if absent.get('table_full'):
             continue
         doc = (docs or {}).get(mk)
+        if not isinstance(doc, dict):
+            doc = published_doc(mk)
         if not isinstance(doc, dict):
             continue
         teams = doc.get('teams')

@@ -102,6 +102,19 @@ class AStateGatedFieldSaysWhichState(unittest.TestCase):
         self.assertEqual(B.clear_the_live_minute(d), 0)
         self.assertEqual(d['matches'][0]['minute'], 63)
 
+    def test_a_row_that_recorded_a_move_records_where_from(self):
+        """83 rows on the served centre carried match_key_previous or rekeyed_from and no legacy_keys: the row said
+        it had moved and not where it came from. Both keys are already on the row, so nothing is invented."""
+        d = doc({'match_key': 'new', 'match_key_previous': 'old'}, {'match_key': 'k', 'rekeyed_from': ['a', 'b']})
+        self.assertEqual(B.complete_legacy_keys(d), 2)
+        self.assertEqual(d['matches'][0]['legacy_keys'], ['old'])
+        self.assertEqual(d['matches'][1]['legacy_keys'], ['a', 'b'])
+
+    def test_a_row_that_did_not_move_is_left_alone(self):
+        d = doc({'match_key': 'k', 'legacy_keys': ['x']})
+        self.assertEqual(B.complete_legacy_keys(d), 0)
+        self.assertEqual(d['matches'][0]['legacy_keys'], ['x'])
+
     def test_a_finished_row_with_its_values_gets_no_reason(self):
         d = doc(finished())
         B.mark_state_gated_absence(d)

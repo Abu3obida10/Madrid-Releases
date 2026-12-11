@@ -6721,6 +6721,31 @@ LIVE_MINUTE_GONE = ('a finished match has no live minute: the number it carried 
                      'played, and the source\'s own display text for it stays in status_note')
 
 
+def complete_legacy_keys(doc):
+    """A row that records it moved also records where from.
+
+    Measured on the served centre at 13:30Z: 83 rows carried `match_key_previous` (38) or `rekeyed_from` (48, with an
+    overlap) and no `legacy_keys`, so the row said it had moved and not where it came from - the log claiming half a
+    fact. 261 rows carry `legacy_keys`, so the field works and these missed the path that writes it. Nothing is
+    invented here: both keys are already on the row, written by the paths that moved it, and this copies them into the
+    one field a reader follows.
+    """
+    filled = 0
+    for rec in (doc.get('matches') or []):
+        if not isinstance(rec, dict):
+            continue
+        legacy = list(rec.get('legacy_keys') or [])
+        before = len(legacy)
+        for candidate in (rec.get('match_key_previous'), rec.get('rekeyed_from')):
+            for key in (candidate if isinstance(candidate, (list, tuple)) else [candidate]):
+                if isinstance(key, str) and key.strip() and key != rec.get('match_key') and key not in legacy:
+                    legacy.append(key)
+        if len(legacy) > before:
+            rec['legacy_keys'] = legacy
+            filled += 1
+    return filled
+
+
 def clear_the_live_minute(doc):
     """A finished row carries no live minute, and says why the one it had is gone.
 
@@ -7110,6 +7135,9 @@ def main(argv=None):
     print('channel_ar: %d rows say not_checked | %d say none_available' % (nc, na))
     fresh, stale, no_read = settle_referee_reading(doc, now_utc())
     print('referee_ar: %d read for this build | %d older | %d with no read time' % (fresh, stale, no_read))
+    _legacy = complete_legacy_keys(doc)
+    if _legacy:
+        print('legacy_keys: %d row(s) that recorded a move now record where from' % _legacy)
     _late = clear_the_live_minute(doc)
     if _late:
         print('minute: %d finished row(s) no longer carry the live minute they were read at' % _late)

@@ -27,6 +27,11 @@ import time
 import urllib.error
 import urllib.request
 
+_SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _SCRIPTS not in sys.path:
+    sys.path.insert(0, _SCRIPTS)
+import stamp_fields  # noqa: E402  the one definition of a write stamp
+
 OWNER = "Abu3obida10"
 REPO = "Madrid-Releases"
 BRANCH = "main"
@@ -131,8 +136,12 @@ def selftest():
 # same data (key order, whitespace) and a stamp can be reverted, so bytes differ while the CONTENT is
 # identical. Gate on content: strip bookkeeping/timestamp fields, canonicalise, compare with the remote
 # blob. If the content is the same the file does not go in the commit at all.
-BOOKKEEPING = ('updated', 'updated_at', 'generated_at', 'generated_utc', 'generated', 'cycle_at',
-               'read_at', 'read_at_utc', 'score_as_of_utc', 'stamped_at')
+# Derived from the one definition rather than hand-kept: the write stamps, the fields that describe the write, and
+# `stamped_at`, which this publisher's own files carry. The hand-kept copy listed `read_at`, `read_at_utc` and
+# `score_as_of_utc` - facts from the source, not bookkeeping - so a file whose only movement between two cycles was a
+# read time never republished, while `live_from_lane.py` publishes `read_at_utc` deliberately as a freshness fact.
+# Measured on the served tree: twenty-six root files carry a read clock at some depth.
+BOOKKEEPING = stamp_fields.STAMP_FIELDS + stamp_fields.SERVICE_FIELDS + ('stamped_at',)
 
 
 def _canon(obj):

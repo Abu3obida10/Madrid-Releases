@@ -1175,6 +1175,11 @@ def field_values(doc):
         elif node is not None:
             if any(part in NESTED_NOT_A_VALUE for part in path):
                 continue
+            # A sentence written beside a value to say another source disagrees is not a value of its own. Read as
+            # one, it would be a published field that goes the cycle the disagreement clears, and the row would
+            # stop for a record of a conflict rather than for anything a page states.
+            if str(path[-1]).endswith('_conflict') or str(path[-1]) == 'conflict_note':
+                continue
             if not path or path[0] in NESTED_META:
                 continue
             out['.'.join(path)] = node
@@ -2256,6 +2261,57 @@ def same_round(a, b):
     if na is not None and nb is not None:
         return na == nb
     return norm(a) == norm(b)
+
+
+def record_conflict_beside_the_value(doc):
+    """Say, next to the value the row publishes, that another source stated something else.
+
+    Owner 2026-12-11 (parent): two sources that disagree are not a spelling to unify and not a choice to make - the
+    value stays as its own source states it, and the disagreement is written down where a reader of that value
+    finds it. 64 rows carried the disagreement in `conflicts` alone, which sits beside no value: the screen showed
+    a round and nothing on the row said another page called that round something else. One sentence per
+    conflicted field, built from the entries already recorded, and no value is changed.
+
+    A record about a value, not a value: `field_values` skips these keys, so the sentence going away when the
+    sources agree is not a published field going missing.
+    """
+    written = 0
+    for entry in doc.get('conflicts') or []:
+        if not isinstance(entry, dict):
+            continue
+        field = str(entry.get('field') or '')
+        values = [v for v in (entry.get('values') or []) if isinstance(v, dict) and v.get('value')]
+        if not field or len(values) < 2:
+            continue
+        parent = doc
+        for part in field.split('.')[:-1]:
+            parent = parent.get(part) if isinstance(parent, dict) else None
+            if not isinstance(parent, dict):
+                break
+        if not isinstance(parent, dict):
+            continue
+        leaf = field.split('.')[-1]
+        node = parent.get(leaf)
+        published = node.get('value') if isinstance(node, dict) else node
+        chosen = next((v for v in values if str(v.get('value')) == str(published)), values[0])
+        others = [v for v in values if v is not chosen and str(v.get('value')) != str(chosen.get('value'))]
+        if not others:
+            continue
+        said = '; '.join('%s states "%s"%s' % (
+            v.get('source') or 'another source', v.get('value'),
+            (' (read %s)' % v['read_at_utc']) if v.get('read_at_utc') else '') for v in others)
+        # A source named "published <file>" reads as "published as published <file> states it" otherwise.
+        name = str(chosen.get('source') or 'its source')
+        if name.startswith('published '):
+            name = name[len('published '):]
+        sentence = ('published as %s states it; %s - the two were left as they are and not merged'
+                    % (name, said))
+        if isinstance(node, dict):
+            node['conflict_note'] = sentence
+        else:
+            parent['%s_conflict' % leaf] = sentence
+        written += 1
+    return written
 
 
 def note_conflict(doc, field, chosen, candidates, same=None):
@@ -6999,6 +7055,7 @@ def main():
         if not doc['renderings']:
             doc.pop('renderings')
         conflicts_total += len(doc.get('conflicts') or [])
+        record_conflict_beside_the_value(doc)
 
         stamp_source_keys(doc, {S_FILGOAL: fg_key, S_YS: pr_key, S_FOTMOB_MATCH: lu_key,
                                 'data/match_venue_ref.json': vr_key})
@@ -7353,6 +7410,10 @@ def main():
             _kept['stopped'] = dict(doc.get('stopped') or {},
                                     reasons={f: stop_reason(f, _absent_eff, reads) for f in stopped})
             _kept['absent'] = _absent_eff
+            # A stopped row publishes the document the build that stopped it wrote, so a disagreement recorded in
+            # `conflicts` alone would stay unread beside the value for as long as the row keeps stopping. The
+            # sentence is written on the row that is published, from the entries the row already carries.
+            record_conflict_beside_the_value(_kept)
             apply_goals_absence(_kept)
             # the stopped row says which of the three states each block is in, from the map it actually publishes
             _kept['coverage'] = field_coverage(_kept, _cov_sources, _cov_not_read)

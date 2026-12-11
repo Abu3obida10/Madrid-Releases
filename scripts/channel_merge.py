@@ -1275,6 +1275,31 @@ def commentator_state_of(row, read_at=None, read=None):
     return 'unknown'
 
 
+def write_commentator_from_the_page(rows, commentator_reads=None):
+    """A name the fixture's own page printed, with the read that printed it, becomes the row's commentator.
+
+    Pipeline parent 2026-12-11: `2026-12-11|19:30|ys:9790|ys:10189` had its page read, the page named
+    نور الدين آيت علي, and the row published no commentator - the read was recorded and the name stayed in the
+    store. A name with a page, a time and a source behind it is a read, not an invention: the row takes the name
+    and the witness together, so a later build can re-check it. A name with no witness is still refused.
+    """
+    commentator_reads = commentator_reads or {}
+    took = []
+    for r in rows:
+        if not isinstance(r, dict) or not_a_placeholder(r.get('commentator_ar')):
+            continue
+        box = commentator_reads.get(r.get('match_key')) or {}
+        name = not_a_placeholder(box.get('commentator_ar'))
+        if box.get('state') != 'named' or not name:
+            continue
+        r['commentator_ar'] = name
+        r['commentator_ar_source'] = 'ysscores.com — صفحة المباراة (قراية %s)' % box.get('read_at_utc')
+        r['commentator_read_at_utc'] = box.get('read_at_utc')
+        took.append({'match_key': r.get('match_key'), 'commentator_ar': name,
+                     'read_at_utc': box.get('read_at_utc')})
+    return took
+
+
 def fmt_states(counts):
     """`absent=735 announced=248 ...` - one line a reader can diff between two builds."""
     return ' '.join('%s=%d' % (k, counts[k]) for k in sorted(counts))
@@ -1290,7 +1315,7 @@ def write_commentator_state(rows, reads=None, commentator_reads=None):
     """
     reads = reads or {}
     commentator_reads = commentator_reads or {}
-    before, after, changed, refused, named_not_carried = {}, {}, [], 0, 0
+    before, after, changed, refused, named_not_carried, took_the_box = {}, {}, [], 0, 0, 0
     for r in rows:
         if not isinstance(r, dict):
             continue
@@ -1302,6 +1327,9 @@ def write_commentator_state(rows, reads=None, commentator_reads=None):
         read_at = str(r.get('read_attempted_at') or read.get('read_at_utc')
                       or box.get('read_at_utc') or '').strip()
         state = commentator_state_of(r, read_at, box)
+        if (box.get('state') == COMMENTATOR_READ_NO_NAME and state == COMMENTATOR_READ_NO_NAME) or \
+                (box.get('state') == 'read_no_commentator_box' and state == 'unknown'):
+            took_the_box += 1
         if state == 'unknown' and carried in ('not_listed', COMMENTATOR_READ_NO_NAME, 'unknown'):
             state = carried
         if carried == 'announced' and not not_a_placeholder(r.get('commentator_ar')):
@@ -1312,7 +1340,7 @@ def write_commentator_state(rows, reads=None, commentator_reads=None):
             changed.append({'match_key': r.get('match_key'), 'from': carried or None, 'to': state})
         r['commentator_state'] = state
     return {'before': before, 'after': after, 'changed': changed, 'refused_announced': refused,
-            'named_not_carried': named_not_carried}
+            'named_not_carried': named_not_carried, 'took_the_box': took_the_box}
 
 
 def merge_match(recs_by_source, ids):
@@ -1985,11 +2013,16 @@ def main():
     # the file this run replaced: 735 of 1051 rows carried no state at all, so a card could not tell "not announced
     # yet" from "nobody looked".
     _box, _box_health = read_early_page_commentator_verdicts()
+    _named = write_commentator_from_the_page(file_rows, _box)
+    if _named:
+        print('commentator from the page: %d row(s) took the name the page printed | %s'
+              % (len(_named), ', '.join('%s=%s' % (n['match_key'], n['commentator_ar']) for n in _named[:5])))
     _comm = write_commentator_state(file_rows, early_verdicts, _box)
     log['commentator_state'] = {'before': _comm['before'], 'after': _comm['after'],
                                 'changed': len(_comm['changed']),
                                 'refused_announced_with_no_name': _comm['refused_announced'],
                                 'named_but_not_carried': _comm['named_not_carried'],
+                                'names_taken_from_the_page': _named,
                                 'page_reads': _box_health.get('commentator_reads', 0),
                                 'samples': _comm['changed'][:20]}
     print('commentator state: %d row(s) changed | before %s | after %s | a carried `announced` refused on %d row(s) '
@@ -1998,8 +2031,7 @@ def main():
     if _box_health.get('ok'):
         print('commentator box: %d page(s) read | %d row(s) took the box\'s own state | %d page(s) named a '
               'commentator the row does not carry | %d verdict(s) with no read time, not written'
-              % (_box_health.get('commentator_reads', 0),
-                 sum(1 for c in _comm['changed'] if c.get('to') in (COMMENTATOR_READ_NO_NAME,)),
+              % (_box_health.get('commentator_reads', 0), _comm['took_the_box'],
                  _comm['named_not_carried'], _box_health.get('verdict_with_no_time', 0)))
     doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
     if write:

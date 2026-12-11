@@ -1709,6 +1709,9 @@ def strip_generated_names(doc):
     stopped row is carried whole (`stopped_row`), so the rule's output was served again on 363 rows. This runs on
     the document that ships, after every carry, so a generated name cannot ride in on a previous file.
 
+    A transliteration is the same defect one door over: a name built by a rule, drawn as if a page stated it. The
+    table marks those rows `transliteration`, `apply` writes that onto the row, and this pass refuses them too.
+
     The Latin name stays and the block says why the Arabic is not there - the same contract as the referee and the
     coach. `name_ar_generated` is deleted outright: a wrong name parked beside a null `name_ar` is one fallback away
     from being drawn, and a name waiting to be shown wrong is the same defect as one shown wrong.
@@ -1720,12 +1723,12 @@ def strip_generated_names(doc):
 
     def walk(node):
         if isinstance(node, dict):
-            if node.get('name_ar_source') == 'generated' and node.get('name_ar'):
+            if node.get('name_ar_source') in ('generated', 'transliteration') and node.get('name_ar'):
                 node.pop('name_ar', None)
                 node.pop('name_ar_source', None)
                 node['name_ar_absent'] = 'not_published'
                 counts['venue' if any(k in node for k in ('name_latin', 'city', 'capacity')) else 'person'] += 1
-            if node.get('city_ar_source') == 'generated' and node.get('city_ar'):
+            if node.get('city_ar_source') in ('generated', 'transliteration') and node.get('city_ar'):
                 node.pop('city_ar', None)
                 node.pop('city_ar_source', None)
                 node['city_ar_absent'] = 'not_published'

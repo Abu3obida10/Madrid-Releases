@@ -71,11 +71,17 @@ def apply(rows, table=None, field_alias=None):
                 continue
             r[row_field + '_renamed_from'] = value
             r[row_field] = c['to']
+            if str(c.get('method') or '') == 'transliteration':
+                # A name built by a rule is not a name a page stated. The row carries that fact to the document,
+                # where the strip reads it and refuses to draw it - the same door the generated names went through.
+                r[row_field + '_source'] = 'transliteration'
             if field in PROVENANCE_FIELDS:
                 # A correction is a statement somebody made on a page, so the page travels with it. Without the
                 # url and the read time the row says a human replaced the name and not one word about where the
                 # replacement came from, which is the same defect as a value with no provenance at all.
-                _prov = {'source': 'name_correction', 'source_label': 'data/name_corrections.json'}
+                _prov = {'source': 'name_correction' if str(c.get('method') or '') != 'transliteration'
+                         else 'name_correction_transliteration',
+                         'source_label': 'data/name_corrections.json'}
                 if c.get('source_url'):
                     _prov['source_url'] = c['source_url']
                 if c.get('read_at_utc'):

@@ -206,6 +206,26 @@ class AStatedGroundCarriesItsPage(unittest.TestCase):
             self.assertTrue(c.get('source_url'), 'no page: %s' % c.get('from'))
             self.assertTrue(c.get('read_at_utc'), 'no read time: %s' % c.get('from'))
 
+    def test_a_transliteration_row_marks_the_value_it_writes(self):
+        """A name built by a rule says so on the row, so the strip can refuse it the way it refuses a generated one."""
+        import name_corrections as N
+        table = {('stadium_ar', N.norm('Some Stadion')): {
+            'field': 'stadium_ar', 'from': 'Some Stadion', 'to': 'سوم شتاديون',
+            'method': 'transliteration', 'note': 'transliteration'}}
+        rows = [{'stadium_ar': 'Some Stadion'}]
+        self.assertEqual(N.apply(rows, table=table), 1)
+        self.assertEqual(rows[0]['stadium_ar_source'], 'transliteration')
+        self.assertEqual(rows[0]['stadium_ar_provenance']['source'], 'name_correction_transliteration')
+
+    def test_the_strip_refuses_a_transliterated_name(self):
+        import build_match_details_feed as b
+        doc = {'venue': {'name_latin': 'Some Stadion', 'name_ar': 'سوم شتاديون',
+                         'name_ar_source': 'transliteration'}}
+        counts = b.strip_generated_names(doc)
+        self.assertNotIn('name_ar', doc['venue'])
+        self.assertEqual(doc['venue']['name_ar_absent'], 'not_published')
+        self.assertEqual(counts['venue'], 1)
+
     def test_no_ground_stores_the_latin_name_in_the_arabic_field(self):
         """A value copied from the Latin column is not an Arabic name; it is the Latin one wearing the Arabic field.
 

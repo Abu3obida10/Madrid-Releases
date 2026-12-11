@@ -40,9 +40,20 @@ class OneKeyPerChannel(unittest.TestCase):
     def test_no_key_names_two_channels(self):
         by_key, conflicts = nk.index(CHANNELS)
         self.assertEqual(conflicts, {})
-        self.assertEqual(len(by_key), len({nk.key(c['channel_ar']) for c in CHANNELS})
-                         + sum(1 for row in CHANNELS for _ in row.get('aliases_ar') or [])
-                         + sum(1 for row in CHANNELS if row.get('ledger_name')))
+        # التست ده كان بيثبت سلوك قديم، والسلوك القديم كان غلط لأن الصيغة كانت بتفترض إن كل صف بينشر اسم عرض،
+        # فبتعدّ المفتاح الفاضى (channel_ar = None) مرة واحدة أكتر من اللى القاعدة بتنشره. تلات صفوف
+        # (saudisport1/2/3) دخلت من لينة KingOfSat كسجل قمر صناعى بلافتة إنجليزية بس، ومفيش اسم عربى ليها فى
+        # الريبو كله، فالقاعدة - وهى الصح - مابتـنشرش مفتاح فاضى. اللى بيتقاس دلوقتى: مفاتيح الفهرس هى بالظبط
+        # مفاتيح الأسماء المنشورة، ولا مفتاح زيادة ولا ناقص.
+        published = [nk.key(n) for row in CHANNELS for _, n in nk.published_names(row)]
+        self.assertEqual(len(by_key), len(set(published)),
+                         'the index carries a key that no published name builds, or lost one that it does')
+        # وصف من غير اسم عرض لازم ينشر اسم واحد بالظبط يقدر حد يوصله، وإلا يبقى قناة محدش يعرف يسميها
+        for row in CHANNELS:
+            if not str(row.get('channel_ar') or '').strip():
+                names = [n for _, n in nk.published_names(row)]
+                self.assertEqual(len(names), 1, (row['channel_id'], names))
+                self.assertEqual(nk.resolve(names[0], by_key), row['channel_id'])
 
     def test_the_index_the_file_publishes_is_the_index_the_rule_builds(self):
         by_key, _ = nk.index(CHANNELS)

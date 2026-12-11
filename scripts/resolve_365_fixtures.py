@@ -646,7 +646,7 @@ def match_one(rec, cid, via, cerr, games, gerr, names_read_words=False):
 # nothing said so. The flag below opens that exclusion for one bounded pass over the days below and nothing else;
 # off by default, so the scheduled run behaves exactly as it did before and no window widens on its own.
 INCLUDE_FOTMOB_FLAG = '--include-fotmob-rows'
-FOTMOB_BACKFILL_WINDOW = ('2026-11-30', '2026-12-10')
+FOTMOB_BACKFILL_WINDOW = ('2026-11-29', '2026-12-10')
 
 
 def in_backfill_window(row):

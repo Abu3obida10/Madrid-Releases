@@ -7798,6 +7798,56 @@ def settle_referee_reading(doc, stamp=None):
     return 'stale_reading' if age > 0 else 'fresh'
 
 
+_goals_off_squad = {'rows': 0, 'docs': 0}
+
+GOAL_OFF_SQUAD_REASON = 'player_not_in_squad'
+
+
+def _squad_names(side):
+    out = set()
+    for row in (side or {}).get('rows') or []:
+        if isinstance(row, dict):
+            for key in ('name_ar', 'player_ar', 'name', 'player'):
+                v = row.get(key)
+                if isinstance(v, str) and v.strip():
+                    out.add(v.strip())
+        elif isinstance(row, str) and row.strip():
+            out.add(row.strip())
+    return out
+
+
+def drop_goals_named_outside_the_squad(doc):
+    """A goal whose scorer is in neither squad is published by its team, and says why.
+
+    No third state: a name that the document's own `players` lists cannot account for is not published as a name.
+    The row keeps its shape - the meaning travels in player_ar ("هدف <team>") and in player_absent_reason - so a
+    reader can tell a fallback from a name.
+    """
+    goals = doc.get('goals') or []
+    players = doc.get('players') or {}
+    if not goals or not isinstance(players, dict):
+        return []
+    home, away = _squad_names(players.get('home')), _squad_names(players.get('away'))
+    if not home and not away:
+        return []
+    team_ar = {'home': (doc.get('home_ar') or 'صاحب الأرض'), 'away': (doc.get('away_ar') or 'الضيف')}
+    moved = []
+    for g in goals:
+        name = (g.get('player_ar') or '').strip()
+        if not name or name.startswith('هدف '):
+            continue
+        side = 'away' if g.get('team') == 'away' else 'home'
+        if name in (away if side == 'away' else home):
+            continue
+        g['player_ar'] = 'هدف %s' % team_ar[side]
+        g['player_absent_reason'] = GOAL_OFF_SQUAD_REASON
+        g['player_was'] = name
+        moved.append((g.get('minute'), side, name))
+    if moved:
+        doc.setdefault('counts', {})['goals_player_not_in_squad'] = len(moved)
+    return moved
+
+
 def main():
     write = '--write' in sys.argv
     limit = None
@@ -9563,6 +9613,16 @@ def main():
             # the same function - a record applied only where the row is rebuilt leaves most of the tree
             # publishing the old shape.
             _moved = a_forbidden_source_is_recorded_not_erased(doc)
+            # A goal whose scorer is not in either squad is a name nobody can check, and it shipped: the served
+            # document 2026_12_10_17_45_ys_9752_ys_7758 published "محمد ابو فاني" at 60' for a match whose own
+            # `players` list does not contain him and whose source says 34' and 90+2. The squad is the full list in
+            # `players`, not the predicted eleven in `lineups`: measured over 666 served documents, 1,988 of 2,098
+            # named goals are absent from the predicted XI, because a substitute scores, and rejecting those would
+            # be worse than the fault. A name absent from the full list falls back to the team and says why.
+            _off = drop_goals_named_outside_the_squad(doc)
+            if _off:
+                _goals_off_squad['rows'] += len(_off)
+                _goals_off_squad['docs'] += 1
             _name = slug(mk) + '.json'
             no_forbidden_source_survives_the_record(doc, _name)
             if _moved:

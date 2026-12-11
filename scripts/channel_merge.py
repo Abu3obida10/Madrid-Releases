@@ -614,6 +614,34 @@ def read_early_page_verdicts():
                  'named_no_channel': len(out), 'verdict_with_no_time': no_time}
 
 
+def read_early_page_commentator_verdicts():
+    """match_key -> the commentator box that was read: its state and the time of that read.
+
+    Pipeline parent 2026-12-11: `not_listed` says "looked and found none", and the file was saying it about a box
+    nobody had read - only the channel box was ever read. The page-reader records the commentator box beside it
+    (`named`, `not_announced_yet`, `read_no_commentator_box`), so the difference between "the page has not been
+    told yet" and "nobody looked" is a read with a time on it instead of an inference from a missing pair.
+    """
+    try:
+        doc = json.load(open(EARLY_READS, encoding='utf-8'))
+    except Exception as e:  # noqa: BLE001
+        return {}, {'ok': False, 'error': 'no early reads yet (%s)' % type(e).__name__}
+    out, no_time = {}, 0
+    for rec in doc.get('rows') or []:
+        state = str(rec.get('commentator_state') or '').strip()
+        if state not in ('named', COMMENTATOR_READ_NO_NAME, 'read_no_commentator_box'):
+            continue
+        read_at = str(rec.get('commentator_read_at_utc') or rec.get('read_at_utc') or '').strip()
+        if not read_at:
+            # a verdict with no read time is not a read this row can prove: counted, never written as one
+            no_time += 1
+            continue
+        out[rec.get('match_key')] = {'state': state, 'read_at_utc': read_at,
+                                     'commentator_ar': rec.get('commentator_ar')}
+    return out, {'ok': True, 'generated_utc': doc.get('generated_utc'), 'rows': len(doc.get('rows') or []),
+                 'commentator_reads': len(out), 'verdict_with_no_time': no_time}
+
+
 SOON_HOURS = 48
 
 
@@ -1222,16 +1250,24 @@ def commentator_witness(row):
     return ''
 
 
-def commentator_state_of(row, read_at=None):
+def commentator_state_of(row, read_at=None, read=None):
     """The state this row's own evidence supports.
 
-    A name with a recorded source is `announced`. A list that was read and printed nobody is `not_listed`. A
-    fixture whose page was opened and named no commentator is `not_announced_yet`. Everything else is `unknown`,
-    which is the honest word for "nobody recorded a read" - the same distinction `not_yet`/`not_listed` draws for
-    the channel.
+    A name with a recorded source is `announced`. A page whose commentator box was read and named nobody is
+    `not_announced_yet` - the page has not been told yet, which is not the same as "we asked and there is none".
+    A list that was read and printed nobody is `not_listed`. A page whose box this lane could not read, and a
+    fixture nobody recorded a read for, are `unknown`: the honest word for "nobody looked".
     """
     if not_a_placeholder(row.get('commentator_ar')):
         return 'announced' if commentator_witness(row) else 'unknown'
+    if read:
+        # the fixture's own page was read, so the box has an answer this row can point at
+        if read.get('state') == COMMENTATOR_READ_NO_NAME:
+            return COMMENTATOR_READ_NO_NAME
+        if read.get('state') == 'read_no_commentator_box':
+            return 'unknown'
+        # `named` with no name on the row: the page named someone this row does not carry. That is a defect in the
+        # name, not in the state, and it is counted rather than turned into a state that hides it.
     if row.get('commentators') or row.get('pairs'):
         return 'not_listed'
     if read_at:
@@ -1244,7 +1280,7 @@ def fmt_states(counts):
     return ' '.join('%s=%d' % (k, counts[k]) for k in sorted(counts))
 
 
-def write_commentator_state(rows, reads=None):
+def write_commentator_state(rows, reads=None, commentator_reads=None):
     """Give every row a state, and never one its own evidence contradicts.
 
     `announced` is not inheritable (the centre's 2026-12-10 rule): a row with no name never keeps the word, however
@@ -1253,14 +1289,19 @@ def write_commentator_state(rows, reads=None):
     silence while a carried `announced` does not.
     """
     reads = reads or {}
-    before, after, changed, refused = {}, {}, [], 0
+    commentator_reads = commentator_reads or {}
+    before, after, changed, refused, named_not_carried = {}, {}, [], 0, 0
     for r in rows:
         if not isinstance(r, dict):
             continue
         carried = str(r.get('commentator_state') or '').strip()
         read = reads.get(r.get('match_key')) or {}
-        read_at = str(r.get('read_attempted_at') or read.get('read_at_utc') or '').strip()
-        state = commentator_state_of(r, read_at)
+        box = commentator_reads.get(r.get('match_key')) or {}
+        if box.get('state') == 'named' and not not_a_placeholder(r.get('commentator_ar')):
+            named_not_carried += 1
+        read_at = str(r.get('read_attempted_at') or read.get('read_at_utc')
+                      or box.get('read_at_utc') or '').strip()
+        state = commentator_state_of(r, read_at, box)
         if state == 'unknown' and carried in ('not_listed', COMMENTATOR_READ_NO_NAME, 'unknown'):
             state = carried
         if carried == 'announced' and not not_a_placeholder(r.get('commentator_ar')):
@@ -1270,7 +1311,8 @@ def write_commentator_state(rows, reads=None):
         if carried != state:
             changed.append({'match_key': r.get('match_key'), 'from': carried or None, 'to': state})
         r['commentator_state'] = state
-    return {'before': before, 'after': after, 'changed': changed, 'refused_announced': refused}
+    return {'before': before, 'after': after, 'changed': changed, 'refused_announced': refused,
+            'named_not_carried': named_not_carried}
 
 
 def merge_match(recs_by_source, ids):
@@ -1942,14 +1984,23 @@ def main():
     # Pipeline parent 2026-12-11: every row leaves with the commentator state its evidence supports. Measured on
     # the file this run replaced: 735 of 1051 rows carried no state at all, so a card could not tell "not announced
     # yet" from "nobody looked".
-    _comm = write_commentator_state(file_rows, early_verdicts)
+    _box, _box_health = read_early_page_commentator_verdicts()
+    _comm = write_commentator_state(file_rows, early_verdicts, _box)
     log['commentator_state'] = {'before': _comm['before'], 'after': _comm['after'],
                                 'changed': len(_comm['changed']),
                                 'refused_announced_with_no_name': _comm['refused_announced'],
+                                'named_but_not_carried': _comm['named_not_carried'],
+                                'page_reads': _box_health.get('commentator_reads', 0),
                                 'samples': _comm['changed'][:20]}
     print('commentator state: %d row(s) changed | before %s | after %s | a carried `announced` refused on %d row(s) '
           'with no name' % (len(_comm['changed']), fmt_states(_comm['before']), fmt_states(_comm['after']),
                             _comm['refused_announced']))
+    if _box_health.get('ok'):
+        print('commentator box: %d page(s) read | %d row(s) took the box\'s own state | %d page(s) named a '
+              'commentator the row does not carry | %d verdict(s) with no read time, not written'
+              % (_box_health.get('commentator_reads', 0),
+                 sum(1 for c in _comm['changed'] if c.get('to') in (COMMENTATOR_READ_NO_NAME,)),
+                 _comm['named_not_carried'], _box_health.get('verdict_with_no_time', 0)))
     doc['matches'] = sorted(file_rows, key=lambda r: order.get(r.get('match_key'), len(order)))
     if write:
         changed, stamp = feed_stamp.save_feed(MC, doc, scope={'merged': True, 'by': 'channel_merge',

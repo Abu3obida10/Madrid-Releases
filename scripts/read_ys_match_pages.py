@@ -47,8 +47,40 @@ CENTRE = os.path.join(ROOT, 'match_center.json')
 EARLY_READS = os.path.join(ROOT, 'pipeline', 'channel_early_reads.json')
 READ_NO_CHANNEL_BOX = 'read_no_channel_box'
 
+# Pipeline parent 2026-12-11: `not_listed` means "looked and found none", and the file was saying it for fixtures
+# whose commentator box nobody had read - only the channel box was ever read. The page in hand carries both, so the
+# attempt on the commentator box is recorded beside the channel one: a name, a box that named nobody (the page
+# prints «فور إعلانه» and leaves the cell empty), or no box this lane can parse. `not_announced_yet` then stops
+# being an inference from a missing pair and becomes a read with a time on it.
+COMMENTATOR_NAMED = 'named'
+COMMENTATOR_PENDING = 'not_announced_yet'
+READ_NO_COMMENTATOR_BOX = 'read_no_commentator_box'
 
-def record_early_read(match_key, source_url, read_at, row=None, http_status=None, path=None):
+
+def commentator_attempt(html):
+    """What this page's commentator box said, from the same block the channel lane reads.
+
+    The block prints the channel and the commentator side by side. A channel with no name beside it is a box that
+    named nobody, which is `not_announced_yet` - the page has not been told yet - and never `not_listed`, which
+    would claim the page said «غير مدرج». A block that does not read at all is `read_no_commentator_box`: the
+    attempt is recorded, the answer is not invented.
+    """
+    try:
+        import ys_channel_layer as ysl
+    except Exception:  # noqa: BLE001 - the reader must never fail because a helper moved
+        return None
+    got = ysl.extract(html or '') or {}
+    if got.get('commentator'):
+        return {'state': COMMENTATOR_NAMED, 'commentator_ar': got['commentator']}
+    # the block's own heading, whether or not the values under it parsed: a box that is there and names nobody is
+    # the page saying «not told yet», and a page with no box at all is a different answer
+    flat = ysl.flat(html or '')
+    if got.get('channel') or re.search(r'القناة \| المعلق', flat) or re.search(r'المعلق \|', flat):
+        return {'state': COMMENTATOR_PENDING, 'commentator_ar': None}
+    return {'state': READ_NO_COMMENTATOR_BOX, 'commentator_ar': None}
+
+
+def record_early_read(match_key, source_url, read_at, row=None, http_status=None, path=None, commentator=None):
     """Write the attempt into the early-read store, keeping every row already there."""
     path = path or EARLY_READS
     try:
@@ -67,6 +99,12 @@ def record_early_read(match_key, source_url, read_at, row=None, http_status=None
                 entry[k] = row[k]
     if http_status is not None:
         entry['http_status'] = http_status
+    if commentator:
+        # the box was read: the state it supports, what it named, and the time of that read. A name recorded here
+        # is evidence about the page, not a published value - the channel lane is the one that publishes a name.
+        entry['commentator_state'] = commentator.get('state')
+        entry['commentator_ar'] = commentator.get('commentator_ar')
+        entry['commentator_read_at_utc'] = read_at
     kept = [r for r in rows if r.get('match_key') != match_key]
     kept.append(entry)
     doc['rows'] = kept
@@ -197,6 +235,39 @@ def read_one(page_id, timeout):
         return r.status, r.read().decode('utf-8', 'replace')
 
 
+MC = os.path.join(ROOT, 'match_channels.json')
+
+
+def pages_the_rows_name(rows):
+    """page id -> the fixture row whose own record names that page.
+
+    Pipeline parent 2026-12-11: seven of the eighteen fixtures inside 48 hours carry their page id on the row
+    (`pairs[].source_url`) and the centre never mapped them, so the lane read the page and recorded nothing - it
+    had no match key to record it against. The id comes from the row's own record, and the page is only accepted
+    when it states that row's own kickoff and teams, so a wrong id is refused by name instead of being recorded
+    against a fixture it does not belong to.
+    """
+    out, collisions = {}, set()
+    for r in rows or []:
+        if not isinstance(r, dict) or not r.get('match_key'):
+            continue
+        ids = set()
+        for p in r.get('pairs') or []:
+            m = re.search(r'/ar/match/(\d+)/', str(p.get('source_url') or ''))
+            if m:
+                ids.add(m.group(1))
+        m = re.search(r'/ar/match/(\d+)/', str(r.get('source_url') or ''))
+        if m:
+            ids.add(m.group(1))
+        if len(ids) != 1:
+            continue
+        pid = ids.pop()
+        if pid in out and out[pid].get('match_key') != r['match_key']:
+            collisions.add(pid)
+        out[pid] = r
+    return {pid: r for pid, r in out.items() if pid not in collisions}
+
+
 def targets_in_order(pages, centre_rows, max_age_days):
     """Pages to read, most useful first: the ones behind the most drawn cells, then the oldest read."""
     uses = {}
@@ -281,6 +352,8 @@ def main():
         return 2
     centre = (load(CENTRE, {}) or {}).get('matches') or []
     fresh = new_targets(pages, centre)
+    # a fixture whose own row names the page, so `--pages <id>` can read one the centre never mapped
+    by_page = pages_the_rows_name((load(MC, {}) or {}).get('matches') or [])
     todo = args.pages or (sorted(fresh) + targets_in_order(pages, centre, args.max_age_days))
     if args.limit:
         todo = todo[:args.limit]
@@ -319,6 +392,18 @@ def main():
         if status in BLOCK_STATUS or any(w in low for w in CHALLENGE_WORDS):
             stopped = 'challenge page on %s (http %d)' % (pid, status)
             break
+        _row_named = by_page.get(str(pid)) or {}
+        if _row_named and str(pid) not in fresh:
+            # the row named this page, so the page has to be this fixture: same kickoff, same teams, same url
+            said = page_kickoff_utc(html)
+            if said != _row_named.get('kickoff_utc') or not page_is_fixture(html, _row_named, pid, 'match'):
+                failures += 1
+                print('  %s -> not recorded: the row named this page but the page is not this fixture '
+                      '(page kickoff %s, row %s)' % (pid, said, _row_named.get('kickoff_utc')))
+                if failures >= 5:
+                    stopped = 'five failures in a row'
+                    break
+                continue
         got = parse_page(html)
         had_fields = bool(got)
         if str(pid) in fresh and had_fields:
@@ -348,10 +433,11 @@ def main():
         page['read_at_utc'] = now_utc()
         page['read_url'] = URL % pid
         pages[pid] = page
-        _row = fresh.get(str(pid)) or {}
+        _row = fresh.get(str(pid)) or by_page.get(str(pid)) or {}
         _key = page.get('for_match_key') or _row.get('match_key')
         if _key:
-            record_early_read(_key, URL % pid, page['read_at_utc'], _row, http_status=status)
+            record_early_read(_key, URL % pid, page['read_at_utc'], _row, http_status=status,
+                              commentator=commentator_attempt(html))
         print('  %s -> %s' % (pid, ', '.join('%s=%s' % (k, got[k]) for k in sorted(got))))
         doc['pages'] = pages
         doc['generated_at'] = now_utc()

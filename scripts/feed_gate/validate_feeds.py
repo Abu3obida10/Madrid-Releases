@@ -3796,7 +3796,14 @@ def check_source_banned(res, rows, ctx):
     hits = []
     for key, m in rows:
         for hit in publish_guard.find_banned_sources(m):
-            if '_provenance' not in str(hit.get('path') or ''):
+            path = str(hit.get('path') or '')
+            # The scrub keeps what it replaced in `value_source_banned_was`, so the owner's row can answer "فين
+            # المرجع؟" after the reference is gone. That field is a note about a refused reference, not a reference:
+            # counting it would make the scrub itself the defect the check reports, and the only way to clear the
+            # number would be to delete the answer. The live field is `source_url`, and that is what is judged.
+            if path.endswith('value_source_banned_was'):
+                continue
+            if '_provenance' not in path:
                 continue
             hits.append((key, hit['path'], hit['host'], hit['was']))
     if hits:

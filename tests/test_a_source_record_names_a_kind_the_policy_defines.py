@@ -116,5 +116,37 @@ class AForbiddenHostIsNamed(unittest.TestCase):
         self.assertEqual(res['errors'], [])
 
 
+class TheWriteScrubsAndSaysWhatItWas(unittest.TestCase):
+    def test_a_provenance_reference_is_replaced_and_the_row_says_what_it_held(self):
+        # Owner 2026-12-11: "مش بيشيلها في صمت". The value does not vanish; the row answers "فين المرجع؟"
+        doc = {'matches': [{'match_key': 'k', 'referee_latin_provenance': {
+            'source_url': 'https://www.fotmob.com/match/1000022864', 'read_at_utc': '2026-12-10T13:32:15Z'}}]}
+        hits = publish_guard.scrub_provenance_banned_sources(doc)
+        prov = doc['matches'][0]['referee_latin_provenance']
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(prov['source_url'], publish_guard.NOT_PERMITTED_SOURCE)
+        self.assertEqual(prov['value_source_banned_was'], 'https://www.fotmob.com/match/1000022864')
+        self.assertEqual(prov['value_source_banned_host'], 'www.fotmob.com')
+        self.assertEqual(prov['read_at_utc'], '2026-12-10T13:32:15Z')
+
+    def test_after_the_scrub_the_gate_finds_nothing(self):
+        doc = {'matches': [{'match_key': 'k', 'stadium_latin_provenance': {
+            'source_url': 'https://www.fotmob.com/match/6050016'}}]}
+        publish_guard.scrub_provenance_banned_sources(doc)
+        res = _res()
+        V.check_source_banned(res, [(doc['matches'][0]['match_key'], doc['matches'][0])], {})
+        self.assertEqual(res['errors'], [])
+
+    def test_a_permitted_reference_and_a_crest_are_not_touched(self):
+        doc = {'matches': [{'match_key': 'k',
+                            'stadium_ar_provenance': {'source_url': 'https://www.filgoal.com/matches/375961'},
+                            'home_crest': 'https://images.fotmob.com/image_resources/logo/teamlogo/10267.png'}]}
+        hits = publish_guard.scrub_provenance_banned_sources(doc)
+        self.assertEqual(hits, [])
+        self.assertEqual(doc['matches'][0]['stadium_ar_provenance']['source_url'],
+                         'https://www.filgoal.com/matches/375961')
+        self.assertIn('images.fotmob.com', doc['matches'][0]['home_crest'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -123,6 +123,41 @@ class StaleWrite(RuntimeError):
     """The document about to be written is older than the one already published."""
 
 
+def scrub_provenance_banned_sources(doc):
+    """Replace a claim's reference on a forbidden host, and keep on the row what it was.
+
+    Owner 2026-12-11: "النضف بيقول إن القيمة كانت من مصدر مش مسموح - مش بيشيلها في صمت." So the reference does not
+    disappear: `source_url` becomes NOT_PERMITTED_SOURCE and the value it held is kept beside it in
+    `value_source_banned_was` with its host. A reader who asks "فين المرجع؟" finds the answer on the row, not in a log
+    nobody keeps.
+
+    Claims only. A crest URL is an image the app displays and it is a different defect with its own name in the
+    gate; blanking every badge would be the worse one.
+
+    Returns [(path, host, was)] so the caller can print how many moved - a scrub nobody can see is a scrub that gets
+    argued about a week later.
+    """
+    hits = []
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            for k, v in list(node.items()):
+                sub = '%s.%s' % (path, k) if path else str(k)
+                if k == 'source_url' and '_provenance' in str(path) and is_banned_source(v):
+                    node['value_source_banned_was'] = v
+                    node['value_source_banned_host'] = _host(v)
+                    node['source_url'] = NOT_PERMITTED_SOURCE
+                    hits.append((sub, _host(v), v))
+                else:
+                    walk(v, sub)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, '%s[%d]' % (path, i))
+
+    walk(doc, '')
+    return hits
+
+
 def read_json(path):
     with open(path, encoding='utf-8') as f:
         return json.load(f)

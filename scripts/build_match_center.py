@@ -33,6 +33,7 @@ import apply_follow_flags  # the follow flag and its stamp, one owner for the ru
 import competition_display  # one name per competition, one owner for the rule
 import kickoff_policy  # which kickoff times a row may publish, one owner for the rule
 import name_corrections  # the Arabic name table and the rule that applies it, one owner for both lanes
+import publish_guard  # a claim may not cite a page the owner forbids, and the row says what it held
 import team_names  # one name per team id, decided once
 import team_display_names  # the qualifier when two ids print the same name
 import carry_mark  # a carried value says which file it came from and how old its read is
@@ -6905,6 +6906,13 @@ def main(argv=None):
     fresh, stale, no_read = settle_referee_reading(doc, now_utc())
     print('referee_ar: %d read for this build | %d older | %d with no read time' % (fresh, stale, no_read))
     write_attempt(doc, nonnull(doc), False)
+    # 2026-12-11 (owner): a claim's reference on a forbidden host is replaced at the write, and the row says what it
+    # held. Measured before this: 535 provenance references in this file cited a FotMob page. Scrubbing at the write
+    # is what clears that debt without a row being edited by hand, and it is the same predicate the gate asks with.
+    _banned = publish_guard.scrub_provenance_banned_sources(doc)
+    if _banned:
+        print('provenance: %d reference(s) were on a host the owner forbids and now say so on the row'
+              % len(_banned))
     changed, marker = save_feed(CENTER, doc)
     print('wrote match_center.json at %s (changed: %s)' % (marker, changed))
     return 0

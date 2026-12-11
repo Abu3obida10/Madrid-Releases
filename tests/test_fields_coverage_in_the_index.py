@@ -57,5 +57,36 @@ class TheShareAndItsDenominator(unittest.TestCase):
             self.assertLessEqual(entry['present'], entry['total'])
 
 
+class TheClaimAndTheDocument(unittest.TestCase):
+    """`has` is the row's claim about its own document. Measured 2026-12-11: 304 claims disagreed with the document
+    they describe - form 94, table_full 143, players 39, h2h 20, round 8 - and 87 of those said nothing about it
+    anywhere. A claim derived once and carried is a claim nobody re-checks."""
+
+    def test_players_is_read_from_the_stars_the_document_actually_carries(self):
+        held = {'players': {'home': {'stars': [{'name_latin': 'Zizo'}]}, 'away': {}}}
+        self.assertTrue(B.document_has('players', held))
+        self.assertFalse(B.document_has('players', {'players': {'home': {}, 'away': {}}}))
+        self.assertFalse(B.document_has('players', {'players': {'home': {'stars': []}, 'away': {}}}))
+
+    def test_table_full_is_read_from_the_team_block_and_not_the_top_level(self):
+        held = {'teams': {'home': {'table_full': {'position': 1}}, 'away': {}}}
+        self.assertTrue(B.document_has('table_full', held))
+        self.assertFalse(B.document_has('table_full', {'teams': {'home': {}, 'away': {}}}))
+        self.assertFalse(B.document_has('table_full', {'table_full': {'position': 1}}),
+                         'the block does not live at the top level, and asking there answered no for 763 rows')
+
+    def test_a_claim_is_counted_in_both_directions(self):
+        rows = {'a': {'has': {'form': True}}, 'b': {'has': {'form': False}}}
+        docs = {'a': {'form': None}, 'b': {'form': {'home': {'last5': [1]}}}}
+        got = B.has_document_mismatches(rows, docs)
+        self.assertEqual(got['count'], 2)
+        self.assertEqual(got['by_field'], {'form': 2})
+
+    def test_a_row_that_agrees_is_not_counted(self):
+        rows = {'a': {'has': {'form': True}}}
+        docs = {'a': {'form': {'home': {'last5': [1]}}}}
+        self.assertEqual(B.has_document_mismatches(rows, docs)['count'], 0)
+
+
 if __name__ == '__main__':
     unittest.main()

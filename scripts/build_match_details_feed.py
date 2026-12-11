@@ -6435,7 +6435,7 @@ def coach_photo_only_rows(index_rows, docs):
 COVERAGE_GATED_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals')
 
 
-def fields_coverage(counts, total):
+def fields_coverage(counts, total, verified=None):
     """One table: how far each block reaches, as present / total / pct, with the four states beside it.
 
     2026-12-11 (parent 18:13): the index carried `coverage_counts` - four numbers per field and no denominator - so
@@ -6443,18 +6443,71 @@ def fields_coverage(counts, total):
     The share is the number a person acts on (a block that prints empty in 91% of matches is worse than no block),
     and a share without its denominator is a number nobody can check, so both are written.
     """
+    verified = verified or {}
     out = {}
     for field in sorted((counts or {})):
         c = counts[field] or {}
         present = int(c.get('present') or 0)
+        held = verified.get(field)
         out[field] = {
+            # `claimed` is what the row's own has map says; `verified` is what the document that ships actually
+            # holds. They are two numbers under two names because one number that mixes them is how a row that
+            # claims a block it does not carry reads as coverage.
             'present': present,
+            'claimed': present,
+            'verified': held,
             'total': total,
             'pct': round(100.0 * present / total, 1) if total else 0.0,
+            'verified_pct': (round(100.0 * held / total, 1) if (held is not None and total) else None),
             'checked_absent': int(c.get('checked_absent') or 0),
             'not_probed': int(c.get('not_probed') or 0),
             'missing': int(c.get('missing') or 0),
         }
+    return out
+
+
+def document_has(field, doc):
+    """Whether the document that ships actually holds this block, read from where the block really lives.
+
+    `block_has_value` answers the question for a field's own value; three of these blocks do not sit at the top
+    level of the document, and asking the top level answered "no" for all of them: `players` is
+    `players.<side>.stars[]` (the shape a guard in this tree read as a list and so never reached a row), and
+    `table_full` is `teams.<side>.table_full`. A claim checked against the wrong place is how 94 rows said they had
+    a form block and did not, and it is also how a re-derivation can break 763 rows that are fine.
+    """
+    if not isinstance(doc, dict):
+        return False
+    if field == 'players':
+        return any(((doc.get('players') or {}).get(side) or {}).get('stars') for side in ('home', 'away'))
+    if field == 'table_full':
+        teams = doc.get('teams') or {}
+        return any(isinstance((teams.get(side) or {}).get('table_full'), dict) for side in ('home', 'away'))
+    return block_has_value(field, doc.get(field))
+
+
+def has_document_mismatches(index_rows, docs):
+    """Every row whose `has` map disagrees with the document that ships, by field.
+
+    2026-12-11 (parent 18:15): 94 rows said `has.form = true` while the document carried no form and said why
+    (`source_not_permitted`). The claim was derived once and then carried, and nothing re-derived it, so the index
+    reported coverage the documents did not have. `has` is the row's claim about its own document; a claim nobody
+    re-checks against the document is the defect this counts, whatever wrote it.
+    """
+    out = {'count': 0, 'by_field': {}, 'first': []}
+    for mk, row in (index_rows or {}).items():
+        doc = (docs or {}).get(mk)
+        if not isinstance(doc, dict):
+            continue
+        has = row.get('has') if isinstance(row.get('has'), dict) else {}
+        for field in HAS_FIELDS:
+            claimed = bool(has.get(field))
+            held = document_has(field, doc)
+            if claimed == held:
+                continue
+            out['count'] += 1
+            out['by_field'][field] = out['by_field'].get(field, 0) + 1
+            if len(out['first']) < 8:
+                out['first'].append({'match_key': mk, 'field': field, 'claimed': claimed, 'document': held})
     return out
 
 
@@ -9602,6 +9655,38 @@ def main():
 
     # The split the gate needs to keep `venue_missing` worth reading: four answers per field, and a
     # source-grounded absence says which reason it is. The counting lives in one function so a test can hold it.
+    # 2026-12-11 (parent 18:15): `has` is the row's claim about the document, and on 94 rows the claim outlived the
+    # block - `has.form` was true while the document carried no form and said why (source_not_permitted). A claim
+    # derived once and then carried is a claim nobody re-checks, so it is derived here from the document that ships,
+    # on every row, after every path has had its say. The counter is printed and published either way.
+    _has_before = has_document_mismatches(index_rows, docs)
+    _has_corrected = _reasons_written = 0
+    for _mk, _row in index_rows.items():
+        _doc = docs.get(_mk)
+        if not isinstance(_doc, dict):
+            continue
+        _has = _row.get('has') if isinstance(_row.get('has'), dict) else {}
+        for _f in HAS_FIELDS:
+            _truth = document_has(_f, _doc)
+            if bool(_has.get(_f)) == _truth:
+                continue
+            # A row that claimed a block it does not carry, and says nothing about it, is the silent row this whole
+            # tree refuses. Measured on the served index: 87 of the 304 disagreements (players 39, table_full 48) had
+            # no reason anywhere - on the row or in the document. The token for "no source read it this cycle" is
+            # the existing one, and the sentence is the one this file already writes for it.
+            if not _truth and not ((_row.get('absent') or {}).get(_f)):
+                _row.setdefault('absent', {})[_f] = 'not_read_this_cycle'
+                _row.setdefault('absent_reason', {})[_f] = DROP_STATE_REASONS.get(
+                    'not_read_this_cycle', 'no source was read for this field this cycle')
+                _reasons_written += 1
+            _has[_f] = _truth
+            _has_corrected += 1
+        _row['has'] = _has
+    print('has vs the document: %d claim(s) disagreed (%s); %d corrected from the document, %d given the '
+          'not_read_this_cycle reason because nothing stated why'
+          % (_has_before['count'],
+             ', '.join('%s %d' % kv for kv in sorted(_has_before['by_field'].items())) or 'none',
+             _has_corrected, _reasons_written))
     cov_counts = coverage_counts(index_rows)
     cov_buckets = coverage_buckets(index_rows)
     for _f, _b in cov_buckets.items():
@@ -9648,8 +9733,12 @@ def main():
         'coverage_buckets': cov_buckets,
         # 2026-12-11 (parent 18:13): the same four states as a share, with the denominator, and the one block
         # that is not in this file's documents at all - the lineup, which lives in its own tree.
-        'fields_coverage': dict(fields_coverage(cov_counts, len(index_rows)),
-                                lineups=lineups_coverage(list(index_rows))),
+        'fields_coverage': dict(
+            fields_coverage(cov_counts, len(index_rows),
+                            {f: sum(1 for _d in docs.values() if document_has(f, _d))
+                             for f in COVERAGE_FIELDS}),
+            lineups=lineups_coverage(list(index_rows))),
+        'has_vs_document': _has_before,
         'coverage_absent_reasons': cov_reasons,
         'coverage_read_act_reasons': coverage_read_act_reasons(index_rows, cov_counts),
         'coverage_missing_reasons': cov_missing,
@@ -9665,7 +9754,7 @@ def main():
     }
 
     print('fields_coverage: ' + ' | '.join(
-        '%s %d/%d %.1f%%' % (f, v['present'], v['total'], v['pct'])
+        '%s claimed %d, verified %s of %d' % (f, v['present'], v['verified'], v['total'])
         for f, v in index['fields_coverage'].items()))
 
     # A write that lowers a field's `present` count without moving the same

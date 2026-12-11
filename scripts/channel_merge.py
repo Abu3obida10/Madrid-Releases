@@ -580,6 +580,7 @@ EARLY_READS = os.path.join(ROOT, 'pipeline', 'channel_early_reads.json')
 # A fixture whose page was read and whose channel box named nothing. The read is a fact about the fixture, so the
 # row keeps it; `not_yet` is then left meaning exactly one thing - nobody has read this fixture yet.
 NOT_LISTED = 'not_listed'
+READ_NO_CHANNEL_BOX = 'read_no_channel_box'
 NOT_LISTED_NOTE = ('قُرئت صفحة المباراة في %s ولم تُسمِّ قناة؛ هذه قراءة تمت، وليست خانة لم يقرأها أحد')
 
 
@@ -597,7 +598,10 @@ def read_early_page_verdicts():
         return {}, {'ok': False, 'error': 'no early reads yet (%s)' % type(e).__name__}
     out, no_time = {}, 0
     for rec in doc.get('rows') or []:
-        if str(rec.get('channel_state') or '').strip() != NOT_LISTED:
+        # Pipeline parent 2026-12-11: `read_no_channel_box` is an attempt the page-reader recorded: the fixture's
+        # own page was opened and named no channel this lane could parse. It is not `not_listed` (that says the
+        # page printed «غير مدرج») and it is not silence - the row has to say somebody looked.
+        if str(rec.get('channel_state') or '').strip() not in (NOT_LISTED, READ_NO_CHANNEL_BOX):
             continue
         read_at = str(rec.get('read_at_utc') or '').strip()
         if not read_at:

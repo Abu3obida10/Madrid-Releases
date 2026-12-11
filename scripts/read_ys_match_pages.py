@@ -38,6 +38,43 @@ from urllib.parse import urlsplit
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STORE = os.path.join(ROOT, 'ys_match_page.json')
 CENTRE = os.path.join(ROOT, 'match_center.json')
+# Pipeline parent 2026-12-11: the early channel read had a reader and no writer - pipeline/channel_early_reads.json
+# sat at 2026-12-09 while 93 of 95 fixtures inside 48 hours had never been read at all, and nothing in the cycle
+# called anything that would write it. This lane already opens each followed fixture's own page in the cycle, so
+# the attempt is recorded here: the page was read, the time is its own, and it named no channel this lane can
+# parse. `read_no_channel_box` is not `not_listed` - that would say the page printed «غير مدرج», a fact this lane
+# never read - and it is not silence either: the attempt is the whole point.
+EARLY_READS = os.path.join(ROOT, 'pipeline', 'channel_early_reads.json')
+READ_NO_CHANNEL_BOX = 'read_no_channel_box'
+
+
+def record_early_read(match_key, source_url, read_at, row=None, http_status=None, path=None):
+    """Write the attempt into the early-read store, keeping every row already there."""
+    path = path or EARLY_READS
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        doc = {'schema': 'channel-early-reads/1', 'rows': []}
+    rows = doc.get('rows')
+    if not isinstance(rows, list):
+        rows = []
+    entry = {'match_key': match_key, 'source_url': source_url, 'read_at_utc': read_at,
+             'channel_state': READ_NO_CHANNEL_BOX, 'channel_ar': None}
+    if row:
+        for k in ('kickoff_utc', 'home_ar', 'away_ar'):
+            if row.get(k):
+                entry[k] = row[k]
+    if http_status is not None:
+        entry['http_status'] = http_status
+    kept = [r for r in rows if r.get('match_key') != match_key]
+    kept.append(entry)
+    doc['rows'] = kept
+    doc['generated_utc'] = read_at
+    doc['reader'] = 'scripts/read_ys_match_pages.py'
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+    return entry
 URL = 'https://www.ysscores.com/ar/match/%s/x'
 UA = 'MadridTV-personal-app (+https://madrid-live.mostafahassan1582000.workers.dev)'
 BLOCK_STATUS = (403, 429)
@@ -311,6 +348,10 @@ def main():
         page['read_at_utc'] = now_utc()
         page['read_url'] = URL % pid
         pages[pid] = page
+        _row = fresh.get(str(pid)) or {}
+        _key = page.get('for_match_key') or _row.get('match_key')
+        if _key:
+            record_early_read(_key, URL % pid, page['read_at_utc'], _row, http_status=status)
         print('  %s -> %s' % (pid, ', '.join('%s=%s' % (k, got[k]) for k in sorted(got))))
         doc['pages'] = pages
         doc['generated_at'] = now_utc()

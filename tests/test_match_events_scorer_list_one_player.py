@@ -66,3 +66,16 @@ class OnePlayerIsOneScorerRow(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheBuilderReachesItsOwnNameMap(unittest.TestCase):
+    """2026-12-12: `build_row` asked for the map through a name the module never defined -
+    `os.path.join(ROOT, 'player_names_ar.json')` - so every run that reached a scorer name died with
+    NameError: name 'ROOT' is not defined and match_events.json stood still from 2026-12-11T10:46:50Z. A
+    module-level reference is only caught by running the line, which is what this does."""
+
+    def test_the_map_is_reachable_from_the_builder(self):
+        import build_match_events as bme
+        self.assertFalse(hasattr(bme, 'ROOT'), 'ROOT is not a name this module defines')
+        rec, how = bme.names_rule.load().resolve('Mohamed Salah')
+        self.assertIsNotNone(rec, how)

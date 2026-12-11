@@ -395,7 +395,12 @@ def build_row(match, game):
                 # afterwards - this document is rewritten every cycle, so a repair outside the builder is gone by
                 # the next one. The reject list is honoured inside the rule module, so a pair that names the wrong
                 # player cannot come back through this door either.
-                rec, how = names_rule.load(os.path.join(ROOT, 'player_names_ar.json')).resolve(name)
+                # 2026-12-12: `ROOT` is not a name this module defines, so every run that reached a scorer name
+                # died here - NameError: name 'ROOT' is not defined - and match_events.json has not moved since
+                # 2026-12-11T10:46:50Z. `names_rule.load()` with no argument is the repo's own map, which is what
+                # every other caller uses; the path was written by hand here and the constant it named never
+                # existed.
+                rec, how = names_rule.load().resolve(name)
                 if rec:
                     name = rec['ar']
                     name_source = 'player_names_ar.json (%s)' % how

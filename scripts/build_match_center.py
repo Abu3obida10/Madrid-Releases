@@ -2666,6 +2666,40 @@ def apply_announced_commentators(rows, path=None):
     return filled
 
 
+def drop_an_unverified_score_from_the_centre(rows):
+    """A score nobody can prove is not published as a number, on the centre either.
+
+    The details document dropped it and the centre kept it: the hero reads match_center, so the frame still drew
+    0-1 for 2026-12-10|17:45|ys:9752|ys:7758 while the source it named says 2-0. Labelling the row `unverified` and
+    leaving the number is not the fix - every reader draws what it finds. The row keeps the state and the reason and
+    loses the number, and `score_was` records what was removed.
+    """
+    dropped = 0
+    for rec in rows:
+        state = str(rec.get('score_source_state') or '').strip()
+        has = isinstance(rec.get('score'), dict) or rec.get('score_home') is not None \
+            or rec.get('score_away') is not None
+        # Only the state the lane actually writes: `unverified` means a score with no page behind it. A row with no
+        # score_source_state at all makes no claim, and the two tests that hold a row's published state and proof
+        # fields are about exactly those rows.
+        if not has or state != 'unverified':
+            continue
+        rec['score_was'] = {'home': rec.get('score_home'), 'away': rec.get('score_away'),
+                            'source': (rec.get('score') or {}).get('source') if isinstance(rec.get('score'), dict)
+                            else None}
+        rec.pop('score', None)
+        rec['score_home'] = None
+        rec['score_away'] = None
+        rec['score_absent'] = {
+            'state': state or 'unverified',
+            'reason': 'the score on this row names no page it was read from, so it is not published as a number',
+        }
+        dropped += 1
+    print('score: %d row(s) carried a score no source proves; the number was removed and the reason recorded'
+          % dropped)
+    return dropped
+
+
 def annotate_score_read(rows):
     """score_read_minutes and score_read_before_end on every row that carries a result.
 
@@ -5917,6 +5951,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             rec['scorers'] = cap_scorers_to_score(rec['scorers'], _final_score, label=rec.get('match_key') or '')
     apply_announced_commentators(out)
     annotate_score_read(out)
+    drop_an_unverified_score_from_the_centre(out)
     annotate_goals_state(out, page_keys=load_filgoal_page_keys())
     annotate_score_verification(out)
     annotate_score_source_state(out)

@@ -19,7 +19,6 @@
   "events": "no_events_row_for_this_fixture",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
-  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
@@ -626,7 +625,7 @@
      "source": "365scores game endpoint",
      "key": 4750750,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4750750",
-     "read_at_utc": "2026-12-11T07:34:22Z",
+     "read_at_utc": "2026-12-11T07:55:23Z",
      "had": false
     }
    ],
@@ -646,7 +645,7 @@
    "state": "present"
   },
   "h2h": {
-   "state": "missing"
+   "state": "checked_absent"
   },
   "stats": {
    "state": "checked_absent"
@@ -667,7 +666,7 @@
    "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T07:34:52Z",
+ "written_at": "2026-12-11T07:55:42Z",
  "round": {
   "value": "الجولة 17",
   "source": "365scores game endpoint",
@@ -705,7 +704,8 @@
   "teams.away.city_ar": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
   "teams.away.city_ar_source": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
   "teams.home.city_ar": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar_source": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it"
+  "teams.home.city_ar_source": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
+  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture"
  },
  "coaches": {
   "home": {
@@ -787,7 +787,7 @@
    "source_kind": "team_overview"
   }
  },
- "value_changed_at": "2026-12-11T07:34:52Z",
+ "value_changed_at": "2026-12-11T07:55:42Z",
  "h2h": null,
  "channel": {
   "state": "not_published_yet",
@@ -1211,5 +1211,8 @@
    "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
    "computed_at_utc": "2026-12-11T05:59:55Z"
   }
+ },
+ "absent_dropped_because": {
+  "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
  }
 }

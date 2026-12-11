@@ -19,7 +19,6 @@
   "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
   "first_read.why": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state first_read at all",
   "events": "no_events_row_for_this_fixture",
-  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
@@ -557,7 +556,7 @@
    "state": "present"
   },
   "h2h": {
-   "state": "missing"
+   "state": "checked_absent"
   },
   "stats": {
    "state": "present"
@@ -578,7 +577,7 @@
    "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T07:34:52Z",
+ "written_at": "2026-12-11T07:55:42Z",
  "round": {
   "value": "الجولة 6",
   "source": "365scores game endpoint",
@@ -598,7 +597,7 @@
   "scorers": "no_scorers_table_for_competition",
   "standings": "no_standings_table_for_competition",
   "data_as_of": "the sources read this cycle (probe page) do not state data_as_of at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "form": "insufficient_history: the centre holds no finished match before this one for either team (home 0, away 0)",
   "stopped_removed.data_as_of": "the sources read this cycle (lineup file, probe page) do not state stopped_removed at all",
   "goals": "goals_fewer_than_score",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
@@ -621,7 +620,8 @@
   "teams.away.city_ar_absent": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
   "teams.home.city_ar": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
   "teams.home.city_ar_source": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
-  "form.away": "no_team_page"
+  "form.away": "no_team_page",
+  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture"
  },
  "coaches": {
   "home": {
@@ -665,7 +665,7 @@
   }
  },
  "h2h": null,
- "value_changed_at": "2026-12-11T07:34:52Z",
+ "value_changed_at": "2026-12-11T07:55:42Z",
  "referee": {
   "name_ar": "رادو بيتريسكو",
   "name_ar_source": "source",
@@ -685,7 +685,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 30.9
+  "read_age_hours": 31.3
  },
  "stopped_removed": {
   "first_read.why": "reason_for_a_field_the_stop_does_not_name",
@@ -2239,5 +2239,17 @@
     "rows_from_archive": 29
    }
   }
+ },
+ "stopped": {
+  "fields": [
+   "form"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "form": "this build rebuilt form and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+  }
+ },
+ "absent_dropped_because": {
+  "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
  }
 }

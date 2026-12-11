@@ -17,7 +17,6 @@
  "absent": {
   "venue.city": "probed_empty",
   "events": "no_events_row_for_this_fixture",
-  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
@@ -786,7 +785,7 @@
    "state": "present"
   },
   "h2h": {
-   "state": "missing"
+   "state": "checked_absent"
   },
   "stats": {
    "state": "present"
@@ -807,7 +806,7 @@
    "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T07:34:52Z",
+ "written_at": "2026-12-11T07:55:42Z",
  "absent_dropped": {
   "status_365.status_id": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state status_365 at all",
   "status_365.value": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state status_365 at all",
@@ -841,7 +840,7 @@
   "goals_stale_dropped.found.away": "the sources read this cycle (filgoal page, lineup file, probe page) do not state goals_stale_dropped at all",
   "goals_stale_dropped.found.home": "the sources read this cycle (filgoal page, lineup file, probe page) do not state goals_stale_dropped at all",
   "goals_stale_dropped.rule": "the sources read this cycle (filgoal page, lineup file, probe page) do not state goals_stale_dropped at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "form": "insufficient_history: the centre holds no finished match before this one for the away team (0)",
   "players.away.value_source_banned_host": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state players but not this value, so the block is published without it",
   "players.away.value_source_banned_was": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state players but not this value, so the block is published without it",
   "players.home.value_source_banned_host": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state players but not this value, so the block is published without it",
@@ -851,10 +850,11 @@
   "teams.away.city_ar": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "teams.away.city_ar_source": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
   "teams.home.city_ar": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
-  "teams.home.city_ar_source": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it"
+  "teams.home.city_ar_source": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state teams but not this value, so the block is published without it",
+  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture"
  },
  "h2h": null,
- "value_changed_at": "2026-12-11T06:00:35Z",
+ "value_changed_at": "2026-12-11T07:55:42Z",
  "referee": {
   "name_ar": "أورس شنايدر",
   "name_ar_source": "source",
@@ -874,7 +874,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 31.0
+  "read_age_hours": 31.3
  },
  "lineups": {
   "home": {
@@ -2383,5 +2383,17 @@
     "rows_from_archive": 31
    }
   }
+ },
+ "stopped": {
+  "fields": [
+   "form"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "form": "this build rebuilt form and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
+  }
+ },
+ "absent_dropped_because": {
+  "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
  }
 }

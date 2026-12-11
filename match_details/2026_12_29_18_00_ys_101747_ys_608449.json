@@ -22,7 +22,6 @@
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "stopped_removed.stopped_removed.stopped_removed.teams.away.next_match_absent": "the sources read this cycle (no source at all) do not state stopped_removed at all",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
-  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
@@ -87,7 +86,7 @@
      "source": "365scores game endpoint",
      "key": 4804925,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4804925",
-     "read_at_utc": "2026-12-11T07:33:58Z",
+     "read_at_utc": "2026-12-11T07:55:08Z",
      "had": false
     }
    ],
@@ -108,7 +107,7 @@
    "state": "present"
   },
   "h2h": {
-   "state": "missing"
+   "state": "checked_absent"
   },
   "stats": {
    "state": "checked_absent"
@@ -129,7 +128,7 @@
    "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T07:34:52Z",
+ "written_at": "2026-12-11T07:55:42Z",
  "teams": {
   "home": {
    "name_latin": "Tala'ea El Gaish",
@@ -663,16 +662,17 @@
   "teams.away.city_ar_absent": "the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
   "teams.home.city_ar": "the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
   "teams.home.city_ar_source": "the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
-  "form.home": "no_team_page"
+  "form.home": "no_team_page",
+  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture"
  },
  "round": {
   "value": "الجولة 13",
   "source": "365scores game endpoint",
   "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4804925",
-  "read_at_utc": "2026-12-11T07:33:58Z",
+  "read_at_utc": "2026-12-11T07:55:08Z",
   "note": "composed from the source's roundName and roundNum"
  },
- "value_changed_at": "2026-12-11T07:34:52Z",
+ "value_changed_at": "2026-12-11T07:55:42Z",
  "h2h": null,
  "stopped_removed": {
   "first_read.why": "reason_for_a_field_the_stop_does_not_name",
@@ -1089,5 +1089,8 @@
    "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
    "computed_at_utc": "2026-12-11T05:59:55Z"
   }
+ },
+ "absent_dropped_because": {
+  "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
  }
 }

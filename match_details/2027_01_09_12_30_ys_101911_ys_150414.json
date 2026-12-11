@@ -19,7 +19,6 @@
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "first_read.why": "the sources read this cycle (365 page) do not state first_read at all",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
-  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
   "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
@@ -1039,7 +1038,7 @@
      "source": "365scores game endpoint",
      "key": 4789380,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4789380",
-     "read_at_utc": "2026-12-11T07:34:43Z",
+     "read_at_utc": "2026-12-11T07:55:36Z",
      "had": false
     }
    ],
@@ -1059,7 +1058,7 @@
    "state": "present"
   },
   "h2h": {
-   "state": "missing"
+   "state": "checked_absent"
   },
   "stats": {
    "state": "checked_absent"
@@ -1081,7 +1080,7 @@
   }
  },
  "h2h": null,
- "written_at": "2026-12-11T07:34:52Z",
+ "written_at": "2026-12-11T07:55:42Z",
  "absent_dropped": {
   "teams.away.next_match.away": "the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
   "teams.away.next_match.competition": "the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
@@ -1142,7 +1141,8 @@
   "teams.home.top_scorer.list_scope": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
   "teams.home.top_scorer.player": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
   "teams.home.top_scorer.rank": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
-  "teams.home.top_scorer.value": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it"
+  "teams.home.top_scorer.value": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
+  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture"
  },
  "stopped_removed": {
   "teams.away.next_match.away": "the_document_publishes_a_value_at_this_path",
@@ -1197,7 +1197,7 @@
   "teams.home.top_scorer.rank": "the_document_publishes_a_value_at_this_path",
   "teams.home.top_scorer.value": "the_document_publishes_a_value_at_this_path"
  },
- "value_changed_at": "2026-12-11T07:34:52Z",
+ "value_changed_at": "2026-12-11T07:55:42Z",
  "data_as_of": "2026-12-10T13:40:42Z",
  "data_as_of_absent": {
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
@@ -1323,5 +1323,8 @@
    "derivation": "computed from this feed's own match_center first - the finished matches this team played before this fixture - and then from data/team_results_365.json for the matches the centre does not hold; newest first, at most five; the centre keeps its own score wherever the two disagree and the difference is listed in `conflicts`",
    "computed_at_utc": "2026-12-11T05:59:55Z"
   }
+ },
+ "absent_dropped_because": {
+  "table_full": "the served document carries this block; the reason was written for a read that has been replaced"
  }
 }

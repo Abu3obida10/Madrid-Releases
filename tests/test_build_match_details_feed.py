@@ -922,8 +922,53 @@ class CoverageNamesTheSourcesItRead(unittest.TestCase):
         states = b.coverage_states(cov)
         self.assertEqual(states['venue'], 'present')
         self.assertEqual(states['referee'], 'checked_absent')
-        # The two blocks this lane added (teams, players) are covered by the same rule
-        self.assertEqual(len(states), 10)
+        # The two blocks this lane added (teams, players) are covered by the same rule, and the two the screen
+        # asks for on the club (table_full, team_rating) are in the vocabulary rather than absent from it: a
+        # field the index cannot name is a column the screen can only report as zero.
+        self.assertEqual(set(states), set(b.COVERAGE_FIELDS))
+        self.assertEqual(len(states), 12)
+
+    def test_the_two_club_fields_the_index_had_no_name_for(self):
+        """table_full lives under teams and team_rating is never published: both are still named in the coverage."""
+        self.assertEqual(b.field_coverage({'absent': {}})['team_rating']['state'], 'missing')
+        self.assertEqual(b.field_coverage({'absent': {
+            'team_rating': 'not_permitted_source: the club rating is read only from a FotMob team page'}})
+            ['team_rating']['state'], 'checked_absent')
+        self.assertEqual(b.field_coverage({'absent': {}})['table_full']['state'], 'missing')
+        self.assertEqual(b.field_coverage({'absent': {'table_full': 'no_standings_for_competition'}})
+            ['table_full']['state'], 'checked_absent')
+        with_value = b.field_coverage({'teams': {'home': {'table_full': {'points': 30}}}})
+        self.assertEqual(with_value['table_full']['state'], 'present')
+        # a row that only has the other side's table is still a value on this row
+        self.assertEqual(b.field_coverage({'teams': {'away': {'table_full': {'points': 1}}}})
+                         ['table_full']['state'], 'present')
+
+    def test_the_club_table_is_ours_and_says_which_table(self):
+        """The block is computed from the standings file, carries no read time, and says it is today's table."""
+        block = {'competition_ar': 'الدوري الإسباني', 'as_of': '2026-12-11T04:07:51Z',
+                 'sides': {'home': {'rank': 2, 'team_ar': 'ريال مدريد', 'played': 12, 'won': 8, 'drawn': 3,
+                                    'lost': 1, 'goals_for': 19, 'goals_against': 9, 'points': 27},
+                           'away': {'rank': 9, 'team_ar': 'أوساسونا', 'played': 12, 'won': 3, 'drawn': 4,
+                                    'lost': 5, 'goals_for': 11, 'goals_against': 18, 'points': 13}}}
+        out, why = b.table_full_from_standings(block, None)
+        self.assertIsNone(why)
+        home = out['home']
+        self.assertEqual((home['position'], home['points'], home['played'], home['wins'], home['draws'],
+                          home['losses'], home['goals_for'], home['goals_against'], home['goal_difference']),
+                         (2, 27, 12, 8, 3, 1, 19, 9, 10))
+        self.assertEqual(home['source'], 'competition_standings')
+        self.assertTrue(home['derived'])
+        self.assertTrue(home['current_table'])
+        self.assertEqual(home['as_of'], '2026-12-11T04:07:51Z')
+        self.assertNotIn('read_at_utc', home)
+        self.assertNotIn('stated_by', home)
+
+    def test_a_table_that_cannot_be_said_names_the_reason(self):
+        out, why = b.table_full_from_standings(None, 'no_standings_table_for_competition')
+        self.assertEqual(out, {})
+        self.assertEqual(why, 'no_standings_for_competition')
+        out, why = b.table_full_from_standings(None, 'team_not_in_the_table')
+        self.assertEqual(why, 'team_not_in_the_table')
 
     def test_the_coverage_block_is_not_a_published_value(self):
         # a rebuild compares every published value with the previous file; a meta block counted as a value stops

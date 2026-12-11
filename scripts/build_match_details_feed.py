@@ -3706,6 +3706,11 @@ def standings_sides(rec, standings, ties, name_competitions=None):
         sides[side] = {'rank': row.get('rank'),
                        'team_ar': row.get('name_ar'),
                        'played': row.get('played'),
+                       'won': row.get('won'),
+                       'drawn': row.get('drawn'),
+                       'lost': row.get('lost'),
+                       'goals_for': row.get('goals_for'),
+                       'goals_against': row.get('goals_against'),
                        'points': row.get('points'),
                        'read_at_utc': row.get('read_at'),
                        'matched_by': matched_by,
@@ -3717,13 +3722,63 @@ def standings_sides(rec, standings, ties, name_competitions=None):
     block = {
         'competition_ar': competition,
         'table': [{'rank': r.get('rank'), 'team_ar': r.get('name_ar'),
-                   'played': r.get('played'), 'points': r.get('points')} for r in rows],
+                   'played': r.get('played'), 'won': r.get('won'), 'drawn': r.get('drawn'),
+                   'lost': r.get('lost'), 'goals_for': r.get('goals_for'),
+                   'goals_against': r.get('goals_against'), 'points': r.get('points')} for r in rows],
         'sides': sides,
+        # a league table is the table as it stands, not the table as it stood when the fixture was played: the
+        # stamp is the read the rows came from, and the rule is on the block so a screen cannot present it as the
+        # standings on the day of the match
+        'as_of': comp.get('fetched_at'),
+        'current_table': True,
+        'as_of_rule': ('the competition table as it stands at this stamp, not as it stood when the fixture was '
+                       'played'),
         'detail_source': {'file': 'competition_standings.json',
                           'file_updated_at': (standings or {}).get('updated_at'),
                           'value_read_at_utc': read_times.pop() if len(read_times) == 1 else None},
     }
     return block, None
+
+
+def table_full_from_standings(block, why):
+    """The club's own league totals for each side, computed from our standings file, or the reason it cannot say.
+
+    The block is the shape the screen already reads - position, points, played, wins, draws, losses, the goals and
+    the difference - and every number is a field the standings row states. It used to be carried out of
+    `match_stats.json`, whose only copy of it was a FotMob team-page read on 2026-12-04T22:43 whose `source_url`
+    the publish guard has since replaced with `not_permitted_source`: a number from a source this repo refuses to
+    publish is worse than no number, and the `form` block already says so in those words. `derived: true` and no
+    `read_at_utc` say the build worked it out of the table; the block's `as_of` says which table.
+
+    A side whose club block is missing is not this function's business: the caller writes `no_team_block` for it,
+    the same reason the carried blocks already use.
+    """
+    if not block:
+        reason = why or 'no_standings_for_competition'
+        if reason in ('no_standings_table_for_competition', 'not_applicable:no_table_in_source'):
+            reason = 'no_standings_for_competition'
+        return {}, reason
+    out = {}
+    for side, s in (block.get('sides') or {}).items():
+        if not isinstance(s, dict):
+            continue
+        played, won, drawn = s.get('played'), s.get('won'), s.get('drawn')
+        lost, gf, ga = s.get('lost'), s.get('goals_for'), s.get('goals_against')
+        out[side] = {'position': s.get('rank'),
+                     'points': s.get('points'),
+                     'played': played,
+                     'wins': won,
+                     'draws': drawn,
+                     'losses': lost,
+                     'goals_for': gf,
+                     'goals_against': ga,
+                     'goal_difference': (gf - ga) if isinstance(gf, int) and isinstance(ga, int) else None,
+                     'competition': block.get('competition_ar'),
+                     'source': 'competition_standings',
+                     'as_of': block.get('as_of'),
+                     'current_table': True,
+                     'derived': True}
+    return out, None
 
 
 def events_block(rec, events_doc):
@@ -4284,11 +4339,16 @@ CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'n
                           # A coaches block is built from a page that also hands back the coach's
                           # photograph, so a page that gives the photo and no name leaves the block
                           # non-empty. A photograph is not a coach, and this is the state that says so.
-                          'photo_without_a_name')
+                          'photo_without_a_name',
+                          # The league table's four states. It is computed from our own standings file now, so its
+                          # absence is one of: the competition has no table in that file, the club is not in the
+                          # table, the name matches more than one row, or the page could not be read.
+                          'no_standings_for_competition', 'team_not_in_the_table',
+                          'name_matches_more_than_one_row', 'source_unreachable', 'no_team_block')
 
 
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
-              'teams', 'players')
+              'teams', 'players', 'table_full', 'team_rating')
 
 # Blocks a stopped row carries when this build read them from a published source. `HAS_FIELDS` is the ten blocks
 # the stop rule judges; these are the blocks that arrived beside them, and a stop that withheld them would be
@@ -4845,6 +4905,27 @@ def block_has_value(field, value):
     return True
 
 
+def field_present(field, src):
+    """Whether one field of the coverage vocabulary holds something, on a document or on an index row's has map.
+
+    Two of the vocabulary's fields do not live at the top of the document: `table_full` sits under each side of
+    `teams`, and `team_rating` is a field whose only source is excluded, so it never holds a value at all. A
+    caller that asked `doc.get(field)` for either one read `None` on every row and counted the whole tree as
+    missing - the absence had no name and the number said defect. The boolean case is the index's own has map,
+    which is passed back in here so both callers ask one question.
+    """
+    if field == 'table_full':
+        if isinstance(src, dict) and isinstance(src.get('table_full'), bool):
+            return src['table_full']
+        teams = (src or {}).get('teams') or {}
+        return any(isinstance((teams.get(side) or {}).get('table_full'), dict) for side in ('home', 'away'))
+    if field == 'team_rating':
+        if isinstance(src, dict) and isinstance(src.get('team_rating'), bool):
+            return src['team_rating']
+        return False
+    return block_has_value(field, (src or {}).get(field))
+
+
 def state_coach_photo_only(doc):
     """Say why a coaches block that carries a photograph and no name is not a coach.
 
@@ -4942,7 +5023,7 @@ def field_state(has_value, absent_state):
         return 'present'
     if str(absent_state or '') == 'not_probed':
         return 'not_probed'
-    if str(absent_state or '') in CHECKED_ABSENT_REASONS:
+    if str(absent_state or '') in CHECKED_ABSENT_REASONS or str(absent_state or '').startswith('not_permitted_source'):
         return 'checked_absent'
     return 'missing'
 
@@ -4987,7 +5068,7 @@ def reconcile_probed_reasons(doc, row_probed):
 
 
 COVERAGE_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
-                   'teams', 'players')
+                   'teams', 'players', 'table_full', 'team_rating')
 
 
 def reclassify_dropped_fields(row):
@@ -5042,7 +5123,7 @@ def coverage_from_has(has, absent=None, sources=None, not_read=None):
     absent = absent if isinstance(absent, dict) else {}
     out = {}
     for fname in COVERAGE_FIELDS:
-        state = field_state(block_has_value(fname, (has or {}).get(fname)), absent.get(fname))
+        state = field_state(field_present(fname, has), absent.get(fname))
         entry = {'state': state}
         if state != 'present' and fname in ('venue', 'referee'):
             entry['sources'] = list((sources or {}).get(fname) or [])
@@ -5882,30 +5963,24 @@ def stats_carried(rec, srow, absent):
     Nothing here is worked out: each block names the file it was copied from, the page that file names, the time
     that page was read, and `computed: false`, so a reader can tell a number a source states from a number we
     produced. A field the source does not state leaves no key, and the reason is written rather than a zero.
+
+    Two blocks that used to be carried here are not any more. `table_full` is computed from
+    `competition_standings.json` (`table_full_from_standings`) because the only copy `match_stats` ever held came
+    from a FotMob team page read on 2026-12-04 whose source the owner excludes, and `team_rating` has no source
+    but that one, so it is named `not_permitted_source` on every row and never published. What is left - the
+    club's top scorer and assist leader - is still a copy of the same read, and its provenance says so.
     """
     srow = srow or {}
     out = {}
     if not srow:
-        for key in ('table_full', 'team_rating', 'top_scorer', 'assists_leader'):
+        for key in ('top_scorer', 'assists_leader'):
             absent[key] = 'not_in_match_stats: match_stats.json does not carry this fixture'
         return out
     for side in ('home', 'away'):
         ti = (srow.get('teamInfo') or {}).get(side) or {}
         block = {}
         read = ti.get('read_at_utc')
-        table = ti.get('table') or {}
-        full = {k: table[k] for k in TABLE_CARRIED_FIELDS if table.get(k) is not None}
-        if full:
-            if table.get('competition'):
-                full['competition'] = table['competition']
-            full['source'] = '%s -> teamInfo.%s.table' % (S_STATS_FILE, side)
-            full['stated_by'] = table.get('source') or 'FotMob'
-            full['read_at_utc'] = table.get('read_at_utc') or read
-            full['computed'] = False
-            block['table_full'] = full
-        else:
-            absent['table_full_' + side] = 'no_table_in_match_stats'
-        for key in ('team_rating', 'top_scorer', 'assists_leader'):
+        for key in ('top_scorer', 'assists_leader'):
             value = ti.get(key)
             if not isinstance(value, dict) or not value:
                 absent[key + '_' + side] = 'not_stated_in_match_stats'
@@ -7143,6 +7218,29 @@ def main():
             doc['standings'] = _standings
         elif _standings_why:
             doc.setdefault('absent', {})['standings'] = _standings_why
+        # the club's league totals, computed from our own standings file rather than carried out of match_stats:
+        # the copy that file held was a FotMob team-page read on 2026-12-04 whose source the owner excludes, and
+        # a number from an excluded source is worse than no number. The block carries `as_of` and `current_table`
+        # because a league table is the table as it stands, not the table as it stood on the day of the match.
+        _tf, _tf_why = table_full_from_standings(_standings, _standings_why)
+        if _tf:
+            for _side, _b in _tf.items():
+                _team = (doc.get('teams') or {}).get(_side)
+                if not isinstance(_team, dict):
+                    _absent['table_full_' + _side] = 'no_team_block: this side has no club profile or team page'
+                    _absent.setdefault('table_full', 'no_team_block')
+                    continue
+                _team['table_full'] = _b
+                _team.setdefault('provenance', {})['table_full'] = pv('competition_standings', None, None,
+                                                                     computed=True)
+        else:
+            _absent['table_full'] = _tf_why
+            for _side in ('home', 'away'):
+                _absent['table_full_' + _side] = _tf_why
+        # the club rating's only source is a FotMob team page the owner excludes, so the row names that and no
+        # value is published: the same treatment the form block already gets, in the same words.
+        _absent['team_rating'] = ('not_permitted_source: the club rating is read only from a FotMob team page and '
+                                  'that source is excluded, so the block is not published')
         # the scorers table's rows for these two sides, or the reason the document cannot say: the league's list
         # is published with the two sides named inside it, never as if its twenty men played this match
         _scorers, _scorers_why = scorers_sides(rec, scorers_doc)
@@ -7525,7 +7623,7 @@ def main():
         index_rows[mk] = {
             'competition_ar': comp, 'home_ar': rec.get('home_ar'), 'away_ar': rec.get('away_ar'),
             'kickoff_utc': rec.get('kickoff_utc'), 'status': rec.get('status'),
-            'has': {f: block_has_value(f, doc.get(f)) for f in HAS_FIELDS},
+            'has': {f: field_present(f, doc) for f in HAS_FIELDS},
             'has_city': bool(city),
             'absent': doc['absent'],
             'conflicts': len(doc.get('conflicts') or []),

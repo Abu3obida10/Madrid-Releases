@@ -1708,8 +1708,11 @@ def main():
             entry['h2h'] = {'meetings': _h2h_rows}
         h2h_built_rows += len(h2h_built.get(key) or [])
         h2h_carried_rows += _h2h_carried
-        if old.get('teamInfo'):
-            entry['teamInfo'] = old['teamInfo']
+        # `teamInfo` is deliberately NOT carried forward. Every one of the 244 sides it held was read on
+        # 2026-12-04T22:43 and its source_url now reads `not_permitted_source`: the block is a frozen copy of a
+        # source the owner excludes, and carrying it forward is what kept an eight-day-old banned number on the
+        # details screen. A file does not inherit a block whose source is excluded; nothing writes this one any
+        # more, so the next build drops it and the rows that used it name the reason instead.
         have[key] = entry
 
         # 2026-12-08 (parent 02:42 EET): the shape check runs before the id is used for anything. A fixture whose

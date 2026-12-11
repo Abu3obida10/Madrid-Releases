@@ -154,21 +154,37 @@ class Guard(unittest.TestCase):
             bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2',
                                                              'satellites': [{'position': '26.0E'}]}])], self.prev)
 
-    def test_a_transponder_that_disappears_is_refused(self):
-        with self.assertRaises(ValueError):
-            bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': []},
-                                                              {'name': 'الكأس 6', 'satellites': []}])], self.prev)
+    def test_a_transponder_that_disappears_is_carried_not_dropped(self):
+        # 2026-12-12 (parent): "مفيش حاجة تتشال - الحالة تتكتب". This used to raise and stop the centre build.
+        # The row keeps the transponder with the time it was last read and says it is not listed now.
+        self.prev[0]['read_at_utc'] = '2026-12-11T16:00:00Z'
+        out = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': []},
+                                     {'name': 'الكأس 6', 'satellites': []}])]
+        bmc.guard_channels_array(out, self.prev)
+        sats = out[0]['channels'][0]['satellites']
+        self.assertEqual(1, len(sats))
+        self.assertEqual('not_listed', sats[0]['state'])
+        self.assertEqual('26.0E', sats[0]['position'])
+        self.assertEqual('2026-12-11T16:00:00Z', sats[0]['last_seen'])
 
     def test_a_row_that_had_no_array_is_not_constrained(self):
         bmc.guard_channels_array([dict(row(), channels=[])], [dict(row())])
 
-    def test_losing_one_of_two_transponders_is_refused(self):
-        prev = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
-            {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10810},
-            {'position': '8.0W', 'polarity': 'H', 'frequency_mhz': 11013}]}])]
-        with self.assertRaises(ValueError):
-            bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
-                {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10810}]}])], prev)
+    def test_losing_one_of_two_transponders_keeps_both_on_the_row(self):
+        prev = [dict(row(), read_at_utc='2026-12-11T15:00:00Z',
+                     channels=[{'name': 'بي إن سبورت 2', 'satellites': [
+                         {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10810},
+                         {'position': '8.0W', 'polarity': 'H', 'frequency_mhz': 11013}]}])]
+        out = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
+            {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10810}]}])]
+        bmc.guard_channels_array(out, prev)
+        sats = out[0]['channels'][0]['satellites']
+        self.assertEqual(2, len(sats))
+        kept = [t for t in sats if t.get('state') == 'not_listed']
+        self.assertEqual(1, len(kept))
+        self.assertEqual(11013, kept[0]['frequency_mhz'])
+        self.assertEqual('2026-12-11T15:00:00Z', kept[0]['last_seen'])
+        self.assertEqual([], [t for t in sats if t.get('state') is None and t['frequency_mhz'] != 10810])
 
     def test_the_seven_slot_spelled_two_ways_is_one_transponder(self):
         prev = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
@@ -176,12 +192,21 @@ class Guard(unittest.TestCase):
         bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
             {'position': '7.3W', 'polarity': 'V', 'frequency_mhz': 12245}]}])], prev)
 
-    def test_a_transponder_that_moves_more_than_one_mhz_is_refused(self):
-        prev = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
-            {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10810}]}])]
-        with self.assertRaises(ValueError):
-            bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
-                {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10850}]}])], prev)
+    def test_a_transponder_that_moves_takes_over_and_the_old_one_is_recorded(self):
+        # the source states a new frequency: the row carries the new one as the channel's, and the old one beside
+        # it saying what replaced it. Neither is deleted and the build does not stop.
+        prev = [dict(row(), read_at_utc='2026-12-11T15:00:00Z',
+                     channels=[{'name': 'بي إن سبورت 2', 'satellites': [
+                         {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10810}]}])]
+        out = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [
+            {'position': '26.0E', 'polarity': 'H', 'frequency_mhz': 10850}]}])]
+        bmc.guard_channels_array(out, prev)
+        sats = out[0]['channels'][0]['satellites']
+        self.assertEqual(2, len(sats))
+        gone = [t for t in sats if t.get('state') == 'not_listed'][0]
+        self.assertEqual(10810, gone['frequency_mhz'])
+        self.assertEqual({'position': '26.0E', 'frequency_mhz': 10850}, gone['replaced_by'])
+        self.assertEqual(10850, [t for t in sats if t.get('state') is None][0]['frequency_mhz'])
 
     def test_a_grown_row_passes(self):
         bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [{'position': '26.0E'}]},

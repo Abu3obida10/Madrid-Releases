@@ -25,7 +25,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import build_match_details as D  # noqa: E402
-import player_name_guard as G  # noqa: E402
+import player_names_rule as G  # noqa: E402
 
 
 class TheFoldFindsARecordTheExactKeyMissed(unittest.TestCase):
@@ -101,8 +101,15 @@ class ANameTheMapHoldsIsNeverWrittenAsGenerated(unittest.TestCase):
         self.assertEqual(b['name_ar_source'], 'curated')
 
 
-class TheRebuildLeavesWhatItCannotDecide(unittest.TestCase):
-    """A name with no decision in the map is left exactly as it is - never invented, never re-stamped."""
+class TheRebuildWithdrawsWhatItCannotDecide(unittest.TestCase):
+    """A name with no decision in the map is never invented, never re-stamped, and never published.
+
+    Until 2026-12-11 this rebuild left such a name exactly as it was, `generated` and all, while the builder that
+    writes the same files withdrew it. Two tools, two answers for one row, and the survivor was the invented
+    spelling - «سامي إيلسوداني» for Samy Elsoudany, which is a name that does not exist printed in the type a reader
+    takes for a name a source published. The rebuild now performs the builder's own withdrawal, and the count it
+    prints is the worklist for the map.
+    """
 
     def _tree(self, names, block):
         tmp = tempfile.mkdtemp(prefix='rebuild-names-')
@@ -142,13 +149,16 @@ class TheRebuildLeavesWhatItCannotDecide(unittest.TestCase):
         self.assertEqual(rows['Julián Quiñones']['name_ar_source'], 'curated')
         self.assertEqual(rows['Julián Quiñones']['name_ar_source_url'], 'm')
         self.assertNotIn('name_ar_country', rows['Julián Quiñones'])
-        # a name the map does not hold keeps its generated spelling, untouched, and is counted
-        self.assertEqual(rows['Nobody At All']['name_ar'], 'نوبودي أت أول')
-        self.assertEqual(rows['Nobody At All']['name_ar_source'], 'generated')
-        # the brother's Arabic is never applied
-        self.assertEqual(rows['Jude Bellingham']['name_ar'], 'جودي بيلينغهام')
-        self.assertEqual(rows['Jude Bellingham']['name_ar_source'], 'generated')
+        # a name the map does not hold is withdrawn, with the reason on the row, and counted
+        self.assertIsNone(rows['Nobody At All']['name_ar'])
+        self.assertEqual(rows['Nobody At All']['name_ar_source'], 'missing')
+        self.assertIn('not_stated_by_sources', rows['Nobody At All']['name_ar_absent'])
+        # the brother's Arabic is never applied - and Jude is not left wearing a spelling built for him either
+        self.assertIsNone(rows['Jude Bellingham']['name_ar'])
+        self.assertNotEqual(rows['Jude Bellingham'].get('name_ar'), 'جوب بيلينغهام')
+        self.assertEqual(rows['Jude Bellingham']['name_ar_source'], 'missing')
         self.assertIn('no decision in the map 2', r.stdout)
+        self.assertIn('withdrawn: 2', r.stdout)
 
     def test_a_dry_run_writes_nothing(self):
         names = {'Julian Quinones': {'ar': 'جوليان كينيونيس', 'source': '365scores'}}

@@ -32,7 +32,7 @@ class TheRuleIsClosed(unittest.TestCase):
         # the team pages became a third input and 365scores states `خالد جلال` for him at his club. That is the
         # outcome this test wanted, not a regression, so the rule is tested against a map that holds nothing
         # instead of against whatever the published map happens to carry today.
-        import player_name_guard as G
+        import player_names_rule as G
         with mock.patch.object(D, 'NAMES', G.NameMap({})), mock.patch.object(D, 'CURATED', {}):
             b = D.name_block('Khaled Galal', 'u', 'Egypt')
         self.assertIsNone(b['name_ar'])

@@ -6,11 +6,17 @@ map, 10,399 were stamped `generated`, and the folded map holds a record for 18 o
 and nothing else - a rebuild of all 410 files moves 18 names, so the other 10,381 are not a rebuild at all, they
 are names the map does not hold.
 
-The rule is the one the hand-built sample in 8633.json set: a name with no decision in the map is left exactly as
-it is - never invented, never blanked, never re-stamped. It stays `generated` and is counted, because that count is
-a worklist for the map and not a failure of this rebuild.
+The rule is the one the hand-built sample in 8633.json set: a name with no decision in the map is never invented
+and never re-stamped. What changed 2026-12-11 (parent): it is also not published. A rule-built spelling is withdrawn
+to null with the reason on the row, because «سامي إيلسوداني» for Samy Elsoudany is a name that does not exist printed
+in the type a reader takes for a name a source published, and the builder's own write does the same
+(`build_match_details.scrub_team_block_names`). This rebuild ran the opposite rule until now - "left exactly as it
+is" - and a tool that keeps a name the lane is withdrawing is the same defect coming back through a second door.
 
-The guard is live. Every write goes through build_match_details.name_block, which asks player_name_guard for the
+So a rebuild does two things: the map names the rows it holds, and every row still `generated` after that is
+withdrawn. The count of withdrawn names is the worklist for the map, printed, and not a failure of this rebuild.
+
+The guard is live. Every write goes through build_match_details.name_block, which asks player_names_rule for the
 record and refuses to stamp `generated` on a name the map holds; a block that would come out of here still
 `generated` on an owned name stops the run with a non-zero exit instead of being written.
 
@@ -57,11 +63,11 @@ def main(argv=None):
     os.environ['MR_ROOT'] = root
     sys.path.insert(0, HERE)
     import build_match_details as D  # noqa: E402
-    import player_name_guard as G  # noqa: E402
+    import player_names_rule as G  # noqa: E402
 
     names = D.NAMES
     files = sorted(glob.glob(os.path.join(root, TEAM_DIR, '*.json')))
-    total = from_map = generated = applied = 0
+    total = from_map = generated = applied = withdrawn = 0
     no_decision = 0
     refusals = {}
     reasons = {}
@@ -112,6 +118,11 @@ def main(argv=None):
             node.pop('name_ar_country', None)
             applied += 1
             dirty = True
+        # the same withdrawal the builder performs on every write: what the map could not name is not published
+        left = D.scrub_team_block_names(doc)
+        if left:
+            withdrawn += left
+            dirty = True
         if dirty:
             changed_files += 1
             if a.write:
@@ -124,8 +135,10 @@ def main(argv=None):
         print('before: from the map %d | generated %d | of those, no decision in the map %d'
               % (from_map, generated, no_decision))
         print('rebuild: %d name(s) in %d file(s) take the map\'s Arabic' % (applied, changed_files))
-        print('after:  from the map %d | generated %d | of those, no decision in the map %d'
-              % (from_map + applied, generated - applied, no_decision))
+        print('withdrawn: %d rule-built name(s) become null with a reason, in the same %d file(s)'
+              % (withdrawn, changed_files))
+        print('after:  from the map %d | generated 0 | withdrawn %d (the map worklist)'
+              % (from_map + applied, withdrawn))
         if rows:
             print('applied:')
             for r in rows:
@@ -138,7 +151,8 @@ def main(argv=None):
 
     stuck = refusals.get('exact', []) + refusals.get('folded', [])
     if stuck:
-        print('::error::the map holds %d name(s) this rebuild would leave as generated' % len(stuck))
+        print('::error::the map holds %d name(s) this rebuild may not apply (the guard refuses the fold); '
+              'they are withdrawn, not published, until the map is read correctly' % len(stuck))
         for f, where, latin in stuck[:10]:
             print('  %s %s %s' % (f, latin, where))
         return 1

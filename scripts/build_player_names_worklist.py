@@ -76,7 +76,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     root = os.path.abspath(a.root)
     sys.path.insert(0, HERE)
-    import player_name_guard as G
+    import player_names_rule as G
 
     names = G.load(os.path.join(root, 'player_names_ar.json'))
     try:

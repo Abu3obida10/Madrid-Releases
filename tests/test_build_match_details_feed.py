@@ -1877,3 +1877,47 @@ class TheStripAccumulatorCoversItsFunction(unittest.TestCase):
         self.assertEqual(sorted(returned - keys), [],
                          'strip_generated_names returns counters the accumulator in main() does not hold; the first '
                          'document raises KeyError and the lane dies before the commit')
+
+
+class ARowDoesNotStateTwoThingsAboutOneValue(unittest.TestCase):
+    """2026-12-11: 70 documents on the served set carried `city_ar` beside `city_ar_absent` - the name one cycle
+    read, and the note the cycle before it wrote when it had none - and 215 `teams.*.city` fields carried neither an
+    Arabic name nor a reason, because a carried block never passes the naming rule again. The screen reads `city_ar`
+    and was right; the record said two things about one value, which is the shape this lane exists to refuse."""
+
+    def test_a_name_takes_the_note_that_says_there_is_no_name(self):
+        doc = {'venue': {'city': 'Kashiwa', 'city_ar': 'كاشيوا (تشيبا)', 'city_ar_absent': 'no_arabic_page'}}
+        self.assertEqual(b.a_reason_the_value_contradicts(doc), 1)
+        self.assertNotIn('city_ar_absent', doc['venue'])
+        self.assertEqual(doc['venue']['city_ar'], 'كاشيوا (تشيبا)')
+
+    def test_a_country_name_takes_its_note_too(self):
+        doc = {'country': 'Qatar', 'country_ar': 'قطر', 'country_ar_absent': 'no_arabic_page'}
+        self.assertEqual(b.a_reason_the_value_contradicts(doc), 1)
+        self.assertNotIn('country_ar_absent', doc)
+
+    def test_a_city_the_table_states_loses_the_old_note_as_the_name_is_written(self):
+        table = {'Kashiwa': {'from': 'Kashiwa', 'to': 'كاشيوا (تشيبا)', 'source_url': 'https://ar.wikipedia.org/wiki/x'}}
+        doc = {'venue': {'city': 'Kashiwa', 'city_ar_absent': 'no_arabic_page'}}
+        counts = b.apply_city_names(doc, table)
+        self.assertEqual(counts['filled'], 1)
+        self.assertEqual(doc['venue']['city_ar'], 'كاشيوا (تشيبا)')
+        self.assertNotIn('city_ar_absent', doc['venue'])
+
+    def test_the_settle_pass_leaves_no_city_without_a_name_or_a_reason(self):
+        # a carried team block: the copy a previous build wrote, which never passes the naming rule again
+        doc = {'teams': {'home': {'name_latin': 'Ittihad', 'city': 'İzmir'},
+                         'away': {'name_latin': 'Ahli', 'city': 'Falmer, East Sussex'}}}
+        b.settle_city_and_country_names(doc)
+        for side in ('home', 'away'):
+            node = doc['teams'][side]
+            self.assertTrue(node.get('city_ar') or node.get('city_ar_absent'),
+                            'teams.%s.city has neither an Arabic name nor a reason' % side)
+
+    def test_a_document_never_says_a_name_exists_and_does_not(self):
+        doc = {'venue': {'city': 'Kashiwa', 'city_ar': 'كاشيوا', 'city_ar_absent': 'no_arabic_page'},
+               'teams': {'home': {'city': 'İzmir', 'city_ar': 'إزمير', 'city_ar_absent': 'no_arabic_page'}}}
+        b.settle_city_and_country_names(doc)
+        for node in (doc['venue'], doc['teams']['home']):
+            self.assertFalse(node.get('city_ar') and node.get('city_ar_absent'),
+                             'a row states the name and states that it has none')

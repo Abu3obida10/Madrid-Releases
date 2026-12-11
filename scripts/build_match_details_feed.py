@@ -4537,6 +4537,10 @@ def apply_city_names(doc, table=None):
                 if row:
                     node['city_ar'] = row['to']
                     node['city_ar_source'] = 'source'
+                    # 2026-12-11 (parent): a row that states the name does not also state that it has none. This
+                    # function skipped a node that already had `city_ar` and left the note a previous cycle wrote
+                    # standing, so 70 documents carried both on the served set at 05:19:06Z.
+                    node.pop('city_ar_absent', None)
                     prov = node.setdefault('provenance', {})
                     entry = {'source': 'ar.wikipedia article title'}
                     if row.get('source_url'):
@@ -4584,6 +4588,7 @@ def apply_country_names(doc, table=None):
                 if row:
                     node['country_ar'] = row['to']
                     node['country_ar_source'] = 'source'
+                    node.pop('country_ar_absent', None)
                     prov = node.setdefault('provenance', {})
                     entry = {'source': 'ar.wikipedia article title'}
                     if row.get('source_url'):
@@ -4603,6 +4608,52 @@ def apply_country_names(doc, table=None):
 
     walk(doc)
     return counts
+
+
+def a_reason_the_value_contradicts(doc):
+    """Take off the note that says a name is missing when the name is on the same row.
+
+    A carried row is the copy a previous build wrote, so the note it wrote when the value had no Arabic survives
+    cycles in which the value now has one. Measured on the served set at 2026-12-11T05:19:06Z: 70 documents carried
+    `city_ar` beside `city_ar_absent`. The screen reads `city_ar` and shows the name, but the record states two
+    things about one value, and a record that contradicts itself is not a record. Returns how many notes were taken
+    off.
+    """
+    pairs = (('city_ar', 'city_ar_absent'), ('country_ar', 'country_ar_absent'))
+    removed = 0
+
+    def walk(node):
+        nonlocal removed
+        if isinstance(node, dict):
+            for ar_field, absent_field in pairs:
+                if node.get(ar_field) and absent_field in node:
+                    node.pop(absent_field)
+                    removed += 1
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(doc)
+    return removed
+
+
+def settle_city_and_country_names(doc, city_table=None, country_table=None):
+    """The naming rule on the document that ships, whichever path assembled it.
+
+    `apply_city_names` and `apply_country_names` run where a row is rebuilt. A carried row never passes them again,
+    so a field that arrived inside a carried block kept no Arabic name and no reason at all: 215 `teams.*.city`
+    fields across 136 documents on the served set at 2026-12-11T05:19:06Z. The rule that a Latin value says why it
+    is Latin has to reach the copy that ships, or the copy that ships is the exception to it.
+    """
+    city_table = load_city_ar() if city_table is None else city_table
+    country_table = load_country_ar() if country_table is None else country_table
+    city = apply_city_names(doc, city_table)
+    country = apply_country_names(doc, country_table)
+    return {'filled': city['filled'] + country['filled'],
+            'absent': city['absent'] + country['absent'],
+            'contradicted': a_reason_the_value_contradicts(doc)}
 
 
 def ensure_name_ar_reason(doc):
@@ -8612,6 +8663,11 @@ def main():
             # last thing before the write, on the document that ships: a removal record this build reads back as
             # a value stops the row for a field that never existed, and the record of that stop deepens it.
             collapse_self_referential_stop_records(doc)
+            # 2026-12-11 (parent): the naming rule and its reason, on the document that ships rather than on the
+            # row this build assembled - a carried team block is the copy the previous build wrote.
+            _settled = settle_city_and_country_names(doc)
+            _city_total['filled'] += _settled['filled']
+            _city_total['absent'] += _settled['absent']
             # Last thing before the write, on the document that ships: a reference to a page this lane may not
             # read is recorded on the row, not erased and not left standing. The carried copies below go through
             # the same function - a record applied only where the row is rebuilt leaves most of the tree
@@ -8649,6 +8705,10 @@ def main():
                 _centre_teams.setdefault((_kdate, frozenset([_r.get('home_ar'), _r.get('away_ar')])),
                                          []).append(_k)
         _stamped = _shadowed = 0
+        # The two name tables are read once here: the settle pass below runs on every document this build did not
+        # rebuild, and a file read per document would be 1450 reads for two 200 row files.
+        _city_table = load_city_ar()
+        _country_table = load_country_ar()
         for _fn in sorted(os.listdir(out)):
             if not _fn.endswith('.json') or _fn in _wrote:
                 continue
@@ -8721,6 +8781,14 @@ def main():
             if decode_entities_once(_d):
                 _changed = True
             if rederive_carried_reasons(_d):
+                _changed = True
+            # 2026-12-11 (parent): a carried document never passes the naming rule again, so a city inside a
+            # carried block carried no Arabic name and no reason at all. The rule runs here on the copy that
+            # ships, and a note the value now contradicts is taken off with it.
+            _settled = settle_city_and_country_names(_d, _city_table, _country_table)
+            _city_total['filled'] += _settled['filled']
+            _city_total['absent'] += _settled['absent']
+            if _settled['filled'] or _settled['absent'] or _settled['contradicted']:
                 _changed = True
             if retire_a_block_with_no_permitted_source(_d):
                 _changed = True

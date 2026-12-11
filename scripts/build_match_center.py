@@ -912,6 +912,23 @@ def _riyadh_eight_hours(x, kickoff_utc):
     return gap == RIYADH_8H_GAP_S
 
 
+def _settled_kind_fields(x):
+    """The kind a corrected record carries, and the word it replaced when that word was not one the policy defines.
+
+    Pipeline parent 2026-12-11: `test_a_value_the_clock_proves_wrong_is_corrected_and_its_kind_is_named` errored with
+    `KeyError: 'kind_was'`. Two branches below can change the kind - a correction that settles the value on the row's
+    clock, and the branch that renames a word outside `kickoff_policy.KINDS` - and only the second recorded what the
+    word was. When the first fired on a record whose kind was undefined it replaced the word before the second branch
+    could read it, so the row said `listing_read` and never said it used to say `restore`: the correction erased the
+    evidence of the defect it corrected. Both branches now go through here, so a kind that changes says what it was.
+    """
+    was = str(x.get('kind') or '')
+    out = {'kind': _kind_for_a_settled_record(x)}
+    if was and was not in kickoff_policy.KINDS:
+        out['kind_was'] = was
+    return out
+
+
 def _kind_for_a_settled_record(x):
     """The kind a record carries once its own clock has settled it.
 
@@ -959,7 +976,7 @@ def settle_carried_sources(rec):
             conv = clock_in_zone_to_utc(x.get('raw_clock'), x.get('source_display_zone'), rec.get('kickoff_utc'))
             if conv and conv == str(rec['kickoff_utc']):
                 x = dict(x, value_utc=conv, value_utc_was=x['value_utc'], value_rule='clock',
-                         kind=_kind_for_a_settled_record(x))
+                         **_settled_kind_fields(x))
                 moved = True
             elif str(rec.get('match_key') or '') not in RIYADH_8H_HELD \
                     and _riyadh_eight_hours(x, rec.get('kickoff_utc')):
@@ -969,7 +986,7 @@ def settle_carried_sources(rec):
                 # gate's conversion count went from six to twelve because every corrected row now contradicted
                 # itself. The correction is recorded as what the kickoff should have been, beside the read as read.
                 x = dict(x, value_utc_expected=str(rec['kickoff_utc']), value_rule='riyadh_8h',
-                         kind=_kind_for_a_settled_record(x))
+                         **_settled_kind_fields(x))
                 moved = True
         if isinstance(x, dict) and str(x.get('kind') or '') and str(x.get('kind')) not in kickoff_policy.KINDS:
             # An unknown word is a defect on its own, whether or not the value moved: the row says where its time came

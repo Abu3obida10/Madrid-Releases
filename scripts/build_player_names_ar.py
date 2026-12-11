@@ -192,7 +192,37 @@ def centre_club_ar():
     return out
 
 
-def team_block_names(clubs_by_team):
+def club_ar_from_source(latin, cache):
+    """The Arabic name 365scores prints for a club the centre has never printed, tied by the club's own URL slug.
+
+    A block whose club has no Arabic name in the centre could not be searched at all - Grazer AK and Samsunspor in
+    the 2026-12-11 measurement, 37 names. The thread is the source's own identifier: 365's competitor search answers
+    with the club's `nameForURL`, which is the Latin name slugified (`grazer-ak`, `samsunspor`). The Arabic name is
+    accepted only when exactly one competitor carries that slug and prints its name in Arabic; `Grazer AK II`
+    answers on the same search with a Latin name and a different slug, and is not it.
+    """
+    if latin in cache:
+        return cache[latin]
+    slug = re.sub(r'[^a-z0-9]+', '-', (latin or '').casefold()).strip('-')
+    cache[latin] = (None, 'the club name has no slug to tie a search to')
+    if not slug:
+        return cache[latin]
+    try:
+        d = get_json(SEARCH % urllib.parse.quote(latin))
+    except Exception as e:
+        cache[latin] = (None, 'the club search failed (%r)' % (e,))
+        return cache[latin]
+    hits = [c for c in (d.get('competitors') or [])
+            if (c.get('nameForURL') or '').strip().casefold() == slug and AR.search(c.get('name') or '')]
+    if len(hits) == 1:
+        cache[latin] = (' '.join((hits[0].get('name') or '').split()),
+                        'club name search, tied by the club url %s' % slug)
+    else:
+        cache[latin] = (None, '%d competitor(s) carry the club url %s with an Arabic name' % (len(hits), slug))
+    return cache[latin]
+
+
+def team_block_names(clubs_by_team, club_cache=None):
     """Latin names the team pages carry, with the Arabic club each was seen at: the map's third input.
 
     The map was built from the centre and the scorer file, so it holds the names the feed prints - scorers, cards -
@@ -206,6 +236,7 @@ def team_block_names(clubs_by_team):
     those names are counted, not guessed.
     """
     out = {}
+    cache = club_cache if club_cache is not None else {}
     for path in sorted(glob.glob(os.path.join(TEAM_DIR, '*.json'))):
         try:
             with open(path, encoding='utf-8') as fh:
@@ -215,6 +246,9 @@ def team_block_names(clubs_by_team):
         tid = str(doc.get('team_id') or os.path.basename(path)[:-5])
         club = clubs_by_team.get(tid)
         if not club:
+            # the centre has never printed this club: ask the source for the club's Arabic name before giving up
+            club, _why = club_ar_from_source(doc.get('name_latin') or '', cache)
+        if not club:
             continue
         stack = [doc]
         while stack:
@@ -223,8 +257,9 @@ def team_block_names(clubs_by_team):
                 if node.get('name_ar_source') in ('generated', 'missing') and (node.get('name_latin') or '').strip():
                     latin = node['name_latin'].strip()
                     if not AR.search(latin):
-                        rec = out.setdefault(latin, {'clubs': set(), 'arab': False})
+                        rec = out.setdefault(latin, {'clubs': set(), 'arab': False, 'size': 0})
                         rec['clubs'].add(club)
+                        rec['size'] += 1
                         # the sample says where the money is: an Arab-country name written by the generator is
                         # wrong as Arabic (15 of 34 sampled), a name from anywhere else is merely unrecorded (2 of
                         # 116 wrong). The budget is spent on the first kind first, so the worklist that matters
@@ -512,11 +547,13 @@ def main():
     # are searched by name; a name already in the published file is reused rather than searched again
     prev = {}
     prev_updated_at = None
+    prev_team_unresolved = {}
     if os.path.exists(OUT):
         try:
             _prev_doc = json.load(open(OUT, encoding='utf-8'))
             prev = _prev_doc.get('names') or {}
             prev_updated_at = _prev_doc.get('updated_at')
+            prev_team_unresolved = _prev_doc.get('team_unresolved') or {}
         except Exception:
             prev = {}
     extra = {n: v for n, v in cup_names().items() if n not in latin}
@@ -542,14 +579,37 @@ def main():
     team_arab = sum(1 for v in team.values() if v['arab'])
     team_tried = team_resolved = 0
     team_unresolved = 0
-    # Arab-country names first, then the rest; name order inside each so the next run resumes where this one
-    # stopped instead of asking the same names again.
-    for n in sorted(team, key=lambda k: (not team[k]['arab'], k)):
+    # A name the source has already refused is not asked again for a week. Without this the first ordering spent
+    # every run's budget on the same few hundred names that had already failed - 220 searches, 1 name - and the
+    # squads behind them were never reached. The refusal is recorded with the reason and the date, so the second
+    # number stays honest and countable instead of being a queue that never moves.
+    RETRY_AFTER_DAYS = 7
+    tried_at = {}
+    for n, v in (prev_team_unresolved or {}).items():
+        if isinstance(v, dict) and v.get('tried_at'):
+            tried_at[n] = v
+    now_s = time.time()
+    team_retried_later = 0
+    # Arab-country names first - those are the ones the generator writes wrong as Arabic - and then the squads
+    # missing the most names, because the first run of this ordering spent its whole budget on the Arab names and
+    # never reached Burnley, Sheffield United or PSG, whose squads the source can answer completely. Name order
+    # inside a squad so the next run resumes where this one stopped instead of asking the same names again.
+    for n in sorted(team, key=lambda k: (not team[k]['arab'], -team[k]['size'], k)):
         if n in names:
             continue
         if n in prev:
             names[n] = prev[n]
             continue
+        tried = tried_at.get(n) or {}
+        if tried.get('tried_at'):
+            try:
+                age = now_s - time.mktime(time.strptime(tried['tried_at'], '%Y-%m-%dT%H:%M:%SZ'))
+            except ValueError:
+                age = 1e9
+            if age < RETRY_AFTER_DAYS * 86400:
+                team_unresolved += 1
+                team_retried_later += 1
+                continue
         if team_tried >= TEAM_SEARCH_BUDGET:
             team_unresolved += 1
             continue
@@ -558,8 +618,11 @@ def main():
         if entry:
             names[n] = entry
             team_resolved += 1
+            tried_at.pop(n, None)
         else:
             team_unresolved += 1
+            tried_at[n] = {'reason': reason, 'clubs': sorted(team[n]['clubs']),
+                           'tried_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
         time.sleep(0.25)
 
     fresh_names = set(names)
@@ -635,11 +698,14 @@ def main():
             'resolved_from_team_page': sum(1 for n in names if n in team),
             'team_page_searches_this_run': team_tried,
             'team_page_search_budget': TEAM_SEARCH_BUDGET,
+            'team_page_refused_before_this_run': team_retried_later,
+            'team_page_unresolved_recorded': len(tried_at),
             'unresolved_from_team_page': team_unresolved,
         },
         'sources': {'365scores': 'https://webws.365scores.com/web/athletes/?' + P + '&athletes=<id>'},
         'names': names,
         'unresolved': unresolved,
+        'team_unresolved': {k: tried_at[k] for k in sorted(tried_at)},
         'carried_no_read': carry_mark.no_read_block(names),
         'fresh_required': {'new_keys': new_keys, 'new_keys_not_read_fresh': fresh_required,
                            'reason': ('a key that appears for the first time is read in that cycle, never carried: '
@@ -652,9 +718,10 @@ def main():
     print('latin %d (+%d in the scorer file) | resolved %d (%d fresh, %d carried) | unresolved %d | with id %d | searched %d | feed %s' % (
         len(latin), len(extra), len(names), fresh, carried, len(unresolved), len(with_id), searched, feed_updated))
     print('team pages: %d name(s) the map does not hold (%d from an Arab country) | searched this run %d '
-          '(budget %d) | resolved %d | still no decision %d'
+          '(budget %d) | resolved %d | still no decision %d (%d not asked: the source refused them within the last '
+          '%d days)'
           % (len(team), team_arab, team_tried, TEAM_SEARCH_BUDGET, sum(1 for n in names if n in team),
-             team_unresolved))
+             team_unresolved, team_retried_later, RETRY_AFTER_DAYS))
     if not write:
         print('report only (pass --write to publish)')
         return 0

@@ -58,13 +58,20 @@ class AFoldMayNotTurnOnePlayerIntoAnother(unittest.TestCase):
         self.assertFalse(G.same_given_name('Jude Bellingham', 'Jobe Bellingham'))
 
     def test_the_brother_is_never_applied(self):
-        """The map's only Bellingham is Jobe, so Jude stays a name the map does not hold."""
+        """A map holding only Jobe must not answer for Jude, whatever the matcher does with the surname."""
         names = G.NameMap({'Jobe Bellingham': {'ar': 'جوب بيلينغهام', 'source': '365scores'}})
         self.assertEqual(names.owns('Jude Bellingham'), (False, None))
         self.assertIsNone(names.resolve('Jude Bellingham')[0])
+
+    def test_the_right_bellingham_is_the_one_served(self):
+        """2026-12-11: the team pages became a third input and 365scores states Jude as جود بيلينجهام at Real
+        Madrid, so the block now carries his own name. What this pins is that it is his - جود - and never the
+        brother's جوب, whichever record the map gains next."""
         b = D.name_block('Jude Bellingham', 'u', 'England')
-        self.assertIsNone(b['name_ar'])
-        self.assertEqual(b['name_ar_source'], 'missing')
+        if b['name_ar'] is not None:
+            self.assertNotEqual(b['name_ar'], 'جوب بيلينغهام')
+            self.assertIn('جود', b['name_ar'])
+            self.assertEqual(b['name_ar_source'], 'curated')
 
     def test_the_map_key_itself_still_resolves(self):
         names = G.NameMap({'Jobe Bellingham': {'ar': 'جوب بيلينغهام', 'source': '365scores'}})

@@ -5990,6 +5990,27 @@ def _newest_stamp_in(block):
     return newest, saw_null
 
 
+def say_why_a_block_is_missing(doc):
+    """Every block this build has no value for says why, even when the reason is that nothing recorded one.
+
+    433 of 1446 published documents carried no coach and no `absent` entry for it: a field that is missing with nothing
+    said about it reads as a field that is present and empty, and a coverage number built on it is a guess wearing a
+    count. The state for "no reason was recorded" is `unrecorded`, which is a defect named rather than a silence kept.
+
+    Only blocks with no value and no reason at all are touched: a reason a source or an earlier pass wrote is left as
+    it stands, because that reason is the more specific account.
+    """
+    absent = doc.setdefault('absent', {})
+    named = 0
+    for field in HAS_FIELDS:
+        if path_carries_value(doc, field) or field in absent:
+            continue
+        absent[field] = ('unrecorded: this build has no value at this path and no read this cycle states one, and '
+                         'nothing recorded why - the absence is a defect to name, not a silence to keep')
+        named += 1
+    return named
+
+
 def stamp_data_as_of(doc):
     """When the oldest thing this document serves was read, and which fields cannot say.
 
@@ -7814,6 +7835,7 @@ def main():
                 _changed = True
             _age_before = json.dumps([_d.get('data_as_of'), _d.get('data_as_of_absent')], sort_keys=True,
                                      ensure_ascii=False)
+            say_why_a_block_is_missing(_d)
             stamp_data_as_of(_d)
             if json.dumps([_d.get('data_as_of'), _d.get('data_as_of_absent')], sort_keys=True,
                           ensure_ascii=False) != _age_before:

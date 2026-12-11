@@ -184,3 +184,33 @@ class TheCommittedSnapshot(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ThePageIsHtml(unittest.TestCase):
+    """2026-12-12: the page serves html and this reader was written against a markdown dump of it, so the fetch
+    reached the page (200, 281,740 bytes, eleven tables) and parsed zero rows - which read as a week without
+    football. The html path runs first, the markdown path stays for the dumps the older tests use, and a table with
+    no date above it yields nothing rather than a row nobody can place on a fixture."""
+
+    PAGE = ('<table><tr><th>المباراة</th><th>القاهرة</th><th>القناة</th><th>المعلق</th></tr>'
+            '<tr><td>ليفربول × ليدز</td><td>5:00 م</td><td>بي إن سبورت 1</td><td>عصام الشوالي</td></tr></table>'
+            '<h2>الأحد 13 ديسمبر</h2>'
+            '<table><tr><th>البطولة</th><th>المباراة</th><th>القاهرة</th><th>القناة</th><th>المعلق</th></tr>'
+            '<tr><td>الدوري الإنجليزي</td><td>فولهام × برينتفورد</td><td>3:00 م</td>'
+            '<td>بي إن سبورت 4</td><td>حفيظ دراجي</td></tr></table>')
+
+    def test_a_dated_table_gives_a_row_and_an_undated_one_gives_none(self):
+        rows = eg.parse_page(self.PAGE, now=dt.datetime(2026, 12, 11, tzinfo=dt.timezone.utc))
+        self.assertEqual(1, len(rows))
+        self.assertEqual((2026, 12, 13), rows[0]['date'])
+        self.assertEqual(('فولهام', 'برينتفورد'), (rows[0]['home_ar'], rows[0]['away_ar']))
+        self.assertEqual('حفيظ دراجي', rows[0]['commentator_ar'])
+        self.assertEqual(1, eg.rows_from_html.undated)
+
+    def test_a_page_with_no_table_falls_through_to_the_markdown_reader(self):
+        md = ('## الخميس 10 ديسمبر 2026\n'
+              '| المباراة | القناة | المعلق | القاهرة |\n| --- | --- | --- | --- |\n'
+              '| ميلان × سندرلاند | بي إن سبورت 1 | حفيظ دراجي | 10:00 م |\n')
+        rows = eg.parse_page(md, now=dt.datetime(2026, 12, 9, tzinfo=dt.timezone.utc))
+        self.assertEqual(1, len(rows))
+        self.assertEqual('حفيظ دراجي', rows[0]['commentator_ar'])

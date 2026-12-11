@@ -17,6 +17,7 @@ What the page makes easy to get wrong, and what this module refuses:
     overlap, never on string equality.
 """
 import datetime as dt
+import html as html_lib
 import difflib
 import json
 import os
@@ -148,6 +149,100 @@ def _cairo_time(cell):
     return '%02d:%02d' % (hour, minute)
 
 
+def _plain(fragment):
+    """The text inside an html cell: tags off, entities decoded, runs of space collapsed."""
+    txt = re.sub(r'<[^>]+>', ' ', fragment or '')
+    txt = html_lib.unescape(txt)
+    return re.sub(r'\s+', ' ', txt).strip()
+
+
+def _html_tables(text):
+    """(the text before the table, its header cells, its body rows) for every table on the page."""
+    out = []
+    low = text.lower()
+    for m in re.finditer(r'<table\b', text, re.I):
+        start = m.start()
+        before = _plain(text[max(0, start - 2000):start])
+        end = low.find('</table>', start)
+        body = text[start:end if end > 0 else len(text)]
+        heads = [_plain(h) for h in re.findall(r'<th[^>]*>(.*?)</th>', body, re.S | re.I)]
+        rows = []
+        for tr in re.findall(r'<tr[^>]*>(.*?)</tr>', body, re.S | re.I):
+            cells = [_plain(c) for c in re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S | re.I)]
+            if cells:
+                rows.append(cells)
+        out.append((before, heads, rows))
+    return out
+
+
+def _date_before(before, ref_year):
+    """The date the page stated just above a table, or None.
+
+    Each day's table is introduced by a line like «الأحد 13 ديسمبر» - a weekday, a day and a month, no year. The
+    last such line before the table is the one the rows under it belong to.
+    """
+    cut = max(before.rfind(w) for w in WEEKDAYS) if any(w in before for w in WEEKDAYS) else -1
+    if cut < 0:
+        return None
+    return _date_from(before[cut:cut + 40], ref_year)
+
+
+def rows_from_html(text, now=None):
+    """Every dated row the page states, read from its tables. Empty when the page carries no table.
+
+    elgoal serves html; the markdown reader below was written against a table dump of the same page. Both run:
+    html first, and the caller keeps the zero-row verdict when neither finds anything, because a page that
+    answers 200 with 281 kB and eleven tables is not a week without football.
+    """
+    if not text or '<table' not in text.lower():
+        return []
+    now = now or dt.datetime.now(dt.timezone.utc)
+    ref_year = now.year
+    ym = re.search(r'20\d\d', text)
+    if ym:
+        ref_year = int(ym.group(0))
+    wanted = {norm(c) for c in COLUMNS}
+    rows, undated = [], []
+    for before, heads, body in _html_tables(text):
+        header = {norm(h): i for i, h in enumerate(heads) if norm(h) in wanted}
+        if len(header) < 3:
+            continue
+        current_date = _date_before(before, ref_year)
+        competition = None
+
+        def cell(cells, label):
+            i = header.get(norm(label))
+            return cells[i] if i is not None and i < len(cells) else ''
+
+        for cells in body:
+            comp = cell(cells, 'البطولة')
+            if comp:
+                competition = comp
+            match_cell = cell(cells, 'المباراة')
+            if not match_cell or '×' not in match_cell:
+                continue
+            # a table with no date stated above it (the page's "today" block) yields rows nobody can place on a
+            # fixture. They are dropped here rather than published with a null date, and the fetch reports how
+            # many rows the page stated against how many could be dated.
+            if not current_date:
+                undated.append(match_cell)
+                continue
+            home, away = [p.strip() for p in match_cell.split('×', 1)]
+            if not home or not away:
+                continue
+            rows.append({
+                'date': current_date,
+                'cairo_time': _cairo_time(cell(cells, 'القاهرة') or cell(cells, 'مكة')),
+                'competition_ar': competition,
+                'home_ar': home,
+                'away_ar': away,
+                'channel_ar': cell(cells, 'القناة'),
+                'commentator_ar': cell(cells, 'المعلق'),
+            })
+    rows_from_html.undated = len(undated)
+    return rows
+
+
 def parse_page(text, now=None):
     """Every dated row the page states, with its channel and commentator as the page printed them.
 
@@ -155,6 +250,9 @@ def parse_page(text, now=None):
     returned as stated: refusing a placeholder happens in `stated()`, so the parse keeps what the page said and the
     application decides what may be published.
     """
+    rows_from_markup = rows_from_html(text, now)
+    if rows_from_markup:
+        return rows_from_markup
     now = now or dt.datetime.now(dt.timezone.utc)
     ref_year = now.year
     ym = re.search(r'20\d\d', text or '')

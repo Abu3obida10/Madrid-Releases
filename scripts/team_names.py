@@ -15,10 +15,13 @@ The rules, in order:
                  One deterministic rule, not a row per name. The marked form wins: أ over ا, ة over ه, ى over ي.
                  Read BEFORE any count: when every spelling folds to the same word, the count is only saying how
                  many desks typed it that way, and a majority of a misspelling is still a misspelling.
-  2. centre      genuinely different names are settled by the shape the centre prints, because the centre is the
-                 surface that is drawn; the channel list is printed on the centre's shape, never the other way
-                 round. The direction of normalisation is centre -> channels.
-  3. channels    only when the centre prints no shape at all for that id.
+  2. the drawn surface  a name is the one the screen prints, and where the two drawn surfaces disagree the
+                 STANDINGS TABLE wins, because that is the surface where the name sits next to a number. The card
+                 is not the authority for a spelling the table states.
+  3. nothing else  a correction belongs in `data/team_names.json`, not in a pass that runs after it. Two files that
+                 each decide a name take turns overwriting each other, and whichever runs last wins silently - so
+                 `data/name_corrections.json` no longer carries rows for a club this file decides (النادي الإفريقي
+                 was removed from it on 2026-12-11 for exactly that reason).
 A count is not a vote. A name that changes because a club played more fixtures this week is a name nobody can
 trust, and it would move on its own with nothing on the screen to explain it.
 Every row records `method` and `evidence`, so the reason survives the people who took it.

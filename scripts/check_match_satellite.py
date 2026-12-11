@@ -174,6 +174,14 @@ def main():
             sat_rows += 1
             has_sat = True
             cid = b.get("channel_id")
+            # Coverage is counted for every satellite row here, before the witness branch below can accept a feed row
+            # and move on. A row that publishes on a good witness still has no system and still names a channel the
+            # registry does not list, and a counter that skips it reports a zero over a real gap: the published file
+            # carries 151 such rows and 103 such channels, and the first version of this counter said 0 and 0.
+            if not b.get("system"):
+                no_system.append((mt.get("match_key"), cid, b.get("satellite"), b.get("frequency_mhz")))
+            if cid not in index:
+                missing_channel.append((mt.get("match_key"), cid, b.get("frequency_mhz")))
             if fr in (None, "", 0):
                 no_freq.append((mt.get("match_key"), cid))
                 continue
@@ -188,12 +196,9 @@ def main():
                 no_sr.append((mt.get("match_key"), cid, b.get("satellite"), fr))
             if not b.get("fec"):
                 no_fec.append((mt.get("match_key"), cid, b.get("satellite"), fr))
-            if not b.get("system"):
-                no_system.append((mt.get("match_key"), cid, b.get("satellite"), fr))
             fr = float(fr)
             lines = index.get(cid)
             if lines is None:
-                missing_channel.append((mt.get("match_key"), cid, fr))
                 continue
             same = [l for l in lines if abs(l["centre"] - fr) <= TOL or (l["tune"] is not None and fr == l["tune"])]
             if not same:

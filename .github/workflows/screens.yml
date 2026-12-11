@@ -107,7 +107,10 @@ jobs:
       - name: Prove the APK came from a commit in the repository
         env:
           ALLOW_UNVERIFIED: ${{ vars.ALLOW_UNVERIFIED }}
-          EXPECT_TIP: ${{ vars.EXPECT_TIP }}
+          # The expected tip is derived from the repository, never from a repository variable: a check that
+          # stops running because nobody set a variable is a check that cannot fail. This is the only lane
+          # that needs the report file, because screens_matrix.py reads it back.
+          PROVENANCE_REPORT: out/APK.txt
         run: |
           set -euo pipefail
           curl -sSf "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/apk/provenance.json" -o work/provenance.json || true

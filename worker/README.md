@@ -57,3 +57,4 @@ lost. It is not a deploy base and must never be one.
 |---|---|---|---|
 | 2026-12-07T23:49:57Z | publisher | cycle_stamp + match_live stamps (`cycle_stamp.json` joins `__REPO_FRESH`; `match_live` keeps its own `updated_at` and adds `served_utc`/`derived_at`; repo-fresh `x-published-at` no longer falls back to the request clock) | see meta |
 | 2026-12-10T13:55:02Z | publisher | no deploy - the committed payload was replaced with the live one pulled from the API, and the file it replaced was found to be a fork (see "Why rule 2 exists") | `1505a8c1` |
+| 2026-12-11T16:02:29Z | publisher | temporary `/v1/probe` route (one GET, browser headers, locked by a secret, no cache, no write), called once, then removed at 16:03:11Z and its key secret deleted. Payload back to the committed bytes (six module hashes identical). Answer: x.com/Fotball_Today 200 / 163,176 bytes from the worker's egress | unchanged `fc7c7abf` |

@@ -26,6 +26,7 @@ or a state (`not_found`, `ambiguous`, `no_competition`) with what was rejected. 
 be resolved keeps no id: a wrong game id is a wrong referee and a wrong stadium on the screen.
 
 usage: resolve_365_fixtures.py [--write] [--only KEY] [--limit N] [--refresh] [--workers N]
+                                [--include-fotmob-rows]
 """
 import datetime as dt
 import difflib
@@ -640,7 +641,21 @@ def match_one(rec, cid, via, cerr, games, gerr, names_read_words=False):
     return out
 
 
-def targets():
+# 2026-12-11 (parent): 354 finished fixtures carry a FotMob match id and were therefore never a target here - the
+# details build was meant to read them from FotMob, and FotMob is not a permitted source, so nothing filled them and
+# nothing said so. The flag below opens that exclusion for one bounded pass over the days below and nothing else;
+# off by default, so the scheduled run behaves exactly as it did before and no window widens on its own.
+INCLUDE_FOTMOB_FLAG = '--include-fotmob-rows'
+FOTMOB_BACKFILL_WINDOW = ('2026-11-30', '2026-12-10')
+
+
+def in_backfill_window(row):
+    """Whether this fixture's own Cairo day is inside the one pass the flag is allowed to open."""
+    day = str((row or {}).get('match_key') or '')[:10]
+    return FOTMOB_BACKFILL_WINDOW[0] <= day <= FOTMOB_BACKFILL_WINDOW[1]
+
+
+def targets(include_fotmob=False):
     with open(os.path.join(ROOT, 'match_center.json'), encoding='utf-8') as f:
         centre = json.load(f)['matches']
     with open(os.path.join(ROOT, 'match_stats.json'), encoding='utf-8') as f:
@@ -669,6 +684,10 @@ def targets():
             with_fm.add(str(b))
         if b in with_fm:
             with_fm.add(str(a))
+    if include_fotmob:
+        return [r for r in centre
+                if any(k in with_fm for k in [r['match_key']] + list(r.get('legacy_keys') or []))
+                and in_backfill_window(r)]
     return [r for r in centre
             if not any(k in with_fm for k in [r['match_key']] + list(r.get('legacy_keys') or []))]
 
@@ -694,7 +713,7 @@ def main():
     except (OSError, ValueError):
         pass
 
-    rows = targets()
+    rows = targets('--include-fotmob-rows' in sys.argv)
     if only:
         rows = [r for r in rows if r['match_key'] == only]
     # 389 followed fixtures had no address at all while the resolver's reads went

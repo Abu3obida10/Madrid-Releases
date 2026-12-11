@@ -6019,8 +6019,29 @@ def player_stats_verdict(reply, game_id, home_ar, away_ar, kickoff_utc=None):
 REASON_WORDING = {
     'player_stats': ('read_failed (365', 'the 365 game names ', 'not_played_yet:',
                      'the 365 game finished and states no per-player numbers',
-                     'no_365_id:', 'outside_resolver_days:'),
+                     'no_365_id:', 'outside_resolver_days:', 'fotmob_source_banned:'),
 }
+
+
+def player_stats_absence_reason(mk, has_fotmob, resolver_days):
+    """Why a finished match publishes no per-player numbers, in the row's own words.
+
+    Owner 2026-12-11 (parent): every finished row with no block says why, and the sentence names the fact that
+    actually stopped it. Measured on the 388 silent documents at a037590be: 354 carry a FotMob match id and the
+    365 resolver excluded them by design, because FotMob was meant to carry them - so for those the reason is a
+    source that is not permitted, not a resolver that skipped a day. The remaining rows split on whether the
+    resolver carries any fixture for their day at all, which is a different fact from carrying one and proving
+    nothing.
+    """
+    day = str(mk).split('|')[0]
+    if has_fotmob:
+        return ('fotmob_source_banned: this fixture was carried by FotMob, which is not a permitted source, '
+                'and no 365 game was proved for it, so no source states its per-player numbers')
+    if day not in (resolver_days or ()):
+        return ('outside_resolver_days: the id resolver carries no fixture for %s at all, so no 365 game was '
+                'proved for this match and its per-player numbers were never asked for' % day)
+    return ('no_365_id: the resolver read this day and proved no 365 game for this fixture, and no other '
+            'source states its per-player numbers')
 
 
 def reason_is_current_wording(field, reason):
@@ -7127,20 +7148,11 @@ def main():
                 for _f in ('venue', 'referee'):
                     _cov_not_read[_f] = [n for n in (_cov_not_read.get(_f) or []) if n != S_365]
 
-        # 2026-12-11 (parent): a finished match that carries no per-player numbers says which fact stops it. The
-        # read above only happens when a proved 365 id exists, so a row without one kept no numbers and no reason:
-        # 498 of the 554 published that way. The two facts are different and the sentence says which one it is.
+        # 2026-12-11 (parent): a finished match that carries no per-player numbers says which fact stops it.
         if (str(doc.get('status') or '') == 'finished' and not doc.get('player_stats')
                 and not (doc.get('absent') or {}).get('player_stats')):
-            _mk_day = str(mk).split('|')[0]
-            if _mk_day not in g365_days:
-                doc.setdefault('absent', {})['player_stats'] = (
-                    'outside_resolver_days: the id resolver carries no fixture for %s at all, so no 365 game was '
-                    'proved for this match and its per-player numbers were never asked for' % _mk_day)
-            else:
-                doc.setdefault('absent', {})['player_stats'] = (
-                    'no_365_id: the resolver read this day and proved no 365 game for this fixture, and no other '
-                    'source states its per-player numbers')
+            doc.setdefault('absent', {})['player_stats'] = player_stats_absence_reason(
+                mk, has_fotmob, g365_days)
 
         # the attempt path's own match page: filled after the 365 game and the centre, so it adds the fields they
         # do not carry (the coach of each side) instead of replacing an Arabic venue with a Latin one.

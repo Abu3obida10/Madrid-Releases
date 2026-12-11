@@ -95,6 +95,13 @@ jobs:
         # 2026-12-09T23:08Z. Expect it red until the next accepted lineups build writes the file again.
         scripts/expected_rows_shape_guard.py
         scripts/live_lane_guard.py
+        # Pipeline parent 2026-12-11: the generator was closed on 4,556 measured pairs, and the feed builder
+        # deletes `name_ar_generated` on every node - but 268 served documents still carried it, because a
+        # document the lane did not rebuild keeps whatever the old generator wrote. One of them said
+        # «خالد غالال» for Khaled Gallal on the coaches of an Al Ahly match, two days after the rule closed.
+        # A `provenance` record of the old rule is reported and never judged: it is the evidence the rule was
+        # closed, not a name a screen can reach.
+        scripts/no_generated_name_guard.py
         scripts/stats_guard.py
         scripts/guard_regressions.py
         # 2026-12-10: a generated file written without the record its generator writes beside it. 330850df3 rewrote

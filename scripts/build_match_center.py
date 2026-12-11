@@ -2003,6 +2003,30 @@ FAVORITES_FILE = os.path.join(ROOT, 'favorites_fixtures.json')
 SCOPE_DROPPED_FILE = os.path.join(ROOT, 'data', 'scope_dropped.json')
 
 
+def merge_scope_dropped(prev_rows, dropped, centre_keys):
+    """Why a row is not here is kept and extended, never regenerated from this cycle's inputs.
+
+    Owner 2026-12-11 (parent): a cycle at 22:11:46Z regenerated this file from its own inputs and lost the 135 rows
+    recorded at 11:07:25Z. `stats_guard.py` could then not tell a row outside the competition fence from a row that
+    vanished, it failed with "135 row(s) have no match_center row and no scope_dropped record either", and
+    match_stats did not publish for twelve cycles - a guard that closes the road to its own repair.
+
+    The rule: the new file = (rows already recorded that are still outside the centre) UNION (rows dropped this
+    cycle), and a row that came back to the centre leaves the file. Rows are ordered by match_key, so two cycles with
+    the same inputs produce the same bytes and not merely the same set - an unordered union would rewrite the file
+    every cycle and `push.sh` would refuse it, the same defect this fix is next to.
+    """
+    merged = {}
+    for row in list(prev_rows or []) + list(dropped or []):
+        if not isinstance(row, dict):
+            continue
+        key = row.get('match_key')
+        if not key or key in (centre_keys or ()):
+            continue
+        merged[key] = row
+    return [merged[k] for k in sorted(merged)]
+
+
 def load_one_name_per_competition(path=None):
     """competition label -> the one name his own list publishes for that competition, or {} when there is no file.
 
@@ -6007,16 +6031,27 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     prev_in_scope = [r for r in prev_rows if r.get('match_key') not in dropped_keys]
     guard_rows(out, prev_in_scope, merged_keys, held_keys, [d['match_key'] for d in scope_dropped])
     guard_fields(out, prev_in_scope, merged_rows, family_keys(), held)
+    # 2026-12-11 (parent): this block used to write the cycle's own drop list over the file, and a cycle that dropped
+    # 216 rows while a record of 365 stood on disk left 135 rows unexplained. The record is merged, not regenerated,
+    # and it is written whenever the merge differs from what is on disk - including when a row came back in.
+    try:
+        with open(SCOPE_DROPPED_FILE, encoding='utf-8') as f:
+            prev_dropped = (json.load(f) or {}).get('rows') or []
+    except (OSError, ValueError):
+        prev_dropped = []
+    centre_keys_now = {r.get('match_key') for r in out if isinstance(r, dict)}
+    merged_dropped = merge_scope_dropped(prev_dropped, scope_dropped, centre_keys_now)
     if scope_dropped:
         print('out of scope: %d row(s) deleted from the outputs (outside his 34, not one of his three clubs)'
               % len(scope_dropped))
+    if merged_dropped != prev_dropped:
         try:
             with open(SCOPE_DROPPED_FILE, 'w', encoding='utf-8') as f:
                 json.dump({'schema': 1, 'generated_at': now_utc(),
                            'note': ('rows deleted from match_center.json for being outside his 34 competitions. '
                                     'A match of Al Ahly, Real Madrid or Manchester United is never in this list: '
                                     'that exception is applied before the drop, by team id.'),
-                           'rows': scope_dropped}, f, ensure_ascii=False, indent=1)
+                           'rows': merged_dropped}, f, ensure_ascii=False, indent=1)
         except OSError as e:
             print('scope: could not record the dropped rows (%s)' % e)
 

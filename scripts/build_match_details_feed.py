@@ -172,7 +172,7 @@ def game_365_is_final(reply):
 # slow turns that into a run that dies with nothing published. Measured 2026-12-11: an offline build of the same
 # tree takes 56 seconds, so the read phase is the whole risk. A page not read inside the budget says
 # `read_budget_exhausted`, which the counter buckets as unknown - an honest hole rather than a dead cycle.
-READ_BUDGET_SEC = int(os.environ.get('MATCH_DETAILS_READ_BUDGET_SEC') or 720)
+READ_BUDGET_SEC = int(os.environ.get('MATCH_DETAILS_READ_BUDGET_SEC') or 900)
 _READ_DEADLINE = None
 _READ_BUDGET_HIT = []
 

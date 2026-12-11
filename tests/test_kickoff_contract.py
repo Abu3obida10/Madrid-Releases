@@ -169,5 +169,54 @@ class CorrectedKickoffReKeysTheRow(unittest.TestCase):
         self.assertEqual(row['kickoff_utc'], '2026-12-14T18:00:00Z')
 
 
+
+
+class ANullCorrectionIsNotARecord(unittest.TestCase):
+    """A record field present with no value reads as a recorded correction, and nine rows carried one for a day.
+
+    The contract lane stopped writing `kickoff_corrected_from: null` on 2026-12-10 and nothing ever removed one that
+    was already there. These rows already agree with the centre, so they hit the early return - which is why the
+    removal lives before it, and why removing a field has to be reported as a change the lane commits.
+    """
+
+    def a_row(self, **over):
+        rec = {'match_key': '2026-12-20|17:00|ys:1|ys:2', 'canon': '2026-12-20T17:00:00Z|ys:1|ys:2',
+               'kickoff_utc': '2026-12-20T17:00:00Z', 'kickoff_gmt': '17:00'}
+        rec.update(over)
+        return rec
+
+    def a_centre(self):
+        return {'match_key': '2026-12-20|17:00|ys:1|ys:2', 'canon': '2026-12-20T17:00:00Z|ys:1|ys:2',
+                'kickoff_utc': '2026-12-20T17:00:00Z', 'home_team_id': 1, 'away_team_id': 2}
+
+    def test_the_null_quartet_is_removed_and_counted_as_a_change(self):
+        rec = self.a_row(kickoff_corrected_from=None, kickoff_corrected_source='https://example.test/page',
+                         kickoff_corrected_agreement='corrected', kickoff_corrected_note='a note with no value')
+        changed, rekeyed = K.adopt_centre_time(rec, self.a_centre())
+        self.assertTrue(changed, 'removing a field is a change the lane has to commit')
+        self.assertFalse(rekeyed)
+        for field in ('kickoff_corrected_from', 'kickoff_corrected_source', 'kickoff_corrected_agreement',
+                      'kickoff_corrected_note'):
+            self.assertNotIn(field, rec)
+
+    def test_a_recorded_correction_stays(self):
+        rec = self.a_row(kickoff_corrected_from='2026-12-19T17:00:00Z',
+                         kickoff_corrected_note='the time the first source printed')
+        K.adopt_centre_time(rec, self.a_centre())
+        self.assertEqual(rec['kickoff_corrected_from'], '2026-12-19T17:00:00Z')
+        self.assertEqual(rec['kickoff_corrected_note'], 'the time the first source printed')
+
+    def test_a_row_with_no_correction_field_is_left_alone(self):
+        rec = self.a_row()
+        self.assertEqual(K.adopt_centre_time(rec, self.a_centre()), (False, False))
+
+
+class TheStatsLaneDoesNotReadPresence(unittest.TestCase):
+    def test_setdefault_is_gone(self):
+        src = open(os.path.join(os.path.dirname(HERE), 'scripts', 'build_match_stats.py'), encoding='utf-8').read()
+        self.assertNotIn("setdefault('kickoff_corrected_from'", src,
+                         'setdefault kept a null and lost the correction it was about to record')
+        self.assertIn("if not str(m.get('kickoff_corrected_from') or '').strip():", src)
+
 if __name__ == '__main__':
     unittest.main()

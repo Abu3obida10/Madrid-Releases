@@ -83,11 +83,22 @@ is not `date|HH:MM|home|away` is left alone rather than guessed at.
     new_key = match_identity.match_key(ko[:10], ko[11:16], parts[2], parts[3])
     new_canon = match_identity.retime_canon(row.get('canon'), ko)
     new_gmt = ko[11:16]
+    # 2026-12-11 (parent): the rule below stopped writing `kickoff_corrected_from: null` on 2026-12-10, and nothing
+    # ever removed one that was already there - nine rows carried the null for a day, and a record field present with
+    # no value reads as a recorded correction. The quartet goes together, and it goes here rather than after the
+    # `same` check below: a row that already agrees with the centre returns early, and those nine rows all agree.
+    dropped = False
+    if 'kickoff_corrected_from' in row and not match_identity.canon_time(row.get('kickoff_corrected_from')):
+        for _f in ('kickoff_corrected_from', 'kickoff_corrected_source', 'kickoff_corrected_agreement',
+                   'kickoff_corrected_note', 'kickoff_corrected_gap_minutes'):
+            if _f in row:
+                row.pop(_f)
+                dropped = True
     same = (row.get('match_key') == new_key and row.get('date') == keep_date
             and row.get('kickoff_utc') == ko and row.get('canon') == new_canon
             and row.get('kickoff_gmt', new_gmt) == new_gmt)
     if same:
-        return False, False
+        return dropped, False
     old_key = row.get('match_key')
     old_time = row.get('kickoff_utc')
     old_gmt = row.get('kickoff_gmt')

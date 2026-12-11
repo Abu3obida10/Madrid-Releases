@@ -1987,7 +1987,12 @@ def main():
                 # match_channels is the truth for the schedule: follow its kickoff, keep what we had
                 cko = cm.get('kickoff_utc')
                 if cko and m.get('kickoff_utc') and cko != m['kickoff_utc']:
-                    m.setdefault('kickoff_corrected_from', m['kickoff_utc'])
+                    # 2026-12-11 (parent): setdefault kept whatever the key held, so a row carrying
+                    # `kickoff_corrected_from: null` lost the correction this line was about to record - presence
+                    # was read as "already recorded". The question is whether a moment is on the row, not whether
+                    # the key exists.
+                    if not str(m.get('kickoff_corrected_from') or '').strip():
+                        m['kickoff_corrected_from'] = m['kickoff_utc']
                     m['kickoff_utc'] = cko
                 kept[k] = m
                 continue

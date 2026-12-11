@@ -1905,10 +1905,21 @@ def carry_forward(prev_index, index_rows, prev_updated_at=None):
     for mk in carried:
         # The row says which file it came from and when that file was written, so the
         # age of what the screen shows is a number rather than a boolean.
-        index_rows[mk] = carry_mark.mark(
-            dict(prev_index[mk],
-                 carried_forward='this cycle did not rebuild this entry; the last published row is kept'),
-            INDEX, prev_updated_at)
+        row = dict(prev_index[mk],
+                   carried_forward='this cycle did not rebuild this entry; the last published row is kept')
+        # A carried row is published, so it takes the decided name like any other. The id is in the match_key, so
+        # this needs no name matching, and a fixture that has finished is never read again: without this the old
+        # spelling stays on the screen for good rather than until the next read. Measured 2026-12-11: four rows
+        # (`أيوبسبور` twice, `ريزه سبور` twice) were still carrying the spelling the table decided against, on
+        # fixtures from 04 and 06 December that no build will read again.
+        ids = _ids_from_key(mk) or ()
+        for _side, _tid in zip(('home', 'away'), ids):
+            _field = _side + '_ar'
+            _want = team_names.decided_name(_tid, row.get(_field))
+            if _want:
+                row[_field + '_renamed_from'] = row[_field]
+                row[_field] = _want
+        index_rows[mk] = carry_mark.mark(row, INDEX, prev_updated_at)
     return carried
 
 

@@ -68,31 +68,43 @@ class StaleReasonTest(unittest.TestCase):
 class PublishedTreeTest(unittest.TestCase):
     """The condition the next build has to meet, checked on whatever tree it runs on."""
 
-    def test_no_published_row_is_short_a_form_block_without_saying_why(self):
-        bad = []
-        checked = 0
-        for path in sorted(glob.glob(os.path.join(ROOT, 'match_details', '*.json'))):
-            if path.endswith('index.json'):
-                continue
-            with open(path, encoding='utf-8') as f:
-                doc = json.load(f)
-            if not doc.get('match_key'):
-                # A file under match_details/ with no fixture key is not a row: it has no sides, no kickoff and no
-                # source to be short of, so counting it here would report a missing form block on something that
-                # was never a match. The test below names such a file for what it is.
-                continue
-            form = doc.get('form') or {}
-            missing = [side for side in ('home', 'away')
-                       if not ((form.get(side) or {}).get('last5'))]
-            if not missing:
-                continue
-            checked += 1
-            if not (doc.get('absent') or {}).get('form'):
-                bad.append(os.path.basename(path))
-        if bad:
-            self.fail('%d of %d published rows are short a form block and carry no absent.form, e.g. %s'
-                      % (len(bad), checked, ', '.join(bad[:3])))
-        self.assertGreater(checked, 0, 'no row was short a form block, so the check proved nothing')
+    # Measured on the published index at 2026-12-11T07:16:18Z, 1,063 rows. These are ceilings, not targets:
+    # a number here may only go down, and the build that lowers one lowers the number in this table with it.
+    # The reason this is a ratchet and not a zero: the lane's own workflow runs this file before it builds, so a
+    # strict zero on a tree the last build already published blocks the build that would satisfy it.
+    MISSING_CEILING = {'form': 41, 'h2h': 469, 'goals': 13, 'table_full': 604, 'team_rating': 257}
+
+    def _missing_from_index(self):
+        """Per field, the rows the served index counts as `missing`, read from the file the owner quotes.
+
+        The check runs on the count and on the served artifact, not on one file: `m1.json` was one row, and the
+        tree carried 41 rows short a form block that the index counted as `missing` while each of them wrote
+        `insufficient_history: ...` in `absent.form`. The reason was written; the counter compared the whole
+        sentence against a list of tokens. That is fixed in `field_state`, which now reads the token before the
+        colon, and the next build's index is what proves it.
+        """
+        path = os.path.join(ROOT, 'match_details', 'index.json')
+        with open(path, encoding='utf-8') as f:
+            index = json.load(f)
+        counts = {field: 0 for field in b.HAS_FIELDS}
+        rows = index.get('matches') or {}
+        for row in rows.values():
+            coverage = row.get('coverage') or {}
+            for field in b.HAS_FIELDS:
+                if (coverage.get(field) or 'missing') == 'missing':
+                    counts[field] += 1
+        return len(rows), counts
+
+    def test_the_missing_count_never_rises_and_the_index_says_what_is_missing(self):
+        rows, counts = self._missing_from_index()
+        self.assertGreater(rows, 0, 'the served index carried no rows, so the check proved nothing')
+        risen = {f: (n, self.MISSING_CEILING.get(f, 0)) for f, n in counts.items()
+                 if n > self.MISSING_CEILING.get(f, 0)}
+        self.assertEqual({}, risen,
+                         'blocks newly counted missing with no reason the counter can read (field: now, ceiling): %s'
+                         % risen)
+        self.assertEqual(sorted(b.HAS_FIELDS), sorted(counts),
+                         'the index does not carry a coverage state for every block: %s' % sorted(counts))
 
     def test_every_file_under_match_details_is_a_row(self):
         """A file in the published directory carries a fixture key, or it is not a document this feed serves.

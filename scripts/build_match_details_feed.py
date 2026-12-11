@@ -4781,7 +4781,14 @@ CHECKED_ABSENT_REASONS = ('probed_empty', 'no_source', 'removed_unwitnessed', 'n
                           # absence is one of: the competition has no table in that file, the club is not in the
                           # table, the name matches more than one row, or the page could not be read.
                           'no_standings_for_competition', 'team_not_in_the_table',
-                          'name_matches_more_than_one_row', 'source_unreachable', 'no_team_block')
+                          'name_matches_more_than_one_row', 'source_unreachable', 'no_team_block',
+                          # The states that say why a block has no value from the source's own side rather
+                          # than ours: the centre holds no earlier finished match (form), the two clubs have
+                          # never met (h2h), the source's rows name only one side, or the centre does not carry
+                          # the team. Each was written by this build and each counted as `missing` because the
+                          # counter kept a narrower vocabulary than the builder writes. `not_read` stays out:
+                          # a source that counts meetings we could not read is our gap, not the source's.
+                          'insufficient_history', 'team_not_in_centre', 'no_meetings', 'rows_unreadable')
 
 
 HAS_FIELDS = ('venue', 'referee', 'round', 'coaches', 'form', 'h2h', 'stats', 'goals',
@@ -5466,9 +5473,17 @@ def field_state(has_value, absent_state):
     """
     if has_value:
         return 'present'
-    if str(absent_state or '') == 'not_probed':
+    # The reason is written as a state, or as a state and a sentence explaining it
+    # (`insufficient_history: the centre holds no finished match before this one`). Comparing the whole
+    # string read the sentence as an unknown word and counted 41 form rows, 460 h2h rows and 379 table rows
+    # as `missing` while each of them carried the reason in its own text. The state is the token before the
+    # colon; a bare sentence with no token is still not a state and still counts as missing.
+    token = str(absent_state or '').strip().split(':')[0].strip()
+    if token == 'not_probed':
         return 'not_probed'
-    if str(absent_state or '') in CHECKED_ABSENT_REASONS or str(absent_state or '').startswith('not_permitted_source'):
+    # `not_permitted_source` was the only spelling this branch accepted and the build writes
+    # `source_not_permitted`; the guard never fired. Both are read now.
+    if token in CHECKED_ABSENT_REASONS or token in ('not_permitted_source', 'source_not_permitted'):
         return 'checked_absent'
     return 'missing'
 

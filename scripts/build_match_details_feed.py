@@ -5371,12 +5371,16 @@ def field_present(field, src):
     if field == 'table_full':
         if isinstance(src, dict) and isinstance(src.get('table_full'), bool):
             return src['table_full']
-        teams = (src or {}).get('teams') or {}
+        teams = (src or {}).get('teams')
         if isinstance(teams, bool):
-            # the index's has map says the block in one boolean: `{"teams": true, ...}`. Asking it for a side
-            # raised AttributeError: 'bool' object has no attribute 'get' and took the whole run down here,
-            # after every row had already been built - the second half of the same defect, on the summary.
-            return teams
+            # The index's has map says the teams block in one boolean: `{"teams": true, ...}`. That boolean
+            # answers for `teams` and for nothing under it. Returning it as the table's answer counted 242 rows
+            # present whose documents carry no table at all, and made one file give three answers to one
+            # question - `has.table_full` true on 0 rows, coverage_counts present on 858, and 616 documents
+            # actually carrying the block. A field's `has` entry is the only thing that may answer for the
+            # field; where it is absent the answer is no, and a reader that needs better asks the document.
+            return False
+        teams = teams or {}
         return any(isinstance((teams.get(side) or {}).get('table_full'), dict) for side in ('home', 'away'))
     if field == 'team_rating':
         if isinstance(src, dict) and isinstance(src.get('team_rating'), bool):

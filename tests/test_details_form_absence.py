@@ -165,6 +165,23 @@ class VocabularyTest(unittest.TestCase):
         self.assertEqual('checked_absent', b.field_state(False, b.TEAM_RATING_ABSENT))
 
 
+class HasMapTest(unittest.TestCase):
+    """The index's has map answers for a field with that field's entry, not with a neighbour's.
+
+    Reading `{"teams": true}` as "the table is present" put 242 rows in the present column whose documents
+    carry no table, and made one served file give three answers to one question.
+    """
+
+    def test_the_teams_boolean_does_not_answer_for_the_table(self):
+        self.assertFalse(b.field_present('table_full', {'teams': True}))
+        self.assertTrue(b.field_present('table_full', {'teams': True, 'table_full': True}))
+        self.assertFalse(b.field_present('table_full', {'teams': True, 'table_full': False}))
+
+    def test_a_document_answers_from_its_sides(self):
+        self.assertTrue(b.field_present('table_full', {'teams': {'home': {'table_full': {'position': 1}}}}))
+        self.assertFalse(b.field_present('table_full', {'teams': {'home': {}}}))
+
+
 class PublishedTreeTest(unittest.TestCase):
     """The condition the next build has to meet, checked on whatever tree it runs on."""
 

@@ -73,8 +73,10 @@ class TheFeedReplacesWhatTheMatchCarried(unittest.TestCase):
         self.assertEqual(len(d.get('matches') or []), 44)
         found = [m for m in d['matches'] if m.get('channels')]
         notfound = [m for m in d['matches'] if m.get('channels_state') == 'not_found']
-        self.assertEqual(len(found), 26)
-        self.assertEqual(len(notfound), 18)
+        # the 14:51 pass: 35 matches carry a channel (27 of them a satellite line), 9 were read and had none
+        self.assertEqual(len(found), 35)
+        self.assertEqual(len(notfound), 9)
+        self.assertEqual(sum(1 for m in found for c in m['channels'] if c.get('state') == 'app_only') > 0, True)
         for m in notfound:
             self.assertTrue(m.get('sources_read'), m['match_key'])   # a written reason, never an empty row
         # every satellite line keeps its witnesses, and every commentator is Arabic, not mojibake

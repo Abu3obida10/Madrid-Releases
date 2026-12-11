@@ -5842,6 +5842,68 @@ def coverage_counts(index_rows):
     return out
 
 
+# The three-bucket split, and the rule that decides it. A reason token describes either **the act of reading**
+# or **the source's answer**: the first means nobody knows, the second means somebody asked and was told no.
+# Filing the first under the second is how a `missing` count came to mean "which fixtures have a readable page"
+# instead of "what we lost" - `form` reported 41 missing on 2026-12-11T07:34:51Z and all 41 carried
+# `insufficient_history`, which is a source saying "not enough matches", not a hole. `h2h` reported 467 and 458 of
+# them were `no_meetings`. A counter that merges the two is answering a question nobody asked.
+READ_ACT_TOKENS = frozenset({
+    'not_probed', 'not_read_this_cycle', 'not_read', 'unrecorded', 'removed_unwitnessed', 'source_unreachable',
+})
+SOURCE_ANSWER_TOKENS = frozenset({
+    'no_source', 'probed_empty', 'not_played', 'no_meetings', 'insufficient_history', 'not_in_match_stats',
+    'no_standings_for_competition', 'team_not_in_the_table', 'not_permitted_source', 'source_not_permitted',
+    'no_fotmob_team_id', 'no_team_page', 'no_goals_in_a_0_0', 'goals_missing', 'goals_published_in_centre',
+    'scored_match_without_goal_list', 'goals_fewer_than_score', 'source_does_not_cover',
+    'no_block_for_home_side', 'no_block_for_away_side', 'photo_without_a_name', 'cited_page_is_another_match',
+    'not_applicable',
+})
+# `source_not_permitted` and `not_permitted_source` are one fact spelled two ways. Both are the source's answer,
+# so both bucket as absent; renaming either is a separate change, and two spellings of one fact is how the next
+# census ends up with a number that does not add up.
+
+
+def reason_bucket(reason, where=''):
+    """Which of the two honest buckets a written reason belongs to, or a loud failure naming the token.
+
+    No default in either direction. A token that matches neither list is a fact this counter has never been taught,
+    and a default would file it under a bucket nobody chose and let the sum go on looking correct.
+    """
+    token = str(reason or '').split(':')[0].strip()
+    if not token:
+        raise ValueError('%s: a checked absence with no reason cannot be bucketed' % (where or 'coverage'))
+    if token in READ_ACT_TOKENS:
+        return 'unknown'
+    if token in SOURCE_ANSWER_TOKENS:
+        return 'absent'
+    raise ValueError('%s: reason token %r is in neither the read-act nor the source-answer list; add it to the '
+                     'one it belongs to in this file rather than defaulting it' % (where or 'coverage', token))
+
+
+def coverage_buckets(index_rows):
+    """`present` / `absent` / `unknown` per field, and the three must add up to the rows.
+
+    `present` is the row publishing the block. A `checked_absent` row is bucketed by the token it wrote: a source
+    that answered "no" is `absent`, a read that never happened is `unknown`. `not_probed` and `missing` are
+    `unknown`, because a row nothing explains is a row we do not know about - and that is the whole point of
+    keeping it out of the number a reader takes for loss.
+    """
+    out = {}
+    for field in COVERAGE_FIELDS:
+        buckets = {'present': 0, 'absent': 0, 'unknown': 0}
+        for mk, row in (index_rows or {}).items():
+            state = ((row.get('coverage') or {}).get(field) or 'missing')
+            if state == 'present':
+                buckets['present'] += 1
+            elif state == 'checked_absent':
+                buckets[reason_bucket((row.get('absent') or {}).get(field), '%s %s' % (mk, field))] += 1
+            else:
+                buckets['unknown'] += 1
+        out[field] = buckets
+    return out
+
+
 def unread_reason_counts(index_rows):
     """The unread rows by the reason the reader recorded, and the rows that carry no measurement.
 
@@ -8699,6 +8761,11 @@ def main():
     # The split the gate needs to keep `venue_missing` worth reading: four answers per field, and a
     # source-grounded absence says which reason it is. The counting lives in one function so a test can hold it.
     cov_counts = coverage_counts(index_rows)
+    cov_buckets = coverage_buckets(index_rows)
+    for _f, _b in cov_buckets.items():
+        if sum(_b.values()) != len(index_rows):
+            raise SystemExit('coverage_buckets %s: %s does not add up to %d rows'
+                             % (_f, _b, len(index_rows)))
     cov_reasons, cov_missing = coverage_reason_maps(index_rows, cov_counts)
     _published_conflicts = published_conflicts(index_rows)
     index = {
@@ -8730,6 +8797,7 @@ def main():
                 'coverage_counts adds the four up per field; only missing is a defect count.',
         'centre_age_min': _centre_age,
         'coverage_counts': cov_counts,
+        'coverage_buckets': cov_buckets,
         'coverage_absent_reasons': cov_reasons,
         'coverage_missing_reasons': cov_missing,
         'counts': dict(counts, matches=len(index_rows), conflicts=_published_conflicts,

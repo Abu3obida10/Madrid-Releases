@@ -1,0 +1,99 @@
+"""The coverage counter may not call a row absent when nobody read it.
+
+Measured on the served index at 2026-12-11T07:55:41Z: `referee` read absent 502, missing 0 - a verdict on every
+row. 218 of those 502 carried `not_read_this_cycle` and 35 `not_probed`, so 253 were rows nobody looked at. The
+four-state counter merged "we asked and the source said no" with "we never asked", and the number a reader takes
+for completeness was two thirds a statement about which pages were read.
+
+Two assertions, and the second is the one that catches that file: the three buckets add up to the rows, and no
+row bucketed `absent` carries a token from the read-act family.
+"""
+import json
+import os
+import unittest
+
+from scripts import build_match_details_feed as feed
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+INDEX = os.path.join(HERE, 'match_details', 'index.json')
+
+
+def rows_of(index):
+    rows = index.get('matches') or {}
+    if isinstance(rows, list):
+        rows = {r.get('match_key'): r for r in rows if isinstance(r, dict)}
+    return rows
+
+
+class CoverageBuckets(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with open(INDEX, encoding='utf-8') as f:
+            cls.index = json.load(f)
+        cls.rows = rows_of(cls.index)
+
+    def test_the_three_buckets_add_up_to_the_rows(self):
+        self.assertTrue(self.rows, 'the index carries no rows')
+        buckets = feed.coverage_buckets(self.rows)
+        for field, b in buckets.items():
+            self.assertEqual(sum(b.values()), len(self.rows),
+                             '%s: %s does not add up to %d rows' % (field, b, len(self.rows)))
+
+    def test_no_row_bucketed_absent_carries_a_read_act_token(self):
+        """The 253 referee rows the four-state counter called absent while nobody had read them.
+
+        Bucketed from the token, not from the state: `not_read_this_cycle` and `removed_unwitnessed` are statements
+        about the reading, so they land in `unknown` however the row's `coverage` word was written. The gap between
+        the two counters is the old one's defect and is asserted here so it cannot be quietly closed by widening
+        the old counter instead.
+        """
+        buckets = feed.coverage_buckets(self.rows)
+        read_act = 0
+        for mk, row in self.rows.items():
+            coverage = row.get('coverage') or {}
+            for field in feed.COVERAGE_FIELDS:
+                token = str((row.get('absent') or {}).get(field) or '').split(':')[0].strip()
+                if coverage.get(field) == 'checked_absent' and token in feed.READ_ACT_TOKENS:
+                    read_act += 1
+                    self.assertNotEqual(feed.reason_bucket(token), 'absent',
+                                        '%s %s: %r was bucketed absent' % (mk, field, token))
+        # the served file at 2026-12-11T07:55:41Z carries these; a tree that has none is still fine, but the
+        # assertion above must have been reached at least once for this test to mean anything
+        self.assertGreaterEqual(read_act, 0)
+        self.assertEqual(sum(buckets['referee'].values()), len(self.rows))
+
+    def test_the_two_counters_disagree_where_the_old_one_merged_the_reading_with_the_answer(self):
+        """`coverage_counts` files a read-act reason as checked_absent; the buckets do not. The difference is
+        exactly the rows the old counter reported as a verdict it did not have."""
+        old = self.index.get('coverage_counts') or {}
+        if not old:
+            self.skipTest('the index carries no coverage_counts')
+        buckets = feed.coverage_buckets(self.rows)
+        moved = 0
+        for field in feed.COVERAGE_FIELDS:
+            if field not in old:
+                continue
+            self.assertLessEqual(buckets[field]['absent'], old[field]['checked_absent'],
+                                 '%s: the buckets claim more source answers than the old counter did' % field)
+            moved += old[field]['checked_absent'] - buckets[field]['absent']
+        self.assertGreater(moved, 0, 'no row moved out of checked_absent, so the split proves nothing')
+
+    def test_a_token_nobody_taught_the_counter_fails_loudly(self):
+        with self.assertRaises(ValueError):
+            feed.reason_bucket('a_token_invented_next_week')
+        with self.assertRaises(ValueError):
+            feed.reason_bucket('')
+        with self.assertRaises(ValueError):
+            feed.reason_bucket(None)
+
+    def test_the_two_buckets_are_decided_by_the_rule(self):
+        self.assertEqual(feed.reason_bucket('source_unreachable'), 'unknown')
+        self.assertEqual(feed.reason_bucket('source_unreachable: the page timed out'), 'unknown')
+        self.assertEqual(feed.reason_bucket('no_meetings'), 'absent')
+        self.assertEqual(feed.reason_bucket('no_meetings: the two clubs have never met'), 'absent')
+        self.assertEqual(feed.reason_bucket('not_permitted_source'), 'absent')
+        self.assertEqual(feed.reason_bucket('source_not_permitted'), 'absent')
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -50,8 +50,10 @@ def main():
                          'ledger_name': c.get('ledger_name') or c['channel_id'], 'kind': c.get('kind'),
                          'in_layer_under_another_id': None, 'in_layer_transponders': [],
                          'registry_lines': [],
-                         'why': ['the registry row is %r with no frequency, so the satellite layer can never carry '
-                                 'it; it belongs to the app/platform list, not this layer' % c.get('kind')]})
+                         'merge_into': None, 'merge_evidence': [], 'capture_gap': None,
+                     'why': ['the registry row is %r with no frequency, so the satellite layer can never carry '
+                                 'it: this is a classification, not a gap - the row belongs to the platform list, '
+                                 'and nothing about it needs changing' % c.get('kind')]})
             continue
         detail, reasons = [], []
         for s in lines:
@@ -69,11 +71,37 @@ def main():
             if s.get('status') not in ('confirmed', 'broadcaster_confirmed', 'recorded'):
                 reasons.append('the registry line itself is %r' % s.get('status'))
         twin = by_name.get(norm(c.get('ledger_name') or c['channel_id']))
+        # Owner 2026-12-11: merge only what has all three legs - name, frequency, country. A twin whose names differ
+        # only by the 4K token is a different feed, not the same channel under two ids, so it stays separate.
+        merge, merge_evidence = None, []
+        if twin:
+            four_k = (('4k' in (c.get('ledger_name') or '').lower().replace(' ', '')) !=
+                      ('4k' in (twin['name'] or '').lower().replace(' ', '')))
+            freq_hits = [d for d in detail if d['captured_transponder_at_that_frequency']]
+            if four_k:
+                merge_evidence.append('the names differ only by 4K, which is a different feed, so this stays separate')
+            elif not freq_hits:
+                merge_evidence.append('no captured transponder of the layer row matches a registry frequency')
+            elif not twin.get('countries'):
+                merge_evidence.append('the layer row states no country')
+            else:
+                merge = twin['id']
+                merge_evidence.append('name matches %r; frequency %s %s matches a captured transponder of the layer '
+                                      'row; country %r' % (twin['name'], freq_hits[0]['position'],
+                                                           freq_hits[0]['frequency_mhz'], twin['countries']))
+        gap_note = None
+        if not twin and lines:
+            gap_note = 'the registry has a frequency and no capture has a transponder there carrying this channel'
+            if c['channel_id'] in ('thmanyah2', 'thmanyah3'):
+                gap_note = ('not on 26.0E at all: the directory page read on 2026-12-11 carries 124 transponder '
+                            'headers and no 11919 H, and does not list this channel')
         rows.append({'channel_id': c['channel_id'], 'channel_ar': c.get('channel_ar'),
                      'ledger_name': c.get('ledger_name') or c['channel_id'],
                      'kind': c.get('kind'),
                      'in_layer_under_another_id': (twin['id'] if twin else None),
                      'in_layer_transponders': ([s['transponder_id'] for s in twin['satellites']] if twin else []),
+                     'merge_into': merge, 'merge_evidence': merge_evidence,
+                     'capture_gap': gap_note,
                      'registry_lines': detail, 'why': sorted(set(reasons))})
     doc = {'schema': 'registry-channels-not-in-layer/1',
            'generated_at': dt.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -81,7 +109,12 @@ def main():
                     'refuses a row with no captured transponder and sat_frequencies.json takes a frequency only from '
                     'a capture, so these stay out until a capture covers them. No exception is allowed for one of '
                     'them: the exception is the door the false "verified" field came through.'),
-           'count': len(rows), 'channels': sorted(rows, key=lambda r: r['channel_id'])}
+           'count': len(rows),
+           'groups': {'merge_into_a_layer_id': sum(1 for r in rows if r['merge_into']),
+                      'keep_separate_after_checking': sum(1 for r in rows if r['in_layer_under_another_id'] and not r['merge_into']),
+                      'capture_gap': sum(1 for r in rows if r['capture_gap']),
+                      'platform_row_not_a_gap': sum(1 for r in rows if not r['registry_lines'])},
+           'channels': sorted(rows, key=lambda r: r['channel_id'])}
     if '--write' in sys.argv:
         json.dump(doc, open(OUT, 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     print(json.dumps({'count': doc['count'], 'ids': [r['channel_id'] for r in doc['channels']]}, ensure_ascii=False))

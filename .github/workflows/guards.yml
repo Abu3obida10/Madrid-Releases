@@ -90,6 +90,10 @@ jobs:
         # by nothing in one day, and each was found by hand. Report mode: the number is the point, and 27 files are
         # orphans on the day this landed.
         scripts/check_every_written_file_has_a_reader.py
+        # 2026-12-11 (parent 18:26): a guard whose failure depends on a flag nothing passes is a guard that is
+        # off, and the flag reads like a deliberate setting. This prints how many there are and names them, so a
+        # new one shows up the day it lands rather than the day someone notices the run it was added to is green.
+        scripts/guards_gated_behind_a_flag.py
         # 2026-12-11 (state contract §13, one level down): every published lineup shard is named by the index. 232
         # entries named a file whose own match_key was the old slug form, and 3 shards no entry named at all - a
         # shard the index does not name is a shard no screen can open. Prints claimed / verified / not_read.

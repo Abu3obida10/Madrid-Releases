@@ -358,16 +358,27 @@ FEEDS = [
     # percent-encoded slug survives), and an article page taken from that feed answers 200 (266891 bytes) with
     # `class="article-body-wrap"` holding 16 paragraphs and 4872 characters of Arabic. An Egyptian desk with a
     # working feed and a readable article page is what the 403 desks could not give.
-    # 2026-12-11: this desk is not failing, it is refused at the door we knock on. Measured: the address below,
-    # percent-encoded exactly as it is written, with this build's own User-Agent and FEED_HEADERS, answers 200 with a
-    # valid feed from outside the runner and 403 from inside it - so the block is on the runner's egress and not on
-    # the request, and the path was already encoded before anyone looked. The desk is still asked every build, so a
-    # recovery publishes on its own; an answer other than 403 is a failure and counts as one.
+    # 2026-12-11: this desk is refused at the door we knock on - not failing, and not a decision. Measured: the
+    # address below, percent-encoded exactly as it is written, with this build's own User-Agent and FEED_HEADERS,
+    # answers 200 with a valid feed from outside the runner and 403 from inside it, so the block is on the runner's
+    # egress and not on the request. That is an event that happened to us, so it is counted as a failure in the
+    # status file - `sources_failed`, with the 403 in its reason - and never as "we decided not to carry it":
+    # not_carried is a choice, and a choice is not something that lifts when the egress does.
+    # The backup road, measured 2026-12-11 11:10Z from outside the runner: Bing News RSS for the desk
+    # (`format=RSS`) answers 200 with 12 rows, every one dated and Arabic, and it is a different host, so a blocked
+    # egress becomes a failover instead of a gap. Its rows link through a tracker
+    # (`bing.com/news/apiclick.aspx?...&url=<the publisher's own page>`) and `link_param` takes the publisher's own
+    # address out of that query, so a line published from the backup still points at masrawy, not at a redirect.
+    # Its index for this desk is not fresh, and that is measured rather than assumed: at 11:12Z the newest row it
+    # carried was 02:44Z, eight hours behind, so on a build with a 240-minute window the backup keeps the desk
+    # declared and read and still publishes nothing. It is a road, not a substitute for the primary - which is why
+    # a desk that was refused at its own address stays counted as failed even when the backup answered.
     {'name': 'masrawy', 'name_ar': 'مصراوي - الرياضة',
      'url': 'https://www.masrawy.com/rss/feed/27/%D8%B1%D9%8A%D8%A7%D8%B6%D8%A9', 'lang': 'ar', 'publish': True,
-     'not_carried_on': (403,),
-     'not_carried_why': ('403 from this runner: the same address and the same headers answer 200 with a valid '
-                         "feed from outside, so the block is on the runner's egress, not on the request")},
+     'host': 'masrawy.com',
+     'alternates': [{'url': ('https://www.bing.com/news/search?q=site%3Amasrawy.com%20'
+                             '%D8%B1%D9%8A%D8%A7%D8%B6%D8%A9&format=RSS&setlang=ar'),
+                     'link_param': 'url', 'filter_sport': True}]},
     # Three Egyptian desks from the owner's own list that had no feed here. Each is
     # the site's Google
     # News mirror, filtered to the host that answered (measured live: 100 rows each, every row from the site
@@ -3659,6 +3670,30 @@ def list_is_ahead(list_rows, mirror_rows):
     return (a - b).total_seconds() > LIST_AHEAD_MIN * 60
 
 
+def _alternate_rows(rows, alt, src):
+    """(rows): the alternate's rows with a tracker link replaced by the address it carries.
+
+    A backup road is often an aggregator whose link is a redirect of its own: Bing News answers with
+    `bing.com/news/apiclick.aspx?...&url=<the publisher's page>`. Publishing that link would put a redirect in the
+    record where the story is, so the alternate declares the query parameter that carries the publisher's own
+    address and the row is rebuilt with it. A row whose address is off the desk's host is dropped, the same rule
+    `parse_feed` applies to an outlet name: a search for a desk answers with other desks' stories too.
+    """
+    param = (alt or {}).get('link_param') if isinstance(alt, dict) else None
+    if not param:
+        return rows
+    out = []
+    for r in rows:
+        link = r[2] if len(r) > 2 else None
+        target = (urllib.parse.parse_qs(urllib.parse.urlparse(link or '').query).get(param) or [None])[0]
+        if not target:
+            continue
+        if src.get('host') and src['host'].lower() not in target.lower():
+            continue
+        out.append((r[0], r[1], target) + tuple(r[3:]))
+    return out
+
+
 def try_alternates(src, rows, now):
     """(rows, served_by, tries): read a desk's declared alternate when its own address has stopped moving.
 
@@ -3677,10 +3712,15 @@ def try_alternates(src, rows, now):
         url = alt.get('url') if isinstance(alt, dict) else alt
         if not url:
             continue
-        alt_src = dict(src, url=url, cache_bust=bool(alt.get('cache_bust')) if isinstance(alt, dict) else False)
+        # an alternate declares its own flags as well as its address: a backup that answers a general search needs
+        # `filter_sport`, and the row it produces has to be judged the way the desk's own rows are
+        alt_src = dict(src, **{k: v for k, v in (alt.items() if isinstance(alt, dict) else [])
+                               if k not in ('url', 'link_param')})
+        alt_src['url'] = url
+        alt_src['cache_bust'] = bool(alt.get('cache_bust')) if isinstance(alt, dict) else False
         try:
             text, _ = fetch_feed(alt_src, now)
-            alt_rows = parse_feed(text, alt_src, {})
+            alt_rows = _alternate_rows(parse_feed(text, alt_src, {}), alt, src)
         except Exception as e:  # noqa: BLE001
             # an alternate that cannot be read is one line of evidence, never a failure of the desk
             tries.append({'url': url, 'error': '%s: %s' % (type(e).__name__, str(e)[:80])})
@@ -4929,6 +4969,20 @@ def not_carried_kind(name, row=None):
     return None
 
 
+def feed_failed(name, row=None):
+    """Whether this desk counts as a failure in the status file - asked once, by the report and by the row.
+
+    2026-12-11: the report decided this with `not ok and not feed_not_carried`, while the served row decided it with
+    `feed_state()`. Measured on masrawy at 11:04Z: the row said `state: failed` and the status file said
+    `sources_failed: 0` with the desk counted as not carried, so the counter that warns a reader stayed still while
+    a desk went dark. A desk blocked at its own address is failed even when an alternate served the strip.
+    """
+    row = row or {}
+    if feed_not_carried(name, row):
+        return False
+    return (not row.get('ok')) or bool(row.get('blocked_primary'))
+
+
 def feed_not_carried(name, row):
     """The reason this desk is excluded rather than failing, or None.
 
@@ -5674,6 +5728,18 @@ def main(argv):
         diag = {}
         page_fetch = None
         fallback_fetch = False
+        # the attempt's own locals, initialized here: an address that refuses the runner is read at the desk's
+        # declared alternate in the same run, and that path continues into the row-building code below instead of
+        # leaving it with names that were never bound
+        rows = None
+        served_by = None
+        mirror_rows = 0
+        list_in_window = None
+        list_fetch = None
+        due, builds_since, cached = False, 0, {}
+        mirror_newest_row = mirror_pub_newest_row = None
+        alt_served, alt_tries = None, []
+        primary_error = None
         try:
             if src.get('page_kind'):
                 # A desk whose own site lists its articles is read there, and only there: its Google mirror
@@ -5775,17 +5841,27 @@ def main(argv):
                                             'error': 'redirect loop: %s - nothing read this cycle, not retried'
                                                      % (str(e)[:80] or '301')}
                 continue
-            feed_health[src['name']] = dict(feed_failure(e), ms=int((time.time() - started) * 1000))
-            if src.get('host'):
-                # Four Google News queries in the same second is what trips the
-                # throttle. Six hundred milliseconds between them is cheap next to losing the site desks.
-                time.sleep(0.6)
-            continue
+            primary_error = dict(feed_failure(e), ms=int((time.time() - started) * 1000))
+            if src.get('alternates'):
+                # An address that refuses the runner is not the desk going dark, so the desk is read at its
+                # declared alternate in the same run. Measured on masrawy 2026-12-11: its own feed answers 200 from
+                # outside the runner and 403 from inside it, and its Bing backup carried the same stories. The
+                # refusal is kept as evidence on the row, and the status file still counts the desk as failed -
+                # the strip was served, the road we meant to use was not.
+                rows, alt_served, alt_tries = try_alternates(src, [], now)
+                if alt_served:
+                    served_by = 'alternate'
+            if not alt_served:
+                feed_health[src['name']] = primary_error
+                if src.get('host'):
+                    # Four Google News queries in the same second is what trips the
+                    # throttle. Six hundred milliseconds between them is cheap next to losing the site desks.
+                    time.sleep(0.6)
+                continue
         # The switch is automatic. A desk whose own address answered but whose
         # newest row is older than the build window is moved to its declared alternate in the same run, and the
         # health row names which address served it. Nothing here runs for a desk that declared no alternate.
-        alt_served, alt_tries = None, []
-        if src.get('alternates'):
+        if src.get('alternates') and served_by != 'alternate':
             rows, alt_served, alt_tries = try_alternates(src, rows, now)
         if not rows and not due and 'news.google.com' in (src.get('url') or '') and not src.get('page_kind'):
             # The list did not serve and the mirror was not asked: without this the desk would read as failed for
@@ -5826,6 +5902,13 @@ def main(argv):
                'lang': src.get('lang'), 'publish': bool(src.get('publish')),
                'served_by': served_by, 'mirror_only': mirror_rows,
                'ms': int((time.time() - started) * 1000)}
+        if primary_error:
+            # the desk's own address refused this build: the refusal is on the row beside the address that served
+            # it, so "read at the backup" can never read as "the primary was fine"
+            row['primary_error'] = primary_error.get('error')
+            row['blocked_primary'] = bool(primary_error.get('blocked'))
+            row['alternate_used'] = alt_served
+            row['error'] = primary_error.get('error')
         if served_by == 'mirror' and rows and mirror_rows == len(rows):
             # The mirror is not a feed line. Every row it answers with is a Google link, and the policy drops all
             # of them, so a desk served by it publishes nothing this build. The row says it in words instead of
@@ -6051,8 +6134,7 @@ def main(argv):
     for _n in _not_carried_feeds:
         _not_carried_reasons[_n] = feed_not_carried(_n, feed_health.get(_n) or {})
     _failed_names = (sorted(n for n, v in per.items() if not v.get('ok') and not not_carried_kind(n, v))
-                     + sorted(n for n, v in feed_health.items()
-                              if not v.get('ok') and not feed_not_carried(n, v)))
+                     + sorted(n for n, v in feed_health.items() if feed_failed(n, v)))
     _failed_reasons = {n: ((per.get(n) or feed_health.get(n) or {}).get('error')
                            or (per.get(n) or feed_health.get(n) or {}).get('reason'))
                        for n in _failed_names}

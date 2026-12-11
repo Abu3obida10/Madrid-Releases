@@ -677,19 +677,19 @@ class HealthOneVerdict(unittest.TestCase):
         self.assertFalse(h['degraded'], 'the one thing wrong here is a family we decided not to carry')
         self.assertTrue(h['ok'], 'a door shut from outside is named, not reddened')
 
-    def test_a_desk_refused_at_the_runner_is_not_a_failure(self):
-        # 2026-12-11 (parent): masrawy answers 200 to this build's own address and headers from outside the runner
-        # and 403 from inside it, so the block is on the egress and not on the request. A desk we cannot read from
-        # here is excluded rather than failed: named with the answer that excluded it, still declared, still asked
-        # every build so a recovery publishes on its own.
+    def test_a_desk_refused_at_the_runner_is_an_event_and_not_a_decision(self):
+        # 2026-12-11: masrawy answers 200 to this build's own address and headers from outside the runner and 403
+        # from inside it. It used to be filed as `not_carried` - a choice - which is why the status file said
+        # `sources_failed: 0` while the desk was dark. not_carried is a decision and nothing lifts it; a block is an
+        # event that happened to us and lifts when the egress changes, so it is a failure while it lasts, named as
+        # a block with its 403. The desk is still asked every build, so a recovery publishes on its own.
         h = self.block({}, self.feeds(masrawy=dict(self.BLOCKED)))
-        self.assertEqual([r['name'] for r in h['failed']], [], 'an excluded desk is not a failure')
-        self.assertEqual([(r['name'], r['state'], r['status_code']) for r in h['not_carried']],
-                         [('masrawy', 'not_carried', 403)])
-        self.assertIn('egress', h['not_carried'][0]['why'])
-        self.assertEqual(h['degraded_counts']['not_carried'], 1)
-        self.assertFalse(h['degraded'], 'a desk we cannot read from this runner is not a warning')
-        self.assertTrue(h['ok'], 'the denominator is what this build was meant to read')
+        self.assertEqual(h['not_carried'], [], 'a block is not a choice')
+        self.assertEqual(h['blocked'], ['masrawy'], 'the block is named by the bucket that means an event')
+        self.assertEqual(h['failed'], [])
+        self.assertTrue(h['degraded'], 'a desk that cannot be read from here is a warning while it lasts')
+        # the same verdict the status file asks, so the counter and the row cannot disagree again
+        self.assertTrue(B.feed_failed('masrawy', dict(self.BLOCKED)))
 
     def test_the_same_desk_answering_something_else_is_a_failure(self):
         # the exclusion is on the answer, never on the name: a 500 from the same desk is a fault and counts as one

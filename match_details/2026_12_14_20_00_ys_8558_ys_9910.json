@@ -9,11 +9,11 @@
  "status": "not_started",
  "score": null,
  "absent": {
-  "referee": "removed_unwitnessed",
+  "referee": "probed_empty",
   "stats": "not_played",
   "goals": "not_played",
-  "venue.city": "the source gives a country id and code, not the city",
-  "first_read.why": "the sources read this cycle (no source at all) do not state first_read at all",
+  "venue.city": "probed_empty",
+  "first_read.why": "the sources read this cycle (venue/ref page, 365 page) do not state first_read at all",
   "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
   "events": "no_events_row_for_this_fixture",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
@@ -28,7 +28,8 @@
   "stopped_removed.teams.away.next_match.competition": "not_read_this_cycle",
   "stopped_removed.teams.away.next_match.date": "not_read_this_cycle",
   "stopped_removed.teams.away.next_match.home": "not_read_this_cycle",
-  "stopped_removed.teams.away.next_match.match_url": "not_read_this_cycle"
+  "stopped_removed.teams.away.next_match.match_url": "not_read_this_cycle",
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
  },
  "first_read": {
   "reads": [
@@ -459,19 +460,24 @@
    "state": "checked_absent",
    "sources": [
     {
+     "source": "FotMob match page",
+     "key": "2026-12-14|20:00|ys:8558|ys:9910",
+     "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4750757",
+     "read_at_utc": "2026-12-11T00:19:39Z",
+     "had": false
+    },
+    {
      "source": "365scores game endpoint",
      "key": 4750757,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4750757",
-     "read_at_utc": "2026-12-10T23:27:41Z",
+     "read_at_utc": "2026-12-11T02:13:06Z",
      "had": false
     }
    ],
    "not_read": [
-    "FotMob match page",
-    "filgoal match page",
-    "ysscores match page"
+    "filgoal match page"
    ],
-   "reason": "removed_unwitnessed"
+   "reason": "probed_empty"
   },
   "round": {
    "state": "present"
@@ -498,7 +504,7 @@
    "state": "present"
   }
  },
- "written_at": "2026-12-10T23:27:53Z",
+ "written_at": "2026-12-11T02:13:50Z",
  "round": {
   "value": "الجولة 16",
   "source": "365scores game endpoint",
@@ -507,8 +513,8 @@
   "note": "composed from the source's roundName and roundNum"
  },
  "absent_dropped": {
-  "status_365.status_id": "the sources read this cycle (no source at all) do not state status_365 at all",
-  "status_365.value": "the sources read this cycle (no source at all) do not state status_365 at all",
+  "status_365.status_id": "the sources read this cycle (venue/ref page, 365 page) do not state status_365 at all",
+  "status_365.value": "the sources read this cycle (venue/ref page, 365 page) do not state status_365 at all",
   "h2h": "no_meetings",
   "venue.name_ar": "the source states this field in Latin script, so the value is published under name_latin and no Arabic spelling is invented",
   "venue.name_latin": "not_read_this_cycle",
@@ -522,7 +528,16 @@
   "teams.away.next_match.date": "the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
   "teams.away.next_match.home": "the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
   "teams.away.next_match.is_home": "the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
-  "teams.away.next_match.match_url": "the sources read this cycle (no source at all) state teams but not this value, so the block is published without it"
+  "teams.away.next_match.match_url": "the sources read this cycle (no source at all) state teams but not this value, so the block is published without it",
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "players.away.value_source_banned_host": "the sources read this cycle (venue/ref page, 365 page) state players but not this value, so the block is published without it",
+  "players.away.value_source_banned_was": "the sources read this cycle (venue/ref page, 365 page) state players but not this value, so the block is published without it",
+  "players.home.value_source_banned_host": "the sources read this cycle (venue/ref page, 365 page) state players but not this value, so the block is published without it",
+  "players.home.value_source_banned_was": "the sources read this cycle (venue/ref page, 365 page) state players but not this value, so the block is published without it",
+  "teams.home.next_match.value_source_banned_host": "the sources read this cycle (venue/ref page, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.next_match.value_source_banned_was": "the sources read this cycle (venue/ref page, 365 page) state teams but not this value, so the block is published without it",
+  "venue.capacity": "the sources read this cycle (venue/ref page, 365 page) state venue but not this value, so the block is published without it",
+  "venue.country_code": "the sources read this cycle (venue/ref page, 365 page) state venue but not this value, so the block is published without it"
  },
  "coaches": {
   "home": {
@@ -600,136 +615,6 @@
    "name_ar_absent": "not_published",
    "photo": "https://images.fotmob.com/image_resources/playerimages/1622886.png",
    "source_kind": "team_overview"
-  }
- },
- "form": {
-  "home": {
-   "last5": [
-    {
-     "date": "2026-10-30T20:00:00.000Z",
-     "result": "W",
-     "score": "0 - 1",
-     "opponent": "Villarreal",
-     "venue": "away",
-     "competition": "LaLiga",
-     "source_url": "not_permitted_source",
-     "value_source_banned_was": "https://www.fotmob.com/matches/espanyol-vs-villarreal/2wt7o0#5868120",
-     "value_source_banned_host": "www.fotmob.com"
-    },
-    {
-     "date": "2026-11-07T15:15:00.000Z",
-     "result": "D",
-     "score": "0 - 0",
-     "opponent": "Deportivo A Coruña",
-     "venue": "home",
-     "competition": "LaLiga",
-     "source_url": "not_permitted_source",
-     "value_source_banned_was": "https://www.fotmob.com/matches/espanyol-vs-deportivo-coruna/2s5fli#5868124",
-     "value_source_banned_host": "www.fotmob.com"
-    },
-    {
-     "date": "2026-11-20T20:00:00.000Z",
-     "result": "W",
-     "score": "0 - 1",
-     "opponent": "Athletic Club",
-     "venue": "away",
-     "competition": "LaLiga",
-     "source_url": "not_permitted_source",
-     "value_source_banned_was": "https://www.fotmob.com/matches/athletic-club-vs-espanyol/2crecr#5868132",
-     "value_source_banned_host": "www.fotmob.com"
-    },
-    {
-     "date": "2026-11-30T20:00:00.000Z",
-     "result": "D",
-     "score": "0 - 0",
-     "opponent": "Getafe",
-     "venue": "home",
-     "competition": "LaLiga",
-     "source_url": "not_permitted_source",
-     "value_source_banned_was": "https://www.fotmob.com/matches/getafe-vs-espanyol/2cns72#5868145",
-     "value_source_banned_host": "www.fotmob.com"
-    },
-    {
-     "date": "2026-12-04T20:00:00.000Z",
-     "result": "D",
-     "score": "2 - 2",
-     "opponent": "Deportivo Alavés",
-     "venue": "away",
-     "competition": "LaLiga",
-     "source_url": "not_permitted_source",
-     "value_source_banned_was": "https://www.fotmob.com/matches/espanyol-vs-deportivo-alaves/2t24yu#5868151",
-     "value_source_banned_host": "www.fotmob.com"
-    }
-   ],
-   "source": "FotMob team page",
-   "source_url": "not_permitted_source",
-   "read_at_utc": "2026-12-10T14:10:02Z",
-   "value_source_banned_was": "https://www.fotmob.com/teams/8558/overview",
-   "value_source_banned_host": "www.fotmob.com"
-  },
-  "away": {
-   "last5": [
-    {
-     "date": "2026-11-21T20:00:00.000Z",
-     "result": "L",
-     "score": "2 - 1",
-     "opponent": "Real Madrid",
-     "venue": "away",
-     "competition": "LaLiga",
-     "source_url": "not_permitted_source",
-     "value_source_banned_was": "https://www.fotmob.com/matches/real-madrid-vs-celta-vigo/2uda7y#5868139",
-     "value_source_banned_host": "www.fotmob.com"
-    },
-    {
-     "date": "2026-11-26T17:45:00.000Z",
-     "result": "L",
-     "score": "1 - 2",
-     "opponent": "AFC Bournemouth",
-     "venue": "home",
-     "competition": "Europa League",
-     "source_url": "not_permitted_source",
-     "value_source_banned_was": "https://www.fotmob.com/matches/afc-bournemouth-vs-celta-vigo/2uv6vg#6112348",
-     "value_source_banned_host": "www.fotmob.com"
-    },
-    {
-     "date": "2026-11-29T17:30:00.000Z",
-     "result": "L",
-     "score": "1 - 2",
-     "opponent": "Villarreal",
-     "venue": "home",
-     "competition": "LaLiga",
-     "source_url": "not_permitted_source",
-     "value_source_banned_was": "https://www.fotmob.com/matches/celta-vigo-vs-villarreal/3cgk6s#5868142",
-     "value_source_banned_host": "www.fotmob.com"
-    },
-    {
-     "date": "2026-12-02T20:00:00.000Z",
-     "result": "L",
-     "score": "1 - 0",
-     "opponent": "Arosa SC",
-     "venue": "away",
-     "competition": "Copa del Rey",
-     "source_url": "not_permitted_source",
-     "value_source_banned_was": "https://www.fotmob.com/matches/celta-vigo-vs-arosa-sc/1hwkjkgk#1000024640",
-     "value_source_banned_host": "www.fotmob.com"
-    },
-    {
-     "date": "2026-12-05T20:00:00.000Z",
-     "result": "L",
-     "score": "4 - 1",
-     "opponent": "Barcelona",
-     "venue": "away",
-     "competition": "LaLiga",
-     "source_url": "not_permitted_source",
-     "value_source_banned_was": "https://www.fotmob.com/matches/barcelona-vs-celta-vigo/2udoj2#5868154",
-     "value_source_banned_host": "www.fotmob.com"
-    }
-   ],
-   "source": "FotMob team page",
-   "source_url": "not_permitted_source",
-   "read_at_utc": "2026-12-10T14:10:05Z",
-   "value_source_banned_was": "https://www.fotmob.com/teams/9910/overview",
-   "value_source_banned_host": "www.fotmob.com"
   }
  },
  "h2h": {
@@ -818,7 +703,7 @@
   "finished_matches": 28,
   "source": "match_h2h.json"
  },
- "value_changed_at": "2026-12-10T23:27:53Z",
+ "value_changed_at": "2026-12-11T02:13:50Z",
  "name_language_fixes": {
   "moved": [
    "venue.name_ar"
@@ -1160,6 +1045,12 @@
   "teams.away.next_match.competition": "the_document_publishes_a_value_at_this_path",
   "teams.away.next_match.date": "the_document_publishes_a_value_at_this_path",
   "teams.away.next_match.home": "the_document_publishes_a_value_at_this_path",
-  "teams.away.next_match.match_url": "the_document_publishes_a_value_at_this_path"
+  "teams.away.next_match.match_url": "the_document_publishes_a_value_at_this_path",
+  "players.away.value_source_banned_host": "the_document_publishes_a_value_at_this_path",
+  "players.away.value_source_banned_was": "the_document_publishes_a_value_at_this_path",
+  "players.home.value_source_banned_host": "the_document_publishes_a_value_at_this_path",
+  "players.home.value_source_banned_was": "the_document_publishes_a_value_at_this_path",
+  "teams.home.next_match.value_source_banned_host": "the_document_publishes_a_value_at_this_path",
+  "teams.home.next_match.value_source_banned_was": "the_document_publishes_a_value_at_this_path"
  }
 }

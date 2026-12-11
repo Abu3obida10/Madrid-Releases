@@ -795,17 +795,13 @@ def main(argv):
     except Exception as e:  # a fetch problem must not stop the publish that was already written
         print('ys fetch round failed: %s' % e)
     apply_layer_or_record('ys_channel_layer', 'ys layer')
-    # The live-feed.net TV guide is the second listing source. goal.com/ar's daily table covers a handful of
-    # competitions; the guide names the broadcaster (and the commentator where it knows one) for every match
-    # of the day, in one GET. Same contract as the ys layer above: the publisher fetches it here and applies
-    # it here, inside the one process that writes match_channels.json, and goal.com/ar keeps the value when
-    # the two disagree - the disagreement is recorded on the row, never merged silently.
+    # Owner 2026-12-11 (parent): this listing lane is retired - it no longer fetches and no longer applies. A
+    # value it already put on a published row is marked unverified here, by name, rather than deleted in silence.
     try:
         import channel_listing_layer
-        channel_listing_layer.maybe_fetch_in_cycle(1, 30)
-    except Exception as e:  # a fetch problem must not stop the publish that was already written
-        print('channel listing fetch round failed: %s' % e)
-    apply_layer_or_record('channel_listing_layer', 'channel listing')
+        channel_listing_layer.retire_published_values()
+    except Exception as e:  # a marking problem must not stop the publish that was already written
+        print('channel listing retirement failed: %s' % e)
     try:
         feed = json.load(open(path))
         # the names are written last: the two layers above re-read and rewrite this file, so a name decided before

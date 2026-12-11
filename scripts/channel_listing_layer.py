@@ -58,6 +58,62 @@ from net_url import quote_url  # a url that carries text is quoted before it rea
 
 ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHANNELS = os.path.join(ROOT, 'match_channels.json')
+
+# Owner 2026-12-11 (parent): this lane is retired. The site it reads is not a listing source we keep, so it no
+# longer fetches and no longer applies. A value it already put on a published row is not deleted in silence: it
+# stays where it is and is marked unverified, so a reader sees where it came from and that we no longer stand
+# behind it. Nothing here names the site again beyond the label the published rows already carry.
+RETIRED = True
+RETIRED_REASON = 'a listing lane we retired on 2026-12-11 is the only witness for this value'
+OURS_RE = re.compile(r'live-feed\.net|tv-?guide', re.I)
+
+
+def pair_is_this_lane(pair):
+    """True when this lane is the only witness for the pair: no other source on it names the same value."""
+    if not isinstance(pair, dict):
+        return False
+    srcs = [str(s) for s in (pair.get('sources') or []) if str(s).strip()]
+    tags = [t for t in (pair.get('tags') or []) if isinstance(t, dict)]
+    if not srcs:
+        return bool(tags) and all(t.get('origin') == 'tvguide' for t in tags)
+    return all(OURS_RE.search(s) for s in srcs)
+
+
+def retire_published_values():
+    """Mark every published value this lane is the only witness for, and write the file once.
+
+    The alternative - dropping the pairs - would delete a channel that may well be right, and a reader could not
+    tell a retired value from a value we still hold. The mark says which it is, on the row, by name.
+    """
+    pub = load(CHANNELS, None)
+    if not pub or 'matches' not in pub:
+        print('channel listing lane retired: no published file to mark')
+        return 0
+    marked = rows_with_a_value = 0
+    for row in pub['matches']:
+        mine = [p for p in (row.get('pairs') or [])
+                if str(p.get('channel') or '').strip() and pair_is_this_lane(p)]
+        if not mine:
+            continue
+        rows_with_a_value += 1
+        for p in mine:
+            if p.get('source_retired') and p.get('channel_unverified'):
+                continue
+            p['source_retired'] = SOURCE_NAME
+            p['channel_unverified'] = True
+            p['channel_unverified_reason'] = RETIRED_REASON
+            marked += 1
+        for b in row.get('broadcasts') or []:
+            if any(channel_key(b.get('channel')) == channel_key(p.get('channel')) for p in mine):
+                b['channel_unverified'] = True
+                b['channel_unverified_reason'] = RETIRED_REASON
+    if marked:
+        pub['updated'] = stamp()
+        write(CHANNELS, pub)
+    print('channel listing lane retired: %d published row(s) carry a value this lane is the only witness for, '
+          '%d pair(s) marked unverified' % (rows_with_a_value, marked))
+    return marked
+
 LAYER = os.path.join(ROOT, 'pipeline', 'channel_listing_layer.json')
 # The layer lives under pipeline/, not at the repo root: `file_manifest_guard.py` fails a cycle when a root
 # .json is not in the worker's servable list, and this file is an intermediate the publisher reads, not a
@@ -692,6 +748,9 @@ def maybe_fetch_in_cycle(max_pages=1, gap_min=30):
     site every few minutes, and every round writes a line to pipeline/channel_listing_fetch_log.json -
     a lane that stops has to say so.
     """
+    if RETIRED:
+        print('channel listing lane retired: no fetch, no round logged')
+        return 0
     state = load(FETCH_STATE, {'schema': 1})
     try:
         age_min = (now() - dt.datetime.strptime(state.get('last_round_at') or '',

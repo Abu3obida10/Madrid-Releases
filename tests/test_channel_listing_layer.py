@@ -355,3 +355,82 @@ class RegistryIdentityTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Retired(unittest.TestCase):
+    """Owner 2026-12-11 (parent): the lane is retired. It no longer fetches, and a value it is the only witness
+    for is marked unverified on the published row rather than deleted in silence."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        os.makedirs(os.path.join(self.root, 'pipeline'), exist_ok=True)
+        self._paths = (cl.CHANNELS, cl.LAYER)
+        cl.CHANNELS = os.path.join(self.root, 'match_channels.json')
+        cl.LAYER = os.path.join(self.root, 'channel_listing_layer.json')
+
+    def tearDown(self):
+        cl.CHANNELS, cl.LAYER = self._paths
+        self.tmp.cleanup()
+
+    def run_retire(self, pub):
+        with open(cl.CHANNELS, 'w', encoding='utf8') as f:
+            json.dump(pub, f, ensure_ascii=False)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            n = cl.retire_published_values()
+        with open(cl.CHANNELS, encoding='utf8') as f:
+            return n, json.load(f), out.getvalue()
+
+    def ours(self, channel):
+        return {'channel': channel, 'commentator': None,
+                'sources': ['%s (read 2026-12-10T23:38:36Z)' % cl.SOURCE_NAME],
+                'tags': [{'origin': 'tvguide', 'source': cl.SOURCE_NAME}], 'origin': 'tvguide'}
+
+    def test_no_request_is_made(self):
+        called = []
+        old = cl.get
+        cl.get = lambda *a, **k: called.append(a) or ''
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                n = cl.maybe_fetch_in_cycle(1, 30)
+        finally:
+            cl.get = old
+        self.assertEqual(n, 0)
+        self.assertEqual(called, [])
+        self.assertIn('retired', out.getvalue())
+
+    def test_a_value_only_this_lane_witnesses_is_marked_and_kept(self):
+        pub = {'matches': [fixture('k1', 'هجر', 'العروبة', pairs=[self.ours('Thmanyah 2')])]}
+        n, merged, log = self.run_retire(pub)
+        row = merged['matches'][0]
+        self.assertEqual(n, 1)
+        self.assertEqual(row['channel'], 'Thmanyah 2')          # kept, never deleted
+        self.assertTrue(row['pairs'][0]['channel_unverified'])
+        self.assertEqual(row['pairs'][0]['source_retired'], cl.SOURCE_NAME)
+        self.assertIn('retired', log)
+
+    def test_a_value_another_source_also_names_is_left_alone(self):
+        pair = self.ours('Thmanyah 2')
+        pair['sources'] = ['goal.com/ar daily table', pair['sources'][0]]
+        pub = {'matches': [fixture('k1', 'هجر', 'العروبة', pairs=[pair])]}
+        n, merged, _ = self.run_retire(pub)
+        self.assertEqual(n, 0)
+        self.assertNotIn('channel_unverified', merged['matches'][0]['pairs'][0])
+
+    def test_the_broadcast_on_the_same_row_is_marked_too(self):
+        row = fixture('k1', 'هجر', 'العروبة', pairs=[self.ours('Thmanyah 2')])
+        row['broadcasts'] = [{'channel': 'Thmanyah 2', 'channel_kind': 'tv'}]
+        n, merged, _ = self.run_retire({'matches': [row]})
+        self.assertEqual(n, 1)
+        self.assertTrue(merged['matches'][0]['broadcasts'][0]['channel_unverified'])
+
+    def test_a_second_run_marks_nothing_again(self):
+        pub = {'matches': [fixture('k1', 'هجر', 'العروبة', pairs=[self.ours('Thmanyah 2')])]}
+        self.run_retire(pub)
+        with open(cl.CHANNELS, encoding='utf8') as f:
+            first = json.load(f)
+        n, merged, _ = self.run_retire(first)
+        self.assertEqual(n, 0)
+        self.assertTrue(merged['matches'][0]['pairs'][0]['channel_unverified'])

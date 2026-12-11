@@ -1236,6 +1236,31 @@ def fill_platforms(rows, doc, plats, prev_by_name):
     return filled, alias_filled
 
 
+def mark_reads_with_no_zone(rows):
+    """Say on a read that names no zone why it names none. Returns how many reads took a reason.
+
+    Pipeline parent 2026-12-11: the centre could admit "the listing names no zone" and this file could not, so the
+    same fixture passed in one file and failed the provenance guard in the other - `check_row_provenance.py` reads
+    both. A file that cannot express an admission will always fail a guard that accepts one. The reason comes from
+    kickoff_policy, the one place that writes it, and an existing reason is never overwritten.
+    """
+    taken = 0
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        srcs = row.get('kickoff_sources')
+        if not isinstance(srcs, list):
+            continue
+        for src in srcs:
+            if not isinstance(src, dict) or str(src.get('zone_absent_reason') or '').strip():
+                continue
+            before = src.get('zone_absent_reason')
+            kickoff_policy.mark_zone_absent(src)
+            if src.get('zone_absent_reason') != before:
+                taken += 1
+    return taken
+
+
 def platform_unmapped(rows):
     """The channel names nothing in the table can name, with how many records each carries.
 
@@ -2117,6 +2142,9 @@ def main():
     _kinds = sum(kickoff_policy.stamp_zone_kind(r.get('kickoff_sources')) for r in file_rows if isinstance(r, dict))
     if _kinds:
         print('zone kind written from what the page said: %d block(s)' % _kinds)
+    _no_zone = mark_reads_with_no_zone(file_rows)
+    if _no_zone:
+        print('a read that names no zone says so on the row: %d read(s)' % _no_zone)
     if _self_dropped:
         print('a row named its own live key as dead or as a legacy alias: %d row(s) cleared' % _self_dropped)
     # Pipeline parent 2026-12-11: every row leaves with the commentator state its evidence supports. Measured on

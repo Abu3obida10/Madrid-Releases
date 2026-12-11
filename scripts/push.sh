@@ -30,7 +30,12 @@ set -euo pipefail
 # tests/test_every_test_a_lane_names_is_a_real_test.py checks every test name a workflow or a script mentions.
 SUITE_CMD=${SUITE_CMD:-}
 GATE_CMD=${GATE_CMD:-python3 scripts/team_country_gate.py --centre match_center.json --strict --baseline team_country_gate.baseline}
-FULL_SUITE_CMD=${FULL_SUITE_CMD:-python3 -m unittest discover -s tests}
+# 2026-12-11 (parent): this used to be `python3 -m unittest discover -s tests`, which does not read
+# scripts/known_failures.txt. So a push that touched a shared module faced a command that fails on every
+# recorded failure, and the rule could not pass at all while any baseline entry was open: a guard nobody can
+# pass is the same family as a step that cannot fail. It is still the whole suite, judged against the same
+# baseline every lane uses - a new failure blocks, a stale entry blocks, a known one is counted and reported.
+FULL_SUITE_CMD=${FULL_SUITE_CMD:-python3 scripts/run_tests.py}
 # Modules every lane depends on: a push that touches one of them runs the whole suite, not the lane's own set.
 SHARED_MODULES=${SHARED_MODULES:-scripts/feed_stamp.py scripts/match_identity.py scripts/ar_text.py scripts/net_url.py}
 DIFF_CMD=${DIFF_CMD:-git diff --name-only origin/main...HEAD}

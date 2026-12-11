@@ -71,6 +71,34 @@ class RekeyTest(unittest.TestCase):
         self.assertEqual(cnt['kept_canonical'], 1)
         self.assertEqual(km, {})
 
+    def test_a_stale_kickoff_rekeys_on_the_pair_its_own_key_names(self):
+        # The live shape on the served file: the centre moved the fixture from 18:00 to 15:00, the entry carries no
+        # ys match id and no FotMob page the id map knows, so every rule that reads the clock misses it - and the
+        # clock is the only thing that changed. The entry's own key still names the two teams and the day.
+        centre = [{'match_key': '2026-12-14|15:00|ys:585662|ys:103017', 'kickoff_utc': '2026-12-14T15:00:00Z',
+                   'home_team_id': 585662, 'away_team_id': 103017, 'source_url': '', 'score': {}}]
+        old = '2026-12-14|18:00|ys:585662|ys:103017'
+        kept = {old: {'match_key': old, 'matches': [meeting('2026-04-09T18:00:00Z', 585662, 103017)]}}
+        out, key_map, counters = b.rekey_fixtures(kept, b.centre_indexes(centre, []))
+        new = '2026-12-14|15:00|ys:585662|ys:103017'
+        self.assertIn(new, out)
+        self.assertNotIn(old, out)
+        self.assertEqual(out[new]['rekeyed_from'], [old])
+        self.assertEqual(counters['by_team_ids_on_the_date'], 1)
+        self.assertEqual(len(out[new]['matches']), 1)
+
+    def test_a_pair_the_centre_keys_twice_on_one_day_is_not_settled(self):
+        centre = [{'match_key': '2026-12-14|15:00|ys:1|ys:2', 'kickoff_utc': '2026-12-14T15:00:00Z',
+                   'home_team_id': 1, 'away_team_id': 2, 'source_url': '', 'score': {}},
+                  {'match_key': '2026-12-14|18:00|ys:1|ys:2', 'kickoff_utc': '2026-12-14T18:00:00Z',
+                   'home_team_id': 1, 'away_team_id': 2, 'source_url': '', 'score': {}}]
+        old = '2026-12-14|20:00|ys:1|ys:2'
+        kept = {old: {'match_key': old, 'matches': [meeting('2026-01-01T20:00:00Z', 1, 2)]}}
+        out, key_map, counters = b.rekey_fixtures(kept, b.centre_indexes(centre, []))
+        self.assertIn(old, out)
+        self.assertEqual(counters['unmapped'], 1)
+        self.assertEqual(counters['by_team_ids_on_the_date'], 0)
+
     def test_a_fixture_no_rule_can_name_keeps_its_own_key(self):
         key = '2027-01-10|14:00|real-madrid|levante-ud'
         kept = {key: {'match_key': key, 'ys_match_id': '5868198',

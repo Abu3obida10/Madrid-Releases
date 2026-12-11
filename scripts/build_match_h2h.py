@@ -315,13 +315,20 @@ def centre_indexes(centre, stats_rows):
     for m in stats_rows:
         if m.get('fotmob_match_id') and m.get('match_key'):
             by_fm.setdefault(str(m['fotmob_match_id']), m['match_key'])
+    by_ids_day = {}
+    for r in centre:
+        # the pair the row's own key names, with its date and no clock: the shape a stale key still carries
+        key = str(r.get('match_key') or '')
+        parts = key.split('|')
+        if len(parts) == 4 and parts[2].startswith('ys:') and parts[3].startswith('ys:'):
+            by_ids_day.setdefault((parts[0], parts[2], parts[3]), []).append(key)
     by_pair = {}
     for r in centre:
         ko = (r.get('kickoff_utc') or '')[:16]
         ids = frozenset(str(x) for x in (r.get('home_team_id'), r.get('away_team_id')) if x)
         if ko and len(ids) == 2:
             by_pair.setdefault((ko, ids), []).append(r['match_key'])
-    return {'ysm': by_ysm, 'fm': by_fm, 'pair': by_pair,
+    return {'ysm': by_ysm, 'fm': by_fm, 'pair': by_pair, 'ids_day': by_ids_day,
             'home_of': {r['match_key']: str(r.get('home_team_id') or '') for r in centre if r.get('match_key')},
             'keys': set(r['match_key'] for r in centre if r.get('match_key'))}
 
@@ -330,12 +337,20 @@ def rekey_fixtures(kept, idx, centre_keys=None):
     """Move every fixture the centre can name onto the centre's key, and leave the rest under its own.
 
     Order matters: the fixture's own ys match id first (it names the match directly), then the FotMob id in its
-    source_url, then the pair of team ids it played against at that kickoff. A fixture no rule can name keeps its
-    name key and is counted - never nulled, because a key nobody can join is still a record. The one exception is a
-    name-keyed entry with no meetings at all, which carries nothing and is dropped and counted.
+    source_url, then the pair of team ids it played against at that kickoff, then the pair its own key names on that
+    date. A fixture no rule can name keeps its name key and is counted - never nulled, because a key nobody can join
+    is still a record. The one exception is a name-keyed entry with no meetings at all, which carries nothing and is
+    dropped and counted.
+
+    The last rule exists because a rekey moves the kickoff and nothing else: the entry's key already says which two
+    teams played and on which day, and the three rules above all read the clock - the pair rule asks the centre for
+    the same kickoff minute, so the one thing that changed is the one thing it could not match on. Measured on the
+    served file: 2026-12-14|18:00|ys:585662|ys:103017 was still published while the centre keyed the same two teams
+    at 15:00, with no ys match id and a FotMob page the id map did not carry.
     """
     centre_keys = centre_keys if centre_keys is not None else idx['keys']
     out, key_map, counters = {}, {}, {'by_ys_match_id': 0, 'by_fotmob_id': 0, 'by_team_pair': 0,
+                                      'by_team_ids_on_the_date': 0,
                                       'unmapped': 0, 'kept_canonical': 0, 'merged': 0}
     # two passes: every entry already on a centre key takes its place first, so a legacy entry that rekeys onto
     # one of them merges into it instead of overwriting it (one pass lost 41 fixtures and 320 meetings that way).
@@ -363,6 +378,12 @@ def rekey_fixtures(kept, idx, centre_keys=None):
                 cand = idx['pair'].get((ko, ids)) or []
                 if len(cand) == 1:
                     target, how = cand[0], 'by_team_pair'
+        if target is None:
+            parts = str(old_key).split('|')
+            if len(parts) == 4 and parts[2].startswith('ys:') and parts[3].startswith('ys:'):
+                cand = idx['ids_day'].get((parts[0], parts[2], parts[3])) or []
+                if len(cand) == 1:
+                    target, how = cand[0], 'by_team_ids_on_the_date'
         if target is None:
             # Owner 2026-12-09 (parent 12:22): a name-keyed entry no rule can name AND with no meetings is a dead row
             # in a published file: no centre fixture will ever claim it and it carries nothing to lose. It is dropped

@@ -29,6 +29,7 @@ import datetime as dt
 import json
 import os
 import re
+import zoneinfo
 
 STATE_NOT_ANNOUNCED = 'kickoff_not_announced'
 
@@ -816,6 +817,115 @@ def records_a_decision(rec):
     return str(rec.get('kickoff_slot_state') or '').strip() in DECIDED_SLOT_STATES
 
 
+_CLOCK = re.compile(r'(\d{1,2}):(\d\d)')
+_CLOCK_THEN_UTC = re.compile(r'(\d{1,2}):(\d\d)\s*\(?\s*(?:UTC|GMT)\b')
+_CLOCK_THEN_IANA = re.compile(r'(\d{1,2}):(\d\d)\s*\(([A-Za-z]+/[A-Za-z_]+)\)')
+_ZONE_IANA = re.compile(r'\(([A-Za-z]+/[A-Za-z_]+)\)')
+_ZONE_PLAIN = re.compile(r'\b(UTC|GMT)\b')
+_DAY = re.compile(r'(\d{4}-\d\d-\d\d)')
+
+
+def pin_reading_value(evidence):
+    """The time the pin's own page states, as UTC, or None when the page's text does not state one.
+
+    The value is read off the page's sentence - `says` or `quote`, the pin author's record of what the page said -
+    and never off the kickoff the pin decided. A field filled from our own decision would be a row citing itself, and
+    the whole point of the state is that the row can name a page that says the time it publishes.
+
+    The read is strict on purpose: a clock and a zone and a date, or nothing. A page whose text names no zone cannot
+    be turned into a UTC value by guessing one, so it yields None and its row keeps saying `unrecorded`, which is the
+    truth about that row rather than a gap to be filled.
+    """
+    if not isinstance(evidence, dict):
+        return None, 'the pin carries no evidence object'
+    text = str(evidence.get('says') or evidence.get('quote') or '')
+    if not text:
+        return None, 'the pin records no sentence from the page'
+    day = _DAY.search(text)
+    if not day:
+        return None, 'the page text names no date'
+    # The clock and the zone have to be the pair the page wrote together. A sentence that states the same moment
+    # twice - "17:00 بتوقيت القاهرة (15:00 UTC)" - names two clocks and one zone token, and reading the first clock
+    # with the second clock's zone invents a third time. So a clock next to its own zone wins, and a sentence whose
+    # clocks and zones cannot be paired yields nothing.
+    clock, zone = None, None
+    paired = _CLOCK_THEN_UTC.search(text)
+    if paired:
+        clock = (int(paired.group(1)), int(paired.group(2)))
+        zone = dt.timezone.utc
+    else:
+        paired = _CLOCK_THEN_IANA.search(text)
+        if paired:
+            clock = (int(paired.group(1)), int(paired.group(2)))
+            try:
+                zone = zoneinfo.ZoneInfo(paired.group(3))
+            except Exception:
+                return None, 'the zone the page names is not one this build can read'
+    if clock is None:
+        clocks = [(int(h), int(m)) for h, m in _CLOCK.findall(text) if int(h) < 24 and int(m) < 60]
+        zones = list(_ZONE_IANA.findall(text)) + list(_ZONE_PLAIN.findall(text))
+        if len(clocks) == 1 and len(zones) == 1:
+            clock = clocks[0]
+            if zones[0] in ('UTC', 'GMT'):
+                zone = dt.timezone.utc
+            else:
+                try:
+                    zone = zoneinfo.ZoneInfo(zones[0])
+                except Exception:
+                    return None, 'the zone the page names is not one this build can read'
+        elif clocks and not zones:
+            return None, 'the page text names a clock but no zone to read it in'
+        elif clocks:
+            return None, 'the page text names more than one clock and does not pair them with a zone'
+    if clock is None:
+        return None, 'the page text names no clock'
+    if zone is None:
+        return None, 'the page text names a clock but no zone to read it in'
+    try:
+        local = dt.datetime.strptime(day.group(1), '%Y-%m-%d').replace(
+            hour=clock[0], minute=clock[1], tzinfo=zone)
+    except ValueError:
+        return None, 'the date and clock the page names are not a moment'
+    return local.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), None
+
+
+def record_pin_date_disagreements(rows, pins):
+    """A pin whose own `date` disagrees with its own `kickoff_utc` is written on the row it pins.
+
+    Measured 2026-12-11: two of the nineteen pinned rows carry a pin whose `date` is the date before the correction
+    and whose `kickoff_utc` is the corrected one. The count already existed (`date_moved_without_window`), but a count
+    is not a record: the row itself looked settled. Which of the two is right needs a fresh read of the page, so
+    nothing is decided here - the disagreement is written and the time is left where it is.
+    """
+    found = 0
+    by_ids = {}
+    for pin in pins.get('corrections') or []:
+        ko = _utc(pin.get('kickoff_utc'))
+        pin_date = str(pin.get('date') or '')[:10]
+        if ko is None or not pin_date or ko.strftime('%Y-%m-%d') == pin_date:
+            continue
+        # A pin that carries a `date_window` is one that documents the move it makes, and the window is how it keeps
+        # matching the row it fixed. The disagreement between its own `date` and its own `kickoff_utc` is still a
+        # fact about the pin, so it is written either way; the window is named with it rather than used to hide it.
+        by_ids.setdefault((_id(pin.get('home_team_id')), _id(pin.get('away_team_id'))), []).append(
+            (pin_date, ko.strftime('%Y-%m-%dT%H:%M:%SZ'), pin.get('date_window')))
+    if not by_ids:
+        return 0
+    for rec in rows:
+        home, away = _side_ids(rec)
+        for pin_date, ko, window in by_ids.get((_id(home), _id(away))) or []:
+            if str(rec.get('kickoff_utc') or '') != ko:
+                continue
+            rec['pin_date_disagrees'] = {
+                'pin_date': pin_date, 'pin_kickoff_utc': ko, 'row_date': str(rec.get('date') or '')[:10],
+                'pin_date_window': window,
+                'rule': 'the pin\'s own date disagrees with its own kickoff_utc; which one is right needs a fresh '
+                        'read of the page, so the time is left as it stands and the disagreement is written'}
+            found += 1
+            break
+    return found
+
+
 def reading_states_the_time(rec):
     """True when the row lists a read whose value is the time it publishes.
 
@@ -829,6 +939,14 @@ def reading_states_the_time(rec):
     for s in rec.get('kickoff_sources') or []:
         if isinstance(s, dict) and s.get('value_utc') == ko and s.get('url') and s.get('read_at_utc'):
             return True
+    # A pin's record is a reading too: a page, when it was read, and the time the page's own sentence states. It is
+    # kept in kickoff_evidence rather than kickoff_sources because it is the record of a decision, but a row that
+    # carries one does not have to publish `unrecorded` for it - 19 pinned rows did, with the page and the read time
+    # on the row and the page's own sentence naming the time.
+    ev = rec.get('kickoff_evidence')
+    if isinstance(ev, dict) and ev.get('value_utc') == ko and (ev.get('source_url') or ev.get('url')) \
+            and ev.get('read_at_utc'):
+        return True
     return False
 
 
@@ -961,7 +1079,19 @@ def apply(rows, slots=None, pins=None, now=None):
             rec.pop('kickoff_state', None)
             rec['kickoff_source_agreement'] = 'corrected'
             rec['kickoff_source'] = (pin.get('evidence') or {}).get('source_url')
-            rec['kickoff_evidence'] = pin.get('evidence') or {}
+            # The evidence is copied, not aliased: the pin file is one object shared by every row it matched, and a
+            # value written onto it here would follow the pin into the next build.
+            _ev = dict(pin.get('evidence') or {})
+            if _ev and not _ev.get('value_utc'):
+                # The page's own sentence sets the value, never the kickoff we decided: a field filled from our own
+                # answer would be the row citing itself. `value_from` keeps the sentence the value was read off.
+                _val, _why = pin_reading_value(_ev)
+                if _val:
+                    _ev['value_utc'] = _val
+                    _ev['value_from'] = str(_ev.get('says') or _ev.get('quote') or '')[:200]
+                else:
+                    _ev['value_unread'] = _why
+            rec['kickoff_evidence'] = _ev
             rec['kickoff_reason_ar'] = pin.get('note_ar')
             rec.pop('kickoff_policy', None)
             # Owner 2026-12-09 (parent, 12:27): a correction whose own note says no page states the minute - the hour
@@ -986,6 +1116,7 @@ def apply(rows, slots=None, pins=None, now=None):
         if not hit:
             counts['unmatched_pins'] += 1
 
+    counts['pin_date_disagrees'] = record_pin_date_disagreements(rows, pins)
     taken = {str(r.get('match_key') or '') for r in rows}
     for rec in rows:
         counts['rows'] += 1

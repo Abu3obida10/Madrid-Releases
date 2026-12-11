@@ -110,6 +110,12 @@ jobs:
           # this lane writes the served file without running the merge, so a log that has moved past it is a line to
           # read, not a reason to hold back correct channels. --report always exits 0 for that reason.
           python3 scripts/merge_log_identity.py --report
+          # Pipeline parent 2026-12-11: the report says which file the log measured and always exits 0, so a served
+          # file whose bytes were written by a step that recorded nothing was a line nobody had to read. This gate
+          # fails on exactly that and passes when the writer declared the move (2026-12-11T05:23:07Z was declared by
+          # merge_channel_fill and passes). It never fails because the file is newer than the log - nineteen writers
+          # move this file and one runs the merge.
+          python3 scripts/merge_log_identity.py --check-recorded
           python3 scripts/make_state.py
           python3 scripts/make_state.py --check
           git config user.name "madrid-live-bot"

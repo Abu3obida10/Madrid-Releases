@@ -38,7 +38,12 @@ under the newer file's identity. `--report` prints the line and always exits 0 (
 lane that publishes channels must not be stopped by a stale log); `--check` exits 1 unless the state is current, for
 a human or a CI question. Neither of them publishes anything.
 
-Usage: merge_log_identity.py [--report] [--check] [--json] [--log PATH] [--channels PATH]
+Usage: merge_log_identity.py [--report] [--check] [--check-recorded] [--json] [--log PATH] [--channels PATH]
+
+  --check           exits 1 unless the log describes the served bytes (a human or CI question; any writer moving the
+                    file makes this 1, which is expected and is why the lane does not run it)
+  --check-recorded  exits 1 only when the served bytes were written by a step that recorded nothing: a move a writer
+                    declared passes, an undeclared one fails. This is the one a publishing lane can be gated on.
 """
 import hashlib
 import io
@@ -233,10 +238,49 @@ def verdict(log, channels_path):
                         short, who))
 
 
+def recording_gap(log, channels_path):
+    """(ok, line). The one question a publishing lane can be stopped by: did the step that wrote these bytes say so?
+
+    `stale` is not a defect. Nineteen writers move match_channels.json and only one runs the merge, so after any of
+    them the log is expected to describe an older version - and it says which writer moved it and when. The defect is
+    a served file whose bytes were written by a step that recorded nothing: then the counts beside it belong to a
+    version nobody can name, and the next reader believes a number about a file it never measured.
+
+    Pipeline parent 2026-12-11: the 05:23:07Z write was recorded (`file_moved.by = merge_channel_fill`,
+    `served_sha256` equal to the served bytes, `counts_from.at` the same second), so the ledger was doing its job -
+    what was missing was a step that fails when it is not. This is that step.
+    """
+    if not os.path.exists(channels_path):
+        return False, '%s is not there, so no log can describe it' % os.path.basename(channels_path)
+    idn = identity(channels_path)
+    log = log or {}
+    short = str(idn['sha256'])[:12]
+    if not log.get('describes_sha256'):
+        return False, ('channel_merge_log.json does not say which %s it measured (run_at %s); the served file is '
+                       'updated_at %s, sha %s' % (os.path.basename(channels_path), log.get('run_at') or 'unknown',
+                                                  idn['updated_at'], short))
+    if log['describes_sha256'] == idn['sha256']:
+        return True, 'the log describes the served file (updated_at %s, sha %s)' % (idn['updated_at'], short)
+    moved = log.get('file_moved') or {}
+    if moved.get('served_sha256') == idn['sha256']:
+        return True, ('the served file was moved by %s at %s and the move is recorded (updated_at %s, sha %s)'
+                      % (moved.get('by') or 'a writer that did not say', moved.get('at') or 'an unstated time',
+                         idn['updated_at'], short))
+    if moved:
+        return False, ('the served file (updated_at %s, sha %s) was written by a step that recorded nothing: the log '
+                       'names an earlier move to %s by %s'
+                       % (idn['updated_at'], short, str(moved.get('served_sha256'))[:12],
+                          moved.get('by') or 'an unnamed writer'))
+    return False, ('the served file (updated_at %s, sha %s) has moved past the version the log measured and no '
+                   'writer recorded the move' % (idn['updated_at'], short))
+
+
 def main(argv):
     # --report is the lane's shape: print the line, never fail a publish. --check is the question a human or a CI
     # job asks, and it answers with an exit code.
     check = '--check' in argv
+    # the lane's gate: fail only where the bookkeeping is broken, never because a writer moved the file and said so
+    check_recorded = '--check-recorded' in argv
     as_json = '--json' in argv
     log_path = os.path.join(ROOT, LOG)
     channels = os.path.join(ROOT, CHANNELS)
@@ -248,10 +292,16 @@ def main(argv):
             else:
                 channels = value
     state, line = verdict(_load(log_path), channels)
+    if check_recorded:
+        ok, gate_line = recording_gap(_load(log_path), channels)
+    if check_recorded:
+        line, state = gate_line, ('recorded' if ok else 'unrecorded')
     if as_json:
         print(json.dumps({'state': state, 'line': line, 'log': log_path, 'channels': channels}, ensure_ascii=False))
     else:
         print(line)
+    if check_recorded:
+        return 0 if ok else 1
     return 0 if (not check or state == 'current') else 1
 
 

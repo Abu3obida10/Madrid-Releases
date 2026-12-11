@@ -199,7 +199,11 @@ class OneVersionMarker(unittest.TestCase):
         import tempfile
         tmp = tempfile.mkdtemp()
         os.makedirs(os.path.join(tmp, 'scripts'))
-        for name in ('set_primary_lines.py', 'freq_sources.py', 'feed_stamp.py', 'stamp_fields.py'):
+        # 2026-12-11: feed_stamp imports merge_log_identity, and the fixture copies the scripts it runs, not their
+        # imports - so the step died with ModuleNotFoundError inside the temp tree, not on the assertion this test is
+        # about. A fixture has to carry what the step imports, or it proves the import graph and nothing else.
+        for name in ('set_primary_lines.py', 'freq_sources.py', 'feed_stamp.py', 'stamp_fields.py',
+                     'merge_log_identity.py'):
             shutil.copy(os.path.join(ROOT, 'scripts', name), os.path.join(tmp, 'scripts'))
         shutil.copy(FREQ, tmp)
         return tmp

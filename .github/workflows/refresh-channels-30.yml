@@ -183,7 +183,7 @@ jobs:
           keep=$(git status --porcelain | awk '{print $2}' | grep -v '^match_channels\.json$' || true)
           rm -rf /tmp/keep && mkdir -p /tmp/keep
           for f in $keep; do
-            if [ -f "$f" ]; then mkdir -p "/tmp/keep/$(dirname "$f")"; cp "$f" "/tmp/keep/$f"; fi
+            if [ -e "$f" ]; then mkdir -p "/tmp/keep/$(dirname "$f")"; cp -a "$f" "/tmp/keep/$f"; fi
           done
           echo "CHANNELS LANE: carrying $(find /tmp/keep -type f | wc -l) file(s) through a retry"
           # 2026-12-07 06:54Z: this loop merged on a lost race after the channel steps had already run, so a mangled
@@ -195,7 +195,7 @@ jobs:
               git fetch -q origin main && git reset -q --hard origin/main
               # put back every file this run produced or read, taken from the tree snapshot above
               for f in $keep; do
-                if [ -f "/tmp/keep/$f" ]; then mkdir -p "$(dirname "$f")"; cp "/tmp/keep/$f" "$f"; fi
+                if [ -e "/tmp/keep/$f" ]; then mkdir -p "$(dirname "$f")"; cp -a "/tmp/keep/$f" "$f"; fi
               done
               # Owner 2026-12-07 21:10Z: the network fetch is NOT repeated here. refresh_channels.py pulls
               # ysscores 12 pages 62 s apart, so re-running it made each retry ~12 minutes and the loop could

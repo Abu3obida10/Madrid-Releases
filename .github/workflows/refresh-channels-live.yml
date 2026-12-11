@@ -146,7 +146,7 @@ jobs:
           # touched. A diff cannot miss a file; a list can.
           keep=$(git diff --name-only HEAD^ HEAD)
           rm -rf /tmp/keep && mkdir -p /tmp/keep
-          for f in $keep; do mkdir -p "/tmp/keep/$(dirname "$f")"; cp "$f" "/tmp/keep/$f"; done
+          for f in $keep; do mkdir -p "/tmp/keep/$(dirname "$f")"; cp -a "$f" "/tmp/keep/$f"; done
           # 2026-12-06 16:00Z: a rebase in this job can never succeed. actions/checkout is a depth-1 clone,
           # so git has no merge base and replays our commit as if every file were added on both sides -
           # 'CONFLICT (add/add)' on a dozen files, five attempts, 'could not land the channel build'. Instead
@@ -158,7 +158,7 @@ jobs:
             # put back every file this job generated, taken from the commit it just made, not from a list:
             # a hand-written carry list is how pipeline/ys_day_layer.json and fixture_layer.json were lost.
             for f in $keep; do
-              if [ -f "/tmp/keep/$f" ]; then mkdir -p "$(dirname "$f")"; cp "/tmp/keep/$f" "$f"; fi
+              if [ -e "/tmp/keep/$f" ]; then mkdir -p "$(dirname "$f")"; cp -a "/tmp/keep/$f" "$f"; fi
             done
             python3 scripts/ys_channel_layer.py --apply >/dev/null 2>&1
             python3 scripts/build_broadcasts.py --write

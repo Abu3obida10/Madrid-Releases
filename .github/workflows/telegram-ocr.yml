@@ -35,7 +35,7 @@ jobs:
               # and does not depend on the new base, so it is carried across the reset rather than re-OCR'd.
               keep=$(git diff --name-only HEAD^ HEAD)
               rm -rf /tmp/keep && mkdir -p /tmp/keep
-              for f in $keep; do mkdir -p "/tmp/keep/$(dirname "$f")"; cp "$f" "/tmp/keep/$f"; done
+              for f in $keep; do mkdir -p "/tmp/keep/$(dirname "$f")"; cp -a "$f" "/tmp/keep/$f"; done
               git fetch -q origin main && git reset -q --hard origin/main
               for f in $keep; do mkdir -p "$(dirname "$f")"; cp "/tmp/keep/$f" "$f"; done
               git add pipeline/telegram_ocr.json

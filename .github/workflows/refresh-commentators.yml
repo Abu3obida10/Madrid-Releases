@@ -72,7 +72,7 @@ jobs:
             # newer updated_at, newer scores and the centre's filled ids all survive.
             keep=$(git diff --name-only HEAD^ HEAD | grep -v -E '^(match_center|match_live)\.json$' || true)
             rm -rf /tmp/keep && mkdir -p /tmp/keep
-            for f in $keep; do mkdir -p "/tmp/keep/$(dirname "$f")"; cp "$f" "/tmp/keep/$f"; done
+            for f in $keep; do mkdir -p "/tmp/keep/$(dirname "$f")"; cp -a "$f" "/tmp/keep/$f"; done
             git fetch -q origin "$B" && git reset -q --hard origin/"$B"
             for f in $keep; do mkdir -p "$(dirname "$f")"; cp "/tmp/keep/$f" "$f"; done
             python3 scripts/commentator_job.py --replay /tmp/commentator_applied.json

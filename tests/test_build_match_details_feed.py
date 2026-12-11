@@ -879,8 +879,16 @@ class CoverageSaysWhichOfThreeItIs(unittest.TestCase):
         self.assertEqual(b.field_state(True, 'probed_empty'), 'present')
 
     def test_a_source_grounded_absence_is_checked_absent(self):
-        for why in ('probed_empty', 'no_source', 'removed_unwitnessed', 'not_played'):
+        for why in ('probed_empty', 'no_source', 'not_played'):
             self.assertEqual(b.field_state(False, why), 'checked_absent', why)
+
+    def test_a_read_that_did_not_happen_is_not_the_sources_answer(self):
+        # `removed_unwitnessed` used to be checked_absent here. It says a value the last build published was not
+        # witnessed leaving, which is a statement about our reading, not the source's answer: on the served index
+        # at 2026-12-11T07:55:41Z, 554 rows were filed as "the source said no" while their own reason said nobody
+        # had read them. The reason stays written in `absent`; the word is the honest one now.
+        for why in ('removed_unwitnessed', 'not_read_this_cycle', 'source_unreachable'):
+            self.assertEqual(b.field_state(False, why), 'not_probed', why)
 
     def test_a_page_nobody_read_is_its_own_state(self):
         # not_probed was counted as `missing`, so the defect count reported how many fixtures had a readable

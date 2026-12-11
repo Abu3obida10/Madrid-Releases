@@ -5485,6 +5485,28 @@ def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
     return lost
 
 
+# The three-bucket split, and the rule that decides it. A reason token describes either **the act of reading**
+# or **the source's answer**: the first means nobody knows, the second means somebody asked and was told no.
+# Filing the first under the second is how a `missing` count came to mean "which fixtures have a readable page"
+# instead of "what we lost" - `form` reported 41 missing on 2026-12-11T07:34:51Z and all 41 carried
+# `insufficient_history`, which is a source saying "not enough matches", not a hole. `h2h` reported 467 and 458 of
+# them were `no_meetings`. A counter that merges the two is answering a question nobody asked.
+READ_ACT_TOKENS = frozenset({
+    'not_probed', 'not_read_this_cycle', 'not_read', 'unrecorded', 'removed_unwitnessed', 'source_unreachable',
+})
+SOURCE_ANSWER_TOKENS = frozenset({
+    'no_source', 'probed_empty', 'not_played', 'no_meetings', 'insufficient_history', 'not_in_match_stats',
+    'no_standings_for_competition', 'team_not_in_the_table', 'not_permitted_source', 'source_not_permitted',
+    'no_fotmob_team_id', 'no_team_page', 'no_goals_in_a_0_0', 'goals_missing', 'goals_published_in_centre',
+    'scored_match_without_goal_list', 'goals_fewer_than_score', 'source_does_not_cover',
+    'no_block_for_home_side', 'no_block_for_away_side', 'photo_without_a_name', 'cited_page_is_another_match',
+    'not_applicable',
+})
+# `source_not_permitted` and `not_permitted_source` are one fact spelled two ways. Both are the source's answer,
+# so both bucket as absent; renaming either is a separate change, and two spellings of one fact is how the next
+# census ends up with a number that does not add up.
+
+
 def field_state(has_value, absent_state):
     """One of present, checked_absent, not_probed or missing for one block on one row.
 
@@ -5507,6 +5529,14 @@ def field_state(has_value, absent_state):
     # colon; a bare sentence with no token is still not a state and still counts as missing.
     token = str(absent_state or '').strip().split(':')[0].strip()
     if token == 'not_probed':
+        return 'not_probed'
+    if token in READ_ACT_TOKENS:
+        # A reason that describes the reading is not the source's answer: `not_read_this_cycle` means this field's
+        # page was not read, `removed_unwitnessed` means we lost sight of a value, `source_unreachable` means the
+        # read did not come back. Filing any of them as `checked_absent` told a reader the source had been asked
+        # and said no - 554 rows on the served index at 2026-12-11T07:55:41Z, 218 of them `referee`, a field the
+        # owner asked for by name. The reason itself is still written in `absent`, so nothing is lost by saying
+        # the honest word here: the block was never asked for.
         return 'not_probed'
     # `not_permitted_source` was the only spelling this branch accepted and the build writes
     # `source_not_permitted`; the guard never fired. Both are read now.
@@ -5840,28 +5870,6 @@ def coverage_counts(index_rows):
             counts[state] = counts.get(state, 0) + 1
         out[field] = counts
     return out
-
-
-# The three-bucket split, and the rule that decides it. A reason token describes either **the act of reading**
-# or **the source's answer**: the first means nobody knows, the second means somebody asked and was told no.
-# Filing the first under the second is how a `missing` count came to mean "which fixtures have a readable page"
-# instead of "what we lost" - `form` reported 41 missing on 2026-12-11T07:34:51Z and all 41 carried
-# `insufficient_history`, which is a source saying "not enough matches", not a hole. `h2h` reported 467 and 458 of
-# them were `no_meetings`. A counter that merges the two is answering a question nobody asked.
-READ_ACT_TOKENS = frozenset({
-    'not_probed', 'not_read_this_cycle', 'not_read', 'unrecorded', 'removed_unwitnessed', 'source_unreachable',
-})
-SOURCE_ANSWER_TOKENS = frozenset({
-    'no_source', 'probed_empty', 'not_played', 'no_meetings', 'insufficient_history', 'not_in_match_stats',
-    'no_standings_for_competition', 'team_not_in_the_table', 'not_permitted_source', 'source_not_permitted',
-    'no_fotmob_team_id', 'no_team_page', 'no_goals_in_a_0_0', 'goals_missing', 'goals_published_in_centre',
-    'scored_match_without_goal_list', 'goals_fewer_than_score', 'source_does_not_cover',
-    'no_block_for_home_side', 'no_block_for_away_side', 'photo_without_a_name', 'cited_page_is_another_match',
-    'not_applicable',
-})
-# `source_not_permitted` and `not_permitted_source` are one fact spelled two ways. Both are the source's answer,
-# so both bucket as absent; renaming either is a separate change, and two spellings of one fact is how the next
-# census ends up with a number that does not add up.
 
 
 def reason_bucket(reason, where=''):

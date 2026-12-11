@@ -62,21 +62,25 @@ class CoverageBuckets(unittest.TestCase):
         self.assertGreaterEqual(read_act, 0)
         self.assertEqual(sum(buckets['referee'].values()), len(self.rows))
 
-    def test_the_two_counters_disagree_where_the_old_one_merged_the_reading_with_the_answer(self):
-        """`coverage_counts` files a read-act reason as checked_absent; the buckets do not. The difference is
-        exactly the rows the old counter reported as a verdict it did not have."""
-        old = self.index.get('coverage_counts') or {}
-        if not old:
-            self.skipTest('the index carries no coverage_counts')
-        buckets = feed.coverage_buckets(self.rows)
-        moved = 0
-        for field in feed.COVERAGE_FIELDS:
-            if field not in old:
-                continue
-            self.assertLessEqual(buckets[field]['absent'], old[field]['checked_absent'],
-                                 '%s: the buckets claim more source answers than the old counter did' % field)
-            moved += old[field]['checked_absent'] - buckets[field]['absent']
-        self.assertGreater(moved, 0, 'no row moved out of checked_absent, so the split proves nothing')
+    def test_no_row_the_counter_calls_absent_carries_a_read_act_token(self):
+        """The 554 rows the counter filed as "the source said no" while their own reason said nobody read them.
+
+        Recomputed from `has` and `absent` through the code, not read from the published file: a file written before
+        the fix still carries the old words, and a test that reads it would be measuring the last cycle instead of
+        this tree. This is the assertion that went red on 554 rows before `field_state` was fixed.
+        """
+        checked = 0
+        for mk, row in self.rows.items():
+            states = feed.coverage_states(feed.coverage_from_has(row.get('has'), row.get('absent')))
+            for field in feed.COVERAGE_FIELDS:
+                if states.get(field) != 'checked_absent':
+                    continue
+                token = str((row.get('absent') or {}).get(field) or '').split(':')[0].strip()
+                self.assertNotIn(token, feed.READ_ACT_TOKENS,
+                                 '%s %s is counted absent with the reason %r, which is a statement about the '
+                                 'reading and not about the source' % (mk, field, token))
+                checked += 1
+        self.assertGreater(checked, 0, 'no checked_absent row was examined, so this proves nothing')
 
     def test_a_token_nobody_taught_the_counter_fails_loudly(self):
         with self.assertRaises(ValueError):

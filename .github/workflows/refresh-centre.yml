@@ -177,6 +177,11 @@ jobs:
             git add match_center.json state.json
             git add -A -- health data
             if [ -e sources.json ]; then git add sources.json; fi
+            # 2026-12-11 (parent): make_state.py runs derive_match_satellite.py and writes
+            # match_satellite_verified.json into the checkout, and says so in the log ("CROSS-LANE REPUBLISH").
+            # Nothing staged it, so `push.sh` refused every attempt on a dirty tree and the centre did not publish
+            # from 23:26:37Z: that file was the only dirty path, and the lane regenerates it on every build.
+            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if [ -e pipeline/ys_past_layer.json ]; then git add pipeline/ys_past_layer.json; fi
             # 2026-12-10 (parent): the build writes these two and nothing staged them, so `push.sh` refused every
             # attempt on a dirty tree and the centre did not publish for three hours - run 1529 at 13:03:56Z was

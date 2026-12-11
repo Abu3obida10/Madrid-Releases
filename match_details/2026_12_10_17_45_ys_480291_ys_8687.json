@@ -37,13 +37,13 @@
  "index_only": true,
  "no_read_reason_code": "page_found_for_other_fixture",
  "no_read_reason": "a page was found for another fixture of one of the two clubs, and no page names both, so nothing read for this fixture is this match",
- "value_changed_at": "2026-12-11T14:51:15Z",
+ "value_changed_at": "2026-12-11T15:13:48Z",
  "h2h": null,
  "data_as_of": "2026-12-09T20:44:45Z",
  "data_as_of_absent": {
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
- "written_at": "2026-12-11T14:51:15Z",
+ "written_at": "2026-12-11T15:13:48Z",
  "referee": {
   "name_ar": "مارك رادينا",
   "name_ar_source": "source",
@@ -63,7 +63,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 42.1
+  "read_age_hours": 42.5
  },
  "teams": {
   "home": {
@@ -751,7 +751,7 @@
   "teams.home.city_ar_absent": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) state teams but not this value, so the block is published without it",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
   "absent_dropped_because.table_full": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) do not state absent_dropped_because at all",
-  "players": "no_source",
+  "players": "not_stated_by_sources: the sources read this cycle state no players for this fixture, so the value the previous build published is not restated without a source that states it",
   "players.away.stars_source": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) do not state players at all",
   "players.home.stars_source": "not_stated_by_sources: the sources read this cycle (lineup file, 365 page) do not state players at all"
  },
@@ -906,6 +906,15 @@
     }
    ],
    "stars_source": "365scores game endpoint, lineup rows"
+  }
+ },
+ "stopped": {
+  "fields": [
+   "players"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
   }
  }
 }

@@ -1,17 +1,17 @@
 {
  "schema": "match-details-index/3",
  "block": "match_details",
- "updated_at": "2026-12-11T14:51:13Z",
- "generated_at": "2026-12-11T14:51:13Z",
- "centre_updated_at": "2026-12-11T14:27:42Z",
- "source_read_at": "2026-12-11T14:27:42Z",
+ "updated_at": "2026-12-11T15:13:46Z",
+ "generated_at": "2026-12-11T15:13:46Z",
+ "centre_updated_at": "2026-12-11T14:43:55Z",
+ "source_read_at": "2026-12-11T14:43:55Z",
  "source_stamps": {
-  "match_center.json": "2026-12-11T14:27:42Z",
+  "match_center.json": "2026-12-11T14:43:55Z",
   "ys_match_page.json": "2026-12-11T01:30:56Z",
-  "fotmob_match_ids.json": "2026-12-11T11:32:27Z"
+  "fotmob_match_ids.json": "2026-12-11T14:51:21Z"
  },
  "note": "One file per match under match_details/. Every value carries its own source, source_url and read_at_utc in `provenance`. `absent` says why a field is missing: not_probed (no source page read for this fixture) or probed_empty (a page was read and did not carry it). `conflicts` holds both values with both sources; nothing is averaged or silently picked. `renderings` holds the same name spelled two ways where one side was built by rule. Arabic is written only when a source states it. A rule-built spelling is not published at all and is not carried on the record: a person, a player or a venue with no source-stated Arabic publishes the Latin name and name_ar_absent=not_published. The channel, commentator and satellite half belongs to the channel lane and is not here. not_published_yet says a source that owns the field was read for a fixture still to come and had not published it yet; a fixture nobody could read says not_probed, because \"we did not look\" is not \"the source says nothing\". `not_indexed` names every centre fixture this index does not carry, with the reason it is not here, so an unlisted fixture is a stated fact rather than a silence. Blocks of name_ar_generated were removed from the served documents in dbaa86ae; they carried 237 lines of provenance naming a source this repo refuses to publish (value_source_banned_was), and that evidence is in dbaa86ae^ rather than in the tree - the field is gone, so a line describing it would describe something the document no longer has. source_publication is measured: fixtures probed vs fixtures where the field was found. `coverage` says, for every block on every row, which of four states it is in: present, checked_absent (a source was read and did not carry it, or no source can state it, and the sources read are named for venue and referee), not_probed (no page was read for this fixture, so the block was never asked for) or missing (nothing states why, so it is a defect). coverage_counts adds the four up per field; only missing is a defect count. coverage_read_act_reasons says what the not_probed column is made of, per field, because that column collects every reason about the reading and a gap of ours can hide in it.",
- "centre_age_min": 23,
+ "centre_age_min": 29,
  "coverage_counts": {
   "venue": {
    "present": 976,
@@ -44,8 +44,8 @@
    "missing": 0
   },
   "h2h": {
-   "present": 442,
-   "checked_absent": 482,
+   "present": 446,
+   "checked_absent": 478,
    "not_probed": 139,
    "missing": 0
   },
@@ -112,8 +112,8 @@
    "lost": 0
   },
   "h2h": {
-   "present": 442,
-   "absent": 455,
+   "present": 446,
+   "absent": 451,
    "unknown": 139,
    "lost": 27
   },
@@ -175,7 +175,7 @@
    "no_team_page": 21
   },
   "h2h": {
-   "no_meetings": 455,
+   "no_meetings": 451,
    "removed_unwitnessed": 27
   },
   "stats": {
@@ -269,7 +269,7 @@
   "round": 997,
   "coaches": 933,
   "form": 874,
-  "h2h": 442,
+  "h2h": 446,
   "stats": 407,
   "goals": 427,
   "teams": 1032,
@@ -970,7 +970,7 @@
    },
    "referee": {
     "fixtures": 47,
-    "with_field": 14,
+    "with_field": 15,
     "state": "published"
    },
    "round": {
@@ -1123,8 +1123,8 @@
     "state": "published"
    },
    "h2h": {
-    "fixtures": 22,
-    "with_field": 21,
+    "fixtures": 26,
+    "with_field": 25,
     "state": "published"
    },
    "stats": {
@@ -4678,8 +4678,7 @@
    },
    "stopped": {
     "fields": [
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.home.city_ar",
@@ -4689,8 +4688,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: filgoal page, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: filgoal page, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
@@ -5133,6 +5131,8 @@
    "last_read_at": "2026-12-10T22:50:30Z",
    "stopped": {
     "fields": [
+     "absent_dropped_because.form",
+     "form",
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
      "players.away.stars_source",
@@ -5155,6 +5155,8 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "absent_dropped_because.form": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
+     "form": "this build rebuilt form and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
@@ -5188,7 +5190,8 @@
    },
    "competition_full_ar": null,
    "absent_dropped": {
-    "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)"
+    "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)",
+    "absent_dropped_because.form": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state absent_dropped_because at all"
    },
    "absent_dropped_because": {
     "form": "the served document carries this block; the reason was written for a read that has been replaced"
@@ -6229,8 +6232,7 @@
     "fields": [
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "referee.country_ar",
      "referee.country_ar_source",
      "teams.home.city_ar",
@@ -6243,8 +6245,7 @@
     "reasons": {
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "referee.country_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "referee.country_ar_source": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
@@ -7157,10 +7158,24 @@
    },
    "competition_full_ar": null,
    "absent_dropped": {
-    "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)"
+    "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)",
+    "absent_dropped_because.form": "the sources read this cycle (filgoal page, 365 page) do not state absent_dropped_because at all"
    },
    "absent_dropped_because": {
     "form": "the served document carries this block; the reason was written for a read that has been replaced"
+   },
+   "stopped": {
+    "fields": [
+     "absent_dropped_because.form",
+     "form",
+     "players"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "absent_dropped_because.form": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "form": "this build rebuilt form and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it"
+    }
    }
   },
   "2026-12-02|18:00|ys:4701|ys:9783": {
@@ -10250,8 +10265,7 @@
     "fields": [
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.home.city_ar",
      "teams.home.city_ar_source",
      "teams.home.table_full.computed",
@@ -10272,8 +10286,7 @@
     "reasons": {
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.home.table_full.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
@@ -10756,8 +10769,7 @@
     "fields": [
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.table_full.computed",
      "teams.away.table_full.stated_by",
      "teams.away.top_scorer.competition",
@@ -10778,8 +10790,7 @@
     "reasons": {
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.table_full.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.table_full.stated_by": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.top_scorer.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
@@ -11645,6 +11656,8 @@
    "competition_full_ar": null,
    "stopped": {
     "fields": [
+     "absent_dropped_because.form",
+     "form",
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
      "players.away.stars_source",
@@ -11714,6 +11727,8 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "absent_dropped_because.form": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "form": "this build rebuilt form and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
@@ -11784,7 +11799,8 @@
    },
    "last_read_at": "2026-12-10T13:42:39Z",
    "absent_dropped": {
-    "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)"
+    "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)",
+    "absent_dropped_because.form": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state absent_dropped_because at all"
    },
    "absent_dropped_because": {
     "form": "the served document carries this block; the reason was written for a read that has been replaced"
@@ -12041,7 +12057,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -12473,14 +12489,6 @@
      "teams.home.assists_leader.stated_by",
      "teams.home.city_ar",
      "teams.home.city_ar_source",
-     "teams.home.next_match.away",
-     "teams.home.next_match.competition",
-     "teams.home.next_match.date",
-     "teams.home.next_match.home",
-     "teams.home.next_match.is_home",
-     "teams.home.next_match.match_url",
-     "teams.home.next_match.value_source_banned_host",
-     "teams.home.next_match.value_source_banned_was",
      "teams.home.table_full.computed",
      "teams.home.table_full.stated_by",
      "teams.home.team_rating.competition",
@@ -12548,14 +12556,6 @@
      "teams.home.assists_leader.stated_by": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "teams.home.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.home.table_full.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.home.table_full.stated_by": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.home.team_rating.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
@@ -12582,7 +12582,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -13176,7 +13176,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -14480,7 +14480,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -14557,14 +14557,6 @@
      "teams.away.assists_leader.player_is_arabic",
      "teams.away.assists_leader.player_latin",
      "teams.away.assists_leader.stated_by",
-     "teams.away.next_match.away",
-     "teams.away.next_match.competition",
-     "teams.away.next_match.date",
-     "teams.away.next_match.home",
-     "teams.away.next_match.is_home",
-     "teams.away.next_match.match_url",
-     "teams.away.next_match.value_source_banned_host",
-     "teams.away.next_match.value_source_banned_was",
      "teams.away.table_full.computed",
      "teams.away.table_full.stated_by",
      "teams.away.team_rating.competition",
@@ -14632,14 +14624,6 @@
      "teams.away.assists_leader.player_is_arabic": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.assists_leader.player_latin": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.assists_leader.stated_by": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
-     "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
-     "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
-     "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
-     "teams.away.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
-     "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
-     "teams.away.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
-     "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
-     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.table_full.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.table_full.stated_by": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.team_rating.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
@@ -14694,7 +14678,7 @@
     "away": 3,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/5970214/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -14930,7 +14914,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/5970209/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -15007,7 +14991,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/6840745/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -15212,7 +15196,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/6840747/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -15574,7 +15558,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/5970206/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -15747,7 +15731,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/20493179/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -15818,7 +15802,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/6840748/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -16173,7 +16157,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": "https://www.ysscores.com/ar/match/5970210/x",
     "verified_at": "2026-12-04T19:17:45Z"
@@ -16246,7 +16230,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -16507,7 +16491,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -16705,7 +16689,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -16917,7 +16901,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -17129,7 +17113,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -17401,7 +17385,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -17614,7 +17598,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -17816,7 +17800,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -18026,7 +18010,7 @@
     "away": 1,
     "source": "unknown",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -18085,7 +18069,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -18294,7 +18278,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -18434,7 +18418,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -18661,7 +18645,7 @@
    "score": {
     "home": 2,
     "away": 4,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -19015,7 +18999,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -23404,7 +23388,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -23611,7 +23595,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -23821,7 +23805,7 @@
     "away": 3,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -24027,7 +24011,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -24380,7 +24364,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -24441,7 +24425,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -24654,7 +24638,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -25135,7 +25119,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -25341,7 +25325,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -25542,7 +25526,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -25746,7 +25730,7 @@
     "away": 4,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -25962,7 +25946,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -26174,7 +26158,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -26387,7 +26371,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -26606,7 +26590,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -26809,7 +26793,7 @@
     "away": 3,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -27027,7 +27011,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -27237,7 +27221,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -27453,7 +27437,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -27676,7 +27660,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -27792,7 +27776,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -28156,7 +28140,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -28225,7 +28209,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -28564,7 +28548,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -28632,7 +28616,7 @@
     "away": 6,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -28857,7 +28841,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -29033,7 +29017,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -29067,8 +29051,7 @@
    "last_read_at": "2026-12-10T13:42:46Z",
    "stopped": {
     "fields": [
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -29103,8 +29086,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
@@ -29201,7 +29183,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -29238,8 +29220,7 @@
    },
    "stopped": {
     "fields": [
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -29268,8 +29249,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
@@ -29361,7 +29341,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -29393,8 +29373,7 @@
    "last_read_at": "2026-12-10T13:42:51Z",
    "stopped": {
     "fields": [
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "referee.country_ar",
      "referee.country_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -29409,8 +29388,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: filgoal page, venue/ref page, lineup file, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: filgoal page, venue/ref page, lineup file, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "referee.country_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "referee.country_ar_source": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
@@ -29484,7 +29462,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -29515,8 +29493,7 @@
    "last_read_at": "2026-12-10T13:42:51Z",
    "stopped": {
     "fields": [
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "referee.country_ar",
      "referee.country_ar_source",
      "teams.away.city_ar",
@@ -29553,8 +29530,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: filgoal page, venue/ref page, lineup file, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: filgoal page, venue/ref page, lineup file, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "referee.country_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "referee.country_ar_source": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
@@ -29653,7 +29629,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -29687,8 +29663,7 @@
    "last_read_at": "2026-12-10T13:42:51Z",
    "stopped": {
     "fields": [
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "referee.country_ar",
      "referee.country_ar_source",
      "teams.away.assists_leader.assists",
@@ -29719,8 +29694,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "referee.country_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "referee.country_ar_source": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "teams.away.assists_leader.assists": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
@@ -29815,7 +29789,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -30082,7 +30056,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -30349,7 +30323,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -30760,7 +30734,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -30838,7 +30812,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -31104,7 +31078,7 @@
     "away": 3,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -31393,7 +31367,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -31661,7 +31635,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -32113,7 +32087,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -32192,7 +32166,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -32468,7 +32442,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -32739,7 +32713,7 @@
     "away": 5,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -32981,8 +32955,7 @@
      "absent_dropped_because.table_full",
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "referee.country_ar",
      "referee.country_ar_source",
      "table_full",
@@ -33039,8 +33012,7 @@
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "referee.country_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "referee.country_ar_source": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "table_full": "this build rebuilt table_full and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
@@ -33291,7 +33263,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -33355,7 +33327,7 @@
     "away": 4,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -33564,7 +33536,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -33916,7 +33888,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -33990,7 +33962,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -34258,7 +34230,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -34517,7 +34489,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -34724,7 +34696,7 @@
     "away": 2,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -34927,7 +34899,7 @@
     "away": 0,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -35135,7 +35107,7 @@
     "away": 1,
     "source": "ysscores",
     "side_basis": "ys_team_ids",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "ticks_agree": true,
     "verified_url": null,
     "verified_at": null
@@ -35351,7 +35323,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -35472,7 +35444,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -35583,7 +35555,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -35695,7 +35667,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -35814,7 +35786,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -35926,7 +35898,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -36056,7 +36028,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -36179,7 +36151,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -36297,7 +36269,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -36413,7 +36385,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -36536,7 +36508,7 @@
    "score": {
     "home": 5,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -36660,7 +36632,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -36779,7 +36751,7 @@
    "score": {
     "home": 4,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -36903,7 +36875,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -37012,8 +36984,7 @@
    "last_read_at": "2026-12-10T22:50:44Z",
    "stopped": {
     "fields": [
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "referee.country_ar",
      "referee.country_ar_source",
      "teams.away.city_ar",
@@ -37030,8 +37001,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "referee.country_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "referee.country_ar_source": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
@@ -37050,7 +37020,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source_url_source": "ysscores",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
@@ -37125,7 +37095,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -37134,12 +37104,14 @@
    "stopped": {
     "fields": [
      "coaches",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (365 page, probe page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page, probe page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page, probe page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page, probe page) do not state it"
     }
@@ -37208,7 +37180,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -37335,7 +37307,7 @@
    "score": {
     "home": 1,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -37369,8 +37341,7 @@
    "last_read_at": "2026-12-10T13:42:46Z",
    "stopped": {
     "fields": [
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.home.city_ar",
@@ -37383,8 +37354,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: filgoal page, venue/ref page, lineup file)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: filgoal page, venue/ref page, lineup file)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -37512,6 +37482,7 @@
    },
    "stopped": {
     "fields": [
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.away",
@@ -37551,6 +37522,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
@@ -37592,7 +37564,7 @@
    "score": {
     "home": 2,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -37789,6 +37761,7 @@
    },
    "stopped": {
     "fields": [
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.season_stats.clean_sheets",
@@ -37823,6 +37796,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.season_stats.clean_sheets": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -37859,7 +37833,7 @@
    "score": {
     "home": 1,
     "away": 4,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -37951,7 +37925,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -38084,7 +38058,7 @@
    "score": {
     "home": 2,
     "away": 4,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -38211,7 +38185,7 @@
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -38353,7 +38327,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -38487,7 +38461,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key",
     "source_url_source": "ysscores"
@@ -38599,8 +38573,7 @@
     "fields": [
      "absent_dropped_because.table_full",
      "goals",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "referee.country_ar",
      "referee.country_ar_source",
      "table_full",
@@ -38648,8 +38621,7 @@
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "goals": "this build rebuilt goals and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "referee.country_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "referee.country_ar_source": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "table_full": "this build rebuilt table_full and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
@@ -38796,7 +38768,7 @@
     "home": 5,
     "away": 6,
     "source": "none",
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "side_basis": "match_key"
    },
    "competition_full_ar": null,
@@ -39464,8 +39436,7 @@
    "last_read_at": "2026-12-10T13:42:51Z",
    "stopped": {
     "fields": [
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.next_match.value_source_banned_host",
      "teams.away.next_match.value_source_banned_was",
      "teams.home.next_match.value_source_banned_host",
@@ -39476,8 +39447,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: filgoal page, venue/ref page, lineup file)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: filgoal page, venue/ref page, lineup file)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -39831,11 +39801,14 @@
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it",
     "absent.goals_witness.rule": "not_read_this_cycle",
     "absent.goals_witness.state": "not_read_this_cycle",
-    "form": "insufficient_history: the centre holds no finished match before this one for the away team (0)"
+    "form": "insufficient_history: the centre holds no finished match before this one for the away team (0)",
+    "absent_dropped_because.form": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state absent_dropped_because at all"
    },
    "last_read_at": "2026-12-10T11:31:59Z",
    "stopped": {
     "fields": [
+     "absent_dropped_because.form",
+     "form",
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
      "players.away.stars_source",
@@ -39858,6 +39831,8 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "absent_dropped_because.form": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "form": "this build rebuilt form and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -40652,11 +40627,14 @@
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it",
     "absent.goals_witness.rule": "not_read_this_cycle",
     "absent.goals_witness.state": "not_read_this_cycle",
-    "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)"
+    "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)",
+    "absent_dropped_because.form": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state absent_dropped_because at all"
    },
    "last_read_at": "2026-12-10T11:31:54Z",
    "stopped": {
     "fields": [
+     "absent_dropped_because.form",
+     "form",
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
      "players.away.stars_source",
@@ -40679,6 +40657,8 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "absent_dropped_because.form": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "form": "this build rebuilt form and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -40787,8 +40767,7 @@
    "stopped": {
     "fields": [
      "coaches.home.name_latin",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -40799,8 +40778,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "coaches.home.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, 365 page, probe page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: filgoal page, 365 page, probe page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: filgoal page, 365 page, probe page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, 365 page, probe page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page, probe page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page, probe page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page, probe page) do not state it",
@@ -40922,6 +40900,7 @@
    },
    "stopped": {
     "fields": [
+     "players",
      "teams.away.next_match.away",
      "teams.away.next_match.competition",
      "teams.away.next_match.date",
@@ -40953,6 +40932,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -41109,11 +41089,14 @@
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it",
     "absent.goals_witness.rule": "not_read_this_cycle",
     "absent.goals_witness.state": "not_read_this_cycle",
-    "form": "insufficient_history: the centre holds no finished match before this one for the away team (0)"
+    "form": "insufficient_history: the centre holds no finished match before this one for the away team (0)",
+    "absent_dropped_because.form": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state absent_dropped_because at all"
    },
    "last_read_at": "2026-12-10T11:31:59Z",
    "stopped": {
     "fields": [
+     "absent_dropped_because.form",
+     "form",
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
      "players.away.stars_source",
@@ -41136,6 +41119,8 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "absent_dropped_because.form": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "form": "this build rebuilt form and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -41943,8 +41928,7 @@
    "competition_full_ar": null,
    "stopped": {
     "fields": [
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "referee.country_ar",
      "referee.country_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -41959,8 +41943,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: venue/ref page, lineup file)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "referee.country_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "referee.country_ar_source": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
@@ -42097,6 +42080,7 @@
    },
    "stopped": {
     "fields": [
+     "players",
      "referee.country_ar",
      "referee.country_ar_source",
      "teams.away.city",
@@ -42141,6 +42125,7 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "referee.country_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "referee.country_ar_source": "this build rebuilt referee and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
      "teams.away.city": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file) do not state it",
@@ -42531,11 +42516,14 @@
     "absent_reason.goals_witness.state": "the previous build published this field and this cycle read no source that states it",
     "absent.goals_witness.rule": "not_read_this_cycle",
     "absent.goals_witness.state": "not_read_this_cycle",
-    "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)"
+    "form": "insufficient_history: the centre holds no finished match before this one for the home team (0)",
+    "absent_dropped_because.form": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state absent_dropped_because at all"
    },
    "last_read_at": "2026-12-10T13:42:37Z",
    "stopped": {
     "fields": [
+     "absent_dropped_because.form",
+     "form",
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
      "players.away.stars_source",
@@ -42556,6 +42544,8 @@
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "absent_dropped_because.form": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "form": "this build rebuilt form and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
@@ -44354,7 +44344,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -44507,6 +44497,7 @@
      "coaches",
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
+     "players",
      "referee.name_ar",
      "venue.country"
     ],
@@ -44515,6 +44506,7 @@
      "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "referee.name_ar": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "venue.country": "this build rebuilt venue and had no value at this path; the sources read this cycle (lineup file) do not state it"
     }
@@ -44626,7 +44618,7 @@
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -44791,7 +44783,7 @@
    "score": {
     "home": 4,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -44943,7 +44935,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -44977,13 +44969,15 @@
     "fields": [
      "coaches.away.name_latin",
      "coaches.home.name_latin",
-     "coaches.home.source_kind"
+     "coaches.home.source_kind",
+     "players"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "coaches.away.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
      "coaches.home.name_latin": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
-     "coaches.home.source_kind": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it"
+     "coaches.home.source_kind": "this build rebuilt coaches and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, lineup file) do not state it"
     }
    },
    "last_read_at": "2026-12-10T13:42:53Z"
@@ -45044,7 +45038,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -45267,7 +45261,7 @@
    "score": {
     "home": 6,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -45360,12 +45354,14 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "players",
      "teams.home.city_ar",
      "teams.home.city_ar_source"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it",
      "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state it"
     }
@@ -45416,7 +45412,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -45634,7 +45630,7 @@
    "score": {
     "home": 3,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -45840,7 +45836,7 @@
    "score": {
     "home": 6,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -46063,7 +46059,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -46185,7 +46181,7 @@
    "score": {
     "home": 3,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -46295,7 +46291,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -46443,7 +46439,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -46599,7 +46595,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -46752,7 +46748,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:27:40.361Z",
+    "as_of": "2026-12-11T14:43:53.519Z",
     "source": "live-lane/365scores"
    },
    "competition_full_ar": null,
@@ -48931,7 +48927,16 @@
     "status_365.status_id": "the previous build published this field and this cycle read no source that states it",
     "status_365.value": "the previous build published this field and this cycle read no source that states it"
    },
-   "last_read_at": "2026-12-10T11:31:57Z"
+   "last_read_at": "2026-12-10T11:31:57Z",
+   "stopped": {
+    "fields": [
+     "players"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, 365 page, probe page) do not state it"
+    }
+   }
   },
   "2026-12-08|17:45|ys:8478|ys:10235": {
    "competition_ar": "دوري أبطال أوروبا",
@@ -49006,7 +49011,7 @@
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -49130,7 +49135,7 @@
    "score": {
     "home": 4,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -49240,7 +49245,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -49384,7 +49389,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -49486,7 +49491,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -49615,7 +49620,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -49732,7 +49737,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -49859,7 +49864,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -49975,7 +49980,7 @@
    "score": {
     "home": 3,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -50077,7 +50082,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -50231,7 +50236,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated"
    },
    "competition_full_ar": null,
@@ -50420,7 +50425,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -50506,7 +50511,7 @@
    "score": {
     "home": 3,
     "away": 5,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -50624,7 +50629,7 @@
    "score": {
     "home": 3,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -50743,7 +50748,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -50872,7 +50877,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -50994,7 +50999,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -51144,7 +51149,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -51293,7 +51298,7 @@
    "score": {
     "home": 3,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -51440,7 +51445,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -51595,7 +51600,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -51737,7 +51742,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -51932,7 +51937,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -52031,7 +52036,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -52166,7 +52171,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -52297,7 +52302,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -52426,7 +52431,7 @@
    "score": {
     "home": 2,
     "away": 4,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -52461,6 +52466,7 @@
    "stopped": {
     "fields": [
      "coaches",
+     "players",
      "scorers.competition_ar",
      "scorers.detail_source.file",
      "scorers.detail_source.file_updated_at",
@@ -52485,6 +52491,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (lineup file) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "scorers.competition_ar": "this build rebuilt scorers and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "scorers.detail_source.file": "this build rebuilt scorers and had no value at this path; the sources read this cycle (lineup file) do not state it",
      "scorers.detail_source.file_updated_at": "this build rebuilt scorers and had no value at this path; the sources read this cycle (lineup file) do not state it",
@@ -52703,7 +52710,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -52856,7 +52863,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -53040,7 +53047,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -53333,7 +53340,7 @@
    "score": {
     "home": 0,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -53500,7 +53507,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -53635,7 +53642,7 @@
    "score": {
     "home": 1,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -53785,7 +53792,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -53917,7 +53924,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -53952,12 +53959,14 @@
     "fields": [
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
+     "players",
      "round.group"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
     }
    },
@@ -54029,7 +54038,7 @@
    "score": {
     "home": 3,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -54067,12 +54076,14 @@
     "fields": [
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
+     "players",
      "round.group"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
     }
    }
@@ -54145,7 +54156,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/unstated",
     "side_basis": "match_key"
    },
@@ -54292,7 +54303,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -54360,8 +54371,7 @@
      "lineups.home.status",
      "lineups.home.status_label_ar",
      "lineups.home.team_ar",
-     "players.away.stars_source",
-     "players.home.stars_source"
+     "players"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
@@ -54373,8 +54383,7 @@
      "lineups.home.status": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.status_label_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.team_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: filgoal page, venue/ref page, lineup file, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: filgoal page, venue/ref page, lineup file, 365 page)"
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state it"
     }
    },
    "last_read_at": "2026-12-10T13:42:42Z"
@@ -54447,7 +54456,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -54583,7 +54592,7 @@
    "score": {
     "home": 0,
     "away": 5,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -54718,7 +54727,7 @@
    "score": {
     "home": 1,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -54771,6 +54780,7 @@
      "lineups.home.status",
      "lineups.home.status_label_ar",
      "lineups.home.team_ar",
+     "players",
      "round.group"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
@@ -54786,6 +54796,7 @@
      "lineups.home.status": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.status_label_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.team_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
@@ -54876,7 +54887,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -54948,6 +54959,7 @@
      "lineups.home.status",
      "lineups.home.status_label_ar",
      "lineups.home.team_ar",
+     "players",
      "round.group"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
@@ -54964,6 +54976,7 @@
      "lineups.home.status": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.status_label_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.team_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
@@ -55064,6 +55077,7 @@
      "lineups.home.status",
      "lineups.home.status_label_ar",
      "lineups.home.team_ar",
+     "players",
      "round.group"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
@@ -55079,13 +55093,14 @@
      "lineups.home.status": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.status_label_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.team_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -55200,7 +55215,7 @@
    "score": {
     "home": 1,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -55366,7 +55381,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -55432,6 +55447,7 @@
      "lineups.home.status",
      "lineups.home.status_label_ar",
      "lineups.home.team_ar",
+     "players",
      "round.group"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
@@ -55446,6 +55462,7 @@
      "lineups.home.status": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.status_label_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.team_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
@@ -55542,7 +55559,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -55610,7 +55627,8 @@
      "lineups.home.formation",
      "lineups.home.status",
      "lineups.home.status_label_ar",
-     "lineups.home.team_ar"
+     "lineups.home.team_ar",
+     "players"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
@@ -55623,7 +55641,8 @@
      "lineups.home.formation": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.status": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
      "lineups.home.status_label_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
-     "lineups.home.team_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+     "lineups.home.team_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
     }
    },
    "last_read_at": "2026-12-10T11:32:03Z"
@@ -55852,7 +55871,7 @@
    "score": {
     "home": 1,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -56007,7 +56026,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -56144,7 +56163,7 @@
    "score": {
     "home": 1,
     "away": 4,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -56792,7 +56811,7 @@
    "score": {
     "home": 1,
     "away": 5,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -56947,7 +56966,7 @@
    "score": {
     "home": 2,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -57101,7 +57120,7 @@
    "score": {
     "home": 3,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -57279,7 +57298,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -57402,7 +57421,7 @@
    "score": {
     "home": 3,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -57572,7 +57591,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -57703,7 +57722,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -57757,6 +57776,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "players",
      "scorers.competition_ar",
      "scorers.detail_source.file",
      "scorers.detail_source.file_updated_at",
@@ -57779,6 +57799,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "scorers.competition_ar": "this build rebuilt scorers and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "scorers.detail_source.file": "this build rebuilt scorers and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "scorers.detail_source.file_updated_at": "this build rebuilt scorers and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
@@ -57884,7 +57905,7 @@
    "score": {
     "home": 2,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -58042,18 +58063,20 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "players",
      "referee.name_ar_via"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
      "referee.name_ar_via": "this build rebuilt referee and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
     }
    },
    "score": {
     "home": 3,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -58177,7 +58200,7 @@
    "score": {
     "home": 4,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -58346,7 +58369,7 @@
    "score": {
     "home": 6,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -58658,11 +58681,13 @@
    },
    "stopped": {
     "fields": [
-     "absent_dropped_because.table_full"
+     "absent_dropped_because.table_full",
+     "players"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
+     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
     }
    }
   },
@@ -58926,10 +58951,12 @@
    },
    "stopped": {
     "fields": [
+     "players",
      "round.group"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
     }
    }
@@ -59103,12 +59130,14 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "players",
      "referee.name_ar_via",
      "round.group"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "referee.name_ar_via": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
     }
@@ -59233,12 +59262,14 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "players",
      "referee.name_ar_via",
      "round.group"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "referee.name_ar_via": "this build rebuilt referee and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
     }
@@ -59376,7 +59407,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -59506,7 +59537,7 @@
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -59635,7 +59666,7 @@
    "score": {
     "home": 0,
     "away": 4,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -59645,12 +59676,14 @@
     "fields": [
      "absent_dropped_because.table_full",
      "commentators.state",
+     "players",
      "round.group"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "commentators.state": "this build rebuilt commentators and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
     }
    },
@@ -59925,7 +59958,7 @@
    "score": {
     "home": 2,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -59972,11 +60005,13 @@
    },
    "stopped": {
     "fields": [
-     "absent_dropped_because.table_full"
+     "absent_dropped_because.table_full",
+     "players"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
+     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
     }
    },
    "absent_dropped_because": {
@@ -60068,18 +60103,20 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "commentators.state"
+     "commentators.state",
+     "players"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
-     "commentators.state": "this build rebuilt commentators and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
+     "commentators.state": "this build rebuilt commentators and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
     }
    },
    "score": {
     "home": 0,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -60207,11 +60244,13 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "players",
      "referee.name_ar_via"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "referee.name_ar_via": "this build rebuilt referee and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
    },
@@ -60299,7 +60338,7 @@
    "score": {
     "home": 2,
     "away": 2,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -60486,7 +60525,7 @@
    "score": {
     "home": 2,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -60634,7 +60673,7 @@
    "score": {
     "home": 1,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -60758,7 +60797,7 @@
    "score": {
     "home": 0,
     "away": 0,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -60868,7 +60907,7 @@
    "score": {
     "home": 3,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -60932,6 +60971,14 @@
      "absent_dropped_because.table_full",
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
+     "lineups.away.formation",
+     "lineups.away.status",
+     "lineups.away.status_label_ar",
+     "lineups.away.team_ar",
+     "lineups.home.formation",
+     "lineups.home.status",
+     "lineups.home.status_label_ar",
+     "lineups.home.team_ar",
      "players.away.stars_source",
      "players.away.value_source_banned_host",
      "players.away.value_source_banned_was",
@@ -60951,6 +60998,14 @@
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "lineups.away.formation": "this build rebuilt lineups and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "lineups.away.status": "this build rebuilt lineups and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "lineups.away.status_label_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "lineups.away.team_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "lineups.home.formation": "this build rebuilt lineups and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "lineups.home.status": "this build rebuilt lineups and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "lineups.home.status_label_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
+     "lineups.home.team_ar": "this build rebuilt lineups and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "players.away.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "players.away.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "players.away.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
@@ -61260,7 +61315,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -61889,7 +61944,7 @@
    "score": {
     "home": 2,
     "away": 1,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -61933,7 +61988,7 @@
     "goals": "not_played",
     "venue.city": "probed_empty",
     "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-    "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
+    "player_stats": "not_played_yet: the 365 game has not finished (الشوط الأول), so it states no per-player numbers",
     "assists_leader_home": "player_not_in_scorers",
     "referee.name_latin": "the source states the referee in Arabic only; no Latin spelling is invented"
    },
@@ -61967,23 +62022,7 @@
      "players.home.value_source_banned_host",
      "players.home.value_source_banned_was",
      "teams.away.city_ar",
-     "teams.away.city_ar_source",
-     "teams.away.next_match.away",
-     "teams.away.next_match.competition",
-     "teams.away.next_match.date",
-     "teams.away.next_match.home",
-     "teams.away.next_match.is_home",
-     "teams.away.next_match.match_url",
-     "teams.away.next_match.value_source_banned_host",
-     "teams.away.next_match.value_source_banned_was",
-     "teams.home.next_match.away",
-     "teams.home.next_match.competition",
-     "teams.home.next_match.date",
-     "teams.home.next_match.home",
-     "teams.home.next_match.is_home",
-     "teams.home.next_match.match_url",
-     "teams.home.next_match.value_source_banned_host",
-     "teams.home.next_match.value_source_banned_was"
+     "teams.away.city_ar_source"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
@@ -61997,23 +62036,7 @@
      "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.away.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.away.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it",
-     "teams.home.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
+     "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (lineup file, 365 page) do not state it"
     }
    },
    "score": null,
@@ -64918,8 +64941,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -64932,8 +64954,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: venue/ref page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: venue/ref page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page) do not state it",
@@ -72172,13 +72193,15 @@
     "fields": [
      "absent_dropped_because.form",
      "absent_dropped_because.table_full",
-     "form"
+     "form",
+     "players"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.form": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "form": "this build rebuilt form and had no value at this path; the sources read this cycle (365 page) do not state it"
+     "form": "this build rebuilt form and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
    },
    "absent_dropped_because": {
@@ -72250,11 +72273,13 @@
    "competition_full_ar": null,
    "stopped": {
     "fields": [
-     "absent_dropped_because.table_full"
+     "absent_dropped_because.table_full",
+     "players"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it"
+     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
    },
    "absent_dropped": {
@@ -72326,7 +72351,16 @@
     "table_full": "checked_absent"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "players"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it"
+    }
+   }
   },
   "2026-12-17|20:00|ys:10144|ys:10191": {
    "competition_ar": "دوري المؤتمر الأوروبي",
@@ -72385,7 +72419,16 @@
    },
    "last_read_at": "2026-12-11T04:19:26Z",
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "players"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state it"
+    }
+   }
   },
   "2026-12-17|20:00|ys:439132|ys:8358": {
    "competition_ar": "دوري المؤتمر الأوروبي",
@@ -72985,11 +73028,13 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "players",
      "round.group"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "round.group": "this build rebuilt round and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
     }
    },
@@ -73158,7 +73203,16 @@
    },
    "last_read_at": "2026-12-11T04:19:26Z",
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "players"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it"
+    }
+   }
   },
   "2026-12-17|20:00|ys:10200|ys:10204": {
    "competition_ar": "دوري المؤتمر الأوروبي",
@@ -73449,6 +73503,7 @@
     "fields": [
      "absent_dropped_because.table_full",
      "coaches",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "venue.country"
@@ -73457,6 +73512,7 @@
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "coaches": "this build rebuilt coaches and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it",
      "venue.country": "this build rebuilt venue and had no value at this path; the sources read this cycle (venue/ref page, 365 page) do not state it"
@@ -73612,7 +73668,16 @@
    },
    "last_read_at": "2026-12-11T04:19:26Z",
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "players"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it"
+    }
+   }
   },
   "2026-12-17|20:00|ys:480286|ys:8391": {
    "competition_ar": "دوري المؤتمر الأوروبي",
@@ -73678,7 +73743,16 @@
     "table_full": "checked_absent"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "players"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it"
+    }
+   }
   },
   "2026-12-17|14:45|ys:582739|ys:8577": {
    "competition_ar": "دوري روشن السعودي",
@@ -73853,15 +73927,7 @@
      "teams.away.next_match.value_source_banned_host",
      "teams.away.next_match.value_source_banned_was",
      "teams.home.city_ar",
-     "teams.home.city_ar_source",
-     "teams.home.next_match.away",
-     "teams.home.next_match.competition",
-     "teams.home.next_match.date",
-     "teams.home.next_match.home",
-     "teams.home.next_match.is_home",
-     "teams.home.next_match.match_url",
-     "teams.home.next_match.value_source_banned_host",
-     "teams.home.next_match.value_source_banned_was"
+     "teams.home.city_ar_source"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
@@ -73877,15 +73943,7 @@
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
+     "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
    },
    "score": null,
@@ -74916,8 +74974,7 @@
      "absent_dropped_because.table_full",
      "h2h.value_source_banned_host",
      "h2h.value_source_banned_was",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.home.city_ar",
@@ -74930,8 +74987,7 @@
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
      "h2h.value_source_banned_host": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page) do not state it",
      "h2h.value_source_banned_was": "this build rebuilt h2h and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -75041,8 +75097,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.next_match.value_source_banned_host",
      "teams.away.next_match.value_source_banned_was",
      "teams.home.city_ar",
@@ -75053,8 +75108,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: filgoal page, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: filgoal page, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
@@ -76701,7 +76755,7 @@
     "round": true,
     "coaches": true,
     "form": true,
-    "h2h": false,
+    "h2h": true,
     "stats": false,
     "goals": false,
     "teams": true,
@@ -76712,7 +76766,6 @@
    "has_city": false,
    "absent": {
     "referee": "not_read_this_cycle",
-    "h2h": "no_meetings",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
@@ -76744,7 +76797,7 @@
     "round": "present",
     "coaches": "present",
     "form": "present",
-    "h2h": "checked_absent",
+    "h2h": "present",
     "stats": "checked_absent",
     "goals": "checked_absent",
     "teams": "present",
@@ -76828,7 +76881,7 @@
     "round": true,
     "coaches": true,
     "form": true,
-    "h2h": false,
+    "h2h": true,
     "stats": false,
     "goals": false,
     "teams": true,
@@ -76839,7 +76892,6 @@
    "has_city": false,
    "absent": {
     "referee": "not_read_this_cycle",
-    "h2h": "no_meetings",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
@@ -76877,7 +76929,7 @@
     "round": "present",
     "coaches": "present",
     "form": "present",
-    "h2h": "checked_absent",
+    "h2h": "present",
     "stats": "checked_absent",
     "goals": "checked_absent",
     "teams": "present",
@@ -76967,7 +77019,7 @@
     "round": true,
     "coaches": true,
     "form": true,
-    "h2h": false,
+    "h2h": true,
     "stats": false,
     "goals": false,
     "teams": true,
@@ -76978,7 +77030,6 @@
    "has_city": false,
    "absent": {
     "referee": "not_read_this_cycle",
-    "h2h": "no_meetings",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
@@ -77011,7 +77062,7 @@
     "round": "present",
     "coaches": "present",
     "form": "present",
-    "h2h": "checked_absent",
+    "h2h": "present",
     "stats": "checked_absent",
     "goals": "checked_absent",
     "teams": "present",
@@ -77095,7 +77146,7 @@
     "round": true,
     "coaches": true,
     "form": true,
-    "h2h": false,
+    "h2h": true,
     "stats": false,
     "goals": false,
     "teams": true,
@@ -77111,7 +77162,6 @@
     "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
     "events": "no_events_row_for_this_fixture",
     "referee": "probed_empty",
-    "h2h": "no_meetings",
     "stats": "not_played",
     "goals": "not_played",
     "venue.city": "probed_empty",
@@ -77132,7 +77182,7 @@
     "round": "present",
     "coaches": "present",
     "form": "present",
-    "h2h": "checked_absent",
+    "h2h": "present",
     "stats": "checked_absent",
     "goals": "checked_absent",
     "teams": "present",
@@ -77553,8 +77603,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.away",
@@ -77571,8 +77620,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -77683,8 +77731,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.next_match.value_source_banned_host",
      "teams.away.next_match.value_source_banned_was",
      "teams.home.next_match.value_source_banned_host",
@@ -77693,8 +77740,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -77801,16 +77847,14 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
@@ -77876,8 +77920,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.next_match.value_source_banned_host",
      "teams.away.next_match.value_source_banned_was",
      "teams.home.city_ar",
@@ -77888,8 +77931,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: filgoal page, 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: filgoal page, 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
@@ -78083,8 +78125,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.next_match.value_source_banned_host",
      "teams.away.next_match.value_source_banned_was",
      "teams.home.city_ar",
@@ -78095,8 +78136,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -78215,16 +78255,14 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.next_match.value_source_banned_host",
      "teams.away.next_match.value_source_banned_was"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
@@ -81590,8 +81628,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -81600,8 +81637,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -81682,11 +81718,13 @@
    "competition_full_ar": null,
    "stopped": {
     "fields": [
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
@@ -81810,6 +81848,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.season_stats.clean_sheets",
@@ -81846,6 +81885,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
      "teams.away.season_stats.clean_sheets": "this build rebuilt teams and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
@@ -82304,14 +82344,6 @@
      "players.home.value_source_banned_was",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
-     "teams.away.next_match.away",
-     "teams.away.next_match.competition",
-     "teams.away.next_match.date",
-     "teams.away.next_match.home",
-     "teams.away.next_match.is_home",
-     "teams.away.next_match.match_url",
-     "teams.away.next_match.value_source_banned_host",
-     "teams.away.next_match.value_source_banned_was",
      "teams.home.city_ar",
      "teams.home.city_ar_source",
      "teams.home.next_match.value_source_banned_host",
@@ -82328,14 +82360,6 @@
      "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -88202,14 +88226,6 @@
      "players.home.value_source_banned_was",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
-     "teams.away.next_match.away",
-     "teams.away.next_match.competition",
-     "teams.away.next_match.date",
-     "teams.away.next_match.home",
-     "teams.away.next_match.is_home",
-     "teams.away.next_match.match_url",
-     "teams.away.next_match.value_source_banned_host",
-     "teams.away.next_match.value_source_banned_was",
      "teams.home.city_ar",
      "teams.home.city_ar_source",
      "teams.home.next_match.value_source_banned_host",
@@ -88226,14 +88242,6 @@
      "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -96517,11 +96525,13 @@
    },
    "stopped": {
     "fields": [
-     "absent_dropped_because.table_full"
+     "absent_dropped_because.table_full",
+     "players"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it"
+     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it"
     }
    }
   },
@@ -96893,7 +96903,7 @@
    "score": {
     "home": 0,
     "away": 3,
-    "as_of": "2026-12-11T14:23:03Z",
+    "as_of": "2026-12-11T14:38:15Z",
     "source": "live-lane/365scores",
     "side_basis": "match_key"
    },
@@ -96948,11 +96958,13 @@
    },
    "stopped": {
     "fields": [
-     "absent_dropped_because.table_full"
+     "absent_dropped_because.table_full",
+     "players"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
-     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
+     "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, lineup file, 365 page) do not state it"
     }
    },
    "absent_dropped_because": {
@@ -97021,7 +97033,16 @@
     "table_full": "not_probed"
    },
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "players"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (filgoal page, 365 page) do not state it"
+    }
+   }
   },
   "2026-12-19|17:00|ys:101919|ys:2530": {
    "competition_ar": "كأس السوبر السعودي",
@@ -97181,14 +97202,6 @@
      "players.home.stars_source",
      "players.home.value_source_banned_host",
      "players.home.value_source_banned_was",
-     "teams.away.next_match.away",
-     "teams.away.next_match.competition",
-     "teams.away.next_match.date",
-     "teams.away.next_match.home",
-     "teams.away.next_match.is_home",
-     "teams.away.next_match.match_url",
-     "teams.away.next_match.value_source_banned_host",
-     "teams.away.next_match.value_source_banned_was",
      "teams.home.city_ar",
      "teams.home.city_ar_source",
      "teams.home.next_match.value_source_banned_host",
@@ -97202,14 +97215,6 @@
      "players.home.stars_source": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.home.value_source_banned_host": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -97998,15 +98003,7 @@
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.value_source_banned_host",
-     "teams.away.next_match.value_source_banned_was",
-     "teams.home.next_match.away",
-     "teams.home.next_match.competition",
-     "teams.home.next_match.date",
-     "teams.home.next_match.home",
-     "teams.home.next_match.is_home",
-     "teams.home.next_match.match_url",
-     "teams.home.next_match.value_source_banned_host",
-     "teams.home.next_match.value_source_banned_was"
+     "teams.away.next_match.value_source_banned_was"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
@@ -98020,15 +98017,7 @@
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.home.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
+     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
    },
    "score": null,
@@ -98300,14 +98289,6 @@
      "players.home.value_source_banned_was",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
-     "teams.away.next_match.away",
-     "teams.away.next_match.competition",
-     "teams.away.next_match.date",
-     "teams.away.next_match.home",
-     "teams.away.next_match.is_home",
-     "teams.away.next_match.match_url",
-     "teams.away.next_match.value_source_banned_host",
-     "teams.away.next_match.value_source_banned_was",
      "teams.home.next_match.value_source_banned_host",
      "teams.home.next_match.value_source_banned_was"
     ],
@@ -98322,14 +98303,6 @@
      "players.home.value_source_banned_was": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.away": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.competition": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.date": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.is_home": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.match_url": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
@@ -98683,8 +98656,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.next_match.value_source_banned_host",
      "teams.away.next_match.value_source_banned_was",
      "teams.home.next_match.value_source_banned_host",
@@ -98693,8 +98665,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -98989,8 +98960,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -99001,8 +98971,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -99282,8 +99251,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.next_match.value_source_banned_host",
      "teams.away.next_match.value_source_banned_was",
      "teams.home.city_ar",
@@ -99292,8 +99260,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -99367,8 +99334,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.home.city_ar",
      "teams.home.city_ar_source",
      "teams.home.next_match.value_source_banned_host",
@@ -99377,8 +99343,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -99491,8 +99456,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -99503,8 +99467,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -99785,6 +99748,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.home.city_ar",
@@ -99793,6 +99757,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -99866,8 +99831,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -99878,8 +99842,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -99958,11 +99921,13 @@
    "last_read_at": "2026-12-10T23:53:16Z",
    "stopped": {
     "fields": [
+     "players",
      "teams.home.city_ar",
      "teams.home.city_ar_source"
     ],
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it"
     }
@@ -100107,8 +100072,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.next_match.value_source_banned_host",
      "teams.away.next_match.value_source_banned_was",
      "teams.home.next_match.value_source_banned_host",
@@ -100117,8 +100081,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_was": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.home.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -100188,8 +100151,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -100200,8 +100162,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -100282,8 +100243,7 @@
    "stopped": {
     "fields": [
      "absent_dropped_because.table_full",
-     "players.away.stars_source",
-     "players.home.stars_source",
+     "players",
      "teams.away.city_ar",
      "teams.away.city_ar_source",
      "teams.away.next_match.value_source_banned_host",
@@ -100294,8 +100254,7 @@
     "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
     "reasons": {
      "absent_dropped_because.table_full": "this build rebuilt absent_dropped_because and had no value at this path; the sources read this cycle (365 page) do not state it",
-     "players.away.stars_source": "the page that states players.away.stars_source was read this cycle and did not carry it (read: 365 page)",
-     "players.home.stars_source": "the page that states players.home.stars_source was read this cycle and did not carry it (read: 365 page)",
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.city_ar_source": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
      "teams.away.next_match.value_source_banned_host": "this build rebuilt teams and had no value at this path; the sources read this cycle (365 page) do not state it",
@@ -108968,7 +108927,16 @@
    },
    "last_read_at": "2026-12-11T04:19:37Z",
    "score": null,
-   "competition_full_ar": null
+   "competition_full_ar": null,
+   "stopped": {
+    "fields": [
+     "players"
+    ],
+    "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+    "reasons": {
+     "players": "this build rebuilt players and had no value at this path; the sources read this cycle (no source at all) do not state it"
+    }
+   }
   },
   "2027-01-14|18:00|ys:101752|ys:103017": {
    "competition_ar": "كأس الرابطة المصرية",

@@ -27,7 +27,12 @@ STUBS = ('fetch_filgoal_pages.py', 'build_match_details_feed.py', 'index_lineups
          # the step drops stamp-only files before it pushes, so the harness has to carry the tool it calls: a step
          # that names a script the work tree does not have stops there, and this test would never reach the push
          # loop it is about.
-         'stamp_only_files.py')
+         'stamp_only_files.py',
+         # 2026-12-11: two steps went into this cycle tonight and both name a script the fixture did not carry, so the
+         # step stopped before the push loop this test is about. feed_freshness_guard.py is a stub like the rest;
+         # build_team_results_365.py is stubbed but must write its file, because the step stages
+         # data/team_results_365.json and `git add` on a path that does not exist ends the step.
+         'feed_freshness_guard.py', 'build_team_results_365.py')
 # build_match_h2h_ar.py is stubbed for the same reason: the Arabic competition pass now runs in this step (patch 0053),
 # so the fixture has to carry it or the step stops before the push loop this test is about. Its own behaviour is proved
 # in tests/test_build_match_h2h_ar_league.py.
@@ -75,6 +80,15 @@ class DetailsPushLoop(unittest.TestCase):
             fh.write('import json, os\n'
                      'p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "match_h2h.json")\n'
                      'json.dump({"rows": []}, open(p, "w"))\n')
+        with open(os.path.join(self.work, 'scripts', 'build_team_results_365.py'), 'w', encoding='utf-8') as fh:
+            fh.write('import json, os\n'
+                     'p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "team_results_365.json")\n'
+                     'json.dump({"rows": []}, open(p, "w"))\n')
+        # assert_nothing_written_is_left_unstaged.py is carried as itself, not stubbed: it is the step's own answer to
+        # "did this run leave a file it wrote out of the commit", and a stub would let the fixture publish with a file
+        # left behind - the exact defect that step exists to catch.
+        shutil.copy(os.path.join(ROOT, 'scripts', 'assert_nothing_written_is_left_unstaged.py'),
+                    os.path.join(self.work, 'scripts'))
         with open(os.path.join(self.work, 'scripts', 'make_state.py'), 'w', encoding='utf-8') as fh:
             fh.write('import json, os, sys, time\n'
                      'p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "state.json")\n'

@@ -992,6 +992,13 @@ NO_TOKEN_PREFIX = 'not_stated_by_sources'
 # The maps whose values are reasons a reader (and the app) reads as "why this block is absent". `absent_reason` is
 # deliberately not here: it holds the sentence beside a token that already exists in `absent`, so prefixing it would
 # give one reason two tokens.
+#
+# The index's per-row `absent` maps are deliberately not here either, and this is the place that decision was made.
+# They carry the same defect one artifact over - 19,401 values on the 1,063 rows served at 2026-12-11T10:28:23Z,
+# 5,232 of them with no token - but the app does not read the index, it reads the documents, and prefixing them
+# would turn `coverage_missing_reasons` from a diagnostic into a count: thousands of distinct sentences would
+# collapse into one token, and those sentences are the diagnostic. If one vocabulary across both artifacts is ever
+# wanted, it is a decision with its own measurement behind it, not a line added here.
 REASON_MAPS = ('absent', 'absent_dropped', 'data_as_of_absent')
 
 

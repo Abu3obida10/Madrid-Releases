@@ -178,14 +178,18 @@ jobs:
           # Owner 2026-12-07 (parent): lineups_index.json is deliberately NOT in KEEP. It is rebuilt below on the new
           # base, so restoring a copy built from an older base would replace the publisher's entries, its aggregate
           # fields and its checked_at values - the same clobber refresh-lineups was cured of tonight.
-          KEEP="data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json data/resolver_last_run.json data/team_results_365.json"
+          # Pipeline parent 2026-12-11: this list was written by hand too, and a file could be staged and still be
+          # lost on the first rejected push, because the reset below keeps only what was copied out. The set to
+          # carry is the set this run wrote, which git already knows. lineups_index.json is the one deliberate
+          # exception and it carries its reason in scripts/assert_nothing_written_is_left_unstaged.py.
+          KEEP="$(python3 scripts/assert_nothing_written_is_left_unstaged.py --print-keep | tr '\n' ' ')"
           rm -rf /tmp/keep && mkdir -p /tmp/keep
+          if [ -n "$KEEP" ]; then cp -r --parents $KEEP /tmp/keep/; fi
           # --parents (2026-12-09 01:00Z): a plain `cp -r data/x.json /tmp/keep/` flattens the file, and the
           # restore below then drops it in the repo root. A root *.json the worker does not serve is exactly
           # what file_manifest_guard fails on: that retry's checkout carried 93 root json files instead of 90
           # (filgoal_match_pages.json, fotmob_match_ids.json, fixture_365_ids.json, flattened out of data/),
           # so the guard named three files this lane never publishes and the run stayed red.
-          cp -r --parents $KEEP /tmp/keep/
           for i in 1 2 3 4 5; do
             if [ "$i" -gt 1 ]; then
               sleep $((i*3))

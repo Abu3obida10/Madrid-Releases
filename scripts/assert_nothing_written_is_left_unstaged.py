@@ -12,8 +12,16 @@ remembered. This step does not check a list. It asks git what the run changed an
 left out of the commit, naming each path. The next file a lane starts writing fails the run until it is either
 staged or declared here as a working file that is not meant to survive.
 
-Usage: assert_nothing_written_is_left_unstaged.py [--root DIR] [--allow GLOB]...
+`--print-keep` answers the other half of the same question. A rejected push resets the worktree to the new base,
+and only what was copied out beforehand comes back - that copy used to be a second hand-written list, so the same
+file could be staged and still be lost on the first retry. The set of paths to carry is the set this run wrote,
+which git already knows. `lineups_index.json` is the one deliberate exception, and it says why in code: restoring a
+copy built from the older base would replace the publisher's entries, its aggregate fields and its checked_at
+values. An exception with a reason is a decision; an omission from a list is a bug waiting.
+
+Usage: assert_nothing_written_is_left_unstaged.py [--root DIR] [--allow GLOB]... [--print-keep]
        exit 0 when every path the run wrote is staged; exit 1 naming the ones that are not.
+       --print-keep prints the paths to carry across a rejected push, one per line, and nothing else.
 """
 import argparse
 import fnmatch
@@ -55,12 +63,37 @@ def left_out(entries, allow=()):
     return out
 
 
+# Pipeline parent 2026-12-11: the paths a rejected push does NOT carry, each with the reason it is left behind.
+# Nothing else is excluded, and nothing is excluded by being forgotten.
+NOT_KEPT = {
+    'lineups_index.json': 'rebuilt on the new base inside the retry loop; restoring the copy built from the older '
+                          'base would replace the publisher\'s entries, its aggregate fields and its checked_at '
+                          'values (the clobber refresh-lineups was cured of)',
+}
+
+
+def written_paths(entries):
+    """Every path the run wrote, in the order git reports it, minus the named exceptions."""
+    out = []
+    for _code, path in entries:
+        if path in NOT_KEPT or path in out:
+            continue
+        out.append(path)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument('--allow', action='append', default=[],
                     help='a glob of paths that are written on purpose and not committed, with a reason above it')
+    ap.add_argument('--print-keep', action='store_true',
+                    help='print the paths to carry across a rejected push, one per line')
     a = ap.parse_args(argv)
+    if a.print_keep:
+        for path in written_paths(status_entries(a.root)):
+            print(path)
+        return 0
     left = left_out(status_entries(a.root), a.allow)
     if not left:
         print('every path this run wrote is staged')

@@ -77,6 +77,37 @@ class AFileTheRunWroteIsCommittedOrTheRunFails(unittest.TestCase):
     def test_a_clean_worktree_passes_and_says_so(self):
         self.assertEqual(G.main(['--root', self.repo]), 0)
 
+    # --print-keep: the set a rejected push carries, which used to be a second hand-written list
+    def keep(self):
+        import io
+        from contextlib import redirect_stdout
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            self.assertEqual(G.main(['--root', self.repo, '--print-keep']), 0)
+        return [ln for ln in buf.getvalue().splitlines() if ln.strip()]
+
+    def test_the_keep_set_is_what_the_run_wrote(self):
+        self.write('data/team_results_365.json')
+        self.write('match_details/a.json')
+        self.assertEqual(self.keep(), ['data/team_results_365.json', 'match_details/a.json'])
+
+    def test_the_keep_set_names_its_one_exception_with_a_reason(self):
+        self.write('lineups_index.json')
+        self.write('data/team_results_365.json')
+        self.assertEqual(self.keep(), ['data/team_results_365.json'])
+        self.assertIn('lineups_index.json', G.NOT_KEPT)
+        self.assertIn('rebuilt on the new base', G.NOT_KEPT['lineups_index.json'])
+        self.assertIn('checked_at', G.NOT_KEPT['lineups_index.json'])
+
+    def test_a_staged_file_is_still_in_the_keep_set(self):
+        # the defect this closes: a file could be staged and still be lost on the first rejected push
+        self.write('data/team_results_365.json')
+        git(self.repo, 'add', 'data/team_results_365.json')
+        self.assertEqual(self.keep(), ['data/team_results_365.json'])
+
+    def test_the_keep_set_of_a_run_that_wrote_nothing_is_empty(self):
+        self.assertEqual(self.keep(), [])
+
 
 if __name__ == '__main__':
     unittest.main()

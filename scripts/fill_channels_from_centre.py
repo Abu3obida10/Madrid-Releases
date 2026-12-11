@@ -56,8 +56,29 @@ def side_ids(m):
     return (h or str(m.get('home_team_id') or ''), a or str(m.get('away_team_id') or ''))
 
 
+KICKOFF_WORDS = {
+    'corroborated': ('confirmed', 'الموعد مؤكد من مصدرين'),
+    'single_source': ('single-source', 'الموعد من مصدر واحد'),
+    'recorded': ('single-source', 'الموعد من مصدر واحد'),
+    'corrected': ('single-source', 'الموعد من مصدر واحد'),
+}
+NO_READ_WORDS = ('no-source', 'الوقت مبدئي')
+
+
+def kickoff_label(r):
+    """The kickoff label the added row may carry, taken from what the centre row can prove.
+
+    Owner 2026-12-11: this wrote `status: single-source` beside `status_ar: None` - a corroboration claim with no
+    words, for a time the row took from the centre's own projection, which is not a read of any page. Two rows in
+    the served file carried exactly that shape. A row that names no read cannot claim a source: it says `no-source`
+    and uses the words the channels file already uses for a published time with no recorded source.
+    """
+    return KICKOFF_WORDS.get(str(r.get('kickoff_state') or ''), NO_READ_WORDS)
+
+
 def from_centre(r):
     kick = r.get('kickoff_utc') or ''
+    status, status_ar = kickoff_label(r)
     date = kick[:10] or (r.get('date') or '')
     hc = side_cid(r.get('home_ar'), r.get('home_team_id'))
     ac = side_cid(r.get('away_ar'), r.get('away_team_id'))
@@ -85,8 +106,11 @@ def from_centre(r):
         # kickoff_sources, which every reader takes for a list of reads and every `isinstance(x, dict)` filter
         # therefore skipped. The map keeps its own name; the field holds the reads.
         'kickoff_source_times': {'match_center': kick} if kick else {},
-        'status': 'single-source',
-        'status_ar': None,
+        'status': status,
+        'status_ar': status_ar,
+        # a row filled from the projection says so where the user-facing label would otherwise leave a gap
+        'status_note_ar': None if status != NO_READ_WORDS[0] else
+        'الوقت جاي من إسقاط المركز، ومفيش قراية صفحة وراه، فالليبل بيقول مبدئي',
         # owner 2026-12-07: a row that exists because a centre row did carries its provenance from the start,
         # so a reader never sees a provenance field that is filled on some rows and null on others
         'state_default': 'seeded_from_channel',

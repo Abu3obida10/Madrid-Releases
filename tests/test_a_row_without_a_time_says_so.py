@@ -59,10 +59,12 @@ class ALabelFollowsItsValue(unittest.TestCase):
         self.assertIn(untimed_row['status'], CLAIMS_A_TIME)
 
     def test_the_label_it_replaced_is_kept_beside_it(self):
-        relabelled = [row for row in rows() if row.get('status_previous') == 'single-source']
+        # scoped to the rows this rule moved: other rows also carry status_previous single-source for their own
+        # reasons (0099 moves two to confirmed), and the count here is about the rows that lost their time
+        relabelled = [row for row in rows() if row.get('status_previous') == 'single-source'
+                      and row.get('status') == 'no-source']
         self.assertEqual(9, len(relabelled))
         for row in relabelled:
-            self.assertEqual('no-source', row.get('status'), row.get('match_key'))
             self.assertTrue(str(row.get('status_note_ar') or '').strip(), row.get('match_key'))
 
     def test_not_announced_and_no_source_are_one_state(self):

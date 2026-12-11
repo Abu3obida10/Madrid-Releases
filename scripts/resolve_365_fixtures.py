@@ -116,8 +116,14 @@ def team_name_sim(a, b):
     `sim()` compares characters: «كيرات» against «كايرات ألماتي» scores 0.53 and «هارتس» against «هارت اوف
     ميدلوثيان» 0.35, both under NAME_FLOOR, so the fixture stays unresolved while the game sits in the listing.
     The words are what agree, so a club name is scored on its words and the character ratio is the floor.
+
+    Owner 2026-12-11 (parent): this file carried its own copy of that score, and the copy could not see the
+    documented alias table - so قرطاجنة against كارتاخينا scored 0.38 here while `fixture_match.team_sim` had the
+    pair at 1.0, and the same club was the same club in every lane but this one. Measured on the five fixtures
+    left unresolved inside the backfill window: every one of them sat in 365's day listing at the fixture's own
+    kickoff, and the name was the only thing that failed. The comparison now lives in one place.
     """
-    return max(sim(a, b), 0.92 * token_sim(a, b))
+    return fixture_match.team_sim(a, b)
 
 
 def competition_fields(rec, g):

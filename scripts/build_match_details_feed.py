@@ -5978,6 +5978,34 @@ def unread_reason_counts(index_rows):
     return reasons, unmeasured
 
 
+def coverage_read_act_reasons(index_rows, cov_counts):
+    """What the `not_probed` column is made of, per field, in the row's own words.
+
+    `not_probed` collects every reason that describes the reading - the page was not read this cycle, the read did
+    not come back, the budget ran out - so a field can report 171 there while nine of those rows are a gap of ours
+    the source counts and we could not read (`not_read`). Measured on the served index at 2026-12-11T09:07:36Z:
+    h2h `not_probed` was 171 rows and nothing in the file said which of them were read acts and which were ours,
+    because `coverage_absent_reasons` only sums `checked_absent` and `coverage_missing_reasons` only sums
+    `missing`. The token is still written on every row; this makes it countable, which is the difference between
+    a reason that exists and a reason a reader can see.
+    """
+    fields = list(cov_counts or {})
+    for row in (index_rows or {}).values():
+        for field in (row.get('coverage') or {}):
+            if field not in fields:
+                fields.append(field)
+    read_acts = {}
+    for field in fields:
+        bucket = {}
+        for row in (index_rows or {}).values():
+            if ((row.get('coverage') or {}).get(field) or '') != 'not_probed':
+                continue
+            why = str((row.get('absent') or {}).get(field) or 'no written reason')
+            bucket[why] = bucket.get(why, 0) + 1
+        read_acts[field] = bucket
+    return read_acts
+
+
 def coverage_reason_maps(index_rows, cov_counts):
     """Why every field that reports a coverage state is in the state it is in, for every field.
 
@@ -8856,11 +8884,14 @@ def main():
                 'checked_absent (a source was read and did not carry it, or no source can state it, and the '
                 'sources read are named for venue and referee), not_probed (no page was read for this fixture, '
                 'so the block was never asked for) or missing (nothing states why, so it is a defect). '
-                'coverage_counts adds the four up per field; only missing is a defect count.',
+                'coverage_counts adds the four up per field; only missing is a defect count. '
+                'coverage_read_act_reasons says what the not_probed column is made of, per field, because that '
+                'column collects every reason about the reading and a gap of ours can hide in it.',
         'centre_age_min': _centre_age,
         'coverage_counts': cov_counts,
         'coverage_buckets': cov_buckets,
         'coverage_absent_reasons': cov_reasons,
+        'coverage_read_act_reasons': coverage_read_act_reasons(index_rows, cov_counts),
         'coverage_missing_reasons': cov_missing,
         'counts': dict(counts, matches=len(index_rows), conflicts=_published_conflicts,
                        coach_photo_only=coach_photo_only,

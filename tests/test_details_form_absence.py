@@ -143,6 +143,21 @@ class TableFullReasonTest(unittest.TestCase):
         self.assertNotIn('table_full', rows['k']['absent'])
 
 
+class ReadActMapTest(unittest.TestCase):
+    """The `not_probed` column is made of several different facts; the index has to say which."""
+
+    def test_the_read_act_column_says_what_it_is_made_of(self):
+        rows = {'a': {'coverage': {'h2h': 'not_probed'}, 'absent': {'h2h': 'not_read'}},
+                'b': {'coverage': {'h2h': 'not_probed'}, 'absent': {'h2h': 'not_read_this_cycle'}},
+                'c': {'coverage': {'h2h': 'checked_absent'}, 'absent': {'h2h': 'no_meetings'}}}
+        m = b.coverage_read_act_reasons(rows, {'h2h': {}})
+        self.assertEqual({'not_read': 1, 'not_read_this_cycle': 1}, m['h2h'])
+
+    def test_a_row_with_no_written_reason_stays_visible(self):
+        rows = {'a': {'coverage': {'h2h': 'not_probed'}, 'absent': {}}}
+        self.assertEqual({'no written reason': 1}, b.coverage_read_act_reasons(rows, {'h2h': {}})['h2h'])
+
+
 class CoverageVocabularyTest(unittest.TestCase):
     """A read act is not a source's answer, and a loss is not a read act.
 

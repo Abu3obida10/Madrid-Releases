@@ -93,6 +93,27 @@ class BackfillTest(unittest.TestCase):
                          'the club-rating sentence is written more than once in the builder')
 
 
+class HasReconcileTest(unittest.TestCase):
+    """`has` says what the index serves; the document is the authority on what that is."""
+
+    def test_has_follows_the_document(self):
+        rows = {'k': {'has': {'table_full': False}}}
+        docs = {'k': {'teams': {'home': {'table_full': {'position': 1, 'points': 6}}}}}
+        self.assertEqual(['k'], b.reconcile_has_with_documents(rows, docs))
+        self.assertTrue(rows['k']['has']['table_full'])
+
+    def test_a_row_whose_document_lost_the_block_says_so(self):
+        rows = {'k': {'has': {'table_full': True}}}
+        docs = {'k': {'teams': {}}}
+        self.assertEqual(['k'], b.reconcile_has_with_documents(rows, docs))
+        self.assertFalse(rows['k']['has']['table_full'])
+
+    def test_a_row_with_no_document_keeps_the_answer_it_was_published_with(self):
+        rows = {'k': {'has': {'table_full': False}}}
+        self.assertEqual([], b.reconcile_has_with_documents(rows, {}))
+        self.assertFalse(rows['k']['has']['table_full'])
+
+
 class PublishedTreeTest(unittest.TestCase):
     """The condition the next build has to meet, checked on whatever tree it runs on."""
 

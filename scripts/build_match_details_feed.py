@@ -5611,6 +5611,34 @@ def field_coverage(doc, sources=None, not_read=None):
     return coverage_from_has(doc, (doc or {}).get('absent'), sources, not_read)
 
 
+def reconcile_has_with_documents(index_rows, docs):
+    """`has` is what the index tells the screen; it may not disagree with the file it describes.
+
+    Measured on the served index at 2026-12-11T07:16:18Z: `coverage_counts.table_full` was present 242 ·
+    checked_absent 196 · not_probed 21 · missing 604, while **616 served documents carried
+    `teams.<side>.table_full` with real numbers** (position, points, played). 607 of those rows were stopped
+    rows, and a stopped row's `has` is copied from the saved row - `block_has_value(f, kept.get(f))` - which
+    describes the row at the time it was written, not the document now. A `has` that says empty about a block
+    the file carries costs the screen the block, which is the same loss as a field that says a value is there
+    when it is not, pointing the other way.
+
+    The document is the authority, and `field_present` is the one function that knows where `table_full`
+    lives (under each side of `teams`). Only a row with a document on disk is touched: a carried row with no
+    file keeps the answer it was published with, because there is nothing newer to ask.
+    """
+    fixed = []
+    for mk, row in (index_rows or {}).items():
+        doc = (docs or {}).get(mk)
+        if not isinstance(row, dict) or not isinstance(doc, dict):
+            continue
+        has = row.setdefault('has', {})
+        served = bool(field_present('table_full', doc))
+        if bool(has.get('table_full')) != served:
+            has['table_full'] = served
+            fixed.append(mk)
+    return fixed
+
+
 def backfill_block_reasons(index_rows, docs):
     """A row that does not publish a block says why, even on a cycle that did not rebuild it.
 
@@ -8435,6 +8463,9 @@ def main():
     # The states are read from the row as it will be served, not from the doc that was built for it: a stopped
     # row publishes the previous file, and its absent map is the one the gate will see. Computing the states here
     # is what keeps the two from disagreeing.
+    # `has` first, then the reasons: a row whose document carries the table is not a row that needs a reason
+    # for not carrying it. Printed every cycle, including the one that changes nothing.
+    print('has reconciled with the document: %d row(s)' % len(reconcile_has_with_documents(index_rows, docs)))
     # A row the build did not rebuild still has to say why a block is not published, and this is the last place
     # every served row passes through. Printed every cycle, including the one that fills nothing.
     print('block reasons backfilled: %d row(s) carried without one' % len(backfill_block_reasons(index_rows, docs)))

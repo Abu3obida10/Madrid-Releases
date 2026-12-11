@@ -335,6 +335,16 @@ X_REFUSAL_CODES = ('403', '429')
 # family is named once here, so the served file, the status file and the report cannot disagree about it.
 X_NOT_CARRIED_WHY = ('x.com refuses this runner; the public syndication endpoint answers 429 with no post, '
                      'so no route without a login')
+# The worker reads the same fifteen profiles and this build reads the worker's file. Measured 2026-12-11 15:52Z: the
+# same GET on x.com/Fotball_Today answers 403 from the build runner and 200 with 166,649 bytes from a host that is not
+# GitHub, and that page carries the posts `parse_x_profile` splits on - five rows, one of them from 2026-12-07. So the
+# read moves to the one address that is not refused, and the parser does not move with it: the wire carries the page,
+# not a second reading of it, so one parser answers for both roads.
+X_WIRE_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/x_wire.json'
+X_WIRE_STATUS_URL = 'https://madrid-live.mostafahassan1582000.workers.dev/x_wire_status.json'
+# A wire older than this is the last read and not this one. The age travels into the row with it, because a build that
+# read a twenty-minute-old page and called the accounts read is the same defect as a field named ok over a dark desk.
+X_WIRE_MAX_AGE_MINUTES = 20
 # A strip line needs words. Measured 2026-12-10 11:15Z on the owner's own channel list: 35 of 252 posts in a day
 # carried fewer than twenty Arabic letters - "🇫🇷", "👀🔥", "💎" - and each one that shipped was a line with
 # nothing on it. Twenty is the floor, and a post under it is counted under its own name so the number is
@@ -3637,6 +3647,70 @@ def mirror_fetch_due(src, prev_health, now):
     return False, cache
 
 
+def read_x_wire(now, url=None, status_url=None, opener=None):
+    """(pages, status): the profiles the worker read, and the counters of its last round.
+
+    `pages` is {handle: html} and holds only the profiles whose page carried a post. `status` is
+    {at, age_min, accounts_read, accounts_refused, refused, counters_at} and is returned even when the pages are not,
+    because the counters are the one thing that can say `refused this round` instead of `no news`. A pages file older
+    than X_WIRE_MAX_AGE_MINUTES is not returned as pages: the read did not happen this build, and its age is in the
+    status so the row can carry the time it was last true instead of a zero.
+
+    Nothing here decides whether a post ships. The page goes to `parse_x_profile`, which is the same function the
+    direct read fed, so a wire page and an x.com page cannot be read two different ways.
+    """
+    pages, status = {}, {}
+    # one opener for both reads, so a test can hand in a wire without a network and read the same code path
+    _open = opener or urllib.request.urlopen
+    try:
+        req = urllib.request.Request(quote_url(url or X_WIRE_URL), headers={'User-Agent': UA})
+        doc = json.loads(_open(req, timeout=25).read().decode('utf-8', 'replace'))
+        at = doc.get('written_at')
+        age = minutes_since(at, now)
+        status = {'at': at, 'age_min': None if age is None else int(age),
+                  'accounts_read': int(doc.get('accounts_read') or 0),
+                  'accounts_refused': int(doc.get('accounts_refused') or 0), 'refused': {}}
+        if age is not None and age <= X_WIRE_MAX_AGE_MINUTES:
+            for handle, row in (doc.get('accounts') or {}).items():
+                if isinstance(row, dict) and row.get('html'):
+                    pages[handle] = row['html']
+    except Exception as e:  # noqa: BLE001 - a wire that cannot be read is a state to report, not a crash
+        status = {'at': None, 'age_min': None, 'accounts_read': 0, 'accounts_refused': 0, 'refused': {},
+                  'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
+    # The counters file is written on every round, refusals included, and it is what names a refused round. The pages
+    # file is written only when a round read something, so a refused round leaves the last good pages in place with
+    # their own age on them rather than replacing them with an empty file that reads like "no news".
+    try:
+        req = urllib.request.Request(quote_url(status_url or X_WIRE_STATUS_URL), headers={'User-Agent': UA})
+        st = json.loads(_open(req, timeout=25).read().decode('utf-8', 'replace'))
+        # `or` here would read a refused round's 0 as "missing" and fall back to the pages file's last good 15,
+        # which is the one number this file exists to keep honest: a zero that is in the file is the answer
+        if st.get('accounts_read') is not None:
+            status['accounts_read'] = int(st.get('accounts_read') or 0)
+        if st.get('accounts_refused') is not None:
+            status['accounts_refused'] = int(st.get('accounts_refused') or 0)
+        status['refused'] = st.get('refused') or {}
+        status['counters_at'] = st.get('written_at')
+    except Exception:  # noqa: BLE001 - the pages file already carries the same counters when it was written
+        pass
+    return pages, status
+
+
+
+def x_wire_counters(x_wire, x_from_wire, x_refused, now):
+    """The two counters that ship, with a time on them, whichever side did the counting.
+
+    A wire that was never written is not "no accounts refused": it is fifteen accounts the build runner refused, and
+    a build that prints `x_accounts_refused 0` there is the zero the owner ruled out. So when the worker has no round
+    to report, the build counts its own refusals and stamps the moment it saw them, and `counted_by` says which side
+    the number came from. A worker round always wins when it exists, because it is the only side that can say how
+    many of the fifteen it actually read.
+    """
+    if (x_wire or {}).get('counters_at'):
+        return dict(x_wire, counted_by='worker')
+    return dict(x_wire or {}, accounts_read=x_from_wire, accounts_refused=len(x_refused),
+                counters_at=now.strftime('%Y-%m-%dT%H:%M:%SZ'), counted_by='build')
+
 def x_fetch_due(prev_health, now):
     """(due, cache): whether this build asks X for its profiles, and what the last attempt answered.
 
@@ -5066,7 +5140,8 @@ def feed_not_carried(name, row):
     return None
 
 
-def source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health=None, x_cache=None):
+def source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health=None, x_cache=None,
+                        x_wire=None):
     """The served health block: one verdict, and one list of what is wrong with it.
 
     `ok` used to mean channels only while feeds_ok sat beside it saying the
@@ -5468,6 +5543,11 @@ def source_health_block(now, per, feed_health, items, clips, videos, stats, prev
             # what the next build reads instead of asking X again: when the family was last asked, how many
             # builds ago, how many attempts the block has cost, and the error it answered with
             'x_cache': x_cache or {},
+            # the counters of the worker's last round, written on every round and not only on a good one: a build
+            # that read nothing from X says `x_accounts_read 0, x_accounts_refused 15, at 15:52Z` here, which is a
+            # number with a time on it, where the same build used to say nothing and leave the fifteen to be guessed
+            # at from a not_carried list.
+            'x_wire': x_wire or {},
             'ok': _accounted,
             # A source that is declared and not working, with its reason written down,
             # is a degraded feed rather than a red gate. This says so without moving `ok`.
@@ -5711,6 +5791,13 @@ def main(argv):
     # when the builds themselves stop - and the builds in between carry the recorded block instead of spending
     # fifteen requests to learn the same thing again.
     x_due, x_prev = x_fetch_due(prev_health, now)
+    # The worker's own read of the same fifteen profiles, taken before the loop so the loop has one road to a page.
+    x_pages, x_wire = read_x_wire(now)
+    x_from_wire = 0
+    # A wire that carries pages makes the family due on this build: the cadence in x_fetch_due exists for a block,
+    # and a wire that answered is the block not being there.
+    if x_pages:
+        x_due = True
     x_attempted, x_refused = [], []
     for handle in X_HANDLES:
         name = 'x:' + handle
@@ -5730,28 +5817,36 @@ def main(argv):
             per[name]['cache_age_min'] = int(minutes_since(cached.get('fetched_at'), now) or 0)
             continue
         x_attempted.append(name)
-        try:
-            html = get_x('https://x.com/%s' % handle)
-        except Exception as e:  # noqa: BLE001
-            per[name] = {'ok': False, 'kind': 'x', 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
-            # a refusal of the address is 403 or 429; a 404 is about the handle and stays that handle's failure
-            if any('HTTP Error %s' % _code in str(e) for _code in X_REFUSAL_CODES):
-                x_refused.append(name)
-            channel_cache.pop(name, None)
-            continue
+        # the worker's page first, and x.com only when the wire carries nothing for this handle: the build runner is
+        # refused and the worker is not, so asking here first spends a request to learn a fact already recorded
+        html = x_pages.get(handle)
+        via = 'worker'
+        if html is not None:
+            x_from_wire += 1
+        else:
+            via = 'x.com'
+            try:
+                html = get_x('https://x.com/%s' % handle)
+            except Exception as e:  # noqa: BLE001
+                per[name] = {'ok': False, 'kind': 'x', 'error': '%s: %s' % (type(e).__name__, str(e)[:80])}
+                # a refusal of the address is 403 or 429; a 404 is about the handle and stays that handle's failure
+                if any('HTTP Error %s' % _code in str(e) for _code in X_REFUSAL_CODES):
+                    x_refused.append(name)
+                channel_cache.pop(name, None)
+                continue
         dx = {}
         parsed = parse_x_profile(html, dx)
         if not parsed:
             # the page answered and carried nothing: a profile that posted nothing, or a page that changed shape.
             # It is not a read, so it is not counted as one, and the cache entry goes so the next build asks.
             per[name] = {'ok': True, 'kind': 'x', 'posts': 0, 'yielded': False,
-                         'undated': dx.get('undated', 0),
+                         'undated': dx.get('undated', 0), 'via': via,
                          'error': 'the profile page answered and carried no post this time'}
             channel_cache.pop(name, None)
             continue
         posts[name] = parsed
         per[name] = {'ok': True, 'kind': 'x', 'posts': len(parsed), 'yielded': True,
-                     'undated': dx.get('undated', 0),
+                     'undated': dx.get('undated', 0), 'via': via,
                      'newest': max(r[0] for r in parsed),
                      'posts_24h': sum(1 for r in parsed if age_minutes(r[0], now) <= 1440),
                      'last_post_at': max(r[0] for r in parsed),
@@ -5761,6 +5856,8 @@ def main(argv):
         channel_cache[name] = {'fetched_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
                                'posts': parsed, 'newest': per[name]['newest'],
                                'per': {k: v for k, v in per[name].items() if k != 'cached'}}
+    # the two counters, counted by the worker when it has a round and by this build when it does not
+    x_wire = x_wire_counters(x_wire, x_from_wire, x_refused, now)
     # One verdict for the family, written where the next build reads it. Every profile asked answering an HTTP
     # error is the block; a build where only some profiles refused is not a block at all and keeps the channel
     # cadence, so one handle that died cannot stop the other fourteen from being read.
@@ -6113,7 +6210,7 @@ def main(argv):
     sources, not_carried, carried_x = publish_sources(per)
     sources += []  # feeds ride in their own list: the served 'sources' array stays one row per channel
     health_block = source_health_block(now, per, feed_health, items, clips, videos, stats, prev_health,
-                                       x_cache=x_cache_state)
+                                       x_cache=x_cache_state, x_wire=x_wire)
     feed_sources = feed_sources_rows(health_block, feed_health, stats)
     doc = {'schema': 1, 'block': 'news_ticker', 'updated_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
            'refreshed_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'),
@@ -6180,6 +6277,13 @@ def main(argv):
     print('channels read %d/%d, feeds read %d/%d, items %d, failed %s %s, redirected %s' % (
         log['counts']['channels_read'], len(CHANNELS), log['counts']['feeds_read'], len(FEEDS), len(items),
         log['counts']['channels_failed'], log['counts']['feeds_failed'], log['counts']['feeds_redirected']))
+    # The two counters, every build, whatever they say. A refused round and a quiet family both read as nothing in a
+    # strip; these are the numbers that tell them apart, and they are printed here rather than only stored so a run
+    # log answers the question without opening a file.
+    print('x_accounts_read %d x_accounts_refused %d from_wire %d wire_at %s wire_age_min %s' % (
+        int(x_wire.get('accounts_read') or 0), int(x_wire.get('accounts_refused') or 0), x_from_wire,
+        x_wire.get('counters_at') or x_wire.get('at') or 'none',
+        'none' if x_wire.get('age_min') is None else x_wire.get('age_min')))
     if '--dump' in args:
         for it in items:
             print('  %s  %s' % (it['published_at'], it['title_ar']))
@@ -6242,6 +6346,11 @@ def main(argv):
               # read, what it has decided it cannot read from here, and what is actually broken. `degraded_reasons`
               # names the second of those by its own counters, so a yellow status says which source family is
               # responsible instead of leaving it to the reader to open the block.
+              # the two X counters in the run report the always() status step reads, for the same reason they are
+              # printed: a refused round is a number with a time on it, not a zero with nothing beside it
+              'x_accounts_read': int(x_wire.get('accounts_read') or 0),
+              'x_accounts_refused': int(x_wire.get('accounts_refused') or 0),
+              'x_wire_at': x_wire.get('counters_at') or x_wire.get('at'),
               'sources_read': log['counts']['channels_read'] + log['counts']['feeds_read'],
               'sources_not_carried': len(_not_carried_channels) + len(_not_carried_feeds),
               'not_carried_reasons': _not_carried_reasons,

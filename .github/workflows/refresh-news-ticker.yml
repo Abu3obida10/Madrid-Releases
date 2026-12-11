@@ -60,7 +60,7 @@ jobs:
         # status is the suite's, not tee's.
         run: |
           set -o pipefail
-          python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes 2>&1 | tee /tmp/news_tests.log
+          python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes tests.test_x_wire_is_read_and_counted tests.test_the_worker_reads_the_same_fifteen_handles 2>&1 | tee /tmp/news_tests.log
       - name: Record the test failure in the repo
         # 2026-12-10: the run that went red at 13:02Z said why in the Actions log, and that log needs a token this
         # lane does not have, so the reason stayed invisible from the repo for 40 minutes while the strip aged.
@@ -85,7 +85,7 @@ jobs:
           if git diff --cached --quiet; then echo "no test log to publish"; exit 0; fi
           git commit -qm "health: the tail of the failing test step [skip ci]"
           for i in 1 2 3; do
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes' bash scripts/push.sh; then echo "test log pushed"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes tests.test_x_wire_is_read_and_counted tests.test_the_worker_reads_the_same_fifteen_handles' bash scripts/push.sh; then echo "test log pushed"; exit 0; fi
             sleep $((i*5))
             git fetch -q origin main && git reset -q --hard origin/main
             write_log
@@ -120,7 +120,7 @@ jobs:
           if git diff --cached --quiet; then echo "nothing to clear"; exit 0; fi
           git commit -qm "health: the test failure record cleared, the tests passed [skip ci]"
           for i in 1 2 3; do
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes' bash scripts/push.sh; then echo "cleared and pushed"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes tests.test_x_wire_is_read_and_counted tests.test_the_worker_reads_the_same_fifteen_handles' bash scripts/push.sh; then echo "cleared and pushed"; exit 0; fi
             sleep $((i*5))
             git fetch -q origin main && git reset -q --hard origin/main
             write_cleared
@@ -264,7 +264,7 @@ jobs:
             # four modules the Unit tests step above runs, and the gate that push.sh always runs. On one line on
             # purpose: tests/test_news_lane_saves_its_writes.py reads the push out of `if ...; then`, and a
             # declaration split across continuations moves the push to a line that starts with `bash`.
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes' bash scripts/push.sh; then
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes tests.test_x_wire_is_read_and_counted tests.test_the_worker_reads_the_same_fifteen_handles' bash scripts/push.sh; then
               python3 scripts/push_verify.py --files news.json state.json health/news_status.json
               if [ "$i" -gt 1 ] && ! check_lane_writes; then exit 1; fi
               exit 0
@@ -293,7 +293,7 @@ jobs:
           if git diff --cached --quiet; then echo "the status already says what this run did"; exit 0; fi
           git commit -qm "news: status after the push [skip ci]"
           for i in 1 2 3; do
-            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes' bash scripts/push.sh; then echo "status pushed"; exit 0; fi
+            if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_news_ticker tests.test_news_status tests.test_build_news_queue_en tests.test_news_lane_saves_its_writes tests.test_x_wire_is_read_and_counted tests.test_the_worker_reads_the_same_fifteen_handles' bash scripts/push.sh; then echo "status pushed"; exit 0; fi
             sleep $((i*5))
             git fetch -q origin main && git reset -q --hard origin/main
             python3 scripts/write_news_status.py --write

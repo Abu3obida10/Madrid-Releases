@@ -1,0 +1,245 @@
+diff --git a/worker/madrid-live.deployed b/worker/madrid-live.deployed
+index dc2944d9..9d65097c 100644
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -1,6 +1,6 @@
+---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
+-Content-Disposition: form-data; name="livescore.js"
+-
++--28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
++Content-Disposition: form-data; name="livescore.js"
++
+ // livescore.js - LiveScore as an independent source for status, minute and score.
+ // Join rule (spec 2026-12-07): a fixture's ys ids resolve to latin club names through
+ // team_canon (cid ys:<id>) and ys_names (latin -> arabic, reversed); a LiveScore row joins
+@@ -119,10 +119,10 @@ export function resolve(rows, events, idx, nowMs){
+     });
+   }
+   return byKey;
+-}
+---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
+-Content-Disposition: form-data; name="parse.js"
+-
++}
++--28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
++Content-Disposition: form-data; name="parse.js"
++
+ export function norm(s){
+   s=s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200c-\u200f\u202a-\u202e]/g,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ک/g,'ك').replace(/گ/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
+@@ -202,10 +202,10 @@ export function classifyNews(text){
+   if(RE_ANNOUNCE.test(t)) return 'announcement';
+   if(RE_SPORT.test(t)) return 'announcement';
+   return 'other';
+-}
+---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
+-Content-Disposition: form-data; name="rss.js"
+-
++}
++--28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
++Content-Disposition: form-data; name="rss.js"
++
+ // RSS news ingest for madrid-live. Draft 2026-12-05, NOT deployed.
+ // Items are shaped for the Hub's news store: {id,channel,channel_title,post_time_utc,text,link}
+ // and go through the same 12h-at-insert rule and per-channel cap as Telegram news.
+@@ -273,14 +273,14 @@ export async function rssIngest(nowMs, windowMs=12*3600e3, fetchImpl=fetch){
+     }catch(e){}
+   }));
+   return all.sort((a,b)=>Date.parse(b.post_time_utc)-Date.parse(a.post_time_utc));
+-}
+---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
+-Content-Disposition: form-data; name="sources.js"
+-
+-export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "AlwanSports", "title": "Alwan Sports", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "sport_news_6", "title": "أخبار كرة القدم | sport news", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "RealMadridWorldHD", "title": "عالم ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Milan_Arabic", "title": "🔴 ميلان بالعربية ⚫️", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "Madrid50k", "title": "ريال مدريد بالعربية️️³⁶. ¹⁵🏆", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ReallMadridNews", "title": "ريال مدريد نيوز", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "RealMadridNewsHD", "title": "ريال مدريد نيوز HD", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Arsenal_Arabic_Channel", "title": "ارسنال بالعربي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Ahly_News72", "title": "الاهلي المصري | Al Ahly News", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "PSG_Arabic_3", "title": "باريس سان جيرمان بالعربية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "mercato077", "title": "ميركاتو - Mercato", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "koraa_plus11", "title": "كورة بلس", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "c77m2", "title": "أخبار الكورة", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "news_koora", "title": "اخبار كرة القدم العالمية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "arab_football", "title": "اخبار كرة العرب", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ahlinews7", "title": "أخبار الأهلي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "SPLHD", "title": "الدوري السعودي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}, {"handle": "infosat44", "title": "SERVERS SHARING INFO SAT", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ZTT9I", "title": "اخبار ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "OWSR_3", "title": "OWSR", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "connecttechnologyplus", "title": "Connect technology Plus", "cadence_s": 60, "role": "news, corroboration only"}]};
+---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
+-Content-Disposition: form-data; name="worker.js"
+-
++}
++--28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
++Content-Disposition: form-data; name="sources.js"
++
++export default {"default_cadence_s": 30, "channels": [{"handle": "onsidear2", "title": "اهداف المباريات ⚽️⚽️", "cadence_s": 12, "role": "goals"}, {"handle": "magicoo3", "title": "أهداف المباريات | magico", "cadence_s": 6, "role": "goals"}, {"handle": "matches_today2", "title": "مباريات اليوم", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "AlwanSports", "title": "Alwan Sports", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "sport_news_6", "title": "أخبار كرة القدم | sport news", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Offsideahdaff", "title": "OFFSIDE | أخبار الكرة و أهداف", "cadence_s": 6, "role": "goals"}, {"handle": "Europaking_md26", "title": "اهداف الكرة العالمية", "cadence_s": 12, "role": "goals"}, {"handle": "YSMSPRZ72", "title": "أهداف المباريات | YSM Sports", "cadence_s": 12, "role": "goals"}, {"handle": "Koortk_Goals", "title": "أهداف وتغطية كورتك ⚽️", "cadence_s": 6, "role": "goals"}, {"handle": "OffsideOffside1", "title": "𝘔𝘦𝘥𝘪𝘢 𝘖𝘧𝘧𝘴𝘪𝘥𝘦", "cadence_s": 12, "role": "goals"}, {"handle": "MEDIAYSMSPORTS1", "title": "YSM SPORTS | الميديا", "cadence_s": 6, "role": "goals"}, {"handle": "d_s29", "title": "Sports Designs", "cadence_s": 120, "role": "schedule/broadcast, not goals"}, {"handle": "RealMadrIdArabic18", "title": "ريال مدريد بالعربي 💯💢", "cadence_s": 12, "role": "goals"}, {"handle": "RealMadridWorldHD", "title": "عالم ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Milan_Arabic", "title": "🔴 ميلان بالعربية ⚫️", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Akhbar_Alkora", "title": "⚽اخبار الكرة العالمية⚽", "cadence_s": 12, "role": "goals"}, {"handle": "Madrid50k", "title": "ريال مدريد بالعربية️️³⁶. ¹⁵🏆", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ReallMadridNews", "title": "ريال مدريد نيوز", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "RealMadridNewsHD", "title": "ريال مدريد نيوز HD", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Arsenal_Arabic_Channel", "title": "ارسنال بالعربي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "Ahly_News72", "title": "الاهلي المصري | Al Ahly News", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "PSG_Arabic_3", "title": "باريس سان جيرمان بالعربية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "mercato077", "title": "ميركاتو - Mercato", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "koraa_plus11", "title": "كورة بلس", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "c77m2", "title": "أخبار الكورة", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "news_koora", "title": "اخبار كرة القدم العالمية", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "arab_football", "title": "اخبار كرة العرب", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ahlinews7", "title": "أخبار الأهلي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "SPLHD", "title": "الدوري السعودي", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "GOOL53", "title": "اهداف المباريات", "cadence_s": 12, "role": "goals"}, {"handle": "FASTERGOALEGYY", "title": "اهداف الدوري المصري | FG", "cadence_s": 12, "role": "goals"}, {"handle": "infosat44", "title": "SERVERS SHARING INFO SAT", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "ZTT9I", "title": "اخبار ريال مدريد", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "OWSR_3", "title": "OWSR", "cadence_s": 60, "role": "news, corroboration only"}, {"handle": "connecttechnologyplus", "title": "Connect technology Plus", "cadence_s": 60, "role": "news, corroboration only"}]};
++--28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
++Content-Disposition: form-data; name="worker.js"
++
+ import {parse2,key,attribute,norm,sim,classifyNews} from './parse.js';
+ import { rssIngest } from './rss.js';
+ import CFG from './sources.js';
+@@ -594,13 +594,13 @@ export class Hub{
+       // which excludes kicks. A goal-event count is not safe there either: Spain U17 v Argentina U17 published 2-3 because
+       // one Argentina kick was logged as a goal at minute 120. No Tr means no score - null, and score_state says why.
+       if(__kicks){ if(__lf0&&Array.isArray(__lf0.score)){ hg=__lf0.score[0]; ag=__lf0.score[1]; scoreSource='livescore_tr'; } else { hg=null; ag=null; scoreSource=null; scoreState='penalties_unknown'; } }
+-      // 2026-12-11 (parent): `score_is_current` is gone from this row. It was computed as
+-      // `!!scoreSource && scoreSource !== '365_goal_events'`, which measures where the score came from and calls it
+-      // current: on the 16:10Z served ticks it read true on 233 finished rows whose score had been read 6.7 days
+-      // earlier. Nothing in the app reads it - `git grep score_is_current` is empty on all ten branches (main,
+-      // release, alpha25/alpha26, preview-*, live-score-from-lane, match-details-lane, standings-wip) - so the
+-      // honest change is removal, not a second meaning for the same word. Freshness has its own fields: `stale`,
+-      // `score_read_age_s`, `read_at_utc`, and `stale` already says so for a live row past 180 s.
++      // 2026-12-11 (parent): `score_is_current` is gone from this row. It was computed as
++      // `!!scoreSource && scoreSource !== '365_goal_events'`, which measures where the score came from and calls it
++      // current: on the 16:10Z served ticks it read true on 233 finished rows whose score had been read 6.7 days
++      // earlier. Nothing in the app reads it - `git grep score_is_current` is empty on all ten branches (main,
++      // release, alpha25/alpha26, preview-*, live-score-from-lane, match-details-lane, standings-wip) - so the
++      // honest change is removal, not a second meaning for the same word. Freshness has its own fields: `stale`,
++      // `score_read_age_s`, `read_at_utc`, and `stale` already says so for a live row past 180 s.
+       else { hg=m.h-held.filter(e=>e.team==='home').length; ag=m.a-held.filter(e=>e.team==='away').length; scoreSource='365_score'; } const hn=held.filter(e=>e.team===null).length; ms[k]={held_events:held.length,minute:m.minute??null,minute_text:m.minute_text??null,minute_at:m.minute_at??null,read_at_utc:(m.lastSeenAt?new Date(m.lastSeenAt).toISOString():null),status_text:(m.status365==='FT'&&(ph||pa))?'After Penalties':((m.status==='LIVE'||m.status365==='LIVE'||m.status365==='HT')?(m.status365_text??null):((ph||pa)?'After Penalties':null)),status:m.status365||m.status,status_source:m.status365?'365scores':'schedule',score_365_folded:{home:m.h,away:m.a,includes:(ph||pa)?'penalties':null,note:'raw 365scores score field; it folds shootout kicks in, so it is not the match score'},shootout:(ph||pa)?{home:ph,away:pa}:null,covered_by:{telegram:m.seen.some(x=>x.source.startsWith('tg:'))?'seen':'not_seen_yet','365scores':(m.seen.some(x=>String(x.source).startsWith('365:'))||Object.entries(MAP365).some(([id,kk])=>kk===k&&this.st.s365&&this.st.s365[id]))?'seen':'not_mapped_or_not_live'},home_goals:hg,away_goals:ag,score_source:scoreSource,score_state:scoreState,last_event_seq:vis.length?Math.max(...vis.map(e=>e.seq)):0,events:vis,confidence:{score:mlConf(m,(lastLive(m)&&lastLive(m).sources)||[]),baseline:m.baseline},seen_by:m.seen,stale:(now-(m.lastSeenAt||0))>180e3 && (m.status365||m.status)==='LIVE'}; const __lf=__lf0; if(__lf){ ms[k].livescore={status:__lf.status,minute:__lf.minute,status_word:__lf.status_word,score:__lf.score,kickoff_utc:__lf.kickoff_utc,home_latin:__lf.home_latin,away_latin:__lf.away_latin}; if(__lf.status&&(!ms[k].status||ms[k].status==='delayed'||ms[k].status==='not_started')){ ms[k].status=__lf.status; ms[k].status_source='livescore'; } if(ms[k].minute==null&&__lf.minute!=null){ ms[k].minute=__lf.minute; ms[k].minute_source='livescore'; } { const row=ms[k]; const ptx=String(row.status_text||''); const lsSt=(__lf&&__lf.status)||null; let phs=null;
+         // 2026-12-07 (parent 19:07Z): a source can stop the clock while its status still reads LIVE - a shootout,
+         // a suspension, the extra-time break. Drawing "120'" through a fifteen-minute shootout reads as a frozen
+@@ -1588,8 +1588,109 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
+ }
+ const __RL = new Map(); function __rlOk(ip){ const k = Math.floor(Date.now() / 60000); let r = __RL.get(ip); if (!r || r.k !== k) { r = { k: k, n: 0 }; __RL.set(ip, r); if (__RL.size > 20000) __RL.clear(); } r.n++; return r.n <= 300; }
+ const __UAC={since:new Date().toISOString(),n:0,ua:{},p:{},ips:{}}; let __healT=0;
+-export default { async scheduled(ev,env,ctx){ try{ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ const url=new URL(req.url); const _rip = req.headers.get("cf-connecting-ip") || "?";
++// 2026-12-11 (parent): the fifteen X profiles are refused by the build runner and answered by this worker's own
++// egress. Measured 15:52Z: GET x.com/Fotball_Today answers 403 from GitHub and 200 with 166,649 bytes from a host
++// that is not GitHub, and the page carries the posts the build's parser splits on. So the read moves here, the
++// pages it got are written to one file, and the build parses that file with the parser it already trusts instead
++// of asking x.com and being refused. Public read only: one GET per handle, no login, no cookie, no token, and
++// nothing retried inside a round.
++// Two files, because a read and a count are different facts. The pages file is written only when at least one
++// handle carried a post, so a refused round never replaces a good file with an empty one that reads like "no
++// news". The counters file is written on every round, refusals included, so a refused round is a number with a
++// time on it - x_accounts_read 0, x_accounts_refused 15, at 15:52Z - and never a zero with no date.
++const X_WIRE_FILE = 'x_wire.json';
++const X_WIRE_STATUS_FILE = 'x_wire_status.json';
++// one round per five minutes at most, whatever fires the tick: the same fifteen pages are worth no more than that
++const X_WIRE_MINUTES = 5;
++const X_WIRE_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
++// The list is the build's X_HANDLES, copied here because the worker cannot import it. tests/test_the_worker_reads_the_same_fifteen_handles.py
++// reads both lists and fails when they differ, so the copy cannot drift without a red test naming it.
++const X_WIRE_HANDLES = ['mi2040mim', 'mj_aldamkhi', 'TOSPORTHD', 'kuwaity__10', 'euroAS2020', 'Fotball_Today',
++  'ASK_JEDDAH2018', '7ASRI_SPORTS', 'MOCODE11', 'eisa_news', 'Saad_iQ7', 'Siiros2', 'SfrSport_', 'Khzammm',
++  'ml3b_football'];
++
++async function __xWirePut(env, file, text) {
++  const rec = {file: file, bytes: text.length, updated_at: new Date().toISOString(), source: 'x-wire', content: text};
++  await env.LIVE.put('f:' + file, JSON.stringify(rec));
++  return rec;
++}
++
++// One GET per handle. A page that answers 200 and carries no `created_at_ms` carried no post: the same marker the
++// build's parser splits on decides both, so the two sides cannot disagree about what a read is.
++async function __xWireRound(env, handles) {
++  const pages = {}, refused = {}, readRows = [];
++  let read = 0, refusedN = 0;
++  for (const raw of handles) {
++    const h = String(raw || '').trim().replace(/^@/, '');
++    if (!/^[A-Za-z0-9_]{1,15}$/.test(h)) continue;
++    try {
++      const r = await fetch('https://x.com/' + h, {headers: {'user-agent': X_WIRE_UA, 'accept-language': 'ar,en;q=0.8', 'accept': 'text/html,application/xhtml+xml'}, redirect: 'follow', signal: AbortSignal.timeout(15000)});
++      const t = await r.text();
++      const posts = (t.match(/created_at_ms/g) || []).length;
++      const at = new Date().toISOString();
++      if (r.status === 200 && posts > 0) {
++        pages[h] = {status: r.status, bytes: t.length, posts: posts, fetched_at: at, html: t};
++        readRows.push({handle: h, status: r.status, bytes: t.length, posts: posts, fetched_at: at});
++        read++;
++      } else {
++        refused[h] = {status: r.status, bytes: t.length, posts: posts, at: at,
++          error: r.status === 200 ? 'answered 200 and carried no post' : ('HTTP ' + r.status)};
++        refusedN++;
++      }
++    } catch (e) {
++      refused[h] = {status: null, error: String(e).slice(0, 120), at: new Date().toISOString()};
++      refusedN++;
++    }
++  }
++  const status = {schema: 1, written_at: new Date().toISOString(), accounts_asked: handles.length,
++    accounts_read: read, accounts_refused: refusedN, read: readRows, refused: refused};
++  await __xWirePut(env, X_WIRE_STATUS_FILE, JSON.stringify(status));
++  if (read > 0) {
++    await __xWirePut(env, X_WIRE_FILE, JSON.stringify({schema: 1, written_at: status.written_at,
++      accounts_read: read, accounts_refused: refusedN, accounts: pages}));
++  }
++  return status;
++}
++
++// The tick the worker already runs, gated to one round per X_WIRE_MINUTES so the cron's own cadence does not
++// decide how many times a minute fifteen pages are fetched.
++async function __xWireTick(env) {
++  try {
++    const last = await env.LIVE.get('f:' + X_WIRE_STATUS_FILE);
++    if (last) {
++      // the stored record wraps the round's own JSON in `content`, so the clock is one level in
++      let at = null;
++      try { at = JSON.parse(JSON.parse(last).content || '{}').written_at; } catch (e) {}
++      const age = Date.now() - Date.parse(at || 0);
++      if (isFinite(age) && age < X_WIRE_MINUTES * 60000) return null;
++    }
++  } catch (e) {}
++  return await __xWireRound(env, X_WIRE_HANDLES);
++}
++
++export default { async scheduled(ev,env,ctx){ try{ const _id=env.HUB.idFromName('hub13'); const _o=env.HUB.get(_id); ev.waitUntil(_o.fetch('https://do/start').then(r=>r.text()).catch(()=>{})); }catch(e){} try{ ev.waitUntil(__xWireTick(env).catch(()=>{})); }catch(e){} }, async fetch(req,env,ctx){ const url=new URL(req.url); const _rip = req.headers.get("cf-connecting-ip") || "?";
+   try{ const __u=(req.headers.get('user-agent')||'none').slice(0,48); __UAC.n++; __UAC.ua[__u]=(__UAC.ua[__u]||0)+1; __UAC.p[url.pathname]=(__UAC.p[url.pathname]||0)+1; __UAC.ips[_rip]=(__UAC.ips[_rip]||0)+1; }catch(e){}
++  // 2026-12-11 (parent): the X wire. Two public reads and one locked trigger, all here so the build never asks
++  // x.com and never holds a key. /x_wire.json is the pages this worker read; /x_wire_status.json is the counters
++  // of its last round, written even when that round was refused. Both are public because they carry public posts
++  // and nothing else, and both say not_written_yet rather than answering an empty file.
++  if(url.pathname==='/x_wire.json'||url.pathname==='/x_wire_status.json'){
++    const __wf=url.pathname.slice(1);
++    let __wr=null; try{ const __wg=await env.LIVE.get('f:'+__wf); if(__wg) __wr=JSON.parse(__wg); }catch(e){}
++    if(!__wr||typeof __wr.content!=='string') return new Response(JSON.stringify({ok:false,error:'not_written_yet',file:__wf}),{status:404,headers:{'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':'*'}});
++    return new Response(__wr.content,{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*','x-written-at':String(__wr.updated_at||''),'x-bytes':String(__wr.bytes||0)}});
++  }
++  // the same round on demand, for the one call that proves it and for a publisher who wants it now. Locked by
++  // env.PUBLISH_KEY in the x-publish-key header; without it this answers exactly like any unknown path.
++  if(url.pathname==='/v1/x-read'){
++    if(req.headers.get('x-publish-key')!==env.PUBLISH_KEY) return new Response(JSON.stringify({ok:false,error:'not_found',service:'madrid-live',path:'/v1/x-read'}),{status:404,headers:{'content-type':'application/json','cache-control':'no-store'}});
++    try{
++      const __xs=await __xWireRound(env,X_WIRE_HANDLES);
++      return new Response(JSON.stringify({ok:true,written_at:__xs.written_at,accounts_asked:__xs.accounts_asked,accounts_read:__xs.accounts_read,accounts_refused:__xs.accounts_refused,read:__xs.read,refused:__xs.refused}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}});
++    }catch(e){
++      return new Response(JSON.stringify({ok:false,error:String(e).slice(0,160)}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}});
++    }
++  }
+   // 2026-12-09 (parent 02:55Z): TEMPORARY proof route for the self-heal guard. Locked by env.PUBLISH_KEY in
+   // the x-heal-key header; without it this answers exactly like any unknown path. Removed in the next deploy.
+   if(url.pathname==='/selfheal'){ if(req.headers.get('x-heal-key')!==env.PUBLISH_KEY) return new Response(JSON.stringify({ok:false,error:'not_found',service:'madrid-live',path:'/selfheal'}),{status:404,headers:{'content-type':'application/json','cache-control':'no-store'}}); const __fo=url.searchParams.get('force')==='1'?'?force=1':''; const __r=await env.HUB.get(env.HUB.idFromName('hub13')).fetch('https://do/selfheal'+__fo); const __b=await __r.text(); return new Response(__b,{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}}); }
+@@ -1758,14 +1859,14 @@ function __lvDirFile(file) {
+ // generated_utc 2026-12-05T23:53:00Z with window_to_utc 2026-12-07T05:53:00Z, and cycle_decisions.json carries
+ // heartbeat_at 2026-12-05T23:53:32Z. Neither has a writer in CI. They are served because a 404 is not a
+ // retirement notice, it is an empty screen, and their own fields carry how old they are.
+-// ys_cards.json (2026-12-11): no reader, and no producer since 2026-12-08T22:17:12Z. Measured on the app newest
+-// branch (release, 2026-12-06): the name appears three times, all of them doc comments in
+-// core-contracts/src/main/kotlin/com/uobidah/madridtv/contracts/Published.kt describing row types, and nowhere as a
+-// load() or a URL. In this repo only live_job.py (its writer) and make_state.py name it. It was served, so /v1/files
+-// listed it as a live file while it carried a four-day-old stamp. The undo is removing the name from this set; the
+-// file stays in the repo and the lane that writes it is unchanged.
+-// The live card and the channel/studio switches on it are what will need this file (todo-01M98FNTRA1N16KJDZ0CFWZYMB),
+-// so this is a hide, not a retirement: it comes back to the served set when it has a producer and a reader at the same time.
++// ys_cards.json (2026-12-11): no reader, and no producer since 2026-12-08T22:17:12Z. Measured on the app newest
++// branch (release, 2026-12-06): the name appears three times, all of them doc comments in
++// core-contracts/src/main/kotlin/com/uobidah/madridtv/contracts/Published.kt describing row types, and nowhere as a
++// load() or a URL. In this repo only live_job.py (its writer) and make_state.py name it. It was served, so /v1/files
++// listed it as a live file while it carried a four-day-old stamp. The undo is removing the name from this set; the
++// file stays in the repo and the lane that writes it is unchanged.
++// The live card and the channel/studio switches on it are what will need this file (todo-01M98FNTRA1N16KJDZ0CFWZYMB),
++// so this is a hide, not a retirement: it comes back to the served set when it has a producer and a reader at the same time.
+ const __LV_HIDDEN = new Set(["ys_cards.json"]);
+ // cycle_decisions.json (parent 2026-12-08 06:29Z): the retired publisher lane's decision log. The app lane
+ // measured 0 hits in launcher/src/main and 0 in the tests; nothing reads it. It is deliberately NOT hidden from
+@@ -2336,10 +2437,10 @@ async function liveRoutes(req, env, u) {
+   const headers = { "x-file": r.file, "x-published-at": r.updated_at, "x-content-sha256": r.sha256, "x-cycle-at": cyc || r.cycle_at || "", etag, "cache-control": "no-store", ...__stale };
+   if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
+   return new Response(r.content, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, ...__kvHdr() } });
+-}
+---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
+-Content-Disposition: form-data; name="detail.js"
+-
++}
++--28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71
++Content-Disposition: form-data; name="detail.js"
++
+ // detail.js: pure helpers for lineups, cards, substitutions and scorer-name joins.
+ // No network, no state. worker.js owns scheduling and storage.
+ 
+@@ -2429,5 +2530,5 @@ export function resolveGoals(evs, rows) {
+ // compact rows kept in state
+ export function compactRows(scorers) {
+   return (scorers || []).map(s => ({ name: s.player_name_ar || null, side: s.side, minute: s.minute ?? null, type: s.type ?? null, photo: s.photo || null, assist: s.assist_ar || null, unverified: !!s.unverified }));
+-}
+---28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71--
++}
++--28aac12475e430602e97917aa5c66926475fb2d15e85e791361b24d5bf71--

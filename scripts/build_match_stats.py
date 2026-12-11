@@ -48,6 +48,7 @@ from match_identity import app_stats_key  # noqa: E402
 import lineup_index_merge  # noqa: E402  this run's row changes onto match_stats.json at the write
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
 import publish_guard  # noqa: E402  the one predicate for "a page the owner's rule forbids", shared with the gate
+import published_state  # noqa: E402  the one state dictionary (docs/state-contract.md): the three axes, §S4
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get('REPO_ROOT') or os.path.dirname(HERE)
@@ -2342,6 +2343,8 @@ def main():
     if len(_pub_empty) != len([m for m in kept.values()
                                if m.get('state') != 'id_unverified' and not m.get('stats')]):
         print('stats empty: THE TWO NUMBERS DISAGREE - the count is not the file')
+    _stats_key_ignored = published_state.stats_key_ignored({'matches': list(kept.values())})
+    _stat_value_not_numeric = published_state.stat_value_not_numeric({'matches': list(kept.values())})
     doc = {
         'schema': 1,
         'block': 'match_stats',
@@ -2386,6 +2389,12 @@ def main():
             'ys_only': ys_counts['ys_only'],
             'ys_number_unverified': ys_counts['unverified'],
             'stats_unverified_id': ys_counts['stats_demoted'],
+            # 2026-12-11 (state contract §7.1, §S4): two counters the app's own reader makes necessary. `Books.kt`
+            # shows only the fourteen keys in its SHOW list and drops any stat row whose home or away is not a
+            # number (`toDoubleOrNull() ?: continue`). Both facts are published as numbers instead of being
+            # discovered by a reader who wonders why a row is missing.
+            'stats_key_ignored': _stats_key_ignored,
+            'stat_value_not_numeric': _stat_value_not_numeric,
         },
         # the keys themselves, capped and with the real total beside the cap so a truncated list is never read as
         # the whole of it
@@ -2515,6 +2524,12 @@ def main():
     print('SOURCE_RECORDED %d value(s) keep their number and record the page as not permitted' % _recorded)
     print('H2H_SOURCE %d meeting(s) now say they have no recorded source' % _marked)
     write_attempt(doc, nonnull(doc), False)
+    # 2026-12-11 (state contract §S4): the three axes beside the row's own `state`, which keeps its word because the
+    # app reads none of this. `stats` was the field with 40 empty rows and no reason; every row now carries one.
+    _shaped = published_state.shape_stats_rows(doc)
+    print('state contract: %d row(s) carry match_status, provenance_state and fields{stats} | '
+          'stats_key_ignored %d | stat_value_not_numeric %d'
+          % (_shaped, _stats_key_ignored, _stat_value_not_numeric))
     doc['last_read_at'] = now_z()
     _changed, _marker = save_feed(out_path, doc,
                                   content=lambda d: {k: v for k, v in d.items() if k != 'last_read_at'})

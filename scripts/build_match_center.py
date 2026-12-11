@@ -6935,6 +6935,31 @@ def mark_state_gated_absence(doc):
     return changed
 
 
+def shape_the_rows(doc):
+    """Add the state contract's fields to every row, and move nothing the launcher reads.
+
+    docs/state-contract.md Annex B: `provenance_state`, `match_status`, `reads{}` and `fields{}` are added beside the
+    row's own fields. `state` keeps its old value on purpose - Real-TV build-240 `LiveMatch.kt:232` compares
+    `state == "appended_by_mirror"` to decide whether the score is confirmed, so renaming it here would change a
+    screen without changing a field. It leaves in the release whose app reads `provenance_state`.
+    """
+    try:
+        import published_state as P
+    except ImportError:  # running from another cwd
+        import sys as _sys
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import published_state as P
+    added = ('provenance_state', 'match_status', 'carried_from', 'reads', 'fields')
+    count = 0
+    for row in doc.get('matches') or []:
+        shaped = P.shape_row(row)
+        for key in added:
+            if key in shaped:
+                row[key] = shaped[key]
+        count += 1
+    return count
+
+
 def main(argv=None):
     # The attempt record lives in one module because sixteen guards write it now. This builder called it without
     # importing it, so the call at the end of main raised NameError and the file was never written: at 237c11d33 a
@@ -7254,6 +7279,9 @@ def main(argv=None):
     if _banned:
         print('provenance: %d reference(s) were on a host the owner forbids and now say so on the row'
               % len(_banned))
+    _shaped = shape_the_rows(doc)
+    print('state contract: %d row(s) carry provenance_state, match_status and fields{} beside what the app reads'
+          % _shaped)
     changed, marker = save_feed(CENTER, doc)
     print('wrote match_center.json at %s (changed: %s)' % (marker, changed))
     return 0

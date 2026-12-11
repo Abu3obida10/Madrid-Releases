@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Every file a lane writes has a consumer (contract §13).
+
+Measured 2026-12-11: six published things were written and never read in one day, and each one was a separate
+surprise.
+
+  MATCH_CENTER_CHANNELS_ARRAY   a flag nothing set, so a field the app reads was never published
+  player_names_ar.json          copied by player_stats instead of asked for
+  live_news.json                published with no reader in the app
+  match_live.json               published with no screen reading it
+  ys_match_page.json            a writer with no reader until it was given one the day before
+
+Six in one day is not six mistakes; it is the absence of a table saying who reads what. This guard is that table,
+measured from the code: for every published file, which scripts write it and which scripts read it, plus the
+readers that live in the app (data/app_readers.json, which is written from the app's own source and reviewed by a
+person, because this guard cannot see Kotlin).
+
+It judges files, not scripts: a script that writes and reads is normal, and what matters is whether the FILE has a
+reader at all.
+
+Usage:
+  check_every_written_file_has_a_reader.py              report, exit 0
+  check_every_written_file_has_a_reader.py --json       one JSON object
+  check_every_written_file_has_a_reader.py --enforce    exit 1 when a published file has no reader anywhere
+"""
+import argparse
+import ast
+import json
+import os
+import sys
+
+ROOT = os.environ.get('MR_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.join(ROOT, 'scripts')
+APP_READERS = os.path.join(ROOT, 'data', 'app_readers.json')
+
+# The index of the tree is not served data and has no reader by design; it is read by people and by the publisher.
+NOT_SERVED = {'state.json', 'manifest.json'}
+
+WRITE_CALLS = {'save_feed', 'dump', 'write_text', 'write_bytes', 'write'}
+READ_CALLS = {'load', 'loads', 'read_text', 'read'}
+
+
+def _literals(node):
+    """Every string constant in this call's arguments, including os.path.join(...)."""
+    out = []
+    for arg in list(node.args) + [kw.value for kw in node.keywords]:
+        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            out.append(arg.value)
+        elif isinstance(arg, ast.Call):
+            out.extend(_literals(arg))
+    return out
+
+
+def _json_names(strings):
+    return {s for s in strings if s.endswith('.json') and '/' not in s}
+
+
+def scan(path):
+    """(writes, reads) for one script: the json file names it opens for writing, and for reading."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            tree = ast.parse(fh.read())
+    except (OSError, SyntaxError):
+        return set(), set()
+    # a path built once and used later: `p = os.path.join(ROOT, 'x.json')` then `save_feed(p)`
+    bound = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            names = _json_names(_literals(node.value)) if isinstance(node.value, ast.Call) else set()
+            if not names and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                names = _json_names({node.value.value})
+            if names:
+                bound[node.targets[0].id] = names
+    writes, reads = set(), set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = getattr(node.func, 'attr', getattr(node.func, 'id', ''))
+        names = _json_names(_literals(node))
+        if not names:
+            for arg in node.args:
+                if isinstance(arg, ast.Name) and arg.id in bound:
+                    names |= bound[arg.id]
+        if not names:
+            continue
+        if name in ('save_feed', 'dump', 'write_text', 'write_bytes'):
+            writes |= names
+        elif name == 'open':
+            mode = ''
+            if len(node.args) > 1 and isinstance(node.args[1], ast.Constant):
+                mode = str(node.args[1].value)
+            for kw in node.keywords:
+                if kw.arg == 'mode' and isinstance(kw.value, ast.Constant):
+                    mode = str(kw.value.value)
+            (writes if any(c in mode for c in 'wax+') else reads).update(names)
+        elif name in READ_CALLS:
+            reads |= names
+    return writes, reads
+
+
+def published_files():
+    out = []
+    for name in sorted(os.listdir(ROOT)):
+        if name.endswith('.json') and name not in NOT_SERVED:
+            out.append(name)
+    health = os.path.join(ROOT, 'health')
+    if os.path.isdir(health):
+        for name in sorted(os.listdir(health)):
+            if name.endswith('.json'):
+                out.append('health/' + name)
+    return out
+
+
+def app_readers():
+    try:
+        with open(APP_READERS, encoding='utf-8') as fh:
+            return json.load(fh) or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def workflow_mentions():
+    """Files that name each published file. A mention is NOT a consumer: `git add live_news.json` names the file and
+    reads nothing, and the guard cannot tell a `jq` from a `git add` without parsing shell. So the count is published
+    beside the verdict and never counted as a reader - the difference between "nobody reads it" and "a workflow step
+    names it" is written down rather than folded into one number (§8.3)."""
+    out = {}
+    wf = os.path.join(ROOT, '.github', 'workflows')
+    if not os.path.isdir(wf):
+        return out
+    for name in sorted(os.listdir(wf)):
+        if not name.endswith(('.yml', '.yaml')):
+            continue
+        try:
+            with open(os.path.join(wf, name), encoding='utf-8') as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        for base in set(__import__('re').findall(r'([a-z0-9_]+(?:/[a-z0-9_]+)?\.json)', text)):
+            out.setdefault(os.path.basename(base), set()).add(name)
+    return out
+
+
+def build_report():
+    writers, readers = {}, {}
+    for name in sorted(os.listdir(SCRIPTS)):
+        if not name.endswith('.py'):
+            continue
+        w, r = scan(os.path.join(SCRIPTS, name))
+        for f in w:
+            writers.setdefault(f, []).append('scripts/' + name)
+        for f in r:
+            readers.setdefault(f, []).append('scripts/' + name)
+    app = app_readers()
+    mentions = workflow_mentions()
+    files = {}
+    for name in published_files():
+        base = os.path.basename(name)
+        w = sorted(writers.get(base, []))
+        r = sorted(readers.get(base, []))
+        a = sorted(app.get(base, []))
+        files[name] = {
+            'writers': w,
+            'script_readers': r,
+            'app_readers': a,
+            'workflow_mentions': sorted(mentions.get(base, [])),
+            'has_a_consumer': bool(r or a),
+            'has_a_writer': bool(w),
+        }
+    return files
+
+
+def main(argv):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--json', action='store_true')
+    parser.add_argument('--enforce', action='store_true')
+    args = parser.parse_args(argv)
+    files = build_report()
+    orphans = sorted(n for n, f in files.items() if not f['has_a_consumer'])
+    unwritten = sorted(n for n, f in files.items() if not f['has_a_writer'])
+    report = {
+        'contract': 'docs/state-contract.md §13',
+        'files': files,
+        'totals': {
+            'published_files': len(files),
+            'sources_without_consumer': len(orphans),
+            'files_without_a_writer': len(unwritten),
+        },
+        'sources_without_consumer': orphans,
+    }
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=1, sort_keys=True))
+    else:
+        print('published files: %d' % len(files))
+        print('sources_without_consumer: %d' % len(orphans))
+        for name in orphans:
+            f = files[name]
+            print('  ! %-38s writers: %-52s named by %d workflow step file(s)'
+                  % (name, ', '.join(f['writers']) or 'none in scripts/', len(f['workflow_mentions'])))
+        print('files without a writer: %d' % len(unwritten))
+        for name in unwritten[:12]:
+            print('  ? %s' % name)
+        judged = len(files)
+        print('judged %d · accepted %d · refused %d · sources_without_consumer %d'
+              % (judged, judged - len(orphans), len(orphans), len(orphans)))
+        print('RESULT: %s' % ('CLEAN' if not orphans else 'ORPHANS'))
+    if args.enforce and orphans:
+        for name in orphans:
+            print('::error::%s is published and nothing reads it' % name)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

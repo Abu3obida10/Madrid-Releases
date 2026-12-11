@@ -270,6 +270,25 @@ def lane_body(doc):
     return {k: v for k, v in doc.items() if k not in LANE_MARKER_FIELDS}
 
 
+def shape_live_rows(live):
+    """Add the state contract's fields to every match_live row (docs/state-contract.md Annex B)."""
+    try:
+        import published_state as P
+    except ImportError:  # running from another cwd
+        import sys as _sys
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import published_state as P
+    added = ('provenance_state', 'match_status', 'carried_from', 'reads', 'fields')
+    count = 0
+    for row in live.get('rows') or []:
+        shaped = P.shape_row(row)
+        for key in added:
+            if key in shaped:
+                row[key] = shaped[key]
+        count += 1
+    return count
+
+
 def publish_lane(root, lane, now=None, state=None):
     """Write live_ticks.json with an honest header, and stay quiet when only the clock moved.
 
@@ -1471,6 +1490,10 @@ def main():
     # The ys ids are already on the row; publish them under the names the app uses. Never invent one - a row
     # without an id keeps null and is counted, because a guessed identity is worse than none.
     finish_rows(live, a.root)
+    # docs/state-contract.md Annex B: the same shape match_center gets, added beside the fields the app reads and
+    # moving none of them. `state` keeps its literal value for the same reason: the app compares it.
+    _shaped = shape_live_rows(live)
+    print('state contract: %d match_live row(s) carry provenance_state, match_status and fields{}' % _shaped)
     ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served

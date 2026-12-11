@@ -73,6 +73,23 @@ jobs:
       # that publishes.
       GUARDS: |
         scripts/guard_callers.py --lane .github/workflows/guards.yml --lane .github/workflows/guards-worker.yml
+        # 2026-12-11 (state contract §10, first of its guards): a guard that writes is a build step with a verdict
+        # attached. check_match_satellite.py wrote data/satellite_coverage.json on every run inside make_state.py,
+        # so every lane started dirty, push.sh refused, and publishing stopped for 27 minutes. This line answers
+        # both questions statically: does anything make_state.py runs write inside the tree, and which guards do.
+        # Report mode on purpose: it fails today on derive_match_satellite.py (which rewrites
+        # match_satellite_verified.json inside make_state) and on five guards that write their own measurement. A
+        # guard nobody can pass is the defect it is checking for, so the line is --enforce only when the chain is
+        # clean.
+        scripts/check_a_build_does_not_write_the_tree.py
+        # 2026-12-11 (state contract §9, §11): every published file measured against the contract, one number per
+        # file, printed as JSON for the step that publishes health/state_contract.json in its own commit. Report
+        # mode: no file carries `state_contract` yet, so there is nothing to enforce.
+        scripts/state_contract_guard.py
+        # 2026-12-11 (state contract §13): every published file names its consumers. Six things were written and read
+        # by nothing in one day, and each was found by hand. Report mode: the number is the point, and 27 files are
+        # orphans on the day this landed.
+        scripts/check_every_written_file_has_a_reader.py
         scripts/canon_writer_guard.py
         scripts/centre_guard.py
         # 2026-12-11: every channel the centre carries has to be in the channel file the app reads. A published

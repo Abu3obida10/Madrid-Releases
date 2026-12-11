@@ -160,7 +160,7 @@ class TheGateNamesTwoKeysForOneMatch(unittest.TestCase):
         self.assertEqual([], [e for e in res['errors'] if e['check'] == 'scorer_rows_two_keys_one_match'])
 
     def test_the_check_has_a_decided_severity(self):
-        self.assertIn('scorer_rows_two_keys_one_match', V.FAILING_CHECKS | V.REPORTING_CHECKS,
+        self.assertIn('scorer_rows_two_keys_one_match', V.FAILING_CHECKS,
                       'a check nobody classified is the silent default this gate refuses')
 
     def test_the_served_file_reads_zero(self):

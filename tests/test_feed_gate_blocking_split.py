@@ -132,7 +132,7 @@ class TheBlockingSetIsTheWholeOfTheDifference(unittest.TestCase):
         # a publish. It reports now, by name, as channel-only. The direction that is a defect blocks instead: a
         # centre key the channels file does not carry, where the centre says there is a fixture and the lane that
         # feeds it has nothing.
-        self.assertEqual(set(V.FAILING_CHECKS), {'score_read_before_end_up', 'score_read_before_end_ceiling_stale', 'clock_zone_name_still_written',
+        self.assertEqual(set(V.FAILING_CHECKS), {'score_read_before_end_up', 'score_read_before_end_ceiling_stale', 'clock_zone_name_still_written', 'scorer_rows_two_keys_one_match',
                                                 'goals_state_absent', 'ok_but_empty', 'goals_missing_broken',
                                                 'clock_zone_conversion_off', 'clock_zone_reads_disagree',
                                                 'centre_key_missing_from_channels', 'channels_scope_row_drop',

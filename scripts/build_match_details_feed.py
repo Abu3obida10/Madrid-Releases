@@ -765,6 +765,47 @@ def foreign_fields(doc, rec):
     return out
 
 
+def name_the_unwitnessed_removal(absent_eff, kept_row, doc, prev_published, reads=None):
+    """Rename a `probed_empty` to `removed_unwitnessed` only where a value was really there to remove.
+
+    `probed_empty` says a page was read for this fixture and did not carry the field: nothing was published, so
+    nothing left the file. `removed_unwitnessed` says the published document carried a value this build cannot
+    restate - a different fact, and the one a reader acts on, because it sends them looking for the value that
+    went. This pass renamed every `probed_empty` with no value behind it, so a row that never had a referee said
+    its referee had been removed. Measured on the served set at 2026-12-10T23:27:53Z: 53 upcoming fixtures carried
+    `removed_unwitnessed` for `referee` with `has.referee` false and no referee block in any of their last 25
+    revisions, and the centre's own row for the first of them says the referee was never read.
+
+    The rename now needs the previous published document to have carried the field. Everything else keeps the
+    state the source left, which is the state a reader can act on.
+    """
+    prev_published = prev_published or {}
+    # An inherited `removed_unwitnessed` on a row whose published document never carried the field names a removal
+    # that never happened. It goes back to a state that is true of this fixture: a page was read this cycle and did
+    # not carry it (`probed_empty`), or no page that states it was read (`not_probed`).
+    for _f, _st in sorted((absent_eff or {}).items()):
+        if _st != 'removed_unwitnessed':
+            continue
+        _head = str(_f).split('.')[0]
+        if (kept_row or {}).get(_head) or (doc or {}).get(_head) or prev_published.get(_head):
+            continue
+        absent_eff[_f] = 'probed_empty' if reads else 'not_probed'
+    out = sorted(f for f, st in (absent_eff or {}).items()
+                 if st == 'probed_empty'
+                 and not (kept_row or {}).get(str(f).split('.')[0])
+                 and not (doc or {}).get(str(f).split('.')[0])
+                 and prev_published.get(str(f).split('.')[0]))
+    for _f in out:
+        # A 0-0 fixture has no goal list to publish - there were no goals. Calling that `removed_unwitnessed`
+        # says a field left the file, on a match where the field could never have had anything in it.
+        if str(_f).split('.')[0] == 'goals' and goals_wanted((kept_row or {}).get('score')
+                                                            or (doc or {}).get('score')) == (0, 0):
+            absent_eff[_f] = 'no_goals_in_a_0_0'
+            continue
+        absent_eff[_f] = 'removed_unwitnessed'
+    return out
+
+
 def stop_reason(field, absent, reads):
     """What happened to one stopped field, in words rather than the field's own name.
 
@@ -7023,17 +7064,8 @@ def main():
                 _absent_eff.pop(_f, None)
             # a field this build has no value for, that a page was said to have read and not carried, is the
             # false claim: nothing here saw it go. It keeps its place in the map and changes what it says.
-            _unwitnessed = sorted(f for f, st in _absent_eff.items()
-                                  if st == 'probed_empty' and not _kept.get(str(f).split('.')[0])
-                                  and not doc.get(str(f).split('.')[0]))
-            for _f in _unwitnessed:
-                # A 0-0 fixture has no goal list to publish - there were no goals.
-                # Calling that `removed_unwitnessed` says a field left the file, on a match where the field could
-                # never have had anything in it. The reason names the score instead.
-                if str(_f).split('.')[0] == 'goals' and goals_wanted(_kept.get('score') or doc.get('score')) == (0, 0):
-                    _absent_eff[_f] = 'no_goals_in_a_0_0'
-                    continue
-                _absent_eff[_f] = 'removed_unwitnessed'
+            _unwitnessed = name_the_unwitnessed_removal(_absent_eff, _kept, doc, published_doc(mk),
+                                                        reads=reads)
             # A stop holds back the field it cannot prove, not the fields this build
             # proved. The published row stood in for the whole record, so a venue this build read from its match
             # page was thrown away because a different block (stats) could not be restated - and because the

@@ -119,10 +119,19 @@ class NamingRule(unittest.TestCase):
         self.assertEqual(r['name_ar'], 'أندرو كيتشن')
         self.assertEqual(r['name_ar_source'], 'source')
 
+    class _Map:
+        def __init__(self, ar, how):
+            self._ar, self._how = ar, how
+
+        def resolve(self, latin):
+            return (({'ar': self._ar} if self._ar else None), self._how)
+
     def test_a_rule_built_coach_name_is_not_written_as_the_name(self):
-        # the curated coach table is held empty for this call: it states an Arabic for this coach, and a name the
-        # table states IS published (tests/test_coach_names_rule.py). The rule is what is under test.
-        with mock.patch.object(b, 'coach_ar_lookup', return_value=None):
+        # 2026-12-12 (parent): the contract changed with (ب). An empty coach table no longer means not_published
+        # by itself - the player map is asked, and a unique exact whole-name match IS published, marked as what it
+        # is. What must never happen is a folded or ambiguous match, or a rule-built spelling.
+        with mock.patch.object(b, 'coach_ar_lookup', return_value=None), \
+                mock.patch.object(b.names_guard, 'load', return_value=self._Map(None, 'ambiguous')):
             c = b.build_coach(None, {}, {'name_latin': 'Freyr Alexandersson',
                                          'name_ar': 'فراير أليكسانديرسون',
                                          'name_ar_source': 'generated'},
@@ -130,6 +139,26 @@ class NamingRule(unittest.TestCase):
         self.assertNotIn('name_ar', c)
         self.assertEqual(c['name_ar_absent'], 'not_published')
         self.assertEqual(c['name_latin'], 'Freyr Alexandersson')
+
+    def test_a_unique_exact_map_match_is_published_and_says_where_it_came_from(self):
+        with mock.patch.object(b, 'coach_ar_lookup', return_value=None), \
+                mock.patch.object(b.names_guard, 'load', return_value=self._Map('فراير أليكساندرسون', 'exact')):
+            c = b.build_coach(None, {}, {'name_latin': 'Freyr Alexandersson',
+                                         'name_ar_source': 'generated'},
+                              {'source_url': 'tb', 'read_at_utc': 't'})
+        self.assertEqual(c['name_ar'], 'فراير أليكساندرسون')
+        self.assertEqual(c['name_ar_matched_by'], 'player_names_ar.json')
+        self.assertTrue(c['name_ar_from_latin_map'])
+        self.assertNotIn('name_ar_absent', c)
+
+    def test_a_folded_map_match_is_not_published(self):
+        with mock.patch.object(b, 'coach_ar_lookup', return_value=None), \
+                mock.patch.object(b.names_guard, 'load', return_value=self._Map('فراير أليكساندرسون', 'folded')):
+            c = b.build_coach(None, {}, {'name_latin': 'Freyr Alexandersson',
+                                         'name_ar_source': 'generated'},
+                              {'source_url': 'tb', 'read_at_utc': 't'})
+        self.assertNotIn('name_ar', c)
+        self.assertEqual(c['name_ar_absent'], 'not_published')
 
     def test_a_venue_does_not_publish_a_rule_built_arabic_name(self):
         vr = {'stadium': 'BMO Stadium', 'stadium_ar': 'ملعب بمو', 'stadium_ar_source': 'generated',

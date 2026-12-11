@@ -3074,11 +3074,18 @@ def build_coach(fg_name, fg, tb_coach, tb, photos=None):
                                                       'source_url': _tab_ar.get('source_url'),
                                                       'read_at_utc': _tab_ar.get('read_at_utc')})
             if not _tab_ar:
-                _map_ar = names_guard.arabic_from_map(out.get('name_latin'))
+                # 2026-12-12 (parent): the map answers how this Latin string is written in Arabic, and a coach
+                # whose Arabic came from a PLAYER table has to say so on the row: `name_ar_from_latin_map` is the
+                # difference between "the source wrote this for the coach" and "this is the Arabic of a player who
+                # shares the string". The match must be the whole Latin name against exactly one entry - a folded
+                # or ambiguous match is no match, so a coach called «أحمد» never becomes a player called «أحمد».
+                _map_ar, _map_how = names_guard.load().resolve(out.get('name_latin') or '')
+                _map_ar = (_map_ar or {}).get('ar') if _map_how == 'exact' else None
                 if _map_ar:
                     out['name_ar'] = _map_ar
                     out['name_ar_source'] = 'curated'
                     out['name_ar_matched_by'] = 'player_names_ar.json'
+                    out['name_ar_from_latin_map'] = True
                     out.setdefault('provenance', {})['name_ar'] = pv(S_PLAYER_NAMES, None, None)
                 elif tb_coach.get('name_ar_source') == 'generated':
                     # same rule as the referee: a person's Arabic name is never rule-built, and the rule-built

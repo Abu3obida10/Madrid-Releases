@@ -375,6 +375,17 @@ SPECS.update({
     "fixture_layer.json": {"records": "rows", "required": []},
     "kickoff_map.json": {"records": "matches", "required": []},
     "league_scorers_ar.json": {"records": "competitions", "required": []},
+    # 2026-12-11 (parent): five files carried a stamp and were in no spec, so the gate never read them and nothing
+    # watched their age. They looked watched and were not: `updated` is a stamp in the one definition and parses, but
+    # a file the gate does not open gets no age and no warning either way. Measured when they were added: ds_cards.json
+    # last written 2026-11-27T23:53:00Z and ds_tables.json 2026-11-28T00:17:18Z, fourteen days before this line, with
+    # nothing in the report saying so. No max_age_min on any of them yet - an age that is reported and not judged is
+    # the first step; a ceiling nobody has agreed to would be a guard invented here.
+    "channel_ys_layer.json": {"records": "matches", "required": []},
+    "league_scorers.json": {"records": "competitions", "required": []},
+    "league_scorers_eg.json": {"records": "competitions", "required": []},
+    "ds_cards.json": {"records": "matches", "required": []},
+    "ds_tables.json": {"records": "matches", "required": []},
     "league_table_map.json": {"records": "competitions", "required": []},
     "lineups_index.json": {"records": "matches", "required": []},
     "live_news.json": {"records": "items", "required": []},

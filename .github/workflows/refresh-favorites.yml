@@ -70,6 +70,8 @@ jobs:
             python3 scripts/make_state.py --check
             python3 scripts/stamp_only_files.py --drop
             git add favorites_fixtures.json state.json
+            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "favorites: rebuild the 14-day favourites window"
             # The lane's own narrow suite: the two scripts it runs that have test modules. build_favorites.py has

@@ -131,6 +131,8 @@ jobs:
             python3 scripts/make_state.py --check
             # named files, never -A: this lane publishes these three and must not sweep up another lane's work
             git add match_live.json live_ticks.json state.json
+            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then echo "no change"; exit "${LANE_RC:-0}"; fi
             cp match_live.json live_ticks.json "$KEEP"/
             git commit -qm "live-lane: match_live status/score and live_ticks from the worker lane"

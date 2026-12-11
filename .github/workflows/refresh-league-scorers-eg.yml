@@ -41,6 +41,8 @@ jobs:
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add league_scorers_eg.json pipeline/league_scorers_eg_teams.json state.json
+            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "league_scorers_eg: refreshed from ysscores championship goals pages"
             PUSH_CMD="git push origin HEAD:$B" SUITE_CMD='python3 scripts/run_tests.py tests.test_league_scorers_eg' bash scripts/push.sh && exit 0

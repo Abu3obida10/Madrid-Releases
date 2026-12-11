@@ -75,6 +75,8 @@ jobs:
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add team_name_map.json league_table_map.json state.json
+            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet -- ; then echo "no change"; exit 0; fi
             git commit -qm "tables: team_name_map and league_table_map refreshed"
             PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_table_maps' bash scripts/push.sh && exit 0

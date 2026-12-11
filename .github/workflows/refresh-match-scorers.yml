@@ -59,6 +59,8 @@ jobs:
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add match_scorers.json state.json
+            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             # 2026-12-10 (parent): the record of what the scope fence deleted is part of the decision, and a file that
             # is written and never committed says nothing to the next reader. Absent on a run that deleted nothing,
             # so it is staged only when the build wrote it.

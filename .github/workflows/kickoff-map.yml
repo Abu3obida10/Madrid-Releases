@@ -147,6 +147,8 @@ jobs:
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add kickoff_map.json kickoff_map.sha256 pipeline state.json
+            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then
               echo "nothing staged; not committing"
               exit 0

@@ -60,6 +60,8 @@ jobs:
             python3 scripts/make_state.py --check
             # named files, never -A: this lane publishes the alerts document and the state that counts it
             git add match_alerts.json state.json
+            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "alerts: match_alerts.json mirrored from the worker route"
             if PUSH_CMD='git push origin HEAD:main > /tmp/push.out 2>&1' SUITE_CMD='python3 scripts/run_tests.py tests.test_mirror_alerts' bash scripts/push.sh; then

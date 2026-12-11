@@ -64,6 +64,8 @@ jobs:
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             git add match_team_numbers.json state.json
+            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             if git diff --cached --quiet; then echo "no change"; exit 0; fi
             git commit -qm "team numbers cycle $(date -u +%H:%MZ): season rows and last five meetings rebuilt"
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_build_match_team_numbers' bash scripts/push.sh; then

@@ -181,6 +181,8 @@ jobs:
             # said nothing new. This lane was the only bulk writer without the drop.
             python3 scripts/stamp_only_files.py --drop
             git add data/filgoal_match_pages.json data/fotmob_match_ids.json data/fotmob_id_fixes.json data/fixture_365_ids.json match_details match_h2h.json state.json lineups_index.json data/resolver_last_run.json
+            # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+            if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
             # the blocks this cycle could not read are a record, and a record that stays in the runner says nothing.
             # Staged when the cycle wrote one; the removal is staged too, because a record left on main by an old run
             # reads as a failure that is still happening. Neither branch runs on a cycle that never had one.

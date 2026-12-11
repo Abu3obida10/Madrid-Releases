@@ -47,6 +47,8 @@ jobs:
           # one line, no continuation, and only this lane's files: 'git add -A' once pulled the
           # live_job working files into a commit and the rebase then conflicted on dozens of them
           git add live_news.json state.json
+          # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+          if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "news: live_news.json rebuilt from telegram previews and RSS"
           for i in 1 2 3; do

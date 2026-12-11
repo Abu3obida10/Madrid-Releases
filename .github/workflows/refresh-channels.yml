@@ -70,6 +70,8 @@ jobs:
           git add match_channels.json state.json channel_ys_layer.json data/scope_dropped_channels.json \
                   pipeline/ys_fetch_log.json pipeline/ys_fetch_state.json pipeline/ys_name_match_log.json \
                   2>/dev/null || git add match_channels.json state.json channel_ys_layer.json data/scope_dropped_channels.json
+          # make_state.py derives match_satellite_verified.json; leaving it unstaged makes push.sh refuse the whole push.
+          if [ -e match_satellite_verified.json ]; then git add match_satellite_verified.json; fi
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -qm "channels: refreshed from goal.com/ar daily table"
           # land it on the newest main without rebuilding: retries cost seconds, not another fetch round

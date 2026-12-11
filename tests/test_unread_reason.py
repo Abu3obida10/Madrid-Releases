@@ -48,6 +48,41 @@ class TheCodeComesFromTheReadersRecord(unittest.TestCase):
         self.assertIsNone(B.unread_reason_code({'filgoal_match_id': '375953', 'read_at_utc': '2026-12-09T11:00:00Z'}))
 
 
+class AProvedPageThatWasNotReadSaysSo(unittest.TestCase):
+    """A fixture with a proved page and no read says the page exists and was not read.
+
+    Measured at 972e6b1c7: 17 rows said `reason_not_recorded` - "the read that failed for this fixture did not
+    record why" - and 2 of them carried a verified FotMob page id whose stated kickoff is the row's own. The build
+    knew why; the refusal `first_read_attempt` held was dropped before it reached the row. The row now says
+    `source_page_known_not_read`, a code the vocabulary and the screen already carry, and a refusal the reader did
+    record still wins.
+    """
+
+    def test_a_proved_page_that_was_not_read_is_named(self):
+        self.assertEqual(B.unread_reason_code({'proved_page_not_read': True}, REC),
+                         'source_page_known_not_read')
+        self.assertEqual(B.unread_reason_code({'proved_page_not_read': True}, None),
+                         'source_page_known_not_read')
+
+    def test_the_row_and_the_document_both_say_it(self):
+        doc, row = B.unread_followed_row(REC, 'الدوري الإسباني', {'proved_page_not_read': True})
+        self.assertEqual(row['no_read_reason_code'], 'source_page_known_not_read')
+        self.assertEqual(doc['no_read_reason_code'], 'source_page_known_not_read')
+        self.assertEqual(row['no_read_reason'], B.NO_READ_REASONS['source_page_known_not_read']
+                         + ' (this fixture is followed and nothing has been read for it, so every block '
+                           'is not_probed: the row is in the index so the population includes it)')
+
+    def test_a_recorded_refusal_still_wins(self):
+        self.assertEqual(B.unread_reason_code({'error': 'no_candidate_page_verified', 'slug_both': True}, REC),
+                         'page_for_the_same_two_clubs')
+
+    def test_the_predicate_the_row_loop_asks_is_the_one_that_proves_a_page(self):
+        """The wiring fact: the row loop asks `id_proved_but_unread` with the empty attempt."""
+        fotmob = {'mk': {'fotmob_id': '1000024851', 'status': 'verified'}}
+        self.assertTrue(B.id_proved_but_unread(dict(REC, match_key='mk'), {}, fotmob, 'mk', None))
+        self.assertFalse(B.id_proved_but_unread(dict(REC, match_key='mk'), {}, {}, 'mk', None))
+
+
 class TheRowAndTheDocumentBothCarryIt(unittest.TestCase):
     def test_the_code_and_the_sentence_are_on_the_index_row_and_the_document(self):
         for fg, code in ((None, 'reason_not_recorded'),

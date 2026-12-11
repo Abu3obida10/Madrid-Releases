@@ -5289,6 +5289,12 @@ def unread_reason_code(fg, rec=None):
     this turns that into one code per fixture. An entry written before the reader recorded it says
     `reason_not_recorded` rather than guessing a code it cannot support.
     """
+    if isinstance(fg, dict) and fg.get('proved_page_not_read'):
+        # A page is proved for this fixture and this build did not read it. The vocabulary already carries that
+        # state, so the row says it instead of `reason_not_recorded`. The reason the page was not read - a source
+        # the owner excludes, a read that failed - stays out of the sentence: the owner's rule is that a source is
+        # not named beside the thing, and technical text about a source belongs in the broadcaster tab.
+        return 'source_page_known_not_read'
     if not fg:
         # an empty record is no evidence the page is absent; a row that proves a page id has a page to read
         return 'source_page_known_not_read' if verified_ys_match_id(rec) else 'reason_not_recorded'
@@ -6787,6 +6793,17 @@ def main():
                     index_rows[mk] = _pr
                     postponed_indexed += 1
                 elif rec.get('followed'):
+                    # A page proved for this fixture and still not read is a fact the row can state, and it used
+                    # to be dropped here: `first_read_attempt` came back empty, the refusal it held went no
+                    # further, and `unread_reason_code` fell through to `reason_not_recorded` - "the read did not
+                    # record why" - on a row where this build knew exactly why. Measured at 972e6b1c7: 17 rows
+                    # said `reason_not_recorded`, and 2 carried a verified FotMob page id whose stated kickoff is
+                    # the row's own (2026-12-10|13:00|ys:6585|ys:1068865 is Spain U17 x Senegal U17, page
+                    # 1000024851, refused by `match_page` as a source the owner excludes). A refusal the reader
+                    # did record still wins, so a filgoal error entry is never overwritten by this.
+                    if not (isinstance(fg_reason, dict) and fg_reason.get('error')) \
+                            and id_proved_but_unread(rec, g365, fotmob_map, mk, attempt):
+                        fg_reason = {'proved_page_not_read': True}
                     _nd, _nr = unread_followed_row(rec, comp, fg_reason)
                     if fill_referee_from_the_live_layer(_nd, ys_layer.get(mk), mk):
                         # the index says the same thing the document does: the field is there, so it is not

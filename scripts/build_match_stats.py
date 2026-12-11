@@ -1431,6 +1431,17 @@ def every_meeting_says_where_it_came_from(doc):
     return marked
 
 
+# What an empty row means, per state it can be in. A state says where the row is; this says why it has no numbers.
+EMPTY_STATS_REASON = {
+    'not_started': 'the match has not started: stats are read after kickoff, and a fixture before kickoff has none',
+    'no_fotmob_id': 'no fotmob id for this fixture, so there is no page to read stats from',
+    'outside_read_window': 'kicked off before the read window this lane reads in: not waiting, not read',
+    'not_read': 'not read yet by any run: the lane has not reached this fixture',
+    'fotmob_unreadable': 'the page could not be read: the fetch failed, which is not the same as a page with no stats',
+    'finished': 'the match is finished and neither source carries stats for it',
+}
+
+
 def main():
     # 2026-12-11 (parent): the guards in this builder call the one attempt record, and it was called without being
     # imported - NameError on both refusal paths and on the line before save_feed, so match_stats.json could not be
@@ -2308,6 +2319,17 @@ def main():
               % (_fot_fixed, _fot_refused))
     if STALE_NO_STATS_CLAUSE in base_note:
         base_note = base_note.replace(STALE_NO_STATS_CLAUSE, 'and ' + TWO_SOURCE_SENTENCE)
+    # A row that ships with no stats says why, in the row itself. 39 of the 41 empty rows on the served file at
+    # 2026-12-11T10:46Z carried no stats_absent and no reason: a state is not a reason, and `stats_empty_unrecorded`
+    # counted them as silent. The reason is derived from the state the row already has, so nothing new is measured -
+    # a reader can tell "not started yet" from "nothing to read" without opening the lane's log.
+    for _m in kept.values():
+        if _m.get('state') == 'id_unverified' or _m.get('stats'):
+            continue
+        if not _m.get('stats_absent') and not _m.get('reason'):
+            _why = EMPTY_STATS_REASON.get(_m.get('state')) or (
+                'no stats for this fixture and the row records no reason beyond its state')
+            _m['stats_absent'] = {'state': _m.get('state'), 'reason': _why}
     doc = {
         'schema': 1,
         'block': 'match_stats',

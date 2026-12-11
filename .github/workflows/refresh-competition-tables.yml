@@ -80,6 +80,21 @@ jobs:
           else
             echo "skip=0" >> "$GITHUB_OUTPUT"
           fi
+          # 2026-12-11: the three files above are not the file the scorer-refresh step writes. Measured today:
+          # league_scorers.json was last built 2026-12-06T00:41:11Z while this guard said "fresh" every ten minutes,
+          # so the step that rebuilds it never ran and the file stayed five days old with 59 empty team_ar rows -
+          # 20 of them for teams team_crests.json already names by ys_team_id. A step gated on another file's age is
+          # a step that never runs. Its own file decides, with the same threshold.
+          D=$(curl -fsS -H "Authorization: Bearer ${{ github.token }}" \
+              "https://api.github.com/repos/${{ github.repository }}/commits?path=league_scorers.json&sha=main&per_page=1" \
+              | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["commit"]["committer"]["date"])' 2>/dev/null || true)
+          if [ -n "$D" ] && C=$(date -u -d "$D" +%s 2>/dev/null) && [ -n "$C" ]; then
+            LS=$(( NOW - C )); echo "league_scorers.json last committed $(( LS / 60 )) minute(s) ago"
+            if [ "$LS" -lt 2400 ]; then echo "ls_skip=1" >> "$GITHUB_OUTPUT"; else echo "ls_skip=0" >> "$GITHUB_OUTPUT"; fi
+          else
+            echo "league_scorers.json: commit date unreadable, the scorer refresh will run"
+            echo "ls_skip=0" >> "$GITHUB_OUTPUT"
+          fi
       - name: Start from origin's head
         # Owner 2026-12-07 (parent): "fetch and reset to origin's head before the build". The checkout is made when the
         # job starts and the builders can take minutes, so the first push was landing on a base that had already moved:
@@ -113,7 +128,8 @@ jobs:
       # file, so a run that reaches five competitions still publishes all 38; it runs before the tables build so a
       # refreshed row is used in the same cycle, and it skips itself when its own file is younger than six hours.
       - name: Refresh the FotMob scorer lists
-        if: steps.fresh.outputs.skip != '1'
+        # its own file decides, not the three the guard watches: a step gated on another file's age never runs
+        if: steps.fresh.outputs.ls_skip != '1'
         env:
           LS_BUDGET: '840'
         run: |

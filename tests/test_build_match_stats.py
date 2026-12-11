@@ -214,13 +214,18 @@ class TheReadBudgetAndTheClosedWindow(unittest.TestCase):
         self.assertGreater(bms.FINISHED_BACKLOG_PER_RUN, bms.N_PER_RUN)
 
     def test_the_window_is_named_once(self):
-        self.assertEqual(bms.WINDOW_PAST_DAYS, 3)
+        # 2026-12-12 (parent): 3 -> 12. The centre keeps twelve days of finished matches and the window was three,
+        # so a match that fell behind the backlog budget left the window unread and stayed a gap on screen - five
+        # on 2026-12-07. The window spans the centre now, and match_stats_gap.py at baseline 0 is the guard.
+        self.assertEqual(bms.WINDOW_PAST_DAYS, 12)
 
     def test_a_row_past_the_window_says_so_with_a_reason(self):
         now = datetime.datetime(2026, 12, 9, 1, 0, tzinfo=datetime.timezone.utc)
         past = now - datetime.timedelta(days=bms.WINDOW_PAST_DAYS)
-        four_days = now - datetime.timedelta(days=4)
-        got = bms.out_of_window_state(four_days, past, False, 'not_read')
+        # the subject is a row past whatever the window is, not a hard-coded four days: a test pinned to a
+        # number measures the number, and this one is about the state the row carries.
+        beyond = now - datetime.timedelta(days=bms.WINDOW_PAST_DAYS + 1)
+        got = bms.out_of_window_state(beyond, past, False, 'not_read')
         self.assertIsNotNone(got)
         self.assertEqual(got['state'], 'outside_read_window')
         self.assertIn('read window', got['reason'])

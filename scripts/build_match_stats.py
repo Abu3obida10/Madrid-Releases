@@ -68,7 +68,11 @@ FINISHED_BACKLOG_PER_RUN = int(os.environ.get('N_STATS_FINISHED', '60'))
 # retry_after_utc passes, at rank 3 on a budget of its own.
 NO_STATS_RETRY_HOURS = int(os.environ.get('N_STATS_NO_STATS_RETRY_HOURS', '6'))
 NO_STATS_RETRIES_PER_RUN = int(os.environ.get('N_STATS_NO_STATS_RETRIES', '6'))
-WINDOW_PAST_DAYS = 3
+# 2026-12-12 (parent): the read window was 3 days and the centre keeps 12, so a finished match that fell behind
+# the backlog budget left the window unread and stayed a gap on screen - five of them on 2026-12-07, all older
+# than the window. The window now spans the centre, and match_stats_gap.py (baseline 0) is the guard that
+# catches any row that slips again: extending the window does not make the gap impossible, it makes it visible.
+WINDOW_PAST_DAYS = 12
 # this cache existed and never worked. STATS_CACHE pointed at the runner's temp
 # directory, which is thrown away with the runner, so every run started cold and paid for all 18 pages. The
 # workflow now points it inside the workspace and restores it with actions/cache, the way the club profile

@@ -1484,13 +1484,26 @@ def merge_missed_penalties(rec, events_row):
         rows = rec['scorers'].get(side)
         if side not in ('home', 'away') or not isinstance(rows, list):
             continue
+        # 2026-12-12 (parent): the source stated a name for every one of the eight, and one reached the screen
+        # with none because only `player_ar` was read. A row with no Arabic still has the Latin the page printed -
+        # Charlie Lakin is better than an empty box and far better than an invented name - and it says which
+        # script it is in, the same way every other name on this row does.
         name = e.get('player_ar')
+        name_script = 'ar' if name else None
+        if not name:
+            name = e.get('player_latin')
+            name_script = 'latin' if name else None
         minute = e.get('minute')
         if any(str(x.get('type')) == 'penalty_missed' and x.get('player') == name
                and x.get('minute') == minute for x in rows if isinstance(x, dict)):
             continue
-        rows.append({'player': name, 'minute': minute, 'type': 'penalty_missed',
-                     'photo': e.get('player_photo'), 'state': e.get('state')})
+        row = {'player': name, 'minute': minute, 'type': 'penalty_missed',
+               'photo': e.get('player_photo'), 'state': e.get('state')}
+        if name_script:
+            row['player_script'] = name_script
+        if not e.get('player_ar') and e.get('player_latin'):
+            row['name_state'] = e.get('name_state') or 'untranslated'
+        rows.append(row)
         added += 1
     if added:
         for side in ('home', 'away'):

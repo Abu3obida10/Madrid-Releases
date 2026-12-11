@@ -6,10 +6,12 @@ What was missing was the record, and manifest.json cannot hold it - refresh-stat
 `ls -1 *.json` at commit time as a flat list of names, so any annotation written there is gone on the next commit
 and any reader that expects a list of strings breaks on an object.
 
-Three states, and they are not the same state:
+Four states, and they are not the same state:
   none     no write site in the repo at all. A stale copy of something written elsewhere, or an input.
   manual   a write site exists in a manual script and no workflow runs that script.
   not-run  the builder is in the repo and no workflow runs it.
+  hidden   the worker hides it on purpose: it has no reader the worker could measure, and no producer has run
+           since a recorded date. The file stays in the tree and comes back to the served set when both exist.
 
 This table is read, not regenerated. file_manifest_guard.py uses it so that a worker which stops serving one of
 these cannot fail a lane that protects nothing; publish_integrity.py uses it so a file with no writer is reported
@@ -52,6 +54,12 @@ ARCHIVED = {
     'frequencies.json': ('manual', 'only writer is the manual script fix_frequencies_from_verified.py, and no workflow runs it. publish_integrity.py documents the same gap.'),
     'team_canon.json': ('manual', 'only writer is the manual script build_canon.py, and no workflow runs it.'),
     'ys_365_crosswalk.json': ('not-run', 'the builder build_ys_365_crosswalk.py exists in the repo and no workflow runs it.'),
+    # 2026-12-12 (parent): a guard that fails because a file is unpublished by decision is a guard that is wrong.
+    # The worker hides this one in `__LV_HIDDEN` (added 2026-12-11 after measuring the app: the name appears only in
+    # doc comments in Published.kt, never as a load() or a URL), and the last write was 2026-12-08T22:17:12Z. Serving
+    # it again would hand the app a four-day-old file as if it were current. It comes back when it has a producer and
+    # a reader at the same time; the record leaves with it.
+    'ys_cards.json': ('hidden', 'the worker hides it by decision (`__LV_HIDDEN`) because no reader was measured on the app, and `scripts/live_job.py` last wrote it on 2026-12-08T22:17:12Z. It returns to the served set when a producer and a reader exist together.'),
 }
 
 

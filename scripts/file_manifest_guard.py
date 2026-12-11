@@ -31,7 +31,7 @@ import sys
 import urllib.error
 import urllib.request
 from net_url import quote_url  # a url that carries text is quoted before it reaches the network
-from archived_files import ARCHIVED, split as split_archived  # files kept with no writer that runs
+from archived_files import ARCHIVED, split as split_archived, state as archived_state  # files kept with no writer that runs
 
 DEFAULT_BASE = 'https://madrid-live.mostafahassan1582000.workers.dev'
 DEFAULT_REPO = 'Abu3obida10/Madrid-Releases'
@@ -153,7 +153,11 @@ def main():
         # 2026-12-10: these carry no writer a workflow runs, and scripts/archived_files.py records each one with its
         # reason. A worker that stops serving one of them protects nothing by failing the lane, so they are named
         # here and the verdict is left to the files something actually writes.
-        print('  NOTE not served, archived (no writer runs): %s' % ', '.join(archived_missing))
+        # 2026-12-12 (parent): a file unpublished by decision is not a failure. Each name goes out with the state
+        # the record gives it, so a reader can tell `hidden` from `none` without opening the table.
+        print('  NOTE not served, recorded (%d): %s'
+              % (len(archived_missing),
+                 ', '.join('%s [%s]' % (f, archived_state(f)) for f in archived_missing)))
     if live_missing:
         missing = live_missing
         # 2026-12-08 (parent): a count with no list cannot be checked, and this guard told the reader to "add to

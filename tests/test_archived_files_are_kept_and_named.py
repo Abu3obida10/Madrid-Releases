@@ -23,13 +23,16 @@ import file_manifest_guard as G  # noqa: E402
 
 
 class TheArchivedFiles(unittest.TestCase):
-    def test_the_table_is_the_26_and_each_one_states_why(self):
+    def test_the_table_is_the_27_and_each_one_states_why(self):
         # 2026-12-11 (parent): 27 -> 26. `ys_match_page.json` left the table because a workflow writes it now
         # (`read-ys-match-pages.yml`, since d2c0f4e93 on 2026-12-10), and this table is files with no writer that
         # runs. The count is asserted so a file cannot be quietly dropped from the record.
-        assert len(A.ARCHIVED) == 26, len(A.ARCHIVED)
+        # 2026-12-12 (parent): 26 -> 27. `ys_cards.json` joins with the fourth state, `hidden`: the worker hides it
+        # on purpose and no producer has run since 2026-12-08, so a lane failing on it protects nothing. The state
+        # is added to the allowed set rather than a file being filed under a state that is not true of it.
+        assert len(A.ARCHIVED) == 27, len(A.ARCHIVED)
         for name, (state, why) in A.ARCHIVED.items():
-            assert state in ('none', 'manual', 'not-run'), (name, state)
+            assert state in ('none', 'manual', 'not-run', 'hidden'), (name, state)
             assert why and len(why) > 20, (name, why)
 
     # 2026-12-10: combined_match_table.json left the served root for data/ by the owner's decision. This test now

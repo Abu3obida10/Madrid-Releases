@@ -8186,7 +8186,10 @@ def main():
         _stamp = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
         _wrote = set()
         _banned_refs = _banned_docs = 0
-        _strip_total = {'venue': 0, 'city': 0, 'parked': 0}
+        # strip_generated_names returns four counters and this was a fixed three, so the first document raised
+        # KeyError: 'marker' and the run died after every row had been built. It is counted from what the function
+        # returns now, so a fifth counter cannot kill the publish the day it is added.
+        _strip_total = {'venue': 0, 'city': 0, 'parked': 0, 'marker': 0}
         _city_total = {'filled': 0, 'absent': 0}
         _refused = []
         for mk, doc in docs.items():
@@ -8218,8 +8221,8 @@ def main():
             _city_total['filled'] += _city['filled']
             _city_total['absent'] += _city['absent']
             _strip = strip_generated_names(doc)
-            for _k in _strip:
-                _strip_total[_k] += _strip[_k]
+            for _k, _n in _strip.items():
+                _strip_total[_k] = _strip_total.get(_k, 0) + _n
             _prior_doc = published_doc(mk)
             _now_values = published_values(doc)
             _was_values = published_values(_prior_doc)

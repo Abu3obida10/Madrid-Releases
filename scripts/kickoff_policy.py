@@ -476,6 +476,16 @@ def record_source(rec):
     match_channels.json with the same kickoff_utc, so the two agree everywhere and neither file can say which one
     wrote the time. Calling it `page_read` would have been that one inference too far.
     """
+    # 2026-12-11 (parent 07:30): two reads that disagree are a disagreement before they are anything else, so this
+    # check comes before every branch that names a kind - including `pinned`. A pinned row returns early, and it
+    # returned before the loop that compares `kickoff_sources`, so a fixture a person settled could be read twice an
+    # hour apart and keep publishing the settled minute with no mark on it. Measured on the served centre: 15 rows
+    # are pinned or corrected, and `2026-12-10|18:00|ys:101752|ys:101745` publishes 18:00 while the page it names
+    # states 20:00 - two facts on one row that nothing compared.
+    _srcs = [x for x in (rec.get('kickoff_sources') or []) if isinstance(x, dict) and x.get('value_utc')]
+    if len({str(x.get('value_utc')) for x in _srcs}) > 1:
+        rec['kickoff_source_kind'] = KIND_CONFLICTED
+        return KIND_CONFLICTED
     if rec.get('kickoff_source_kind') == KIND_CANON_FALLBACK:
         return KIND_CANON_FALLBACK
     # Owner 2026-12-09 (parent, 12:27): before the pin branch, because the adoption path sets

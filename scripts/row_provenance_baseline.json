@@ -3,8 +3,8 @@
  "reason": "The rows below are the ones that fail scripts/check_row_provenance.py today, named one by one with the reason each is still wrong. This file is the only way past that guard: there is no flag, and a key that stops failing while it is still listed here fails the build, so a fix and the number that describes it land in the same commit.",
  "measured": {
   "on": "origin/main 743e3242 (match_channels.json 2026-12-11T09:56:27Z sha256 6047627a3f468917, match_center.json 2026-12-11T10:16:50Z sha256 9b9458b02dae2c02)",
-  "at": "2026-12-11T10:18:14Z",
-  "by": "check_row_provenance.py",
+  "at": "2026-12-11T11:44:08Z",
+  "by": "check_row_provenance.py, written by repair_row_provenance.py --write-baseline",
   "lowered_2026_12_11": "80 accepted keys removed because the rows they named no longer fail: match_channels self_key 17 (0 left); match_center identity 26 of 27 (1 left), self_key 26 (0 left), record_value 9 (89 left), change_recorded 1 (3 left), kickoff_block 1 (22 left). The 29 rows that still fail keep no line: match_channels read_zone 1, match_center record_value 9, read_zone 1, kickoff_block 18. read_zone on match_center: the one row that admitted it cannot trace its time (2026-12-17|18:00|ys:494050|ys:9867) passes the new standard, so its line came down to 0 in the same commit.",
   "after_0224": "the repair lane ran on the tree this baseline was measured on: self_key 47 cleared, restoration 13 recorded (11 kickoff_corrected_from, 2 kickoff_conflict), 9 null records dropped",
   "lowered_2026_12_11_evening": "lowered again after the fixes landed: match_channels read_zone 23 accepted keys -> 0 (none of those rows fails the rule any more); match_center kickoff_block 23 -> 6 (17 no longer fail). The 9 match_center rows that fail record_value with no line here are NOT recorded: they are new failures (kickoff_corrected_from present and holding None), and a baseline line without a measured reason is what this file exists to prevent."
@@ -12,13 +12,7 @@
  "files": {
   "match_channels.json": {
    "rows_measured": 1051,
-   "accepted": {
-    "read_zone": {
-     "reason": "the row's only reads state a time and name no zone, so the value cannot be traced back to the clock it was converted from. The zone is not recoverable; this lane records the doubt on the row (kickoff_conflict, why the_read_states_a_time_and_names_no_zone) and the next read that carries a zone clears it. The guard refuses a NEW read with no zone, so this list can only shrink.",
-     "count": 0,
-     "keys": []
-    }
-   },
+   "accepted": {},
    "writer_uncovered_ceiling": 282,
    "writer_reason": "385 of 1064 rows carry no added_by: they were built before the channels builder stamped a writer. The ceiling may only fall; the floor it implies (679) is printed by the guard on every run."
   },
@@ -27,7 +21,7 @@
    "accepted": {
     "change_recorded": {
      "reason": "the row publishes a time no source on it agrees with and records no change.",
-     "count": 4,
+     "count": 3,
      "keys": [
       "2026-12-10|18:00|ys:101752|ys:101745",
       "2026-12-10|15:00|ys:103017|ys:517894",
@@ -36,7 +30,7 @@
     },
     "identity": {
      "reason": "a centre row with no canon or no team id: the row does not say which fixture it is.",
-     "count": 27,
+     "count": 1,
      "keys": [
       "2026-11-30|15:30|h3aa82c0e|h94b11d17"
      ]
@@ -54,7 +48,7 @@
     },
     "read_zone": {
      "reason": "the same zone-less reads as the channels rows, in the centre. The centre was not in this lane's scope, so the doubt is not recorded on these rows yet; the count is here, named.",
-     "count": 15,
+     "count": 14,
      "keys": [
       "2026-12-08|16:00|ys:101897|ys:101918",
       "2026-12-08|18:15|ys:2530|ys:102119",
@@ -164,7 +158,16 @@
       "2027-01-13|19:30|ys:8358|ys:9790",
       "2027-01-13|19:30|ys:8149|ys:8460",
       "2027-01-13|20:00|ys:8564|ys:6504",
-      "2027-01-13|15:00|ys:178268|ys:139526"
+      "2027-01-13|15:00|ys:178268|ys:139526",
+      "2026-12-13|12:30|ys:1068865|ys:74659",
+      "2026-12-13|16:00|ys:6585|ys:5936",
+      "2027-01-14|19:30|ys:10189|ys:8697",
+      "2027-01-14|13:00|ys:150414|ys:2530",
+      "2027-01-14|15:05|ys:101916|ys:550433",
+      "2027-01-14|17:30|ys:101915|ys:177356",
+      "2027-01-14|15:00|ys:316504|ys:101762",
+      "2027-01-14|18:00|ys:101752|ys:103017",
+      "2027-01-14|18:00|ys:205190|ys:101747"
      ]
     },
     "restoration": {

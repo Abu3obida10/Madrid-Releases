@@ -63,7 +63,10 @@ jobs:
           # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
           # lane stages a list rather than everything, and the list is how data/team_results_365.json
           # was written, read in the same job and never committed.
-          python3 scripts/assert_nothing_written_is_left_unstaged.py
+          # channel_merge_log.json describes match_channels.json, and this lane puts the served copy of that
+          # file back on the line above: an entry recording a write this run discards must not be published.
+          # Declared here, not dropped from a list - the assert still fails this run on anything else it wrote.
+          python3 scripts/assert_nothing_written_is_left_unstaged.py --allow channel_merge_log.json
           git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
           # actions/checkout is a depth-1 clone, so a rebase replays this commit as add/add on every file. Rebuild
           # the commit on the newest main instead, carrying exactly what the commit touched - a diff cannot miss a
@@ -82,7 +85,7 @@ jobs:
             # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
             # lane stages a list rather than everything, and the list is how data/team_results_365.json
             # was written, read in the same job and never committed.
-            python3 scripts/assert_nothing_written_is_left_unstaged.py
+            python3 scripts/assert_nothing_written_is_left_unstaged.py --allow channel_merge_log.json
             git commit -qm "kickoff reread: the read lands on the published row and on the layer row"
             if PUSH_CMD='git push origin HEAD:main' SUITE_CMD='python3 scripts/run_tests.py tests.test_kickoff_reread_worker tests.test_one_lane_publishes_match_channels' bash scripts/push.sh; then echo "KICKOFF REREAD: pushed on attempt $i"; exit 0; fi
             echo "KICKOFF REREAD: push raced, rebuilding on the newest main in $((i*5))s"

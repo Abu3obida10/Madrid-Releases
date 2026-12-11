@@ -23,13 +23,54 @@ class T(unittest.TestCase):
         self.assertEqual(c['وحيد']['status'], 'unresolved')   # one match is not enough
         self.assertEqual(s['after'], 2)
 
-    def test_ambiguous_name_stays_unresolved(self):
+    def test_a_name_two_catalogues_claim_is_settled_by_the_centre(self):
         f = files()
         f['team_crests']['teams'].append({'ys_team_id': 9, 'name_ar': 'T1'})
         t, l, s = B.build(f, 'D', 'x')
-        self.assertNotIn('T1', [n for n in t['resolved'] if t['resolved'][n]['team_id'] != '1' and False])
+        self.assertEqual(t['resolved']['T1']['team_id'], '1')
+        self.assertIn('9', t['resolved']['T1']['refused'])
         self.assertEqual(B.norm('الأهلي'), B.norm('الاهلى'))
 
+
+
+class TheNameLayerIsNotTheScope(unittest.TestCase):
+    """A name the centre publishes resolves even when its match is outside the scope dates.
+
+    Owner (parent): the map is the id layer the table rows read, so a name the centre already publishes has to be in
+    it - otherwise the row falls back to the source's own spelling for a team this repo knows by id. The one-id rule
+    stays: when two catalogues claim a name for two ids, the id the centre itself writes beside that name settles it,
+    and the other id is written down as refused rather than dropped.
+    """
+
+    def _files(self):
+        f = files()
+        f['match_center']['matches'].append({'match_key': 'k7', 'date': 'E', 'competition_ar': 'دوري',
+                                             'home_ar': 'T7', 'away_ar': 'T8', 'home_team_id': 7,
+                                             'away_team_id': 8})
+        f['team_crests']['teams'] += [{'ys_team_id': 7, 'name_ar': 'T7'}, {'ys_team_id': 8, 'name_ar': 'T8'}]
+        return f
+
+    def test_a_name_outside_the_scope_date_still_resolves(self):
+        t, _, s = B.build(self._files(), 'D', 'x')
+        self.assertEqual(t['resolved']['T7']['team_id'], '7')
+        self.assertGreaterEqual(s['names_considered'], 8)
+
+    def test_the_centre_settles_a_name_two_catalogues_claim(self):
+        f = self._files()
+        f['team_crests']['teams'].append({'ys_team_id': 9, 'name_ar': 'T7'})
+        t, _, _ = B.build(f, 'D', 'x')
+        self.assertEqual(t['resolved']['T7']['team_id'], '7')
+        self.assertIn('9', t['resolved']['T7']['refused'])
+        self.assertIn(['9'], [e['candidates'] for e in t['unresolved'] if e['name'] == 'T7'])
+
+    def test_a_name_the_centre_never_uses_stays_unresolved(self):
+        f = self._files()
+        f['match_center']['matches'].append({'match_key': 'k8', 'date': 'E', 'competition_ar': 'دوري',
+                                             'home_ar': 'T9', 'away_ar': 'T9b'})
+        f['team_crests']['teams'] += [{'ys_team_id': 10, 'name_ar': 'T9'}, {'ys_team_id': 11, 'name_ar': 'T9'}]
+        t, _, _ = B.build(f, 'D', 'x')
+        self.assertNotIn('T9', t['resolved'])
+        self.assertIn(['10', '11'], [e['candidates'] for e in t['unresolved'] if e['name'] == 'T9'])
 
 
 class TheRefusedVote(unittest.TestCase):

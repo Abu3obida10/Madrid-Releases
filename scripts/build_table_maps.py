@@ -139,7 +139,7 @@ def build(files, scope_date, now):
             entry.update(league_id=None, status='no_evidence', basis='no match of this competition has both team ids in an ok table (cup, no feed, or incomplete/error table)')
         league[c] = refuse_evidence(entry, c)
 
-    # -------- team names -> id (names seen in scope matches)
+    # -------- team names -> id (every name the centre publishes)
     def resolve(name, context_ids=None):
         k = norm(name)
         cand = names.get(k, {})
@@ -151,11 +151,27 @@ def build(files, scope_date, now):
             return i, sorted(cand[i])
         return None, sorted(ids)
 
+    def centre_use(name, candidates):
+        """The id the centre itself puts beside this name on its own match rows, when it uses exactly one.
+
+        A name two catalogues claim for two ids stays unresolved, and one of those catalogues can settle it: the
+        centre writes the name next to a team id on every row, so the id it uses there is the id the name means in
+        this repo. That is evidence rather than a guess, and the other id is written down as refused instead of
+        dropped, so the next reader does not spend the same name on it again.
+        """
+        cand = names.get(norm(name), {})
+        used = sorted(i for i in candidates if 'match_center' in cand.get(i, ()))
+        return used[0] if len(used) == 1 else None
+
     dates = set(scope_date.split(','))
     scope = [m for m in mc['matches'] if m['date'] in dates]
+    # The name layer is not the scope. A name the centre publishes on any of its rows has to resolve, or a table row
+    # falls back to the source's own spelling for a team this repo already knows by id; the scope dates stay the
+    # population the table coverage below is measured over.
+    name_rows = mc['matches']
     team_out, unresolved = {}, []
     seen_names = set()
-    for m in scope:
+    for m in name_rows:
         for side in ('home', 'away'):
             n = m.get(side + '_ar')
             if n in seen_names:
@@ -164,8 +180,19 @@ def build(files, scope_date, now):
             tid, src = resolve(n)
             if tid:
                 team_out[n] = {'team_id': tid, 'evidence': src, 'independent_sources': len(src)}
-            else:
-                unresolved.append({'name': n, 'candidates': src})
+                continue
+            vote = centre_use(n, src)
+            if not vote:
+                unresolved.append({'name': n, 'candidates': src, 'status': 'unresolved'})
+                continue
+            refused = {i: 'the centre publishes this name under %s on its own match rows' % vote
+                       for i in src if i != vote}
+            team_out[n] = {'team_id': vote, 'evidence': sorted(names[norm(n)][vote]),
+                           'independent_sources': len(names[norm(n)][vote]),
+                           'decided_by': 'match_center carries this name beside this team id',
+                           'refused': refused}
+            unresolved.append({'name': n, 'candidates': sorted(refused), 'refused_because': refused,
+                               'status': 'refused_centre_use'})
     all_teams = {}
     for (k, tid), shown_name in shown.items():
         all_teams.setdefault(tid, {'team_id': tid, 'names': set()})['names'].add(shown_name)
@@ -229,10 +256,16 @@ def build(files, scope_date, now):
     league_out = {'schema': 1, 'generated_at': now, 'source_tables': 'match_table.json (FotMob league_id)', 'rule': 'status resolved only when >= 2 matches have both team ids in one single table; otherwise no link is published and the app must show no table',
                   'competitions': league,
                   'tables': {lid: {'state': s, 'team_count': len(tabs.get(lid, []))} for lid, s in state.items()}}
-    team_out_doc = {'schema': 1, 'generated_at': now, 'scope_date': scope_date, 'rule': 'name -> team_id only when exactly one id carries that normalised name; ambiguous or unknown names stay unresolved with their candidates. team_id is the id used by team_crests.json ys_team_id and by match_table.json rows.',
+    team_out_doc = {'schema': 1, 'generated_at': now, 'scope_date': scope_date,
+                    'name_layer': 'every name match_center.json publishes, not only the scope dates',
+                    'rule': 'name -> team_id when exactly one id carries that normalised name, or when match_center itself uses the name beside exactly one id (the other ids are written as refused, and the name is listed in unresolved with them). Ambiguous or unknown names with no centre use stay unresolved with their candidates. team_id is the id used by team_crests.json ys_team_id and by match_table.json rows.',
                     'resolved': team_out, 'unresolved': unresolved, 'ambiguous_names_in_index': ambiguous, 'name_fills_for_dropped_teams': fills, 'index_teams': len(teams_idx)}
     summary = {'scope_date': scope_date, 'matches': len(scope), 'before_ids_only': cov_before, 'after': len(proven),
-               'teams_resolved': len(team_out), 'teams_unresolved': len(unresolved), 'not_covered_reasons': dict(reasons),
+               'names_considered': len(seen_names),
+               'teams_resolved': len(team_out),
+               'teams_unresolved': sum(1 for e in unresolved if e.get('status') == 'unresolved'),
+               'ids_refused_by_the_centre': sum(1 for e in unresolved if e.get('status') == 'refused_centre_use'),
+               'not_covered_reasons': dict(reasons),
                'matches_unlocked_if_names_filled': sum(unlock.values()), 'unlock_by_table': unlock, 'dropped_teams': len(fills), 'dropped_with_one_arabic_name': sum(1 for f in fills.values() if f['proposed_name_ar']), 'competitions_resolved': sum(1 for e in league.values() if e['status'] == 'resolved'), 'competitions_total': len(league)}
     return team_out_doc, league_out, summary
 

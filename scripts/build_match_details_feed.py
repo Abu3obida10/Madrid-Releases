@@ -1860,6 +1860,76 @@ def settle_ghosts(centre_rows, index_rows, carried):
     return dropped, missing
 
 
+def move_to_centre_keys(index_rows, docs, centre_rows, on_disk=None):
+    """A row whose two teams the centre keys on another kickoff moves to the centre key instead of leaving.
+
+    The read is kept and the key moves: the row keeps the values it was published with, `rekeyed_from` names the
+    key it carried, its `kickoff_utc` follows the key the centre states for those two teams, and the document goes
+    with it under the new key so the served file and the index row state the same match. A pair the centre keys
+    more than once is not moved - two candidate keys is not a decision - and is named under `blocked` so
+    `settle_ghosts` can apply its own written rule to it.
+    """
+    by_ids = {}
+    for rec in centre_rows or []:
+        ids = _ids_of_centre_row(rec)
+        if ids:
+            by_ids.setdefault(ids, []).append(rec)
+    moved, blocked = {}, {}
+    for mk in sorted(index_rows):
+        ids = _ids_from_key(mk)
+        if not ids:
+            continue
+        recs = [r for r in (by_ids.get(ids) or []) if str(r.get('match_key') or '')]
+        if not recs:
+            continue
+        keys = {str(r.get('match_key')) for r in recs}
+        if mk in keys:
+            continue
+        if len(keys) > 1:
+            blocked[mk] = {
+                'centre_keys': sorted(keys),
+                'rule': 'the centre keys these two teams more than once, so no one key is the one this row '
+                        'belongs to; the row is left where it is and is not moved'}
+            continue
+        rec = recs[0]
+        new_key = str(rec.get('match_key'))
+        if new_key in index_rows:
+            blocked[mk] = {
+                'centre_key': new_key,
+                'rule': 'the centre key already carries a row of its own, so this row has nowhere to move that '
+                        'would not overwrite a row built for that key'}
+            continue
+        row = dict(index_rows.pop(mk) or {})
+        _from = row.get('rekeyed_from')
+        row['rekeyed_from'] = ((list(_from) if isinstance(_from, list) else ([_from] if _from else []))
+                               + [mk])
+        kd, kt = (new_key.split('|') + ['', ''])[:2]
+        row['date'] = kd
+        _kick = str(rec.get('kickoff_utc') or '')
+        if not _kick and kt and kt.upper() != 'NA':
+            _kick = '%sT%s:00Z' % (kd, kt)
+        if _kick:
+            row['kickoff_utc'] = _kick
+        row['match_key'] = new_key
+        row['file'] = os.path.join(OUT_DIR, slug(new_key) + '.json')
+        index_rows[new_key] = row
+        doc = docs.pop(mk, None)
+        if not isinstance(doc, dict) and on_disk is not None:
+            doc = on_disk(mk)
+        if isinstance(doc, dict):
+            doc = dict(doc)
+            doc['match_key'] = new_key
+            doc['rekeyed_from'] = row['rekeyed_from']
+            if row.get('kickoff_utc'):
+                doc['kickoff_utc'] = row['kickoff_utc']
+            docs[new_key] = doc
+        moved[mk] = {
+            'moved_to': new_key, 'fixture': '%s x %s' % (row.get('home_ar'), row.get('away_ar')),
+            'rule': 'the centre keys these two teams on another kickoff; the row moves to that key and keeps the '
+                    'read it was published with rather than leaving the index'}
+    return moved, blocked
+
+
 def mark_unwitnessed_goals(doc):
     """A goals block whose every row names no page is published, and the row says so.
 
@@ -7178,7 +7248,14 @@ def main():
     for _row in index_rows.values():
         if isinstance(_row, dict):
             drop_build_mark_reasons(_row)
-    ghosts_dropped, ghosts_missing = settle_ghosts(rows, index_rows, carried)
+    # Before the ghost settlement, not after it: a row the centre keys elsewhere moves to that key, and a key
+    # that has moved is no longer a carried row the settlement has to account for.
+    ghosts_moved, ghosts_blocked = move_to_centre_keys(index_rows, docs, rows, on_disk=published_doc)
+    if ghosts_moved:
+        print('rekeyed %d row(s) the centre keys on another kickoff: %s'
+              % (len(ghosts_moved), ', '.join(sorted(ghosts_moved)[:5])))
+    ghosts_dropped, ghosts_missing = settle_ghosts(rows, index_rows,
+                                                   [k for k in carried if k not in ghosts_moved])
     for mk in carried:
         if mk not in stats_id_flags:
             continue
@@ -7697,11 +7774,27 @@ def main():
         if _deleted:
             print('removed %d ghost file(s) the index no longer carries: %s'
                   % (len(_deleted), json.dumps(_deleted, ensure_ascii=False)))
-        if ghosts_dropped or ghosts_missing:
+        # A moved key takes its old file with it, but only once the new file is on disk: a move that did not
+        # write must not leave the match with no file at all.
+        _moved_old = []
+        for _old, _info in sorted((ghosts_moved or {}).items()):
+            if not os.path.exists(os.path.join(out, slug(_info['moved_to']) + '.json')):
+                continue
+            _op = os.path.join(out, slug(_old) + '.json')
+            if os.path.exists(_op):
+                os.remove(_op)
+                _moved_old.append(os.path.relpath(_op, ROOT))
+        if _moved_old:
+            print('removed %d file(s) whose key moved: %s'
+                  % (len(_moved_old), json.dumps(_moved_old, ensure_ascii=False)))
+        if ghosts_dropped or ghosts_missing or ghosts_moved or ghosts_blocked:
             index['ghosts'] = {
                 'dropped': ghosts_dropped, 'centre_missing': ghosts_missing,
-                'rule': 'a carried row whose two teams the centre keys on another date is removed with its file; '
-                        'a carried row whose two teams the centre does not carry at all is kept and marked'}
+                'rekeyed': ghosts_moved, 'rekey_blocked': ghosts_blocked,
+                'rule': 'a row whose two teams the centre keys on another kickoff moves to the centre key and keeps '
+                        'its read; a row whose two teams the centre keys more than once, or on a key the index '
+                        'already carries, is left and named; a carried row whose two teams the centre does not '
+                        'carry at all is kept and marked'}
         # last thing before the write: every row, rebuilt or carried, loses a reason that describes this build's
         # own bookkeeping instead of a value a page stopped stating
         for _mk, _row in (index.get('matches') or {}).items():

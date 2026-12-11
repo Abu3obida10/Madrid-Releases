@@ -1506,6 +1506,100 @@ class AGhostRowIsNamedBeforeItIsTouched(unittest.TestCase):
         self.assertEqual(missing, {})
 
 
+class TheKeyMovesAndTheReadStays(unittest.TestCase):
+    """زد x السويس بتروجيت stood in the served index under `2026-12-14|18:00|ys:585662|ys:103017` while the
+    centre keys those two teams at 15:00, and the row's file pointer named a 15:00 file that was never written.
+    A row the centre keys elsewhere moves to the centre key: the read it was published with is kept, the old key
+    is written beside it as `rekeyed_from`, and the kickoff follows the key. A fix never erases the original.
+    """
+
+    def _row(self, key, home='زد', away='السويس بتروجيت'):
+        date = key.split('|')[0]
+        return {'home_ar': home, 'away_ar': away, 'date': date, 'kickoff_utc': date + 'T18:00:00Z',
+                'file': 'match_details/' + b.slug(key) + '.json', 'has': {'venue': True}}
+
+    def _centre(self, key, home='زد', away='السويس بتروجيت'):
+        return {'home_team_id': int(key.split('ys:')[1].split('|')[0]),
+                'away_team_id': int(key.split('ys:')[2]), 'home_ar': home, 'away_ar': away,
+                'date': key.split('|')[0], 'match_key': key}
+
+    def test_a_row_the_centre_keys_elsewhere_moves_to_that_key(self):
+        old = '2026-12-14|18:00|ys:585662|ys:103017'
+        new_key = '2026-12-14|15:00|ys:585662|ys:103017'
+        index_rows = {old: self._row(old)}
+        moved, blocked = b.move_to_centre_keys(index_rows, {}, [self._centre(new_key)])
+        self.assertNotIn(old, index_rows)
+        self.assertIn(new_key, index_rows)
+        self.assertEqual(index_rows[new_key]['rekeyed_from'], [old])
+        self.assertEqual(moved[old]['moved_to'], new_key)
+        self.assertEqual(blocked, {})
+
+    def test_the_kickoff_follows_the_key_it_moved_to(self):
+        old = '2026-12-14|18:00|ys:585662|ys:103017'
+        new_key = '2026-12-14|15:00|ys:585662|ys:103017'
+        index_rows = {old: self._row(old)}
+        b.move_to_centre_keys(index_rows, {}, [self._centre(new_key)])
+        self.assertEqual(index_rows[new_key]['kickoff_utc'], '2026-12-14T15:00:00Z')
+        self.assertEqual(index_rows[new_key]['date'], '2026-12-14')
+
+    def test_the_read_the_row_was_published_with_is_kept(self):
+        old = '2026-12-14|18:00|ys:585662|ys:103017'
+        new_key = '2026-12-14|15:00|ys:585662|ys:103017'
+        index_rows = {old: self._row(old)}
+        docs = {old: {'match_key': old, 'venue': {'name_ar': 'استاد السويس'}, 'goals': [{'minute': 41}]}}
+        b.move_to_centre_keys(index_rows, docs, [self._centre(new_key)])
+        self.assertNotIn(old, docs)
+        self.assertEqual(docs[new_key]['venue'], {'name_ar': 'استاد السويس'})
+        self.assertEqual(docs[new_key]['goals'], [{'minute': 41}])
+        self.assertEqual(docs[new_key]['rekeyed_from'], [old])
+        self.assertEqual(docs[new_key]['kickoff_utc'], '2026-12-14T15:00:00Z')
+
+    def test_the_file_pointer_names_the_file_the_key_names(self):
+        old = '2026-12-14|18:00|ys:585662|ys:103017'
+        new_key = '2026-12-14|15:00|ys:585662|ys:103017'
+        index_rows = {old: self._row(old)}
+        index_rows[old]['file'] = 'match_details/2026_12_14_15_00_ys_585662_ys_103017.json'
+        b.move_to_centre_keys(index_rows, {}, [self._centre(new_key)])
+        self.assertEqual(index_rows[new_key]['file'], 'match_details/' + b.slug(new_key) + '.json')
+
+    def test_a_pair_the_centre_keys_twice_is_not_moved(self):
+        old = '2027-01-03|14:00|ys:8633|ys:8305'
+        index_rows = {old: self._row(old, 'ريال مدريد', 'خيتافي')}
+        centre = [self._centre('2027-01-03|15:15|ys:8633|ys:8305', 'ريال مدريد', 'خيتافي'),
+                  self._centre('2027-01-03|20:00|ys:8633|ys:8305', 'ريال مدريد', 'خيتافي')]
+        moved, blocked = b.move_to_centre_keys(index_rows, {}, centre)
+        self.assertEqual(moved, {})
+        self.assertIn(old, index_rows)
+        self.assertEqual(len(blocked[old]['centre_keys']), 2)
+
+    def test_a_key_the_index_already_carries_is_not_overwritten(self):
+        old = '2026-12-14|18:00|ys:585662|ys:103017'
+        new_key = '2026-12-14|15:00|ys:585662|ys:103017'
+        index_rows = {old: self._row(old), new_key: self._row(new_key)}
+        moved, blocked = b.move_to_centre_keys(index_rows, {}, [self._centre(new_key)])
+        self.assertEqual(moved, {})
+        self.assertIn(old, index_rows)
+        self.assertEqual(blocked[old]['centre_key'], new_key)
+
+    def test_a_row_already_on_the_centre_key_is_left_alone(self):
+        key = '2026-12-14|15:00|ys:585662|ys:103017'
+        index_rows = {key: self._row(key)}
+        moved, blocked = b.move_to_centre_keys(index_rows, {}, [self._centre(key)])
+        self.assertEqual((moved, blocked), ({}, {}))
+        self.assertNotIn('rekeyed_from', index_rows[key])
+
+    def test_a_centre_row_with_no_key_is_not_a_place_to_move_to(self):
+        """a centre row that states the two teams and no key names no key to move to, so the row is left for the
+        ghost settlement and its own written rule rather than moved somewhere invented."""
+        old = '2026-12-15|17:00|ys:1|ys:2'
+        index_rows = {old: self._row(old, 'ريال أفيلا', 'ريال مدريد')}
+        centre = [{'home_team_id': 1, 'away_team_id': 2, 'home_ar': 'ريال أفيلا',
+                   'away_ar': 'ريال مدريد', 'date': '2026-12-17'}]
+        moved, blocked = b.move_to_centre_keys(index_rows, {}, centre)
+        self.assertEqual((moved, blocked), ({}, {}))
+        self.assertIn(old, index_rows)
+
+
 class AGoalWithNoPageIsMarkedNotRemoved(unittest.TestCase):
     """a goal with no witness is better than no goal, because the goal is what
     the screen is for. The block stays and the row says it is unwitnessed.

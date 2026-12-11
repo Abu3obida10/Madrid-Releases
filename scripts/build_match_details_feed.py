@@ -1093,6 +1093,10 @@ def attach_star_photo_from_lineup(doc):
     already carries portraits from imagecache.365scores.com, and a star row whose Arabic name matches a lineup row
     takes that portrait when it has none of its own. Twenty men in one squad inside one document, not four thousand
     across the repo. Two sources for a face is not a problem; a face with no source is.
+
+    It is a no-op on the served set today - 4,390 of the 4,401 star rows already carry a face - and it is kept anyway:
+    the day a row arrives without one is the day this is the only thing that fills it. A function that does nothing
+    today is not dead code; it is the branch that has not fired yet.
     """
     players = (doc or {}).get('players')
     if not isinstance(players, dict):

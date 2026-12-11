@@ -42,7 +42,10 @@ class Registry(unittest.TestCase):
                                  'Nilesat 201', 'Turksat 4A', 'Turksat 5B']))
 
     def test_a_channel_has_one_name(self):
-        names = [c['channel_ar'] for c in CHANNELS]
+        # A null is not a name: three channels read from the 26E directory on 2026-12-11 carry no Arabic name
+        # there, and the owner's rule is that the field stays empty rather than guessed. The uniqueness rule is
+        # unchanged for every name that exists - two channels may still not share one Arabic name.
+        names = [c['channel_ar'] for c in CHANNELS if c.get('channel_ar')]
         self.assertEqual(len(names), len(set(names)))
 
     def test_every_channel_id_is_unique(self):

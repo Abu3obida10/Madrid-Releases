@@ -85,7 +85,13 @@ def resolve(name, ids):
         (r'^العراقية الرياضية$', lambda m: 'iraqiasport'),
         (r'^الكويت الرياضية$', lambda m: 'kuwaitsportsplus'),
         (r'^ثمانية ?(\d+)$', lambda m: 'thmanyah' + m.group(1)),
-        (r'^ssc ?(\d+)$', lambda m: 'ssc' + m.group(1)),
+
+        # «SSC 1» is the name people search for and the registry has no sscN id: the Saudi Sports Company
+        # brands the channels the directory lists as Saudi Sport 1/2/3, so the label belongs on that id.
+        (r'^ssc ?(\d+)$', lambda m: 'saudisport' + m.group(1)),
+        (r'^saudi sport ?(\d+)$', lambda m: 'saudisport' + m.group(1)),
+        (r'^(?:al )?kass ?(\d+)$', lambda m: 'alkass' + NUM.get(m.group(1), '?')),
+
         # channels added to the satellite layer on 2026-12-06 with KingOfSat-verified transponders
         (r'^mbc action$', lambda m: 'mbcaction'),
         (r'^العراقية السريانية$', lambda m: 'iraqiasyriac'),

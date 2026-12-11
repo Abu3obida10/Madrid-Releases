@@ -18,7 +18,7 @@
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "h2h": "no_meetings",
@@ -31,7 +31,10 @@
   "stopped_removed.teams.home.next_match.date": "not_read_this_cycle",
   "stopped_removed.teams.home.next_match.home": "not_read_this_cycle",
   "stopped_removed.teams.home.next_match.match_url": "not_read_this_cycle",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_home": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers"
  },
  "round": {
   "value": "مرحلة الدوري",
@@ -119,11 +122,6 @@
     }
    ],
    "name_latin": "Filipe Luís",
-   "name_ar_alternate": {
-    "value": "فيليبي لويس",
-    "name_ar_source": "generated",
-    "source": "FotMob team page"
-   },
    "photo": "https://images.fotmob.com/image_resources/playerimages/41167.png",
    "source_kind": "match_page: FilGoal"
   }
@@ -224,9 +222,79 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "top_scorer": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D9%85%D9%88%D9%86%D8%A7%D9%83%D9%88",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "table_full": {
+    "position": 1,
+    "points": 13,
+    "played": 5,
+    "wins": 4,
+    "draws": 1,
+    "losses": 0,
+    "goals_for": 12,
+    "goals_against": 5,
+    "goal_difference": 7,
+    "competition": "دوري المؤتمر الأوروبي",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:26Z",
+    "current_table": true,
+    "derived": true
+   },
+   "top_scorer": {
+    "kind": "competition_top",
+    "player": "آنسو فاتي",
+    "player_latin": "فاتي",
+    "rank": 8,
+    "value": 2,
+    "club_players_in_the_list": 2,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "نيكلاس كاسترو",
+      "player_en": null,
+      "team_ar": "بران بيرغن",
+      "value": 4
+     },
+     {
+      "rank": 2,
+      "player_ar": "ألبيان أجيتي",
+      "player_en": null,
+      "team_ar": "لوغانو",
+      "value": 3
+     },
+     {
+      "rank": 2,
+      "player_ar": "تولو أروكوداري",
+      "player_en": null,
+      "team_ar": "أياكس أمستردام",
+      "value": 3
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T23:53:16Z",
+    "derived": true
+   },
+   "city_ar": "موناكو",
+   "city_ar_source": "source"
   },
   "away": {
    "name_latin": "Lincoln Red Imps FC",
@@ -269,8 +337,31 @@
      "read_at_utc": "2026-12-09T04:55:57Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/545012/overview",
      "value_source_banned_host": "www.fotmob.com"
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
     }
-   }
+   },
+   "table_full": {
+    "position": 34,
+    "points": 3,
+    "played": 5,
+    "wins": 1,
+    "draws": 0,
+    "losses": 4,
+    "goals_for": 4,
+    "goals_against": 12,
+    "goal_difference": -8,
+    "competition": "دوري المؤتمر الأوروبي",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:26Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar_absent": "no_arabic_page"
   }
  },
  "players": {
@@ -296,7 +387,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:04Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9829/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "البرازيل",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%A8%D8%B1%D8%A7%D8%B2%D9%8A%D9%84",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "لامين كامارا",
@@ -318,7 +418,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:04Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9829/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     },
     {
      "name_ar": "إيريك داير",
@@ -340,7 +441,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:04Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9829/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إنجلترا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D9%86%D8%AC%D9%84%D8%AA%D8%B1%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -382,7 +492,7 @@
      "source": "365scores game endpoint",
      "key": 4828850,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4828850",
-     "read_at_utc": "2026-12-11T03:28:29Z",
+     "read_at_utc": "2026-12-11T05:18:55Z",
      "had": false
     }
    ],
@@ -412,9 +522,15 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "present"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "absent_dropped": {
   "status_365.status_id": "the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state status_365 at all",
   "status_365.value": "the sources read this cycle (filgoal page, venue/ref page, 365 page) do not state status_365 at all",
@@ -436,7 +552,7 @@
   "players.home.value_source_banned_was": "the sources read this cycle (filgoal page, venue/ref page, 365 page) state players but not this value, so the block is published without it"
  },
  "h2h": null,
- "value_changed_at": "2026-12-11T03:29:11Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "stopped_removed": {
   "status_365.status_id": "reason_for_a_field_the_stop_does_not_name",
   "status_365.value": "reason_for_a_field_the_stop_does_not_name",

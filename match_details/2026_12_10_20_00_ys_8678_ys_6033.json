@@ -15,14 +15,13 @@
   "side_basis": "match_key"
  },
  "absent": {
-  "stats": "probed_empty",
   "venue.city": "probed_empty",
   "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
-  "first_read.why": "the sources read this cycle (filgoal page, lineup file, 365 page) do not state first_read at all",
+  "first_read.why": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state first_read at all",
   "form.away": "no_team_page",
   "events": "no_events_row_for_this_fixture",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "referee.name_latin": "the source states the referee in Arabic only; no Latin spelling is invented",
@@ -46,7 +45,10 @@
   "stopped_removed.teams.home.next_match.match_url": "not_read_this_cycle",
   "stopped_removed.venue.capacity": "not_read_this_cycle",
   "stopped_removed.venue.country_code": "not_read_this_cycle",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_home": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers"
  },
  "first_read": {
   "reads": [
@@ -156,9 +158,157 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "top_scorer": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%A8%D9%88%D8%B1%D9%86%D9%85%D9%88%D8%AB",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "table_full": {
+    "position": 4,
+    "points": 15,
+    "played": 6,
+    "wins": 5,
+    "draws": 0,
+    "losses": 1,
+    "goals_for": 15,
+    "goals_against": 6,
+    "goal_difference": 9,
+    "competition": "الدوري الأوروبي",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:24Z",
+    "current_table": true,
+    "derived": true
+   },
+   "top_scorer": {
+    "kind": "competition_top",
+    "player": "ريان فيتور",
+    "player_latin": "ريان",
+    "rank": 2,
+    "value": 4,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "بريان لينسين",
+      "player_en": null,
+      "team_ar": "نيميخين",
+      "value": 5
+     },
+     {
+      "rank": 2,
+      "player_ar": "ألفادو سيسي",
+      "player_en": "سيسي",
+      "team_ar": "ميلان",
+      "value": 4
+     },
+     {
+      "rank": 2,
+      "player_ar": "ريان فيتور",
+      "player_en": "ريان",
+      "team_ar": "بورنموث",
+      "value": 4
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T23:53:16Z",
+    "derived": true
+   },
+   "city_ar": "بورنموث",
+   "city_ar_source": "source"
+  },
+  "away": {
+   "name_latin": "Viktoria Plzeň",
+   "country_code": "CZE",
+   "city": "Plzeň",
+   "colour": "#DF041C",
+   "season": "2026/2027",
+   "league": {
+    "id": 122,
+    "name_latin": "1. Liga"
+   },
+   "provenance": {
+    "name_latin": {
+     "source": "club_profile/index.json (FotMob team page)",
+     "source_url": "not_permitted_source",
+     "read_at_utc": "2026-12-09T04:55:15Z",
+     "value_source_banned_was": "https://www.fotmob.com/teams/6033/overview",
+     "value_source_banned_host": "www.fotmob.com"
+    },
+    "country_code": {
+     "source": "club_profile/index.json (FotMob team page)",
+     "source_url": "not_permitted_source",
+     "read_at_utc": "2026-12-09T04:55:15Z",
+     "value_source_banned_was": "https://www.fotmob.com/teams/6033/overview",
+     "value_source_banned_host": "www.fotmob.com"
+    },
+    "city": {
+     "source": "club_profile/index.json (FotMob team page)",
+     "source_url": "not_permitted_source",
+     "read_at_utc": "2026-12-09T04:55:15Z",
+     "value_source_banned_was": "https://www.fotmob.com/teams/6033/overview",
+     "value_source_banned_host": "www.fotmob.com"
+    },
+    "colour": {
+     "source": "club_profile/index.json (FotMob team page)",
+     "source_url": "not_permitted_source",
+     "read_at_utc": "2026-12-09T04:55:15Z",
+     "value_source_banned_was": "https://www.fotmob.com/teams/6033/overview",
+     "value_source_banned_host": "www.fotmob.com"
+    },
+    "season": {
+     "source": "club_profile/index.json (FotMob team page)",
+     "source_url": "not_permitted_source",
+     "read_at_utc": "2026-12-09T04:55:15Z",
+     "value_source_banned_was": "https://www.fotmob.com/teams/6033/overview",
+     "value_source_banned_host": "www.fotmob.com"
+    },
+    "league": {
+     "source": "club_profile/index.json (FotMob team page)",
+     "source_url": "not_permitted_source",
+     "read_at_utc": "2026-12-09T04:55:15Z",
+     "value_source_banned_was": "https://www.fotmob.com/teams/6033/overview",
+     "value_source_banned_host": "www.fotmob.com"
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    }
+   },
+   "table_full": {
+    "position": 16,
+    "points": 9,
+    "played": 6,
+    "wins": 3,
+    "draws": 0,
+    "losses": 3,
+    "goals_for": 10,
+    "goals_against": 9,
+    "goal_difference": 1,
+    "competition": "الدوري الأوروبي",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:24Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar_absent": "no_arabic_page"
   }
  },
  "players": {
@@ -184,7 +334,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:17Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8678/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "البرازيل",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%A8%D8%B1%D8%A7%D8%B2%D9%8A%D9%84",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "ماركوس تافيرنييه",
@@ -206,7 +365,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:17Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8678/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إنجلترا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D9%86%D8%AC%D9%84%D8%AA%D8%B1%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "أليكس سكوت",
@@ -228,7 +396,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:17Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8678/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إنجلترا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D9%86%D8%AC%D9%84%D8%AA%D8%B1%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -298,7 +475,7 @@
    "state": "missing"
   },
   "stats": {
-   "state": "checked_absent"
+   "state": "present"
   },
   "goals": {
    "state": "present"
@@ -308,9 +485,15 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "present"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "round": {
   "value": "الجولة 6",
   "source": "365scores game endpoint",
@@ -321,15 +504,15 @@
  "absent_dropped": {
   "round": "not_read_this_cycle",
   "coaches": "no_source",
-  "status_365.status_id": "the sources read this cycle (filgoal page, lineup file, 365 page) do not state status_365 at all",
-  "status_365.value": "the sources read this cycle (filgoal page, lineup file, 365 page) do not state status_365 at all",
-  "venue.capacity": "the sources read this cycle (filgoal page, lineup file, 365 page) state venue but not this value, so the block is published without it",
-  "venue.country_code": "the sources read this cycle (filgoal page, lineup file, 365 page) state venue but not this value, so the block is published without it",
+  "status_365.status_id": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state status_365 at all",
+  "status_365.value": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) do not state status_365 at all",
+  "venue.capacity": "not_read_this_cycle",
+  "venue.country_code": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state venue but not this value, so the block is published without it",
   "value_changed_at": "the sources read this cycle (filgoal page) do not state value_changed_at at all",
   "referee": "removed_unwitnessed",
   "h2h": "no_meetings",
-  "referee.read_age_hours": "the sources read this cycle (filgoal page, lineup file, 365 page) state referee but not this value, so the block is published without it",
-  "referee.stale_reading": "the sources read this cycle (filgoal page, lineup file, 365 page) state referee but not this value, so the block is published without it",
+  "referee.read_age_hours": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state referee but not this value, so the block is published without it",
+  "referee.stale_reading": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state referee but not this value, so the block is published without it",
   "scorers": "no_scorers_table_for_competition",
   "standings": "no_standings_table_for_competition",
   "data_as_of": "the sources read this cycle (filgoal page, probe page) do not state data_as_of at all",
@@ -350,8 +533,9 @@
   "goals_stale_dropped.found.away": "the sources read this cycle (filgoal page, lineup file, probe page) do not state goals_stale_dropped at all",
   "goals_stale_dropped.found.home": "the sources read this cycle (filgoal page, lineup file, probe page) do not state goals_stale_dropped at all",
   "goals_stale_dropped.rule": "the sources read this cycle (filgoal page, lineup file, probe page) do not state goals_stale_dropped at all",
-  "players.home.value_source_banned_host": "the sources read this cycle (filgoal page, lineup file, 365 page) state players but not this value, so the block is published without it",
-  "players.home.value_source_banned_was": "the sources read this cycle (filgoal page, lineup file, 365 page) state players but not this value, so the block is published without it"
+  "players.home.value_source_banned_host": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
+  "players.home.value_source_banned_was": "the sources read this cycle (filgoal page, venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
+  "stats": "not_read_this_cycle"
  },
  "coaches": {
   "home": {
@@ -370,7 +554,8 @@
      "read_at_utc": "2026-12-07T00:52:05Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8678/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -394,7 +579,7 @@
   }
  },
  "h2h": null,
- "value_changed_at": "2026-12-11T02:37:57Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "referee": {
   "name_ar": "أناستاسيوس بابابيترو",
   "name_ar_source": "source",
@@ -414,7 +599,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 26.9
+  "read_age_hours": 28.7
  },
  "stopped_removed": {
   "first_read.why": "reason_for_a_field_the_stop_does_not_name",
@@ -1454,5 +1639,343 @@
   "state": "none",
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "score_at_validation": "2-3"
+ "score_at_validation": "2-3",
+ "stats": {
+  "rows": [
+   {
+    "key": "possession",
+    "label_ar": "الاستحواذ",
+    "home": 65,
+    "away": 35,
+    "state": "id_unverified",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 65,
+      "away": 35
+     },
+     {
+      "source": "YSscores",
+      "url": "https://www.ysscores.com/ar/match/6112327/x",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": "65%",
+      "away": "35%"
+     }
+    ]
+   },
+   {
+    "key": "shots",
+    "label_ar": "التسديدات",
+    "home": 20,
+    "away": 9,
+    "state": "id_unverified",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 20,
+      "away": 9
+     },
+     {
+      "source": "YSscores",
+      "url": "https://www.ysscores.com/ar/match/6112327/x",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 20,
+      "away": 9
+     }
+    ]
+   },
+   {
+    "key": "shots_on_target",
+    "label_ar": "التسديد على المرمى",
+    "home": 6,
+    "away": 4,
+    "state": "id_unverified",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 6,
+      "away": 4
+     },
+     {
+      "source": "YSscores",
+      "url": "https://www.ysscores.com/ar/match/6112327/x",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 6,
+      "away": 4
+     }
+    ]
+   },
+   {
+    "key": "shots_off_target",
+    "label_ar": "التسديد بعيداً عن المرمى",
+    "home": 10,
+    "away": 5,
+    "state": "id_unverified",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 10,
+      "away": 5
+     },
+     {
+      "source": "YSscores",
+      "url": "https://www.ysscores.com/ar/match/6112327/x",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 10,
+      "away": 5
+     }
+    ]
+   },
+   {
+    "key": "blocked_shots",
+    "label_ar": "التسديدات المعترضة",
+    "home": 4,
+    "away": 0,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 4,
+      "away": 0
+     }
+    ]
+   },
+   {
+    "key": "xg",
+    "label_ar": "الأهداف المتوقعة (xG)",
+    "home": 2.13,
+    "away": 1.72,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": "2.13",
+      "away": "1.72"
+     }
+    ]
+   },
+   {
+    "key": "corners",
+    "label_ar": "الركنيات",
+    "home": 10,
+    "away": 2,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 10,
+      "away": 2
+     }
+    ]
+   },
+   {
+    "key": "fouls",
+    "label_ar": "الأخطاء",
+    "home": 17,
+    "away": 15,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 17,
+      "away": 15
+     }
+    ]
+   },
+   {
+    "key": "offsides",
+    "label_ar": "التسللات",
+    "home": 2,
+    "away": 3,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 2,
+      "away": 3
+     }
+    ]
+   },
+   {
+    "key": "yellow_cards",
+    "label_ar": "البطاقات الصفراء",
+    "home": 1,
+    "away": 2,
+    "state": "id_unverified",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 1,
+      "away": 2
+     },
+     {
+      "source": "YSscores",
+      "url": "https://www.ysscores.com/ar/match/6112327/x",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 1,
+      "away": 2
+     }
+    ]
+   },
+   {
+    "key": "red_cards",
+    "label_ar": "البطاقات الحمراء",
+    "home": 0,
+    "away": 0,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 0,
+      "away": 0
+     }
+    ]
+   },
+   {
+    "key": "passes",
+    "label_ar": "التمريرات",
+    "home": 519,
+    "away": 284,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 519,
+      "away": 284
+     }
+    ]
+   },
+   {
+    "key": "accurate_passes",
+    "label_ar": "التمريرات الدقيقة",
+    "home": 447,
+    "away": 208,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": "447 (86%)",
+      "away": "208 (73%)"
+     }
+    ]
+   },
+   {
+    "key": "pass_accuracy",
+    "label_ar": "دقة التمرير",
+    "home": 86,
+    "away": 73,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": "86%",
+      "away": "73%"
+     }
+    ]
+   },
+   {
+    "key": "tackles",
+    "label_ar": "التدخلات",
+    "home": 16,
+    "away": 19,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 16,
+      "away": 19
+     }
+    ]
+   },
+   {
+    "key": "interceptions",
+    "label_ar": "قطع الكرات",
+    "home": 8,
+    "away": 9,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 8,
+      "away": 9
+     }
+    ]
+   },
+   {
+    "key": "clearances",
+    "label_ar": "الإبعادات",
+    "home": 13,
+    "away": 42,
+    "state": "single-source",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 13,
+      "away": 42
+     }
+    ]
+   },
+   {
+    "key": "keeper_saves",
+    "label_ar": "تصديات الحارس",
+    "home": 1,
+    "away": 3,
+    "state": "id_unverified",
+    "sources": [
+     {
+      "source": "not_permitted_source",
+      "url": "not_permitted_source",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 1,
+      "away": 3
+     },
+     {
+      "source": "YSscores",
+      "url": "https://www.ysscores.com/ar/match/6112327/x",
+      "read_at_utc": "2026-12-11T04:09:04Z",
+      "home": 1,
+      "away": 3
+     }
+    ]
+   }
+  ],
+  "source": "match_stats.json",
+  "read_at_utc": null,
+  "unverified_reason": "the block cites no fotmob id at all",
+  "rows_unverified": 6
+ }
 }

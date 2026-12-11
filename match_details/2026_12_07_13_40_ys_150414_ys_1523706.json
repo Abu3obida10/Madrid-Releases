@@ -23,7 +23,7 @@
   "absent_dropped.status_365.value": "the previous build published this field and this cycle read no source that states it",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "h2h": "no_meetings",
@@ -31,7 +31,10 @@
   "stopped_removed.data_as_of_absent.goals": "not_read_this_cycle",
   "stopped_removed.h2h.no_meetings_ar": "not_read_this_cycle",
   "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "top_scorer_home": "player_not_in_scorers",
+  "assists_leader_home": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers"
  },
  "renderings": [
   {
@@ -195,7 +198,8 @@
     "source": "365scores game endpoint",
     "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4881765",
     "read_at_utc": "2026-12-08T06:33:23Z"
-   }
+   },
+   "name_ar_absent": "not_published"
   },
   "sources": [
    {
@@ -203,7 +207,8 @@
     "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4881765",
     "read_at_utc": "2026-12-08T06:33:23Z"
    }
-  ]
+  ],
+  "name_ar_absent": "not_published"
  },
  "status_365": {
   "source": "365scores game endpoint",
@@ -242,9 +247,15 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "present"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "absent_dropped": {
   "referee.name_latin": "the sources read this cycle (filgoal page, venue/ref page, lineup file) state referee but not this value, so the block is published without it",
   "status_365.status_id": "the sources read this cycle (filgoal page, venue/ref page, lineup file) do not state status_365 at all",
@@ -364,9 +375,32 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "table_full": {
+    "position": 18,
+    "points": 5,
+    "played": 15,
+    "wins": 0,
+    "draws": 5,
+    "losses": 10,
+    "goals_for": 9,
+    "goals_against": 23,
+    "goal_difference": -14,
+    "competition": "دوري روشن السعودي",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:21Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar_absent": "no_arabic_page"
   },
   "away": {
    "name_latin": "Al Kholood",
@@ -462,9 +496,73 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "top_scorer": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "table_full": {
+    "position": 9,
+    "points": 19,
+    "played": 14,
+    "wins": 5,
+    "draws": 4,
+    "losses": 5,
+    "goals_for": 23,
+    "goals_against": 29,
+    "goal_difference": -6,
+    "competition": "دوري روشن السعودي",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:21Z",
+    "current_table": true,
+    "derived": true
+   },
+   "top_scorer": {
+    "kind": "competition_top",
+    "player": "جوليان دومينغيز",
+    "player_latin": null,
+    "rank": 2,
+    "value": 10,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "إيفان توني",
+      "player_en": null,
+      "team_ar": "الأهلي",
+      "value": 18
+     },
+     {
+      "rank": 2,
+      "player_ar": "جوليان دومينغيز",
+      "player_en": null,
+      "team_ar": "الخلود",
+      "value": 10
+     },
+     {
+      "rank": 2,
+      "player_ar": "يوسف النصيري",
+      "player_en": null,
+      "team_ar": "الاتحاد",
+      "value": 10
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T20:59:01Z",
+    "derived": true
+   },
+   "city_ar_absent": "no_arabic_page"
   }
  },
  "players": {
@@ -488,7 +586,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:20:14Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/150414/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "الكاميرون",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D9%83%D8%A7%D9%85%D9%8A%D8%B1%D9%88%D9%86",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar_absent": "not_published",
@@ -508,7 +615,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:20:14Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/150414/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "السعودية",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B3%D8%B9%D9%88%D8%AF%D9%8A%D8%A9",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar_absent": "not_published",
@@ -528,7 +644,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:20:14Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/150414/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "السعودية",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B3%D8%B9%D9%88%D8%AF%D9%8A%D8%A9",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -559,7 +684,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:20:15Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/1523706/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إنجلترا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D9%86%D8%AC%D9%84%D8%AA%D8%B1%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "إدغاراس أوتكوس",
@@ -581,7 +715,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:20:15Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/1523706/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     },
     {
      "name_ar_absent": "not_published",
@@ -601,7 +736,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:20:15Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/1523706/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -616,7 +752,7 @@
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
  "h2h": null,
- "value_changed_at": "2026-12-11T02:37:57Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "score_at_validation": "1-1",
  "stopped_removed": {
   "h2h.no_meetings_ar": "the_document_publishes_a_value_at_this_path",

@@ -19,7 +19,7 @@
   "referee.name_ar": "the source gives the referee in Latin script only; no Arabic name is invented",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "h2h": "no_meetings",
@@ -28,7 +28,9 @@
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
   "stopped_removed.data_as_of_absent.goals": "not_read_this_cycle",
   "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers"
  },
  "round": {
   "value": "مرحلة الدوري",
@@ -72,6 +74,16 @@
     "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4818346",
     "read_at_utc": "2026-12-07T15:08:15.814888+00:00",
     "source_key": "2026-12-07|16:00|ys:102111|ys:8577"
+   },
+   "city_ar": {
+    "source": "ar.wikipedia article title",
+    "source_url": "https://ar.wikipedia.org/wiki/%D8%B3%D8%A7%D9%86%D8%AA_%D8%AA%D8%B1%D9%88%D9%86%D8%AF",
+    "read_at_utc": "2026-12-11T02:34:33Z"
+   },
+   "country_ar": {
+    "source": "ar.wikipedia article title",
+    "source_url": "https://ar.wikipedia.org/wiki/%D8%A8%D9%84%D8%AC%D9%8A%D9%83%D8%A7",
+    "read_at_utc": "2026-12-11T02:35:18Z"
    }
   },
   "sources": [
@@ -82,11 +94,14 @@
     "source_key": "2026-12-07|16:00|ys:102111|ys:8577"
    }
   ],
-  "name_ar_absent": "not_published"
+  "name_ar_absent": "not_published",
+  "city_ar": "سانت تروند",
+  "city_ar_source": "source",
+  "country_ar": "بلجيكا",
+  "country_ar_source": "source"
  },
  "referee": {
   "name_latin": "Bert Verbeke",
-  "name_ar_source": "generated",
   "name_ar_absent": "not_published",
   "provenance": {
    "name_latin": {
@@ -313,9 +328,120 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "top_scorer": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "assists_leader": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%AF%D8%A8%D9%8A",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "table_full": {
+    "position": 7,
+    "points": 9,
+    "played": 5,
+    "wins": 3,
+    "draws": 0,
+    "losses": 2,
+    "goals_for": 15,
+    "goals_against": 11,
+    "goal_difference": 4,
+    "competition": "دوري أبطال آسيا للنخبة",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:34Z",
+    "current_table": true,
+    "derived": true
+   },
+   "top_scorer": {
+    "kind": "competition_top",
+    "player": "مهدي طارمي",
+    "player_latin": null,
+    "rank": 6,
+    "value": 4,
+    "club_players_in_the_list": 2,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "برينس أمبيم",
+      "player_en": null,
+      "team_ar": "شنغهاي بورت",
+      "value": 8
+     },
+     {
+      "rank": 2,
+      "player_ar": "جوليان كينيونيس",
+      "player_en": null,
+      "team_ar": "القادسية",
+      "value": 7
+     },
+     {
+      "rank": 3,
+      "player_ar": "برايان بيريا",
+      "player_en": null,
+      "team_ar": "كونغ آن هانوي",
+      "value": 6
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T20:59:03Z",
+    "derived": true
+   },
+   "assists_leader": {
+    "kind": "competition_top",
+    "player": "نيكولاس خيمينيز",
+    "player_latin": null,
+    "rank": 2,
+    "value": 4,
+    "club_players_in_the_list": 2,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "ريويا ياماشيتا",
+      "player_en": null,
+      "team_ar": "غامبا أوساكا",
+      "value": 7
+     },
+     {
+      "rank": 2,
+      "player_ar": "رياض محرز",
+      "player_en": null,
+      "team_ar": "الشمال",
+      "value": 4
+     },
+     {
+      "rank": 2,
+      "player_ar": "كريستوفر بونسو باه",
+      "player_en": null,
+      "team_ar": "القادسية",
+      "value": 4
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T20:59:03Z",
+    "derived": true
+   },
+   "city_ar": "دبي",
+   "city_ar_source": "source"
   },
   "away": {
    "name_latin": "Al Ittihad",
@@ -413,9 +539,38 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%AC%D8%AF%D8%A9",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "table_full": {
+    "position": 10,
+    "points": 7,
+    "played": 6,
+    "wins": 2,
+    "draws": 1,
+    "losses": 3,
+    "goals_for": 9,
+    "goals_against": 12,
+    "goal_difference": -3,
+    "competition": "دوري أبطال آسيا للنخبة",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:34Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar": "جدة",
+   "city_ar_source": "source"
   }
  },
  "players": {
@@ -439,7 +594,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-09T10:20:06Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/102111/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     },
     {
      "name_ar_absent": "not_published",
@@ -459,7 +615,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-09T10:20:06Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/102111/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إسبانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D8%B3%D8%A8%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar_absent": "not_published",
@@ -479,7 +644,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-09T10:20:06Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/102111/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "الإمارات العربية المتحدة",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%A5%D9%85%D8%A7%D8%B1%D8%A7%D8%AA_%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9_%D8%A7%D9%84%D9%85%D8%AA%D8%AD%D8%AF%D8%A9",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -508,7 +682,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-09T10:21:25Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8577/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "الجزائر",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%AC%D8%B2%D8%A7%D8%A6%D8%B1",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "ستيفن بيرجوين",
@@ -530,7 +713,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-09T10:21:25Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8577/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "هولندا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D9%87%D9%88%D9%84%D9%86%D8%AF%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "جورج إيلينيكنا",
@@ -552,7 +744,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-09T10:21:25Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8577/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -592,13 +785,19 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "present"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
  "goals_witness": {
   "state": "none",
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "absent_dropped": {
   "goals_witness.rule": "not_read_this_cycle",
   "goals_witness.state": "not_read_this_cycle",
@@ -622,7 +821,7 @@
   "players.home.value_source_banned_was": "the sources read this cycle (venue/ref page, lineup file) state players but not this value, so the block is published without it"
  },
  "h2h": null,
- "value_changed_at": "2026-12-11T02:37:57Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "score_at_validation": "4-2",
  "player_stats": {
   "source": "365scores game endpoint",

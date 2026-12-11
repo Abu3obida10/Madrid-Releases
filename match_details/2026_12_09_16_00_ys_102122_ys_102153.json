@@ -26,14 +26,12 @@
   "form.away": "no_team_page",
   "standings": "team_not_in_the_table",
   "player_stats": "the 365 game names الوحدة x ناساف كارشي, not this fixture, so its player numbers are not published",
-  "table_full_home": "no_table_in_match_stats",
+  "table_full_home": "team_not_in_the_table",
   "team_rating_home": "not_stated_in_match_stats",
-  "top_scorer_home": "not_stated_in_match_stats",
-  "assists_leader_home": "not_stated_in_match_stats",
-  "table_full_away": "no_table_in_match_stats",
+  "table_full_away": "team_not_in_the_table",
   "team_rating_away": "not_stated_in_match_stats",
-  "top_scorer_away": "not_stated_in_match_stats",
-  "assists_leader_away": "not_stated_in_match_stats",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers",
   "referee.read_age_hours": "the reading behind this name carries no time, so its age is not stated",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
   "stopped_removed.data_as_of_absent.goals": "not_read_this_cycle",
@@ -49,7 +47,9 @@
   "stopped_removed.lineups.home.status_label_ar": "not_read_this_cycle",
   "stopped_removed.lineups.home.team_ar": "not_read_this_cycle",
   "stopped_removed.referee.name_ar": "not_read_this_cycle",
-  "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle"
+  "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
+  "table_full": "team_not_in_the_table",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
  },
  "first_read": {
   "reads": [
@@ -117,9 +117,15 @@
   },
   "players": {
    "state": "checked_absent"
+  },
+  "table_full": {
+   "state": "checked_absent"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "referee": {
   "name_ar": "هيونغ-جين كو",
   "name_ar_source": "source",
@@ -233,8 +239,91 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "top_scorer": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "assists_leader": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
     }
-   }
+   },
+   "top_scorer": {
+    "kind": "competition_top",
+    "player": "فاكوندو كروسبزكي",
+    "player_latin": null,
+    "rank": 3,
+    "value": 4,
+    "club_players_in_the_list": 2,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "ماتياس فايتون",
+      "player_en": null,
+      "team_ar": "ليون سيتي",
+      "value": 5
+     },
+     {
+      "rank": 1,
+      "player_ar": "مارين جورينا",
+      "player_en": null,
+      "team_ar": "باثوم يونايتد",
+      "value": 5
+     },
+     {
+      "rank": 3,
+      "player_ar": "برودي بوركيت",
+      "player_en": null,
+      "team_ar": "أدليد يونايتد",
+      "value": 4
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T20:59:04Z",
+    "derived": true
+   },
+   "assists_leader": {
+    "kind": "competition_top",
+    "player": "آدم تشيرين",
+    "player_latin": null,
+    "rank": 1,
+    "value": 3,
+    "club_players_in_the_list": 2,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "كريغ غودوين",
+      "player_en": null,
+      "team_ar": "أدليد يونايتد",
+      "value": 3
+     },
+     {
+      "rank": 1,
+      "player_ar": "آدم تشيرين",
+      "player_en": null,
+      "team_ar": "الوحدة",
+      "value": 3
+     },
+     {
+      "rank": 1,
+      "player_ar": "أرزوفغولي سابارغولييف",
+      "player_en": null,
+      "team_ar": "أركاداج",
+      "value": 3
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T20:59:04Z",
+    "derived": true
+   },
+   "city_ar_absent": "no_arabic_page"
   },
   "away": {
    "name_latin": "Nasaf Qarshi",
@@ -289,7 +378,8 @@
      "value_source_banned_was": "https://www.fotmob.com/teams/102153/overview",
      "value_source_banned_host": "www.fotmob.com"
     }
-   }
+   },
+   "city_ar_absent": "no_arabic_page"
   }
  },
  "h2h": {
@@ -325,7 +415,7 @@
   "shown": 2
  },
  "absent_reason": {},
- "value_changed_at": "2026-12-11T02:37:57Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "stats": {
   "rows": [
    {

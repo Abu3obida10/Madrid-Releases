@@ -11,7 +11,7 @@
  "absent": {
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "scorers": "neither_side_has_a_row_in_the_top_scorers",
@@ -25,7 +25,11 @@
   "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
   "venue.city": "not_read_this_cycle",
   "venue_365": "the 365 game names ويليت إس سي x إف سي نواذيبو, not this fixture",
-  "player_stats": "the 365 game names ويليت إس سي x إف سي نواذيبو, not this fixture, so its player numbers are not published"
+  "player_stats": "the 365 game names ويليت إس سي x إف سي نواذيبو, not this fixture, so its player numbers are not published",
+  "top_scorer_home": "player_not_in_scorers",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_home": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers"
  },
  "round": {
   "value": "الجولة 3",
@@ -51,7 +55,7 @@
    }
   ],
   "stale_reading": true,
-  "read_age_hours": 2.0
+  "read_age_hours": 3.9
  },
  "coaches": {
   "home": {
@@ -91,7 +95,8 @@
      "read_at_utc": "2026-12-07T00:53:08Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/1111245/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -162,8 +167,31 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
     }
-   }
+   },
+   "table_full": {
+    "position": 4,
+    "points": 0,
+    "played": 2,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goals_for": 1,
+    "goals_against": 5,
+    "goal_difference": -4,
+    "competition": "دوري أبطال أفريقيا",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:27Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar_absent": "no_arabic_page"
   },
   "away": {
    "name_latin": "FC Nouadhibou",
@@ -262,8 +290,37 @@
      "read_at_utc": "2026-12-10T14:09:58Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/1111245/overview",
      "value_source_banned_host": "www.fotmob.com"
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D9%86%D9%88%D8%A7%D9%83%D8%B4%D9%88%D8%B7",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
-   }
+   },
+   "table_full": {
+    "position": 3,
+    "points": 1,
+    "played": 2,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goals_for": 1,
+    "goals_against": 3,
+    "goal_difference": -2,
+    "competition": "دوري أبطال أفريقيا",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:27Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar": "نواكشوط",
+   "city_ar_source": "source"
   }
  },
  "channel": {
@@ -424,7 +481,7 @@
      "source": "365scores game endpoint",
      "key": 4886677,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4886677",
-     "read_at_utc": "2026-12-11T03:28:31Z",
+     "read_at_utc": "2026-12-11T05:18:57Z",
      "had": true
     }
    ],
@@ -461,15 +518,21 @@
   },
   "players": {
    "state": "checked_absent"
+  },
+  "table_full": {
+   "state": "present"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "value_changed_at": "2026-12-11T03:29:11Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "h2h": null,
  "data_as_of": "2026-12-10T14:09:58Z",
  "data_as_of_absent": {
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "absent_dropped": {
   "referee.read_age_hours": "the sources read this cycle (365 page) state referee but not this value, so the block is published without it",
   "referee.stale_reading": "the sources read this cycle (365 page) state referee but not this value, so the block is published without it",

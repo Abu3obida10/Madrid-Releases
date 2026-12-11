@@ -22,10 +22,9 @@
   "coaches.away.name_ar": "the match page names the coach in Latin script only; no Arabic name is invented",
   "scorers": "neither_side_has_a_row_in_the_top_scorers",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
-  "table_full_away": "no_table_in_match_stats",
   "team_rating_away": "not_stated_in_match_stats",
-  "top_scorer_away": "not_stated_in_match_stats",
-  "assists_leader_away": "not_stated_in_match_stats",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers",
   "stopped_removed.teams.away.next_match.away": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "stopped_removed.teams.away.next_match.competition": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "stopped_removed.teams.away.next_match.date": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
@@ -37,7 +36,10 @@
   "stopped_removed.stopped_removed.data_as_of": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "venue.name_ar": "not_read_this_cycle",
   "player_stats": "fotmob_source_banned: this fixture was carried by FotMob, which is not a permitted source, and no 365 game was proved for it, so no source states its per-player numbers",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
+  "top_scorer_home": "player_not_in_scorers",
+  "assists_leader_home": "player_not_in_scorers"
  },
  "venue": {
   "name_latin": "Kunshan Olympic Sports Center",
@@ -84,6 +86,16 @@
     "source_key": "2026-12-03|10:00|shanghai-shenhua|svay-rieng",
     "value_source_banned_was": "https://www.fotmob.com/match/6054843",
     "value_source_banned_host": "www.fotmob.com"
+   },
+   "city_ar": {
+    "source": "ar.wikipedia article title",
+    "source_url": "https://ar.wikipedia.org/wiki/%D9%83%D9%88%D9%86%D8%B4%D8%A7%D9%86",
+    "read_at_utc": "2026-12-11T02:34:33Z"
+   },
+   "country_ar": {
+    "source": "ar.wikipedia article title",
+    "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B5%D9%8A%D9%86",
+    "read_at_utc": "2026-12-11T02:35:18Z"
    }
   },
   "sources": [
@@ -96,11 +108,14 @@
     "value_source_banned_host": "www.fotmob.com"
    }
   ],
-  "name_ar_absent": "not_published"
+  "name_ar_absent": "not_published",
+  "city_ar": "كونشان",
+  "city_ar_source": "source",
+  "country_ar": "الصين",
+  "country_ar_source": "source"
  },
  "referee": {
   "name_latin": "Daniel Elder",
-  "name_ar_source": "generated",
   "country": "Australia",
   "name_ar_absent": "not_published",
   "provenance": {
@@ -120,7 +135,12 @@
     "value_source_banned_was": "https://www.fotmob.com/match/6054843",
     "value_source_banned_host": "www.fotmob.com"
    },
-   "name_ar_absent": "not_published"
+   "name_ar_absent": "not_published",
+   "country_ar": {
+    "source": "ar.wikipedia article title",
+    "source_url": "https://ar.wikipedia.org/wiki/%D8%A3%D8%B3%D8%AA%D8%B1%D8%A7%D9%84%D9%8A%D8%A7",
+    "read_at_utc": "2026-12-11T02:35:18Z"
+   }
   },
   "sources": [
    {
@@ -131,7 +151,9 @@
     "value_source_banned_was": "https://www.fotmob.com/match/6054843",
     "value_source_banned_host": "www.fotmob.com"
    }
-  ]
+  ],
+  "country_ar": "أستراليا",
+  "country_ar_source": "source"
  },
  "coaches": {
   "home": {
@@ -150,7 +172,8 @@
      "read_at_utc": "2026-12-07T00:52:10Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/6628/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -190,7 +213,8 @@
      "read_at_utc": "2026-12-06T21:22:18Z",
      "value_source_banned_was": "https://www.fotmob.com/match/6054843",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -791,7 +815,8 @@
     "stated_by": "FotMob",
     "read_at_utc": "2026-12-04T22:43:36Z",
     "computed": false
-   }
+   },
+   "city_ar_absent": "no_arabic_page"
   },
   "away": {
    "name_latin": "Svay Rieng",
@@ -864,9 +889,32 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "table_full": {
+    "position": 3,
+    "points": 10,
+    "played": 6,
+    "wins": 3,
+    "draws": 1,
+    "losses": 2,
+    "goals_for": 9,
+    "goals_against": 4,
+    "goal_difference": 5,
+    "competition": "دوري أبطال آسيا 2",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:36Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar_absent": "no_arabic_page"
   }
  },
  "players": {
@@ -890,7 +938,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:00Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/6628/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "البرتغال",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%A8%D8%B1%D8%AA%D8%BA%D8%A7%D9%84",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "رافاييل راتون",
@@ -912,7 +969,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:00Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/6628/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "البرازيل",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%A8%D8%B1%D8%A7%D8%B2%D9%8A%D9%84",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "لويس نلافو",
@@ -934,7 +1000,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:00Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/6628/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -974,10 +1041,16 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "present"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "value_changed_at": "2026-12-11T02:37:57Z",
- "written_at": "2026-12-11T03:29:11Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "absent_dropped": {
   "venue.name_ar": "not_read_this_cycle",
   "teams.away.next_match.away": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
@@ -995,7 +1068,33 @@
   "stopped_removed.data_as_of": "the sources read this cycle (venue/ref page, lineup file, 365 page) do not state stopped_removed at all",
   "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
   "players.home.value_source_banned_host": "the sources read this cycle (venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
-  "players.home.value_source_banned_was": "the sources read this cycle (venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it"
+  "players.home.value_source_banned_was": "the sources read this cycle (venue/ref page, lineup file, 365 page) state players but not this value, so the block is published without it",
+  "teams.home.assists_leader.assists": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.assists_leader.competition": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.assists_leader.competition_latin": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.assists_leader.computed": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.assists_leader.player": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.assists_leader.player_id": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.assists_leader.player_is_arabic": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.assists_leader.player_latin": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.assists_leader.stated_by": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.table_full.computed": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.table_full.stated_by": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.team_rating.competition": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.team_rating.competition_latin": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.team_rating.computed": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.team_rating.rank": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.team_rating.stated_by": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.team_rating.value": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.top_scorer.competition": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.top_scorer.competition_latin": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.top_scorer.computed": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.top_scorer.goals": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.top_scorer.player": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.top_scorer.player_id": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.top_scorer.player_is_arabic": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.top_scorer.player_latin": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it",
+  "teams.home.top_scorer.stated_by": "the sources read this cycle (venue/ref page, lineup file, 365 page) state teams but not this value, so the block is published without it"
  },
  "score_at_validation": "1-0",
  "stopped_removed": {
@@ -1009,7 +1108,27 @@
   "data_as_of_absent.goals": "the_document_publishes_a_value_at_this_path",
   "data_as_of_absent.h2h": "the_document_publishes_a_value_at_this_path",
   "players.home.value_source_banned_host": "the_document_publishes_a_value_at_this_path",
-  "players.home.value_source_banned_was": "the_document_publishes_a_value_at_this_path"
+  "players.home.value_source_banned_was": "the_document_publishes_a_value_at_this_path",
+  "teams.home.assists_leader.assists": "the_document_publishes_a_value_at_this_path",
+  "teams.home.assists_leader.competition": "the_document_publishes_a_value_at_this_path",
+  "teams.home.assists_leader.competition_latin": "the_document_publishes_a_value_at_this_path",
+  "teams.home.assists_leader.player": "the_document_publishes_a_value_at_this_path",
+  "teams.home.assists_leader.player_id": "the_document_publishes_a_value_at_this_path",
+  "teams.home.assists_leader.player_latin": "the_document_publishes_a_value_at_this_path",
+  "teams.home.assists_leader.stated_by": "the_document_publishes_a_value_at_this_path",
+  "teams.home.table_full.stated_by": "the_document_publishes_a_value_at_this_path",
+  "teams.home.team_rating.competition": "the_document_publishes_a_value_at_this_path",
+  "teams.home.team_rating.competition_latin": "the_document_publishes_a_value_at_this_path",
+  "teams.home.team_rating.rank": "the_document_publishes_a_value_at_this_path",
+  "teams.home.team_rating.stated_by": "the_document_publishes_a_value_at_this_path",
+  "teams.home.team_rating.value": "the_document_publishes_a_value_at_this_path",
+  "teams.home.top_scorer.competition": "the_document_publishes_a_value_at_this_path",
+  "teams.home.top_scorer.competition_latin": "the_document_publishes_a_value_at_this_path",
+  "teams.home.top_scorer.goals": "the_document_publishes_a_value_at_this_path",
+  "teams.home.top_scorer.player": "the_document_publishes_a_value_at_this_path",
+  "teams.home.top_scorer.player_id": "the_document_publishes_a_value_at_this_path",
+  "teams.home.top_scorer.player_latin": "the_document_publishes_a_value_at_this_path",
+  "teams.home.top_scorer.stated_by": "the_document_publishes_a_value_at_this_path"
  },
  "round": {
   "value": "الجولة 6",
@@ -1287,5 +1406,24 @@
   "h2h": "states_no_read_time: the block carries a value and states no read time at all",
   "goals": "states_no_read_time: the block carries a value and states no read time at all",
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
+ },
+ "stopped": {
+  "fields": [
+   "teams.home.assists_leader.computed",
+   "teams.home.assists_leader.player_is_arabic",
+   "teams.home.table_full.computed",
+   "teams.home.team_rating.computed",
+   "teams.home.top_scorer.computed",
+   "teams.home.top_scorer.player_is_arabic"
+  ],
+  "reason": "a field the previous build published has no value in this build; the row is stopped and the last published version stands",
+  "reasons": {
+   "teams.home.assists_leader.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+   "teams.home.assists_leader.player_is_arabic": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+   "teams.home.table_full.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+   "teams.home.team_rating.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+   "teams.home.top_scorer.computed": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it",
+   "teams.home.top_scorer.player_is_arabic": "this build rebuilt teams and had no value at this path; the sources read this cycle (venue/ref page, lineup file, 365 page) do not state it"
+  }
  }
 }

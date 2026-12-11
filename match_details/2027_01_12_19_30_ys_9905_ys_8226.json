@@ -11,7 +11,7 @@
  "absent": {
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "scorers": "neither_side_has_a_row_in_the_top_scorers",
@@ -20,10 +20,13 @@
   "h2h": "no_meetings",
   "stats": "not_played",
   "goals": "not_played",
-  "venue.city": "the source gives a country id and code, not the city",
+  "venue.city": "probed_empty",
   "venue.name_latin": "the source carries an Arabic name and a url slug only, no Latin name",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "top_scorer_home": "player_not_in_scorers",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_home": "player_not_in_scorers"
  },
  "round": {
   "value": "الجولة 16",
@@ -48,7 +51,8 @@
      "read_at_utc": "2026-12-07T00:52:39Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9905/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -86,7 +90,8 @@
      "read_at_utc": "2026-12-07T00:52:38Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8226/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -232,8 +237,31 @@
      "read_at_utc": "2026-12-10T14:10:05Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9905/overview",
      "value_source_banned_host": "www.fotmob.com"
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
     }
-   }
+   },
+   "table_full": {
+    "position": 9,
+    "points": 16,
+    "played": 12,
+    "wins": 5,
+    "draws": 1,
+    "losses": 6,
+    "goals_for": 24,
+    "goals_against": 24,
+    "goal_difference": 0,
+    "competition": "الدوري الألماني",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:17Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar_absent": "no_arabic_page"
   },
   "away": {
    "name_latin": "Hoffenheim",
@@ -340,8 +368,78 @@
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8226/overview",
      "value_source_banned_host": "www.fotmob.com"
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "assists_leader": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%B3%D9%8A%D9%86%D8%B3%D9%87%D8%A7%D9%8A%D9%85",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
-   }
+   },
+   "table_full": {
+    "position": 15,
+    "points": 13,
+    "played": 12,
+    "wins": 4,
+    "draws": 1,
+    "losses": 7,
+    "goals_for": 17,
+    "goals_against": 23,
+    "goal_difference": -6,
+    "competition": "الدوري الألماني",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:17Z",
+    "current_table": true,
+    "derived": true
+   },
+   "assists_leader": {
+    "kind": "competition_top",
+    "player": "فيسنيك أصلاني",
+    "player_latin": null,
+    "rank": 12,
+    "value": 3,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "هاري كين",
+      "player_en": null,
+      "team_ar": "بايرن ميونخ",
+      "value": 8
+     },
+     {
+      "rank": 2,
+      "player_ar": "ماركو غرول",
+      "player_en": null,
+      "team_ar": "فيردر بريمن",
+      "value": 7
+     },
+     {
+      "rank": 2,
+      "player_ar": "أنطونيو نوسا",
+      "player_en": null,
+      "team_ar": "لايبزيج",
+      "value": 7
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T20:58:59Z",
+    "derived": true
+   },
+   "city_ar": "سينسهايم",
+   "city_ar_source": "source"
   }
  },
  "players": {
@@ -367,7 +465,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:05Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9905/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "فرنسا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D9%81%D8%B1%D9%86%D8%B3%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "فيليب تيتز",
@@ -389,7 +496,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:05Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9905/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "ألمانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A3%D9%84%D9%85%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "كايشو سانو",
@@ -411,7 +527,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:05Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9905/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "اليابان",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D9%8A%D8%A7%D8%A8%D8%A7%D9%86",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -442,7 +567,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8226/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "النمسا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D9%86%D9%85%D8%B3%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar_absent": "not_published",
@@ -462,7 +596,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8226/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "هولندا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D9%87%D9%88%D9%84%D9%86%D8%AF%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "فيسنيك أصلاني",
@@ -484,7 +627,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8226/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -709,7 +853,7 @@
      "source": "365scores game endpoint",
      "key": 4755286,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4755286",
-     "read_at_utc": "2026-12-11T03:29:09Z",
+     "read_at_utc": "2026-12-11T05:19:05Z",
      "had": false
     }
    ],
@@ -742,22 +886,30 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "present"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "value_changed_at": "2026-12-11T03:29:11Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "h2h": null,
  "data_as_of": "2026-12-10T14:10:05Z",
  "data_as_of_absent": {
   "channel": "read_time_is_null: the block carries a value and a read time that was declared and left empty"
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "absent_dropped": {
   "players.away.value_source_banned_host": "the sources read this cycle (365 page) state players but not this value, so the block is published without it",
   "players.away.value_source_banned_was": "the sources read this cycle (365 page) state players but not this value, so the block is published without it",
   "players.home.value_source_banned_host": "the sources read this cycle (365 page) state players but not this value, so the block is published without it",
   "players.home.value_source_banned_was": "the sources read this cycle (365 page) state players but not this value, so the block is published without it",
   "teams.home.next_match.value_source_banned_host": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
-  "teams.home.next_match.value_source_banned_was": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it"
+  "teams.home.next_match.value_source_banned_was": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
+  "venue.capacity": "the sources read this cycle (365 page) state venue but not this value, so the block is published without it",
+  "venue.country_code": "the sources read this cycle (365 page) state venue but not this value, so the block is published without it"
  },
  "stopped_removed": {
   "players.away.value_source_banned_host": "the_document_publishes_a_value_at_this_path",

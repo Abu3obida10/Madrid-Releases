@@ -20,8 +20,8 @@
   "events": "no_events_row_for_this_fixture",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
-  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "table_full": "no_standings_for_competition",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
@@ -33,7 +33,13 @@
   "stopped_removed.teams.away.next_match.home": "not_read_this_cycle",
   "stopped_removed.teams.away.next_match.is_home": "not_read_this_cycle",
   "stopped_removed.teams.away.next_match.match_url": "not_read_this_cycle",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "table_full_home": "no_standings_for_competition",
+  "table_full_away": "no_standings_for_competition",
+  "top_scorer_home": "player_not_in_scorers",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_home": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers"
  },
  "first_read": {
   "reads": [
@@ -159,8 +165,15 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%B1%D9%8A%D9%88%D8%B3",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
-   }
+   },
+   "city_ar": "ريوس",
+   "city_ar_source": "source"
   },
   "away": {
    "name_latin": "Real Sociedad",
@@ -258,9 +271,16 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%B3%D8%A7%D9%86_%D8%B3%D8%A8%D8%B3%D8%AA%D9%8A%D8%A7%D9%86",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "city_ar": "سان سبستيان",
+   "city_ar_source": "source"
   }
  },
  "players": {
@@ -286,7 +306,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:02Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8560/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     },
     {
      "name_ar": "كارلوس سولير",
@@ -308,7 +329,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:02Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8560/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إسبانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D8%B3%D8%A8%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "ميكيل اويارزابال",
@@ -330,7 +360,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:02Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8560/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إسبانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D8%B3%D8%A8%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -367,7 +406,8 @@
     "source": "365scores game endpoint",
     "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4906029",
     "read_at_utc": "2026-12-10T23:27:42Z"
-   }
+   },
+   "name_ar_absent": "not_published"
   },
   "sources": [
    {
@@ -404,7 +444,7 @@
      "source": "365scores game endpoint",
      "key": 4906029,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4906029",
-     "read_at_utc": "2026-12-11T03:28:28Z",
+     "read_at_utc": "2026-12-11T05:18:54Z",
      "had": false
     }
    ],
@@ -436,9 +476,15 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "checked_absent"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "coaches": {
   "away": {
    "name_latin": "Pellegrino Matarazzo",
@@ -456,7 +502,8 @@
      "read_at_utc": "2026-12-07T00:51:52Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8560/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -517,7 +564,7 @@
   "finished_matches": 1,
   "source": "match_h2h.json"
  },
- "value_changed_at": "2026-12-11T03:29:11Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "name_language_fixes": {
   "moved": [
    "venue.name_ar"

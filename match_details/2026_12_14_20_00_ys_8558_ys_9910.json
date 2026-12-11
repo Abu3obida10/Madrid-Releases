@@ -19,7 +19,7 @@
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.data_as_of_absent.h2h": "not_read_this_cycle",
@@ -29,7 +29,9 @@
   "stopped_removed.teams.away.next_match.date": "not_read_this_cycle",
   "stopped_removed.teams.away.next_match.home": "not_read_this_cycle",
   "stopped_removed.teams.away.next_match.match_url": "not_read_this_cycle",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers"
  },
  "first_read": {
   "reads": [
@@ -156,8 +158,119 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "top_scorer": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "assists_leader": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D9%83%D9%88%D8%B1%D9%86%D9%8A%D9%84%D8%A7_%D8%AF%D9%8A_%D9%8A%D9%88%D8%A8%D8%B1%D9%8A%D8%BA%D8%A7%D8%AA",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
-   }
+   },
+   "table_full": {
+    "position": 14,
+    "points": 17,
+    "played": 15,
+    "wins": 4,
+    "draws": 5,
+    "losses": 6,
+    "goals_for": 16,
+    "goals_against": 16,
+    "goal_difference": 0,
+    "competition": "الدوري الإسباني",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:14Z",
+    "current_table": true,
+    "derived": true
+   },
+   "top_scorer": {
+    "kind": "competition_top",
+    "player": "روبرتو فيرنانديز",
+    "player_latin": null,
+    "rank": 6,
+    "value": 8,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "رافينيا",
+      "player_en": null,
+      "team_ar": "برشلونة",
+      "value": 21
+     },
+     {
+      "rank": 2,
+      "player_ar": "كيليان مبابي",
+      "player_en": null,
+      "team_ar": "ريال مدريد",
+      "value": 14
+     },
+     {
+      "rank": 3,
+      "player_ar": "ياسر الزابيري",
+      "player_en": null,
+      "team_ar": "راسينج سانتاندير",
+      "value": 12
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T20:58:55Z",
+    "derived": true
+   },
+   "assists_leader": {
+    "kind": "competition_top",
+    "player": "خافي هيرنانديز",
+    "player_latin": null,
+    "rank": 2,
+    "value": 7,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "لامين يامال",
+      "player_en": null,
+      "team_ar": "برشلونة",
+      "value": 11
+     },
+     {
+      "rank": 2,
+      "player_ar": "خافي هيرنانديز",
+      "player_en": null,
+      "team_ar": "إسبانيول",
+      "value": 7
+     },
+     {
+      "rank": 3,
+      "player_ar": "جوليان ألفاريز",
+      "player_en": null,
+      "team_ar": "أتلتيكو مدريد",
+      "value": 6
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T20:58:55Z",
+    "derived": true
+   },
+   "city_ar": "كورنيلا دي يوبريغات",
+   "city_ar_source": "source"
   },
   "away": {
    "name_latin": "Celta Vigo",
@@ -255,9 +368,38 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D9%81%D9%8A%D8%BA%D9%88",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "table_full": {
+    "position": 16,
+    "points": 13,
+    "played": 15,
+    "wins": 2,
+    "draws": 7,
+    "losses": 6,
+    "goals_for": 13,
+    "goals_against": 18,
+    "goal_difference": -5,
+    "competition": "الدوري الإسباني",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:14Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar": "فيغو",
+   "city_ar_source": "source"
   }
  },
  "players": {
@@ -283,7 +425,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:02Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8558/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إسبانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D8%B3%D8%A8%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "ايدو اكسبوسيتو",
@@ -305,7 +456,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:02Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8558/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إسبانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D8%B3%D8%A8%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "روبرتو فيرنانديز",
@@ -327,7 +487,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:02Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8558/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إسبانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D8%B3%D8%A8%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -358,7 +527,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:05Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9910/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إسبانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D8%B3%D8%A8%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "يونوت رادو",
@@ -380,7 +558,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:05Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9910/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     },
     {
      "name_ar": "يويل لاجو",
@@ -402,7 +581,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:05Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9910/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إسبانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D8%B3%D8%A8%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -433,7 +621,8 @@
     "source": "365scores game endpoint",
     "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4750757",
     "read_at_utc": "2026-12-10T23:27:41Z"
-   }
+   },
+   "name_ar_absent": "not_published"
   },
   "sources": [
    {
@@ -470,7 +659,7 @@
      "source": "365scores game endpoint",
      "key": 4750757,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4750757",
-     "read_at_utc": "2026-12-11T03:28:27Z",
+     "read_at_utc": "2026-12-11T05:18:53Z",
      "had": false
     }
    ],
@@ -502,9 +691,15 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "present"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "round": {
   "value": "الجولة 16",
   "source": "365scores game endpoint",
@@ -556,7 +751,8 @@
      "read_at_utc": "2026-12-07T00:52:35Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8558/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -594,7 +790,8 @@
      "read_at_utc": "2026-12-07T00:52:04Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/9910/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -703,7 +900,7 @@
   "finished_matches": 28,
   "source": "match_h2h.json"
  },
- "value_changed_at": "2026-12-11T03:29:11Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "name_language_fixes": {
   "moved": [
    "venue.name_ar"

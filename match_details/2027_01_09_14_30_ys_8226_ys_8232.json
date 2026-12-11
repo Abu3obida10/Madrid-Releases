@@ -20,7 +20,7 @@
   "first_read.why": "the sources read this cycle (365 page) do not state first_read at all",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.scorers.competition_ar": "the sources read this cycle (no source at all) do not state stopped_removed at all",
@@ -58,7 +58,9 @@
   "stopped_removed.teams.home.next_match.date": "the sources read this cycle (no source at all) do not state stopped_removed at all",
   "stopped_removed.teams.home.next_match.home": "the sources read this cycle (no source at all) do not state stopped_removed at all",
   "stopped_removed.teams.home.next_match.match_url": "the sources read this cycle (no source at all) do not state stopped_removed at all",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "top_scorer_home": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers"
  },
  "first_read": {
   "reads": [
@@ -88,7 +90,8 @@
      "read_at_utc": "2026-12-07T00:52:38Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8226/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -119,7 +122,8 @@
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8232/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -239,9 +243,79 @@
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8226/overview",
      "value_source_banned_host": "www.fotmob.com"
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "assists_leader": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%B3%D9%8A%D9%86%D8%B3%D9%87%D8%A7%D9%8A%D9%85",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "table_full": {
+    "position": 15,
+    "points": 13,
+    "played": 12,
+    "wins": 4,
+    "draws": 1,
+    "losses": 7,
+    "goals_for": 17,
+    "goals_against": 23,
+    "goal_difference": -6,
+    "competition": "الدوري الألماني",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:17Z",
+    "current_table": true,
+    "derived": true
+   },
+   "assists_leader": {
+    "kind": "competition_top",
+    "player": "فيسنيك أصلاني",
+    "player_latin": null,
+    "rank": 12,
+    "value": 3,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "هاري كين",
+      "player_en": null,
+      "team_ar": "بايرن ميونخ",
+      "value": 8
+     },
+     {
+      "rank": 2,
+      "player_ar": "ماركو غرول",
+      "player_en": null,
+      "team_ar": "فيردر بريمن",
+      "value": 7
+     },
+     {
+      "rank": 2,
+      "player_ar": "أنطونيو نوسا",
+      "player_en": null,
+      "team_ar": "لايبزيج",
+      "value": 7
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T20:58:59Z",
+    "derived": true
+   },
+   "city_ar": "سينسهايم",
+   "city_ar_source": "source"
   },
   "away": {
    "name_latin": "Elversberg",
@@ -364,8 +438,78 @@
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8232/overview",
      "value_source_banned_host": "www.fotmob.com"
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "top_scorer": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%B4%D8%A8%D9%8A%D8%B2%D9%86_%D8%A5%D9%84%D9%81%D9%8A%D8%B1%D8%B3%D8%A8%D9%8A%D8%B1%D8%BA",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
-   }
+   },
+   "table_full": {
+    "position": 10,
+    "points": 16,
+    "played": 12,
+    "wins": 5,
+    "draws": 1,
+    "losses": 6,
+    "goals_for": 22,
+    "goals_against": 26,
+    "goal_difference": -4,
+    "competition": "الدوري الألماني",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:17Z",
+    "current_table": true,
+    "derived": true
+   },
+   "top_scorer": {
+    "kind": "competition_top",
+    "player": "موريس كراتينماخر",
+    "player_latin": null,
+    "rank": 12,
+    "value": 5,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "باتريك شيك",
+      "player_en": null,
+      "team_ar": "باير ليفركوزن",
+      "value": 13
+     },
+     {
+      "rank": 2,
+      "player_ar": "نيكلاس فولكروج",
+      "player_en": null,
+      "team_ar": "فيردر بريمن",
+      "value": 11
+     },
+     {
+      "rank": 3,
+      "player_ar": "فيليب تيتز",
+      "player_en": null,
+      "team_ar": "ماينز 05",
+      "value": 8
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T20:58:59Z",
+    "derived": true
+   },
+   "city_ar": "شبيزن إلفيرسبيرغ",
+   "city_ar_source": "source"
   }
  },
  "players": {
@@ -391,7 +535,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8226/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "النمسا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D9%86%D9%85%D8%B3%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar_absent": "not_published",
@@ -411,7 +564,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8226/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "هولندا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D9%87%D9%88%D9%84%D9%86%D8%AF%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "فيسنيك أصلاني",
@@ -433,7 +595,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8226/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -462,7 +625,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8232/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     },
     {
      "name_ar_absent": "not_published",
@@ -482,7 +646,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8232/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "ألمانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A3%D9%84%D9%85%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "موريس كراتينماخر",
@@ -504,7 +677,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:10:01Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8232/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "ألمانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A3%D9%84%D9%85%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -877,7 +1059,7 @@
      "source": "365scores game endpoint",
      "key": 4755297,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4755297",
-     "read_at_utc": "2026-12-11T03:29:08Z",
+     "read_at_utc": "2026-12-11T05:19:03Z",
      "had": false
     }
    ],
@@ -910,10 +1092,16 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "present"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
  "h2h": null,
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "absent_dropped": {
   "venue.capacity": "the sources read this cycle (365 page) state venue but not this value, so the block is published without it",
   "venue.country_code": "the sources read this cycle (365 page) state venue but not this value, so the block is published without it",
@@ -965,7 +1153,7 @@
   "teams.away.next_match.value_source_banned_host": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
   "teams.away.next_match.value_source_banned_was": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it"
  },
- "value_changed_at": "2026-12-11T03:29:11Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "stopped_removed": {
   "scorers.competition_ar": "the_document_publishes_a_value_at_this_path",
   "scorers.detail_source.file": "the_document_publishes_a_value_at_this_path",

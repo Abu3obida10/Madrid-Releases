@@ -38,13 +38,17 @@
   "scorers": "neither_side_has_a_row_in_the_top_scorers",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
   "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
   "stopped_removed.data_as_of_absent.goals": "not_read_this_cycle",
   "stopped_removed.data_as_of_absent.h2h": "not_read_this_cycle",
-  "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle"
+  "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
+  "top_scorer_home": "player_not_in_scorers",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_home": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers"
  },
  "round": {
   "value": "مرحلة الدوري",
@@ -193,7 +197,8 @@
     "source": "365scores game endpoint",
     "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4818353",
     "read_at_utc": "2026-12-08T02:41:46Z"
-   }
+   },
+   "name_ar_absent": "not_published"
   },
   "sources": [
    {
@@ -201,7 +206,8 @@
     "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4818353",
     "read_at_utc": "2026-12-08T02:41:46Z"
    }
-  ]
+  ],
+  "name_ar_absent": "not_published"
  },
  "status_365": {
   "source": "365scores game endpoint",
@@ -312,6 +318,12 @@
   },
   "players": {
    "state": "checked_absent"
+  },
+  "table_full": {
+   "state": "present"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
  "absent_dropped": {
@@ -379,7 +391,7 @@
   "rows_withheld": 18,
   "rule": "a stats block whose citation was rewritten from another match is withheld, never relabelled: the numbers in it were read off that page"
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "teams": {
   "home": {
    "name_latin": "Al-Sadd",
@@ -439,8 +451,37 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%AF%D9%88%D8%AD%D8%A9",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
-   }
+   },
+   "table_full": {
+    "position": 13,
+    "points": 5,
+    "played": 6,
+    "wins": 1,
+    "draws": 2,
+    "losses": 3,
+    "goals_for": 8,
+    "goals_against": 9,
+    "goal_difference": -1,
+    "competition": "دوري أبطال آسيا للنخبة",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:34Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar": "الدوحة",
+   "city_ar_source": "source"
   },
   "away": {
    "name_latin": "Al Quwa Al Jawiya",
@@ -500,15 +541,38 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
     }
-   }
+   },
+   "table_full": {
+    "position": 12,
+    "points": 6,
+    "played": 6,
+    "wins": 2,
+    "draws": 0,
+    "losses": 4,
+    "goals_for": 8,
+    "goals_against": 16,
+    "goal_difference": -8,
+    "competition": "دوري أبطال آسيا للنخبة",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:34Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar_absent": "no_arabic_page"
   }
  },
  "goals_witness": {
   "state": "none",
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "value_changed_at": "2026-12-11T02:13:50Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "score_at_validation": "6-1",
  "player_stats": {
   "source": "365scores game endpoint",

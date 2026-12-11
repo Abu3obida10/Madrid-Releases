@@ -27,18 +27,17 @@
   "absent_dropped.venue.country_code": "the previous build published this field and this cycle read no source that states it",
   "scorers": "neither_side_has_a_row_in_the_top_scorers",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
-  "table_full_home": "no_table_in_match_stats",
   "team_rating_home": "not_stated_in_match_stats",
-  "top_scorer_home": "not_stated_in_match_stats",
-  "assists_leader_home": "not_stated_in_match_stats",
-  "table_full_away": "no_table_in_match_stats",
+  "top_scorer_home": "player_not_in_scorers",
+  "assists_leader_home": "player_not_in_scorers",
   "team_rating_away": "not_stated_in_match_stats",
-  "top_scorer_away": "not_stated_in_match_stats",
-  "assists_leader_away": "not_stated_in_match_stats",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
   "stopped_removed.data_as_of_absent.goals": "not_read_this_cycle",
   "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published"
  },
  "goals": [
   {
@@ -131,7 +130,8 @@
     "source": "365scores game endpoint",
     "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4905517",
     "read_at_utc": "2026-12-08T04:49:26Z"
-   }
+   },
+   "name_ar_absent": "not_published"
   },
   "sources": [
    {
@@ -139,7 +139,8 @@
     "source_url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4905517",
     "read_at_utc": "2026-12-08T04:49:26Z"
    }
-  ]
+  ],
+  "name_ar_absent": "not_published"
  },
  "status_365": {
   "source": "365scores game endpoint",
@@ -158,7 +159,8 @@
      "read_at_utc": "2026-12-08T04:49:27Z",
      "value_source_banned_was": "https://www.fotmob.com/match/1000024847",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -171,7 +173,8 @@
    ],
    "source_kind": "match_page: FotMob",
    "name_ar": null,
-   "name_ar_source": "missing"
+   "name_ar_source": "missing",
+   "name_ar_absent": "not_published"
   },
   "away": {
    "name_latin": "Diego Rodolfo Placente",
@@ -182,7 +185,8 @@
      "read_at_utc": "2026-12-08T04:49:27Z",
      "value_source_banned_was": "https://www.fotmob.com/match/1000024847",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -195,7 +199,8 @@
    ],
    "source_kind": "match_page: FotMob",
    "name_ar": null,
-   "name_ar_source": "missing"
+   "name_ar_source": "missing",
+   "name_ar_absent": "not_published"
   }
  },
  "coverage": {
@@ -228,9 +233,15 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "present"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "absent_dropped": {
   "referee.name_latin": "the sources read this cycle (lineup file) state referee but not this value, so the block is published without it",
   "venue.capacity": "the sources read this cycle (lineup file) state venue but not this value, so the block is published without it",
@@ -355,9 +366,38 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D9%85%D8%AF%D8%B1%D9%8A%D8%AF",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "table_full": {
+    "position": 1,
+    "points": 9,
+    "played": 3,
+    "wins": 3,
+    "draws": 0,
+    "losses": 0,
+    "goals_for": 22,
+    "goals_against": 0,
+    "goal_difference": 22,
+    "competition": "كأس العالم تحت 17 سنة",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:41Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar": "مدريد",
+   "city_ar_source": "source"
   },
   "away": {
    "name_latin": "Argentina U17",
@@ -453,9 +493,32 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "table_full": {
+     "source": "competition_standings",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "table_full": {
+    "position": 3,
+    "points": 4,
+    "played": 3,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goals_for": 5,
+    "goals_against": 6,
+    "goal_difference": -1,
+    "competition": "كأس العالم تحت 17 سنة",
+    "source": "competition_standings",
+    "as_of": "2026-12-11T04:19:41Z",
+    "current_table": true,
+    "derived": true
+   },
+   "city_ar_absent": "no_arabic_page"
   }
  },
  "players": {
@@ -481,7 +544,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:12Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/6585/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     },
     {
      "name_ar_absent": "not_published",
@@ -501,7 +565,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:12Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/6585/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     },
     {
      "name_ar": "جوردي بيسكوير",
@@ -523,7 +588,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:12Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/6585/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -552,7 +618,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:12Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/78789/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     },
     {
      "name_ar": "سيمون اسكوبار",
@@ -574,7 +641,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:12Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/78789/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     },
     {
      "name_ar_absent": "not_published",
@@ -594,7 +662,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:12Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/78789/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -608,7 +677,7 @@
   "state": "none",
   "rule": "no row in this block names a page it was read from; the block is published because a goal without a witness is worth more to the screen than no goal"
  },
- "value_changed_at": "2026-12-11T02:37:57Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "score_at_validation": "2-2",
  "h2h": null,
  "player_stats": {

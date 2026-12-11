@@ -20,14 +20,19 @@
   "events": "no_events_row_for_this_fixture",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
-  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "table_full": "no_standings_for_competition",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "h2h": "no_meetings",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
   "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "table_full_home": "no_standings_for_competition",
+  "table_full_away": "no_standings_for_competition",
+  "top_scorer_home": "player_not_in_scorers",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_home": "player_not_in_scorers"
  },
  "first_read": {
   "reads": [
@@ -153,8 +158,15 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%A8%D8%B1%D8%B4%D9%84%D9%88%D9%86%D8%A9",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
-   }
+   },
+   "city_ar": "برشلونة",
+   "city_ar_source": "source"
   },
   "away": {
    "name_latin": "Valencia",
@@ -269,8 +281,56 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "assists_leader": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%A8%D9%84%D9%86%D8%B3%D9%8A%D8%A9",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
-   }
+   },
+   "assists_leader": {
+    "kind": "competition_top",
+    "player": "لويس ريوخا",
+    "player_latin": null,
+    "rank": 1,
+    "value": 3,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "شيديرا إجوكي",
+      "player_en": null,
+      "team_ar": "إشبيلية",
+      "value": 3
+     },
+     {
+      "rank": 1,
+      "player_ar": null,
+      "player_en": "Marcos Cuenca",
+      "team_ar": "ريال سرقسطة",
+      "value": 3
+     },
+     {
+      "rank": 1,
+      "player_ar": "لويس ريوخا",
+      "player_en": null,
+      "team_ar": "فالنسيا",
+      "value": 3
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T20:59:07Z",
+    "derived": true
+   },
+   "city_ar": "بلنسية",
+   "city_ar_source": "source"
   }
  },
  "players": {
@@ -296,7 +356,8 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:09:58Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/10267/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar_absent": "no_arabic_page"
     },
     {
      "name_ar": "جويدو رودريجيز",
@@ -318,7 +379,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:09:58Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/10267/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "الأرجنتين",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%A3%D8%B1%D8%AC%D9%86%D8%AA%D9%8A%D9%86",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "بيبيلو",
@@ -340,7 +410,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-10T14:09:58Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/10267/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إسبانيا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D8%B3%D8%A8%D8%A7%D9%86%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -421,7 +500,7 @@
      "source": "365scores game endpoint",
      "key": 4906032,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4906032",
-     "read_at_utc": "2026-12-11T03:28:28Z",
+     "read_at_utc": "2026-12-11T05:18:54Z",
      "had": false
     }
    ],
@@ -451,9 +530,15 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "checked_absent"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "coaches": {
   "away": {
    "name_latin": "Javier Aguirre",
@@ -471,7 +556,8 @@
      "read_at_utc": "2026-12-07T00:52:20Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/10267/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -512,7 +598,7 @@
   "teams.home.next_match.value_source_banned_was": "the sources read this cycle (filgoal page, venue/ref page, 365 page) state teams but not this value, so the block is published without it"
  },
  "h2h": null,
- "value_changed_at": "2026-12-11T03:29:11Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "channel": {
   "state": "not_published_yet",
   "state_note_ar": "لم يُعلن ناقل هذه المباراة بعد، والمسابقة تنشر خانة الناقل",

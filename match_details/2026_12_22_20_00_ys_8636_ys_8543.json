@@ -20,13 +20,17 @@
   "events": "no_events_row_for_this_fixture",
   "player_stats": "not_played_yet: the 365 game has not finished (لم تبدأ), so it states no per-player numbers",
   "lineups": "not_in_expected_lineups: the lineup lane does not carry this fixture",
-  "table_full": "not_in_match_stats: match_stats.json does not carry this fixture",
-  "team_rating": "not_in_match_stats: match_stats.json does not carry this fixture",
+  "table_full": "no_standings_for_competition",
+  "team_rating": "not_permitted_source: the club rating is read only from a FotMob team page and that source is excluded, so the block is not published",
   "top_scorer": "not_in_match_stats: match_stats.json does not carry this fixture",
   "assists_leader": "not_in_match_stats: match_stats.json does not carry this fixture",
   "stopped_removed.data_as_of_absent.channel": "not_read_this_cycle",
   "stopped_removed.stopped_removed.data_as_of": "not_read_this_cycle",
-  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it"
+  "form": "source_not_permitted: the last five results are read only from a FotMob team page and that source is excluded, so the block is not published until a permitted source states it",
+  "table_full_home": "no_standings_for_competition",
+  "table_full_away": "no_standings_for_competition",
+  "top_scorer_away": "player_not_in_scorers",
+  "assists_leader_away": "player_not_in_scorers"
  },
  "first_read": {
   "reads": [
@@ -135,9 +139,98 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "top_scorer": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "assists_leader": {
+     "source": "competition_scorers",
+     "source_url": null,
+     "read_at_utc": null,
+     "computed": true
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D9%85%D9%8A%D9%84%D8%A7%D9%86%D9%88",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
    },
-   "next_match_absent": "kickoff_passed"
+   "next_match_absent": "kickoff_passed",
+   "top_scorer": {
+    "kind": "competition_top",
+    "player": "ماركوس تورام",
+    "player_latin": "تورام",
+    "rank": 2,
+    "value": 1,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "ديفيد نيريس",
+      "player_en": "نيريس",
+      "team_ar": "نابولي",
+      "value": 3
+     },
+     {
+      "rank": 2,
+      "player_ar": "راسموس هويلوند",
+      "player_en": "هويلوند",
+      "team_ar": "نابولي",
+      "value": 1
+     },
+     {
+      "rank": 2,
+      "player_ar": "ماركوس تورام",
+      "player_en": "تورام",
+      "team_ar": "إنتر ميلان",
+      "value": 1
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T23:53:17Z",
+    "derived": true
+   },
+   "assists_leader": {
+    "kind": "competition_top",
+    "player": "أليساندرو باستوني",
+    "player_latin": "باستوني",
+    "rank": 1,
+    "value": 1,
+    "club_players_in_the_list": 1,
+    "top": [
+     {
+      "rank": 1,
+      "player_ar": "أليساندرو باستوني",
+      "player_en": "باستوني",
+      "team_ar": "إنتر ميلان",
+      "value": 1
+     },
+     {
+      "rank": 1,
+      "player_ar": "ليوناردو سبينازولا",
+      "player_en": "سبينازولا",
+      "team_ar": "نابولي",
+      "value": 1
+     },
+     {
+      "rank": 1,
+      "player_ar": "ماتيو بوليتانو",
+      "player_en": "بوليتانو",
+      "team_ar": "نابولي",
+      "value": 1
+     }
+    ],
+    "list_scope": "the competition list, not the club scorer: the three rows above are the competition top three and this side players are marked inside it",
+    "source": "competition_scorers",
+    "as_of": "2026-12-10T23:53:17Z",
+    "derived": true
+   },
+   "city_ar": "ميلانو",
+   "city_ar_source": "source"
   },
   "away": {
    "name_latin": "Lazio",
@@ -252,8 +345,15 @@
      "source": "team_crests.json (ysscores crest table)",
      "source_url": null,
      "read_at_utc": null
+    },
+    "city_ar": {
+     "source": "ar.wikipedia article title",
+     "source_url": "https://ar.wikipedia.org/wiki/%D8%B1%D9%88%D9%85%D8%A7_%28%D8%AA%D9%88%D8%B6%D9%8A%D8%AD%29",
+     "read_at_utc": "2026-12-11T02:34:33Z"
     }
-   }
+   },
+   "city_ar": "روما (توضيح)",
+   "city_ar_source": "source"
   }
  },
  "players": {
@@ -279,7 +379,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:16Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8636/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "فرنسا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D9%81%D8%B1%D9%86%D8%B3%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "لاوتارو مارتينيز",
@@ -301,7 +410,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:16Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8636/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "الأرجنتين",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%A3%D8%B1%D8%AC%D9%86%D8%AA%D9%8A%D9%86",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "أندي ضيوف",
@@ -323,7 +441,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:23:16Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8636/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "فرنسا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D9%81%D8%B1%D9%86%D8%B3%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -354,7 +481,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:20:20Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8543/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "إيطاليا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A5%D9%8A%D8%B7%D8%A7%D9%84%D9%8A%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar": "كريستوس مانداس",
@@ -376,7 +512,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:20:20Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8543/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "اليونان",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D9%8A%D9%88%D9%86%D8%A7%D9%86",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     },
     {
      "name_ar_absent": "not_published",
@@ -396,7 +541,16 @@
      "source_url": "not_permitted_source",
      "read_at_utc": "2026-12-06T21:20:20Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8543/overview",
-     "value_source_banned_host": "www.fotmob.com"
+     "value_source_banned_host": "www.fotmob.com",
+     "country_ar": "هولندا",
+     "country_ar_source": "source",
+     "provenance": {
+      "country_ar": {
+       "source": "ar.wikipedia article title",
+       "source_url": "https://ar.wikipedia.org/wiki/%D9%87%D9%88%D9%84%D9%86%D8%AF%D8%A7",
+       "read_at_utc": "2026-12-11T02:35:18Z"
+      }
+     }
     }
    ],
    "source": "team_blocks/<team id>.json (FotMob team page)",
@@ -463,7 +617,7 @@
      "source": "365scores game endpoint",
      "key": 4869616,
      "url": "https://webws.365scores.com/web/game/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=63&gameId=4869616",
-     "read_at_utc": "2026-12-11T03:29:07Z",
+     "read_at_utc": "2026-12-11T05:19:02Z",
      "had": false
     }
    ],
@@ -496,9 +650,15 @@
   },
   "players": {
    "state": "present"
+  },
+  "table_full": {
+   "state": "checked_absent"
+  },
+  "team_rating": {
+   "state": "checked_absent"
   }
  },
- "written_at": "2026-12-11T03:29:11Z",
+ "written_at": "2026-12-11T05:19:07Z",
  "coaches": {
   "home": {
    "name_latin": "Cristian Chivu",
@@ -516,7 +676,8 @@
      "read_at_utc": "2026-12-07T00:51:43Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8636/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -554,7 +715,8 @@
      "read_at_utc": "2026-12-07T00:53:05Z",
      "value_source_banned_was": "https://www.fotmob.com/teams/8543/overview",
      "value_source_banned_host": "www.fotmob.com"
-    }
+    },
+    "name_ar_absent": "not_published"
    },
    "sources": [
     {
@@ -601,7 +763,7 @@
   "teams.away.next_match.value_source_banned_host": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it",
   "teams.away.next_match.value_source_banned_was": "the sources read this cycle (365 page) state teams but not this value, so the block is published without it"
  },
- "value_changed_at": "2026-12-11T03:29:11Z",
+ "value_changed_at": "2026-12-11T05:19:07Z",
  "h2h": null,
  "channel": {
   "state": "no_broadcaster_named",

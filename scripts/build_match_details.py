@@ -791,6 +791,61 @@ def count_rule_built_names(doc):
 scrub_team_block_names = count_rule_built_names
 
 
+def carry_rule_built_names(doc, prev):
+    """Put back the rule-built Arabic a name already had, when this build has nothing better for it.
+
+    The parent, 2026-12-11 17:18: a name with no decision in the map keeps the spelling it has. Not scrubbing was
+    not enough: a block rebuilt from the page has no Arabic at all for that name - FotMob prints Latin - so the
+    next read of a file wiped every generated name it had. Measured an hour after the rule: 7,376 names back to
+    null by one block rebuild, and the rule looked like it had never been applied.
+
+    So the previous file is the record. A node this build would write with no Arabic takes the previous node's
+    Arabic when the previous node said it was built by rule, and says where it came from. Nothing is invented here:
+    the value is the one this repo already published, carried with the read time it was built from.
+
+    Returns how many names were carried back.
+    """
+    if not isinstance(prev, dict):
+        return 0
+    before = {}
+    stack = [prev]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            if node.get('name_ar_source') == 'generated' and node.get('name_ar'):
+                key = str(node.get('player_id')) if node.get('player_id') is not None else None
+                if key:
+                    before[key] = node
+                before.setdefault((node.get('name_latin') or '').strip().lower(), node)
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    carried = [0]
+
+    def walk(node):
+        if isinstance(node, dict):
+            if 'name_latin' in node and not node.get('name_ar'):
+                old = before.get(str(node.get('player_id'))) if node.get('player_id') is not None else None
+                if old is None:
+                    old = before.get((node.get('name_latin') or '').strip().lower())
+                if old:
+                    node['name_ar'] = old['name_ar']
+                    node['name_ar_source'] = 'generated'
+                    node['name_ar_carried'] = ('the previous block carried this rule-built spelling; no source '
+                                               'states an Arabic name for it and the map does not hold it')
+                    if old.get('name_ar_country'):
+                        node['name_ar_country'] = old['name_ar_country']
+                    carried[0] += 1
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(doc)
+    return carried[0]
+
+
 def main():
     write = '--write' in sys.argv
     reindex = '--reindex' in sys.argv
@@ -1193,15 +1248,25 @@ def main():
             os.remove(stale)
     for k, doc in lineups.items():
         write_if_changed(os.path.join(ROOT, LINEUP_DIR, lineup_name(k, named) + '.json'), doc, stamp='read_at_utc')
-    left_generated = 0
+    left_generated = carried_names = 0
     for t, v in teams.items():
         v.pop('positions', None)
+        path = os.path.join(ROOT, TEAM_DIR, '%s.json' % t)
+        # a rebuild has no Arabic to write for a name the map does not hold, so the spelling this file already
+        # published comes back rather than being lost to the next page read
+        try:
+            with open(path, encoding='utf-8') as fh:
+                prev_block = json.load(fh)
+        except (OSError, ValueError):
+            prev_block = None
+        carried_names += carry_rule_built_names(v, prev_block)
         # counted, never withdrawn: the parent's rule is that a name with no decision in the map stays as it is
         left_generated += count_rule_built_names(v)
-        write_if_changed(os.path.join(ROOT, TEAM_DIR, '%s.json' % t), v, stamp='read_at_utc')
+        write_if_changed(path, v, stamp='read_at_utc')
     if left_generated:
-        print('team blocks: %d name(s) built by rule left in place (a worklist for player_names_ar.json, '
-              'not a defect in the block)' % left_generated)
+        print('team blocks: %d name(s) built by rule left in place (%d of them carried from the file this run '
+              'rewrote); a worklist for player_names_ar.json, not a defect in the block'
+              % (left_generated, carried_names))
     # the marker is the content, not the clock. This index carried the build second on
     # every run, so a 15-minute lane that rebuilt today's shard from it restamped the shard every quarter of an
     # hour while nothing in the XI had changed. The marker now moves only when the entries do.

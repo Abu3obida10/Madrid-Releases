@@ -61,5 +61,50 @@ class ARuleBuiltNameIsLeftInPlaceAndCounted(unittest.TestCase):
         self.assertEqual(repr(doc), before)
 
 
+class ARebuildKeepsTheSpellingTheFileAlreadyHad(unittest.TestCase):
+    """Not scrubbing was not enough: a block rebuilt from the page has no Arabic for a name the map does not hold,
+    so the next read of a file wiped every generated name it had - 7,376 of them, an hour after the rule was set."""
+
+    def _prev(self):
+        return {'team_id': 1, 'players': [
+            {'player_id': 11, 'name_latin': 'Samy Elsoudany', 'name_ar': 'سامي إيلسوداني',
+             'name_ar_source': 'generated', 'name_ar_country': 'Egypt'},
+            {'player_id': 12, 'name_latin': 'Mahmoud Alaa', 'name_ar': 'محمود علاء', 'name_ar_source': 'curated'},
+        ]}
+
+    def _fresh(self):
+        return {'team_id': 1, 'players': [
+            {'player_id': 11, 'name_latin': 'Samy Elsoudany', 'name_ar': None, 'name_ar_source': 'missing'},
+            {'player_id': 12, 'name_latin': 'Mahmoud Alaa', 'name_ar': 'محمود علاء', 'name_ar_source': 'curated'},
+            {'player_id': 13, 'name_latin': 'Nobody At All', 'name_ar': None, 'name_ar_source': 'missing'},
+        ]}
+
+    def test_the_generated_spelling_comes_back(self):
+        doc = self._fresh()
+        self.assertEqual(D.carry_rule_built_names(doc, self._prev()), 1)
+        row = doc['players'][0]
+        self.assertEqual(row['name_ar'], 'سامي إيلسوداني')
+        self.assertEqual(row['name_ar_source'], 'generated')
+        self.assertIn('previous block', row['name_ar_carried'])
+        self.assertEqual(row['name_ar_country'], 'Egypt')
+
+    def test_nothing_is_invented_for_a_name_the_previous_file_did_not_have(self):
+        doc = self._fresh()
+        D.carry_rule_built_names(doc, self._prev())
+        self.assertIsNone(doc['players'][2]['name_ar'])
+        self.assertEqual(doc['players'][2]['name_ar_source'], 'missing')
+
+    def test_a_name_a_source_states_is_not_replaced_by_a_carried_one(self):
+        doc = self._fresh()
+        doc['players'][0].update({'name_ar': 'سامي الصوداني', 'name_ar_source': 'curated'})
+        self.assertEqual(D.carry_rule_built_names(doc, self._prev()), 0)
+        self.assertEqual(doc['players'][0]['name_ar'], 'سامي الصوداني')
+
+    def test_a_block_with_no_previous_file_is_left_alone(self):
+        doc = self._fresh()
+        self.assertEqual(D.carry_rule_built_names(doc, None), 0)
+        self.assertIsNone(doc['players'][0]['name_ar'])
+
+
 if __name__ == '__main__':
     unittest.main()

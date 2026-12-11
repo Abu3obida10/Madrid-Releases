@@ -45,6 +45,7 @@ if _SCRIPTS not in sys.path:
 import competition_display  # noqa: E402  one name per competition, one owner for the rule
 import kickoff_policy  # noqa: E402  the kinds a source record may name
 import publish_guard  # noqa: E402  BANNED_HOSTS: the same predicate the write path scrubs with
+import stamp_fields  # noqa: E402  the one definition of a write stamp
 
 # ---------------------------------------------------------------- vocabulary
 
@@ -482,8 +483,15 @@ STAMP_AHEAD_MINUTES = 10
 # moved; I want a separate field that means this file was written when. They are not the same thing, and mixing them
 # is what makes this story happen again"). It is listed last so that a file carrying both still reads its
 # `updated_at` as the headline, and a per-match file carrying only `written_at` becomes watchable.
-STAMP_KEYS = ("updated_at", "generated_utc", "generated_at", "refreshed_at", "built_at",
-              "checked_at", "cycle_at", "written_at")
+# The gate's list, derived from the one definition instead of hand-kept: every name in `stamp_fields.STAMP_FIELDS`
+# counts here, plus the three this gate watches that the definition does not carry (`built_at`, `checked_at`,
+# `written_at`). The hand-kept copy was missing `updated` and `generated`, so a file carrying only `updated` kept its
+# stamp inside `content_digest` - republishing identical data under a new `updated` read as new content, which is the
+# centre's A -> B -> A that digest exists to catch - and `stamp_unread` never fired for it either: nine root files
+# carry `updated` or `generated` and no other stamp. `updated_at` stays first so a file carrying both still reads its
+# `updated_at` as the headline, and `written_at` stays last.
+STAMP_KEYS = (("updated_at",) + tuple(f for f in stamp_fields.STAMP_FIELDS if f != "updated_at")
+              + ("built_at", "checked_at", "written_at"))
 
 
 def stamp_values(doc):

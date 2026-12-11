@@ -4199,6 +4199,34 @@ def feed_sources_rows(health_block, feed_health, stats=None):
             for src in FEEDS]
 
 
+# 2026-12-11 (parent): «عدّاد لكل نادي متابَع». The strip is measured by its headlines - that is what the screen
+# draws - and the body count travels beside it so the difference between "on the strip" and "mentioned in a story"
+# is a number and not an argument. Measured at 17:30Z on 145 items: Ahly 27 headlines / 32 more in a body,
+# Real Madrid 11, Manchester United 0.
+CLUBS_FOLLOWED = (
+    ('ahly', re.compile(r'الأهلي|الأهلى|الاهلي')),
+    ('real_madrid', re.compile(r'ريال مدريد|الريال|الملكي')),
+    # «مانشستر» alone is City too: measured on the same file, both rows the loose pattern caught were مانشستر سيتي,
+    # so the club name needs its own word.
+    ('man_utd', re.compile(r'مانشستر يونايتد|مان يونايتد|اليونايتد')),
+)
+
+
+def club_news_counts(items):
+    """{club: {headline, body_only, total}} for the clubs the owner follows, over the strip that ships."""
+    out = {}
+    for key, rx in CLUBS_FOLLOWED:
+        head = body_only = 0
+        for it in items or []:
+            title = it.get('title_ar') or ''
+            if rx.search(title):
+                head += 1
+            elif rx.search(it.get('body_ar') or ''):
+                body_only += 1
+        out[key] = {'headline': head, 'body_only': body_only, 'total': head + body_only}
+    return out
+
+
 def apply_source_share(ordered, limit, share=SOURCE_SHARE, stats=None):
     """(items): the newest lines, with no single desk owning more than its share of the strip.
 
@@ -4208,7 +4236,13 @@ def apply_source_share(ordered, limit, share=SOURCE_SHARE, stats=None):
     desk together - one line each per step, so the extra is spread evenly - until the strip is full or every desk
     has given all it has. A quiet hour therefore shows everything it has rather than a strip with holes in it.
     """
-    ceiling = max(1, int(round(limit * share)))
+    # 2026-12-11 (parent): «كل قناة تحت ١٠٪» means under it, so the ceiling is a floor of the share and not a
+    # round: 145 lines at 10% is 14, and 14 is 9.7% of the strip. The raise below is what lets a thin night fill
+    # instead of showing holes, and it is the reason a desk could reach 16 of 145 (11%) with the share set at 10 -
+    # so it is allowed only when the pool is too thin to fill the strip from distinct desks, and it is not allowed
+    # to spend the spread on one desk while sixteen others are on screen.
+    ceiling = max(1, int(limit * share))
+    raise_allowed = len({it.get('source') for it in ordered}) < 8
     while True:
         per, aside = {}, set()
         for it in ordered:
@@ -4218,7 +4252,7 @@ def apply_source_share(ordered, limit, share=SOURCE_SHARE, stats=None):
             else:
                 aside.add(it.get('id'))
         kept = [it for it in ordered if it.get('id') not in aside]
-        if len(kept) >= limit or not aside or ceiling >= limit:
+        if len(kept) >= limit or not aside or ceiling >= limit or not raise_allowed:
             break
         ceiling += 1
     items = kept[:limit]
@@ -4648,7 +4682,12 @@ def build(posts_by_channel, now, feeds=None, prev_items=None, failed_sources=(),
     # replaced by the newest lines of the other desks instead of leaving the strip shorter.
     _pool_ids = {it.get('id') for it in pool}
     pool = pool + [it for it in items if it.get('id') not in _pool_ids]
-    items = apply_source_share(pool, MAX_ITEMS, stats=stats)
+    # 2026-12-11 (parent): «كل قناة تحت ١٠٪». The share was a share of MAX_ITEMS (240), so a desk could hold 24
+    # lines - 16.5% of a 145-line strip - while the ceiling said 10%. Measured at 17:30Z: Akhbar_Alkora 16 of 145
+    # (11%), and three channels together 44 of 145 (30%). The limit is the strip that will actually ship, so the
+    # share means what it says; the raise-on-shortfall below still lifts it on a night too thin to fill the strip,
+    # because a hole is worse than a wide desk.
+    items = apply_source_share(pool, min(MAX_ITEMS, len(pool)), stats=stats)
     # The pictures are read last, on the file that ships, not on the list before the
     # dedupe and the cap. Measured 2026-12-08 14:11Z: twelve passes were spent and an eleven-name lineup was read
     # off GOOL53/5791, and the story it was attached to never reached the file - the dedupe keeps the older copy
@@ -6115,6 +6154,8 @@ def main(argv):
            # this build reads, and one collapsed line for the family it does not carry, with the names kept in the
            # block for anyone who opens it (2026-12-10, owner: fifteen rows of apology is not a status page)
            'sources_summary': sources_summary(sources, not_carried, carried_x),
+           # one row per club the owner follows: what the strip shows of it, and what only a body mentions
+           'club_news_24h': club_news_counts(items),
            'feed_sources': feed_sources,
            'items': items}
     log = {'run_at': doc['updated_at'], 'window_hours': WINDOW_H,

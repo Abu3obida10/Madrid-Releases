@@ -1313,6 +1313,12 @@ ARTICLE_CONTAINERS = (
     # page also carries `class="article-body"` further down and either one reads the same paragraphs, so the
     # earlier one is used to keep the byline and the picture caption out of the window.
     ('btolat.com', 'class="article-image-top"'),
+    # 2026-12-11: measured on 12 almasryalyoum rows the served file carried with `body_kind: none` while the page
+    # held the story. Page 4435348 opened at 15:30Z: the story sits in `<div class="article-details update-font">`,
+    # paragraphs are `<p data-path-to-node="N" dir="rtl">`, and the whole article reads 2,903 Arabic characters
+    # over 19 paragraphs. The desk had no entry here, so `article_body` counted it under `unknown_desk` and never
+    # asked - the strip showed the headline of a story we could have had in full.
+    ('almasryalyoum.com', 'class="article-details'),
     # aljazeera.net is absent on purpose Its robots.txt, read by the owner that day
     # (http 200, 1842 bytes), states the strongest form of the same rule: the content is available for personal
     # non-commercial use only, and every other use is forbidden, naming software development, machine learning, AI
@@ -1576,15 +1582,24 @@ def label_body_kind(items, articles=None):
                 c['body_summary'] += 1
         elif from_post:
             it['body_kind'] = 'none'
+            # a channel post carries the whole post; when the preview holds no more than the headline, the source
+            # published a headline and there was no body to lose - said on the row instead of left to a guess
+            it.setdefault('body_absent', 'preview_has_title_only')
             c['no_body_posts'] += 1
         elif probe.get('article_unreachable'):
             # the desk's own page did not answer this build, so this row cannot be filled by us at all. It stays
             # on the strip as a headline and it leaves the body ratio, which measures what a fix could move.
             it['body_kind'] = 'none'
             it['body_unreachable'] = True
+            # 2026-12-11: the row says which refusal it is, so the screen shows a headline on purpose and not by
+            # accident - yallakora answers 403 on every article page, and that is not a story we lost.
+            it.setdefault('body_absent', 'source_refused_%s' % (probe.get('code') or 'unreachable'))
             c['no_body_unreachable'] += 1
         else:
             it['body_kind'] = 'none'
+            # «عنوان وبس» is not an acceptable state on its own: the row carries the reason the story is missing,
+            # written by the pass that tried to read it, and `not_read` when no pass has reached it yet
+            it.setdefault('body_absent', 'not_read')
             c['no_body_articles'] += 1
         # 2026-12-10: what we hold, next to what the source published. `text` and `image` are measurements; a
         # row whose picture was never read carries no `body_have` at all rather than claiming `none`.
@@ -1742,10 +1757,19 @@ def backfill_bodies(items, articles, fetch=None, limit=None):
             c['no_container_desk'] = c.get('no_container_desk', 0) + 1
             continue
         c['backfill_attempted'] += 1
-        body = fetch(it['url'], it.get('title_ar') or '', c)
+        why = {}
+        try:
+            body = fetch(it['url'], it.get('title_ar') or '', c, why)
+        except TypeError:
+            # an injected reader that takes the three original arguments (the tests do) still works; the reason
+            # stays unset for it rather than turning a fetch into an error
+            body = fetch(it['url'], it.get('title_ar') or '', c)
         if body:
             it['body_ar'] = body
             c['backfilled'] += 1
+        elif why.get('reason'):
+            # every row that keeps a headline instead of a story says why it has no story
+            it['body_absent'] = why['reason']
     return c
 
 
@@ -1784,7 +1808,7 @@ def article_container(url):
     return next((m for h, m in ARTICLE_CONTAINERS if host == h or host.endswith('.' + h)), None)
 
 
-def article_body(url, title, counter=None):
+def article_body(url, title, counter=None, why=None):
     """The article's own text from the publisher's page, or None.
 
     Only a desk whose article container we know is read. Measured the same day: youm7
@@ -1793,22 +1817,27 @@ def article_body(url, title, counter=None):
     """
     import html as _html
     c = counter if counter is not None else {}
+    def _no(reason):
+        # the reason travels with the row: "the strip shows a headline" is only acceptable when the file says why
+        if isinstance(why, dict):
+            why['reason'] = reason
+        return None
     marker = article_container(url)
     if not marker:
         c['unknown_desk'] = c.get('unknown_desk', 0) + 1
-        return None
+        return _no('no_reader_for_desk')
     try:
         # The publisher's link carries the headline in Arabic, unencoded, and urllib refuses
         # a non-ASCII URL outright - measured in the runner at 10:56Z, the first build after this landed:
         # articles {attempted: 10, errors: 10} and not one request left the machine. The link is quoted first.
         page = get(urllib.parse.quote(url, safe=':/?&=%#'))
-    except Exception:
+    except Exception as e:
         c['errors'] = c.get('errors', 0) + 1
-        return None
+        return _no('source_refused_403' if getattr(e, 'code', None) == 403 else 'source_unreachable')
     at = page.find(marker)
     if at < 0:
         c['no_container'] = c.get('no_container', 0) + 1
-        return None
+        return _no('page_has_no_story')
     head = norm(title or '')
     paras = []
     for raw in re.findall(r'<p[^>]*>(.*?)</p>', STYLE_SCRIPT.sub(' ', page[at:at + 60000]), re.S):
@@ -1823,7 +1852,7 @@ def article_body(url, title, counter=None):
     body = ' '.join(paras).strip()
     if len(body) <= len(title or '') + 20:
         c['too_short'] = c.get('too_short', 0) + 1
-        return None
+        return _no('page_has_no_story')
     return body[:ARTICLE_BODY_MAX]
 
 

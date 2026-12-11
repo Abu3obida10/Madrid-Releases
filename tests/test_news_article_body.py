@@ -173,8 +173,12 @@ class ArticleBodyTest(unittest.TestCase):
         # with `class="article-body-wrap"` holding 16 paragraphs. Seven hosts now.
         # 2026-12-11: btolat joined on the same measurement - both of its bodyless rows on the served file
         # answered 200 with the story from the first sentence (2018 and 2339 characters). Eight hosts now.
-        self.assertEqual(sorted(hosts), ['aawsat.com', 'almountakhab.com', 'btolat.com', 'elwatannews.com',
-                                         'filgoal.com', 'kooora.com', 'masrawy.com', 'youm7.com'])
+        # 2026-12-11: almasryalyoum joined on the same measurement - 12 of its rows on the served file carried
+        # `body_kind: none` while the page held the story in `class="article-details"` (page 4435348: 19
+        # paragraphs, 2903 Arabic characters, read 15:30Z). Nine hosts now.
+        self.assertEqual(sorted(hosts), ['aawsat.com', 'almasryalyoum.com', 'almountakhab.com', 'btolat.com',
+                                         'elwatannews.com', 'filgoal.com', 'kooora.com', 'masrawy.com',
+                                         'youm7.com'])
         self.assertNotIn('aljazeera.net', hosts)
 
 

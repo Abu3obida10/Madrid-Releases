@@ -93,6 +93,15 @@ def github_url(repo):
     return "https://github.com/" + repo.strip() + ".git"
 
 
+def this_checkout_repo():
+    """owner/name of the repository this checkout is, or None when it cannot be read."""
+    rc, out, _ = _rc(["git", "config", "--get", "remote.origin.url"])
+    if rc != 0:
+        return None
+    m = re.search(r"github\.com[:/]+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?\s*$", out.strip())
+    return m.group(1).lower() if m else None
+
+
 def derive_expected_tip(prov, run=None):
     """(tip, how it was found) or (None, why it could not be).
 
@@ -106,7 +115,9 @@ def derive_expected_tip(prov, run=None):
         return EXPECT_TIP, "EXPECT_TIP, passed by the workflow"
     repo = str(prov.get("source_repo") or "").strip()
     ref = str(prov.get("source_ref") or "").strip()
-    if ref:
+    # A local ref only answers for the repository it belongs to: a record naming another repository
+    # must be asked about that repository, never about whatever tree this guard happens to run in.
+    if ref and repo and this_checkout_repo() == repo.lower():
         for name in ("origin/" + ref, ref):
             try:
                 tip = run(["git", "rev-parse", "--verify", "--quiet", name + "^{commit}"]).decode().strip()

@@ -45,7 +45,26 @@ class TheTipIsDerivedFromTheRepository(unittest.TestCase):
             cp._rc = saved
         self.assertEqual(tip, "b" * 40)
         self.assertIn("build-232", how)
-        self.assertTrue(any("ls-remote" in a for a in asked[0]), asked)
+        self.assertTrue(any("ls-remote" in a and "owner/name" in " ".join(a) for a in asked), asked)
+
+    def test_another_repository_is_never_answered_by_this_checkout(self):
+        """A record naming a different repository must be asked about that repository."""
+        asked = []
+
+        def ls_remote(argv):
+            asked.append(argv)
+            return 0, "d" * 40 + "\trefs/heads/main\n", ""
+
+        saved_rc, saved_repo = cp._rc, cp.this_checkout_repo
+        cp._rc = ls_remote
+        cp.this_checkout_repo = lambda: "someone/else"
+        try:
+            tip, how = cp.derive_expected_tip({"source_repo": "owner/name", "source_ref": "main"},
+                                              run=lambda argv: ("e" * 40 + "\n").encode())
+        finally:
+            cp._rc, cp.this_checkout_repo = saved_rc, saved_repo
+        self.assertEqual(tip, "d" * 40, how)
+        self.assertIn("owner/name", how)
 
     def test_a_record_that_names_no_repository_derives_nothing_and_says_why(self):
         tip, why = cp.derive_expected_tip({}, run=lambda argv: (_ for _ in ()).throw(RuntimeError("no ref")))

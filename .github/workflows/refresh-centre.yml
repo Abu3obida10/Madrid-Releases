@@ -132,7 +132,11 @@ jobs:
           for i in 1 2 3 4 5 6; do
             if [ "$i" -gt 1 ]; then case $i in 2) sleep 5;; 3) sleep 10;; 4) sleep 20;; 5) sleep 30;; 6) sleep 60;; esac; fi
             git fetch -q origin main && git reset -q --hard origin/main
-            python3 scripts/backfill_scores.py || echo "score backfill: reader failed, the published scores stand"
+            # 2026-12-11 (parent): the `|| echo` came off. A reader that fails and prints a sentence is a reader
+            # nobody can see failing: this lane published nothing for three hours behind a green run, and the
+            # detail lanes had the same shape. A builder that fails fails the run. If a step is not critical
+            # enough to fail on, it does not belong in the lane.
+            python3 scripts/backfill_scores.py
             # Owner 2026-12-10 (parent): the centre applies pipeline/elgoal_weekly.json on every build and nothing
             # fetched it, so the table stood at 2026-12-09T22:16:00Z while every build was green. The reader runs
             # here, before its consumer, and one GET per attempt is the whole cost. A failed fetch does not fall
@@ -156,7 +160,7 @@ jobs:
             # the fixtures a source carries that the centre does not have, which is the gap nobody could see. The
             # first 403 ends the reader by design, so a stopped reader leaves the published layer standing rather
             # than failing the centre - the centre is what the app reads.
-            python3 scripts/ys_past_days.py --days-past 3 || echo "past days: reader stopped, the published ys_past_layer.json stands"
+            python3 scripts/ys_past_days.py --days-past 3
             # 2026-12-09 (parent): the reason a row carries for "no commentator" is gated on a read taken inside
             # that fixture's own window, and the gate records how many reasons still stand without one. On 08
             # December all eleven reads in pipeline/commentator_absent.json sat outside their windows - seven
@@ -190,7 +194,7 @@ jobs:
             python3 scripts/audit/score_vs_ys.py
             # 2026-12-08 (parent): sources.json, the one file the sources screen reads. A failure here never stops the
             # centre: the previous sources.json stands and the line below says so.
-            python3 scripts/build_sources.py || echo "sources: build failed, the published sources.json stands"
+            python3 scripts/build_sources.py
             python3 scripts/make_state.py
             python3 scripts/make_state.py --check
             # the root files are few and named on purpose; everything under health/ and data/ is added whole.

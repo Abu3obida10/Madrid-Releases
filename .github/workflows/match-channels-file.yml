@@ -138,7 +138,16 @@ jobs:
         # hours old. A recorded failure is not a stopped lane: lane_run_step.py writes the record and exits 0, and
         # the last step of the job turns any non-zero record into a red run after the publish.
         run: |
+          # Owner 2026-12-12 (parent): the live-feed.net TV guide is the only source that lists a broadcaster for
+          # every match of the day, and no workflow ran its reader: `grep -rn channel_listing_layer.py
+          # .github/workflows/` returned nothing, so the layer sat at read_at 2026-12-11T00:41:33Z while the
+          # lane kept publishing a file with 71 of 98 matches carrying no channel. A manual fetch on 2026-12-12
+          # returned 33 football rows, 33 with a channel, 30 mapped, 1 dropped - the reader works and nothing
+          # called it. The fetch goes first so the layer is this run's read, and the apply goes after
+          # refresh_channels because goal.com/ar wins: the layer only fills what that lane left empty.
+          python3 scripts/lane_run_step.py --step channel_listing_fetch -- python3 scripts/channel_listing_layer.py --fetch
           MC_YS_PAGES=2 MC_YS_GAP=20 python3 scripts/lane_run_step.py --step refresh_channels -- python3 scripts/refresh_channels.py
+          python3 scripts/lane_run_step.py --step channel_listing_apply -- python3 scripts/channel_listing_layer.py --apply
           python3 scripts/lane_run_step.py --step merge_channel_fill -- python3 scripts/merge_channel_fill.py --write
           # 2026-12-10: the ys lane writes a pair only when the row does not already carry the
           # channel, so pairs written on earlier cycles keep a site label and no page while channel_ys_layer.json

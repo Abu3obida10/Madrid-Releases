@@ -91,7 +91,9 @@ class TheBuilderThatMergesTheThreeFiles(unittest.TestCase):
                                 'team_ar': CITY, 'value': 3}], '365scores')
         self.assertEqual(set(rows[0]),
                          {'rank', 'player_ar', 'player_en', 'team_ar', 'value', 'penalties', 'matches',
-                          'photo', 'source', 'status'})
+                          'photo', 'source', 'status',
+                          # 2026-12-12: the identity the photo path already held, now written as a field
+                          'player_id', 'player_id_source'})
 
 
 if __name__ == '__main__':

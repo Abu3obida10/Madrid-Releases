@@ -1024,6 +1024,7 @@ def mirror_aliases(sc):
 def scorers_rows(rows, source, arabic=True):
     out = []
     for r in rows or []:
+        _pid, _pid_source = player_identity(r)
         out.append({
             'rank': r.get('rank'),
             'player_ar': r.get('player_ar') if arabic else r.get('player_en'),
@@ -1036,6 +1037,13 @@ def scorers_rows(rows, source, arabic=True):
                                                      if r.get('player_365_id') else None)),
             'source': source,
             'status': 'single_source',
+            # 2026-12-12 17:05 Cairo (owner): the identity was already in the row - inside the photo path - and never
+            # written as a field. Measured on the served file (updated_at 14:58:04Z): 0 rows carried `player_id`, and
+            # 1,408 of 1,647 carried `/Athletes/<n>` in their photo. That number is the athlete id: in
+            # match_events.json 1,610 rows carry both `player_id` and a photo, and the two agree in 1,610 of 1,610.
+            # A row with no photo keeps no id - a missing id is a fact, an invented one is a lie.
+            'player_id': _pid or None,
+            'player_id_source': _pid_source or None,
         })
     correct_team_names(out)
     return out
@@ -1308,6 +1316,21 @@ def athlete_id_of(row):
         return str(pid)
     m = re.search(r'/Athletes/(\d+)', row.get('photo') or '')
     return m.group(1) if m else ''
+
+
+def player_identity(row):
+    """The athlete id a scorer row can publish, and which field it came from.
+
+    The pipeline row carries `player_365_id`; a row built from a published document carries the id only inside its
+    photo path. The first match of `Athletes/(\d+)` is taken - `\d+` stops at `.png`, `?` or `#`, and a `v17/`
+    segment cannot match because it is not after `Athletes/`. No match, no id: a row without a photo is not given one.
+    """
+    if row.get('player_365_id'):
+        return str(row['player_365_id']), '365sports pipeline row'
+    m = re.search(r'Athletes/(\d+)', row.get('photo') or '')
+    if m:
+        return m.group(1), '365sports photo path'
+    return None, None
 
 
 def unify_player_names(doc):

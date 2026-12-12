@@ -96,6 +96,14 @@ def select(paths):
             if hit:
                 chosen.update(hit)
                 continue
+        # A data file or a baseline is not imported; the tests that police it name it in their source. This is the
+        # general case of the declared map and it keeps a new baseline from widening the run to all 839 by accident.
+        base = os.path.basename(path)
+        hit = [t for t in every
+               if base in open(os.path.join(TESTS, t.split('.', 1)[1] + '.py'), encoding='utf-8').read()]
+        if hit:
+            chosen.update(hit)
+            continue
         if path.startswith('tests/') and path.endswith('.py'):
             chosen.add('tests.' + os.path.basename(path)[:-3])
             continue

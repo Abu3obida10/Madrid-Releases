@@ -1,7 +1,7 @@
 {
  "schema": 4,
  "block": "match_center",
- "updated_at": "2026-12-12T21:03:46Z",
+ "updated_at": "2026-12-12T21:12:05Z",
  "note": "Single per-match source: schedule, live score, scorers (selected clubs; favourites always), stats, channel/commentator as announced. null = not announced (channel_ar/commentator_ar null means draw no chip/line). SCORERS SHAPE: scorers is an OBJECT {home:[],away:[]}; empty sides on a not_started row mean known-empty, null means genuinely unknown (match_scorers.json uses a flat scorers list instead). scorers entries: {player,minute,type,photo}; type goal|penalty_goal|own_goal, own goals filed under the benefiting team. state: two_source_agree | single_source_ysscores_no_filgoal_row | sources_disagree. round_ar: the round or matchday when a source states it, null otherwise (parent 2026-12-04 04:01: competition is the league, the round prints only when present). commentators block folded from the commentator agent feed keyed by match_key (source: not yet publishing). SCHEMA 4: per-fixture home_crest/away_crest URLs removed; resolve crests from team_crests.json joined on normalized home_ar/away_ar (or ys_team_id when present). | 2026-12-06T03:30Z: minute is numeric or null everywhere; the Arabic status text that sat in minute (59x \"انتهت المباراة\", 1x \"تأجلت\") moved to status_note. | 2026-12-07T01:10Z: the 11 competitions whose past fixtures carried no score at all were not uncovered - 365scores carried every one of them (Kuwaiti, Iraqi, Qatari, CAF Confederation, UAE, Bahrain, USL, Greek, UAE Super Cup, U17 World Cup), and the centre had simply never read them. That list was a reader gap that looked like a source gap. scripts/backfill_scores.py now re-reads a finished fixture out of the live window and writes data/score_backfill.json with the page URL and read time; the builder applies it to rows with no score only, so a row that has a score is never touched and a postponed fixture stays unscored on purpose.",
  "matches": [
   {
@@ -148747,7 +148747,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-15T20:00:00Z|ys:8456|ys:8484",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -148815,7 +148815,7 @@
    "kickoff_evidence": {
     "state": "recorded",
     "read_count": 1,
-    "first_read_at_utc": "2026-12-12T20:19:31Z"
+    "first_read_at_utc": "2026-12-12T21:12:05Z"
    },
    "kickoff_policy": "replaced_by_newer_read",
    "kickoff_reason_ar": "",
@@ -148831,20 +148831,18 @@
      "kind": "listing_read",
      "feed": "ys_day",
      "url": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-     "read_at_utc": "2026-12-12T20:19:31Z",
+     "read_at_utc": "2026-12-12T21:12:05Z",
      "value_utc": "2026-12-15T12:00:00Z",
      "match_id": "6532338",
      "source_display_zone": "Asia/Riyadh",
      "source_display_zone_kind": "reader_locale",
      "raw_clock": "03:00 م",
-     "listing_day": "2026-12-15",
-     "value_utc_expected": "2026-12-15T20:00:00Z",
-     "value_rule": "riyadh_8h"
+     "listing_day": "2026-12-15"
     }
    ],
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-15T20:00:00Z",
-   "match_key": "2026-12-15|20:00|ys:8456|ys:8484",
+   "kickoff_utc": "2026-12-15T12:00:00Z",
+   "match_key": "2026-12-15|12:00|ys:8456|ys:8484",
    "match_key_previous": "2026-12-15|12:00|ys:8456|ys:8484",
    "merged_keys": null,
    "minute": null,
@@ -149050,18 +149048,16 @@
    "kickoff_source_count": 1,
    "kickoff_corrected_from": "2026-12-15T20:00:00Z",
    "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-   "kickoff_corrected_note": "the row published 2026-12-15T20:00:00Z under 2026-12-15|20:00|ys:8456|ys:8484; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T20:19:31Z states 2026-12-15T12:00:00Z",
+   "kickoff_corrected_note": "the row published 2026-12-15T20:00:00Z under 2026-12-15|20:00|ys:8456|ys:8484; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T21:12:05Z states 2026-12-15T12:00:00Z",
    "kickoff_corrected_gap_minutes": -480,
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-15|12:00|ys:8456|ys:8484",
-     "why": "kickoff 2026-12-15 12:00 is not the row's 2026-12-15 20:00"
+     "key": "2026-12-15|20:00|ys:8456|ys:8484",
+     "why": "retired by a kickoff correction to 2026-12-15T12:00:00Z; the old key names the old time"
     }
    ],
-   "kickoff_state": "unrecorded",
-   "legacy_keys": [
-    "2026-12-15|12:00|ys:8456|ys:8484"
-   ]
+   "kickoff_state": "single_source",
+   "rekeyed_from": "2026-12-15|20:00|ys:8456|ys:8484"
   },
   {
    "alias_patch": null,
@@ -149074,7 +149070,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-15T14:50:00Z|ys:101911|ys:101919",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -149132,7 +149128,7 @@
    "kickoff_evidence": {
     "state": "recorded",
     "read_count": 1,
-    "first_read_at_utc": "2026-12-12T20:19:31Z"
+    "first_read_at_utc": "2026-12-12T21:12:05Z"
    },
    "kickoff_policy": "replaced_by_newer_read",
    "kickoff_reason_ar": "",
@@ -149148,20 +149144,18 @@
      "kind": "listing_read",
      "feed": "ys_day",
      "url": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-     "read_at_utc": "2026-12-12T20:19:31Z",
+     "read_at_utc": "2026-12-12T21:12:05Z",
      "value_utc": "2026-12-15T06:50:00Z",
      "match_id": "5970227",
      "source_display_zone": "Asia/Riyadh",
      "source_display_zone_kind": "reader_locale",
      "raw_clock": "09:50 ص",
-     "listing_day": "2026-12-15",
-     "value_utc_expected": "2026-12-15T14:50:00Z",
-     "value_rule": "riyadh_8h"
+     "listing_day": "2026-12-15"
     }
    ],
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-15T14:50:00Z",
-   "match_key": "2026-12-15|14:50|ys:101911|ys:101919",
+   "kickoff_utc": "2026-12-15T06:50:00Z",
+   "match_key": "2026-12-15|06:50|ys:101911|ys:101919",
    "match_key_previous": "2026-12-15|06:50|ys:101911|ys:101919",
    "merged_keys": null,
    "minute": null,
@@ -149342,16 +149336,16 @@
    "kickoff_source_count": 1,
    "kickoff_corrected_from": "2026-12-15T14:50:00Z",
    "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-   "kickoff_corrected_note": "the row published 2026-12-15T14:50:00Z under 2026-12-15|14:50|ys:101911|ys:101919; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T20:19:31Z states 2026-12-15T06:50:00Z",
+   "kickoff_corrected_note": "the row published 2026-12-15T14:50:00Z under 2026-12-15|14:50|ys:101911|ys:101919; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T21:12:05Z states 2026-12-15T06:50:00Z",
    "kickoff_corrected_gap_minutes": -480,
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-15|06:50|ys:101911|ys:101919",
-     "why": "kickoff 2026-12-15 06:50 is not the row's 2026-12-15 14:50"
-    },
-    {
      "key": "2026-12-15|03:50|ys:101911|ys:101919",
      "why": "kickoff 2026-12-15 03:50 is not the row's 2026-12-15 14:50"
+    },
+    {
+     "key": "2026-12-15|14:50|ys:101911|ys:101919",
+     "why": "retired by a kickoff correction to 2026-12-15T06:50:00Z; the old key names the old time"
     }
    ],
    "restored_from_utc": "2026-12-08T12:32:25Z",
@@ -149362,11 +149356,9 @@
    "channel_state": "source_stale",
    "channel_state_read_at": null,
    "channel_state_source": "channels_lane",
-   "kickoff_state": "unrecorded",
-   "legacy_keys": [
-    "2026-12-15|06:50|ys:101911|ys:101919"
-   ],
-   "channel_name_unresolved": "ثمانية"
+   "kickoff_state": "single_source",
+   "channel_name_unresolved": "ثمانية",
+   "rekeyed_from": "2026-12-15|14:50|ys:101911|ys:101919"
   },
   {
    "alias_patch": null,
@@ -149379,7 +149371,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-15T17:30:00Z|ys:2530|ys:101915",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -149437,7 +149429,7 @@
    "kickoff_evidence": {
     "state": "recorded",
     "read_count": 1,
-    "first_read_at_utc": "2026-12-12T20:19:31Z"
+    "first_read_at_utc": "2026-12-12T21:12:05Z"
    },
    "kickoff_policy": "replaced_by_newer_read",
    "kickoff_reason_ar": "",
@@ -149453,20 +149445,18 @@
      "kind": "listing_read",
      "feed": "ys_day",
      "url": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-     "read_at_utc": "2026-12-12T20:19:31Z",
+     "read_at_utc": "2026-12-12T21:12:05Z",
      "value_utc": "2026-12-15T09:30:00Z",
      "match_id": "5970224",
      "source_display_zone": "Asia/Riyadh",
      "source_display_zone_kind": "reader_locale",
      "raw_clock": "12:30 م",
-     "listing_day": "2026-12-15",
-     "value_utc_expected": "2026-12-15T17:30:00Z",
-     "value_rule": "riyadh_8h"
+     "listing_day": "2026-12-15"
     }
    ],
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-15T17:30:00Z",
-   "match_key": "2026-12-15|17:30|ys:2530|ys:101915",
+   "kickoff_utc": "2026-12-15T09:30:00Z",
+   "match_key": "2026-12-15|09:30|ys:2530|ys:101915",
    "match_key_previous": "2026-12-15|09:30|ys:2530|ys:101915",
    "merged_keys": null,
    "minute": null,
@@ -149656,19 +149646,17 @@
    "kickoff_source_count": 1,
    "kickoff_corrected_from": "2026-12-15T17:30:00Z",
    "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-   "kickoff_corrected_note": "the row published 2026-12-15T17:30:00Z under 2026-12-15|17:30|ys:2530|ys:101915; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T20:19:31Z states 2026-12-15T09:30:00Z",
+   "kickoff_corrected_note": "the row published 2026-12-15T17:30:00Z under 2026-12-15|17:30|ys:2530|ys:101915; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T21:12:05Z states 2026-12-15T09:30:00Z",
    "kickoff_corrected_gap_minutes": -480,
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-15|09:30|ys:2530|ys:101915",
-     "why": "kickoff 2026-12-15 09:30 is not the row's 2026-12-15 17:30"
+     "key": "2026-12-15|17:30|ys:2530|ys:101915",
+     "why": "retired by a kickoff correction to 2026-12-15T09:30:00Z; the old key names the old time"
     }
    ],
-   "kickoff_state": "unrecorded",
-   "legacy_keys": [
-    "2026-12-15|09:30|ys:2530|ys:101915"
-   ],
-   "channel_name_unresolved": "ثمانية"
+   "kickoff_state": "single_source",
+   "channel_name_unresolved": "ثمانية",
+   "rekeyed_from": "2026-12-15|17:30|ys:2530|ys:101915"
   },
   {
    "alias_patch": null,
@@ -149681,7 +149669,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-15T15:00:00Z|ys:178268|ys:316504",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -149744,7 +149732,7 @@
    "kickoff_evidence": {
     "state": "recorded",
     "read_count": 1,
-    "first_read_at_utc": "2026-12-12T20:19:31Z"
+    "first_read_at_utc": "2026-12-12T21:12:05Z"
    },
    "kickoff_policy": "replaced_by_newer_read",
    "kickoff_reason_ar": "",
@@ -149760,20 +149748,18 @@
      "kind": "listing_read",
      "feed": "ys_day",
      "url": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-     "read_at_utc": "2026-12-12T20:19:31Z",
+     "read_at_utc": "2026-12-12T21:12:05Z",
      "value_utc": "2026-12-15T07:00:00Z",
      "match_id": "5996786",
      "source_display_zone": "Asia/Riyadh",
      "source_display_zone_kind": "reader_locale",
      "raw_clock": "10:00 ص",
-     "listing_day": "2026-12-15",
-     "value_utc_expected": "2026-12-15T15:00:00Z",
-     "value_rule": "riyadh_8h"
+     "listing_day": "2026-12-15"
     }
    ],
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-15T15:00:00Z",
-   "match_key": "2026-12-15|15:00|ys:178268|ys:316504",
+   "kickoff_utc": "2026-12-15T07:00:00Z",
+   "match_key": "2026-12-15|07:00|ys:178268|ys:316504",
    "match_key_previous": "2026-12-15|07:00|ys:178268|ys:316504",
    "merged_keys": null,
    "minute": null,
@@ -149937,16 +149923,16 @@
    "kickoff_source_count": 1,
    "kickoff_corrected_from": "2026-12-15T15:00:00Z",
    "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-   "kickoff_corrected_note": "the row published 2026-12-15T15:00:00Z under 2026-12-15|15:00|ys:178268|ys:316504; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T20:19:31Z states 2026-12-15T07:00:00Z",
+   "kickoff_corrected_note": "the row published 2026-12-15T15:00:00Z under 2026-12-15|15:00|ys:178268|ys:316504; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T21:12:05Z states 2026-12-15T07:00:00Z",
    "kickoff_corrected_gap_minutes": -480,
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-15|07:00|ys:178268|ys:316504",
-     "why": "kickoff 2026-12-15 07:00 is not the row's 2026-12-15 15:00"
-    },
-    {
      "key": "2026-12-15|04:00|ys:178268|ys:316504",
      "why": "kickoff 2026-12-15 04:00 is not the row's 2026-12-15 15:00"
+    },
+    {
+     "key": "2026-12-15|15:00|ys:178268|ys:316504",
+     "why": "retired by a kickoff correction to 2026-12-15T07:00:00Z; the old key names the old time"
     }
    ],
    "restored_from_utc": "2026-12-08T12:32:25Z",
@@ -149965,10 +149951,8 @@
     "read_at_utc": "2026-12-12T06:07:11Z",
     "read_from": "data/filgoal_match_pages.json"
    },
-   "kickoff_state": "unrecorded",
-   "legacy_keys": [
-    "2026-12-15|07:00|ys:178268|ys:316504"
-   ]
+   "kickoff_state": "single_source",
+   "rekeyed_from": "2026-12-15|15:00|ys:178268|ys:316504"
   },
   {
    "alias_patch": null,
@@ -149981,7 +149965,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-15T18:00:00Z|ys:316488|ys:101766",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -150044,7 +150028,7 @@
    "kickoff_evidence": {
     "state": "recorded",
     "read_count": 1,
-    "first_read_at_utc": "2026-12-12T20:19:31Z"
+    "first_read_at_utc": "2026-12-12T21:12:05Z"
    },
    "kickoff_policy": "replaced_by_newer_read",
    "kickoff_reason_ar": "",
@@ -150060,20 +150044,18 @@
      "kind": "listing_read",
      "feed": "ys_day",
      "url": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-     "read_at_utc": "2026-12-12T20:19:31Z",
+     "read_at_utc": "2026-12-12T21:12:05Z",
      "value_utc": "2026-12-15T10:00:00Z",
      "match_id": "5996787",
      "source_display_zone": "Asia/Riyadh",
      "source_display_zone_kind": "reader_locale",
      "raw_clock": "01:00 م",
-     "listing_day": "2026-12-15",
-     "value_utc_expected": "2026-12-15T18:00:00Z",
-     "value_rule": "riyadh_8h"
+     "listing_day": "2026-12-15"
     }
    ],
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-15T18:00:00Z",
-   "match_key": "2026-12-15|18:00|ys:316488|ys:101766",
+   "kickoff_utc": "2026-12-15T10:00:00Z",
+   "match_key": "2026-12-15|10:00|ys:316488|ys:101766",
    "match_key_previous": "2026-12-15|10:00|ys:316488|ys:101766",
    "merged_keys": null,
    "minute": null,
@@ -150251,18 +150233,16 @@
    "kickoff_source_count": 1,
    "kickoff_corrected_from": "2026-12-15T18:00:00Z",
    "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-   "kickoff_corrected_note": "the row published 2026-12-15T18:00:00Z under 2026-12-15|18:00|ys:316488|ys:101766; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T20:19:31Z states 2026-12-15T10:00:00Z",
+   "kickoff_corrected_note": "the row published 2026-12-15T18:00:00Z under 2026-12-15|18:00|ys:316488|ys:101766; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T21:12:05Z states 2026-12-15T10:00:00Z",
    "kickoff_corrected_gap_minutes": -480,
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-15|10:00|ys:316488|ys:101766",
-     "why": "kickoff 2026-12-15 10:00 is not the row's 2026-12-15 18:00"
+     "key": "2026-12-15|18:00|ys:316488|ys:101766",
+     "why": "retired by a kickoff correction to 2026-12-15T10:00:00Z; the old key names the old time"
     }
    ],
-   "kickoff_state": "unrecorded",
-   "legacy_keys": [
-    "2026-12-15|10:00|ys:316488|ys:101766"
-   ]
+   "kickoff_state": "single_source",
+   "rekeyed_from": "2026-12-15|18:00|ys:316488|ys:101766"
   },
   {
    "alias_patch": null,
@@ -150275,7 +150255,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-15T18:00:00Z|ys:205190|ys:608449",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -150335,7 +150315,7 @@
    "kickoff_evidence": {
     "state": "recorded",
     "read_count": 1,
-    "first_read_at_utc": "2026-12-12T20:19:31Z"
+    "first_read_at_utc": "2026-12-12T21:12:05Z"
    },
    "kickoff_policy": "replaced_by_newer_read",
    "kickoff_reason_ar": "",
@@ -150351,20 +150331,18 @@
      "kind": "listing_read",
      "feed": "ys_day",
      "url": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-     "read_at_utc": "2026-12-12T20:19:31Z",
+     "read_at_utc": "2026-12-12T21:12:05Z",
      "value_utc": "2026-12-15T10:00:00Z",
      "match_id": "5996788",
      "source_display_zone": "Asia/Riyadh",
      "source_display_zone_kind": "reader_locale",
      "raw_clock": "01:00 م",
-     "listing_day": "2026-12-15",
-     "value_utc_expected": "2026-12-15T18:00:00Z",
-     "value_rule": "riyadh_8h"
+     "listing_day": "2026-12-15"
     }
    ],
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-15T18:00:00Z",
-   "match_key": "2026-12-15|18:00|ys:205190|ys:608449",
+   "kickoff_utc": "2026-12-15T10:00:00Z",
+   "match_key": "2026-12-15|10:00|ys:205190|ys:608449",
    "match_key_previous": "2026-12-15|10:00|ys:205190|ys:608449",
    "merged_keys": null,
    "minute": null,
@@ -150530,18 +150508,16 @@
    "kickoff_source_count": 1,
    "kickoff_corrected_from": "2026-12-15T18:00:00Z",
    "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-   "kickoff_corrected_note": "the row published 2026-12-15T18:00:00Z under 2026-12-15|18:00|ys:205190|ys:608449; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T20:19:31Z states 2026-12-15T10:00:00Z",
+   "kickoff_corrected_note": "the row published 2026-12-15T18:00:00Z under 2026-12-15|18:00|ys:205190|ys:608449; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T21:12:05Z states 2026-12-15T10:00:00Z",
    "kickoff_corrected_gap_minutes": -480,
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-15|10:00|ys:205190|ys:608449",
-     "why": "kickoff 2026-12-15 10:00 is not the row's 2026-12-15 18:00"
+     "key": "2026-12-15|18:00|ys:205190|ys:608449",
+     "why": "retired by a kickoff correction to 2026-12-15T10:00:00Z; the old key names the old time"
     }
    ],
-   "kickoff_state": "unrecorded",
-   "legacy_keys": [
-    "2026-12-15|10:00|ys:205190|ys:608449"
-   ]
+   "kickoff_state": "single_source",
+   "rekeyed_from": "2026-12-15|18:00|ys:205190|ys:608449"
   },
   {
    "alias_patch": null,
@@ -151868,7 +151844,7 @@
    "away_team_id_refused": null,
    "away_team_id_source": null,
    "broadcast_scope": null,
-   "canon": "2026-12-15T20:00:00Z|ys:9857|ys:8540",
+   "canon": null,
    "canon_previous": null,
    "canon_suspect_resolved": null,
    "channel_alt": null,
@@ -151926,7 +151902,7 @@
    "kickoff_evidence": {
     "state": "recorded",
     "read_count": 1,
-    "first_read_at_utc": "2026-12-12T20:19:31Z"
+    "first_read_at_utc": "2026-12-12T21:12:05Z"
    },
    "kickoff_policy": "replaced_by_newer_read",
    "kickoff_reason_ar": "",
@@ -151942,20 +151918,18 @@
      "kind": "listing_read",
      "feed": "ys_day",
      "url": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-     "read_at_utc": "2026-12-12T20:19:31Z",
+     "read_at_utc": "2026-12-12T21:12:05Z",
      "value_utc": "2026-12-15T12:00:00Z",
      "match_id": "6003676",
      "source_display_zone": "Asia/Riyadh",
      "source_display_zone_kind": "reader_locale",
      "raw_clock": "03:00 م",
-     "listing_day": "2026-12-15",
-     "value_utc_expected": "2026-12-15T20:00:00Z",
-     "value_rule": "riyadh_8h"
+     "listing_day": "2026-12-15"
     }
    ],
    "kickoff_time_unknown": false,
-   "kickoff_utc": "2026-12-15T20:00:00Z",
-   "match_key": "2026-12-15|20:00|ys:9857|ys:8540",
+   "kickoff_utc": "2026-12-15T12:00:00Z",
+   "match_key": "2026-12-15|12:00|ys:9857|ys:8540",
    "match_key_previous": "2026-12-15|12:00|ys:9857|ys:8540",
    "merged_keys": null,
    "minute": null,
@@ -152152,18 +152126,16 @@
    "kickoff_source_count": 1,
    "kickoff_corrected_from": "2026-12-15T20:00:00Z",
    "kickoff_corrected_source": "https://www.ysscores.com/ar/match_date_to?December 15,2026",
-   "kickoff_corrected_note": "the row published 2026-12-15T20:00:00Z under 2026-12-15|20:00|ys:9857|ys:8540; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T20:19:31Z states 2026-12-15T12:00:00Z",
+   "kickoff_corrected_note": "the row published 2026-12-15T20:00:00Z under 2026-12-15|20:00|ys:9857|ys:8540; the read of https://www.ysscores.com/ar/match_date_to?December 15,2026 at 2026-12-12T21:12:05Z states 2026-12-15T12:00:00Z",
    "kickoff_corrected_gap_minutes": -480,
    "rejected_legacy_keys": [
     {
-     "key": "2026-12-15|12:00|ys:9857|ys:8540",
-     "why": "kickoff 2026-12-15 12:00 is not the row's 2026-12-15 20:00"
+     "key": "2026-12-15|20:00|ys:9857|ys:8540",
+     "why": "retired by a kickoff correction to 2026-12-15T12:00:00Z; the old key names the old time"
     }
    ],
-   "kickoff_state": "unrecorded",
-   "legacy_keys": [
-    "2026-12-15|12:00|ys:9857|ys:8540"
-   ]
+   "kickoff_state": "single_source",
+   "rekeyed_from": "2026-12-15|20:00|ys:9857|ys:8540"
   },
   {
    "alias_patch": null,
@@ -249830,7 +249802,7 @@
   }
  ],
  "commentators_checked_at": "2026-12-12T20:54:53Z",
- "updated": "2026-12-12T21:03:46Z",
+ "updated": "2026-12-12T21:12:05Z",
  "follow_filter": {
   "schema": "follow-filter/1",
   "decided_at": "2026-12-12T21:03:39Z",
@@ -250501,7 +250473,7 @@
    }
   ]
  },
- "built_from_sha": "97c26c5bdcf6887eaf7f5f5ec65a693c156e7c73",
+ "built_from_sha": "bdf88aa7309f59b340166c19f3e3e230d201f7b3",
  "carried_no_read": {
   "carried": 344,
   "no_read": 159,

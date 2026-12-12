@@ -8,6 +8,11 @@ Method: parsed every root `*.json` plus `health/*.json`, walked four levels, cou
 in `state`/`status`/`absent`/`probed` (or `_state`/`_status`/`_absent`/`_evidence`) with a scalar value, and every
 `*_evidence`/`*_source`/`*_reason` holding more than 40 characters. Reproduce it with `scripts/state_table.py`, added in stage 2 with the guard.
 
+> A note on this table's method, 2026-12-11: the four-level walk above missed `access_evidence` entirely in
+> `match_satellite_verified.json` (it sits at `matches[].broadcasts[].access_evidence`, and the column read 0 over
+> 805 sentences). The 805 in the row and in defect 7 was measured by a direct walk of the broadcast rows. A
+> counting method is a claim about its own reach, and this one's reach was wrong.
+
 ## 1. The seven defects this contract answers, with the number measured today
 
 | # | defect | measured 2026-12-11 on `5f5737c` | clause |
@@ -28,7 +33,7 @@ in `state`/`status`/`absent`/`probed` (or `_state`/`_status`/`_absent`/`_evidenc
 | the state names the source | **155** rows: `single_source_filgoal_only` 49, `single_source_ys` 47, `single_source_ysscores_no_filgoal_row` 43, `single_source_365scores` 4, `single_source_filgoal` 1, `single_source_ysscores` 1, `single_source_cafonline` 1, `seeded_from_channel_scored` 1 |
 | the correctly spelled state carries nothing | `single_source` bare: **9** rows, no source |
 | five labels for "not from a full read" | **91** rows: `appended_by_mirror` 31, `preseeded_from_channels` 30, `seeded_from_channel` 17, `ticks_fill_only` 12, `seeded_from_channel_scored` 1 (plus `stub_channel_only` 21 and `stub_saudi_fd` 4 in `match_live.json`) |
-| the field that should prove the source is prose | `match_satellite_verified.json`: **805** `access_evidence` strings, 521 of them starting `channels_frequencies.json: …` |
+| the field that should prove the source is prose | `match_satellite_verified.json`: **805** `access_evidence` strings, 521 of them starting `channels_frequencies.json: …`; 14 distinct wordings, none recountable by a guard. S5a turns all 805 into records (805/805 after the rebuild, 0 sentences) |
 | absence words spread across files | 22 files carry **2,199** `*_reason` values, most of them sentences |
 
 ## 3. Every published file
@@ -74,7 +79,7 @@ in `state`/`status`/`absent`/`probed` (or `_state`/`_status`/`_absent`/`_evidenc
 | `match_h2h.json` | state | 2 | 1 | yes | 0 | 1 | S6 |
 | `match_live.json` | kickoff_state, state, status | 12 | 3 | yes | 1 | 2 | S3 |
 | `match_satellite.json` | channels_read_status, channels_state, state, status | 17 | 4 | yes | 0 | 0 | S5 |
-| `match_satellite_verified.json` | status | 2 | 1 | yes | 0 | 1 | S5 |
+| `match_satellite_verified.json` | status | 2 | 1 | yes | **805 → 0** (S5a) | 1 | S5 |
 | `match_scorers.json` | scorers_state | 1 | 1 | no | 0 | 1 | S6 |
 | `match_stats.json` | state, stats_state | 8 | 2 | yes | 10 | 1 | S4 |
 | `match_table.json` | state | 3 | 1 | yes | 11 | 1 | S6 |

@@ -55,6 +55,27 @@ they are looking at.
 satellite li…"`, 521 rows in `match_satellite_verified.json`) is not a source, because nothing can check it.
 Provenance is a record (§5).
 
+The evidence field is the same rule (S5a). Measured 2026-12-11 on the served tree: `match_satellite_verified.json`
+carried **805** `access_evidence` values, all of them sentences, in **14** distinct wordings - and no guard could
+recount one of them, because a sentence has nothing to recount. The record is now
+
+```json
+"access_evidence": {"reader": "channels_frequencies", "read": "channels_frequencies.json",
+                    "read_at_utc": "2026-12-11T15:00:00Z",
+                    "looked_up": {"key": "beinsports", "matched_by": "channel_id"},
+                    "state": "tuned", "witnesses": 2}
+```
+
+and for a row with no tuning line, `state` is one of the six with a reason code from the same closed list:
+`app_only_channel` and `terrestrial_channel` (the channel is not on a satellite by nature), `no_publishable_line`
+(lines exist, none carries a recorded source), `no_satellite_line` (the feed looked and found none), and
+`no_registry_id` under `no_source_id` (no id and no name in the registry - we had nothing to ask with). The old
+sentence is not thrown away: it moves to `detail`, where §3.5 allows it. Measured after the change, rebuilding the
+same file from the same inputs: **805 rows, 805 records, 0 sentences** - `tuned` 672, `app_only_channel` 105,
+`no_registry_id` 13, `no_satellite_line` 7, `terrestrial_channel` 5, `no_publishable_line` 3, and the four
+counters (`access_evidence_records`, `_prose`, `_unconverted`, `_unmapped`) recomputed from the file by the
+guard.
+
 ---
 
 ## 3. The absence dictionary (§A)

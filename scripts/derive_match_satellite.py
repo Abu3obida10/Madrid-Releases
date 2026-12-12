@@ -56,6 +56,7 @@ from datetime import datetime, timezone
 from set_primary_lines import NOT_PRINTED
 from write_attempt import nonnull, record_refusal, write_attempt  # the one attempt record every guard writes
 from freq_sources import measured_sources, source_names
+import published_state as P  # §2.4/§5.2: the access record and the absence dictionary live in one place
 
 # How many matches this layer may lose between two builds before the build refuses to publish. The incident the guard
 # below exists for was a second builder writing a different schema to this path, which looked like 73 deleted matches;
@@ -210,8 +211,58 @@ def _row_label(cid, name, row):
 
 FEED_SCOPE_ORDER = {"arabic": 0, "local": 1, "world": 2}
 
+# §2.4 / §5.2: `access_evidence` is a record, never a sentence. Measured 2026-12-11: 805 of them were prose in 14
+# distinct sentences, and none could be recounted by a guard. This counter is per run: what was built, and what could
+# not be built and why - a conversion that silently degrades to "805 became records" is the same lie as a green guard.
+EVIDENCE = {"records": 0, "unconverted": 0, "unmapped": 0, "why": []}
 
-def feed_broadcasts(fm):
+
+def evidence(reader, read_name, read_at, key, matched_by, state, reason=None, detail=None, witnesses=None):
+    """One access record, or a record that says why it could not be built.
+
+    A record that cannot be built is still a record: `not_read` with the reason beside it, and counted. The
+    alternative - falling back to the sentence this replaces - is the defect, so the fallback is a record too.
+    """
+    try:
+        rec = P.access_evidence(reader, read_name, read_at, key, matched_by, state, reason=reason,
+                                detail=detail, witnesses=witnesses)
+        EVIDENCE["records"] += 1
+        return rec
+    except P.ContractError as exc:
+        EVIDENCE["unconverted"] += 1
+        if len(EVIDENCE["why"]) < 20:
+            EVIDENCE["why"].append({"key": key, "reader": reader, "why": str(exc)})
+        return {"reader": reader, "read": read_name, "read_at_utc": str(read_at or ""),
+                "looked_up": {"key": "" if key is None else str(key), "matched_by": matched_by},
+                "state": "not_read", "reason": "read_failed",
+                "detail": "the record could not be built: %s" % exc}
+
+
+def feed_evidence(c, name, state, feed_read_at):
+    """The access record for a feed channel that carries no satellite line."""
+    key = c.get("channel_id") or name
+    matched_by = "channel_id" if c.get("channel_id") else "name"
+    common = dict(key=key, matched_by=matched_by)
+    if "app_only" in state or str(c.get("access")) == "app":
+        return evidence("channels_freq_feed", "channels_freq_feed.json", feed_read_at,
+                        state="absent", reason="app_only_channel", detail=(c.get("platform") or None), **common)
+    if "terrestrial" in state:
+        return evidence("channels_freq_feed", "channels_freq_feed.json", feed_read_at,
+                        state="absent", reason="terrestrial_channel", **common)
+    if state == "no_tuning_line":
+        return evidence("channels_freq_feed", "channels_freq_feed.json", feed_read_at,
+                        state="absent", reason="no_satellite_line", **common)
+    if not state:
+        return evidence("channels_freq_feed", "channels_freq_feed.json", feed_read_at,
+                        state="not_read", reason="unparseable",
+                        detail="the feed gave no state for this channel", **common)
+    EVIDENCE["unmapped"] += 1
+    return evidence("channels_freq_feed", "channels_freq_feed.json", feed_read_at,
+                    state="not_read", reason="unparseable",
+                    detail="the feed's own word was %r, which this lane has no mapping for" % (state,), **common)
+
+
+def feed_broadcasts(fm, feed_read_at=None):
     """The channels pass's channels for one match, in this file's broadcast shape, or (None, why not).
 
     Owner 2026-12-11 (parent): for the fixtures that pass covers, its answer replaces what this build derived -
@@ -233,7 +284,14 @@ def feed_broadcasts(fm):
             wits = [w for w in (line.get("witnesses") or []) if isinstance(w, dict)]
             rows.append({
                 "channel": name, "channel_source_name": c.get("channel"), "channel_id": c.get("channel_id"),
-                "access": "satellite", "access_evidence": "channels_freq_feed.json: %s" % (state or "unstated"),
+                "access": "satellite",
+                "access_evidence": evidence(
+                    "channels_freq_feed", "channels_freq_feed.json", feed_read_at,
+                    key=(c.get("channel_id") or name),
+                    matched_by=("channel_id" if c.get("channel_id") else "name"),
+                    state="tuned", witnesses=len(wits),
+                    detail=(None if state == "confirmed"
+                            else "the feed's own word for this line: %s" % (state or "unstated"))),
                 "channel_id_source": "channels_freq_feed.json",
                 "channel_kind_conflict": None, "channel_id_conflict": None,
                 "satellite": line.get("satellite"), "position": line.get("position"),
@@ -254,7 +312,7 @@ def feed_broadcasts(fm):
             rows.append({
                 "channel": name, "channel_source_name": c.get("channel"), "channel_id": c.get("channel_id"),
                 "access": "app" if state == "app_only" or str(c.get("access")) == "app" else "unknown",
-                "access_evidence": "channels_freq_feed.json: %s" % (state or "unstated"),
+                "access_evidence": feed_evidence(c, name, state, feed_read_at),
                 # The feed path published its unknown rows with no note at all, so seven rows (DAZN 1/2 POR, Sport TV
                 # 1/2/5) reached the card saying nothing while the registry path said the one wording. Same wording,
                 # same rule: a channel that is known and simply not on a satellite keeps no note.
@@ -308,6 +366,8 @@ def main():
         map_unresolved = {k.strip(): (v.get("reason") if isinstance(v, dict) else str(v))
                           for k, v in (cm.get("unresolved") or {}).items()}
     stamp = args.stamp or datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    # the read stamp of each registry this build reads, so every access record can name the read that produced it
+    freq_read_at = freq.get("updated_at") or freq.get("generated_at")
 
     sat_lines = {}
     channel_meta = {}
@@ -590,23 +650,31 @@ def main():
                 is_app = bool(ch.get("app_only")) or (ch.get("kind") == "app")
                 if is_app:
                     access = "app"
-                    evidence = "channels_frequencies.json: app_only channel, no satellite line"
+                    access_ev = evidence("channels_frequencies", "channels_frequencies.json", freq_read_at,
+                                         key=cid, matched_by="channel_id", state="absent",
+                                         reason="app_only_channel", detail=(platform or None))
                     note = f"شاهد على {platform}" if platform else "شاهد على التطبيق"
                 else:
                     access = "unknown"
                     if not ch:
                         nm = str(meta[cid]["channel"] or "").strip()
-                        if nm in map_unresolved:
-                            evidence = "left unresolved on purpose: " + map_unresolved[nm]
-                        else:
-                            evidence = ("no channel_id in the match row and the name matches no channel_ar, "
-                                        "alias_ar or ledger_name in channels_frequencies.json")
+                        # No id in the match row and no name in the registry: no key addresses the source, which is
+                        # `no_source_id`, not `absent` - the registry never said there is no line, we had nothing to
+                        # ask with. The name itself goes in `detail`, so a reader knows which name found no entry.
+                        access_ev = evidence(
+                            "channels_frequencies", "channels_frequencies.json", freq_read_at,
+                            key=nm, matched_by="unresolved", state="no_source_id", reason="no_registry_id",
+                            detail=(map_unresolved[nm] if nm in map_unresolved else
+                                    "the name matched no channel_ar, alias_ar or ledger_name in "
+                                    "channels_frequencies.json"))
                     elif ch.get("kind") == "terrestrial":
-                        evidence = (f"channels_frequencies.json: {cid} is a terrestrial channel "
-                                    "and carries no satellite line")
+                        access_ev = evidence("channels_frequencies", "channels_frequencies.json", freq_read_at,
+                                             key=cid, matched_by="channel_id", state="absent",
+                                             reason="terrestrial_channel")
                     else:
-                        evidence = (f"channels_frequencies.json: {cid} exists and carries no publishable "
-                                    "satellite line (no line at all, or only lines with no recorded source)")
+                        access_ev = evidence("channels_frequencies", "channels_frequencies.json", freq_read_at,
+                                             key=cid, matched_by="channel_id", state="absent",
+                                             reason="no_publishable_line")
                     # one wording for a row whose channel is not known, the same line everywhere,
                     # naming what is unknown rather than calling the channel a fault. A terrestrial channel is a
                     # different fact - the channel is known and simply not on a satellite - so it keeps no note
@@ -617,7 +685,7 @@ def main():
                     "channel_source_name": meta[cid].get("channel_source_name"),
                     "channel_id": None if str(cid).startswith("unresolved:") else cid,
                     "access": access,
-                    "access_evidence": evidence,
+                    "access_evidence": access_ev,
                     "satellite": None,
                     "position": None,
                     "frequency_mhz": None,
@@ -669,7 +737,9 @@ def main():
                     "channel_source_name": meta[cid].get("channel_source_name"),
                     "channel_id": cid,
                     "access": "satellite",
-                    "access_evidence": "channels_frequencies.json: satellite line with recorded sources",
+                    "access_evidence": evidence("channels_frequencies", "channels_frequencies.json",
+                                                freq_read_at, key=cid, matched_by="channel_id", state="tuned",
+                                                witnesses=len(measured_sources(ln))),
                     "channel_id_source": meta[cid].get("resolved_by") or "match row",
                     "channel_kind_conflict": meta[cid].get("kind_conflict"),
                     "channel_id_conflict": meta[cid].get("id_conflict"),
@@ -730,7 +800,7 @@ def main():
                     keep.append(om)
                     continue
                 seen.add(om["match_key"])
-                rows, _why = feed_broadcasts(fm)
+                rows, _why = feed_broadcasts(fm, feed.get("generated_at_utc") or feed.get("generated_at"))
                 if rows:
                     om["broadcasts"] = rows
                     om["has_satellite_row"] = any(r.get("access") == "satellite" for r in rows)
@@ -801,6 +871,23 @@ def main():
                 "added": sorted([list(x) for x in came]),
             })
 
+    # counted from the rows that ship, and recomputable from this document by `published_state` (§7.1)
+    _ev = [b.get("access_evidence") for m in out_matches for b in (m.get("broadcasts") or []) if isinstance(b, dict)]
+    access_counts = {
+        "access_evidence_records": sum(1 for e in _ev if isinstance(e, dict)),
+        "access_evidence_prose": sum(1 for e in _ev if isinstance(e, str)),
+        "access_evidence_unconverted": sum(1 for e in _ev if isinstance(e, dict) and e.get("state") == "not_read"
+                                           and e.get("reason") == "read_failed"),
+        "access_evidence_unmapped": sum(1 for e in _ev if isinstance(e, dict) and e.get("state") == "not_read"
+                                        and e.get("reason") == "unparseable"),
+        "access_evidence_tuned": sum(1 for e in _ev if isinstance(e, dict) and e.get("state") == "tuned"),
+    }
+    unconverted_why = [{"match_key": m.get("match_key"), "channel": b.get("channel"),
+                        "record": b.get("access_evidence")}
+                       for m in out_matches for b in (m.get("broadcasts") or [])
+                       if isinstance(b.get("access_evidence"), dict)
+                       and b["access_evidence"].get("state") == "not_read"]
+
     src_cov = (matches_in.get("coverage") or {})
     src_total = src_cov.get("matches_total") or len(matches_in.get("matches") or []) or len(out_matches)
     coverage = {
@@ -833,8 +920,27 @@ def main():
             "app": "the channel is marked app-only in channels_frequencies.json; satellite/position/frequency are null and note_ar says where to watch",
             "unknown": "the match names the channel but the frequency file proves nothing about delivery; no tuning numbers and no claim is made, and this is not the same as app",
             "decided_by": "channels_frequencies.json only, never by the channel name",
-            "evidence_field": "access_evidence carries the short reason for the value",
+            "evidence_field": ("access_evidence is a record (reader, read, read_at_utc, looked_up, state, reason, "
+                               "detail), never a sentence: state is `tuned` when the row carries tuning numbers, and "
+                               "otherwise one of the six absence words with a reason code"),
         },
+        # The counters describe the file, not the run (§7.1): the channels feed pass replaces the rows this build
+        # derived for the fixtures it covers, so a running tally counts attempts that never ship. 117 of them on
+        # 2026-12-11, every one of them replaced a moment later - a number that would have read as 117 failures.
+        "counts": access_counts,
+        "counts_scope": {
+            "access_evidence_records": {"rows_seen": sum(len(m.get("broadcasts") or []) for m in out_matches),
+                                        "looked_at": "every broadcast row of every match in this file"},
+            "access_evidence_prose": {"rows_seen": sum(len(m.get("broadcasts") or []) for m in out_matches),
+                                      "looked_at": "every broadcast row of every match in this file"},
+            "access_evidence_unconverted": {"rows_seen": sum(len(m.get("broadcasts") or []) for m in out_matches),
+                                            "looked_at": "every access record this run tried to build"},
+            "access_evidence_unmapped": {"rows_seen": sum(len(m.get("broadcasts") or []) for m in out_matches),
+                                         "looked_at": "every feed channel state this run had to map"},
+            "access_evidence_tuned": {"rows_seen": sum(len(m.get("broadcasts") or []) for m in out_matches),
+                                      "looked_at": "every broadcast row of every match in this file"},
+        },
+        "access_evidence_unconverted_why": unconverted_why,
         "coverage": coverage,
         "channels_published": len(published_channels),
         "channels_published_as_app": sorted(app_only_published),

@@ -124,6 +124,24 @@ def measure(name, doc):
     groups_missing = sum(1 for r in shaped for g in used if g not in r['fields'])
     counters = [k for k, v in doc.items() if isinstance(v, (int, float)) and not isinstance(v, bool)]
     unregistered = [c for c in counters if c not in P.COUNTERS.get(name, {})]
+    # §2.4 / §5.2: an evidence field is a record, never a sentence. Measured 2026-12-11: `access_evidence` was 805
+    # sentences in 14 distinct wordings in one file, and no guard could recount one of them. Counted per row, so the
+    # number says how many rows are still prose; a record that does not survive the dictionary's own checker is
+    # counted apart, because "is an object" is not the same as "is a record".
+    evidence_prose = evidence_invalid = 0
+    # `rows_of` returns the file's largest list of objects, and in this file that is `matches[]`; the evidence sits one
+    # level down, on each match's `broadcasts[]`. Walking only the top level counted zero over 805 sentences - the
+    # same shape of mistake as a counter that counts its own output, so it is written down here.
+    evidence_rows = [r for r in rows] + [b for r in rows for b in (r.get('broadcasts') or []) if isinstance(b, dict)]
+    for r in evidence_rows:
+        if 'access_evidence' not in r:
+            continue
+        value = r.get('access_evidence')
+        if isinstance(value, str) and value.strip():
+            evidence_prose += 1
+        elif isinstance(value, dict):
+            if P.check_access_evidence(value):
+                evidence_invalid += 1
     counts.update({
         'bare_state_or_status': sorted(bare),
         'distinct_state_values': len(state_values),
@@ -138,6 +156,8 @@ def measure(name, doc):
         'satellites_in_arrays': len(satellites),
         'satellites_with_a_frequency': len(tuned),
         'channel_without_array': channel_without_array,
+        'evidence_held_as_prose': evidence_prose,
+        'evidence_records_failing_the_dictionary': evidence_invalid,
         'groups_without_a_record': groups_missing,
     })
     return counts
@@ -156,6 +176,11 @@ def judge(name, counts):
         broken.append('§B1 groups with no absence record: %d' % counts['groups_without_a_record'])
     if counts['prose_provenance_fields']:
         broken.append('§5.2 provenance held as prose: %d' % counts['prose_provenance_fields'])
+    if counts.get('evidence_held_as_prose'):
+        broken.append('§2.4 access_evidence held as prose: %d row(s)' % counts['evidence_held_as_prose'])
+    if counts.get('evidence_records_failing_the_dictionary'):
+        broken.append('§5.2 access evidence records that do not survive the dictionary: %d'
+                      % counts['evidence_records_failing_the_dictionary'])
     return broken
 
 
@@ -231,6 +256,7 @@ def main(argv):
         'satellites_in_arrays': sum(f.get('satellites_in_arrays', 0) for f in report['files'].values() if isinstance(f, dict)),
         'satellites_with_a_frequency': sum(f.get('satellites_with_a_frequency', 0) for f in report['files'].values() if isinstance(f, dict)),
         'channel_without_array': sum(f.get('channel_without_array', 0) for f in report['files'].values() if isinstance(f, dict)),
+        'evidence_held_as_prose': sum(f.get('evidence_held_as_prose', 0) for f in report['files'].values() if isinstance(f, dict)),
     }
 
     if args.json:
@@ -245,6 +271,7 @@ def main(argv):
         print('files with a bare state/status: %d' % t['bare_state_or_status_files'])
         print('legacy absence words in use: %d' % t['legacy_absence_words'])
         print('counters with no registered derivation: %d' % t['unregistered_counters'])
+        print('access_evidence rows still held as prose: %d' % t['evidence_held_as_prose'])
         for name in sorted(report['files']):
             f = report['files'][name]
             if isinstance(f, dict) and f.get('breaks'):

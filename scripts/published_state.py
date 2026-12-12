@@ -72,6 +72,12 @@ REASONS = {
     "not_published_yet": "absent",
     "no_arabic_form": "absent",  # the source names it, but only in Latin
     "unwitnessed": "not_read",  # a value was removed because the read behind it was never witnessed
+    # absent, in the satellite lane: the registry answered, and its answer was "no line", each for a different
+    # reason a viewer would act on differently (2026-12-11, S5a).
+    "app_only_channel": "absent",       # the channel is a platform, not a transponder
+    "terrestrial_channel": "absent",    # a known channel that is not on a satellite at all
+    "no_publishable_line": "absent",    # lines exist and none carries a recorded source
+    "no_satellite_line": "absent",      # the feed looked and found no tuning line
     # not_read: a request was issued and did not produce a readable answer
     "http_403": "not_read",
     "http_404": "not_read",
@@ -149,6 +155,8 @@ READERS = {
     "rss": ("news",),
     "365scores-result": ("score", "events"),
     "match_channels": ("channel", "commentator"),
+    "channels_frequencies": ("channel", "frequency"),
+    "channels_freq_feed": ("channel", "frequency"),
     "unknown": (),
 }
 
@@ -164,6 +172,15 @@ FIELD_VOCAB = {
     "stats_state": ("present", "partial") + PROVENANCE,
     "scorers_state": ("parsed", "needs_review"),
     "value_freshness": ("fresh", "stale", "stored"),
+}
+
+# §4.6 / §2.4. A field whose allowed words ARE absence words belongs here, not in FIELD_VOCAB: the rule that a value
+# vocabulary never carries an absence word is what keeps `not_parsed` from becoming a state, and an access record is
+# the opposite case - `state` on it is the absence, and `tuned` is the value case where the row carries tuning numbers
+# and the record says which read produced them. Registering it in FIELD_VOCAB made the two rules collide: measured
+# 2026-12-12, test_no_absence_word_leaks_into_a_value_vocabulary failed on access_evidence alone.
+STATE_VOCAB = {
+    "access_evidence": ("tuned",) + tuple(ABSENCE),
 }
 
 # §7.1. Every counter registered here is recomputed from the document it sits in. The value is a function that
@@ -198,7 +215,7 @@ def is_absence_word(word):
 
 def vocabulary(field):
     """The registered values for a non-absence field, or None when the field is not registered."""
-    return FIELD_VOCAB.get(field)
+    return FIELD_VOCAB.get(field) or STATE_VOCAB.get(field)
 
 
 def parse_instant(value):
@@ -238,6 +255,79 @@ def absence(state, reason, detail=None, retry_hint=None):
     return record
 
 
+# §2.4 / §5.2. The record that says what decided a broadcast row's access, as an object and never a sentence.
+# Measured 2026-12-11: `match_satellite_verified.json` carried 805 of these as prose in 14 distinct sentences, and no
+# guard could recompute one of them. The sentence is not thrown away - it moves to `detail`, where §3.5 allows it.
+ACCESS_EVIDENCE_KEYS = ("reader", "read", "read_at_utc", "looked_up", "state", "reason", "detail", "witnesses")
+ACCESS_MATCHED_BY = ("channel_id", "name", "unresolved")
+
+
+def access_evidence(reader, read, read_at_utc, key, matched_by, state, reason=None, detail=None, witnesses=None):
+    """Build the access record for one broadcast row. Raises when the record would not survive its own checker."""
+    if reader not in READERS:
+        raise ContractError("%r is not a registered reader" % (reader,))
+    if not str(read or "").strip():
+        raise ContractError("an access record names the file it read, got %r" % (read,))
+    if parse_instant(read_at_utc) is None:
+        raise ContractError("an access record needs the read time of the file it read, got %r" % (read_at_utc,))
+    record = {"reader": reader, "read": str(read), "read_at_utc": str(read_at_utc),
+              "looked_up": {"key": key if key is not None else "", "matched_by": matched_by}, "state": state}
+    if reason is not None:
+        record["reason"] = reason
+    if detail is not None and str(detail).strip():
+        record["detail"] = str(detail)
+    if witnesses is not None:
+        record["witnesses"] = witnesses
+    problems = check_access_evidence(record)
+    if problems:
+        raise ContractError("access evidence for %r: %s" % (key, "; ".join(problems)))
+    return record
+
+
+def check_access_evidence(record):
+    """Every way an access record can fail §2.4/§5.2, as a list of sentences. Empty list = clean."""
+    problems = []
+    if not isinstance(record, dict):
+        return ["access evidence must be an object, got %s (a sentence cannot be counted or asserted)"
+                % type(record).__name__]
+    extra = sorted(k for k in record if k not in ACCESS_EVIDENCE_KEYS)
+    if extra:
+        problems.append("unregistered keys on the access record: %s" % ", ".join(extra))
+    if record.get("reader") not in READERS:
+        problems.append("%r is not a registered reader" % (record.get("reader"),))
+    if not str(record.get("read") or "").strip():
+        problems.append("no file named in `read`")
+    if parse_instant(record.get("read_at_utc")) is None:
+        problems.append("read_at_utc is not an instant: %r" % (record.get("read_at_utc"),))
+    looked = record.get("looked_up")
+    if not isinstance(looked, dict):
+        problems.append("looked_up must be an object with key and matched_by")
+    else:
+        if looked.get("matched_by") not in ACCESS_MATCHED_BY:
+            problems.append("matched_by %r is not one of %s"
+                            % (looked.get("matched_by"), ", ".join(ACCESS_MATCHED_BY)))
+        if looked.get("key") in (None, ""):
+            problems.append("looked_up.key is empty: the record does not say what was looked up")
+    state = record.get("state")
+    reason = record.get("reason")
+    if state == "tuned":
+        if reason:
+            problems.append("a tuned row carries no absence reason, got %r" % (reason,))
+    elif state not in ABSENCE:
+        problems.append("%r is neither `tuned` nor one of the six absence words" % (state,))
+    else:
+        if not reason:
+            problems.append("no reason code for the absence %r" % (state,))
+        elif reason not in REASONS:
+            problems.append("%r is not a registered reason code" % (reason,))
+        elif REASONS[reason] != state:
+            problems.append("reason %r belongs to %r, not to %r" % (reason, REASONS[reason], state))
+    witnesses = record.get("witnesses")
+    if witnesses is not None and (isinstance(witnesses, bool) or not isinstance(witnesses, int) or witnesses < 1):
+        problems.append("witnesses must be a positive integer, got %r" % (witnesses,))
+    return problems
+
+
 def check_absence(record):
     """Every way an absence record can fail §11.2, as a list of sentences. Empty list = clean."""
     problems = []
@@ -274,7 +364,7 @@ def check_state_word(word, field=None):
             problems.append("%r names the reader %r; the reader is a field, not part of the state" % (text, reader))
             break
     if field:
-        registered = FIELD_VOCAB.get(field)
+        registered = FIELD_VOCAB.get(field) or STATE_VOCAB.get(field)
         if registered and text not in registered:
             problems.append("%r is not in the registered vocabulary for %s: %s"
                             % (text, field, ", ".join(registered)))
@@ -633,6 +723,52 @@ def stat_value_not_numeric(doc):
     return sum(1 for r in _stat_rows(doc) if not (_numeric(r.get('home')) and _numeric(r.get('away'))))
 
 
+def _access_rows(doc):
+    """Every broadcast row of every match: the population the access-evidence counters describe."""
+    for m in doc.get('matches') or []:
+        for b in m.get('broadcasts') or []:
+            if isinstance(b, dict):
+                yield b
+
+
+def access_evidence_records(doc):
+    """Broadcast rows whose access evidence is a record (§2.4). Prose is the defect this counter exists for."""
+    return sum(1 for b in _access_rows(doc) if isinstance(b.get('access_evidence'), dict))
+
+
+def access_evidence_prose(doc):
+    """Broadcast rows still carrying a sentence where a record belongs."""
+    return sum(1 for b in _access_rows(doc) if isinstance(b.get('access_evidence'), str))
+
+
+def access_evidence_tuned(doc):
+    """Broadcast rows whose access record says a tuning line was read: the value case, beside the absences."""
+    return sum(1 for b in _access_rows(doc)
+               if isinstance(b.get('access_evidence'), dict)
+               and b['access_evidence'].get('state') == 'tuned')
+
+
+def access_evidence_unconverted(doc):
+    """Records that say they could not be built (`not_read` / `read_failed`), with the reason in their detail."""
+    return sum(1 for b in _access_rows(doc)
+               if isinstance(b.get('access_evidence'), dict)
+               and b['access_evidence'].get('state') == 'not_read'
+               and b['access_evidence'].get('reason') == 'read_failed')
+
+
+def access_evidence_unmapped(doc):
+    """Records whose read happened and whose word this lane had no mapping for (`not_read` / `unparseable`)."""
+    return sum(1 for b in _access_rows(doc)
+               if isinstance(b.get('access_evidence'), dict)
+               and b['access_evidence'].get('state') == 'not_read'
+               and b['access_evidence'].get('reason') == 'unparseable')
+
+
+register_counter('match_satellite_verified.json', 'access_evidence_records')(access_evidence_records)
+register_counter('match_satellite_verified.json', 'access_evidence_prose')(access_evidence_prose)
+register_counter('match_satellite_verified.json', 'access_evidence_unconverted')(access_evidence_unconverted)
+register_counter('match_satellite_verified.json', 'access_evidence_unmapped')(access_evidence_unmapped)
+register_counter('match_satellite_verified.json', 'access_evidence_tuned')(access_evidence_tuned)
 register_counter('match_stats.json', 'stats_key_ignored')(stats_key_ignored)
 register_counter('match_stats.json', 'stat_value_not_numeric')(stat_value_not_numeric)
 

@@ -7149,6 +7149,91 @@ def lineups_coverage(match_keys, lineup_dir=None):
                       'is no lineup'}
 
 
+def coverage_vs_has_mismatches(index_rows):
+    """Every cell whose coverage word is not what the row's own has and absent maps say, rewritten to agree.
+
+    The states are derived from those two maps, so a disagreement is not an opinion: the row publishes the block as
+    present while its own map says it is not, or says nobody was asked while the map names a source that answered.
+    Measured on the served index at 2026-12-12T12:26:50Z: 44 cells, 43 of them `players` published `present` beside
+    `has.players: false` (example 2026-12-12|19:00|ys:101633|ys:102134) - the states were computed before the pass
+    that re-reads the claim off the document. `players` is not one of the eight fields the gate counts, so no counter
+    saw it.
+
+    It rewrites rather than refuses. The truth is computable from the row, so there is nothing for a person to decide,
+    and a refusal here would stop the 1,062 rows that are fine to report one that is not - the shape of the three
+    publish stops this tree took on 2026-12-12 (referee 203 rows, broadcasters one row, and a NameError that took the
+    whole file). The count is printed and published as `coverage_vs_has`, so the path that wrote the wrong cell is
+    still chased, from a number instead of from a dead feed.
+    """
+    out = {'count': 0, 'corrected': 0, 'by_field': {}, 'examples': []}
+    for mk, row in (index_rows or {}).items():
+        if not isinstance(row, dict):
+            continue
+        cov = row.get('coverage')
+        has = row.get('has') or {}
+        absent = row.get('absent') or {}
+        for field in COVERAGE_FIELDS:
+            want = field_state(block_has_value(field, has.get(field)), absent.get(field))
+            got = (cov or {}).get(field)
+            if got == want:
+                continue
+            out['count'] += 1
+            out['by_field'][field] = out['by_field'].get(field, 0) + 1
+            if len(out['examples']) < 5:
+                out['examples'].append('%s %s: published %s, the maps say %s' % (mk, field, got, want))
+            if isinstance(cov, dict):
+                cov[field] = want
+                out['corrected'] += 1
+    return out
+
+
+def correct_has_from_the_document(index_rows, docs):
+    """Read every row's has map off the document that ships, and the coverage states off that map.
+
+    2026-12-11 (parent 18:15): `has` is the row's claim about the document, and on 94 rows the claim outlived the
+    block - `has.form` was true while the document carried no form and said why (source_not_permitted). A claim
+    derived once and then carried is a claim nobody re-checks, so it is derived here from the document that ships,
+    on every row, after every path has had its say.
+
+    2026-12-12 (parent): the states were computed from the claim before this pass corrected it, so a row whose claim
+    outlived its block went on publishing `coverage.players: present` beside `has.players: false` - 43 cells on the
+    served index at 12:26:50Z, every one of them a block the document does not carry. The states are read off the
+    corrected map here, in the same pass, so the row cannot say the block is there and that it is not.
+    """
+    mismatches = has_document_mismatches(index_rows, docs)
+    corrected = reasons_written = coverage_recomputed = 0
+    for mk, row in (index_rows or {}).items():
+        doc = (docs or {}).get(mk)
+        if not isinstance(doc, dict):
+            continue
+        has = row.get('has') if isinstance(row.get('has'), dict) else {}
+        changed = False
+        for field in HAS_FIELDS:
+            truth = document_has(field, doc)
+            if bool(has.get(field)) == truth:
+                continue
+            # A row that claimed a block it does not carry, and says nothing about it, is the silent row this whole
+            # tree refuses. Measured on the served index: 87 of the 304 disagreements (players 39, table_full 48) had
+            # no reason anywhere - on the row or in the document. The token for "no source read it this cycle" is
+            # the existing one, and the sentence is the one this file already writes for it.
+            if not truth and not ((row.get('absent') or {}).get(field)):
+                row.setdefault('absent', {})[field] = 'not_read_this_cycle'
+                row.setdefault('absent_reason', {})[field] = DROP_STATE_REASONS.get(
+                    'not_read_this_cycle', 'no source was read for this field this cycle')
+                reasons_written += 1
+            has[field] = truth
+            corrected += 1
+            changed = True
+        row['has'] = has
+        if changed:
+            before = dict(row.get('coverage') or {})
+            row['coverage'] = coverage_states(coverage_from_has(has, row.get('absent')))
+            coverage_recomputed += sum(1 for f in before
+                                       if before.get(f) != (row['coverage'] or {}).get(f))
+    return {'mismatches': mismatches, 'corrected': corrected, 'reasons_written': reasons_written,
+            'coverage_recomputed': coverage_recomputed}
+
+
 def coverage_counts(index_rows):
     """The coverage states added up, per field, for every field in the vocabulary.
 
@@ -10549,34 +10634,22 @@ def main():
     # block - `has.form` was true while the document carried no form and said why (source_not_permitted). A claim
     # derived once and then carried is a claim nobody re-checks, so it is derived here from the document that ships,
     # on every row, after every path has had its say. The counter is printed and published either way.
-    _has_before = has_document_mismatches(index_rows, docs)
-    _has_corrected = _reasons_written = 0
-    for _mk, _row in index_rows.items():
-        _doc = docs.get(_mk)
-        if not isinstance(_doc, dict):
-            continue
-        _has = _row.get('has') if isinstance(_row.get('has'), dict) else {}
-        for _f in HAS_FIELDS:
-            _truth = document_has(_f, _doc)
-            if bool(_has.get(_f)) == _truth:
-                continue
-            # A row that claimed a block it does not carry, and says nothing about it, is the silent row this whole
-            # tree refuses. Measured on the served index: 87 of the 304 disagreements (players 39, table_full 48) had
-            # no reason anywhere - on the row or in the document. The token for "no source read it this cycle" is
-            # the existing one, and the sentence is the one this file already writes for it.
-            if not _truth and not ((_row.get('absent') or {}).get(_f)):
-                _row.setdefault('absent', {})[_f] = 'not_read_this_cycle'
-                _row.setdefault('absent_reason', {})[_f] = DROP_STATE_REASONS.get(
-                    'not_read_this_cycle', 'no source was read for this field this cycle')
-                _reasons_written += 1
-            _has[_f] = _truth
-            _has_corrected += 1
-        _row['has'] = _has
+    _has_fix = correct_has_from_the_document(index_rows, docs)
     print('has vs the document: %d claim(s) disagreed (%s); %d corrected from the document, %d given the '
-          'not_read_this_cycle reason because nothing stated why'
-          % (_has_before['count'],
-             ', '.join('%s %d' % kv for kv in sorted(_has_before['by_field'].items())) or 'none',
-             _has_corrected, _reasons_written))
+          'not_read_this_cycle reason because nothing stated why, %d coverage cell(s) read off the corrected claim'
+          % (_has_fix['mismatches']['count'],
+             ', '.join('%s %d' % kv for kv in sorted(_has_fix['mismatches']['by_field'].items())) or 'none',
+             _has_fix['corrected'], _has_fix['reasons_written'], _has_fix['coverage_recomputed']))
+    # The states are a function of two maps on the row, so a cell that disagrees with them is not a judgement call:
+    # the row says the block is there and its own map says it is not. Rewritten here rather than refused: the truth
+    # is computable, and a guard that stops the whole lane to report one cell has stopped 1,062 correct rows too.
+    # The number is printed and published, so the path that produced it is still chased - without the feed going dark.
+    _cov_mismatch = coverage_vs_has_mismatches(index_rows)
+    print('coverage vs the maps: %d cell(s) disagreed%s, %d rewritten from the maps'
+          % (_cov_mismatch['count'],
+             '' if not _cov_mismatch['count']
+             else ' (%s)' % ', '.join('%s %d' % kv for kv in sorted(_cov_mismatch['by_field'].items())),
+             _cov_mismatch['corrected']))
 
     print('coach_names_from_blocks: %d coach name(s) taken from the team block, %d refused because the block names a '
           'different coach' % (_coach_filled, _coach_refused))
@@ -10705,7 +10778,8 @@ def main():
                                        'counts': 'letters the app font cannot draw, counted in the published '
                                                  'Arabic fields before and after the pass; gaf and tcheh are '
                                                  'left to the name tables, not to this pass'},
-        'has_vs_document': _has_before,
+        'has_vs_document': _has_fix['mismatches'],
+        'coverage_vs_has': _cov_mismatch,
         'details_reachability': _reach,
         'coverage_absent_reasons': cov_reasons,
         'coverage_read_act_reasons': coverage_read_act_reasons(index_rows, cov_counts),

@@ -16,6 +16,9 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = {
     "sources.json": "sources",
+    # 2026-12-12: prayer_times.json published today arrived with no row collection, so make_state put it in the
+    # fallback group and counted none of its rows. Its rows are `days`.
+    "prayer_times.json": "days",
     "competition_ids_canonical_map.json": "competitions", "competition_standings_dedup.json": "competitions",
     # tables lane 2026-12-08: the cup panels (scorers, assists and the path for the competitions where a league table
     # was never the panel) and the config that says which panel each of them gets. The rendered file is built on main
@@ -255,6 +258,21 @@ if __name__ == "__main__":
             return None
     sat_path = os.path.join(ROOT, "match_satellite_verified.json")
     sat_before = _sha256(sat_path)
+    # 2026-12-12 (parent): the satellite guard is separated from the guards that stop the build. It judges channel
+    # rows, and every lane calls make_state - so its failure was stopping match_live and match_center as well, and the
+    # live feed published nothing for five hours while matches were being played. It runs here, it prints, and it is
+    # recorded; it does not decide whether the matches publish. Its own rows are refused and stamped by the derive
+    # step that writes match_satellite_verified.json, which is where a stale witness belongs.
+    _sat_guard = [sys.executable, os.path.join(ROOT, "scripts", "check_match_satellite.py"),
+                  os.path.join(ROOT, "match_satellite_verified.json"),
+                  os.path.join(ROOT, "channels_frequencies.json")]
+    _sg = subprocess.run(_sat_guard, capture_output=True, text=True)
+    satellite_guard = 'CLEAN' if _sg.returncode == 0 else 'DRIFT'
+    if _sg.returncode != 0:
+        tail = ((_sg.stdout or '') + (_sg.stderr or '')).strip().splitlines()
+        print('satellite guard: DRIFT - channel rows only, the build continues')
+        for _line in tail[-6:]:
+            print('  ' + _line)
     for cmd in ([sys.executable, os.path.join(ROOT, "scripts", "derive_match_satellite.py"),
                  "--matches", os.path.join(ROOT, "match_channels.json"),
                  "--frequencies", os.path.join(ROOT, "channels_frequencies.json"),
@@ -265,9 +283,7 @@ if __name__ == "__main__":
                  # silently drops the pass's channels and its witnesses on the next run.
                  "--feed", os.path.join(ROOT, "pipeline", "channels_freq_feed.json"),
                  "--out", os.path.join(ROOT, "match_satellite_verified.json")],
-                [sys.executable, os.path.join(ROOT, "scripts", "check_match_satellite.py"),
-                 os.path.join(ROOT, "match_satellite_verified.json"),
-                 os.path.join(ROOT, "channels_frequencies.json")],
+
                 # The canon table and the alias table must not contradict each other: one club on
                 # two ids, two clubs on one id, or a merge that dropped the Arabic name of the club it merged. The
                 # merge fix keeps the name, so this refuses only a genuine contradiction, and a contradiction is

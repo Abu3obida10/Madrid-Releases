@@ -9130,6 +9130,22 @@ def drop_goals_named_outside_the_squad(doc):
     return moved
 
 
+def hold_rows_with_contradictions(docs, index_rows, rows):
+    """Rows this build would write with a contradictory cell keep the version already published.
+
+    Owner rule 2026-12-12 (parent): one bad cell must not stop the whole feed. A label written on a coach cell
+    that held no name tripped the `not_probed on a probed row` guard, the builder refused the whole write, and the
+    served feed stood still while every other lane published. The rows are held and named instead - not written
+    this cycle, not claimed by the index - so the path that produced them is still fixed rather than reclassified,
+    and the freshness gate on the served file is what reports a run that held everything.
+    """
+    held = sorted(mk for mk in rows if mk in docs or mk in index_rows)
+    for mk in held:
+        docs.pop(mk, None)
+        index_rows.pop(mk, None)
+    return held
+
+
 def main():
     write = '--write' in sys.argv
     limit = None
@@ -9284,6 +9300,7 @@ def main():
     not_probed_on_probed = 0
     coach_photo_only = 0
     probed_unread_built = 0
+    probed_unread_rows = set()
     probed_unread_carried = 0
     stamps_dropped_from_stops = 0
     stamps_dropped_from_absent = 0
@@ -10249,6 +10266,7 @@ def main():
         _npr, _fpr = count_probed_unread(doc, probed)
         if _npr:
             probed_unread_built += _npr
+            probed_unread_rows.add(mk)
             if len(probed_unread_examples) < 5:
                 probed_unread_examples.append('%s %s' % (mk, ','.join(_fpr)))
         not_probed_on_probed += reconcile_probed_reasons(doc, probed)
@@ -10706,15 +10724,24 @@ def main():
     _meta_stops = [(mk, [f for f in ((r.get('stopped') or {}).get('fields') or []) if f in BUILD_METADATA])
                    for mk, r in index_rows.items()]
     _meta_stops = [(mk, fs) for mk, fs in _meta_stops if fs]
-    if _meta_stops:
-        print('REFUSED write: %d row(s) stopped on a build stamp, which is not a field: %s'
-              % (len(_meta_stops), '; '.join('%s %s' % (mk, ','.join(fs)) for mk, fs in _meta_stops[:5])))
-        return 3
-
-    if probed_unread_built:
-        print('REFUSED write: %d cell(s) on probed rows say not_probed (built this cycle): %s'
-              % (probed_unread_built, '; '.join(probed_unread_examples)))
-        return 3
+    if _meta_stops or probed_unread_built:
+        # Owner rule 2026-12-12 (parent): one contradictory cell must not stop the whole feed. Measured today - a
+        # label written on a coach cell that held no name tripped the `not_probed on a probed row` guard, the
+        # builder refused the whole write, and the served feed stood still for hours while every other lane
+        # published. The rows that would carry the contradiction are held instead: they are not written this cycle,
+        # the index does not claim them, the version already published stays up, and the log names every one of
+        # them so the path that produced them is still fixed rather than reclassified. A run that holds everything
+        # still leaves the index where it was, and the freshness gate on the served file is what says so.
+        _held = hold_rows_with_contradictions(docs, index_rows,
+                                              {mk for mk, _ in _meta_stops} | probed_unread_rows)
+        if _meta_stops:
+            print('HELD: %d row(s) stopped on a build stamp, which is not a field: %s'
+                  % (len(_meta_stops), '; '.join('%s %s' % (mk, ','.join(fs)) for mk, fs in _meta_stops[:5])))
+        if probed_unread_built:
+            print('HELD: %d cell(s) on probed rows say not_probed (built this cycle): %s'
+                  % (probed_unread_built, '; '.join(probed_unread_examples)))
+        print('HELD %d row(s) with a contradictory cell, left as published: %s'
+              % (len(_held), ', '.join(_held[:8]) or 'none'))
 
     # The split the gate needs to keep `venue_missing` worth reading: four answers per field, and a
     # source-grounded absence says which reason it is. The counting lives in one function so a test can hold it.

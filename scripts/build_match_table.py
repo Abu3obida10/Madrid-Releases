@@ -822,24 +822,46 @@ def main():
           % (before, after, after - before, _dropped))
     # 2026-12-12 (parent): every lost value, named. A number says a build thinned the file; only the list says what
     # went and whether this build can account for it. The guard below refuses on the unexplained ones alone.
+    # 2026-12-12 (parent): the unit is the row, not the value. A row the build drops under a rule it declares is a
+    # decision; a row that stays and loses a value inside it is the defect. Counting values mixes the two, and a
+    # guard that mixes them refuses both - which is how this lane came to publish nothing for 35 hours while the
+    # table went stale. So: a dropped row must be declared (row + rule + reason), an undeclared drop is refused,
+    # and a surviving row that lost a value is refused as it always was.
     _losses = dropped_values(_before_doc, doc)
-    _unexplained = []
-    for _d in _losses:
+    _present = {}
+    for _t in doc.get('tables') or []:
+        _present[str(_t.get('league_id') or '')] = {_table_row_key(_t, _r)[1] for _r in (_t.get('rows') or [])}
+    _surviving = [_d for _d in _losses if _d['row'] in _present.get(str(_d['league_id']), set())]
+    _in_dropped = [_d for _d in _losses if _d['row'] not in _present.get(str(_d['league_id']), set())]
+    for _d in _surviving:
+        print('  LOST %s / %s / %s: %r -> null (the row is still here)'
+              % (_d['league_name'], _d['row'], _d['field'], _d['was']))
+    _declared, _undeclared = [], []
+    _seen_rows = set()
+    for _d in _in_dropped:
+        _k = (str(_d['league_id']), _d['row'])
+        if _k in _seen_rows:
+            continue
         _why = explain_drop(_d, doc, _before_doc)
-        print('  DROPPED %s / %s / %s: %r -> null | %s'
-              % (_d['league_name'], _d['row'], _d['field'], _d['was'], _why or 'NO REASON RECORDED'))
-        if not _why:
-            _unexplained.append(_d)
-    print('dropped values: %d named, %d explained, %d with no reason'
-          % (len(_losses), len(_losses) - len(_unexplained), len(_unexplained)))
-    doc['dropped'] = [dict(d, reason=explain_drop(d, doc, _before_doc)) for d in _losses]
-    # 2026-12-12: the refusal condition is unchanged on purpose. `explain_drop` matches a row by the name it prints
-    # and a table by its league_id, and the first run showed rows it could not place still coming back with a reason
-    # (`the whole table is gone`, on a table that is present) - a reason that is wrong is worse than no reason, and
-    # a guard that writes on a wrong reason is weaker than the one it replaced. The list prints, the decision stays.
-    if after + _dropped < before:
-        print('REFUSING to write: this build would thin the file (%d value(s) named above)'
-              % len(_losses))
+        if _why:
+            _declared.append({'league_id': _d['league_id'], 'league_name': _d['league_name'],
+                              'row': _d['row'], 'rule': _why})
+            _seen_rows.add(_k)
+        else:
+            _undeclared.append(_d)
+            _seen_rows.add(_k)
+    for _r in _declared:
+        print('  DROPPED ROW %s / %s | %s' % (_r['league_name'], _r['row'], _r['rule']))
+    for _d in _undeclared:
+        print('  DROPPED ROW %s / %s: NO DECLARATION (%d value(s) lost with it)'
+              % (_d['league_name'], _d['row'], len([x for x in _in_dropped
+                                                    if (str(x['league_id']), x['row']) == (str(_d['league_id']), _d['row'])])))
+    print('rows dropped: %d declared, %d undeclared | values lost on rows that stay: %d'
+          % (len(_declared), len({(str(d['league_id']), d['row']) for d in _undeclared}), len(_surviving)))
+    doc['dropped_rows'] = _declared
+    if _surviving or _undeclared:
+        print('REFUSING to write: %d value(s) lost on rows that stay, %d row(s) dropped with no declaration'
+              % (len(_surviving), len({(str(d['league_id']), d['row']) for d in _undeclared})))
         # 2026-12-11 (parent): the refusal is written on match_table.json itself. A guard that only returns 1 leaves
         # the served file frozen with nothing saying a build tried, and a frozen table and a quiet one look alike.
         record_refusal(TABLE, doc, before, after, why='non-null values would fall %d -> %d' % (before, after))

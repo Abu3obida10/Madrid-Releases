@@ -67,6 +67,9 @@ A_TAG = re.compile(r'<a\b([^>]*)>', re.S)
 EVENT_A = re.compile(r'<a\b([^>]*\bevent_name="[^"]*"[^>]*)>', re.S)
 GOAL_TYPES = {'هدف': 'normal', 'ضربة جزاء': 'penalty', 'هدف في مرماه': 'own', 'هدف ملغي': 'disallowed'}
 GOAL_ENTRY_TYPES = ('normal', 'penalty', 'own')   # disallowed goals do not count towards the score
+# Events on the page that are not goals, and never belong in the list a card draws: a goal that was ruled out and a
+# penalty that was missed. They are published on the row in `not_goals`, with their own `type`.
+NOT_A_GOAL_TYPES = ('disallowed', 'penalty_missed')
 
 # The reason a goal was disallowed lives in one place only: the 365scores game detail. eventType.id 11 is a cancelled
 # goal and its eventType.subTypeName is the reason, with subTypeId as the source's own code. Verified 2026-12-07 on
@@ -553,7 +556,16 @@ def merge_row(row, page_goals, fg_goals=None):
     # heading that promises Arabic.
     _moved = move_latin_names(scorers)
     out = dict(row)
-    out['scorers'] = scorers
+    # 2026-12-12 (parent): the list a card draws holds goals. A disallowed goal and a missed penalty are events on the
+    # same page and neither is a goal, and they were published inside `scorers` with a `type` beside them, on the
+    # reasoning that every count goes through `goal_count`. A consumer that draws the list and not the type prints a
+    # goal that never happened: measured on the served centre at 13:19Z, 37 entries were typed `disallowed` and 9
+    # `penalty_missed`, and a match that finished 2-1 is drawn with three goals. Both keep their place on the row, in
+    # `not_goals` with their own `type`, where a reader can still find them and a card cannot draw them as goals.
+    _not_goals = [g for g in scorers if (g.get('type') or '') in NOT_A_GOAL_TYPES]
+    out['scorers'] = [g for g in scorers if (g.get('type') or '') not in NOT_A_GOAL_TYPES]
+    if _not_goals:
+        out['not_goals'] = _not_goals
     # the page was read for this row, so the row is parsed whatever the list came out as (an empty list from a
     # page with no goal events is a parsed row that found no goals, and it says so here)
     out['scorers_state'] = 'parsed'

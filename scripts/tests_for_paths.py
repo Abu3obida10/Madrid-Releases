@@ -72,6 +72,10 @@ def select(paths):
         if path in DECLARED:
             chosen.update(DECLARED[path])
             continue
+        if path.startswith('worker/attic/') or path.startswith('worker/pending/'):
+            # a patch beside the payload is the record of a deploy; the test that applies the stack reads them all
+            chosen.add('tests.test_live_worker_payload_is_the_live_one')
+            continue
         if path.endswith('.py') and path.startswith('scripts/'):
             module = os.path.basename(path)[:-3]
             hit = importers(module)

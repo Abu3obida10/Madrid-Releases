@@ -29,6 +29,7 @@ from feed_stamp import save_feed
 import team_name_unify
 import lane_guard
 import goal_name_sources  # second naming source: the centre row already in the tree
+import row_change  # value change vs shape change, two different stamps
 from live_identity import rekey_rows, row_canon, row_ids, row_key, match_id_of_row
 import resolve_channel_ids as R
 from net_url import quote_url  # noqa: E402
@@ -911,6 +912,30 @@ def row_content(row):
     return lane_guard.strip_reads({'rows': [row]})['rows'][0]
 
 
+def stamp_change(row, before_json, now_iso):
+    """Stamp the kind of change this row went through, and return it.
+
+    Owner 2026-12-12 (parent): `changed_at_utc` is read as "this row's data changed then", and it was
+    also being stamped when only the set of fields moved - a deploy that adds a published field rewrites
+    every row in the file. Measured on 2026-12-12: 288 stamped rows carried 19 distinct instants, and 223
+    of them were two whole-file passes (14:17:01Z on 116 rows, 15:47:12Z on 107). A value move now stamps
+    `changed_at_utc`; a field appearing or disappearing stamps `schema_changed_at_utc`; both stamp both.
+    """
+    after = row_content(row)
+    try:
+        before = json.loads(before_json) if before_json else {}
+    except Exception:
+        before = {}
+    kind = row_change.change_kind(before, after)
+    if not kind:
+        return None
+    if kind in (row_change.VALUE, row_change.BOTH):
+        row['changed_at_utc'] = now_iso
+    if kind in (row_change.SCHEMA, row_change.BOTH):
+        row['schema_changed_at_utc'] = now_iso
+    return kind
+
+
 def touch_read(row, now_iso):
     """This row was read now. Only the lane's own score is re-stamped as_of: another source's read stays its own."""
     row['read_at_utc'] = now_iso
@@ -944,8 +969,7 @@ def apply_lane(live, lane, now_iso):
             # no minute and no score from it
             row['status'], row['minute'] = st.lower(), None
             row['score_is_current'] = False
-            if json.dumps(row_content(row), sort_keys=True) != before:
-                row['changed_at_utc'] = now_iso
+            if stamp_change(row, before, now_iso):
                 changed += 1
             touch_read(row, now_iso)
             continue
@@ -972,8 +996,7 @@ def apply_lane(live, lane, now_iso):
             row['status_note'] = lane_status(st)[1]
             # a fixture that has not kicked off has no score to take: the lane prints 0-0 for it and that 0-0 is not
             # a result. It stops here rather than falling through to the score block below.
-            if json.dumps(row_content(row), sort_keys=True) != before:
-                row['changed_at_utc'] = now_iso
+            if stamp_change(row, before, now_iso):
                 changed += 1
             # read_at_utc is not touched here: a delayed tick means no match page was read for this fixture, and a
             # read time that moves without a read is the field describing something other than itself. The row keeps
@@ -985,8 +1008,7 @@ def apply_lane(live, lane, now_iso):
                 row['shootout'] = shot
                 if shot['home'] != shot['away']:
                     row['status'], row['minute'] = 'finished', None
-                if json.dumps(row_content(row), sort_keys=True) != before:
-                    row['changed_at_utc'] = now_iso
+                if stamp_change(row, before, now_iso):
                     changed += 1
             touch_read(row, now_iso)
             continue
@@ -1058,8 +1080,7 @@ def apply_lane(live, lane, now_iso):
         # the numbers moved - and changed_at_utc is the only one that says the content changed. The file's
         # updated_at keeps its meaning (the content changed) because save_feed is given the body without the read
         # stamps; last_read_utc says the cycle ran.
-        if json.dumps(row_content(row), sort_keys=True) != before:
-            row['changed_at_utc'] = now_iso
+        if stamp_change(row, before, now_iso):
             changed += 1
         touch_read(row, now_iso)
     # One club, one name. The centre is the only source of a club name: a row that spells it another way takes the

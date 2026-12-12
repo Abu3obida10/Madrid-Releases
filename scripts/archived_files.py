@@ -32,6 +32,14 @@ ARCHIVED = {
     'leagues.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-11-30.'),
     'mobile_channels.json': ('none', 'curated by hand: build_sat_data.py says so at the top of the file, and no code writes it.'),
     'pair_overlay.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-12-04.'),
+    # 2026-12-12 (parent): the worker does not serve it and the launcher does not fetch it - prayer times are
+    # computed on the device from the selected location (PrayerPlaces/PrayerLocation). build_prayer_times.py writes
+    # the file, so it is not a file with no writer; it is a file with no reader over the network. The app's route
+    # table lists match_center, match_stats, team_crests, live_ticks, live_digest, news, player_names_ar and
+    # channels_frequencies, and this is not one of them. A reader added later is caught by the guard that every
+    # published file has one.
+    'prayer_times.json': ('none', 'the launcher computes prayer times on the device from the selected location; '
+                                  'no reader fetches this file, and the worker does not serve it.'),
     'pair_overlay_v10_sources.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-12-03.'),
     'pair_overlay_v4_delta.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-12-03.'),
     'pair_overlay_v6_state.json': ('none', 'no write site in the repo, and 0 rows. Unchanged since 2026-12-03.'),

@@ -32,7 +32,11 @@ class TheArchivedFiles(unittest.TestCase):
         # is added to the allowed set rather than a file being filed under a state that is not true of it.
         # 2026-12-12: 27 -> 28. `match_satellite.json` joins as `hidden` - the launcher tree has zero
         # references to it and its source closed.
-        assert len(A.ARCHIVED) == 28, len(A.ARCHIVED)
+        # 2026-12-12 (parent): 28 -> 29. `prayer_times.json` joins as `none`: build_prayer_times.py writes it, the
+        # worker does not serve it, and the launcher computes prayer times on the device from the selected
+        # location, so nothing fetches it. The count is bumped here rather than the file being filed under a state
+        # that is not true of it.
+        assert len(A.ARCHIVED) == 29, len(A.ARCHIVED)
         for name, (state, why) in A.ARCHIVED.items():
             assert state in ('none', 'manual', 'not-run', 'hidden'), (name, state)
             assert why and len(why) > 20, (name, why)

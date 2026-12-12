@@ -1,0 +1,47 @@
+name: fetch-fifa-officials
+# FIFA's public calendar API as the source for the referee on the match screen.
+#
+# Why a lane of its own: the referee is the one field no other source we measured fills before kickoff. ESPN,
+# PulseLive, OpenLigaDB and AS.com publish the crew only after the match. FIFA publishes it before kickoff in some
+# competitions and only inside roughly 48 hours, so the read has to happen close to the match and repeat.
+#
+# What it owns: data/fifa_officials.json only. It never writes match_center.json, never writes a lineup shard, and
+# carries no other file.
+#
+# Cost: one request per competition per date chunk that still needs a read, plus one probe per competition to answer
+# "does this competition carry officials at all". A fixture is read from 48 hours before kickoff and for 14 days
+# after it while it still has no crew, then left alone.
+#
+# What happens when the read fails: the script exits 2 when the centre is unreadable and writes nothing, so the
+# published file keeps its last good read and the job goes red instead of publishing an empty source.
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: fetch-fifa-officials
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the FIFA calendar for the referee
+        run: python3 scripts/fetch_fifa_officials.py --cache "${RUNNER_TEMP}/fifa_cache"
+      - name: Commit and push
+        run: |
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          B="${GITHUB_REF_NAME}"
+          git checkout -B "$B"
+          git add data/fifa_officials.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -qm "fifa: referee refresh"
+          for i in 1 2 3; do
+            if PUSH_CMD="git push origin $B" bash scripts/push.sh; then exit 0; fi
+            git fetch -q origin "$B" && git rebase -q "origin/$B" || { git rebase --abort; exit 1; }
+          done
+          exit 1

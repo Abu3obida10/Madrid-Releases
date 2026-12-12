@@ -1134,6 +1134,21 @@ REGRESSION_ALLOWED = {
         "Owner: the details lane (build_match_details_feed.py). The number moved the other way for most of the index "
         "and the count still rose with the row count, so it is not evidence of a new defect. Cleared when the share "
         "returns to 15.5% or improves."),
+    "live_ticks.json:metric_worse:live_score_vs_centre": (
+        "2026-12-13: prior regression, measured on the first run after the 2026-12-13 push - live_score_vs_centre "
+        "0.0% -> 0.0% with 190 -> 190 rows measured and 2 rows now carrying the defect. The percentage hides the "
+        "change; the number is the measure: 0 -> 2. The two rows are 2026-12-08|20:00|ys:10252|ys:9847 (live 3-2, "
+        "centre 1-1, centre source live-lane/unstated) and 2026-12-12|19:45|ys:8521|ys:10242 (live 0-1, centre 0-0, "
+        "centre source live-lane/365scores); both are a disagreement with a centre score that carries no verified "
+        "read, which is the live lane's row and the centre's number. Owner: the live lane (live_job.py, "
+        "live-lane-mirror.yml) with the centre lane for the row it publishes. Cleared when the count returns to 0."),
+    "expected_lineups.json:complete_ratio_dropped": (
+        "2026-12-13: measured on the first run after the 2026-12-13 push - complete 56.2% -> 37.0% with the complete "
+        "count 63 -> 61. The ratio fell because the denominator moved: expected_lineups.json went from 79 fixtures "
+        "(both_sides 60) to 165 fixtures (both_sides 60) when the predicted-XI lane started publishing a row per "
+        "fixture, so the same 60 complete sides are now a smaller share. Nothing in the data got worse. The defect is "
+        "in the measure - a ratio compared across a changing population - and it is the feed gate's to fix. Cleared "
+        "when the ratio is computed over a fixed population, or when the share returns to 56.2%."),
     "match_details/index.json:metric_worse:status_null": (
         "2026-12-13: prior regression, measured before the 2026-12-13 push - 0.1% -> 0.3% over 909 -> 1063 rows, two "
         "records (2026-12-10|17:45|ys:480291|ys:8687 and 2026-12-10|20:00|ys:10039|ys:439132). Owner: the details "

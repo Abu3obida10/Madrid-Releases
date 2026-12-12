@@ -41,6 +41,15 @@ jobs:
           PYTHONPATH: scripts
         run: python3 -m unittest tests.test_kickoff_reread_worker
 
+      # 2026-12-12 (parent): the queue this job worked was 26 hours old when it was measured
+      # (generated_at 2026-12-11T09:20Z) with 235 rows and due_now 66, and the reader takes 12 a cycle - so today's
+      # rows sat behind a day-old list and none of them had been read since 04:05Z. The queue is rebuilt from this
+      # checkout first, so the reader always works a list built from the tree it is reading.
+      - name: Rebuild the queue before working it
+        env:
+          PYTHONPATH: scripts
+        run: python3 scripts/kickoff_reread_queue.py --write
+
       - name: Work the queue
         run: python3 scripts/kickoff_reread_worker.py --limit 12 --gap 60
 

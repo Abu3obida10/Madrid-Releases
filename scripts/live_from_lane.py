@@ -31,6 +31,7 @@ import lane_guard
 import goal_name_sources  # second naming source: the centre row already in the tree
 import row_change  # value change vs shape change, two different stamps
 import score_source  # a score names its source, and a pre-seed marker goes when the row is fed
+import live_scope  # match_live publishes the matches the app shows, and nothing else
 from live_identity import rekey_rows, row_canon, row_ids, row_key, match_id_of_row
 import resolve_channel_ids as R
 from net_url import quote_url  # noqa: E402
@@ -1601,6 +1602,19 @@ def main():
         return RC_GUARD
     print('score source: every scored row names a declared source | %d by another lane | %d unexplained'
           % (_other, _unexplained))
+    # 2026-12-12 (parent): the scope filter sits on the writer. A row outside match_center is a read that reaches
+    # nobody - the app reads the centre, the worker reads the centre, and the pin exists for rows that are on screen.
+    try:
+        _centre_rows = list(json.load(open(os.path.join(a.root, 'match_center.json'), encoding='utf8')).get('matches') or [])
+    except Exception as _cs:
+        _centre_rows = []
+        print('scope filter skipped, match_center unreadable:', _cs)
+    _scope = live_scope.drop_out_of_scope(live, _centre_rows)
+    if _scope is None:
+        print('scope filter skipped: match_center carried no keys, the file is published as it was')
+    else:
+        live['rows_kept_in_scope'], live['rows_dropped_out_of_scope'] = _scope
+        print('scope: %d row(s) kept (in match_center) | %d dropped (outside the published scope)' % _scope)
     ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served

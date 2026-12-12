@@ -1,0 +1,538 @@
+#!/usr/bin/env python3
+"""Build a predicted XI for every fixture in the feed, from our own confirmed lineups.
+
+Owner request 2026-12-13: a predicted XI on every match, including fixtures days away. No source
+publishes a predicted XI for every competition we carry, so the prediction is computed here from what
+this repo already holds: the announced XIs in `lineups/` (lineup_type `standard`), indexed by
+`lineups_index.json`.
+
+Method, and every number it prints comes from the files read in this run:
+  * a team's history is every confirmed XI it has, taken strictly BEFORE the fixture's kickoff, so a
+    prediction never reads the fixture it is predicting or anything after it;
+  * the last 5 of those are used (--limit);
+  * a player scores one point per start in those 5. Ties break on the more recent start, then on the
+    player key, so two runs on the same data agree;
+  * the formation is the most common one in the same 5, a tie going to the more recent formation;
+  * the eleven is filled to that formation's shape by position group (--shape-locked, the default),
+    because a label and a drawing that disagree on one screen is a lie about the team. When the pool
+    cannot fill a slot, the leftover places go to the most frequent players and the side carries NO
+    formation label: `formation` is null, `formation_history` keeps the common formation, and
+    `formation_matches_xi` is false;
+  * `shape_filled` marks a side whose eleven contains a player who is not in the eleven most frequent
+    players, i.e. a player picked for his position rather than for his starts;
+  * a team with fewer than 2 confirmed XIs before kickoff gets no prediction and a written reason
+    (`reason`, `reason_ar`), never an empty XI and never a guess.
+
+Two field problems in the shards are handled here rather than guessed at:
+  * `position` is null on many starters, but `position_id` and the pitch coordinates are not, so a
+    position group comes from `position` when it is there, else from the group the same
+    `position_id` carries in the shards that do state one (counted in this run), else from the depth
+    band of x. The table it learned is printed by --print-position-map.
+  * `player_id` is 0 on shards whose source published no ids, so a player is keyed by id when the id
+    is a real one and by name when it is not: two different players are never merged into one.
+
+What a predicted side is NOT: it is not a team sheet. Every predicted side carries
+`predicted_from_history: true`, `confirmed: false`, `status: "predicted"` and `status_label_ar`
+"متوقعة", so no reader can render it as confirmed. It also carries the match keys it was built from
+(`lineups_used`) and how many confirmed XIs that team had before kickoff (`lineups_available`).
+
+Output: `predicted_lineups_history.json` (schema predicted-lineups-history/1), one row per fixture in
+`match_center.json`, `home`/`away` each either a prediction or a stated reason. Shapes inside a side
+follow `expected_lineups.json`'s predicted side (team_name_ar, status, status_label_ar, formation,
+starters with name_ar/position/shirt_number/photo/x/y), so the merge into the file the app reads is
+mechanical.
+
+A quiet cycle writes the same bytes: `generated_at` is kept from the published file when the document
+body is unchanged (`feed_stamp.body()`, the repo's one definition of "the same file"), so a run that
+found nothing new commits nothing.
+
+Read-only: reads the tree, writes only its own output file. Nothing here pushes or stamps.
+Usage: build_predicted_lineups_history.py [--repo-dir DIR] [--out PATH] [--limit N] [--min-lineups N]
+       [--no-shape-locked] [--print-position-map]
+"""
+import argparse
+import collections
+import datetime
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import feed_stamp  # noqa: E402
+
+SCHEMA = 'predicted-lineups-history/1'
+POSITION_GROUP = {
+    'GK': 'GK',
+    'RB': 'DF', 'CB': 'DF', 'LB': 'DF', 'RWB': 'DF', 'LWB': 'DF', 'DF': 'DF', 'SW': 'DF',
+    'CDM': 'MF', 'CM': 'MF', 'CAM': 'MF', 'RM': 'MF', 'LM': 'MF', 'MF': 'MF', 'DM': 'MF', 'AM': 'MF',
+    'ST': 'FW', 'LW': 'FW', 'RW': 'FW', 'FW': 'FW', 'CF': 'FW',
+}
+POSITION_AR = {'GK': 'حارس مرمى', 'DF': 'الدفاع', 'MF': 'الوسط', 'FW': 'الهجوم'}
+LINE_OF = {'GK': 0, 'DF': 1, 'MF': 2, 'FW': 3}
+REASON_AR = {
+    'no_confirmed_lineups': 'لا يوجد أي تشكيل مؤكد لهذا الفريق قبل هذه المباراة',
+    'one_confirmed_lineup': 'تشكيل مؤكد واحد فقط قبل هذه المباراة، والحد الأدنى اثنان',
+    'no_team_id': 'لا يوجد معرّف فريق لهذه المباراة في المركز',
+    'fewer_than_11_distinct_starters': 'عدد اللاعبين المختلفين في التشكيلات المتاحة أقل من 11',
+}
+
+
+def load(path):
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def key_when(match_key):
+    """'date|HH:MM|ys:H|ys:A' -> ('dateTHH:MM', 'kickoff'). A key with a date but no time gives
+    ('dateT00:00', 'date_only'), so the fixture's own day never counts as history before it."""
+    parts = str(match_key or '').split('|')
+    if len(parts) != 4 or not parts[0]:
+        return None, 'no_key_date'
+    try:
+        datetime.date.fromisoformat(parts[0])
+    except ValueError:
+        return None, 'no_key_date'
+    if parts[1] in ('NA', '', 'None'):
+        return parts[0] + 'T00:00', 'date_only'
+    return parts[0] + 'T' + parts[1], 'kickoff'
+
+
+def utc_when(kickoff_utc):
+    s = str(kickoff_utc or '')
+    if len(s) >= 16 and s[4] == '-' and s[10] in 'T ':
+        return s[:16].replace(' ', 'T')
+    return None
+
+
+def group_from_position(raw):
+    first = str(raw or '').split(',')[0].strip().upper()
+    return POSITION_GROUP.get(first)
+
+
+def group_from_depth(x):
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return None
+    if x <= 0.20:
+        return 'GK'
+    if x <= 0.42:
+        return 'DF'
+    if x <= 0.70:
+        return 'MF'
+    return 'FW'
+
+
+def player_key(starter):
+    pid = starter.get('player_id')
+    if isinstance(pid, int) and pid > 0:
+        return 'id:%d' % pid
+    for field in ('name_latin', 'name_ar', 'slug'):
+        v = starter.get(field)
+        if v:
+            return 'name:%s' % v
+    return None
+
+
+def load_arabic_names(repo_dir):
+    """Latin name -> Arabic, from the published map. An exact key only: a name that is not in the map
+    stays null, because a generated spelling is worse than a blank on an Arabic screen."""
+    path = os.path.join(repo_dir, 'player_names_ar.json')
+    if not os.path.exists(path):
+        return {}
+    names = (load(path).get('names') or {})
+    return {k: v.get('ar') for k, v in names.items() if isinstance(v, dict) and v.get('ar')}
+
+
+def collect_history(repo_dir):
+    """Every confirmed (announced) XI, per team id, from the shards the index lists as standard."""
+    index = load(os.path.join(repo_dir, 'lineups_index.json'))
+    entries = index.get('matches') or {}
+    hist = collections.defaultdict(list)
+    skipped = collections.Counter()
+    id_votes = collections.defaultdict(collections.Counter)
+    for mk, row in entries.items():
+        if row.get('lineup_type') != 'standard':
+            continue
+        rel = row.get('file')
+        if not rel:
+            skipped['standard_without_file'] += 1
+            continue
+        path = os.path.join(repo_dir, rel)
+        if not os.path.exists(path):
+            skipped['file_missing'] += 1
+            continue
+        shard = load(path)
+        if shard.get('lineup_type') != 'standard':
+            skipped['shard_not_standard'] += 1
+            continue
+        when, basis = key_when(shard.get('match_key') or mk)
+        if when is None:
+            skipped['shard_without_date'] += 1
+            continue
+        for side in ('home', 'away'):
+            block = shard.get(side) or {}
+            tid = block.get('team_id')
+            starters = block.get('starters') or []
+            if not tid or not starters:
+                skipped['empty_side_' + side] += 1
+                continue
+            for st in starters:
+                g = group_from_position(st.get('position'))
+                if g and st.get('position_id') is not None:
+                    id_votes[st['position_id']][g] += 1
+            hist[tid].append({
+                'match_key': shard.get('match_key') or mk,
+                'when': when,
+                'when_basis': basis,
+                'file': rel,
+                'formation': block.get('formation'),
+                'team_name': block.get('team_name_latin'),
+                'starters': starters,
+            })
+    for tid in hist:
+        hist[tid].sort(key=lambda r: (r['when'], r['match_key']))
+    pos_map = {pid: votes.most_common(1)[0][0] for pid, votes in id_votes.items()}
+    return index, hist, skipped, pos_map
+
+
+def field_xy(starter):
+    """The shard draws x as depth from the team's own goal and y as the lateral axis; the app's pitch
+    wants x lateral and y depth (both 0-100). Measured in this tree: every side with a keeper on
+    position_id 11 has that keeper at x=0.1, home and away, so one conversion holds for both sides."""
+    x, y = starter.get('x'), starter.get('y')
+    if x is None or y is None:
+        return None, None
+    return round(float(y) * 100.0, 1), round(float(x) * 100.0, 1)
+
+
+def mode_formation(used):
+    counts = collections.Counter(r['formation'] for r in used if r.get('formation'))
+    if not counts:
+        return None, {}, False
+    best = max(counts.values())
+    winners = [f for f, n in counts.items() if n == best]
+    tie = len(winners) > 1
+    if tie:
+        for r in reversed(used):
+            if r.get('formation') in winners:
+                return r['formation'], dict(counts), True
+    return winners[0], dict(counts), tie
+
+
+def shape_of(formation):
+    """'4-2-3-1' -> {'GK': 1, 'DF': 4, 'MF': 5, 'FW': 1}. None when the string is not a ten-outfield shape."""
+    parts = [int(x) for x in str(formation or '').split('-') if x.isdigit()]
+    if not parts or sum(parts) != 10:
+        return None
+    return {'GK': 1, 'DF': parts[0], 'MF': sum(parts[1:-1]), 'FW': parts[-1]}
+
+
+def build_side(team_id, team_name_ar, before, hist, pos_map, limit, min_lineups, shape_locked,
+               arabic_names):
+    records = hist.get(team_id) or []
+    available = [r for r in records if before is None or r['when'] < before]
+    used = available[-limit:]
+    side = {
+        'team_id': team_id,
+        'team_name_ar': team_name_ar,
+        'predicted_from_history': False,
+        'lineups_available': len(available),
+        'lineups_used': [{'match_key': r['match_key'], 'kickoff_local': r['when'], 'lineup_file': r['file']}
+                         for r in used],
+    }
+    if len(available) < min_lineups:
+        side['reason'] = 'no_confirmed_lineups' if not available else 'one_confirmed_lineup'
+        side['reason_ar'] = REASON_AR[side['reason']]
+        return side, 'none'
+
+    starts = collections.Counter()
+    meta = {}
+    recency = {}
+    xy = collections.defaultdict(list)
+    group_votes = collections.defaultdict(collections.Counter)
+    for i, rec in enumerate(used):
+        for st in rec['starters']:
+            key = player_key(st)
+            if key is None:
+                continue
+            starts[key] += 1
+            recency[key] = max(recency.get(key, -1), i)
+            meta[key] = st
+            g = (group_from_position(st.get('position'))
+                 or pos_map.get(st.get('position_id'))
+                 or group_from_depth(st.get('x')))
+            if g:
+                group_votes[key][g] += 1
+            fx, fy = field_xy(st)
+            if fx is not None:
+                xy[key].append((fx, fy))
+
+    players = []
+    for key, n in starts.items():
+        st = meta[key]
+        group = group_votes[key].most_common(1)[0][0] if group_votes[key] else None
+        px = py = None
+        if xy.get(key):
+            px = round(sum(v[0] for v in xy[key]) / len(xy[key]), 1)
+            py = round(sum(v[1] for v in xy[key]) / len(xy[key]), 1)
+        players.append({
+            'player_key': key,
+            'player_id': st.get('player_id') if isinstance(st.get('player_id'), int) and st.get('player_id') else None,
+            'name_latin': st.get('name_latin'),
+            'name_ar': st.get('name_ar') or arabic_names.get(st.get('name_latin') or ''),
+            'name_ar_source': st.get('name_ar_source') or ('player_names_ar.json'
+                                                           if arabic_names.get(st.get('name_latin') or '') else 'missing'),
+            'position': group,
+            'position_ar': POSITION_AR.get(group),
+            'position_raw': st.get('position'),
+            'position_source': ('shard_position' if group_from_position(st.get('position'))
+                                else ('position_id_table' if pos_map.get(st.get('position_id'))
+                                      else 'depth_band_of_x')),
+            'shirt_number': st.get('shirt_number'),
+            'photo': st.get('photo'),
+            'photo_missing': st.get('photo_missing'),
+            'photo_fallback': st.get('photo_fallback'),
+            'starts': n,
+            'of': len(used),
+            'x': px,
+            'y': py,
+            'line': LINE_OF.get(group),
+        })
+    rank = lambda p: (-p['starts'], -recency[p['player_key']], p['player_key'])
+    players.sort(key=rank)
+    top_eleven = {p['player_key'] for p in players[:11]}
+    formation_history, seen, tie = mode_formation(used)
+    want = shape_of(formation_history)
+    shortfall = {}
+    xi = []
+    if shape_locked and want:
+        taken = set()
+        for group in ('GK', 'DF', 'MF', 'FW'):
+            pool = [p for p in players if p['position'] == group and p['player_key'] not in taken]
+            need = want[group]
+            got = pool[:need]
+            xi.extend(got)
+            taken.update(p['player_key'] for p in got)
+            if len(got) < need:
+                shortfall[group] = need - len(got)
+        if len(xi) < 11:
+            for p in players:
+                if len(xi) >= 11:
+                    break
+                if p['player_key'] not in taken:
+                    xi.append(p)
+                    taken.add(p['player_key'])
+    else:
+        keepers = [p for p in players if p['position'] == 'GK']
+        if keepers:
+            xi = [keepers[0]] + [p for p in players if p is not keepers[0]][:10]
+        else:
+            xi = players[:11]
+    if len(xi) < 11:
+        side['reason'] = 'fewer_than_11_distinct_starters'
+        side['reason_ar'] = REASON_AR[side['reason']]
+        side['distinct_starters'] = len(xi)
+        return side, 'none'
+    xi.sort(key=rank)
+    xi_shape = collections.Counter(p['position'] for p in xi)
+    filled_shape = {'GK': 1, 'DF': xi_shape.get('DF', 0), 'MF': xi_shape.get('MF', 0), 'FW': xi_shape.get('FW', 0)}
+    matches = bool(want) and filled_shape == want
+    side.update({
+        'predicted_from_history': True,
+        'confirmed': False,
+        'status': 'predicted',
+        'status_label_ar': 'متوقعة',
+        'status_source_ar': 'ليس مؤكد',
+        'source': 'own_history',
+        'source_url': None,
+        # a label is printed only when the eleven is that shape; otherwise the side says what it could not fill
+        'formation': formation_history if matches else None,
+        'formation_history': formation_history,
+        'formation_from_xi': '%d-%d-%d' % (xi_shape.get('DF', 0), xi_shape.get('MF', 0), xi_shape.get('FW', 0)),
+        'formation_matches_xi': matches,
+        'formation_tie': tie,
+        'formations_seen': seen,
+        'shape_locked': bool(shape_locked and want),
+        'shape_filled': any(p['player_key'] not in top_eleven for p in xi),
+        'shape_shortfall': shortfall or None,
+        'lineups_used_count': len(used),
+        'players_in_pool': len(players),
+        'has_field_positions': True,
+        'single_source': True,
+        'sources_seen': ['own_history'],
+        'starters': xi,
+    })
+    return side, 'predicted'
+
+
+def build(repo_dir, limit, min_lineups, shape_locked):
+    index, hist, skipped, pos_map = collect_history(repo_dir)
+    arabic_names = load_arabic_names(repo_dir)
+    centre = load(os.path.join(repo_dir, 'match_center.json'))
+    rows = centre.get('matches') or []
+    out = []
+    counts = collections.Counter()
+    reasons = collections.Counter()
+    per_comp = collections.defaultdict(collections.Counter)
+    as_of_basis = collections.Counter()
+    for row in rows:
+        mk = row.get('match_key')
+        when, basis = key_when(mk)
+        if when is None:
+            when = utc_when(row.get('kickoff_utc'))
+            basis = 'kickoff_utc' if when else 'no_clock_used_all_history'
+        as_of_basis[basis] += 1
+        sides = {}
+        for side in ('home', 'away'):
+            tid = row.get(side + '_team_id')
+            name_ar = row.get(side + '_ar')
+            if not tid:
+                sides[side] = {
+                    'team_id': None, 'team_name_ar': name_ar,
+                    'predicted_from_history': False, 'lineups_available': 0, 'lineups_used': [],
+                    'reason': 'no_team_id', 'reason_ar': REASON_AR['no_team_id'],
+                }
+                reasons['no_team_id'] += 1
+                counts['sides_none'] += 1
+                continue
+            side_doc, verdict = build_side(tid, name_ar, when, hist, pos_map, limit, min_lineups,
+                                           shape_locked, arabic_names)
+            if verdict != 'predicted':
+                reasons[side_doc['reason']] += 1
+            else:
+                counts['sides_shape_filled'] += 1 if side_doc['shape_filled'] else 0
+                counts['sides_no_formation_label'] += 0 if side_doc['formation'] else 1
+                counts['sides_formation_label_matches'] += 1 if side_doc['formation_matches_xi'] else 0
+                counts['sides_one_goalkeeper'] += 1 if sum(1 for p in side_doc['starters']
+                                                          if p['position'] == 'GK') == 1 else 0
+            counts['sides_' + verdict] += 1
+            sides[side] = side_doc
+        home_ok = sides['home']['predicted_from_history']
+        away_ok = sides['away']['predicted_from_history']
+        state = 'both' if home_ok and away_ok else ('one' if (home_ok or away_ok) else 'none')
+        counts['matches_' + state] += 1
+        per_comp[row.get('competition_ar') or '(بدون مسابقة)'][state] += 1
+        out.append({
+            'match_key': mk,
+            'date': row.get('date'),
+            'kickoff_utc': row.get('kickoff_utc'),
+            'competition_ar': row.get('competition_ar'),
+            'status': row.get('status'),
+            'home_team_id': row.get('home_team_id'),
+            'away_team_id': row.get('away_team_id'),
+            'home_ar': row.get('home_ar'),
+            'away_ar': row.get('away_ar'),
+            'state': state,
+            'home': sides['home'],
+            'away': sides['away'],
+        })
+    quality = {
+        'sides_checked': counts['sides_predicted'],
+        'with_a_formation_label': counts['sides_predicted'] - counts['sides_no_formation_label'],
+        'no_formation_label_could_not_fill_the_shape': counts['sides_no_formation_label'],
+        'shape_filled': counts['sides_shape_filled'],
+        'one_goalkeeper': counts['sides_one_goalkeeper'],
+    }
+    return (index, hist, skipped, pos_map, counts, reasons, per_comp,
+            as_of_basis, quality, out)
+
+
+def main(argv=None):
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--repo-dir', default=here)
+    ap.add_argument('--out', default=None)
+    ap.add_argument('--limit', type=int, default=5)
+    ap.add_argument('--min-lineups', type=int, default=2)
+    ap.add_argument('--no-shape-locked', action='store_true',
+                    help='take the eleven most frequent players outright instead of filling the shape')
+    ap.add_argument('--now', default=None, help='write stamp, default now (UTC)')
+    ap.add_argument('--print-position-map', action='store_true')
+    args = ap.parse_args(argv)
+    shape_locked = not args.no_shape_locked
+
+    (index, hist, skipped, pos_map, counts, reasons, per_comp,
+     as_of_basis, quality, matches) = build(args.repo_dir, args.limit, args.min_lineups, shape_locked)
+
+    if args.print_position_map:
+        print('position_id -> group learned from the shards: %s' % json.dumps(pos_map, sort_keys=True))
+
+    now = args.now or datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    by_depth = collections.Counter(len(v) for v in hist.values())
+    doc = {
+        'schema': SCHEMA,
+        'generated_at': now,
+        'note': (
+            'A predicted XI per fixture, computed in this repo from the confirmed (announced) XIs in lineups/. '
+            'A team history is every confirmed XI strictly before that fixture\'s kickoff; the last %d are used; '
+            'a player scores one point per start in them and the eleven is filled to the most common formation\'s '
+            'shape by position group. A side that cannot fill a slot carries no formation label: formation is null, '
+            'formation_history keeps the common formation and formation_matches_xi is false. shape_filled marks a '
+            'side whose eleven contains a player outside the eleven most frequent. A team with fewer than %d '
+            'confirmed XIs before kickoff gets no prediction and a reason, never an empty XI. predicted_from_history '
+            'marks the side and confirmed is always false: this is a prediction, never a team sheet. No prediction '
+            'reads the fixture it predicts or any later one.'
+        ) % (args.limit, args.min_lineups),
+        'method': {
+            'history_source': 'lineups/ shards with lineup_type standard, listed by lineups_index.json',
+            'history_index_updated_at': index.get('updated_at'),
+            'window': 'last %d confirmed XIs strictly before kickoff' % args.limit,
+            'min_lineups': args.min_lineups,
+            'player_score': 'starts in the window; ties by more recent start, then player key',
+            'xi_rule': ('filled to the most common formation\'s shape by position group; leftover places by starts'
+                        if shape_locked else 'top 11 by score with one goalkeeper locked in first'),
+            'formation': ('the most common formation in the window, a tie going to the more recent, printed only when '
+                          'the eleven is that shape'),
+            'position_group': 'starter position, else the group its position_id carries elsewhere in the shards, '
+                              'else the depth band of x',
+            'player_identity': 'player_id when the shard carries a real one, else the name',
+            'arabic_name': 'the shard name_ar, else an exact Latin-name match in player_names_ar.json; never generated here',
+            'as_of': 'kickoff of the fixture being predicted (exclusive)',
+            'never_confirmed': 'predicted sides carry predicted_from_history true, confirmed false, status predicted',
+            'quiet_cycle': 'generated_at is kept from the published file when the body is unchanged, so a run that '
+                           'found nothing new writes the same bytes and commits nothing',
+        },
+        'counts': {
+            'matches': len(matches),
+            'matches_both_sides': counts['matches_both'],
+            'matches_one_side': counts['matches_one'],
+            'matches_no_side': counts['matches_none'],
+            'sides_predicted': counts['sides_predicted'],
+            'sides_none': counts['sides_none'],
+            'sides_by_reason': dict(reasons),
+            'teams_with_history': len(hist),
+            'teams_by_confirmed_lineups': {str(k): v for k, v in sorted(by_depth.items())},
+            'as_of_basis': dict(as_of_basis),
+            'history_skips': dict(skipped),
+            'quality': quality,
+            'counted_from': 'the fixtures in match_center.json, at this write',
+        },
+        'by_competition': {k: dict(v) for k, v in sorted(per_comp.items(), key=lambda kv: -sum(kv[1].values()))},
+        'matches': matches,
+    }
+    out_path = args.out or os.path.join(args.repo_dir, 'predicted_lineups_history.json')
+    if os.path.exists(out_path):
+        try:
+            old = load(out_path)
+        except (OSError, ValueError):
+            old = None
+        if isinstance(old, dict) and feed_stamp.body(old) == feed_stamp.body(doc) and old.get('generated_at'):
+            doc['generated_at'] = old['generated_at']
+            print('body unchanged: keeping generated_at %s' % doc['generated_at'])
+    with open(out_path, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+        f.write('\n')
+    c = doc['counts']
+    print('matches %d | both %d | one %d | none %d | sides predicted %d'
+          % (c['matches'], c['matches_both_sides'], c['matches_one_side'], c['matches_no_side'],
+             c['sides_predicted']))
+    print('sides by reason: %s' % json.dumps(c['sides_by_reason'], ensure_ascii=False))
+    print('teams with history %d, by depth %s' % (len(hist), c['teams_by_confirmed_lineups']))
+    print('quality: %s' % json.dumps(quality))
+    print('wrote %s' % out_path)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

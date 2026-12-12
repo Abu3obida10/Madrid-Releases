@@ -598,6 +598,94 @@ do not count), so a quiet cycle commits nothing. `scripts/make_state.py` registe
 `tests/test_lineup_shards.py`. The feed gate fails the run on a missing day in the window, on a shard built from an older
 index than the one in the tree, and on a lineup that does not match its state (see `docs/feed-gate.md`).
 
+## A predicted XI computed from our history says so, and never reads its own match
+
+Owner 2026-12-13: a predicted XI on every fixture, including fixtures days away. No source carries one for every
+competition we serve, so `scripts/build_predicted_lineups_history.py` computes one from the confirmed XIs already in
+`lineups/` and publishes it as `predicted_lineups_history.json`.
+
+Three things make it safe to serve:
+
+* **It never reads the match it predicts.** A team's history is its confirmed XIs strictly before that fixture's
+  kickoff, so the same fixture gets the same prediction whenever it is rebuilt and a finished match cannot be
+  "predicted" from its own team sheet. A key with a date but no time (`date|NA|...`) takes the start of its own day
+  as the cut-off, so that day's later lineups are not history either.
+* **It is never a team sheet.** Every predicted side carries `predicted_from_history: true`, `confirmed: false`,
+  `status: "predicted"` and `status_label_ar` "متوقعة". Nothing in the file may be read as announced.
+* **A missing prediction is written, not implied.** A team with fewer than 2 confirmed XIs before kickoff gets
+  `predicted_from_history: false` and a `reason`/`reason_ar` pair; the reason is counted in `counts.sides_by_reason`,
+  so "no prediction" is a number with a cause, not a gap a reader has to guess at.
+
+Each predicted side also carries the match keys it was built from (`lineups_used`, with the shard path and the
+kickoff it was read at), how many confirmed XIs that team had before kickoff (`lineups_available`), the starts count
+per player (`starts` of `of`), the formation with the counts behind it (`formations_seen`) and whether the formation
+was a tie (`formation_tie`).
+
+The shape of a predicted side follows the `predicted` side in `expected_lineups.json` (`team_name_ar`, `status`,
+`status_label_ar`, `formation`, `starters[]` with `name_ar`, `position`, `shirt_number`, `photo`, `x`, `y`), so a
+merge into the file the app reads is mechanical. Three field problems in the shards are resolved by data, not by a
+guess: `position` is null on many starters, so the group comes from `position` when it is there, else from the group
+the same `position_id` carries elsewhere in the shards, else from the depth band of `x`; `player_id` is 0 on shards
+whose source published no ids, so a player is keyed by id only when the id is a real one and by name when it is not,
+because two players merged into one is a wrong XI, not a missing one; and a player with no `name_ar` takes one from an
+exact Latin-name match in `player_names_ar.json`, never a generated spelling.
+
+State: `internal` in `data/published_file_states.json` - the launcher's lineups screen reads `expected_lineups.json`
+and only that, so this file is a working file until a reader is added. Writer:
+`scripts/build_predicted_lineups_history.py`; it reads the tree and writes only its own output, and it is not part of
+any cycle yet.
+
+## A predicted XI computed from our history says so, never reads its own match, and never wears a label its eleven contradicts
+
+Owner 2026-12-13: a predicted XI on every fixture, including fixtures days away. No source carries one for every
+competition we serve, so `scripts/build_predicted_lineups_history.py` computes one from the confirmed XIs already in
+`lineups/` and publishes it as `predicted_lineups_history.json`.
+
+Four things make it safe to serve:
+
+* **It never reads the match it predicts.** A team's history is its confirmed XIs strictly before that fixture's
+  kickoff, so the same fixture gets the same prediction whenever it is rebuilt and a finished match cannot be
+  "predicted" from its own team sheet. A key with a date but no time (`date|NA|...`) takes the start of its own day
+  as the cut-off, so that day's later lineups are not history either. The owner was offered the extra 151
+  both-sides fixtures that dropping this rule would buy and kept the rule.
+* **It is never a team sheet.** Every predicted side carries `predicted_from_history: true`, `confirmed: false`,
+  `status: "predicted"` and `status_label_ar` "متوقعة". Nothing in the file may be read as announced.
+* **The label describes the eleven, or there is no label.** The eleven is filled to the most common formation's shape
+  by position group (`--shape-locked`, the default), because a screen showing 4-2-3-1 over a drawing of 4-3-3 is a
+  lie about the team. A side whose pool cannot fill a slot keeps the leftover places by starts and carries
+  `formation: null`, `formation_history` (the formation it read), `formation_matches_xi: false` and a
+  `shape_shortfall` naming the group it could not fill. `shape_filled` marks a side whose eleven contains a player
+  outside the eleven most frequent - a player picked for his position, not for his starts.
+* **A missing prediction is written, not implied.** A team with fewer than 2 confirmed XIs before kickoff gets
+  `predicted_from_history: false` and a `reason`/`reason_ar` pair; the reason is counted in `counts.sides_by_reason`,
+  so "no prediction" is a number with a cause, not a gap a reader has to guess at.
+
+Each predicted side also carries the match keys it was built from (`lineups_used`, with the shard path and the
+kickoff it was read at), how many confirmed XIs that team had before kickoff (`lineups_available`), the starts count
+per player (`starts` of `of`), the formation counts behind the label (`formations_seen`) and whether the formation
+was a tie (`formation_tie`).
+
+The shape of a predicted side follows the `predicted` side in `expected_lineups.json` (`team_name_ar`, `status`,
+`status_label_ar`, `formation`, `has_field_positions`, `single_source`, `sources_seen`, `starters[]` with `name_ar`,
+`position`, `shirt_number`, `photo`, `x`, `y`), so the merge into the file the app reads is mechanical. The merge is
+the 365 lane's: it writes the side where it has no sheet of its own, and it supplies the provenance fields that
+belong to its own record (`first_seen_utc`, `first_seen_ever_utc`, `sheet_last_changed_utc`), which this file does not
+invent. Three field problems in the shards are resolved by data, not by a guess: `position` is null on many starters,
+so the group comes from `position` when it is there, else from the group the same `position_id` carries elsewhere in
+the shards, else from the depth band of `x`; `player_id` is 0 on shards whose source published no ids, so a player is
+keyed by id only when the id is a real one and by name when it is not, because two players merged into one is a wrong
+XI, not a missing one; and a player with no `name_ar` takes one from an exact Latin-name match in
+`player_names_ar.json` or stays Latin, never a generated spelling.
+
+A quiet cycle commits nothing: `generated_at` is kept from the published file when the document body is unchanged
+(`feed_stamp.body()`, the same definition of "the same file" the publisher and the stamp audit use), so a run that
+found nothing new writes the same bytes.
+
+Writer: `scripts/build_predicted_lineups_history.py`, run by `refresh-lineups` as the step before `make_state` and
+staged in the same commit. State: `internal` in `data/published_file_states.json` until the merge above lands - the
+launcher's lineups screen reads `expected_lineups.json` and only that, so this file is served as a working file
+rather than rendered.
+
 ## A refusal about one field must not refuse on behalf of the whole run
 
 Owner 2026-12-11 11:51Z, after the lane that publishes `match_channels.json` was found to have published nothing

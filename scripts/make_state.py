@@ -52,6 +52,9 @@ MAIN = {
     # file for this table; kept here so a later move back to the root cannot land unregistered
     "expected_lineups.json": "fixtures",  # predicted-XI source for the lineup shards (365scores lane, 2026-12-07)
     "lineups_index.json": "matches",  # per-match lineup files under lineups/ (match-details lane, 2026-12-06)
+    # 2026-12-13: a predicted XI per fixture, computed from our own confirmed XIs (predicted-XI lane).
+    # The collection is the fixture list, so its count is the feed's match count and a fixture cannot go uncounted.
+    "predicted_lineups_history.json": "matches",
     "team_blocks_index.json": "teams",  # per-team block files under team_blocks/ (match-details lane, 2026-12-06)
 
     "competition_standings.json": "competitions",  # per-competition standings incl. group tables (2026-12-06)

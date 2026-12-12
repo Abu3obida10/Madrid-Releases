@@ -29,6 +29,15 @@ on:
   # rebuild per push per lane and a rate-limit risk that grows with each lane added. The timer is the only
   # clock; a human can still dispatch one run.
   workflow_dispatch:
+    inputs:
+      # 2026-12-13 (owner): the details feed keeps a document outside the refresh window until
+      # something forces it, so a rule fixed in the builder reaches new documents and never the
+      # published ones. A dispatch may name the matches that must be rebuilt this run: one key per
+      # line, the same list --rebuild-keys reads. Empty means the run is the ordinary rebuild.
+      rebuild_keys:
+        description: 'match keys to rebuild in the details feed, one per line (blank = ordinary run)'
+        required: false
+        default: ''
 concurrency:
   # 2026-12-07 06:54Z: every lane that can rebuild this file shares one group, so two whole-file
   # rebuilds cannot be in flight at once. The group is per published file, not global: a single group
@@ -121,6 +130,8 @@ jobs:
       - name: Unit tests
         run: python3 scripts/run_tests.py tests.test_build_match_center tests.test_backfill_scores
       - name: Rebuild, state, commit, push (re-runs on top of the latest main if the push races)
+        env:
+          REBUILD_KEYS: ${{ inputs.rebuild_keys }}
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "::error::line $LINENO exited $rc"; exit $rc' ERR
@@ -202,6 +213,20 @@ jobs:
             # the root files are few and named on purpose; everything under health/ and data/ is added whole.
             # A hand-written list of files inside those two directories is how a builder's new file gets written
             # into the checkout and never committed while the commit succeeds and the run goes green.
+            # 2026-12-13 (owner): the keys a dispatch named are rebuilt here, before anything is
+            # staged, so they ride the same commit as the rest of the build. A second push from this
+            # lane is a second race, and the details feed has no reason to be a separate one.
+            if [ -n "${REBUILD_KEYS:-}" ]; then
+              printf '%s\n' "$REBUILD_KEYS" > /tmp/rebuild.txt
+              echo "CENTRE LANE: rebuilding $(grep -c . /tmp/rebuild.txt) named match(es) in the details feed"
+              python3 scripts/build_match_details_feed.py --write --rebuild-keys /tmp/rebuild.txt
+              git add -A -- match_details
+              # A file this step wrote and nothing staged is what kept the centre from publishing on
+              # 2026-12-07: push.sh refuses a dirty tree. Name it rather than let it block quietly.
+              if [ -n "$(git status --porcelain)" ]; then
+                echo "::warning::CENTRE LANE: the details rebuild left paths unstaged: $(git status --porcelain | tr '\n' ' ')"
+              fi
+            fi
             git add match_center.json state.json
             git add -A -- health data
             if [ -e sources.json ]; then git add sources.json; fi

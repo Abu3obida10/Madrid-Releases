@@ -244,7 +244,15 @@ jobs:
           # 365 id; this writes that link for the players it does not hold yet, before the builder reads it. A player
           # 365 cannot settle by id stays Latin, which is the answer the parent asked for over an invented name.
           python3 scripts/player_id_365.py --build --write || echo 'player_id_365: the crosswalk was not refreshed this run'
-          python3 scripts/build_expected_lineups.py --days 3 --limit 200
+          # 2026-12-13 (parent): the window was three days ahead, so the file carried 79 fixtures while the
+          # centre held 172 inside seven. `--limit 200` was not the binding cap at 86 rows, and is raised to
+          # 400 so the wider window does not meet a ceiling nobody can see. If the cycle runs past its 45
+          # minutes because of the extra reads, the window goes back to five days.
+          python3 scripts/build_expected_lineups.py --days 7 --limit 400
+          # 2026-12-13 (parent): the predicted XI is built beside this lane and read by nobody - the screen
+          # reads expected_lineups.json only. The merge runs after the builder, in the same cycle, because
+          # predicted_lineups_history.json is generated here and is not a committed file.
+          python3 scripts/merge_predicted_lineups.py --write
           # 2026-12-10 04:34 Cairo: the resolver tries the exact ys->365 id pair first, so the
           # crosswalk decides how often the exact rule can fire. Until this line nothing measured it: every row
           # with a game id said `carried_from_previous_build`, which is how the id arrived, not how the fixture was

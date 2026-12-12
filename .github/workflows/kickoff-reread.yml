@@ -102,7 +102,12 @@ jobs:
             for f in $keep; do
               if [ -e "/tmp/keep/$f" ]; then mkdir -p "$(dirname "$f")"; cp -a "/tmp/keep/$f" "$f"; fi
             done
-            git add fixture_layer.json match_center.json match_stats.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || true
+            # 2026-12-12: this list is the second hand-written one in this file, and it was missing
+            # data/kickoff_reread_queue.json exactly as the first was - the retry copied the queue back from /tmp/keep
+            # and left it unstaged, so the assert below refused a run that had already rebuilt the file it names.
+            # $keep is read off the commit that was just made, so it carries every path this run wrote, including the
+            # next file nobody will remember to add here.
+            git add -- $keep 2>/dev/null || git add fixture_layer.json match_center.json match_stats.json data/kickoff_reread_queue.json data/kickoff_reread_worker.json data/scope_dropped_channels.json scripts/row_provenance_baseline.json 2>/dev/null || true
             if git diff --cached --quiet; then echo "KICKOFF REREAD: nothing left to publish on attempt $i"; exit 0; fi
             # 2026-12-11 (parent): a file this run wrote is in the commit, or the run is red. This
             # lane stages a list rather than everything, and the list is how data/team_results_365.json

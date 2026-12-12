@@ -247,7 +247,43 @@ def extract(page):
         m = re.search(label + r' \| ([^|]{2,70}?)( \||$)', t)
         if m:
             out[key] = clean(m.group(1))
+        elif page:
+            # 2026-12-12: the pipe form this loop was written against is gone from the page. Measured on
+            # ysscores.com/ar/match/5868168 (Real Madrid x Osasuna): the referee block is
+            # `<div class="title">الحكم</div><div class="content match-info-referees__content">
+            # <a class="match-info-referees__name">أليخاندرو كوينتيرو</a>`, the stadium is the same shape with
+            # `match-info-stadium`, and there is no `|` anywhere near either. So the referee was on the page and the
+            # reader returned nothing, and the details lane counted that as "the source has no referee".
+            _v = _html_block_value(page, label, key)
+            if _v:
+                out[key] = _v
     return {k: v for k, v in out.items() if v}
+
+
+_HTML_BLOCK_KEYS = {
+    'referee': r'match-info-referees__name',
+    'stadium': r'match-info-(?:stadium|venue)[a-z_-]*',
+    'round': r'mm-league-round',
+}
+
+
+def _html_block_value(raw, label, key):
+    """The value in the markup the page actually serves, for a label whose pipe form is gone.
+
+    Returns None when the block is not there, which is a different fact from a block that is there and empty: the
+    caller keeps whatever the pipe form said, and a missing block leaves the field absent.
+    """
+    cls = _HTML_BLOCK_KEYS.get(key)
+    if not cls or not raw:
+        return None
+    # the label's own block: the class the site gives it, holding one anchor or span with the value
+    m = re.search(cls + r'[^>]*>\s*(?:<a[^>]*>)?\s*([^<>]{2,70}?)\s*(?:</a>)?\s*<', raw, re.S)
+    if not m:
+        return None
+    value = clean(re.sub(r'\s+', ' ', m.group(1)))
+    if key == 'round' and value.startswith(label):
+        value = clean(value[len(label):])
+    return value or None
 
 
 def norm(s):

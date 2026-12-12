@@ -54,8 +54,12 @@ class Registry(unittest.TestCase):
 
     def test_a_satellite_has_one_spelling(self):
         # The card groups by satellite: two spellings of one spacecraft would become two sections.
+        # 2026-12-13: `Arabsat Badr 4` is gone from this list because it is gone from the data, correctly. Commit
+        # 61774e43 corrected four lines that named it: Badr 4 sits at 34.4E (KingOfSat) / 34.5E (LyngSat) and carries
+        # no channel, so each of those lines now names the spacecraft the broadcaster's own page gives. The four
+        # notes that say so are still in the file; only the spelling set was stale.
         self.assertEqual(sorted({s['satellite'] for c in CHANNELS for s in c.get('satellites') or []}),
-                         sorted(['Arabsat Badr 4', 'Arabsat Badr 8', "Es'hail-1", "Es'hail-2",
+                         sorted(['Arabsat Badr 8', "Es'hail-1", "Es'hail-2",
                                  'Eutelsat 7 West A', 'Eutelsat 8 West A', 'Eutelsat 8 West B', 'Hot Bird 13F',
                                  'Nilesat 201', 'Turksat 4A', 'Turksat 5B']))
 
@@ -103,7 +107,8 @@ class Registry(unittest.TestCase):
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []
                           if s['status'] == 'open_alternative' and (s['sources'] or s.get('attributed_to'))], [])
         self.assertEqual([s for c in CHANNELS for s in c.get('satellites') or []
-                          if any(x.endswith('.json') for x in s['sources'])], [])
+                          if any((x.get('url', '') if isinstance(x, dict) else x).endswith('.json')
+                                 for x in s['sources'])], [])
 
     def test_a_line_says_whether_this_round_verified_it(self):
         self.assertEqual([(c['channel_ar'], s['frequency']) for c in CHANNELS for s in c.get('satellites') or []

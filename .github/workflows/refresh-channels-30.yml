@@ -227,7 +227,10 @@ jobs:
             git add -A -- . ':(exclude)match_channels.json'
             # 2026-12-11: the merge log reached main twice recording a file the commit did not carry. The log and
             # the file it describes go in together or the run goes red before the push.
-            python3 scripts/log_and_file_ship_together.py
+            # 2026-12-12 (parent): the line above excludes match_channels.json on purpose (one publisher), and this
+            # guard then failed the run for the file that line had just excluded - 32 of the last 50 runs. The file
+            # is named as discarded: the commit requirement goes for it, the sha check stays.
+            python3 scripts/log_and_file_ship_together.py --discarded match_channels.json
             # Owner 2026-12-08 (parent): the layer that produces fixtures went missing twice without a run saying
             # so. The lane prints its own counts, so a lost layer shows on the run page.
             python3 scripts/lane_counters.py

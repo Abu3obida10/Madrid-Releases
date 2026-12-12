@@ -8,6 +8,16 @@ time only because the cycle had changed nothing; a cycle with a real change woul
 file while its own log claimed otherwise.
 
 Runs after `git add -A` and before the commit, so a run that would publish one without the other goes red instead.
+
+2026-12-12 (parent): this guard and the channels lane contradicted each other, and the lane went red on it 32 times
+in its last 50 runs. `refresh-channels-30` stages with `git add -A -- . ':(exclude)match_channels.json'` because
+match_channels.json is published by match-channels-file.yml and by nothing else (the one-publisher rule), and then
+this guard failed the run for the file the line above had just excluded on purpose. Two true rules, one red lane.
+
+The exception is the same shape kickoff-reread already uses for channel_merge_log.json, and it is deliberately narrow:
+`--discarded <file>` says "this lane builds this file and does not publish it". The commit requirement goes; the sha
+check stays, because the log still has to describe the file the run actually built. Only the paths named on the
+command line are excused - a lane that excused everything would not be a guard.
 """
 import hashlib
 import json
@@ -32,12 +42,12 @@ def staged_paths(root=ROOT):
     return [ln.strip() for ln in (out.stdout or '').splitlines() if ln.strip()]
 
 
-def check(log_doc, staged, file_sha, file_path='match_channels.json'):
+def check(log_doc, staged, file_sha, file_path='match_channels.json', discarded=()):
     outcome, sha = described(log_doc)
     if outcome != 'wrote':
         return []
     problems = []
-    if file_path not in staged:
+    if file_path not in staged and file_path not in (discarded or ()):
         problems.append('%s is not in this commit' % file_path)
     if sha and file_sha and sha != file_sha:
         problems.append('%s is %s, the log describes %s' % (file_path, file_sha[:16], sha[:16]))
@@ -55,7 +65,12 @@ def main():
     if os.path.exists(FILE):
         with open(FILE, 'rb') as fh:
             file_sha = hashlib.sha256(fh.read()).hexdigest()
-    problems = check(log_doc, staged_paths(), file_sha)
+    discarded = [a.split('=', 1)[1] if '=' in a else a for a in sys.argv[1:] if a.startswith('--discarded')]
+    discarded = [d.split('=', 1)[-1].strip() for d in discarded]
+    if discarded:
+        print('log_and_file_ship_together: %s is built by this lane and published by another, so the commit '
+              'requirement does not apply to it; the sha still does' % ', '.join(discarded))
+    problems = check(log_doc, staged_paths(), file_sha, discarded=discarded)
     if problems:
         print('::error::CHANNELS LANE: the merge log says this cycle wrote the channels file, and the commit does '
               'not carry it: %s' % '; '.join(problems))

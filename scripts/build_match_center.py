@@ -6779,6 +6779,33 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # `announced`. Where every named entry agrees on the name there is no choice to make, so the flat field takes
     # it and says where it came from. Where two entries name different people it stays null: picking one is a
     # decision about what the card shows, and the row is not the place to make it silently.
+    # 2026-12-12 (parent): the flat field named one of two commentators when the list named two, because the fill
+    # only ever ran on an empty field. Measured on the 16:31:45Z centre: 11 rows with two distinct names in
+    # `commentators[]` carried one of them. Where the field names one of the listed people, the field becomes the
+    # join in the list's order; where it names somebody the list does not, the row is left alone and counted,
+    # because overwriting a name with two different names is not a repair this build can justify on its own.
+    _c_joined, _c_third = 0, []
+    for rec in out:
+        _names = []
+        for c in (rec.get('commentators') or []):
+            if isinstance(c, dict):
+                n = (c.get('commentator_ar') or '').strip()
+                if n and n not in _names:
+                    _names.append(n)
+        if len(_names) < 2:
+            continue
+        _cur = (rec.get('commentator_ar') or '').strip()
+        if _cur == ' · '.join(_names):
+            continue
+        if _cur and _cur not in _names:
+            _c_third.append(rec.get('match_key'))
+            continue
+        rec['commentator_ar'] = ' · '.join(_names)
+        rec['commentator_ar_joined'] = 'commentators[] names %d people for this fixture' % len(_names)
+        _c_joined += 1
+    print('commentator_ar joined from commentators[]: %d row(s) of %d walked, %d row(s) name somebody the list '
+          'does not%s' % (_c_joined, len(out), len(_c_third),
+                          (' (' + ', '.join(_c_third[:5]) + ')') if _c_third else ''))
     _c_restored = 0
     for rec in out:
         if (rec.get('commentator_ar') or '').strip():

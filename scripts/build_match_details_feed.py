@@ -9342,6 +9342,7 @@ def main():
     not_probed_on_probed = 0
     coach_photo_only = 0
     probed_unread_built = 0
+    probed_unread_repaired = 0
     probed_unread_rows = set()
     probed_unread_carried = 0
     stamps_dropped_from_stops = 0
@@ -10307,11 +10308,20 @@ def main():
         # a value and a reason it is missing cannot both stand: the reason goes, with the removal recorded
         _npr, _fpr = count_probed_unread(doc, probed)
         if _npr:
-            probed_unread_built += _npr
-            probed_unread_rows.add(mk)
+            # Counted, named and repaired below. The repair renames the cell to `not_read_this_cycle`, so a count
+            # taken before it stopped the whole write on cells the build had already fixed - owner rule
+            # 2026-12-12 (parent): one cell must not stop the feed. What still refuses is a contradiction the
+            # repair cannot clear, and the number repaired is printed so the path that produced it is still read.
+            probed_unread_repaired += _npr
             if len(probed_unread_examples) < 5:
                 probed_unread_examples.append('%s %s' % (mk, ','.join(_fpr)))
         not_probed_on_probed += reconcile_probed_reasons(doc, probed)
+        _left, _fleft = count_probed_unread(doc, probed)
+        if _left:
+            probed_unread_built += _left
+            probed_unread_rows.add(mk)
+            if len(probed_unread_examples) < 5:
+                probed_unread_examples.append('%s %s (not repaired)' % (mk, ','.join(_fleft)))
         refuse_unwitnessed_return(doc, prev_row, published_doc(mk))
         a_field_states_the_language_it_is_in(doc)
         stale_absent_dropped(doc, doc.get('absent'))
@@ -11451,8 +11461,9 @@ def main():
     print('coaches blocks carrying a photograph and no name: %d, not counted as a coach' % coach_photo_only)
     print('stop blocks naming a value no document carries: %d name(s) rejected' % stop_names_rejected)
     print('blocks refused for returning without a witness: %d field(s) not published' % unwitnessed_refused)
-    print('probed rows saying not_probed: %d built this cycle (guard refuses the write above 0) · '
-          '%d carried rows reclassified to not_read_this_cycle' % (probed_unread_built, probed_unread_carried))
+    print('probed rows saying not_probed: %d left after the repair (held, not published) · %d repaired to '
+          'not_read_this_cycle this cycle · %d carried rows reclassified'
+          % (probed_unread_built, probed_unread_repaired, probed_unread_carried))
     if unread:
         print('nothing read yet: %d fixtures, %d of them followed and now indexed as not_probed, '
               '%d still outside the index because the feed does not follow them'

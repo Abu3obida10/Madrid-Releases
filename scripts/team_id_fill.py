@@ -76,6 +76,18 @@ def load_fill_map(root):
             if str(r.get('status') or 'bound') == 'not_found':
                 continue
             claims.setdefault(nm, {}).setdefault(str(tid), set()).add(rel)
+            # 2026-12-12 (parent): a table prints a club by a shorter name than the catalogue binds, and `صباح` on a
+            # Champions League row is `صباح باكو` (951893), not `الصباح` (1868635) - a different club whose name
+            # differs by the article alone. The catalogue states the short name it answers to; nothing is inferred.
+            #
+            # A PREFIX IS NOT A BINDING IN ARABIC CLUB NAMES. Measured 2026-12-12: `صباح` is a prefix of `صباح باكو`
+            # and `غوا` is a prefix of `غوادالاخارا` (a Mexican club, 7807) - the first is right and the second is a
+            # different club in a different country. Any rule that binds a name by prefix will be right often enough
+            # to look correct and wrong often enough to put a club's id on another club's row. Bind by a recorded
+            # name, never by a shared beginning.
+            for _short in (r.get('short_names') or []):
+                if isinstance(_short, str) and _short.strip():
+                    claims.setdefault(_short.strip(), {}).setdefault(str(tid), set()).add(rel)
     for nm, ids in _canon_claims(root).items():
         for tid, srcs in ids.items():
             if '|' in tid:  # a canon entry that carries two ids is a conflict, not a fill

@@ -150,9 +150,16 @@ class Guard(unittest.TestCase):
                                                           {'name': 'الكأس 6', 'satellites': []}])], self.prev)
 
     def test_a_dropped_broadcaster_is_refused(self):
-        with self.assertRaises(ValueError):
-            bmc.guard_channels_array([dict(row(), channels=[{'name': 'بي إن سبورت 2',
-                                                             'satellites': [{'position': '26.0E'}]}])], self.prev)
+        # 2026-12-12 (parent 18:00): the rule is right, the reach was wrong. One row of 806 raised and stopped the
+        # whole centre, and with it the kickoff repair and everything behind it. The row now keeps the array it
+        # published, the disagreement is recorded with both counts, and the build goes on.
+        out = [dict(row(), channels=[{'name': 'بي إن سبورت 2', 'satellites': [{'position': '26.0E'}]}])]
+        conflicts = bmc.guard_channels_array(out, self.prev)
+        self.assertEqual(len(conflicts), 1)
+        self.assertEqual(conflicts[0]['kind'], 'fewer_broadcasters')
+        self.assertEqual(conflicts[0]['published'], len(self.prev[0]['channels']))
+        self.assertEqual(conflicts[0]['read_this_cycle'], 1)
+        self.assertEqual(out[0]['channels'], self.prev[0]['channels'])
 
     def test_a_transponder_that_disappears_is_carried_not_dropped(self):
         # 2026-12-12 (parent): "مفيش حاجة تتشال - الحالة تتكتب". This used to raise and stop the centre build.

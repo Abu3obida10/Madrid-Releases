@@ -2590,6 +2590,7 @@ def guard_channels_array(out, prev_rows):
     before the change, so the guard went back to raising and the centre stopped again at 23:22Z. A patch that
     replaces a file replaces its history too.
     """
+    conflicts = []
     prev = {}
     for r in prev_rows:
         for k in [r.get('match_key')] + list(r.get('legacy_keys') or []):
@@ -2608,13 +2609,27 @@ def guard_channels_array(out, prev_rows):
             continue
         new_entries = r.get('channels') or []
         if len(new_entries) < len(old_entries):
-            raise ValueError('refusing to drop broadcasters on %s: %d over the published %d'
-                             % (r.get('match_key'), len(new_entries), len(old_entries)))
+            # Owner 2026-12-12 (parent 18:00): the rule is right, the reach was wrong. One row of 806 stopped the
+            # whole centre - and with it the kickoff repair, the coverage fix and everything behind them. The row
+            # keeps the broadcasters it published, the disagreement is written beside it, and the build goes on.
+            conflicts.append({'match_key': r.get('match_key'), 'kind': 'fewer_broadcasters',
+                              'published': len(old_entries), 'read_this_cycle': len(new_entries),
+                              'read_at_utc': r.get('channels_read_at') or old.get('channels_read_at'),
+                              'kept': 'the published array'})
+            r['channels'] = old_entries
+            continue
         by_name = {e.get('name'): e for e in new_entries}
         for e in old_entries:
             cur = by_name.get(e.get('name'))
             if cur is None:
-                raise ValueError('refusing to drop the broadcaster %r on %s' % (e.get('name'), r.get('match_key')))
+                # same rule, same reach: the row keeps what it published and says which name went missing
+                conflicts.append({'match_key': r.get('match_key'), 'kind': 'broadcaster_missing',
+                                  'name': e.get('name'), 'published': len(old_entries),
+                                  'read_this_cycle': len(new_entries),
+                                  'read_at_utc': r.get('channels_read_at') or old.get('channels_read_at'),
+                                  'kept': 'the published array'})
+                r['channels'] = old_entries
+                break
             cur_sats = cur.setdefault('satellites', [])
             old_sats = e.get('satellites') or []
             new_ones = [t for t in cur_sats if not any(same_transponder(t, p) for p in old_sats)]
@@ -2632,6 +2647,9 @@ def guard_channels_array(out, prev_rows):
                 carried.append(gone)
             if carried:
                 cur_sats.extend(carried)
+    print('broadcaster conflicts: %d row(s) kept their published array, of %d row(s) walked'
+          % (len(conflicts), len(out or [])))
+    return conflicts
 
 
 def load_venue_ref():
@@ -6681,6 +6699,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
               _pub.get(REFEREE_NOT_READ, 0), _pub.get(REFEREE_PAGE_HAS_NONE, 0), _pub.get(REFEREE_LATIN_ONLY, 0),
               _pub.get('not_published', 0)))
 
+    _bc_conflicts = []
     if channels_array:
         sat_by_ident = load_sat_layer()
         freq_idx = load_freq_index()
@@ -6690,7 +6709,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                 rec['channels'] = chans
             else:
                 rec.pop('channels', None)
-        guard_channels_array(out, prev_rows)
+        _bc_conflicts = guard_channels_array(out, prev_rows)
     else:
         for rec in out:  # off: the row carries exactly the fields it publishes today
             rec.pop('channels', None)
@@ -6734,6 +6753,12 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         print('placeholder values refused: %d field(s) on the served centre' % _scrubbed)
     doc = dict(prev_doc)
     doc['matches'] = out
+    # A row that kept its published broadcaster array because this cycle's read disagreed is a fact a reader of the
+    # file can see, with the key, both counts and the moment it was read. Written beside the rows, not only printed.
+    if _bc_conflicts:
+        doc['broadcaster_conflicts'] = _bc_conflicts
+    else:
+        doc.pop('broadcaster_conflicts', None)
     # the coach line is printed here, on the rows that are about to be published: the loop above settles every
     # candidate the lanes offered, and the rows that lose their place before the file is written would otherwise
     # be counted in a line a reader takes for the served centre.

@@ -12,12 +12,13 @@ Method, and every number it prints comes from the files read in this run:
   * the last 5 of those are used (--limit);
   * a player scores one point per start in those 5. Ties break on the more recent start, then on the
     player key, so two runs on the same data agree;
-  * the formation is the most common one in the same 5, a tie going to the more recent formation;
-  * the eleven is filled to that formation's shape by position group (--shape-locked, the default),
-    because a label and a drawing that disagree on one screen is a lie about the team. When the pool
-    cannot fill a slot, the leftover places go to the most frequent players and the side carries NO
-    formation label: `formation` is null, `formation_history` keeps the common formation, and
-    `formation_matches_xi` is false;
+  * the eleven is filled to a formation's shape by position group (--shape-locked, the default). The
+    formation is the most common one in the same 5, a tie going to the more recent - but only among the
+    formations this team's pool can actually field: if the most common one needs a slot the pool cannot
+    fill, the next most common is taken. When no formation the team has played can be fielded, the
+    shape closest to the most common one is used and the row says so (`formation_source`). A label is
+    printed only for the shape the eleven actually has, so a screen can never show 4-2-3-1 over a
+    drawing of 4-3-3. `formation_history` keeps the most common formation either way;
   * `shape_filled` marks a side whose eleven contains a player who is not in the eleven most frequent
     players, i.e. a player picked for his position rather than for his starts;
   * a team with fewer than 2 confirmed XIs before kickoff gets no prediction and a written reason
@@ -75,6 +76,12 @@ REASON_AR = {
     'no_team_id': 'لا يوجد معرّف فريق لهذه المباراة في المركز',
     'fewer_than_11_distinct_starters': 'عدد اللاعبين المختلفين في التشكيلات المتاحة أقل من 11',
 }
+# the shapes a ten-outfield eleven can take, nearest-to-history first (see nearest_shapes). The ranges are
+# wide on purpose: a pool of eleven that carries six defenders can only field a six-at-the-back shape, and a
+# label that describes the eleven beats a blank row - the row says `formation_source` is the nearest fillable
+# shape, so a reader can tell a formation the team played from one this pool forced.
+LEGAL_SHAPES = [{'GK': 1, 'DF': d, 'MF': m, 'FW': f}
+                for d in range(3, 8) for m in range(1, 7) for f in range(0, 4) if d + m + f == 10]
 
 
 def load(path):
@@ -206,18 +213,15 @@ def field_xy(starter):
     return round(float(y) * 100.0, 1), round(float(x) * 100.0, 1)
 
 
-def mode_formation(used):
+def formation_counts(used):
+    """The formations in the window, most common first, a tie going to the more recent one."""
     counts = collections.Counter(r['formation'] for r in used if r.get('formation'))
-    if not counts:
-        return None, {}, False
-    best = max(counts.values())
-    winners = [f for f, n in counts.items() if n == best]
-    tie = len(winners) > 1
-    if tie:
-        for r in reversed(used):
-            if r.get('formation') in winners:
-                return r['formation'], dict(counts), True
-    return winners[0], dict(counts), tie
+    recency = {}
+    for i, rec in enumerate(used):
+        if rec.get('formation'):
+            recency[rec['formation']] = i
+    order = sorted(counts, key=lambda f: (-counts[f], -recency.get(f, -1), f))
+    return order, dict(counts), recency
 
 
 def shape_of(formation):
@@ -226,6 +230,34 @@ def shape_of(formation):
     if not parts or sum(parts) != 10:
         return None
     return {'GK': 1, 'DF': parts[0], 'MF': sum(parts[1:-1]), 'FW': parts[-1]}
+
+
+def shape_name(shape):
+    return '%d-%d-%d' % (shape['DF'], shape['MF'], shape['FW'])
+
+
+def fill_shape(players, shape):
+    """The eleven for this shape, or None when the pool cannot field it. Order inside a group is by rank."""
+    taken = set()
+    xi = []
+    for group in ('GK', 'DF', 'MF', 'FW'):
+        pool = [p for p in players if p['position'] == group and p['player_key'] not in taken]
+        if len(pool) < shape[group]:
+            return None
+        got = pool[:shape[group]]
+        xi.extend(got)
+        taken.update(p['player_key'] for p in got)
+    return xi
+
+
+def nearest_shapes(target):
+    """Every legal shape, closest to `target` first: the fewest slots moved, then the shape that keeps
+    the most defenders, then the most midfielders, so the order is total and two runs agree."""
+    base = target or {'DF': 4, 'MF': 4, 'FW': 2}
+
+    def distance(s):
+        return abs(s['DF'] - base['DF']) + abs(s['MF'] - base['MF']) + abs(s['FW'] - base['FW'])
+    return sorted(LEGAL_SHAPES, key=lambda s: (distance(s), -s['DF'], -s['MF'], shape_name(s)))
 
 
 def build_side(team_id, team_name_ar, before, hist, pos_map, limit, min_lineups, shape_locked,
@@ -302,33 +334,57 @@ def build_side(team_id, team_name_ar, before, hist, pos_map, limit, min_lineups,
     rank = lambda p: (-p['starts'], -recency[p['player_key']], p['player_key'])
     players.sort(key=rank)
     top_eleven = {p['player_key'] for p in players[:11]}
-    formation_history, seen, tie = mode_formation(used)
-    want = shape_of(formation_history)
-    shortfall = {}
-    xi = []
-    if shape_locked and want:
-        taken = set()
-        for group in ('GK', 'DF', 'MF', 'FW'):
-            pool = [p for p in players if p['position'] == group and p['player_key'] not in taken]
-            need = want[group]
-            got = pool[:need]
-            xi.extend(got)
-            taken.update(p['player_key'] for p in got)
-            if len(got) < need:
-                shortfall[group] = need - len(got)
-        if len(xi) < 11:
-            for p in players:
-                if len(xi) >= 11:
-                    break
-                if p['player_key'] not in taken:
-                    xi.append(p)
-                    taken.add(p['player_key'])
-    else:
+
+    order, seen, form_recency = formation_counts(used)
+    formation_history = order[0] if order else None
+    xi = None
+    formation = None
+    formation_source = 'none'
+    shortfall = None
+    if shape_locked:
+        # the most common formation the pool can actually field; then the nearest shape to the most
+        # common one, so a side is labelled whenever any legal shape can be fielded at all
+        for f in order:
+            shape = shape_of(f)
+            if not shape:
+                continue
+            got = fill_shape(players, shape)
+            if got:
+                xi, formation, formation_source = got, f, 'history'
+                break
+        if xi is None:
+            # no formation the team has played can be fielded: take the legal shape whose eleven carries the most
+            # starts, because the point of the eleven is the players, not the shape. Closest to the most common
+            # formation breaks a tie, then the shape with more defenders, so the order is total and two runs agree.
+            target = shape_of(formation_history)
+            best = None
+            for shape in LEGAL_SHAPES:
+                got = fill_shape(players, shape)
+                if not got:
+                    continue
+                key = (-sum(p['starts'] for p in got),
+                       (abs(shape['DF'] - target['DF']) + abs(shape['MF'] - target['MF'])
+                        + abs(shape['FW'] - target['FW'])) if target else 0,
+                       -shape['DF'], shape_name(shape))
+                if best is None or key < best[0]:
+                    best = (key, got, shape)
+            if best is not None:
+                xi, shape = best[1], best[2]
+                formation, formation_source = shape_name(shape), 'nearest_fillable_shape'
+        if xi is None:
+            shape = shape_of(formation_history) or {'GK': 1, 'DF': 4, 'MF': 4, 'FW': 2}
+            got = collections.Counter(p['position'] for p in players)
+            shortfall = {g: shape[g] - got.get(g, 0) for g in ('GK', 'DF', 'MF', 'FW') if got.get(g, 0) < shape[g]}
+    if xi is None:
         keepers = [p for p in players if p['position'] == 'GK']
         if keepers:
             xi = [keepers[0]] + [p for p in players if p is not keepers[0]][:10]
         else:
             xi = players[:11]
+        if shortfall is None and formation_history:
+            shape = shape_of(formation_history) or {'GK': 1, 'DF': 4, 'MF': 4, 'FW': 2}
+            got = collections.Counter(p['position'] for p in xi)
+            shortfall = {g: shape[g] - got.get(g, 0) for g in ('GK', 'DF', 'MF', 'FW') if got.get(g, 0) < shape[g]}
     if len(xi) < 11:
         side['reason'] = 'fewer_than_11_distinct_starters'
         side['reason_ar'] = REASON_AR[side['reason']]
@@ -336,8 +392,9 @@ def build_side(team_id, team_name_ar, before, hist, pos_map, limit, min_lineups,
         return side, 'none'
     xi.sort(key=rank)
     xi_shape = collections.Counter(p['position'] for p in xi)
-    filled_shape = {'GK': 1, 'DF': xi_shape.get('DF', 0), 'MF': xi_shape.get('MF', 0), 'FW': xi_shape.get('FW', 0)}
-    matches = bool(want) and filled_shape == want
+    filled = {'GK': xi_shape.get('GK', 0), 'DF': xi_shape.get('DF', 0),
+              'MF': xi_shape.get('MF', 0), 'FW': xi_shape.get('FW', 0)}
+    matches = formation is not None and shape_of(formation) == filled
     side.update({
         'predicted_from_history': True,
         'confirmed': False,
@@ -346,16 +403,16 @@ def build_side(team_id, team_name_ar, before, hist, pos_map, limit, min_lineups,
         'status_source_ar': 'ليس مؤكد',
         'source': 'own_history',
         'source_url': None,
-        # a label is printed only when the eleven is that shape; otherwise the side says what it could not fill
-        'formation': formation_history if matches else None,
+        # formation is what the eleven is; formation_history is the most common one the team played
+        'formation': formation if matches else None,
         'formation_history': formation_history,
-        'formation_from_xi': '%d-%d-%d' % (xi_shape.get('DF', 0), xi_shape.get('MF', 0), xi_shape.get('FW', 0)),
+        'formation_source': formation_source if matches else 'none',
+        'formation_from_xi': shape_name(filled),
         'formation_matches_xi': matches,
-        'formation_tie': tie,
         'formations_seen': seen,
-        'shape_locked': bool(shape_locked and want),
+        'shape_locked': bool(shape_locked),
         'shape_filled': any(p['player_key'] not in top_eleven for p in xi),
-        'shape_shortfall': shortfall or None,
+        'shape_shortfall': None if matches else (shortfall or None),
         'lineups_used_count': len(used),
         'players_in_pool': len(players),
         'has_field_positions': True,
@@ -403,9 +460,12 @@ def build(repo_dir, limit, min_lineups, shape_locked):
             else:
                 counts['sides_shape_filled'] += 1 if side_doc['shape_filled'] else 0
                 counts['sides_no_formation_label'] += 0 if side_doc['formation'] else 1
-                counts['sides_formation_label_matches'] += 1 if side_doc['formation_matches_xi'] else 0
-                counts['sides_one_goalkeeper'] += 1 if sum(1 for p in side_doc['starters']
-                                                          if p['position'] == 'GK') == 1 else 0
+                counts['sides_label_is_history'] += 1 if side_doc['formation_source'] == 'history' else 0
+                counts['sides_label_is_nearest_shape'] += 1 if side_doc['formation_source'] == 'nearest_fillable_shape' else 0
+                counts['sides_label_below_most_common'] += 1 if (
+                    side_doc['formation_source'] == 'history'
+                    and side_doc['formation'] != side_doc['formation_history']) else 0
+                counts['sides_one_goalkeeper'] += 1 if filled_goalkeepers(side_doc) == 1 else 0
             counts['sides_' + verdict] += 1
             sides[side] = side_doc
         home_ok = sides['home']['predicted_from_history']
@@ -430,12 +490,19 @@ def build(repo_dir, limit, min_lineups, shape_locked):
     quality = {
         'sides_checked': counts['sides_predicted'],
         'with_a_formation_label': counts['sides_predicted'] - counts['sides_no_formation_label'],
-        'no_formation_label_could_not_fill_the_shape': counts['sides_no_formation_label'],
+        'no_formation_label_pool_could_not_field_a_shape': counts['sides_no_formation_label'],
+        'label_is_the_most_common_formation': counts['sides_label_is_history'] - counts['sides_label_below_most_common'],
+        'label_is_a_less_common_formation_the_pool_can_field': counts['sides_label_below_most_common'],
+        'label_is_the_nearest_fillable_shape': counts['sides_label_is_nearest_shape'],
         'shape_filled': counts['sides_shape_filled'],
         'one_goalkeeper': counts['sides_one_goalkeeper'],
     }
     return (index, hist, skipped, pos_map, counts, reasons, per_comp,
             as_of_basis, quality, out)
+
+
+def filled_goalkeepers(side_doc):
+    return sum(1 for p in side_doc['starters'] if p['position'] == 'GK')
 
 
 def main(argv=None):
@@ -446,7 +513,7 @@ def main(argv=None):
     ap.add_argument('--limit', type=int, default=5)
     ap.add_argument('--min-lineups', type=int, default=2)
     ap.add_argument('--no-shape-locked', action='store_true',
-                    help='take the eleven most frequent players outright instead of filling the shape')
+                    help='take the eleven most frequent players outright instead of filling a shape')
     ap.add_argument('--now', default=None, help='write stamp, default now (UTC)')
     ap.add_argument('--print-position-map', action='store_true')
     args = ap.parse_args(argv)
@@ -465,14 +532,16 @@ def main(argv=None):
         'generated_at': now,
         'note': (
             'A predicted XI per fixture, computed in this repo from the confirmed (announced) XIs in lineups/. '
-            'A team history is every confirmed XI strictly before that fixture\'s kickoff; the last %d are used; '
-            'a player scores one point per start in them and the eleven is filled to the most common formation\'s '
-            'shape by position group. A side that cannot fill a slot carries no formation label: formation is null, '
-            'formation_history keeps the common formation and formation_matches_xi is false. shape_filled marks a '
-            'side whose eleven contains a player outside the eleven most frequent. A team with fewer than %d '
-            'confirmed XIs before kickoff gets no prediction and a reason, never an empty XI. predicted_from_history '
-            'marks the side and confirmed is always false: this is a prediction, never a team sheet. No prediction '
-            'reads the fixture it predicts or any later one.'
+            'A team history is every confirmed XI strictly before that fixture\'s kickoff; the last %d are used; a '
+            'player scores one point per start in them, and the eleven is filled to a formation\'s shape by position '
+            'group: the most common formation this pool can field, a tie going to the more recent, and when no '
+            'formation the team has played can be fielded, the nearest shape it can field (formation_source says '
+            'which). formation is the shape of the eleven; formation_history is the most common formation the team '
+            'played; formation_source is history, nearest_fillable_shape, or none when the pool could not field any '
+            'shape. shape_filled marks a side whose eleven contains a player outside the eleven most frequent. A team '
+            'with fewer than %d confirmed XIs before kickoff gets no prediction and a reason, never an empty XI. '
+            'predicted_from_history marks the side and confirmed is always false: this is a prediction, never a team '
+            'sheet. No prediction reads the fixture it predicts or any later one.'
         ) % (args.limit, args.min_lineups),
         'method': {
             'history_source': 'lineups/ shards with lineup_type standard, listed by lineups_index.json',
@@ -480,10 +549,11 @@ def main(argv=None):
             'window': 'last %d confirmed XIs strictly before kickoff' % args.limit,
             'min_lineups': args.min_lineups,
             'player_score': 'starts in the window; ties by more recent start, then player key',
-            'xi_rule': ('filled to the most common formation\'s shape by position group; leftover places by starts'
-                        if shape_locked else 'top 11 by score with one goalkeeper locked in first'),
-            'formation': ('the most common formation in the window, a tie going to the more recent, printed only when '
-                          'the eleven is that shape'),
+            'xi_rule': ('filled to a formation\'s shape by position group: the most common the pool can field, else '
+                        'the nearest shape it can field' if shape_locked
+                        else 'top 11 by score with one goalkeeper locked in first'),
+            'formation': ('the shape of the eleven, always the same shape the players were picked for; '
+                          'formation_history keeps the most common formation the team played'),
             'position_group': 'starter position, else the group its position_id carries elsewhere in the shards, '
                               'else the depth band of x',
             'player_identity': 'player_id when the shard carries a real one, else the name',

@@ -164,10 +164,20 @@ class PredictedXI(unittest.TestCase):
         q = c['quality']
         self.assertEqual(q['sides_checked'], len(predicted))
         self.assertEqual(q['shape_filled'], sum(1 for s in predicted if s['shape_filled']))
-        self.assertEqual(q['no_formation_label_could_not_fill_the_shape'],
+        self.assertEqual(q['no_formation_label_pool_could_not_field_a_shape'],
                          sum(1 for s in predicted if not s.get('formation')))
         self.assertEqual(q['with_a_formation_label'],
                          sum(1 for s in predicted if s.get('formation')))
+        self.assertEqual(q['label_is_the_most_common_formation']
+                         + q['label_is_a_less_common_formation_the_pool_can_field']
+                         + q['label_is_the_nearest_fillable_shape'],
+                         q['with_a_formation_label'])
+        self.assertEqual(q['label_is_the_most_common_formation'],
+                         sum(1 for s in predicted if s.get('formation')
+                             and s['formation_source'] == 'history'
+                             and s['formation'] == s['formation_history']))
+        self.assertEqual(q['label_is_the_nearest_fillable_shape'],
+                         sum(1 for s in predicted if s.get('formation_source') == 'nearest_fillable_shape'))
         self.assertEqual(q['one_goalkeeper'],
                          sum(1 for s in predicted if sum(1 for p in s['starters'] if p['position'] == 'GK') == 1))
 

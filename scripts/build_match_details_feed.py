@@ -7153,6 +7153,28 @@ def scope_dropped_keys(path=None):
             if isinstance(r, dict) and r.get('match_key')}
 
 
+def scope_dropped_reasons(path=None):
+    """The reason the centre wrote beside each key it dropped out of scope, keyed by match key.
+
+    The row leaves this file, so it cannot carry its own `absent[field]`: there is no row left to read it from. The
+    reason is written here instead, in the index's own `out_of_scope` block, and handed to the coverage guard as a
+    removal by a written rule - which is the third case `coverage_lost` already accounts for.
+    """
+    try:
+        doc = load(path or SCOPE_DROPPED) or {}
+    except (IOError, OSError, ValueError):
+        return {}
+    out = {}
+    for r in (doc.get('rows') or []):
+        if isinstance(r, dict) and r.get('match_key'):
+            out[str(r['match_key'])] = {
+                'competition_ar': r.get('competition_ar'),
+                'reason': str(r.get('reason') or 'out_of_scope'),
+                'at_utc': r.get('at_utc'),
+            }
+    return out
+
+
 def drop_documents_out_of_scope(docs, index_rows, scope_keys, out_dir):
     """Remove the documents and index rows for fixtures the centre dropped out of scope, and nothing else.
 
@@ -7736,6 +7758,23 @@ def refresh_due(rec, prev_row, now=None):
     if was is None:
         return True
     return ((now if now is not None else time.time()) - was) >= REFRESH_MIN_MINUTES * 60
+
+
+def read_decisions(rec, prev_row, now=None):
+    """Two independent questions about one row, and neither one is `probed`.
+
+    `probed` says a page was once fetched for this fixture. It does not say the row was ever read, and it was the
+    gate on both questions - so a row carrying a read and no probe fell between them and was never read again
+    (52 rows in the served index of 12:26:50Z, 19 of them inside the +/-6h window), while a row carrying a probe
+    and no read was read only if it happened to fall inside the window (310 rows).
+
+    Returns `(due, read_here)`: `due` when a row that has a read is read again this cycle, `read_here` when the row
+    gets its first read. `read_here` is false while `due` is true so the refresh branch stays the only place a due
+    row is fetched - one row is never asked for twice in the same cycle.
+    """
+    due = refresh_due(rec, prev_row, now)
+    prev_read = bool(prev_row) and not prev_row.get('index_only')
+    return due, (not prev_read or due) and not due
 
 
 def published_values(doc):
@@ -9057,7 +9096,15 @@ def main():
         # leaves `pr` as it was, because an empty read is not a value and must not delete one.
         if in_refresh_window(rec):
             refresh_in_window += 1
-        if probed and refresh_due(rec, prev_row):
+        # 2026-12-12 15:58 Cairo: `probed` was the gate on both read questions and it is neither of them. It says a
+        # page was once fetched for this fixture; it does not say the row was ever read. Measured on the served index
+        # of 12:26:50Z (1063 rows): 52 carry a `last_read_at` and no probe, so the first-read branch refused them
+        # (they have a read) and the refresh branch refused them (`probed` is false) - 19 of them inside the +/-6h
+        # window, never read again in their life. Another 310 carry a probe and no read, and only the ones that
+        # happened to fall inside the window were ever read. The two questions are independent: has this row been
+        # read, and is a re-read due. Neither one is `probed`.
+        _due, _read_here = read_decisions(rec, prev_row)
+        if _due:
             _refresh = first_read_attempt(rec, g365, fotmob_map, mk)
             refresh_attempted += 1
             if _refresh and _refresh.get('page'):
@@ -9066,9 +9113,8 @@ def main():
                 refresh_read += 1
                 refreshed_keys.add(mk)
         _prev_read = bool(prev_row) and not prev_row.get('index_only')
-        _read_here = (not probed) and (not _prev_read) and not prev_row.get('index_only')
         attempt = first_read_attempt(rec, g365, fotmob_map, mk) if _read_here else None
-        if not probed and not _prev_read:
+        if _read_here:
             if attempt is None:
                 unread += 1
                 # Proving an id and then not reading it is the defect this
@@ -10459,6 +10505,18 @@ def main():
                 'coverage_read_act_reasons says what the not_probed column is made of, per field, because that '
                 'column collects every reason about the reading and a gap of ours can hide in it.',
         'centre_age_min': _centre_age,
+        # 2026-12-12 16:00 Cairo: the fixtures that left this file because the centre dropped them out of scope,
+        # each with the reason the centre wrote. A row that leaves cannot carry its own `absent[field]` - there is
+        # no row left to read it from - so the reason is written here, and the coverage guard is handed the same
+        # keys as a removal by a written rule. Without both, 257 departures read as 232 venue / 330 referee rows
+        # lost silently and the guard refused the write, which is how the deep dataset stood still from 12:26:50Z.
+        'out_of_scope': {
+            'count': len(_dropped_out_of_scope),
+            'rule': 'data/scope_dropped.json - the centre dropped the fixture for being outside the 34 followed '
+                    'competitions, and this file does not read a fixture the centre does not carry',
+            'rows': [dict({'match_key': _mk}, **(scope_dropped_reasons().get(_mk) or {}))
+                     for _mk in sorted(_dropped_out_of_scope or ())],
+        },
         'coverage_counts': cov_counts,
         'coverage_buckets': cov_buckets,
         # 2026-12-11 (parent 18:13): the same four states as a share, with the denominator, and the one block
@@ -10524,7 +10582,15 @@ def main():
     # its reason, so it passes; an unaccounted drop does not.
     if write:
         _prev_idx = load(INDEX) or {}
-        _lost = coverage_lost(_prev_idx, index, ghosts_dropped)
+        # 2026-12-12 16:00 Cairo: 257 documents left for fixtures the centre dropped out of scope, and the guard
+        # read that as 232 venue / 330 referee / 209 round rows lost with no written reason - so it refused the
+        # write and the whole deep dataset stood at 12:26:50Z for an hour and a half. The removal IS a written
+        # rule: every key is in `data/scope_dropped.json` with its competition and its reason. `coverage_lost`
+        # already accounts for exactly that case (`ghosts_dropped`, "this build removed it by a written rule");
+        # the drop simply never told it. The 109 referee rows carrying `no_source` passed the same guard because
+        # their reason was written where it is read - same guard, same file, one field.
+        _rule_dropped = set(ghosts_dropped or ()) | set(_dropped_out_of_scope or ())
+        _lost = coverage_lost(_prev_idx, index, _rule_dropped)
         # its own flag, not the --only-match one: saying "I mean to rewrite the whole index" is not the same
         # as saying "I mean to lose coverage", and the first must not silence the second.
         if _lost and '--i-know-coverage-drops' not in sys.argv:

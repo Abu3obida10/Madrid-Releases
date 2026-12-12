@@ -4,6 +4,7 @@ agree are both kept, and a missing field always says why it is missing."""
 import io
 import os
 import sys
+import time
 import unittest
 from unittest import mock
 
@@ -2200,3 +2201,72 @@ class TheSplitRidesOnThePerMatchFile(unittest.TestCase):
     def test_a_match_the_table_does_not_carry_is_left_alone(self):
         doc = b._attach_h2h_split({'match_key': 'nope'})
         self.assertNotIn('h2h', doc)
+
+
+class TheTwoReadQuestionsAreIndependent(unittest.TestCase):
+    """Measured 2026-12-12 15:58 Cairo on the served `match_details/index.json` (generated 12:26:50Z, 1063 rows).
+
+    `probed` was the gate on both "has this row been read" and "is a re-read due", and it answers neither. 52 rows
+    carried a `last_read_at` and no probe: the first-read branch refused them because they have a read, the refresh
+    branch refused them because `probed` is false, and 19 of them sat inside the +/-6h window never to be read
+    again. Another 310 carried a probe and no read, and only the ones that fell inside the window were ever read.
+    """
+    NOW = 1765548000.0   # 2026-12-12T14:00:00Z
+
+    def rec(self, hours_from_now):
+        kick = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(self.NOW + hours_from_now * 3600))
+        return {'match_key': 'k', 'kickoff_utc': kick}
+
+    def test_a_row_with_a_read_and_no_probe_inside_the_window_is_read_again(self):
+        # the case that was frozen: it has a read, so the first-read branch skipped it, and `probed` was false
+        prev = {'last_read_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(self.NOW - 7200))}
+        due, read_here = b.read_decisions(self.rec(2), prev, now=self.NOW)
+        self.assertTrue(due)
+        self.assertFalse(read_here)   # one fetch, in the refresh branch
+
+    def test_a_row_with_no_read_is_read_whatever_a_probe_left_behind(self):
+        due, read_here = b.read_decisions(self.rec(48), {}, now=self.NOW)
+        self.assertFalse(due)
+        self.assertTrue(read_here)
+
+    def test_a_row_read_long_ago_outside_the_window_is_not_read(self):
+        prev = {'last_read_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(self.NOW - 48 * 3600))}
+        due, read_here = b.read_decisions(self.rec(48), prev, now=self.NOW)
+        self.assertFalse(due)
+        self.assertFalse(read_here)
+
+    def test_a_read_inside_the_window_waits_its_45_minutes(self):
+        prev = {'last_read_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(self.NOW - 20 * 60))}
+        due, read_here = b.read_decisions(self.rec(2), prev, now=self.NOW)
+        self.assertFalse(due)
+        self.assertFalse(read_here)
+
+
+class ADropByAWrittenRuleIsNotASilentLoss(unittest.TestCase):
+    """Measured 2026-12-12 15:59 Cairo on the 15:59Z build log.
+
+    The centre dropped 257 fixtures out of scope, the details tree removed their documents and rows, and the
+    coverage guard read the removal as a silent loss - `venue 980 -> 745`, `referee 536 -> 207` - and refused the
+    write, so `match_details/index.json` stood at 12:26:50Z while the centre published 13:46:41Z. The keys are all
+    in `data/scope_dropped.json` with their reason: the removal is a written rule, and `coverage_lost` already
+    accounts for that case. It was simply never told.
+    """
+    def prev(self):
+        return {'coverage_counts': {'venue': {'present': 2}},
+                'matches': {'a': {'has': {'venue': True}}, 'b': {'has': {'venue': True}}}}
+
+    def new(self):
+        return {'coverage_counts': {'venue': {'present': 1}},
+                'matches': {'a': {'has': {'venue': True}}}}
+
+    def test_the_same_drop_refuses_when_nothing_accounts_for_it(self):
+        self.assertTrue(b.coverage_lost(self.prev(), self.new()))
+
+    def test_the_same_drop_passes_when_it_is_the_written_rule(self):
+        self.assertEqual(b.coverage_lost(self.prev(), self.new(), {'b'}), {})
+
+    def test_a_silent_drop_beside_a_rule_drop_still_refuses(self):
+        prev = self.prev()
+        prev['coverage_counts']['venue']['present'] = 3
+        prev['matches']['c'] = {'has': {'venue': True}}
+        self.assertTrue(b.coverage_lost(prev, self.new(), {'b'}))

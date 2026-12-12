@@ -2884,8 +2884,12 @@ def annotate_score_verification(rows):
             counts['no_row'] += 1
             continue
         agrees = (rec['score_home'], rec['score_away']) == (ver['home'], ver['away'])
+        # 2026-12-12 (parent): the record says whether the page agreed and, until now, not what the page said. A
+        # reader told "disagrees" with no second number has to go and find it, and the row that says `unverified`
+        # reads as "nobody knows" when the truth is "the source says something else".
         rec['score_verification'] = {'source': ver.get('source'), 'source_url': ver['source_url'],
-                                     'read_at_utc': ver['read_at_utc'], 'agrees': agrees}
+                                     'read_at_utc': ver['read_at_utc'], 'agrees': agrees,
+                                     'home': ver.get('home'), 'away': ver.get('away')}
         counts['agrees' if agrees else 'disagrees'] += 1
         if not agrees:
             print('SCORE VERIFICATION DISAGREES %s: row says %d-%d, %s says %d-%d'
@@ -2930,19 +2934,27 @@ def annotate_score_source_state(rows):
     The live lane's own word for its source is left alone: it also appears in match_details.json, so renaming it there
     would change two files in one commit for a distinction that belongs on the centre's row.
     """
-    counts = {'sourced': 0, 'unverified': 0, 'none': 0}
+    counts = {'sourced': 0, 'contradicted': 0, 'unverified': 0, 'none': 0}
     for rec in rows:
         sc = rec.get('score') if isinstance(rec.get('score'), dict) else {}
+        ver = rec.get('score_verification') or {}
         if not (isinstance(rec.get('score_home'), int) and isinstance(rec.get('score_away'), int)):
             rec['score_source_state'] = None
-        elif sc.get('verified_url') or rec.get('source_url') \
-                or (rec.get('score_verification') or {}).get('agrees'):
+        elif ver.get('agrees') is False:
+            # 2026-12-12 (parent): a page was read and it says a different score. `unverified` means nobody can say;
+            # this row is the other thing - somebody said, and said otherwise - and the number they said travels with
+            # it so a reader can act on the contradiction without leaving the row.
+            rec['score_source_state'] = 'contradicted'
+            rec['score_contradicted_by'] = {'home': ver.get('home'), 'away': ver.get('away'),
+                                            'source': ver.get('source'), 'source_url': ver.get('source_url'),
+                                            'read_at_utc': ver.get('read_at_utc')}
+        elif sc.get('verified_url') or rec.get('source_url') or ver.get('agrees'):
             rec['score_source_state'] = 'sourced'
         else:
             rec['score_source_state'] = 'unverified'
         counts[rec['score_source_state'] or 'none'] += 1
-    print('score_source_state: sourced=%d unverified=%d none=%d'
-          % (counts['sourced'], counts['unverified'], counts['none']))
+    print('score_source_state: sourced=%d contradicted=%d unverified=%d none=%d'
+          % (counts['sourced'], counts['contradicted'], counts['unverified'], counts['none']))
     return counts
 
 

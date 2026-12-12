@@ -300,8 +300,12 @@ def id_verdict(page_ids, fixture_ids):
     partial     one side matches: the same fixture with one team id disagreeing upstream. Seven rows from
                 2026-11-30 (U17 World Cup) look like this - the page is the right match, the key carries an
                 older id for one team. Served and flagged, never silently dropped.
-    unverified  no side matches: the page is another match. The four 365scores ids all landed here, and the
-                check is what keeps them off the wire.
+    contradicted  no side matches: the page is another match, so a source states an identity this row does not have.
+                The four 365scores ids all landed here, and the check is what keeps them off the wire. 2026-12-12
+                (parent): this state was called `unverified`, which reads as "nobody has checked" - the opposite of
+                what it says, since two sets that share nothing is the loudest disagreement the check can produce.
+                Measured on the served file at 12:37:07Z: 0 of 396 rows carried it, so the rename moves no wire value
+                today and stops the word lying the first time it fires.
     unknown     nothing to compare (no page ids, or a key with no team ids).
     """
     p, f = set(page_ids or ()), set(fixture_ids or ())
@@ -311,7 +315,7 @@ def id_verdict(page_ids, fixture_ids):
         return 'verified'
     if p & f:
         return 'partial'
-    return 'unverified'
+    return 'contradicted'
 
 
 def load_identity(path=None):
@@ -374,13 +378,13 @@ def apply_identity(kept, ident):
     n = {'verified': 0, 'stale_team_id': 0, 'unverified': 0, 'unchecked': 0, 'no_fixture_ids': 0, 'not_checked': 0}
     for k, m in kept.items():
         if m.get('state') == 'id_unverified':
-            m.setdefault('id_check', 'unverified')
+            m.setdefault('id_check', 'contradicted')
             n['unverified'] += 1
             continue
         if k in unv:
             e = unv.get(k) or {}
             move_row_state(m, 'id_unverified')
-            m['id_check'] = 'unverified'
+            m['id_check'] = 'contradicted'
             m['id_unverified_reason'] = e.get('reason') or 'the page is another match'
             m.pop('stats', None)
             n['unverified'] += 1

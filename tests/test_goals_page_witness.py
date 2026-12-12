@@ -73,6 +73,50 @@ class ScorerRowsNameTheirPage(unittest.TestCase):
         rows = F.goals_block(events, scorers(), KEY)
         self.assertEqual(rows[0]['source_urls'], ['https://www.ysscores.com/ar/match/1/x'])
 
+    def test_trabzon_unwitnessed_fallback_cannot_supply_final_score(self):
+        with_reads({})
+        scorer = {'player': 'محمد ابو فاني', 'minute': 60, 'type': 'goal',
+                  'state': 'single_source_filgoal_only', 'photo': 'https://imagecache.365scores.com/image/upload/v32/Athletes/48567'}
+        goals = F.goals_block(None, {'away': [scorer]}, KEY)
+        self.assertEqual(goals[0]['state'], scorer['state'])
+        self.assertEqual(goals[0]['source_urls'], [])
+        for state in (scorer['state'], None):  # test both freshly built and legacy carried blocks
+            with self.subTest(state=state):
+                doc = {'status': 'finished', 'score': None, 'goals': [dict(goals[0], state=state)],
+                       'players': {'away': {'stars': []}}, 'goals_witness': {'state': 'none'}}
+                row = {'has': {'goals': True}, 'goals_witness': 'none'}
+                self.assertTrue(F.withhold_unverified_final_goals(doc, {'status': 'finished'}, row))
+                self.assertNotIn('goals', doc)
+                self.assertNotIn('goals_witness', doc)
+                self.assertFalse(row['has']['goals'])
+                self.assertEqual(row['absent']['goals'], doc['absent']['goals'])
+                self.assertFalse(F.withhold_unverified_final_goals(doc, {'status': 'finished'}, row))
+
+    def test_scorer_citation_is_preserved_and_beats_fixture_fallback(self):
+        with_reads({KEY: {'pages': [page()]}})
+        cited = 'https://www.ysscores.com/ar/match/1/x'
+        scorer = {'state': 'single_source_ysscores', 'type': 'goal', 'source_urls': [cited]}
+        goals = F.goals_block(None, {'home': [scorer]}, KEY)
+        self.assertEqual(goals[0]['source_urls'], [cited])
+        self.assertEqual(goals[0]['state'], scorer['state'])
+        self.assertFalse(F.withhold_unverified_final_goals({'goals': goals}, {'status': 'finished'}))
+        uncited = F.goals_block(None, {'home': [dict(scorer, source_urls=[])]}, KEY)
+        self.assertEqual(uncited[0]['source_urls'], [])
+
+    def test_verified_score_two_source_goals_and_live_goals_are_unchanged(self):
+        unsupported = {'team': 'away', 'state': 'single_source_filgoal_only', 'source_urls': []}
+        supported = dict(unsupported, state='two_source_agree')
+        for doc, centre in (
+            ({'goals': [unsupported]}, {'status': 'live'}),
+            ({'goals': [supported]}, {'status': 'finished'}),
+            ({'goals': [unsupported]}, {'status': 'finished', 'score_source_state': 'sourced',
+                                        'score_home': 0, 'score_away': 1}),
+            ({'goals': [unsupported], 'score': {'home': 0, 'away': 1, 'verified_url': URL}},
+             {'status': 'finished'}),
+        ):
+            self.assertFalse(F.withhold_unverified_final_goals(doc, centre))
+            self.assertIn('goals', doc)
+
     def test_the_witness_is_the_page_not_the_fixture_key(self):
         with_reads({KEY: {'pages': [page()]}, 'other|key': {'pages': [page(url='https://example.test/x')]}})
         self.assertEqual(F.goals_page_witness(KEY)['url'], URL)

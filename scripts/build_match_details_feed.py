@@ -3804,12 +3804,16 @@ def goals_block(events, scorers, match_key=None):
     for side in ('home', 'away'):
         for s in ((scorers or {}).get(side) or []):
             _pid, _pid_src = player_identity_of(s, photo_key='photo')
+            cited = s.get('source_urls') or ([s['source_url']] if s.get('source_url') else [])
+            # A fixture-level read need not have reported this single-source goal.
+            if not cited and witness and not str(s.get('state') or '').startswith(('single_source', 'single-source')):
+                cited = [witness['url']]
             out.append({'minute': s.get('minute'), 'team': side, 'player_ar': s.get('player'),
                         'player_script': name_script.script_of(s.get('player')),
                         'player_photo': s.get('photo'), 'type': s.get('type'), 'assist_ar': None,
-                        'assist_script': None, 'state': None,
+                        'assist_script': None, 'state': s.get('state'),
                         'player_id': _pid, 'player_id_source': _pid_src,
-                        'source_urls': [witness['url']] if witness else []})
+                        'source_urls': cited})
     return out or None
 
 
@@ -4002,6 +4006,44 @@ def drop_goals_that_contradict_the_score(doc, rec=None, index_row=None):
                                   'rule': 'a goal list that disagrees with its own score is not published, and the '
                                           'next build reads the fixture again rather than carrying the list'}
     return doc
+
+
+UNVERIFIED_FINAL_GOALS = 'unverified_final_goals'
+UNVERIFIED_FINAL_GOALS_REASON = (
+    'This finished match has no verified final score, and the goal list contains an event with no source page. '
+    'The list is withheld so it cannot be counted as a final score.')
+
+
+def withhold_unverified_final_goals(doc, centre_row, index_row=None):
+    """Do not turn unwitnessed fallback goals (including legacy rows without state) into a result."""
+    centre_row = centre_row or {}
+    if (centre_row.get('status') or doc.get('status')) not in ('finished', 'ft', 'ended'):
+        return False
+    score = doc.get('score')
+    if isinstance(score, dict) and score.get('verified_url') and goals_wanted(score) is not None:
+        return False
+    if centre_row.get('score_source_state') == 'sourced' and (
+            goals_wanted(centre_row.get('score')) is not None or
+            goals_wanted({'home': centre_row.get('score_home'), 'away': centre_row.get('score_away')}) is not None):
+        return False
+    goals = doc.get('goals') or []
+    if not any(not block_witness([goal]) and
+               (not goal.get('state') or str(goal['state']).startswith(('single_source', 'single-source')))
+               for goal in goals):
+        return False
+    # Keep no partial list: the consumer could count its remaining events as the result.
+    for name in ('goals', 'goals_witness', 'goals_basis', 'goals_merged', 'score_at_validation', 'goals_stale_dropped'):
+        doc.pop(name, None)
+    doc.setdefault('absent', {})['goals'] = UNVERIFIED_FINAL_GOALS
+    doc.setdefault('absent_reason', {})['goals'] = UNVERIFIED_FINAL_GOALS_REASON
+    if isinstance(doc.get('coverage'), dict):
+        doc['coverage']['goals'] = field_coverage(doc)['goals']
+    if isinstance(index_row, dict):
+        index_row.setdefault('has', {})['goals'] = False
+        index_row.setdefault('absent', {})['goals'] = UNVERIFIED_FINAL_GOALS
+        index_row.setdefault('absent_reason', {})['goals'] = UNVERIFIED_FINAL_GOALS_REASON
+        index_row.pop('goals_witness', None)
+    return True
 
 
 GOALS_READS_FILE = 'data/goals_page_reads.json'
@@ -6474,7 +6516,7 @@ def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
 # them were `no_meetings`. A counter that merges the two is answering a question nobody asked.
 READ_ACT_TOKENS = frozenset({
     # 2026-12-12 (parent): no source was read for this field. A read act that did not happen, not a source answer.
-    'source_not_read',
+    'source_not_read', UNVERIFIED_FINAL_GOALS,
     'not_probed', 'not_read_this_cycle', 'not_read', 'unrecorded', 'source_unreachable',
     'read_budget_exhausted',
     # A fixture the centre lists with no kickoff time cannot be read at all: nobody knows its value and no source
@@ -10571,6 +10613,15 @@ def main():
     _coach_filled = _coach_refused = 0
     no_kickoff_renamed = 0
     _centre_keys = {str(r.get('match_key') or '') for r in (center.get('matches') or []) if r.get('match_key')}
+    _unverified_final_goals = 0
+    for _mk, _detail_row in index_rows.items():
+        _doc = docs.get(_mk)
+        if _doc is None and (_detail_row.get('has') or {}).get('goals'):
+            _doc = published_doc(_mk)
+        if isinstance(_doc, dict) and withhold_unverified_final_goals(_doc, _centre_by_key.get(_mk), _detail_row):
+            docs[_mk] = _doc
+            _unverified_final_goals += 1
+    print('finished fixtures whose unwitnessed goal lists were withheld: %d' % _unverified_final_goals)
     for _mk, _doc in docs.items():
         _f, _r = _coach_names_from_blocks.fill(_doc, _coach_by_club, names_guard.fold_latin)
         _coach_filled += _f

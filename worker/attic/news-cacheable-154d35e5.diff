@@ -1,0 +1,19 @@
+diff --git a/worker/madrid-live.deployed b/worker/madrid-live.deployed
+index bab4ded..00df71f 100644
+--- a/worker/madrid-live.deployed
++++ b/worker/madrid-live.deployed
+@@ -1886,7 +1886,13 @@ async function __lvRepoFresh(env, file, stored) {
+   const cyc = await __lvCycle(env);
+   const etag = `"${hash}"`;
+   __lvRepoOutcome = "served";
+-  const headers = { "x-file": file, "x-published-at": stamp || new Date().toISOString(), "x-content-sha256": hash, "x-cycle-at": cyc || "", "x-source": "repo-fresh", "x-repo-ref": "main", etag, "cache-control": "no-store" };
++  /* 2026-12-11 (parent): news.json was served no-store, so no client could keep a copy - a cold start with no
++   network had nothing to draw and the strip came up empty. The freshness of the news list is measured in
++   minutes, not seconds, so it is the one file here served cacheable: a minute of freshness, and the stored
++   copy may be used for a day when the network is gone. Every other file keeps no-store, because their whole
++   point is that the bytes on screen are the bytes on the wire now. */
++  const __CACHEABLE = new Set(["news.json"]);
++  const headers = { "x-file": file, "x-published-at": stamp || new Date().toISOString(), "x-content-sha256": hash, "x-cycle-at": cyc || "", "x-source": "repo-fresh", "x-repo-ref": "main", etag, "cache-control": (__CACHEABLE.has(file) ? "public, max-age=60, stale-if-error=86400" : "no-store") };
+   return new Response(text, { status: 200, headers: { ...headers, "content-type": "application/json", "access-control-allow-origin": "*", ...__lvExpose, ...__kvHdr() } });
+ }
+ // v119 (parent 2026-12-08 06:56Z): cycle_stamp.json is served from the repo, not from KV. The repo file is

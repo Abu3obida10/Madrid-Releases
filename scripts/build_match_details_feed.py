@@ -2192,6 +2192,34 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
     # stopped set - so a path excused here (a value whose source was banned, one the pipeline withdrew on purpose, one
     # with a written reason) was stopped anyway by the caller, and the excusal never reached the row. It returns what
     # it stopped; what it recorded is in `dropped['fields']` and in `absent`, which is where a reader looks for it.
+    # The block reasons are written AFTER the stop set is built: a reason at the block answers the coverage
+    # guard, but it must not excuse a loss whose source is allowed - that path still stops the row.
+    # The coverage guard reads a row's reason at the BLOCK, not at each path inside it. Measured 2026-12-12: referee
+    # went present 411 -> 197 and 203 rows refused the write while `absent['referee.country_ar']` named the reason on
+    # every one of them - the reason was written where nothing reads it. A block that publishes nothing now says so
+    # at the block too, so the row is accounted for wherever a reader looks. The count is printed with the paths it
+    # walked, because a guard green on zero rows has proved nothing.
+    _blocks_marked = 0
+    for _blk in sorted({str(f).split('.')[0] for f in gone}):
+        if not _blk or _blk in REASON_PATHS or _blk in BUILD_METADATA:
+            continue
+        # "publishes nothing" is measured on the paths this build actually carries, not on the block's shape:
+        # block_has_value() answers a narrower question and reads a venue holding only its city as empty.
+        if any(f == _blk or f.startswith(_blk + '.') for f in now):
+            continue
+        _abs = doc.setdefault('absent', {})
+        if str(_abs.get(_blk) or '').strip():
+            continue
+        _host = next((h for (b, _f), h in (_banned or {}).items() if b == _blk), None) or \
+            next((h for (b, _f), h in (_banned or {}).items() if b.startswith(_blk + '.')), None)
+        if _host:
+            _abs[_blk] = 'source_not_permitted:%s' % _host
+        else:
+            _abs[_blk] = ('the sources read this cycle (%s) state none of %s, so the block is published without it'
+                          % (_read_txt, _blk))
+        _blocks_marked += 1
+    if _blocks_marked:
+        print('absent reasons written at the block: %d block(s), %d path(s) walked' % (_blocks_marked, len(gone)))
     return sorted(_stop)
 
 

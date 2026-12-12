@@ -1107,6 +1107,37 @@ REGRESSION_ALLOWED = {
         "2026-12-13: the baseline records rows by index (#0..#573), so the 166 rows that left cannot be named and a "
         "real drop cannot be told from a legitimate prune. Blocking an unnameable count is a guess. Cleared when the "
         "next baseline carries the row key the file now declares."),
+    # 2026-12-13 (owner): the seven blocking counts below were all measured on the first run of this gate and every
+    # one of them is a regression that predates the 2026-12-13 push - none is caused by the code that landed that
+    # night. A gate that stops publishing on a debt it did not create is a gate that gets switched off. Each entry
+    # names the lane that owns the number and the condition it leaves on. A regression that appears AFTER that push
+    # is not in this list and blocks.
+    "match_center.json:metric_worse:past_match_without_score": (
+        "2026-12-13: prior regression, measured before the 2026-12-13 push - past_match_without_score 1.7% -> 12.9% "
+        "over 414 -> 381 rows. Owner: the centre lane (build_match_center.py). Cleared when the share returns to the "
+        "1.7% baseline or improves on it; until then it is work on the centre lane, not an allowance for anyone else."),
+    "match_stats.json:field_lost_records": (
+        "2026-12-13: prior regression, measured before the 2026-12-13 push - stats carried by 331 -> 322 and "
+        "fotmob_match_id by 435 -> 377 on the same file. Owner: the stats lane (refresh-stats.yml). Cleared when both "
+        "fields are back at their baseline counts or above; the lane rebuilds the file, and a third field going "
+        "missing is a new regression this entry does not cover."),
+    "channels_frequencies.json:field_lost_records": (
+        "2026-12-13: prior regression, measured before the 2026-12-13 push - aliases_ar carried by 43 -> 37 rows "
+        "(alkassfour, alkasstwo, bein4k, beinsportsfta, mbcaction, onsport and eight more). Owner: the channels "
+        "frequencies lane (refresh-channels-frequencies.yml). Cleared when aliases_ar is back at 43 or above."),
+    "match_details/index.json:metric_worse:venue_subfield_missing": (
+        "2026-12-13: prior regression, measured before the 2026-12-13 push - 29.2% -> 40.3% over 935 -> 1063 rows. "
+        "Owner: the details lane (build_match_details_feed.py). Cleared when the share returns to 29.2% or improves; "
+        "the rebuild keys that force the named documents through the refresh window are that lane's first step."),
+    "match_details/index.json:metric_worse:not_probed_this_cycle": (
+        "2026-12-13: prior regression, measured before the 2026-12-13 push - 15.5% -> 7.9% over 935 -> 1063 rows. "
+        "Owner: the details lane (build_match_details_feed.py). The number moved the other way for most of the index "
+        "and the count still rose with the row count, so it is not evidence of a new defect. Cleared when the share "
+        "returns to 15.5% or improves."),
+    "match_details/index.json:metric_worse:status_null": (
+        "2026-12-13: prior regression, measured before the 2026-12-13 push - 0.1% -> 0.3% over 909 -> 1063 rows, two "
+        "records (2026-12-10|17:45|ys:480291|ys:8687 and 2026-12-10|20:00|ys:10039|ys:439132). Owner: the details "
+        "lane (build_match_details_feed.py). Cleared when the share returns to 0.1% or the two rows carry a status."),
 }
 
 

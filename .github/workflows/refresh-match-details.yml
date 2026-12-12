@@ -147,10 +147,18 @@ jobs:
           # for the details build to read. A refusal leaves the file marked partial with the count and every reason,
           # and warns here instead of taking the run down: a partial day that says so is worth publishing, and the
           # next cycle replaces it.
-          set +e
-          python3 scripts/build_team_results_365.py > /tmp/team_results_365.log 2>&1
-          TEAM_RESULTS_RC=$?
-          set -e
+          # 2026-12-12 (parent): `set +e` does not disarm `trap ... ERR`. The trap fires on any failing simple
+          # command whatever errexit says, so this line - whose comment above promises it warns instead of taking
+          # the run down - was the line that took the run down four times in a row (11:29Z, 12:06Z, 12:33Z, 12:36Z).
+          # `if ! cmd` keeps the promise without touching the global trap: a failing command is an ordinary test
+          # result, so the ERR trap never sees it and the rest of the run continues.
+          # `if ! cmd; then rc=$?` would record 0: the `!` inverts the status the `$?` reads. The else branch is
+          # where the command's own status survives.
+          if python3 scripts/build_team_results_365.py > /tmp/team_results_365.log 2>&1; then
+            TEAM_RESULTS_RC=0
+          else
+            TEAM_RESULTS_RC=$?
+          fi
           tail -3 /tmp/team_results_365.log || true
           if [ "$TEAM_RESULTS_RC" -ne 0 ]; then
             echo "::warning::team results: exit $TEAM_RESULTS_RC - the file says partial; see /tmp/team_results_365.log"

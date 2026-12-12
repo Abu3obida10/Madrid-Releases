@@ -2,40 +2,40 @@
  "script": "madrid-live",
  "account": "152e50622e6cb8efa873c4d36203078d",
  "taken_from": "https://api.cloudflare.com/client/v4/accounts/152e50622e6cb8efa873c4d36203078d/workers/scripts/madrid-live",
- "taken_at_utc": "2026-12-12T09:07:00Z",
+ "taken_at_utc": "2026-12-12T10:13:32Z",
  "note": "The deployed payload exactly as the Cloudflare API returns it: multipart form-data, one part per module. Byte-exact, never re-formatted; sha256 below is of this file. 2026-12-12 07:13:28Z: deployed the ys-pause-ladder payload (build 2026-12-12T07:15Z#ys-pause-ladder). Pulled back at 09:14Z: all six module parts byte-identical to the upload. Verified on a real path: /debug reports the build tag and ys_urls.block, six of the eight routes 200 and the two x-wire routes still not_written_yet (the x-wire tick has never run - the script carries no cron trigger), HUB/LIVE/PUBLISH_KEY bindings intact. 2026-12-12 07:43:20Z: deployed the ys-pause-reset payload (build 2026-12-12T07:45Z#ys-pause-reset) - a build change clears a pause written by an older build. The upload carried the six parts in a different order than the previous payload and five of them were byte-identical to it; only worker.js changed (BUILD line plus the reset block). Verified on a real path: /debug reports build 2026-12-12T07:45Z#ys-pause-reset. 2026-12-12 08:42:16Z: deployed the ys-challenge payload (build 2026-12-12T08:20Z#ys-challenge). A Cloudflare challenge (\"Just a moment...\") is the bot layer classifying the egress IP, not a rate limit: it pauses ys verification 12 h, sets a latch the /debug route reports as challenge, writes one line, and does not retry. A plain 403 keeps the ladder. Five modules byte-identical, worker.js the only one that changed. 2026-12-12 09:03:34Z: deployed the pin-joint payload (build 2026-12-12T09:10Z#pin-joint - the tag was bumped at deploy time because the patch left BUILD unchanged, and a deploy nobody can name is a deploy nobody can measure). pinTick gathers every candidate pair under the same +-20 minute filter and PIN_NAME_MIN/PIN_NAME_MARGIN, sorts by score, and a claimed match cannot be taken twice: a row whose match is taken stays unpinned and records {key, rejected, sum, skipped: game_taken}. Only worker.js changed, 23 lines. 2026-12-12 09:03:34Z: deployed the pin-joint payload (build 2026-12-12T09:10Z#pin-joint - the tag was bumped at deploy time because the patch left BUILD unchanged). pinTick gathers every candidate pair under the same +-20 minute filter and PIN_NAME_MIN/PIN_NAME_MARGIN, sorts by score, and a claimed match cannot be taken twice: the row stays unpinned and records skipped: game_taken. Only worker.js changed. 2026-12-12 09:05:01Z: deployed P6 (build 2026-12-12T09:15Z#news-cacheable) - news.json is the one file served cacheable (public, max-age=60, stale-if-error=86400), because a launcher with no network had nothing to draw with no-store; every other file keeps no-store. Verified on the live route: news.json returns the cacheable header and live_ticks.json still returns no-store.",
  "sha256": "953a395ec0584be0eb3d3b420badda8ef4c2c84d20cf53272b1a07ef9ae4d41f",
  "bytes": 236568,
  "modules": [
   {
-   "name": "detail.js",
-   "sha256": "c808cff65bcb337e2c8286ffa4862c7d913605aa73f407d84c9cdaae34b02b1a",
-   "bytes": 6180
-  },
-  {
-   "name": "livescore.js",
-   "sha256": "0ecc3bb9333334e9636faa7dde1157e30b7903f6804be30624462d34f5a7fc42",
-   "bytes": 5984
-  },
-  {
-   "name": "parse.js",
-   "sha256": "ba39f41c9f66db2b5be27854a43225d4ba5161ae69656be473cbbb307336a0f0",
-   "bytes": 6851
-  },
-  {
    "name": "rss.js",
-   "sha256": "bae3d59b3078f23f8dcac38096af617e7762697843b01a74a1537c81de083f2f",
-   "bytes": 3146
+   "sha256": "a735bbcb3ec67848ee7cdcaa286629a2e4881895b75a6c7461c5a16f2c3713d8",
+   "bytes": 3013
   },
   {
    "name": "sources.js",
-   "sha256": "c290146eb9c32fcaed6104e6e0b3f7187afc76a398213919b7902a431908645e",
-   "bytes": 4248
+   "sha256": "14b62cf722077256bda9cafe13ea7f0979dfe74b5336c6e1a9a8fc0f9e37c686",
+   "bytes": 3770
   },
   {
    "name": "worker.js",
-   "sha256": "fa681cf24a191d63d910b4f98cb6d65ede007f283d50588032ed76132dca31ed",
-   "bytes": 209410
+   "sha256": "1bebc19d436c9d102bffdc23b21262af3ca6857899fe60d5838bb13f73f452ec",
+   "bytes": 213586
+  },
+  {
+   "name": "detail.js",
+   "sha256": "b3fc068bde3cddbe84cc1a0d3fe379f54cde6271a9509db2dc6cb31e0f5d7988",
+   "bytes": 6182
+  },
+  {
+   "name": "livescore.js",
+   "sha256": "7383597097793e4f345519dc6d64a2471685c9009a39aa5ccfcd4db7859011b1",
+   "bytes": 5986
+  },
+  {
+   "name": "parse.js",
+   "sha256": "ae8674a25d559f2cde02f36ea2f72ad3407e4e25ad93be8d3af34b0504ba5e72",
+   "bytes": 5922
   }
  ],
  "superseded": [

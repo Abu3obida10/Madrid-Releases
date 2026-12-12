@@ -216,6 +216,13 @@ jobs:
             # 2026-12-13 (owner): the keys a dispatch named are rebuilt here, before anything is
             # staged, so they ride the same commit as the rest of the build. A second push from this
             # lane is a second race, and the details feed has no reason to be a separate one.
+            # 2026-12-13 (owner): no dispatch needed. A key list left in data/rebuild_keys.txt is
+            # read by the ordinary cycle, so the rebuild happens on the next scheduled run. A key
+            # list in the dispatch input wins over the file; both empty is the ordinary rebuild.
+            if [ -z "${REBUILD_KEYS:-}" ] && [ -s data/rebuild_keys.txt ]; then
+              REBUILD_KEYS="$(cat data/rebuild_keys.txt)"
+              echo "CENTRE LANE: rebuild keys read from data/rebuild_keys.txt"
+            fi
             if [ -n "${REBUILD_KEYS:-}" ]; then
               printf '%s\n' "$REBUILD_KEYS" > /tmp/rebuild.txt
               echo "CENTRE LANE: rebuilding $(grep -c . /tmp/rebuild.txt) named match(es) in the details feed"

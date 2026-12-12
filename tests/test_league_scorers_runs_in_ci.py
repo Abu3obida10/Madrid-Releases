@@ -16,6 +16,8 @@ import sys
 import tempfile
 import unittest
 
+import yaml
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SCRIPT = os.path.join(ROOT, 'scripts', 'build_league_scorers.py')
@@ -110,31 +112,139 @@ class TheScorerWriteIsPublished(unittest.TestCase):
         self.text = open(os.path.join(ROOT, '.github', 'workflows', 'refresh-competition-tables.yml'),
                          encoding='utf-8').read()
 
+    # 2026-12-12 17:11 Cairo (owner): these three read a character window after a name in the raw YAML. A window is
+    # not a structure: it moves with any comment added above it, and it cannot tell a step's own condition from the
+    # next step's. The file is parsed now, and each test asks the question in the file's own terms - which step, and
+    # what its condition says.
+    def steps(self):
+        doc = yaml.safe_load(self.text)
+        return [st for job in (doc.get('jobs') or {}).values() for st in (job.get('steps') or [])]
+
+    def step(self, name):
+        for st in self.steps():
+            if str(st.get('name') or '') == name:
+                return st
+        self.fail('no step named %r in the workflow' % name)
+
     def test_the_scorer_step_is_gated_on_its_own_file(self):
-        block = self.text[self.text.index('name: Refresh the FotMob scorer lists'):][:600]
-        self.assertIn("steps.fresh.outputs.ls_skip != '1'", block)
+        condition = str(self.step('Refresh the FotMob scorer lists').get('if') or '')
+        self.assertIn('ls_skip', condition,
+                      'the scorer refresh must open on its own file, not on the other three')
 
     def test_the_commit_step_opens_for_the_scorer_step_too(self):
-        block = self.text[self.text.index('name: State, check, commit, push'):]
-        condition = block[:block.index('run:')]
-        self.assertIn("steps.fresh.outputs.ls_skip != '1'", condition,
+        condition = str(self.step('State, check, commit, push').get('if') or '')
+        self.assertIn('ls_skip', condition,
                       'the scorer step can write while this step is skipped, and then nothing is published')
 
     def test_the_published_file_is_verified_after_the_push(self):
-        verify = self.text[self.text.index('push_verify.py --files'):][:400]
-        self.assertIn('league_scorers.json', verify)
+        argv = None
+        for st in self.steps():
+            for line in str(st.get('run') or '').splitlines():
+                if 'push_verify.py --files' in line:
+                    argv = line.split()
+        self.assertIsNotNone(argv, 'no push_verify call in the workflow')
+        self.assertIn('league_scorers.json', argv,
+                      'the file is verified only if it is an argument to push_verify, not if the name appears near it')
 
 
     def test_the_retry_preserves_the_scorer_file(self):
-        # the retry resets the tree and copies only $BUILT back, so a file missing from that list is thrown away and
-        # the `no change` branch reports success. Measured on run 1796: league_scorers.json was built at 10:17:52Z
-        # and main kept a 2026-12-06 file.
-        built = self.text[self.text.index('BUILT="'):]
-        built = built[:built.index('\n')]
-        self.assertIn('league_scorers.json', built)
+        """Run the workflow's own preservation block and see whether the file survives a reset.
+
+        2026-12-12 17:10 Cairo (owner): this used to read the first line of `BUILT="` and assert the name was on it.
+        That measures text, not behaviour - and on main the file is added by a guarded `for _f` loop on the lines
+        after that one, so the test failed while the behaviour was right. A textual test cannot tell a name added
+        conditionally from a name missing, and it cannot see the `cp` that dies when an optional file is absent.
+
+        This runs the block the workflow runs: build the files, run the assignment and the guarded add, `cp $BUILT`
+        into a holding directory, reset the tree the way the retry does, copy the holding directory back, and ask
+        whether the built file is still the built one.
+        """
+        block = self.preservation_block()
+        with tempfile.TemporaryDirectory() as d:
+            repo = os.path.join(d, 'repo')
+            os.makedirs(repo)
+            env = dict(os.environ, HOME=d, DEDUP_FILE='', CUP_FILE='')
+            subprocess.run(['git', 'init', '-q', repo], check=True, env=env)
+            for name, body in (('league_scorers.json', 'OLD'), ('competition_scorers.json', 'OLD'),
+                               ('competition_standings.json', 'OLD'), ('player_names_ar.json', 'OLD')):
+                with open(os.path.join(repo, name), 'w') as f:
+                    f.write(body)
+            subprocess.run(['git', '-C', repo, 'add', '-A'], check=True, env=env)
+            subprocess.run(['git', '-C', repo, '-c', 'user.email=a@b', '-c', 'user.name=c',
+                            'commit', '-qm', 'base'], check=True, env=env)
+            # the run builds both files
+            for name in ('league_scorers.json', 'competition_scorers.json', 'competition_standings.json',
+                         'player_names_ar.json'):
+                with open(os.path.join(repo, name), 'w') as f:
+                    f.write('NEW')
+            run = subprocess.run(['bash', '-c', block], cwd=repo, env=env,
+                                 capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            # the retry: the tree goes back to main, then the holding directory is copied over it
+            subprocess.run(['git', '-C', repo, 'reset', '-q', '--hard', 'HEAD'], check=True, env=env)
+            subprocess.run(['bash', '-c', 'cp /tmp/built/* .'], cwd=repo, env=env, check=True)
+            with open(os.path.join(repo, 'league_scorers.json')) as f:
+                self.assertEqual(f.read(), 'NEW',
+                                 'the built scorer file was thrown away by the retry')
+
+    def test_an_absent_optional_file_does_not_stop_the_copy(self):
+        """The same block, on a run that did not produce league_scorers.json: `cp` must still succeed."""
+        block = self.preservation_block()
+        with tempfile.TemporaryDirectory() as d:
+            repo = os.path.join(d, 'repo')
+            os.makedirs(repo)
+            env = dict(os.environ, HOME=d, DEDUP_FILE='', CUP_FILE='')
+            for name in ('competition_scorers.json', 'competition_standings.json', 'player_names_ar.json'):
+                with open(os.path.join(repo, name), 'w') as f:
+                    f.write('NEW')
+            run = subprocess.run(['bash', '-c', block], cwd=repo, env=env,
+                                 capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+
+    def preservation_block(self):
+        """The workflow's own BUILT assignment through `cp $BUILT /tmp/built/`, as one shell script."""
+        start = self.text.index('BUILT="')
+        end = self.text.index('cp $BUILT /tmp/built/') + len('cp $BUILT /tmp/built/')
+        return self.text[start:end]
 
     def test_a_lost_write_is_not_green(self):
-        self.assertIn('built but not on main', self.text)
+        """Run the workflow's own `no change` branch on a tree whose built file differs from origin/main.
+
+        2026-12-12 17:11 Cairo (owner): this used to assert the sentence `built but not on main` appeared in the
+        YAML. That passes if the sentence sits in a comment, and fails if someone rewords the message while the
+        behaviour is right. The question is whether the step refuses to report success when main does not carry
+        what this run built, so the branch is executed.
+        """
+        block = self.lost_block()
+        with tempfile.TemporaryDirectory() as d:
+            repo = os.path.join(d, 'repo')
+            os.makedirs(repo)
+            env = dict(os.environ, HOME=d)
+            run = lambda *a, **k: subprocess.run(a, cwd=repo, env=env, capture_output=True, text=True, **k)
+            run('git', 'init', '-q', '.')
+            with open(os.path.join(repo, 'f.json'), 'w') as f:
+                f.write('ON MAIN')
+            run('git', 'add', '-A')
+            run('git', '-c', 'user.email=a@b', '-c', 'user.name=c', 'commit', '-qm', 'base')
+            # this run built something main does not carry, and staged nothing
+            with open(os.path.join(repo, 'f.json'), 'w') as f:
+                f.write('BUILT HERE')
+            out = subprocess.run(['bash', '-c', block], cwd=repo, env=env, capture_output=True, text=True)
+            self.assertNotEqual(out.returncode, 0,
+                                'the branch reported success while main does not carry the built file')
+
+    def lost_block(self):
+        """The `no change` branch: from the BUILT assignment through the LOST check, as one shell script."""
+        start = self.text.index('BUILT="')
+        if 'if [ -n "$LOST" ]' not in self.text:
+            self.fail('the workflow no longer refuses a lost write: there is no LOST check to run')
+        end = self.text.index('if [ -n "$LOST" ]')
+        body = []
+        for line in self.text[end:].splitlines(True):
+            body.append(line)
+            if line.strip() == 'fi' or line.strip().startswith('exit '):
+                break
+        return self.text[start:end] + ''.join(body)
 
 
 if __name__ == '__main__':

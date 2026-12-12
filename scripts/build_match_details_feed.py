@@ -7787,6 +7787,34 @@ def form_opponent_ar(doc, rec, srow):
                 row['opponent_ar_read_at_utc'] = (ti.get('form') or {}).get('read_at_utc') or ti.get('read_at_utc')
 
 
+def name_the_missing_team_name(doc, side, tid, tb):
+    """Say why a side of `teams` carries a block and no club name, instead of leaving the key out in silence.
+
+    Owner 2026-12-12 (parent): «٢٨١ صف في المستند اسم النادي للجهة دي فاضي … يا من المصدر، يا fallback من المركز وقت
+    البناء، ولو الاتنين مش متاحين الصف يتعلّم إن السبب `team_name_absent` مش إنه يخرج ساكت.»
+
+    Measured on the served tree at 2026-12-12T01:51Z: 77 sides carried a `teams.<side>` block holding a crest and
+    `provenance` and nothing else, with no `absent` entry anywhere - a club with no name, which reads the same as a
+    club with no coach and no key. 74 of the 77 have no team id on the row at all, 2 have an id and no club page, 1
+    is a document the index does not name. The name is the key the coach and the Arabic name hang off, so the row
+    says which of the three left it nameless rather than saying nothing.
+    """
+    block = (doc.get('teams') or {}).get(side)
+    if not isinstance(block, dict) or not block:
+        return 0
+    if str(block.get('name_latin') or '').strip():
+        return 0
+    if not str(tid or '').strip():
+        why = ('team_name_absent: this side has no team id on the row, so no club page was named and no name '
+               'could be read')
+    elif not tb:
+        why = 'team_name_absent: no club page was read for this team id'
+    else:
+        why = 'team_name_absent: the club profile and the team page both state no name'
+    doc.setdefault('absent', {})['teams.%s.name_latin' % side] = why
+    return 1
+
+
 def team_info_block(side, tid, club_profile, tb, crests, now=None):
     """What a source states about one club, for the info half of the details screen.
 
@@ -7807,7 +7835,14 @@ def team_info_block(side, tid, club_profile, tb, crests, now=None):
         out[key] = value
         prov[key] = pv(source, url, when)
 
-    put('name_latin', cp.get('name_latin'), S_CLUB_PROFILE, read.get('source_url'), read.get('read_at_utc'))
+    if cp.get('name_latin'):
+        put('name_latin', cp.get('name_latin'), S_CLUB_PROFILE, read.get('source_url'), read.get('read_at_utc'))
+    elif tb.get('name_latin'):
+        # The club profile has no entry for this id and the team page states the club's own name. The name is the key
+        # the coach and the Arabic name hang off (owner 2026-12-12), so it is taken from the page that states it
+        # rather than left empty beside a crest. Measured on the served tree at 2026-12-12T01:51Z: 77 sides carried a
+        # block with a crest and no name at all, and every one of them said nothing about why.
+        put('name_latin', tb.get('name_latin'), S_TEAM_PAGE, tb.get('source_url'), tb.get('read_at_utc'))
     put('country_code', cp.get('country_code'), S_CLUB_PROFILE, read.get('source_url'), read.get('read_at_utc'))
     put('city', cp.get('city'), S_CLUB_PROFILE, read.get('source_url'), read.get('read_at_utc'))
     put('colour', cp.get('colour'), S_CLUB_PROFILE, read.get('source_url'), read.get('read_at_utc'))
@@ -9076,6 +9111,7 @@ def main():
             info = team_info_block(side, tid, club_profile, tb, team_crests)
             if info:
                 doc.setdefault('teams', {})[side] = info
+                name_the_missing_team_name(doc, side, tid, tb)
             pb = players_block(side, tb, player_names_ar)
             if pb:
                 doc.setdefault('players', {})[side] = pb
@@ -10216,6 +10252,15 @@ def main():
         if carry_h2h_provenance(_doc, (h2h or {}).get(_mk)):
             cleared += 1
         cleared += drop_an_unverified_score(_doc, _centre_by_key.get(_mk))
+        # Owner 2026-12-12: a side of `teams` that carries a crest and no club name says why, on the documents this
+        # build builds AND the ones it carries - the carried ones reach this funnel for exactly this reason. The name
+        # is the key the coach and the Arabic name hang off, and 77 served sides said nothing at all about why theirs
+        # was missing.
+        _tname_rec = _centre_by_key.get(_mk) or {}
+        for _tname_side in ('home', 'away'):
+            _tname_tid = _tname_rec.get('%s_team_id' % _tname_side)
+            cleared += name_the_missing_team_name(_doc, _tname_side, _tname_tid,
+                                                  (team_blocks or {}).get(str(_tname_tid or '')) or None)
         star_rows_from_365 += star_block_from_365(_doc)['rows']
         star_portraits_attached += attach_star_photo_from_lineup(_doc)
         tokenised = tokenise_reason_values(_doc)

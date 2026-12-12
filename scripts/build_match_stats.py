@@ -716,7 +716,7 @@ def build_rows(fot, ys, fm_url, ys_url, read_at):
             if not same:
                 row['disagreement'] = True
         else:
-            row['status'] = 'single-source'
+            row['status'] = 'single_source'
         row['home'] = pretty(primary[0], primary_src)
         row['away'] = pretty(primary[1], primary_src)
         if key == 'pass_accuracy':

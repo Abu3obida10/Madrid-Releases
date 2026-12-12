@@ -119,6 +119,16 @@ between cycles, or asserted by a guard.
 occurrences) and bare `status` in 25 files (10,325), with different meanings in each. `match_center.json` carries
 both, and 424 rows say `not_started` in one and 467 in the other, two numbers for one word in one row.
 
+4.1b **`status` is the lifecycle's name, in every file.** A field whose meaning is "how well the kickoff time is
+corroborated" is not a `status`, even in a file that has no lifecycle in it: the dictionary registers `status` as the
+lifecycle vocabulary (§4.4), so a guard that applies the dictionary to `match_channels.matches[].status` refuses 779
+correct rows, and the reader who learns `status` in one file learns it wrong in the other. Measured 2026-12-11:
+`match_channels.json` carries `matches[].status` = `single-source`/`confirmed` (779 rows), and the same file carries
+`kickoff_agreement` and `kickoff_state` - three fields for kickoff corroboration, and one of them named after the
+lifecycle it is not. The rename is its own stage: the three fields do not hold the same vocabulary (the centre's
+`kickoff_state` says whether a time exists, `build_favorites` writes `kickoff_agreement` as
+`agree`/`disagree`/`unknown`), so merging them is a decision about meaning, not a rename.
+
 4.2 **One meaning, one spelling.** `single_source` and `single-source` are one word (1,695 + 3,608 rows today).
 `single_source_ysscores` and `single_source_ysscores_no_filgoal_row` are one meaning with a source name welded on.
 The dictionary module holds the spellings; a file that invents a variant fails §11.4.

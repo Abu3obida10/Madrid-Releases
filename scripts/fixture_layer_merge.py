@@ -143,7 +143,7 @@ def to_row(r):
         # match_channels' own status vocabulary for a kickoff: 'confirmed' or 'single-source'. 'two-source' was a
         # word this lane invented, so the row now says what every other row in the file says, and the layer's own
         # label rides in kickoff_state for the centre to read.
-        'status': 'single-source' if single else 'confirmed',
+        'status': 'single_source' if single else 'confirmed',
         'status_ar': 'الموعد من مصدر واحد' if single else 'الموعد مؤكد من مصدرين',
         'state_default': 'not_started', 'pairs': [], 'broadcasts': [], 'channel_state': 'not_yet',
         'channel_kind': None,

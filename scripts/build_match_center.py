@@ -1703,6 +1703,10 @@ PLAY_WINDOW = dt.timedelta(hours=3)
 
 # The corroboration labels the channels layer carries in its own status field. They are not a match state; they
 # belong in kickoff_state, where whoever wants them can read them and everyone else can ignore them.
+# 2026-12-11 (state contract §4.2): one spelling, `single_source`, and every writer emits it. The hyphenated key
+# stays in this table until every lane has republished once: a table that translates a legacy spelling into the one
+# word is not a second spelling in the output, and dropping the key now would drop the translation for rows still
+# served from a file built before the change. It goes in the commit after the last lane republishes.
 KICKOFF_LABELS = {'single-source': 'single_source', 'two-source': 'corroborated',
                   'single_source': 'single_source', 'corroborated': 'corroborated'}
 

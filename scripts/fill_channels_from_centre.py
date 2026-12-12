@@ -58,9 +58,9 @@ def side_ids(m):
 
 KICKOFF_WORDS = {
     'corroborated': ('confirmed', 'الموعد مؤكد من مصدرين'),
-    'single_source': ('single-source', 'الموعد من مصدر واحد'),
-    'recorded': ('single-source', 'الموعد من مصدر واحد'),
-    'corrected': ('single-source', 'الموعد من مصدر واحد'),
+    'single_source': ('single_source', 'الموعد من مصدر واحد'),
+    'recorded': ('single_source', 'الموعد من مصدر واحد'),
+    'corrected': ('single_source', 'الموعد من مصدر واحد'),
 }
 NO_READ_WORDS = ('no-source', 'الوقت مبدئي')
 

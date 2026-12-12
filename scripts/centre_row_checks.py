@@ -27,7 +27,7 @@ LATIN_CHANNEL = 'latin_channel'
 TESTS = (STATUS_VOCABULARY, STATUS_LABEL, STATUS_UNRESOLVED_REASON, BROADCASTS_ARRAY, EMPTY_CHANNEL, FAMILY_ROW,
          PLATFORM_LABEL, LATIN_CHANNEL)
 
-_LABELS = ('single-source', 'two-source', 'scheduled', 'confirmed', 'no-source', 'conflict')
+_LABELS = ('single_source', 'two_source', 'scheduled', 'confirmed', 'no_source', 'conflict')
 
 
 def has_channel(m):

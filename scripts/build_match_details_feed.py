@@ -8840,7 +8840,12 @@ def say_why_a_referee_block_is_missing(doc):
     writes is what decides which.
     """
     absent = doc.setdefault('absent', {})
-    if 'referee' in absent:
+    # 2026-12-12 19:24 (parent): `'referee' in absent` read a key holding null as a written reason. The published
+    # tree carries `absent.referee: null` on 203 rows whose referee came off a banned host, so this pass returned
+    # without saying anything, and coverage_lost - which asks whether the entry is truthy - counted all 203 as a
+    # silent loss and refused the write. The build has not published since 12:26:50Z because of that null. The
+    # question is whether a reason is written, not whether a key exists.
+    if str(absent.get('referee') or '').strip():
         return 0
     if _referee_name_is_publishable(doc.get('referee')):
         return 0
@@ -8880,7 +8885,9 @@ def say_why_a_block_is_missing(doc):
     for field in HAS_FIELDS:
         # the same question the coverage state asks, so a block cannot be `present` for the counter and empty for the
         # reason: `path_carries_value` read a referee block holding one unusable name as a value.
-        if block_has_value(field, doc.get(field)) or field in absent:
+        # 2026-12-12 19:24 (parent): the same null-is-not-a-reason rule as the referee pass below. A field whose
+        # `absent` entry exists but holds null says nothing, and `coverage_lost` reads it as saying nothing.
+        if block_has_value(field, doc.get(field)) or str(absent.get(field) or '').strip():
             continue
         absent[field] = ('unrecorded: this build has no value at this path and no read this cycle states one, and '
                          'nothing recorded why - the absence is a defect to name, not a silence to keep')

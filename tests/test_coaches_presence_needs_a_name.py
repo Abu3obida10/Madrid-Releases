@@ -42,8 +42,22 @@ class ABlockIsNotAValue(unittest.TestCase):
         self.assertTrue(B.block_has_value('coaches', True))
         self.assertFalse(B.block_has_value('coaches', False))
 
-    def test_other_blocks_keep_the_plain_test(self):
-        self.assertTrue(B.block_has_value('referee', {'name_latin': 'Abdou Abdel Mefire'}))
+    def test_a_referee_counts_when_its_name_may_be_published(self):
+        # 2026-12-12: `referee` got a rule of its own (`_referee_name_is_publishable`) and this test kept the plain
+        # one, so it has been red on main since: a Latin name with no recorded permitted source is not a referee a
+        # reader may use, and counting it as one published 8 fixtures inside 72 hours with `coverage.referee:
+        # present` and no usable name. Measured on the served index at 12:26:50Z: of the 527 rows counted absent on
+        # the referee, 0 hold a Latin name at all - all 527 carry no referee block - so the rule changes no number
+        # today and the expectation was the stale half, not the rule.
+        self.assertTrue(B.block_has_value('referee', {'name_ar': 'محمد عادل'}))
+        self.assertTrue(B.block_has_value('referee', {
+            'name_latin': 'Abdou Abdel Mefire',
+            'provenance': {'name_latin': {'source_url': 'https://www.365scores.com/game/1'}}}))
+        self.assertFalse(B.block_has_value('referee', {'name_latin': 'Abdou Abdel Mefire'}),
+                         'a Latin name with no recorded source is not a permitted source')
+        self.assertFalse(B.block_has_value('referee', {
+            'name_latin': 'Abdou Abdel Mefire',
+            'provenance': {'name_latin': {'source_url': 'not_permitted_source'}}}))
         self.assertFalse(B.block_has_value('referee', None))
 
 

@@ -115,7 +115,7 @@ class AnEmptyRefereeSaysWhichEmptyItIs(unittest.TestCase):
         rec = {'match_key': 'k'}
         self.assertEqual(B.settle_referee(rec, [{'referee': None, 'source_url': 'u', 'read_at_utc': 't'}]),
                          B.REFEREE_PAGE_HAS_NONE)
-        self.assertEqual(rec['referee_ar_absent'], 'page_has_no_referee')
+        self.assertEqual(rec['referee_ar_absent'], 'sources_read_none_named_one')
 
     def test_a_latin_name_is_not_an_arabic_name(self):
         rec = {'match_key': 'k'}

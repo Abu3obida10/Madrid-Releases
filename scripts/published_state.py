@@ -424,6 +424,7 @@ ABSENCE_FROM_LEGACY = {
     'not_announced': ('absent', 'not_published_yet'),
     'not_announced_yet': ('absent', 'not_published_yet'),
     'page_has_no_referee': ('absent', 'page_has_no_block'),
+    'sources_read_none_named_one': ('absent', 'source_states_none'),
     'page_has_no_stadium': ('absent', 'page_has_no_block'),
     'page_has_no_round': ('absent', 'page_has_no_block'),
     'source_publishes_no_commentator': ('absent', 'source_states_none'),

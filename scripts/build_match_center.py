@@ -66,6 +66,9 @@ VENUE_REF = os.path.join(ROOT, 'data', 'match_venue_ref.json')
 # the commentators/details lane's own read of each fixture's page: a build input read from the tree
 VENUE_FILL = os.path.join(ROOT, 'pipeline', 'venue_fill.json')
 REFEREE_FILL = os.path.join(ROOT, 'pipeline', 'referee_fill.json')
+# The one place an Arabic spelling for a referee is kept (`scripts/build_referee_names.py` writes it). Every entry
+# names how the spelling was obtained (`name_ar_source`), and a reviewed one names who reviewed it and when.
+REFEREE_AR_TABLE = os.path.join(ROOT, 'data', 'referee_names_ar.json')
 COMMENTATOR_ABSENT = os.path.join(ROOT, 'pipeline', 'commentator_absent.json')
 # `read_not_delivered` is our own gap - a page this repo read printed a name the row
 # does not carry. It says nothing about the commentator, so it never becomes the card's sentence: a card reading
@@ -3332,39 +3335,67 @@ def load_referee_fill():
     return {r['match_key']: r for r in (doc.get('rows') or []) if r.get('match_key')}
 
 
-def load_referee_ar_filled(path=None):
-    """Latin referee name -> the Arabic spelling read off a live page, or {} when the file is absent.
+def load_referee_ar_table(path=None):
+    """Folded Latin referee name -> the curated Arabic entry, or {} when the table is absent.
 
-    2026-12-12 (parent): in a 72-hour window 47 fixtures carried a referee, 36 had both spellings and 11 had the Latin
-    only, so those 11 printed a Latin name inside an Arabic screen. Each entry in this file was read from a page today
-    and carries that page; nothing here is a transliteration and nothing is guessed.
+    2026-12-12 (parent): `referee_ar_filled.json` sat beside the curated table and disagreed with it. It was a flat
+    map with no page and no read time behind any entry, while its own docstring said each entry "was read from a page
+    today and carries that page". Measured on the served centre: 13 rows published a name from it, every one of them
+    also marked `referee_ar_unwitnessed`, and 6 of the 11 spellings it held contradicted the curated table - including
+    one where the curated table says a source stated the other spelling. One truth, so this reads the curated table
+    and nothing else.
+
+    The table's own key is the folded Latin name and `name_latin` holds the spelling as read, so the lookup folds.
+    An entry whose two sources disagree (`state: conflict`) is skipped: a name no source agrees on is not published.
     """
-    path = path or os.path.join(ROOT, 'referee_ar_filled.json')
+    path = path or REFEREE_AR_TABLE
     try:
         with open(path, encoding='utf-8') as fh:
             doc = json.load(fh)
     except (OSError, ValueError):
         return {}
-    return {str(k).strip(): str(v).strip() for k, v in (doc or {}).items() if k and v}
+    out = {}
+    for key, entry in (doc.get('entries') or {}).items():
+        if not isinstance(entry, dict) or entry.get('state') == 'conflict':
+            continue
+        name_ar = (entry.get('name_ar') or '').strip()
+        if not name_ar or not ARABIC_RE.search(name_ar):
+            continue
+        out[str(key).strip().lower()] = {
+            'name_ar': name_ar,
+            'name_ar_source': entry.get('name_ar_source'),
+            'source_url': entry.get('source_url'),
+            'read_at_utc': entry.get('read_at_utc'),
+            'reviewed_at': entry.get('reviewed_at'),
+            'reviewed_by': entry.get('reviewed_by'),
+            'name_latin': entry.get('name_latin'),
+        }
+    return out
 
 
-def apply_referee_ar_lookup(rec, table):
-    """Fill an empty referee_ar from the map, keyed by the Latin name exactly as the centre carries it.
+def apply_curated_referee_ar(rec, table):
+    """Fill an empty `referee_ar` from the curated table, with how the spelling was obtained on the row.
 
-    It fills an empty field and never replaces a name that is already there, and it does nothing when the Latin name is
-    not in the map - a referee named wrong is worse than one absent, because nobody can tell it is wrong.
+    It fills an empty field and never replaces a name that is already there. The provenance it writes is what the
+    entry actually holds: a page and a read time for a spelling a source stated, and the reviewer and the review date
+    for a spelling a person reviewed. It never writes a read time the entry does not carry, and `name_ar_source` says
+    which of the two the row got, so a count of "names with a source" can be split instead of claimed.
     """
     if (rec.get('referee_ar') or '').strip():
         return 0
     latin = (rec.get('referee_latin') or '').strip()
     if not latin:
         return 0
-    value = table.get(latin)
-    if not value or not ARABIC_RE.search(value):
+    entry = table.get(latin.lower())
+    if not entry:
         return 0
-    rec['referee_ar'] = value
-    rec['referee_ar_provenance'] = {'source': 'referee_ar_filled.json', 'source_label': 'referee_ar_filled.json',
-                                    'key': latin}
+    rec['referee_ar'] = entry['name_ar']
+    prov = {'source': 'data/referee_names_ar.json', 'source_label': 'data/referee_names_ar.json',
+            'key': latin, 'name_ar_source': entry.get('name_ar_source')}
+    for k in ('source_url', 'read_at_utc', 'reviewed_at', 'reviewed_by'):
+        if entry.get(k):
+            prov[k] = entry[k]
+    rec['referee_ar_provenance'] = prov
     return 1
 
 
@@ -4370,14 +4401,34 @@ def apply_venue_fill(rec, vf):
 # "no referee" when the truth is "nobody read one".
 REFEREE_REMOVED = 'removed_unwitnessed'
 REFEREE_NOT_READ = 'not_read'
-REFEREE_PAGE_HAS_NONE = 'page_has_no_referee'
+# 2026-12-12 (parent): the word said "the page" about a row two or three sources had been read for. The state is
+# about every source read for the field, so it names them.
+REFEREE_PAGE_HAS_NONE = 'sources_read_none_named_one'
 REFEREE_LATIN_ONLY = 'named_in_latin_only'
 
 
 def referee_witnessed(rec):
-    """A referee name is witnessed when the row says which page it was read off and when that read happened."""
+    """A referee name is witnessed when the row can say where it came from.
+
+    Two kinds, and the row says which: a spelling a page stated carries the page and the read time, and a spelling a
+    person reviewed carries the reviewer and the review date. A name with neither is not witnessed - that is what the
+    flat map was, and a count that mixes the two is not a count of names read off a page.
+    """
     prov = rec.get('referee_ar_provenance') or {}
-    return bool(prov.get('source_url') and prov.get('read_at_utc'))
+    if prov.get('source_url') and prov.get('read_at_utc'):
+        return True
+    return bool(prov.get('name_ar_source') == 'reviewed_transliteration'
+                and prov.get('reviewed_by') and prov.get('reviewed_at'))
+
+
+def referee_witness_kind(rec):
+    """'page' when a page stated the name, 'review' when a person reviewed the spelling, else None."""
+    prov = rec.get('referee_ar_provenance') or {}
+    if prov.get('source_url') and prov.get('read_at_utc'):
+        return 'page'
+    if prov.get('name_ar_source') == 'reviewed_transliteration' and prov.get('reviewed_by') and prov.get('reviewed_at'):
+        return 'review'
+    return None
 
 
 def _set_absent(rec, field, state):
@@ -4399,7 +4450,7 @@ def referee_page_state(pages):
     """What the pages read for this fixture said about the referee, when the row holds no name.
 
     Returns named_in_latin_only when a page names a referee and no page names one in Arabic (a Latin name is not a
-    name this file may print), page_has_no_referee when pages were read and none of them names one, and not_read when
+    name this file may print), sources_read_none_named_one when every source read was read and none of them names one, and not_read when
     no page was read at all.
     """
     read = False
@@ -4432,7 +4483,7 @@ def settle_referee(rec, pages=()):
     `<field>_dropped` record `guard_fields` reads as a justified drop), and `referee_ar_absent` says why.
 
     The other half of the rule is the blank: an empty referee_ar on its own reads as "this match has no referee".
-    So an empty field carries one of three states instead - not_read, page_has_no_referee, or named_in_latin_only.
+    So an empty field carries one of three states instead - not_read, sources_read_none_named_one, or named_in_latin_only.
 
     Returns the state written to referee_ar_absent, or 'witnessed' when the row keeps its name.
 
@@ -5160,6 +5211,33 @@ def load_match_details_referees():
     return out
 
 
+def load_match_details_referee_unread():
+    """match_key -> the sources the details lane records as never read for that fixture's referee.
+
+    A state that says "no source named one" is only true when every source was read. The details row records which
+    ones were not (`coverage.referee.not_read`), and a row with one of those carries `not_read` instead - the gap is
+    ours, and saying "none named one" would blame the sources for it.
+    """
+    out = set()
+    try:
+        names = sorted(os.listdir(MATCH_DETAILS_DIR))
+    except OSError:
+        return out
+    for fn in names:
+        if not fn.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(MATCH_DETAILS_DIR, fn), encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        k = d.get('match_key')
+        cov = (d.get('coverage') or {}).get('referee') or {}
+        if k and (cov.get('not_read') or []):
+            out.add(k)
+    return out
+
+
 def apply_details_referee(rec, dr):
     """The referee the details lane read off a page, where the centre has none of its own.
 
@@ -5337,6 +5415,7 @@ def settle_referee_line(rec):
         return rec['referee_ar_absent']
     if not generated and referee_witnessed(rec):
         rec.pop('referee_ar_absent', None)
+        rec['referee_ar_witness'] = referee_witness_kind(rec)
         return REFEREE_NAMED
     reason = REFEREE_ABSENT_GENERATED if generated else REFEREE_ABSENT_REMOVED
     held = rec.get('referee_dropped') if isinstance(rec.get('referee_dropped'), dict) else {}
@@ -5976,7 +6055,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     prev_rows = prev_doc.get('matches') or []
     idx = Index(prev_rows)
     vf_by_key = load_venue_fill()
-    _ref_ar_filled = load_referee_ar_filled()
+    _ref_ar_table = load_referee_ar_table()
     rf_by_key = load_referee_fill()
     ca_by_key = load_commentator_absent()
     fg_commentators = load_filgoal_commentators()
@@ -6095,7 +6174,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
-        apply_referee_ar_lookup(rec, _ref_ar_filled)
+        apply_curated_referee_ar(rec, _ref_ar_table)
         fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
@@ -6155,7 +6234,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         venue_filled[0] += apply_venue_ref(rec, vr_of(rec))
         venue_filled[0] += apply_venue_fill(rec, vf_by_key.get(rec.get('match_key')))
         apply_referee_fill(rec, rf_by_key.get(rec.get('match_key')))
-        apply_referee_ar_lookup(rec, _ref_ar_filled)
+        apply_curated_referee_ar(rec, _ref_ar_table)
         fill_commentator_from_pairs(rec)
         apply_commentator_absent(rec, ca_by_key.get(rec.get('match_key')))
         apply_commentator_dispute(rec, fg_record_for(fg_commentators, rec))
@@ -6287,7 +6366,7 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         _pages = [p for p in (vr_of(rec), ys_of(rec), lv_of(rec)) if isinstance(p, dict)]
         _state = settle_referee(rec, _pages)
         _ref[_state] = _ref.get(_state, 0) + 1
-    print('referee: witnessed %d | removed_unwitnessed %d | not_read %d | page_has_no_referee %d | '
+    print('referee: witnessed %d | removed_unwitnessed %d | not_read %d | sources_read_none_named_one %d | '
           'named_in_latin_only %d' % (_ref.get('witnessed', 0), _ref.get(REFEREE_REMOVED, 0),
                                       _ref.get(REFEREE_NOT_READ, 0), _ref.get(REFEREE_PAGE_HAS_NONE, 0),
                                       _ref.get(REFEREE_LATIN_ONLY, 0)))
@@ -6492,10 +6571,22 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     # the cell the screen draws: a name a page stated, and a state on every row that has none. Runs after the scope
     # drop and after every guard that can take a name off a row, on the final row set, so the counts are the served
     # file's own and a name a guard removed cannot reappear here.
+    # 2026-12-12 (parent): the Arabic spelling comes from the curated table, and it is applied here - after every
+    # pass that writes `referee_latin` (the venue reference and the details feed) and before the cell settle, so the
+    # state the row publishes follows the name it publishes instead of contradicting it.
+    _ref_ar_table = load_referee_ar_table()
+    _ref_curated = 0
+    _ref_cells_fixed = [0]
+    for rec in out:
+        _ref_curated += apply_curated_referee_ar(rec, _ref_ar_table)
+    if _ref_curated:
+        print('referee_ar filled from data/referee_names_ar.json: %d row(s) of %d' % (_ref_curated, len(out)))
+
     _pub = {}
     _ref_repaired = 0
     _ref_latin = 0
     _drl_by_key = load_match_details_referee_latin()
+    _ref_unread = load_match_details_referee_unread()
     for rec in out:
         # the repair is decided on the row as it arrives, not on the state the settle returns: a row that also holds a
         # witnessed Latin name comes back as `named_in_latin_only`, and reading that as "nothing to repair" would
@@ -6512,6 +6603,11 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
             if _dr and apply_details_referee(rec, _dr):
                 _ref_repaired += 1
                 _st = settle_referee_line(rec)
+            elif apply_curated_referee_ar(rec, _ref_ar_table):
+                # the name came off because nothing on the row could say where it came from, and the curated table
+                # holds this referee with its source on the entry: the row takes that one instead of going empty.
+                _ref_curated += 1
+                _st = settle_referee_line(rec)
         if not (rec.get('referee_ar') or '').strip():
             if apply_details_referee_latin(rec, _drl_by_key.get(rec.get('match_key'))):
                 _ref_latin += 1
@@ -6523,6 +6619,23 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
                     ((rec.get('referee_latin_provenance') or {}).get('source_url')):
                 rec['referee_ar_absent'] = REFEREE_LATIN_ONLY
                 _st = REFEREE_LATIN_ONLY
+                # 2026-12-12 (parent): the row says which gap it is. `named_in_latin_only` on its own leaves a reader
+                # unable to tell a referee nobody has an Arabic spelling for from one the build has not looked up,
+                # so a Latin name the curated table does not hold says `no_source` beside the state.
+                if not _ref_ar_table.get(((rec.get('referee_latin') or '').strip()).lower()):
+                    rec['referee_ar_absent_reason'] = 'no_source'
+                else:
+                    rec.pop('referee_ar_absent_reason', None)
+            elif rec.get('match_key') in _ref_unread:
+                # a source for this field was never read, so "none named one" is not something this build can say
+                rec['referee_ar_absent'] = REFEREE_NOT_READ
+                _st = REFEREE_NOT_READ
+        # the cell holds a name or a state, never both: a row that publishes a name and says the name is absent is
+        # the contradiction the late map fill left behind on 13 rows of the served centre.
+        if (rec.get('referee_ar') or '').strip() and rec.get('referee_ar_absent'):
+            rec.pop('referee_ar_absent', None)
+            _ref_cells_fixed[0] += 1
+            _st = REFEREE_NAMED
         _pub[_st] = _pub.get(_st, 0) + 1
     if _ref_repaired:
         print('referee cell: %d row(s) repaired from match_details after an unwitnessed name came off the cell'
@@ -6530,8 +6643,10 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
     if _ref_latin:
         print('referee cell: %d Latin name(s) carried from match_details for a row with no Arabic name, each with the '
               'page and the read time behind it' % _ref_latin)
+    if _ref_cells_fixed[0]:
+        print('referee cell: %d row(s) carried a name and an absence at once, the absence came off' % _ref_cells_fixed[0])
     print('referee cell: named %d | removed_unwitnessed %d | removed_generated %d | not_read %d | '
-          'page_has_no_referee %d | named_in_latin_only %d | not_published %d' % (
+          'sources_read_none_named_one %d | named_in_latin_only %d | not_published %d' % (
               _pub.get(REFEREE_NAMED, 0), _pub.get(REFEREE_ABSENT_REMOVED, 0), _pub.get(REFEREE_ABSENT_GENERATED, 0),
               _pub.get(REFEREE_NOT_READ, 0), _pub.get(REFEREE_PAGE_HAS_NONE, 0), _pub.get(REFEREE_LATIN_ONLY, 0),
               _pub.get('not_published', 0)))
@@ -7715,11 +7830,9 @@ def main(argv=None):
     # at 5181), and a lookup placed beside one of them runs before the others have spoken. Measured on Lazio x Roma:
     # referee_latin F. Maresca was on the row and referee_ar stayed null. So the map is applied last, over every row,
     # where the Latin name is whatever the build finally decided.
-    _ref_ar_filled_final = load_referee_ar_filled()
-    _ref_filled = 0
-    for _m in (doc.get('matches') or []):
-        _ref_filled += apply_referee_ar_lookup(_m, _ref_ar_filled_final)
-    print('referee_ar filled from referee_ar_filled.json: %d row(s) of %d' % (_ref_filled, len(doc.get('matches') or [])))
+    # the curated-table fill used to run here, after the referee cell had already settled. That is what published a
+    # row carrying `referee_ar` and `referee_ar_absent` at once: the fill wrote the name back over a state the settle
+    # had just set. It now runs before the cell settle (see `_ref_curated` above), so the settle is the last writer.
     changed, marker = save_feed(CENTER, doc)
     _glyph = arabic_fields.normalise_arabic_letters(doc)
     print('arabic_chars_without_glyph: before %s -> after %s (%d string(s) rewritten over %d row(s))'

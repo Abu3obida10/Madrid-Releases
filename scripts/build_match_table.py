@@ -416,6 +416,71 @@ def fill_ties_from_the_file(doc):
     return named, untied
 
 
+WEAK_BINDING = 'arabic_name'
+
+
+def _binding_rank(row):
+    """How much evidence holds this row's ys_team_id: a catalogue, nothing, or the Arabic name alone."""
+    ev = [str(x) for x in (row.get('ys_team_id_bound_by') or [])]
+    if not ev:
+        return 1                     # an id with no provenance is not evidence of anything better than itself
+    if all(e == WEAK_BINDING for e in ev):
+        return 0                     # a name is not an identity
+    return 2
+
+
+def enforce_one_cid_per_ys_id(doc, verbose=True):
+    """One ys id belongs to one 365 competitor id in a build.
+
+    Measured on the served match_table.json 2026-12-12: 322 ys ids against 324 competitor ids, and two ys ids
+    carried two competitor ids each - 165255 was تاي بورت (7769, bound by four catalogues) and إيه إس بورت (90291,
+    bound by the Arabic name alone), and 101665 was الفيصلي of the Saudi league (8949, by name) and الفيصلي of the
+    AFC Champions League 2 (8276, with no provenance). A name is not an identity: «إيه إس بورت» matched a Thai club
+    and «الفيصلي» matched the other country's club of the same name, and a row credited to the wrong club is worse
+    than a row with no id, because the id is what every join follows.
+
+    The strongest evidence keeps the id. A binding that rests on the Arabic name alone never beats any other
+    evidence, and when every claimant is equally weak none of them keeps it. A row that loses the id keeps its own
+    name and its competitor id, loses a crest that came from the ys id with it, and says why on itself, so the
+    publish guard can read the loss as the decision it is instead of a value that went missing.
+    """
+    by = {}
+    for t in doc.get('tables') or []:
+        for r in (t.get('rows') or []):
+            tid = str(r.get('ys_team_id') or '')
+            cid = str(r.get('source_competitor_id') or '')
+            if tid and cid:
+                by.setdefault(tid, []).append((t, r, cid))
+    dropped = 0
+    for tid, rows in by.items():
+        cids = {c for _t, _r, c in rows}
+        if len(cids) < 2:
+            continue
+        best = max(_binding_rank(r) for _t, r, _c in rows)
+        winners = {c for _t, r, c in rows if _binding_rank(r) == best}
+        keep = next(iter(winners)) if len(winners) == 1 else None
+        for _t, r, cid in rows:
+            if keep is not None and cid == keep:
+                continue
+            r['ys_team_id_dropped'] = {
+                'id_was': tid,
+                'kept_by': keep,
+                'claimants': sorted(cids),
+                'rule': ('two 365 competitor ids claimed this ys id; the binding with the stronger evidence keeps it'
+                         if keep else
+                         'two 365 competitor ids claimed this ys id with the same evidence, so no row keeps it'),
+            }
+            r['ys_team_id'] = None
+            r.pop('ys_team_id_bound_by', None)
+            if 'ysscores.com' in str(r.get('crest') or ''):
+                r['crest'] = None
+                r['crest_source'] = None
+            dropped += 1
+    if verbose and dropped:
+        print('ys_team_id: %d row(s) lost an id two competitor ids claimed (the stronger binding keeps it)' % dropped)
+    return dropped
+
+
 def fill_ids(doc, verbose=True):
     """Fill a row's ys_team_id from the ids this repo already holds, and only when they agree on one.
 
@@ -595,7 +660,8 @@ def main():
         # A builder step, not a hand edit: the published file is changed here by the same rule the build uses,
         # without one network read, so a table nobody re-fetches today still stops losing its id.
         filled = fill_ids(doc)
-        if '--write' in sys.argv and filled:
+        withdrawn = enforce_one_cid_per_ys_id(doc)
+        if '--write' in sys.argv and (filled or withdrawn):
             mark_written(doc)                      # a write, not a build: built_at keeps the last real build
             tmp = TABLE + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
@@ -824,6 +890,7 @@ def main():
     # non-null values than the file it replaces
     _named = feed_stamp.reapply_team_names_on_tables(doc)
     fill_ids(doc)
+    enforce_one_cid_per_ys_id(doc)
     if _named is not None:
         # the rows of a table this run did not rebuild are carried forward, so their names are decided here too,
         # and each row is stamped with the build time of the table it came from (None when the table has none).
@@ -869,7 +936,13 @@ def main():
         _was = _before_by.get(_k) or {}
         _now = _after_by.get(_k) or {}
         _row = dict(_d, id_was=_was.get('ys_team_id'), id_now=_now.get('ys_team_id'))
-        if _d['field'] == 'ys_team_id_bound_by' and str(_row['id_was'] or '') == str(_row['id_now'] or ''):
+        if _d['field'] == 'ys_team_id' and _now.get('ys_team_id_dropped'):
+            _why = _now['ys_team_id_dropped']
+            _metadata.append(dict(_row, reason='this ys id was claimed by two 365 competitor ids (%s) and this row '
+                                               'does not hold the stronger binding: %s'
+                                               % (', '.join(str(c) for c in _why.get('claimants') or []),
+                                                  _why.get('rule'))))
+        elif _d['field'] == 'ys_team_id_bound_by' and str(_row['id_was'] or '') == str(_row['id_now'] or ''):
             if team_id_fill.lookup(_fill_map_now, _was.get('name_ar')) is None:
                 _metadata.append(dict(_row, reason='no catalogue binds this name to an id, so this build has no '
                                                    'source to record: the old record came from a path this build '

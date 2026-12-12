@@ -1763,6 +1763,57 @@ def _host_of_a_url(url):
         return ''
 
 
+# The owner's rule (2026-12-12): the ban is on the source, not on the fact. A value a permitted source can supply is
+# re-sourced and stays; a value whose only source is on the banned list comes off the card. These are the fields the
+# owner named as carrying no permitted source at all: a club colour and a coach's photo. They are dropped, and the row
+# keeps the value and the host in a `_dropped` record, the same shape a referee name that came off the card leaves.
+BANNED_SOURCE_DROPPED_FIELDS = frozenset(('colour', 'photo'))
+
+
+def drop_a_value_whose_only_source_is_banned(doc):
+    """Take off the card every value in BANNED_SOURCE_DROPPED_FIELDS whose own provenance names a banned host.
+
+    The test is the field's own provenance record, not the document and not the block: a coach photo a permitted
+    source supplied carries no `value_source_banned_host` on `provenance.photo` and is left exactly as it is. Measured
+    on the published tree at f90bcb960: 1,751 coach photos were filled and 1,688 of them named a banned host, so this
+    must drop 1,688 and leave 63.
+
+    Runs last, after every pass that can write one of these fields, and before the document is written.
+    """
+    dropped = []
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            prov = node.get('provenance')
+            if isinstance(prov, dict):
+                for field in BANNED_SOURCE_DROPPED_FIELDS:
+                    rec = prov.get(field)
+                    if not isinstance(rec, dict) or not rec.get('value_source_banned_host'):
+                        continue
+                    value = node.get(field)
+                    if value in (None, '', [], {}):
+                        continue
+                    kept = {'reason': 'value_source_banned_host',
+                            'value': value,
+                            'host': rec.get('value_source_banned_host')}
+                    if rec.get('source'):
+                        kept['named_by'] = rec['source']
+                    kept['provenance'] = dict(rec)
+                    node[field] = None
+                    node[field + '_dropped'] = kept
+                    dropped.append('%s.%s' % (path.strip('.'), field))
+            for k, v in node.items():
+                if k == 'provenance':
+                    continue
+                walk(v, path + '.' + k)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, path + '[]')
+
+    walk(doc, '')
+    return dropped
+
+
 def a_forbidden_source_is_recorded_not_erased(doc):
     """Record every reference to a page the policy forbids, and keep on the row what it held.
 
@@ -10692,6 +10743,9 @@ def main():
                                      ensure_ascii=False)
             say_why_a_block_is_missing(_d)
             stamp_data_as_of(_d)
+            # the last word on a banned source: whatever wrote the value, it does not leave this build published.
+            if drop_a_value_whose_only_source_is_banned(_d):
+                _changed = True
             if json.dumps([_d.get('data_as_of'), _d.get('data_as_of_absent')], sort_keys=True,
                           ensure_ascii=False) != _age_before:
                 _changed = True

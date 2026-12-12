@@ -9096,6 +9096,16 @@ def a_referee_with_no_arabic_name_says_why(doc, centre_row=None):
             return 1
         return 0
     if (blk.get('name_ar_absent') or '').strip():
+        # The block already says why it has no Arabic, and the row has to carry that sentence too: the coverage
+        # guard reads the row's `absent`, not the block's note. Measured on 2026-12-12: 208 rows whose referee name
+        # was retired by the transliteration rule kept `named_in_latin_only` on the block, the row said nothing, and
+        # the guard read all 208 as facts lost with no account and refused the whole write.
+        absent = doc.get('absent')
+        if not isinstance(absent, dict):
+            absent = doc['absent'] = {}
+        if not any(k == 'referee' or str(k).startswith('referee.') for k in absent):
+            absent['referee'] = blk['name_ar_absent']
+            return 1
         return 0
     absent = doc.get('absent')
     if isinstance(absent, dict) and any(k == 'referee' or str(k).startswith('referee.') for k in absent):

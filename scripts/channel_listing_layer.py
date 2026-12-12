@@ -1010,7 +1010,9 @@ def apply_layer(args=None):
                             pass
                         changed = True
                     break
-                added += _add_remaining_channels(row, rec, ids)
+                _n = _add_remaining_channels(row, rec, ids)
+                added += _n
+                changed = changed or bool(_n)
                 continue
             # a disagreement: the published value keeps the field the app reads, both values are recorded
             already_conflict = any(
@@ -1049,13 +1051,17 @@ def apply_layer(args=None):
             if channel_key(ch) not in pair_keys:
                 row.setdefault('pairs', []).append(pair)
                 changed = True
-            added += _add_remaining_channels(row, rec, ids)
+            _n = _add_remaining_channels(row, rec, ids)
+            added += _n
+            changed = changed or bool(_n)
             continue
         # no channel on the row at all: this is the case the whole module exists for
         pair_keys = {channel_key(p.get('channel')) for p in (row.get('pairs') or [])}
         if channel_key(ch) in pair_keys:
             already += 1
-            added += _add_remaining_channels(row, rec, ids)
+            _n = _add_remaining_channels(row, rec, ids)
+            added += _n
+            changed = changed or bool(_n)
             continue
         if rec.get('commentator'):
             pair['commentator_source'] = 'tvguide'
@@ -1072,7 +1078,9 @@ def apply_layer(args=None):
                             'kickoff_utc': rec.get('kickoff_utc'), 'competition': rec.get('competition'),
                             'channel': ch, 'commentator': rec.get('commentator'),
                             'was_state': rec.get('was_state')})
-        added += _add_remaining_channels(row, rec, ids)
+        _n = _add_remaining_channels(row, rec, ids)
+        added += _n
+        changed = changed or bool(_n)
 
     print('channel listing: %d filled, %d conflicts, %d agreed, %d already present, %d rows not in the published '
           'file, %d further channel(s) added from the cards' % (filled, conflicts, agreed, already, missed, added))

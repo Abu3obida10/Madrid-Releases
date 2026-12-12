@@ -196,6 +196,20 @@ class Apply(unittest.TestCase):
         merged2, _ = self.run_apply(merged, {'matches': [row]})
         self.assertEqual(len(merged2['matches'][0]['pairs']), 3)
 
+    def test_a_row_that_already_has_a_channel_still_takes_the_rest_of_the_card(self):
+        """The production case, and the one the first version of this missed: the row already carries a channel,
+        so nothing is "filled" and the run has to notice that adding the rest is itself a change. Measured on
+        the lane run at 14:03Z: 437 channels added in memory and `channel listing already applied - no change`,
+        because `changed` was only set by a fill."""
+        pub = {'matches': [fixture('k1', 'فينيسيا', 'ساسولو', pairs=[goal_pair('إس تي سي تي في')])]}
+        row = layer_row('k1', 'Starzplay')
+        row['channels'] = [{'name': 'Starzplay'}, {'name': 'DAZN 1 ITA'}]
+        merged, log = self.run_apply(pub, {'matches': [row]})
+        got = merged['matches'][0]
+        self.assertEqual(got['channel'], 'إس تي سي تي في')
+        self.assertIn('DAZN 1 ITA', [p['channel'] for p in got['pairs']])
+        self.assertNotIn('already applied - no change', log)
+
     def test_fills_a_row_with_no_channel(self):
         pub = {'matches': [fixture('k1', 'فينيسيا', 'ساسولو')]}
         merged, log = self.run_apply(pub, {'matches': [layer_row('k1', 'Starzplay', commentator='فيصل الهندي')]})

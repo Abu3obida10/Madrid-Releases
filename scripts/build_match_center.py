@@ -6744,6 +6744,25 @@ def build(prev_doc, channels_rows, live_rows, scorers_rows, ticks, stamp, channe
         for rec in out:  # off: the row carries exactly the fields it publishes today
             rec.pop('channels', None)
 
+    # 2026-12-12 (parent): `commentator_ar` is null by design when `commentators[]` holds more than one entry, and
+    # the card reads `commentator_ar` (LiveMatch.kt:920). Measured against the served centre at 16:25:40Z: the
+    # commentator patch of 16:25Z blanked the flat field on 10 rows that had carried a name, all of them
+    # `announced`. Where every named entry agrees on the name there is no choice to make, so the flat field takes
+    # it and says where it came from. Where two entries name different people it stays null: picking one is a
+    # decision about what the card shows, and the row is not the place to make it silently.
+    _c_restored = 0
+    for rec in out:
+        if (rec.get('commentator_ar') or '').strip():
+            continue
+        _names = {c['commentator_ar'].strip() for c in (rec.get('commentators') or [])
+                  if isinstance(c, dict) and (c.get('commentator_ar') or '').strip()}
+        if len(_names) == 1:
+            rec['commentator_ar'] = _names.pop()
+            rec['commentator_ar_derived_from'] = 'commentators[] agree on one name'
+            _c_restored += 1
+    print('commentator_ar restored where every named entry agrees: %d row(s) of %d walked'
+          % (_c_restored, len(out)))
+
     # the postponed condition is checked on every row at the end of the build, after every path
     # that can set a status, so a tick word or a channel match_state cannot publish a postponement with no source.
     _unsup = enforce_postponed_support(out)

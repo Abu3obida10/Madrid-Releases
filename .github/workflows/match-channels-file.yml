@@ -147,6 +147,10 @@ jobs:
           # refresh_channels because goal.com/ar wins: the layer only fills what that lane left empty.
           python3 scripts/lane_run_step.py --step channel_listing_fetch -- python3 scripts/channel_listing_layer.py --fetch
           MC_YS_PAGES=2 MC_YS_GAP=20 python3 scripts/lane_run_step.py --step refresh_channels -- python3 scripts/refresh_channels.py
+          # Owner 2026-12-12 (parent): a channel the guide lists and the registry does not carry is registered
+          # as `discovered` before the apply, so the pair it writes has an id and a platform that says `unknown`
+          # instead of a null the build guard refuses. Idempotent: a second run adds nothing.
+          python3 scripts/lane_run_step.py --step register_discovered_channels -- python3 scripts/register_discovered_channels.py --write
           python3 scripts/lane_run_step.py --step channel_listing_apply -- python3 scripts/channel_listing_layer.py --apply
           python3 scripts/lane_run_step.py --step merge_channel_fill -- python3 scripts/merge_channel_fill.py --write
           # 2026-12-10: the ys lane writes a pair only when the row does not already carry the

@@ -8,7 +8,8 @@ names. Verified 2026-12-06 01:00Z on competitions=78 (الدوري التركي)
 Rules:
   * a competition keeps its previous rows when the fetch fails or returns no table - the build never
     empties a competition;
-  * the Arabic name is copied from 365scores verbatim; nothing is transliterated;
+  * the Arabic name comes from 365scores or the previously published spelling; any explicit
+    display decision is restricted to this leaderboard and tied to its 365 athlete ID;
   * the build refuses to write a file that would carry fewer non-null source values (player, id, rank,
     value, club) than the one it replaces; the carried ys_player_id enrichment is reported, not guarded
   * one GET per competition, one second apart, honest UA.
@@ -49,6 +50,27 @@ ATHLETE_365 = 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_l
 # do not know. Null is only for a row the source sent no penalties stat for.
 PENALTY_STAT_TYPE_ID = 10
 GOALS_TABLE, ASSISTS_TABLE = 'الأهداف', 'صناعة'
+
+
+# Display-only decisions for this leaderboard. Keys are 365scores athlete IDs, not names or YS IDs.
+# 2026-12-12: Saudi scorers and assists use إيفان توني; the same ID in AFC Elite uses ايفان توني.
+# The Arabic spelling already protected in the Saudi rows is the chosen display across these tables.
+SCORER_DISPLAY_AR = {'38192': 'إيفان توني'}
+
+
+def apply_scorer_display_names(doc):
+    """Apply only recorded spelling decisions, including to competitions carried this run."""
+    changed = 0
+    for comp in doc.get('competitions') or []:
+        for kind in ('scorers', 'assists'):
+            for row in comp.get(kind) or []:
+                chosen = SCORER_DISPLAY_AR.get(str(row.get('player_365_id')))
+                source_name = row.get('player_ar')
+                # A source that starts sending a materially different name is not a spelling update.
+                if chosen and source_name and source_name != chosen and loose(source_name) == loose(chosen):
+                    row['player_ar'] = chosen
+                    changed += 1
+    return changed
 
 
 def get(url):
@@ -441,9 +463,10 @@ def main():
                         '(the player->club cache, asked again every build), carried_forward (an earlier build\'s value). '
                         'A row with no team_ar_source was built before the field existed.')
     print('rows_without_team=%d' % doc['rows_without_team'])
+    print('scorer display spelling corrections=%d' % apply_scorer_display_names(doc))
     if write:
         doc['updated_at'] = stamp()
-        doc['note'] = {'source': '365scores athlete tables (web/stats), Arabic names exactly as 365scores writes them',
+        doc['note'] = {'source': '365scores athlete tables (web/stats), with recorded display spelling decisions by athlete ID',
                        'rule': 'a competition keeps its previous rows when the fetch fails or has no goals table; nothing is emptied',
                        'team_rule': 'a row without a club stays in the table with team_ar null; the column is never dropped. '
                                     'team_ar_source names the lane: 365scores, teams_cache or carried_forward'}

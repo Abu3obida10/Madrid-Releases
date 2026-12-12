@@ -30,6 +30,11 @@ MANDATORY_LAYERS = (
     'pipeline/ys_day_layer.json',
     'competition_standings.json',
     'match_details/index.json',
+    # Owner 2026-12-12 (parent): a crest map with no age guard is how 38 teams disappear in silence. The refresh
+    # lane failed on both of its runs (2026-12-10 04:14Z, 2026-12-11 04:09Z) behind a `::warning::`, the file kept
+    # its old generated_at, and nothing in the gate said a word - the same shape as the day listing that sat dead
+    # for eighteen hours while the lane read green.
+    'team_crests.json',
 )
 
 

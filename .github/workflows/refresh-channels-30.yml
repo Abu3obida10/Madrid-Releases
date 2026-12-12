@@ -56,6 +56,13 @@ jobs:
         run: python3 scripts/run_tests.py tests.test_refresh_channels tests.test_build_broadcasts tests.test_build_match_sat_verified tests.test_merge_channel_fill tests.test_channel_collapse tests.test_channel_id_registry tests.test_channels_side_order tests.test_fixture_layer_merge tests.test_ys_day_fixtures tests.test_one_lane_publishes_match_channels
       - name: Channels
         run: |
+          # Parent 2026-12-12: this lane puts match_channels.json back (`git checkout -- match_channels.json`, one
+          # publisher) and then excludes it from the commit. A writer below that moves channel_merge_log.json for a
+          # file the commit does not carry is a log entry about nothing, and log_and_file_ship_together.py refused
+          # the push for it - four attempts, red since 04:30Z, forward_walk unrecorded for a day. save_feed reads
+          # this and writes no entry; the file itself is still written, because the writers below measure what they
+          # produce even when the lane discards it.
+          export MADRID_SERVED_FILE_IS_DISCARDED=1
           # 2026-12-08 (parent): fixtures are born in the lane that owns match_channels.json. These two readers
           # lived in refresh-channels-live, which shares group match-channels but enters it with
           # cancel-in-progress: false while this lane enters it with true - so this lane cancelled that one every

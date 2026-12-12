@@ -221,7 +221,7 @@ def _declare_scope(root, rel, scope, stamp):
         f.write('\n')
 
 
-def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scope=None, note_move=True):
+def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scope=None, note_move=None):
     """Write doc to path, moving the version marker if and only if the content changed.
 
     `content` narrows what counts as content: a callable applied to the body of both documents before they are
@@ -244,11 +244,15 @@ def save_feed(path, doc, now=None, content=None, fields=None, read_at=None, scop
     the caller ran the scope filter, `{"merged": False, "by": ...}` when it did not touch it. Either way the record
     beside the file moves, so the commit that moves the file always carries its record.
 
-    `note_move` is for the one caller whose write to the served file is thrown away: a lane that puts
-    match_channels.json back must not move the log beside it, because the entry would describe a file that was
-    never published. It defaults to True, so every lane that keeps what it writes keeps recording the move.
+    `note_move` is for a lane whose write to the served file is thrown away: it puts match_channels.json back, so an
+    entry in the log beside it would describe a file that was never published. Parent 2026-12-12: the log records a
+    write, not a read, so such a lane exports MADRID_SERVED_FILE_IS_DISCARDED=1 once and every writer inside it is
+    covered - a per-call argument is a thing the seventh writer forgets. A caller that passes note_move explicitly
+    still wins.
 
     Returns (changed, stamp)."""
+    if note_move is None:
+        note_move = not os.environ.get('MADRID_SERVED_FILE_IS_DISCARDED')
     pair = SCOPE_PAIRS.get(os.path.basename(str(path)))
     if pair and scope is None:
         raise ValueError(

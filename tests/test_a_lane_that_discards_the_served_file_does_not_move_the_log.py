@@ -24,6 +24,7 @@ WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'kickoff-reread.yml')
 class DiscardedWrite(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        self.log_path = os.path.join(self.dir, 'channel_merge_log.json')
         self.mc = os.path.join(self.dir, 'match_channels.json')
         self.log = os.path.join(self.dir, 'channel_merge_log.json')
         with open(self.mc, 'w', encoding='utf-8') as f:
@@ -57,6 +58,31 @@ class DiscardedWrite(unittest.TestCase):
         self._save(note_move=False)
         with open(self.mc, encoding='utf-8') as f:
             self.assertNotEqual(before, json.load(f).get('updated_at'))
+
+
+class TheLaneSaysSoOnce(DiscardedWrite):
+    def test_the_environment_covers_every_writer_in_the_lane(self):
+        """One export, not one argument per writer: the seventh writer is the one nobody remembers."""
+        with open(self.log_path, encoding='utf-8') as f:
+            before = f.read()
+        os.environ['MADRID_SERVED_FILE_IS_DISCARDED'] = '1'
+        try:
+            with open(self.mc, 'w', encoding='utf-8') as f:
+                json.dump({'matches': [], 'note': 'another read'}, f)
+            feed_stamp.save_feed(self.mc, {'matches': [], 'note': 'a second read'}, scope=SCOPE)
+        finally:
+            os.environ.pop('MADRID_SERVED_FILE_IS_DISCARDED', None)
+        with open(self.log_path, encoding='utf-8') as f:
+            self.assertEqual(before, f.read(), 'the log moved for a lane that puts the served file back')
+
+    def test_an_explicit_argument_still_wins(self):
+        os.environ['MADRID_SERVED_FILE_IS_DISCARDED'] = '1'
+        try:
+            self._save(note_move=True)
+        finally:
+            os.environ.pop('MADRID_SERVED_FILE_IS_DISCARDED', None)
+        with open(self.log, encoding='utf-8') as f:
+            self.assertEqual((json.load(f).get('file_moved') or {}).get('by'), 'kickoff_reread_worker')
 
 
 class TheWorkflowCarriesNoException(unittest.TestCase):

@@ -19,7 +19,10 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import check_lane_steps as guard  # noqa: E402
 
-NOW = datetime.datetime(2026, 12, 11, 16, 10, 0, tzinfo=datetime.timezone.utc)
+# The guard reads the real clock (`check_lane_steps.main` takes no `now=`), so a frozen constant here turns every
+# "fresh" fixture stale as the day moves: on 2026-12-12 the 2026-12-11T16:10Z fixtures read 16.23 hours old and three
+# of these tests failed for a clock, not for a lane. The fixtures are stamped against the clock the guard reads.
+NOW = datetime.datetime.now(datetime.timezone.utc)
 
 
 def _stamp(hours_ago):

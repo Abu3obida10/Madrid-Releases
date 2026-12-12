@@ -89,7 +89,11 @@ jobs:
         # 2026-12-11 (state contract §13): every published file names its consumers. Six things were written and read
         # by nothing in one day, and each was found by hand. Report mode: the number is the point, and 27 files are
         # orphans on the day this landed.
-        scripts/check_every_written_file_has_a_reader.py
+        # 2026-12-12 (parent): --enforce can only be switched on after the 28 files that are already orphans are
+        # fixed, so it was a report. The ratchet fails on a NEW orphan and passes when the set shrinks: today's 28 are
+        # recorded in scripts/orphans_baseline.json, and a fix plus a regression in the same week still fails because
+        # the comparison is by name, not by count.
+        scripts/check_every_written_file_has_a_reader.py --ratchet
         # 2026-12-11 (parent 18:26): a guard whose failure depends on a flag nothing passes is a guard that is
         # off, and the flag reads like a deliberate setting. This prints how many there are and names them, so a
         # new one shows up the day it lands rather than the day someone notices the run it was added to is green.

@@ -170,10 +170,22 @@ def build_report():
     return files
 
 
+RATCHET = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'orphans_baseline.json')
+
+
 def main(argv):
     parser = argparse.ArgumentParser()
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--enforce', action='store_true')
+    # 2026-12-12 (parent): --enforce fails on every orphan, so it can only be switched on after the 28 files that are
+    # already orphans are fixed - and a guard nobody can switch on is a report, not a guard. The ratchet fails on a
+    # NEW orphan and passes when the set shrinks: the debt that exists today is recorded, and today's number is the
+    # ceiling. Comparing names and not counts matters: fixing one orphan and creating another keeps the count and is
+    # still a regression.
+    parser.add_argument('--ratchet', nargs='?', const=RATCHET, default=None,
+                        help='fail when an orphan appears that is not in the recorded baseline')
+    parser.add_argument('--record', action='store_true',
+                        help='with --ratchet, write the current orphan set as the new baseline')
     args = parser.parse_args(argv)
     files = build_report()
     orphans = sorted(n for n, f in files.items() if not f['has_a_consumer'])
@@ -204,6 +216,30 @@ def main(argv):
         print('judged %d · accepted %d · refused %d · sources_without_consumer %d'
               % (judged, judged - len(orphans), len(orphans), len(orphans)))
         print('RESULT: %s' % ('CLEAN' if not orphans else 'ORPHANS'))
+    if args.ratchet is not None:
+        path = args.ratchet
+        accepted = []
+        if os.path.exists(path):
+            try:
+                accepted = json.load(open(path, encoding='utf-8')).get('accepted') or []
+            except (OSError, ValueError) as e:
+                print('::error::ratchet baseline unreadable: %s (%s)' % (path, e))
+                return 1
+        if args.record or not os.path.exists(path):
+            json.dump({'contract': 'docs/state-contract.md §13', 'accepted': orphans},
+                      open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1, sort_keys=True)
+            open(path, 'a', encoding='utf-8').write('\n')
+            print('ratchet: recorded %d accepted orphan(s) in %s' % (len(orphans), path))
+        else:
+            new_orphans = [n for n in orphans if n not in accepted]
+            fixed = [n for n in accepted if n not in orphans]
+            print('ratchet: %d orphan(s) now, %d accepted, %d new, %d fixed'
+                  % (len(orphans), len(accepted), len(new_orphans), len(fixed)))
+            if new_orphans:
+                for name in new_orphans:
+                    print('::error::%s is published and nothing reads it, and it is not in the recorded baseline'
+                          % name)
+                return 1
     if args.enforce and orphans:
         for name in orphans:
             print('::error::%s is published and nothing reads it' % name)

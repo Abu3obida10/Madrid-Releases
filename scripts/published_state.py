@@ -781,6 +781,10 @@ STATS_STATE = {
     'not_started': ('scheduled', 'none', ('absent', 'not_published_yet', 'after_kickoff')),
     'ys_only': ('unknown', 'single_source', None),
     'no_fotmob_id': ('unknown', 'none', ('no_source_id', 'no_fotmob_id', None)),
+    # 2026-12-12 (parent): `no_fotmob_id` was doing two jobs. A fixture the resolver asked for and the source
+    # answered "no id" is `no_source_id`; one nobody ever asked for is a gap of ours, and it reads as
+    # `not_probed` / `no_probe_issued`. The row carries which one in `state`, from data/fotmob_id_fixes.json.
+    'not_attempted': ('unknown', 'none', ('not_probed', 'no_probe_issued', None)),
     'outside_read_window': ('unknown', 'none', ('outside_window', 'before_read_window', None)),
     'fotmob_unreadable': ('unknown', 'none', ('not_read', 'unparseable', None)),
     'not_read': ('unknown', 'none', ('not_read', 'read_failed', None)),

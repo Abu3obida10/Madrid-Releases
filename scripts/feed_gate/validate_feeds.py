@@ -2090,7 +2090,8 @@ def check_match_center(res, rows, ctx):
 # half that matters - a match that has not been played has no stats to draw and never will until it kicks off, while
 # a match the builder says it did not read is a gap with a reader to fix. The split is read off the row, not guessed:
 # every state below is a value the builder writes into `state` itself.
-STATS_NOT_READ_STATES = ("not_read", "fotmob_unreadable", "no_fotmob_id", "no_stats_on_page", "outside_read_window")
+STATS_NOT_READ_STATES = ("not_read", "fotmob_unreadable", "no_fotmob_id", "no_stats_on_page", "outside_read_window",
+                         "not_attempted")
 STATS_UNPLAYED_STATES = ("not_started", "not_played")
 STATS_FOTMOB_STATES = ("fotmob_unreadable", "no_fotmob_id")
 
@@ -2105,6 +2106,9 @@ STATS_FOTMOB_STATES = ("fotmob_unreadable", "no_fotmob_id")
 MATCH_STATS_ROW_STATES = frozenset({
     "finished", "live", "ht", "not_started", "not_read", "ys_only", "id_unverified", "not_played",
     "no_fotmob_id", "no_stats_on_page", "fotmob_unreadable", "outside_read_window",
+    # 2026-12-12: a row with no match id that no resolver run has ever asked about. Its own word, because the
+    # counter that added it to `no_fotmob_id` was reporting a gap of ours and a limit of the source as one number.
+    "not_attempted",
     # 2026-12-10 (a row the centre no longer keys and that holds no numbers is not waiting for a read. It
     # left the centre's coverage, no lane will read it again, and the row says so in `state` and in `reason`.
     "left_centre_coverage",

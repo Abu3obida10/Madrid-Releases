@@ -771,8 +771,22 @@ def fetch(args=None):
             print('  %-34s %-26s %s' % ((r['home'] + ' - ' + r['away'])[:34], (r['channel'] or '-')[:26], r['commentator'] or ''))
         return 0
     write(LAYER, layer)
-    print('layer written: %d rows (%d with a channel, %d dropped) from %d football rows'
-          % (stats['mapped'], stats['mapped_with_channel'], stats['dropped'], stats['football_rows']))
+    # 2026-12-12: this function wrote the layer and nothing else, so the fetch log and the state stayed on
+    # 2026-12-11T00:41:32Z while the layer was being read every round. The log said the lane was dead while it
+    # was alive - the guard lied in the safe direction, and nobody went looking. The round is logged in the same
+    # call that writes the layer, so the two can never disagree again.
+    entry = {'at': read_at, 'pages': 0 if page_path else 1, 'rows': stats['mapped'],
+             'with_channel': stats['mapped_with_channel'], 'dropped': stats['dropped'], 'first_error': None}
+    _log = load(FETCH_LOG, {'schema': 1, 'rounds': []})
+    _log['rounds'] = ((_log.get('rounds') or []) + [entry])[-400:]
+    _log['updated'] = entry['at']
+    write(FETCH_LOG, _log)
+    _st = load(FETCH_STATE, {'schema': 1})
+    _st['schema'] = 1
+    _st['last_round_at'] = entry['at']
+    write(FETCH_STATE, _st)
+    print('layer written: %d rows (%d with a channel, %d dropped) from %d football rows; round %s logged'
+          % (stats['mapped'], stats['mapped_with_channel'], stats['dropped'], stats['football_rows'], entry['at']))
     for d in layer['dropped']:
         print('  dropped %s - %s: %s' % (d['home'], d['away'], d['reason']))
     return 0

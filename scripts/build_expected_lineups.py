@@ -90,6 +90,13 @@ READ_ZERO_AR = ('قُرئت صفحة المصدر وفيها لاعبون معل
 CARRY_MAX_ROWS = 2
 CARRY_MAX_HOURS = 6
 CARRY_AR = 'التشكيلة من قراءة أقدم · اتشيك %s (القاهرة) · تعذرت قراءتها هذه الدورة'
+# 2026-12-12 (parent): `one_side` was the one state that carried no sentence, so a fixture the app draws with one
+# team's eleven said nothing about the other team at all. Measured on the served file at 13:12:45Z: 17 of the 74
+# fixtures carried a null side, 16 of them with both sides null and `التشكيلة لسه ما نزلتش`, and exactly one - the
+# Liverpool x Leeds fixture - with one side and `reason_ar: None`. The state that is hardest to explain was the only
+# one that did not try.
+ONE_SIDE_AR = ('جهة واحدة نزلت والجهة التانية لسه: الصفحة نشرت تشكيلة فريق واحد فقط، '
+               'والتانية تتقرا لما تنزل')
 # what this cycle carried, so the run can say it and the budget is counted over one build
 CARRY = {'rows': []}
 def page_cache(gid):
@@ -839,7 +846,7 @@ def xi_row_state(h, aw, how_h, how_aw):
     if h and aw:
         return 'both', None
     if h or aw:
-        return 'one_side', None
+        return 'one_side', ONE_SIDE_AR
     if XI_READ_ZERO in (how_h, how_aw):
         return XI_READ_ZERO, READ_ZERO_AR
     # this row carries no XI here, and nothing more: `mark_waiting` replaces the sentence for a row whose page was

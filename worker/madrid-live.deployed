@@ -254,7 +254,7 @@ async function __lvDerivedML(req,env,u){
   try{ const r=await env.HUB.get(id).fetch(new Request(inner.toString(),{method:'GET',headers:{'user-agent':UA}})); if(r.status===200) return r; }catch(e){}
   return null;
 }
-const BUILD='2026-12-12T10:15Z#pin-evidence';
+const BUILD='2026-12-12T12:54Z#lineup-not-probable';
 const MC='https://raw.githubusercontent.com/Abu3obida10/Madrid-Releases/main/match_center.json';
 const RAMP=['Koortk_Goals','MEDIAYSMSPORTS1','magicoo3','OffsideOffside1'];
 const CANCEL_KEEP_MS=12*3600e3;
@@ -1000,27 +1000,41 @@ served_from:(this.st.running===false?'last_tick':'live'),age_s:lastOk?Math.round
     const st=this.st; const fx={}; for(const f of st.fx) fx[f.key]=f;
     const A=(st.alerts=st.alerts||{}); const seen=(A.seen=A.seen||{}); A.seq=A.seq||0; const seqOf=(A.seqOf=A.seqOf||{});
     const W=24*3600e3, from=now-W; const list=[];
-    const add=(id,kind,k,ts,extra)=>{ const f=fx[k]; if(!f) return;
+    const add=(id,kind,k,ts,extra,firstSeen,createdAt)=>{ const f=fx[k]; if(!f) return;
+      const __fs=(firstSeen==null)?((seen[id]==null)?(seen[id]=now):seen[id]):firstSeen;
       if(seen[id]==null) seen[id]=now;
       // 2026-12-12 (parent): an event with no time of its own (a goal the source printed without a minute) was
       // stamped at the read, and `now` here is the build clock - so every rebuild moved created_utc forward and the
       // measured delay came out at -28326 seconds. A null ts now means "we do not know when it happened", and the
       // honest stamp is when this alert was first seen: created_utc == first_seen_utc, zero delay, and it does not
       // move on the next build because seen[id] is persisted.
-      const tsEff=(ts==null)?seen[id]:ts;
+      const tsEff=(ts==null)?__fs:ts;
       if(!(tsEff>=from)) return;
       // v8.14 (parent 01:19Z): seq is a stable monotonic counter per alert, and created_utc is when the event
       // happened (kickoff + minute), not when this file was built. first_seen_utc stays for the push path.
-      const __tsIso=new Date(Math.min(tsEff,now)).toISOString();
+      const __tsIso=new Date(Math.min(createdAt==null?tsEff:createdAt,now)).toISOString();
       list.push(Object.assign({id,kind,match_key:k,created_utc:__tsIso,ts_utc:__tsIso,
-        first_seen_utc:new Date(seen[id]).toISOString(),kickoff_utc:new Date(f.ko).toISOString(),
+        first_seen_utc:new Date(__fs).toISOString(),kickoff_utc:new Date(f.ko).toISOString(),
         competition_ar:f.comp||null,home_name_ar:f.har||null,away_name_ar:f.aar||null,
         home_slug:f.home||null,away_slug:f.away||null,minute:null,team:null,player:null,source:'365scores'},extra||{})); };
     for(const f of st.fx){
       const k=f.key; if(f.ko<from||f.ko>now+2*3600e3) continue;
       const row=ms.matches[k]; const d=((this.dt||{}).det||{})[k];
-      if(d&&d.lineup){ const L={}; for(const sd of ['home','away']) if(d.lineup[sd]) L[sd]=d.lineup[sd].formation||null;
-        add(k+'|lineup','lineup',k,d.at||now,{formation:L}); }
+      // 2026-12-12 (parent): this fired on a predicted XI. Measured on the eight lineup alerts published at 12:47Z: all
+        // eight were predicted, read on 2026-12-09 and 2026-12-10, two days before their kickoff - and the alert said
+        // the lineup was out. A predicted XI is not a lineup, and an alert that says it is one is worse than none: it
+        // sends a person to open the screen and find a guess. The fields are the ones this worker builds itself
+        // (lineup[side] = {formation, is_probable, status, starters, bench}), so a confirmed XI is is_probable false
+        // with eleven starters a side; the source's status string is not trusted for its spelling.
+        const __lc=(d&&d.lineup&&d.lineup.home&&d.lineup.away)
+          &&d.lineup.home.is_probable===false&&d.lineup.away.is_probable===false
+          &&((d.lineup.home.starters||[]).length>=11)&&((d.lineup.away.starters||[]).length>=11);
+        if(__lc){ const L={}; for(const sd of ['home','away']) L[sd]=d.lineup[sd].formation||null;
+          const __lr=Date.parse(String(d.lineup.home.updated_utc||''));
+          const __lfs=isFinite(__lr)?__lr:now;
+          const __sent=(A.sent=A.sent||{});
+          if(__sent[k+'|lineup']==null) __sent[k+'|lineup']=now;
+          add(k+'|lineup','lineup',k,null,{formation:L},__lfs,__sent[k+'|lineup']); }
       if(f.ko-15*60e3<=now) add(k+'|pre15','pre_15',k,f.ko-15*60e3);
       if(!row) continue;
       const started=row.status==='LIVE'||row.status==='HT'||row.status==='FT'||(row.minute!=null&&row.minute>=1);

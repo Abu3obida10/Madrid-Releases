@@ -144,9 +144,14 @@ class ASpellingInTheRegistryKeepsItsId(unittest.TestCase):
         for spelling in ('تشامبيون شيب', 'دوري ORA'):
             self.assertEqual(self.source.get(spelling), 'registry', spelling)
 
-    def test_the_one_spelling_with_no_registry_alias_is_still_carried(self):
+    def test_no_spelling_is_carried_without_a_registry_alias(self):
+        # 2026-12-12: الدوري الأرجنتيني الممتاز was the last spelling the map carried with no registry record naming
+        # it. 365 answers id 72 with that name in its own competition record and standings response, so it is now an
+        # alias of c365:72 like the two above, and nothing is carried any more. The spelling still resolves to the
+        # same id - test_each_spelling_resolves_to_the_id_it_resolved_to_before holds that.
         carried = sorted(s for s, src in self.source.items() if src == 'carried')
-        self.assertEqual(carried, ['الدوري الأرجنتيني الممتاز'])
+        self.assertEqual(carried, [])
+        self.assertEqual(self.source.get('الدوري الأرجنتيني الممتاز'), 'registry')
 
     def test_each_spelling_resolves_to_the_id_it_resolved_to_before(self):
         owner = by_spelling(self.doc)

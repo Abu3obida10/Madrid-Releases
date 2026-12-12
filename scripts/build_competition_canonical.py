@@ -107,6 +107,14 @@ OWNER_VARIANTS = [
      'why': '365 answers id 5481 as الدوري السوداني; his list writes الممتاز'},
     {'keys': ['الدوري الكرواتي الممتاز', 'الدوري الكرواتي - الدرجة الأولى'], 'canonical': 'الدوري الكرواتي الممتاز',
      'why': '365 answers id 158 as الدوري الكرواتي - الدرجة الأولى; his list writes الممتاز'},
+    # The Argentine top flight: 365 answers id 72 as الدوري الأرجنتيني الممتاز in its own competition record and
+    # its standings response (measured 2026-12-12, slug liga-profesional, countryId 10, 30 rows in two groups), while
+    # the feed and his list spell it دوري الدرجة الأولى الأرجنتيني. The source's spelling is an alias, not a second
+    # key: without it the second spelling published as unreachable with no rows while its table was one request away.
+    {'keys': ['دوري الدرجة الأولى الأرجنتيني', 'الدوري الأرجنتيني الممتاز'],
+     'canonical': 'دوري الدرجة الأولى الأرجنتيني',
+     'why': ('365 answers id 72 as الدوري الأرجنتيني الممتاز; the feed writes دوري الدرجة الأولى الأرجنتيني, so the '
+             'source spelling is an alias of the same competition')},
     {'keys': ['دوري السوبر الدنماركي', 'الدوري الدنماركي الممتاز'], 'canonical': 'دوري السوبر الدنماركي',
      'why': '365 answers id 119 as الدوري الدنماركي الممتاز; his list writes دوري السوبر الدنماركي'},
     # 2026-12-10: two names on the followed list are one competition. 365 answers id 7808 with كأس الرابطة المصرية,

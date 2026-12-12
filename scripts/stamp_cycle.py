@@ -99,6 +99,24 @@ LANE_FILES = {
 }
 LANE_ALIASES = {"kickoff_map": "kickoff"}
 
+# 2026-12-12 (parent): a lane's own clock is the field the lane itself writes, not the newest time in its file.
+# match_stats.json carries updated_at, but the kickoff-reread lane writes that field too: commit b6a2b8006 at
+# 12:38:10Z set updated_at to 12:37:07Z while refresh-stats had last published at 10:42:48Z, and this script
+# stamped the stats lane at 12:37:07Z - the time another lane wrote. build_match_stats.py sets last_read_at on
+# every run, so that field is the stats lane's own clock. LANE_FILES keeps the old fields as fallbacks: a file
+# that carries no last_read_at is stamped exactly as before.
+LANE_OWN_FIELD = {
+    "stats": "last_read_at",
+}
+
+# The lanes whose stamp is being moved onto their own clock, with the reason written into the entry beside the
+# number. A correction moves the published stamp BACKWARDS once, so it must not read as a regression: the entry
+# carries corrected_from, and the run says CORRECTED instead of DEFECT.
+SOURCE_CORRECTIONS = {
+    "stats": "match_stats.json.updated_at is written by the kickoff-reread lane as well, so it is not the stats "
+             "lane's clock; last_read_at is",
+}
+
 # A lane's declared cadence is a property of the job that produces it, never a default. Main, 01:29 Dec 6:
 # kickoff_map.json is moving to an hourly GitHub Action at :17, so its cadence is 60 - 15 or 30 would declare
 # a cadence the job does not keep, which is the same lie as a stamp that moves without its content.
@@ -128,12 +146,16 @@ def iso(t):
     return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def own_time(path, fields):
+def own_time(path, fields, prefer=None):
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
     except Exception:
         return None
+    if prefer:
+        t = ts(data.get(prefer))
+        if t is not None:
+            return t, prefer
     best = None
     best_field = None
     for fld in fields:
@@ -226,7 +248,7 @@ def violations(cyc):
         cur = ts(entry.get("last_run_at"))
         if cur is not None:
             stamps.append(cur)
-        got = own_time(path, fields)
+        got = own_time(path, fields, LANE_OWN_FIELD.get(lane))
         if got is None:
             # The file this lane names is not there: `lineups` named ys_lineups.json after it was deleted on
             # 2026-12-09 and the lane stayed in this list. A missing file is not a comparison that can be made,
@@ -264,6 +286,7 @@ def main():
     lanes = cyc.get("lanes") or {}
     changed = []
     resets = []
+    corrected = []
     defects = []
     for lane in list(lanes):
         canonical = LANE_ALIASES.get(lane, lane)
@@ -286,7 +309,7 @@ def main():
         entry = lanes.get(lane)
         if not isinstance(entry, dict) or entry.get("cadence_min") in (None, 0):
             continue
-        got = own_time(path, fields)
+        got = own_time(path, fields, LANE_OWN_FIELD.get(lane))
         if got is None:
             # The file this lane names is not in the tree. `lineups` pointed at ys_lineups.json after that file was
             # deleted on 2026-12-09, so unpacking None here killed the writer before it wrote and cycle_stamp.json
@@ -302,8 +325,23 @@ def main():
         if own is None:
             continue
         via = "" if own_field == fields[0] else " via %s" % own_field
+        source = "%s.%s" % (os.path.basename(path).rsplit(".", 1)[0], own_field)
+        if entry.get("last_run_at_source") != source:
+            was_source = entry.get("last_run_at_source")
+            entry["last_run_at_source"] = source
+            changed.append("last_run_at_source %s %s -> %s" % (lane, was_source or "none", source))
         cur = ts(entry.get("last_run_at"))
         if cur is not None and cur > own + 1:
+            why = SOURCE_CORRECTIONS.get(lane)
+            if why and cur - own > AHEAD_DEFECT_MIN * 60:
+                # A stamp read from a field another lane writes is corrected here, once, and the entry says so.
+                entry["corrected_from"] = {"last_run_at_was": iso(cur), "last_run_at_now": iso(own),
+                                           "read_from": source, "why": why}
+                corrected.append("%s: %s -> %s (read from %s now; %s)" % (lane, iso(cur), iso(own), source, why))
+                resets.append(corrected[-1])
+                entry["last_run_at"] = iso(own)
+                changed.append("CORRECTED " + corrected[-1])
+                continue
             resets.append("%s: %s -> %s (stamp was later than %s's own time%s)" % (lane, iso(cur), iso(own), path, via))
             if cur - own > AHEAD_DEFECT_MIN * 60:
                 defects.append("DEFECT | %s | stamped %s, %s says %s, ahead by %s | the writer set this lane to a time its file never had"
@@ -366,9 +404,15 @@ def main():
         else:
             subj = "cycle-stamp: lanes stamped from the files they published"
         lines = [subj, ""]
+        if corrected:
+            lines.append("CORRECTED - the stamp was read from a field another lane writes, so the number moves")
+            lines.append("backwards once. This is a correction, not a regression, and the lane entry keeps it in")
+            lines.append("corrected_from with the field it now reads:")
+            lines += ["  " + c for c in corrected]
+            lines.append("")
         if resets:
             lines.append("Stamps moved BACKWARDS because they were later than the file they describe (old -> new):")
-            lines += ["  " + r for r in resets]
+            lines += ["  " + r for r in resets if r not in corrected]
             lines.append("")
         if defects:
             lines.append("DEFECTS - stamped more than %d minutes ahead of the file it names, reported to main:" % AHEAD_DEFECT_MIN)

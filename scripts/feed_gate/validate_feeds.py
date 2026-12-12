@@ -130,7 +130,13 @@ SPECS = {
         # stats_conflicts is where a field whose two sources disagree is kept (2026-12-10): both readings and the
         # pages they came from, on a row that serves no value for that field. The screen does not read it; the gate
         # counts it, so the disagreement is a debt of known size instead of a number nobody decided on.
-        "enum": {"state", "status", "coverage_window", "fotmob_id_source", "core", "id_check", "stats_source"},
+        # 2026-12-12 (parent): `provenance_state` and `match_status` are the two words shape_stats_row() writes
+        # beside `state`, and both are vocabularies: "none" means no source produced these numbers, "unknown" means
+        # the match phase is not known. Neither was declared here, so the placeholder check counted them as a value
+        # somebody forgot to fill: 361 + 67 = 428 cells, which is the whole of the `placeholder` error this file
+        # carried at 16:59:51Z while the real placeholder count in it was 0.
+        "enum": {"state", "status", "coverage_window", "fotmob_id_source", "core", "id_check", "stats_source",
+                 "provenance_state", "match_status"},
         "enum_paths": ["sources", "counts"],
         "kickoff_fields": ["kickoff_utc"],
         "max_age_min": 240,

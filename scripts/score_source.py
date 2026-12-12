@@ -25,7 +25,36 @@ def take_preseed_marker(row):
     if not fed:
         return False
     row.pop('state', None)
+    # 2026-12-12 (parent): the marker is not the only thing a seeded row carries. Clearing it alone left a score that
+    # was never read for this fixture looking like an ordinary one - the row stopped saying "seeded" and kept the
+    # number. A row whose score has no page behind it carries no score: null, and the screen prints nothing, because a
+    # wrong number on the home screen costs more than a missing one.
+    sc = row.get('score') if isinstance(row.get('score'), dict) else None
+    if sc and not sc.get('verified_url'):
+        sc['home'] = None
+        sc['away'] = None
+        sc['cleared'] = 'the row was seeded from channels and no page was read for this fixture'
+        row['score_home'] = None
+        row['score_away'] = None
     return True
+
+
+def scores_without_a_read(live):
+    """Rows carrying a score whose own state does not say it was read from a source.
+
+    The guard behind the rule: a row that is not `sourced` publishes no score. It is checked on the file rather than
+    on the code path, so a future writer that sets a score and forgets the state is caught by the same measure.
+    """
+    bad = []
+    for r in (live.get('rows') or []):
+        if not isinstance(r, dict):
+            continue
+        sc = r.get('score') if isinstance(r.get('score'), dict) else {}
+        if sc.get('home') is None and sc.get('away') is None:
+            continue
+        if str(r.get('score_source_state') or '') != 'sourced':
+            bad.append(r.get('match_key') or r.get('ys_match_id'))
+    return bad
 
 
 def sweep_preseed(live):

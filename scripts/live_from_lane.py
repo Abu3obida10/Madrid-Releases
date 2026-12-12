@@ -1585,6 +1585,11 @@ def main():
     # the whole file before the guard reads it, so the first run after this lands is clean rather than red.
     _filled, _unexplained = score_source.backfill_score_source(live)
     _swept = score_source.sweep_preseed(live)
+    # 2026-12-12 (parent): the rule is checked on the file, not on the path that wrote it - a row that is not
+    # `sourced` publishes no score, so a writer that sets one and forgets the state is caught by the same measure.
+    _scored_unread = score_source.scores_without_a_read(live)
+    live['rows_scored_without_a_read'] = len(_scored_unread)
+    print('rows carrying a score without a source read: %d' % len(_scored_unread))
     if _filled or _swept:
         print('score source: %d row(s) named the source their own score block carried | %d pre-seed marker(s) cleared'
               % (_filled, _swept))

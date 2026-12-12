@@ -964,6 +964,38 @@ def stop_reason(field, absent, reads):
             'it' % (owner, read_txt))
 
 
+NO_KICKOFF = 'no_kickoff'
+
+
+def name_the_no_kickoff_reason(doc):
+    """A fixture with no kickoff time says so, instead of saying "we did not ask".
+
+    Owner 2026-12-12 (parent): `not_probed` says "we did not ask" while the truth on a fixture the centre lists with
+    no kickoff is "there is no time to ask on". Measured on the served tree at `736eeb8c7`: 14 of the 460
+    `not_started` rows carry no `kickoff_utc`, and 9 of them carried `venue: not_probed` - all 9 with no kickoff.
+    The word is ours and gives no reason; `no_kickoff` is a fact about the row a reader can act on.
+
+    Every affected field is renamed, not only venue: a fixture with no time is not read for any of them. A field
+    already carrying a reason is not touched - `not_read_this_cycle` is true of a row the lane has not reached, and
+    renaming it would hide a scheduling fact behind a data one.
+
+    Returns the number of fields renamed.
+    """
+    if not isinstance(doc, dict):
+        return 0
+    if str(doc.get('kickoff_utc') or '').strip() not in ('', 'NA'):
+        return 0
+    absent = doc.get('absent')
+    if not isinstance(absent, dict):
+        return 0
+    renamed = 0
+    for field, state in list(absent.items()):
+        if state == 'not_probed':
+            absent[field] = NO_KICKOFF
+            renamed += 1
+    return renamed
+
+
 def strip_build_stamps(doc):
     """Remove every build stamp from a finished document: `stopped.fields`, `stopped.reasons`, `absent`.
 
@@ -6147,6 +6179,9 @@ def coverage_lost(prev_idx, new_idx, ghosts_dropped=None):
 READ_ACT_TOKENS = frozenset({
     'not_probed', 'not_read_this_cycle', 'not_read', 'unrecorded', 'source_unreachable',
     'read_budget_exhausted',
+    # A fixture the centre lists with no kickoff time cannot be read at all: nobody knows its value and no source
+    # answered "no". It belongs with the read acts, not with the source's answers (owner 2026-12-12).
+    'no_kickoff',
     # The token every failed read is written with (`read_failed (365, TimeoutError): the game for this fixture could
     # not be read`). It is the same fact as `source_unreachable` - the read did not come back - and it was the one
     # read act missing from this family, so a timed-out read counted as a value the build threw away.
@@ -9863,11 +9898,13 @@ def main():
     # whose block file exists and whose index entry does not.
     _coach_by_club = _coach_names_from_blocks.blocks_by_club(ROOT)
     _coach_filled = _coach_refused = 0
+    no_kickoff_renamed = 0
     for _mk, _doc in docs.items():
         _f, _r = _coach_names_from_blocks.fill(_doc, _coach_by_club, names_guard.fold_latin)
         _coach_filled += _f
         _coach_refused += _r
         withhold_contradicted_block(_doc, _mk, fotmob_map, cited_audit)
+        no_kickoff_renamed += name_the_no_kickoff_reason(_doc)
         stamps_dropped_from_docs += strip_build_stamps(_doc)
         stop_names_rejected += len(reject_non_field_names(_doc, published_doc(_mk)))
         # The mark is recorded on every block that names no page - measured 203 of
@@ -10062,6 +10099,8 @@ def main():
 
     print('coach_names_from_blocks: %d coach name(s) taken from the team block, %d refused because the block names a '
           'different coach' % (_coach_filled, _coach_refused))
+    print('no_kickoff: %d absent field(s) renamed from not_probed on fixtures the centre lists with no kickoff time'
+          % no_kickoff_renamed)
 
     # 2026-12-11 (parent 18:19): two letters the app font does not draw are written into names all over this tree -
     # ک and ی are the same two letters as ك and ي on a Persian keyboard, so normalising them changes no word. گ and چ

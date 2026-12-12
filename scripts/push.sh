@@ -92,10 +92,25 @@ else
           # modules it took, so the number is in the log instead of a promise.
           _sel=$(python3 scripts/tests_for_paths.py $changed 2>/dev/null)
           SUITE_CMD="python3 scripts/run_tests.py $_sel"
+          SUITE_CMD_FROM_SHARED=1
           why="the tests that reach $f: $(printf '%s' "$_sel" | wc -w) test module(s) chosen by scripts/tests_for_paths.py, not the full suite"
           break;;
       esac
     done
+  fi
+  # Parent 2026-12-12: S10 changed scripts/build_match_stats.py, which is not a shared module, and this gate ran
+  # zero tests for it - main was red for five minutes and only the caller's own SUITE_CMD caught it. A gate that runs
+  # nothing on a real change is worse than a slow one. Any changed python file now runs the tests that reach it (16
+  # modules for build_match_stats.py, measured); the shared-module rule above still widens that when it applies.
+  if [ -z "${SUITE_CMD_FROM_SHARED:-}" ]; then
+    _py=$(printf '%s' "$changed" | tr ' ' '\n' | grep -E '\.py$' | tr '\n' ' ' || true)
+    if [ -n "$_py" ]; then
+      _py_sel=$(python3 scripts/tests_for_paths.py $_py 2>/dev/null || true)
+      if [ -n "$_py_sel" ]; then
+        SUITE_CMD="python3 scripts/run_tests.py $_py_sel"
+        why="the tests that reach the changed python file(s): $(printf '%s' "$_py_sel" | wc -w) test module(s)"
+      fi
+    fi
   fi
   echo "push guard: suite = $why" >&2
   status=0

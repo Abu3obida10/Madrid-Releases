@@ -1,0 +1,65 @@
+name: lineups-index-guard
+# lineups_index.json is what the match screen reads to decide a fixture has a lineup. On 2026-12-13 it carried 716
+# keys while lineups/ held 439 files: 281 keys pointed at shards that were not there, left behind by the runs that
+# removed the shards read from a banned host. A key is not evidence - it is a promise the tree has to be able to keep.
+#
+# This lane holds one invariant, every hour and on every push that touches the index or the shards:
+#   every key in the index has a file, and every live shard on disk is the one its fixture's key points at.
+# A shard that is superseded or withdrawn stays out of the index on purpose: that is the record of a replacement,
+# not a sheet to open.
+#
+# What it does when the invariant does not hold: it prunes the keys with no file, lists a live shard that has no key
+# at all, commits that one file, and then re-checks. A second check that still fails is a real break - an unreadable
+# shard or two live sheets for one fixture the index cannot choose between - and the job goes red rather than
+# repairing quietly.
+#
+# What it never touches: a shard, match_center.json, or any other file. It moves keys in one JSON document.
+on:
+  push:
+    paths:
+      - 'lineups/**'
+      - 'lineups_index.json'
+      - 'scripts/prune_lineups_index.py'
+      - '.github/workflows/lineups-index-guard.yml'
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: lineups-index-guard
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the index against the shards
+        id: first
+        run: |
+          if python3 scripts/prune_lineups_index.py --check; then
+            echo "clean=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Prune keys with no file and list shards with no key
+        if: steps.first.outputs.clean == 'false'
+        run: python3 scripts/prune_lineups_index.py
+      - name: Commit the pruned index
+        if: steps.first.outputs.clean == 'false'
+        run: |
+          git config user.name "madrid-live-bot"
+          git config user.email "madrid-live-bot@users.noreply.github.com"
+          B="${GITHUB_REF_NAME}"
+          git checkout -B "$B"
+          git add lineups_index.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -qm "lineups: drop index keys with no shard"
+          for i in 1 2 3; do
+            if PUSH_CMD="git push origin $B" bash scripts/push.sh; then exit 0; fi
+            git fetch -q origin "$B" && git rebase -q "origin/$B" || { git rebase --abort; exit 1; }
+          done
+          exit 1
+      - name: The index must agree with the shards after the prune
+        run: python3 scripts/prune_lineups_index.py --check

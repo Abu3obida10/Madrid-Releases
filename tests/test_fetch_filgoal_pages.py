@@ -138,3 +138,26 @@ class TheReaderSaysWhyItRefusedAPage(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OneFoldRuleForTheFourShapes(unittest.TestCase):
+    """The matcher folds four shapes in one function, and the value written stays the source's own.
+
+    2026-12-12 22:10 (parent): measured on the 38 fixtures inside the week whose page exists and whose two names are
+    in the slug but written differently - شتورم غراتس / جراتس, سييلي / سيلجي, نيقوسيا / أومونيا, ديسكالديز / إنتر
+    كلوب ديسكالديز. Three of those four are one rule each: ه/ة, ي/ى, غ written as ج, and the club word in front of
+    the name. A name the page spells with the city in front and ours without is an alternate name, not a fold, and
+    نيقوسيا / أومونيا are two different names - both are left to a decision rather than folded into a match here.
+    """
+
+    def test_the_four_shapes_fold(self):
+        self.assertEqual(F.match_fold('شتورم غراتس'), F.match_fold('شتورم جراتس'))
+        self.assertEqual(F.match_fold('سييلي'), F.match_fold('سيلجي'))
+        self.assertEqual(F.match_fold('ديسكالديز'), F.match_fold('إنتر كلوب ديسكالديز'))
+        self.assertEqual(F.match_fold('نادي الأهلي'), F.match_fold('الأهلي'))
+
+    def test_two_clubs_are_not_folded_into_one(self):
+        self.assertFalse(F.name_in_text('الأهلي', 'الزمالك'))
+        self.assertFalse(F.name_in_text('نيقوسيا', 'أومونيا'))
+        self.assertFalse(F.name_in_text('شتورم غراتس', 'جراتس'),
+                         'a city in front of a club is an alternate name, not one of the fold rules')

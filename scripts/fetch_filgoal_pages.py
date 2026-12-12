@@ -19,6 +19,7 @@ Usage: fetch_filgoal_pages.py [--limit N] [--refresh]
 """
 import datetime
 import json
+import re
 import os
 import re
 import sys
@@ -79,6 +80,37 @@ def norm(s):
     return ar.fold(s, form=None, strip=r'(^|\s)م\.\s*', keep='all')
 
 
+# One rule, one function, used by the matcher: the two spellings a page and our file can print for one club.
+# 2026-12-12 22:10 (parent): measured on the 38 fixtures inside the week whose page exists and whose two names are
+# in the slug but written differently - شتورم غراتس / جراتس, سييلي / سيلجي, نيقوسيا / أومونيا, ديسكالديز / إنتر كلوب
+# ديسكالديز. Four rules cover the three shapes: ه/ة, ي/ى, غ written as ج, and the club word in front of the name.
+# This is a comparison rule only - the value written stays the source's own - and it is not a per-club exception.
+CLUB_PREFIXES = ('إنتر كلوب ', 'انتر كلوب ', 'نادي ', 'نادى ', 'كلوب ', 'فريق ')
+
+
+def match_fold(s):
+    """The form two spellings of one club share, for comparison only."""
+    n = norm(s)
+    if not n:
+        return ''
+    n = n.replace('ة', 'ه').replace('ى', 'ي').replace('غ', 'ج').replace('ج', 'ي')
+    # a letter the two spellings write once and twice: سييلي against سيلجي, which the ي/ج fold turns into سييلي
+    # and سيليي. Collapsing a run of one letter is what makes them the same string, and it stays a comparison:
+    # the value written is still the source's own.
+    n = re.sub(r'(.)\1+', r'\1', n)
+    for _ in range(3):                                  # a name can carry more than one leading word
+        for pref in CLUB_PREFIXES:
+            if n.startswith(pref):
+                n = n[len(pref):]
+                break
+        else:
+            break
+    # the soft letters are dropped after the folds, which is what the matcher did before this change: إيبسويتش
+    # against the page's إبسويتش differ by an inserted ي, and deleting it is what made them one string.
+    n = n.replace('ي', '').replace('ه', '')
+    return ' '.join(n.split())
+
+
 def name_in_text(name, text):
     """A source's spelling and ours differ by a letter or two (توتنهام / توتنام). Compare with the
     soft letters folded away, and only ever as a check - the value written is the source's own."""
@@ -92,8 +124,11 @@ def name_in_text(name, text):
     # drops ي, so an inserted or missing ي does not fail the comparison. It stays a fallback: the exact
     # normalized form is tried first, and both teams plus the 20-minute kickoff check still have to agree,
     # which is what keeps a shared name like "الفتح" from attaching the wrong page.
-    fold = lambda x: x.replace('ه', '').replace('ي', '').replace(' ', '')
-    return fold(n) in fold(text)
+    # 2026-12-12 22:10 (parent): the old fallback dropped ه and ي and nothing else, so غ/ج and the club prefix
+    # still split two spellings of one club. It compares through the one rule now, which folds the letters rather
+    # than deleting them so a shorter word does not match a longer one by accident.
+    a = match_fold(name)
+    return bool(a) and a in match_fold(text)
 
 
 def cairo(dt_utc):

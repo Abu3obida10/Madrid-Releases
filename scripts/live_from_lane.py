@@ -30,6 +30,7 @@ import team_name_unify
 import lane_guard
 import goal_name_sources  # second naming source: the centre row already in the tree
 import row_change  # value change vs shape change, two different stamps
+import score_source  # a score names its source, and a pre-seed marker goes when the row is fed
 from live_identity import rekey_rows, row_canon, row_ids, row_key, match_id_of_row
 import resolve_channel_ids as R
 from net_url import quote_url  # noqa: E402
@@ -1049,6 +1050,10 @@ def apply_lane(live, lane, now_iso):
                             'side_basis': 'match_key', 'as_of': t.get('minute_at') or lane.get('generated_utc'),
                             'confidence': conf or 'none', 'ticks_agree': None, 'verified_url': None,
                             'verified_at': None}
+            # 2026-12-12 (parent): `score_source` was read by mark_disputed_score and written by nobody - measured
+            # on the published file, 365 of 366 scored rows had it null. The block already names the source; the row
+            # now carries the same name in the same breath.
+            row['score_source'] = row['score']['source']
             row['score_as_of_utc'] = lane.get('generated_utc')
             row['score_is_current'] = not t.get('stale', False)
             if _final_now and not _held:
@@ -1080,6 +1085,7 @@ def apply_lane(live, lane, now_iso):
         # the numbers moved - and changed_at_utc is the only one that says the content changed. The file's
         # updated_at keeps its meaning (the content changed) because save_feed is given the body without the read
         # stamps; last_read_utc says the cycle ran.
+        score_source.take_preseed_marker(row)
         if stamp_change(row, before, now_iso):
             changed += 1
         touch_read(row, now_iso)
@@ -1416,6 +1422,9 @@ def repair_ys_match_ids(rows):
 # accepted a blind one.
 RC_PAUSED = 2
 RC_UNREADABLE = 3
+# 2026-12-12 (parent): a row that carries a score and cannot name where the number came from is the same disease as
+# a row that calls itself live on a week-old read. score_source.score_source_guard fails the run on this lane's rows.
+RC_GUARD = 4
 
 
 UNFED_PRESEED_DROP_MIN = 30
@@ -1571,6 +1580,22 @@ def main():
     # moving none of them. `state` keeps its literal value for the same reason: the app compares it.
     _shaped = shape_live_rows(live)
     print('state contract: %d match_live row(s) carry provenance_state, match_status and fields{}' % _shaped)
+    # the rows already published keep the marker and the null field they were written with; both are corrected on
+    # the whole file before the guard reads it, so the first run after this lands is clean rather than red.
+    _filled, _unexplained = score_source.backfill_score_source(live)
+    _swept = score_source.sweep_preseed(live)
+    if _filled or _swept:
+        print('score source: %d row(s) named the source their own score block carried | %d pre-seed marker(s) cleared'
+              % (_filled, _swept))
+    live['score_source_unexplained'] = _unexplained
+    _miss, _unowned = score_source.score_source_guard(live)
+    live['score_source_unowned'] = _unowned
+    if _miss:
+        print('GUARD: %d row(s) carry a score this lane wrote and no score_source: %s'
+              % (len(_miss), ', '.join(str(k) for k in _miss[:5])))
+        return RC_GUARD
+    print('score source: every live-lane score names its source | %d row(s) scored by another lane | %d unexplained'
+          % (_unowned, _unexplained))
     ch, stamp = save_feed(p, live, content=lane_guard.strip_reads)
     print('match_live changed:', ch, '| marker', stamp)
     # always the sanitised document, never the lane's raw bytes: -1 must not reach a served file. The served

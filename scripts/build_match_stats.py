@@ -2739,6 +2739,25 @@ def rekey_to_centre_by_ids(kept, centre_rows):
         kept[want] = row
         kept.pop(old)
         out['moved'] += 1
+    # 2026-12-12 19:42 (parent): a row the centre keys differently and this pass did not move is the one case this
+    # function cannot report on itself - `moved: 0` says nothing about whether the row was never here, or here and
+    # skipped. Measured on run 428: the centre carries ys:101745 x ys:139526 at 18:00, the published file carries
+    # the same pair at 09:00, this pass reported moved 0 while the same function moves that row when it is handed
+    # the two published files on a laptop. The line below names which of the two it is, every run, and prints the
+    # number of rows it looked at so a run over zero rows reads as that.
+    stuck = []
+    looked = 0
+    for old in kept:
+        m = KEY_PAIR.match(str(old or ''))
+        if not m:
+            continue
+        looked += 1
+        c = by_pair.get((m.group(2), m.group(3)))
+        want = str((c or {}).get('match_key') or '')
+        if want and want != old:
+            stuck.append('%s (centre %s)' % (old, want))
+    print('REKEY_BY_IDS_STUCK looked at %d keyed row(s); the centre keys the same id pair differently and this pass '
+          'left them: %d%s' % (looked, len(stuck), (': ' + ', '.join(sorted(stuck)[:6])) if stuck else ''))
     return out
 
 

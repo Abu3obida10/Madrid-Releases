@@ -427,6 +427,20 @@ def fill_ids(doc, verbose=True):
     """
     fill_map, ambiguous = team_id_fill.load_fill_map(ROOT)
     filled, why_empty = 0, {}
+    # 2026-12-12: a row that already carries an id was skipped whole, so the build never wrote the field that says
+    # which catalogue bound it - and every rebuild lost the provenance of an id it kept. 42 rows on the served file
+    # came back with the same ys_team_id and no ys_team_id_bound_by. The provenance is restored only when the
+    # catalogue binds this name to the id the row already has: this never picks an id, it only records who chose the
+    # one that is there.
+    relabelled = 0
+    for t in doc.get('tables') or []:
+        for r in (t.get('rows') or []):
+            if not r.get('ys_team_id') or r.get('ys_team_id_bound_by'):
+                continue
+            hit = team_id_fill.lookup(fill_map, r.get('name_ar'))
+            if hit and str(hit['team_id']) == str(r['ys_team_id']):
+                r['ys_team_id_bound_by'] = hit['bound_by']
+                relabelled += 1
     for t in doc.get('tables') or []:
         for r in (t.get('rows') or []):
             if r.get('ys_team_id'):
@@ -440,8 +454,9 @@ def fill_ids(doc, verbose=True):
                 key = 'name two ids claim' if team_id_fill.lookup(ambiguous, r.get('name_ar')) else 'no id in the repo'
                 why_empty[key] = why_empty.get(key, 0) + 1
     if verbose:
-        print('ys_team_id filled from ids already in the repo: %d | left empty: %s'
-              % (filled, ', '.join('%s %d' % kv for kv in sorted(why_empty.items())) or 'none'))
+        print('ys_team_id filled from ids already in the repo: %d | provenance restored on %d row(s) that kept '
+              'their id | left empty: %s'
+              % (filled, relabelled, ', '.join('%s %d' % kv for kv in sorted(why_empty.items())) or 'none'))
     return filled
     return filled
 

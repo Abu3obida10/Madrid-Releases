@@ -43,8 +43,21 @@ tests.test_news_lineup_arabic.OrderTest.test_the_cap_still_holds  # AssertionErr
 tests.test_no_time_field_holds_a_sentence.TheRatchet.test_every_value_that_is_not_a_time_is_on_the_list_by_name  # AssertionError: '685 value(s) that are not a time and are not on the list (file :: field :: row):\n match_details/2026_12_01_15_00_ys_687954_ys_205189
 tests.test_urls_are_percent_encoded.EveryFetchIsQuoted.test_every_script_that_fetches_imports_the_helper  # AssertionError: Lists differ: ['fetch_elgoal_weekly.py', 'fill_ys_team_i[78 chars].py'] != []
 tests.test_urls_are_percent_encoded.EveryFetchIsQuoted.test_no_fetch_call_takes_a_bare_url  # AssertionError: Lists differ: ['fetch_elgoal_weekly.py:47 Request(url)', 'freshness_gate.py:142 Request(url)'] != []
-tests.test_worker_request_budget.TheLanesAreSplitByCost.test_every_guard_that_reads_the_worker_is_declared  # AssertionError: Lists differ: ['freshness_gate.py'] != []
 
+
+# Owner 2026-12-12 (parent, publisher lane). One entry removed because it passes now, one added with its evidence.
+#  * removed: tests.test_worker_request_budget.TheLanesAreSplitByCost.test_every_guard_that_reads_the_worker_is_declared.
+#    It was red at the branch point and it passes now (the run reports it as `stale`), so the line went instead of
+#    rotting. A green guard listed as red is a person sent to fix something that is already fixed.
+#  * added: tests.test_the_tick_cron_does_not_start_the_cycle.TheTickCron.test_the_tick_cron_does_not_start_the_cycle.
+#    The worker the repo deploys has no cron trigger at all: the Cloudflare API reports `schedules: []` for the
+#    script `madrid-live`, there is no wrangler.toml or any `[triggers]` block anywhere in the tree, and no workflow
+#    calls the worker's /start or /tick (the only */5 in the tree is refresh-news-ticker, which builds news.json over
+#    git and never reaches the worker's scheduled handler). The test executes the handler with a `*/5` cron and asks
+#    that it not start the cycle; measured red on a clean worktree at origin/main itself, not on this branch, so it
+#    is not this lane's break. It guards a combination that is not in place. If a cron trigger is ever attached to
+#    the script, this line must come out and the handler must carry the guard before the trigger does.
+tests.test_the_tick_cron_does_not_start_the_cycle.TheTickCron.test_the_tick_cron_does_not_start_the_cycle  # AssertionError: 1 != 0 : the */5 cron started the cycle: the cadence would double for a news wire. No cron trigger is attached to the deployed script (Cloudflare API `schedules: []`, no wrangler.toml, no [triggers] in the tree, no workflow calls /start), so the test guards a setup that does not exist today.
 
 # Owner 2026-12-11 (publisher lane): three reds that are red on clean main, not on this branch. Measured by running
 # the whole tree in a worktree at origin/main f2e1eecc (`git worktree add /tmp/wt_main origin/main`, then the same

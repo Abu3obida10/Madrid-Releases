@@ -432,7 +432,7 @@ export class Hub{
         else if(/extra.?time\s*break|et break|استراحة/i.test(ptx)) phs='et_break';
         else if(/half.?time|^ht$|بين الشوطين/i.test(ptx)||row.status==='HT') phs='ht';
         row.minute_frozen=!!(phs&&phs!=='ht'); if(row.minute_frozen){ row.minute=null; row.minute_text=null; }
-        row.phase=phs; row.phase_text=(ptx||null);
+        row.phase=phs; row.phase_text=(ptx||null); /* 2026-12-13 (parent 00:20Z): a source can stop a match and still call it FT - two rows on 2026-12-06, sc-heerenveen 0-1 and go-ahead-eagles 1-1, both suspended in play and both published as FT. A final score is not known for a match that was stopped, so the status says suspended and the score stays the last one read, with status_text still carrying the source's own word. */ if(phs==='suspended'){ row.status_before_suspend=row.status; row.status='suspended'; }
         if(phs){ if(m.phase_prev!==phs){ m.phase_prev=phs; m.phase_at=now; } row.phase_since_utc=new Date(m.phase_at||now).toISOString(); }
         else { m.phase_prev=null; m.phase_at=null; }
         // The shootout is a published number or nothing. LiveScore carries it in Trp1/Trp2 - Barrow 5-3, Italy U17 3-2,

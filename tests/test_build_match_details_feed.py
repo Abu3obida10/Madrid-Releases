@@ -708,8 +708,12 @@ class AValueInsideAFieldIsAField(unittest.TestCase):
         # recorded in `dropped` with a written reason - see tests/test_details_venue_subfield.py.
         prev = {'venue': {'name_ar': 'ملعب', 'city': 'الدوحة', 'country_code': 'qa', 'capacity': 1000}}
         doc = {'venue': {'name_ar': 'ملعب', 'capacity': 1000}}
-        gone = b.note_nested(doc, prev)
-        self.assertEqual(gone, ['venue.city', 'venue.country_code'])
+        stopped_here = b.note_nested(doc, prev)
+        # 2026-12-12: the return value is what this function stopped, and both paths are still recorded where a
+        # reader looks for them. The caller unions the return into the stopped set, so returning every path it
+        # looked at stopped a path this function had just excused.
+        self.assertEqual(sorted(doc['dropped']['fields']), ['venue.city', 'venue.country_code'])
+        self.assertEqual(stopped_here, ['venue.city'])
         self.assertIn('venue.city', doc['stopped']['fields'])
         self.assertNotIn('venue.country_code', doc['stopped']['fields'])
 
@@ -2293,8 +2297,9 @@ class ABannedSourceIsNotALostValue(unittest.TestCase):
     def test_a_field_whose_source_is_banned_says_so_and_does_not_stop_the_row(self):
         prev = self.prev()
         doc = {'referee': {'name_ar_absent': 'not_published'}}
-        gone = b.note_nested(doc, prev, reads=['365scores'])
-        self.assertIn('referee.country', gone)
+        stopped_here = b.note_nested(doc, prev, reads=['365scores'])
+        self.assertIn('referee.country', doc['dropped']['fields'])
+        self.assertNotIn('referee.country', stopped_here)
         self.assertEqual('source_not_permitted:www.fotmob.com', doc['absent']['referee.country'])
         self.assertEqual('source_not_permitted:www.fotmob.com', doc['absent']['referee.name_latin'])
         self.assertNotIn('referee.country', (doc.get('stopped') or {}).get('fields') or [])

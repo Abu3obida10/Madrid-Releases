@@ -2181,14 +2181,18 @@ def note_nested(doc, prev_doc, allow=(), reads=None):
     # The removal is still recorded in `dropped` and still explained in `absent`; only the stop is withheld, so a
     # row whose only missing paths are marks publishes instead of standing on its last published version.
     stopped = doc.setdefault('stopped', {'fields': [], 'reason': NESTED_STOP_REASON})
-    stopped['fields'] = sorted(set(stopped.get('fields') or [])
-                               | {f for f in gone if is_loss(f) and f not in NOT_A_LOSS_PATHS
-                                  # the path is still recorded in `dropped` and explained in `absent`; what it
-                                  # does not do is hold the row on the copy that carries the withdrawn value
-                                  and not states_not_published(doc, f) and not absent_says_why(doc, f)})
+    _stop = {f for f in gone if is_loss(f) and f not in NOT_A_LOSS_PATHS
+             # the path is still recorded in `dropped` and explained in `absent`; what it
+             # does not do is hold the row on the copy that carries the withdrawn value
+             and not states_not_published(doc, f) and not absent_says_why(doc, f)}
+    stopped['fields'] = sorted(set(stopped.get('fields') or []) | _stop)
     if not stopped['fields']:
         doc.pop('stopped', None)
-    return gone
+    # Owner 2026-12-12: this returned every path it had looked at, and the caller unions that return value into the
+    # stopped set - so a path excused here (a value whose source was banned, one the pipeline withdrew on purpose, one
+    # with a written reason) was stopped anyway by the caller, and the excusal never reached the row. It returns what
+    # it stopped; what it recorded is in `dropped['fields']` and in `absent`, which is where a reader looks for it.
+    return sorted(_stop)
 
 
 # The states that say nothing about why: the gate reads them as an unknown state on a field that went.

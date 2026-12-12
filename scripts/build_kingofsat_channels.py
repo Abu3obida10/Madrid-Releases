@@ -359,15 +359,22 @@ def main(argv=None):
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from feed_stamp import save_feed  # noqa: PLC0415 - one writer for every feed's marker
+    from feed_stamp import save_feed, now_z  # noqa: PLC0415 - one writer for every feed's marker
 
     new = annotate(ours, side)
     # owner 2026-12-07: both files go through save_feed, so the marker moves exactly when the content does. This
     # builder used to write channels_frequencies.json raw and stamp the sidecar off its own clock, which left the
     # served registry's updated_at frozen at 2026-12-07T10:05:56Z while its content kept changing, and the feed gate
     # read that as a stamp that lies (stamp_frozen).
-    side_changed, side_stamp = save_feed(OUT, side)
-    freq_changed, freq_stamp = save_feed(FREQ, new)
+    # 2026-12-12 (parent): the marker says when the content moved, and it cannot also say when the source was last
+    # read. A reader that takes it as a read clock reads a stable registry as a dead one: the satellite witness guard
+    # refused 39 rows for a 6.8 h old read while this file's content had not changed for a day, and the lane that
+    # refreshes it had been failing on its own test step, so nobody could tell the two apart. `read_at` is the read
+    # clock: save_feed writes `last_read_at` on every call and leaves `updated_at` to the content, so a run that found
+    # nothing new still says "we looked". One clock read, both files, so the two never name different instants.
+    read_at = now_z()
+    side_changed, side_stamp = save_feed(OUT, side, read_at=read_at)
+    freq_changed, freq_stamp = save_feed(FREQ, new, read_at=read_at)
     print('written %s (%s, %s) and annotated %s (%s, %s, with_two_sources=%d)' % (
         os.path.relpath(OUT, ROOT), 'changed' if side_changed else 'unchanged', side_stamp,
         os.path.relpath(FREQ, ROOT), 'changed' if freq_changed else 'unchanged', freq_stamp,

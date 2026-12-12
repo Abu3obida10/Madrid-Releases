@@ -1,11 +1,11 @@
 {
  "schema": 1,
  "block": "news_ticker",
- "updated_at": "2026-12-12T00:40:49Z",
- "refreshed_at": "2026-12-12T00:40:49Z",
- "built_from_sha": "269d4f37bf55201d2b698c0189d6f8e84dd03914",
+ "updated_at": "2026-12-12T00:44:17Z",
+ "refreshed_at": "2026-12-12T00:44:17Z",
+ "built_from_sha": "a92fd5ed832de890237f6dbce0b7229c03c6b9ea",
  "newest_item_at": "2026-12-12T00:40:08Z",
- "oldest_item_at": "2026-12-11T22:40:00Z",
+ "oldest_item_at": "2026-12-11T22:43:59Z",
  "oldest_item_age_minutes": 120,
  "displayed_past_window": 0,
  "displayed_outside_fresh": 0,
@@ -30,46 +30,37 @@
  ],
  "note": "Home-screen news ticker. One line per item, Arabic, newest first, no duplicates. The build reads the last 24 hours and the file carries the newest max_age_minutes of them, which is the window the screen shows; published_at is UTC ISO. source is the channel handle the post came from and url is the post itself, kept in the record and never drawn on the ticker. source_health.ok is true only when every channel and every feed answered and kept at least one item; source_health.failed names each one that did not, with its kind and state. source_health.off names every desk that is not published, with its reason, and feed_sources keeps its row with state refused and state_ar. sources and feed_sources carry one row per desk. refreshed_at is when this build ran, newest_item_at is the newest headline.",
  "source_health": {
-  "checked_at": "2026-12-12T00:40:49Z",
+  "checked_at": "2026-12-12T00:44:17Z",
   "mirror_cache": {
    "elwatannews": {
     "checked_at": "2026-12-12T00:32:48Z",
     "newest": "2026-12-12T00:18:38Z",
     "publishable_newest": null,
-    "builds_since": 3
+    "builds_since": 4
    },
    "yallakora": {
     "checked_at": "2026-12-12T00:32:48Z",
     "newest": "2026-12-11T23:21:52Z",
     "publishable_newest": null,
-    "builds_since": 3
+    "builds_since": 4
    },
    "kooora": {
     "checked_at": "2026-12-12T00:32:48Z",
     "newest": "2026-12-11T23:18:10Z",
     "publishable_newest": null,
-    "builds_since": 3
+    "builds_since": 4
    },
    "btolat": {
     "checked_at": "2026-12-12T00:32:48Z",
     "newest": "2026-12-11T23:43:55Z",
     "publishable_newest": null,
-    "builds_since": 3
-   },
-   "alarabiya_sport": {
-    "checked_at": "2026-12-12T00:40:49Z",
-    "newest": "2026-12-11T22:01:00Z",
-    "publishable_newest": null,
-    "builds_since": 0
+    "builds_since": 4
    }
   },
   "x_cache": {
-   "checked_at": "2026-12-12T00:22:39Z",
-   "builds_since": 5,
-   "attempts": 7,
-   "first_seen": "2026-12-11T21:00:09Z",
-   "last_seen": "2026-12-12T00:22:39Z",
-   "error": "HTTPError: HTTP Error 403: Forbidden"
+   "checked_at": "2026-12-12T00:44:17Z",
+   "builds_since": 0,
+   "attempts": 0
   },
   "x_wire": {
    "at": null,
@@ -78,40 +69,53 @@
    "accounts_refused": 0,
    "refused": {},
    "error": "HTTPError: HTTP Error 404: Not Found",
-   "counters_at": "2026-12-12T00:40:49Z",
+   "counters_at": "2026-12-12T00:44:17Z",
    "counted_by": "build"
   },
-  "ok": true,
+  "ok": false,
   "degraded": true,
   "degraded_counts": {
    "refused_known": 0,
    "empty": 0,
    "stale": 2,
-   "not_carried": 15,
+   "not_carried": 0,
    "throttled": 0,
    "blocked": 0,
    "blocked_channels": 0,
    "preview_off": 0,
-   "not_publishable": 1,
-   "channel_silent": 4,
-   "paused": 1
+   "not_publishable": 0,
+   "channel_silent": 5,
+   "paused": 2
   },
   "body_counts": {
    "no_body_posts": 0,
-   "no_body_articles": 0,
+   "no_body_articles": 5,
    "no_body_unreachable": 0,
-   "articles_with_body": 27,
+   "articles_with_body": 33,
    "body_summary": 0,
-   "body_ratio": 100.0
+   "body_ratio": 86.8
   },
   "content": {
-   "items_in_window": 36,
-   "newest_item_age_min": 0,
+   "items_in_window": 51,
+   "newest_item_age_min": 4,
    "floor_items": 30,
    "fresh_min": 90,
    "ok": true
   },
-  "failed": [],
+  "failed": [
+   {
+    "name": "x:Saad_iQ7",
+    "kind": "channel",
+    "state": "fetch",
+    "error": "HTTPError: HTTP Error 404: Not Found"
+   },
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
+   }
+  ],
   "not_carried": [],
   "dead_sources": [],
   "not_read": [
@@ -136,6 +140,12 @@
     "items_display": 0,
     "error": "answered with 200 rows, kept 39 in 24h, all older than the 120-minute display window; dropped 159 older than the 24h window, 2 dropped as a listing",
     "since": "2026-12-12T00:06:52Z"
+   },
+   {
+    "name": "alarabiya_sport",
+    "kind": "feed",
+    "state": "fetch",
+    "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable"
    },
    {
     "name": "aljazeera_sport",
@@ -188,22 +198,11 @@
    }
   ],
   "cadence_unknown": [],
-  "mirror_only": [
-   {
-    "name": "alarabiya_sport",
-    "kind": "feed",
-    "state": "not_publishable",
-    "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30",
-    "mirror_rows": 30,
-    "since": "2026-12-12T00:40:49Z"
-   }
-  ],
+  "mirror_only": [],
   "mirror_only_desks": {
-   "count": 1,
-   "names": [
-    "alarabiya_sport"
-   ],
-   "line": "mirror_only_desks: 1 (alarabiya_sport)"
+   "count": 0,
+   "names": [],
+   "line": "mirror_only_desks: 0"
   },
   "channel_silent": [
    {
@@ -212,7 +211,7 @@
     "state": "channel_silent",
     "posts_24h": 1,
     "last_post_at": "2026-12-11T18:30:59Z",
-    "since": "2026-12-12T00:40:49Z"
+    "since": "2026-12-12T00:44:17Z"
    },
    {
     "name": "GOOL53",
@@ -220,7 +219,7 @@
     "state": "channel_silent",
     "posts_24h": 0,
     "last_post_at": "2026-12-10T17:18:51Z",
-    "since": "2026-12-12T00:40:49Z"
+    "since": "2026-12-12T00:44:17Z"
    },
    {
     "name": "magicoo3",
@@ -228,7 +227,7 @@
     "state": "channel_silent",
     "posts_24h": 4,
     "last_post_at": "2026-12-11T18:26:19Z",
-    "since": "2026-12-12T00:40:49Z"
+    "since": "2026-12-12T00:44:17Z"
    },
    {
     "name": "mbar181",
@@ -236,7 +235,15 @@
     "state": "channel_silent",
     "posts_24h": 1,
     "last_post_at": "2026-12-11T06:51:23Z",
-    "since": "2026-12-12T00:40:49Z"
+    "since": "2026-12-12T00:44:17Z"
+   },
+   {
+    "name": "x:mj_aldamkhi",
+    "kind": "channel",
+    "state": "channel_silent",
+    "posts_24h": 4,
+    "last_post_at": "2026-12-11T16:38:49Z",
+    "since": "2026-12-12T00:44:17Z"
    }
   ],
   "paused": [
@@ -247,19 +254,30 @@
     "posts_24h": 0,
     "last_post_at": "2026-11-28T20:42:39Z",
     "silent_hours": 316.0,
-    "since": "2026-12-12T00:40:49Z"
+    "since": "2026-12-12T00:44:17Z"
+   },
+   {
+    "name": "x:ml3b_football",
+    "kind": "channel",
+    "state": "paused",
+    "posts_24h": 0,
+    "last_post_at": "2026-12-07T21:00:47Z",
+    "silent_hours": 99.7,
+    "since": "2026-12-12T00:44:17Z"
    }
   ],
-  "mirror_only_note": "1 ديسكات مصدرها مرايا بس — مستثناة",
+  "mirror_only_note": null,
   "redirected": [],
   "channels": {
    "declared": 21,
    "total": 21,
    "fetched": 36,
-   "yielded": 36,
-   "read": 36,
+   "yielded": 35,
+   "read": 35,
    "empty": [],
-   "failed": [],
+   "failed": [
+    "x:Saad_iQ7"
+   ],
    "preview_off": [],
    "removed": [
     {
@@ -285,7 +303,7 @@
    "total": 16,
    "publishing": 13,
    "off_by_design": 3,
-   "failed": 0,
+   "failed": 1,
    "refused_known": 0,
    "stale": 2,
    "empty": 0,
@@ -359,206 +377,10 @@
   ],
   "throttled": [],
   "blocked": [],
-  "blocked_channels": [
-   {
-    "name": "x:7ASRI_SPORTS",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:ASK_JEDDAH2018",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:Fotball_Today",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:Khzammm",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:MOCODE11",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:Saad_iQ7",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:SfrSport_",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:Siiros2",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:TOSPORTHD",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:eisa_news",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:euroAS2020",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:kuwaity__10",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:mi2040mim",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:mj_aldamkhi",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   },
-   {
-    "name": "x:ml3b_football",
-    "kind": "channel",
-    "state": "blocked",
-    "error": "HTTPError: HTTP Error 403: Forbidden",
-    "reason": "403 from the build runner: the same GET answers 200 from outside GitHub, so the profile page and the header are not what is refused",
-    "attempts": 7,
-    "first_seen": "2026-12-11T21:00:09Z",
-    "last_seen": "2026-12-12T00:22:39Z",
-    "checked_at": "2026-12-12T00:22:39Z",
-    "since": "2026-12-11T21:00:09Z",
-    "blocked_streak": 7
-   }
-  ],
+  "blocked_channels": [],
   "carried": 0,
   "graphic": {
-   "attempted": 6,
+   "attempted": 8,
    "tried": [
     {
      "post": "Ahly_News72/174932",
@@ -579,6 +401,21 @@
      "roster": 0
     },
     {
+     "post": "mercato077/165986",
+     "image": "https://cdn4.telesco.pe/file/IFB-59aQIo7-p_lpg9TxeRnnumdrP6tswGc4R5Yo4NJnJ8hOY2SWm0KjM7_4MfHhsBw8c-PmLMS2TzgNFzfuGVNRkePfhvl-OCO49jmuBWigLkUlrDDw2VZFaCN1KbQkzKH6iSCi8qpyEgFbqGKi5yDKPHJFdUc9qdPc7rq08XVj-YATAudo1pcda93FXUylK7hEbF6l_z9G0md-Is91aoCpiju1LIpGVH0JrkNGqGQZ9xbL0UI8tb_wI9SqqFRH8MuTE5xvGIXMZeDamR1UBEqebsMRb9XaQ_Xf5UnU5pu5GnmH3JHSnkWVJAB-XTQgZeDm4PRT4zz_H9cmo3s6bw.jpg",
+     "team": "ys:8650",
+     "roster": 0
+    },
+    {
+     "post": "mercato077/165987",
+     "image": "https://cdn4.telesco.pe/file/K1A1SxL_z5CzW3z-lxUfjW0dYXsiIabVjR6nrDFyRTVQRdP5Al6owOpaR9etHpSDWR0i6bm_z2SdSJXtO4QLIsJhdJFqBrlsgO2duR4cVUmqZ651B0B-ZMC6ZeLZyS77vPsWullTQFYPS7hGJElM6kKOwKAl-gxWTUvZeyXoVtPpIy8F4tu1DibxM-O8INWVDqslIztuTBbkPwqletixH8N-Uzk1KQepo4nzzlaidAmx1BWcuQV1Is1hfE5lHC8B5dUhkL67qJr98PplzK0ZIsPjvEwQzOwj8NI6ULeaUvIl5r5SuY8vO8IJpP9qtR7qj4Ev4sgNBPLtr0PxkFXVzg.jpg",
+     "words": 1,
+     "latin_players": 0,
+     "named": 0,
+     "arabic": 0,
+     "arabic_mapped": 0
+    },
+    {
      "post": "mercato077/165988",
      "image": "https://cdn4.telesco.pe/file/EdNMavvqe8pG0XeGBZ8YCeakBkEHzYVbbhMy0Um4sltv0esdygr87uPzKzGshoH8Q2o3p9E3SWkm6IV0iEmnr7lHr6RaKxDFO3fTzzvQOcFb7cvCBPtUiyjJCJnNkS5PM7coOIPjlztq1LgEuWwby4M1uGIZwZ6KS0vKWtlBbM0_Ew9xi8VxpgGWah4kGl7eUq3fShLdjYGOls2ZDzRhO103eAoEERav-Qwro6c3TSKcDGqWdR40QDWxMNDy58HD7P_T26thqjg6hjAz0aF5JLHAGClF15SwO5gXq6oFsBrZUbzI_j0wPh1W7YqkEp71x_QxfWO1D_kiEfLIfjTlaQ.jpg",
      "team": "ys:189639",
@@ -597,11 +434,14 @@
      "roster": 0
     }
    ],
-   "absent": 6,
+   "absent": 7,
+   "named_total": 0,
+   "arabic_mapped_total": 0,
+   "too_few": 1,
    "asked": 5
   },
   "articles": {
-   "no_container_desk": 53,
+   "no_container_desk": 58,
    "in_window_with_container": 27,
    "attempted": 27,
    "with_body": 27,
@@ -610,43 +450,44 @@
    "publisher_probe": {
     "elwatannews": {
      "code": 200,
-     "checked_at": "2026-12-12T00:40:49Z"
+     "checked_at": "2026-12-12T00:44:17Z"
     },
     "kooora": {
      "code": 200,
-     "checked_at": "2026-12-12T00:40:49Z"
+     "checked_at": "2026-12-12T00:44:17Z"
     },
     "yallakora": {
-     "code": 200,
-     "checked_at": "2026-12-12T00:40:49Z"
+     "code": 403,
+     "checked_at": "2026-12-12T00:44:17Z",
+     "article_unreachable": true
     },
     "btolat": {
      "code": 403,
-     "checked_at": "2026-12-12T00:40:49Z",
+     "checked_at": "2026-12-12T00:44:17Z",
      "article_unreachable": true
     },
     "almasryalyoum": {
      "code": 200,
-     "checked_at": "2026-12-12T00:40:49Z"
+     "checked_at": "2026-12-12T00:44:17Z"
     },
     "alarabiya_sport": {
      "code": 403,
-     "checked_at": "2026-12-12T00:40:49Z",
+     "checked_at": "2026-12-12T00:44:17Z",
      "article_unreachable": true
     },
     "filgoal": {
      "code": 200,
-     "checked_at": "2026-12-12T00:40:49Z"
+     "checked_at": "2026-12-12T00:44:17Z"
     },
     "shorouknews": {
      "code": 200,
-     "checked_at": "2026-12-12T00:40:49Z"
+     "checked_at": "2026-12-12T00:44:17Z"
     }
    },
    "no_body_posts": 0,
-   "no_body_articles": 0,
+   "no_body_articles": 5,
    "no_body_unreachable": 0,
-   "articles_with_body": 27,
+   "articles_with_body": 33,
    "body_summary": 0,
    "publisher_list": {
     "filgoal": 2
@@ -655,22 +496,24 @@
     "almasryalyoum": 6,
     "btolat": 8
    },
-   "body_ratio_base": 27,
-   "body_ratio": 100.0,
+   "body_ratio_base": 38,
+   "body_ratio": 86.8,
    "sitemap_matched": 0,
    "sitemap_missing": 0,
    "sitemap_ambiguous": 0,
    "sitemap_raw_diff": 0,
    "sitemap_no_body": 0
   },
-  "clips_dropped": 52,
+  "clips_dropped": 67,
   "videos_dropped": 30,
   "story_dupes": 1,
-  "items_before_dedupe": 52,
-  "filtered_short": 2,
+  "items_before_dedupe": 66,
+  "filtered_short": 5,
   "filtered_short_by_source": {
    "RealMadRIdArabic18": 1,
-   "RealMadridWorldHD": 1
+   "RealMadridWorldHD": 1,
+   "x:ASK_JEDDAH2018": 1,
+   "x:7ASRI_SPORTS": 2
   },
   "unreadable": [
    {
@@ -728,21 +571,20 @@
    }
   ],
   "dropped_by_reason": {
-   "outside_window": 944,
-   "not_sport": 491,
+   "outside_window": 952,
+   "not_sport": 512,
    "phase": 5,
-   "goal_alert": 6,
+   "goal_alert": 8,
    "video": 30,
    "archive": 5,
-   "listing": 18,
-   "dup_key": 1,
+   "listing": 28,
+   "dup_key": 2,
    "not_news": 7,
-   "short_title": 2,
+   "short_title": 5,
    "seen_title": 9,
    "cut_line": 2,
    "fixture": 5,
-   "watch": 19,
-   "mirror_link": 30
+   "watch": 24
   }
  },
  "sources": [
@@ -978,78 +820,50 @@
    "error": null
   }
  ],
- "sources_read": 21,
+ "sources_read": 35,
  "sources_not_carried": {
   "x": {
-   "count": 15,
+   "count": 1,
    "names": [
-    "x:7ASRI_SPORTS",
-    "x:ASK_JEDDAH2018",
-    "x:Fotball_Today",
-    "x:Khzammm",
-    "x:MOCODE11",
-    "x:Saad_iQ7",
-    "x:SfrSport_",
-    "x:Siiros2",
-    "x:TOSPORTHD",
-    "x:eisa_news",
-    "x:euroAS2020",
-    "x:kuwaity__10",
-    "x:mi2040mim",
-    "x:mj_aldamkhi",
-    "x:ml3b_football"
+    "x:Saad_iQ7"
    ],
    "why": "x.com refuses this runner; the public syndication endpoint answers 429 with no post, so no route without a login",
-   "state": "blocked",
-   "attempts": 7,
-   "first_seen": "2026-12-11T21:00:09Z",
-   "last_seen": "2026-12-12T00:22:39Z"
+   "state": null,
+   "attempts": null,
+   "first_seen": null,
+   "last_seen": null
   }
  },
  "sources_summary": {
-  "read": 21,
-  "line_ar": "٢١ مصدر شغال",
-  "not_carried_line_ar": "و١٥ حساب X مش متقرا",
+  "read": 35,
+  "line_ar": "٣٥ مصدر شغال",
+  "not_carried_line_ar": "و١ حساب X مش متقرا",
   "not_carried": [
    {
     "kind": "x",
-    "count": 15,
+    "count": 1,
     "why": "x.com refuses this runner; the public syndication endpoint answers 429 with no post, so no route without a login",
     "names": [
-     "7ASRI_SPORTS",
-     "ASK_JEDDAH2018",
-     "Fotball_Today",
-     "Khzammm",
-     "MOCODE11",
-     "Saad_iQ7",
-     "SfrSport_",
-     "Siiros2",
-     "TOSPORTHD",
-     "eisa_news",
-     "euroAS2020",
-     "kuwaity__10",
-     "mi2040mim",
-     "mj_aldamkhi",
-     "ml3b_football"
+     "Saad_iQ7"
     ]
    }
   ]
  },
  "club_news_24h": {
   "ahly": {
-   "headline": 4,
-   "body_only": 9,
-   "total": 13
+   "headline": 6,
+   "body_only": 8,
+   "total": 14
   },
   "real_madrid": {
    "headline": 2,
-   "body_only": 7,
-   "total": 9
+   "body_only": 6,
+   "total": 8
   },
   "man_utd": {
    "headline": 0,
-   "body_only": 3,
-   "total": 3
+   "body_only": 2,
+   "total": 2
   }
  },
  "feed_sources": [
@@ -1062,7 +876,7 @@
    "ok": true,
    "state": "ok",
    "items": 18,
-   "items_display": 3,
+   "items_display": 2,
    "videos_dropped": 0,
    "clips_dropped": 2,
    "dropped_by_reason": {
@@ -1070,8 +884,8 @@
    },
    "newest": "2026-12-12T00:30:00Z",
    "newest_on_wire": "2026-12-12T00:30:00Z",
-   "oldest_displayed": "2026-12-11T22:40:00Z",
-   "oldest_displayed_age_minutes": 120,
+   "oldest_displayed": "2026-12-12T00:00:00Z",
+   "oldest_displayed_age_minutes": 44,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1085,7 +899,7 @@
    "ok": true,
    "state": "ok",
    "items": 9,
-   "items_display": 3,
+   "items_display": 2,
    "videos_dropped": 0,
    "clips_dropped": 1,
    "dropped_by_reason": {
@@ -1093,8 +907,8 @@
    },
    "newest": "2026-12-11T23:35:11Z",
    "newest_on_wire": "2026-12-11T23:35:11Z",
-   "oldest_displayed": "2026-12-11T22:40:53Z",
-   "oldest_displayed_age_minutes": 119,
+   "oldest_displayed": "2026-12-11T23:22:12Z",
+   "oldest_displayed_age_minutes": 82,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1117,7 +931,7 @@
    "newest": "2026-12-12T00:14:00Z",
    "newest_on_wire": "2026-12-12T00:14:00Z",
    "oldest_displayed": "2026-12-11T23:18:00Z",
-   "oldest_displayed_age_minutes": 82,
+   "oldest_displayed_age_minutes": 86,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site"
@@ -1155,26 +969,26 @@
    "publish": true,
    "ok": true,
    "state": "ok",
-   "items": 47,
-   "items_display": 3,
+   "items": 51,
+   "items_display": 6,
    "videos_dropped": 0,
    "clips_dropped": 2,
    "dropped_by_reason": {
-    "not_sport": 398,
+    "not_sport": 408,
     "listing": 2,
-    "outside_window": 553
+    "outside_window": 539
    },
-   "newest": "2026-12-11T23:12:01Z",
-   "newest_on_wire": "2026-12-11T23:41:23Z",
-   "oldest_displayed": "2026-12-11T22:59:27Z",
-   "oldest_displayed_age_minutes": 101,
+   "newest": "2026-12-12T00:18:38Z",
+   "newest_on_wire": "2026-12-12T00:24:14Z",
+   "oldest_displayed": "2026-12-11T23:11:30Z",
+   "oldest_displayed_age_minutes": 92,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
-   "list_rows_in_window": 13,
+   "list_rows_in_window": 27,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-12T00:40:49Z"
+    "checked_at": "2026-12-12T00:44:17Z"
    }
   },
   {
@@ -1203,7 +1017,7 @@
    "list_rows_in_window": 1,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-12T00:40:49Z"
+    "checked_at": "2026-12-12T00:44:17Z"
    },
    "since": "2026-12-12T00:06:52Z",
    "state_ar": "المصدر بينشر، ومفيش منّه سطر جوّه نافذة العرض"
@@ -1224,7 +1038,7 @@
    "newest": "2026-12-11T22:48:00Z",
    "newest_on_wire": "2026-12-11T22:48:00Z",
    "oldest_displayed": "2026-12-11T22:48:00Z",
-   "oldest_displayed_age_minutes": 112,
+   "oldest_displayed_age_minutes": 116,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "site"
@@ -1238,7 +1052,7 @@
    "ok": true,
    "state": "ok",
    "items": 111,
-   "items_display": 3,
+   "items_display": 2,
    "videos_dropped": 0,
    "clips_dropped": 15,
    "dropped_by_reason": {
@@ -1248,15 +1062,15 @@
    },
    "newest": "2026-12-11T23:31:11Z",
    "newest_on_wire": "2026-12-11T23:31:11Z",
-   "oldest_displayed": "2026-12-11T22:41:30Z",
-   "oldest_displayed_age_minutes": 119,
+   "oldest_displayed": "2026-12-11T22:56:40Z",
+   "oldest_displayed_age_minutes": 107,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
-   "list_rows_in_window": 3,
+   "list_rows_in_window": 2,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-12T00:40:49Z"
+    "checked_at": "2026-12-12T00:44:17Z"
    }
   },
   {
@@ -1279,14 +1093,14 @@
    "newest": "2026-12-11T23:43:55Z",
    "newest_on_wire": "2026-12-11T23:43:55Z",
    "oldest_displayed": "2026-12-11T23:09:57Z",
-   "oldest_displayed_age_minutes": 90,
+   "oldest_displayed_age_minutes": 94,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "list",
-   "list_rows_in_window": 6,
+   "list_rows_in_window": 5,
    "list_fetch": {
     "code": 200,
-    "checked_at": "2026-12-12T00:40:49Z"
+    "checked_at": "2026-12-12T00:44:17Z"
    }
   },
   {
@@ -1296,26 +1110,20 @@
    "lang": "ar",
    "publish": true,
    "ok": false,
-   "state": "not_publishable",
+   "state": "failed",
    "items": 0,
    "items_display": 0,
    "videos_dropped": 0,
    "clips_dropped": 0,
-   "dropped_by_reason": {
-    "mirror_link": 30
-   },
+   "dropped_by_reason": {},
    "newest": null,
-   "newest_on_wire": "2026-12-11T22:01:00Z",
+   "newest_on_wire": null,
    "oldest_displayed": null,
    "oldest_displayed_age_minutes": null,
    "screen_ahead_of_wire": false,
-   "error": "answered with 30 rows and kept none in 24h: the filters took them all - 30 mirror_link",
-   "served_by": "mirror",
-   "since": "2026-12-12T00:40:49Z",
-   "mirror_rows": 30,
-   "state_ar": "كل صفوفه مرايا — مقروء ومش بينشر",
-   "degraded": true,
-   "reason": "no list_url, mirror-only, 4 read paths 403, redirect decode 0/30"
+   "error": "failed twice: HTTPError: HTTP Error 503: Service Unavailable",
+   "state_ar": "المصدر مش راد",
+   "retried": true
   },
   {
    "name": "aljazeera_sport",
@@ -1360,7 +1168,7 @@
    "newest": "2026-12-12T00:23:00Z",
    "newest_on_wire": "2026-12-12T00:34:09Z",
    "oldest_displayed": "2026-12-11T23:52:30Z",
-   "oldest_displayed_age_minutes": 48,
+   "oldest_displayed_age_minutes": 51,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1381,7 +1189,7 @@
    "newest": "2026-12-11T23:32:45Z",
    "newest_on_wire": "2026-12-11T23:32:45Z",
    "oldest_displayed": "2026-12-11T22:56:27Z",
-   "oldest_displayed_age_minutes": 104,
+   "oldest_displayed_age_minutes": 107,
    "screen_ahead_of_wire": false,
    "error": null,
    "served_by": "mirror"
@@ -1465,7 +1273,18 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 0
+   "age_minutes": 4
+  },
+  {
+   "id": "92aa21e4e148",
+   "title_ar": "أستوديو نصف نهائي كأس إنتركونتيننتال",
+   "published_at": "2026-12-12T00:33:34Z",
+   "source": "x:mi2040mim",
+   "url": "https://x.com/mi2040mim/status/2131547978351444397",
+   "body_ar": "بالميراس x صن داونز 20:00 توقيت مكه تقديم: امين السبتي تحليل: كريم حقي، عماد الحوسني تعليق: علي محمد علي بداية الأستوديو: 19:15 توقيت مكه beIN Sports 2",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 10
   },
   {
    "id": "89feb9d79588",
@@ -1477,7 +1296,17 @@
    "body_ar": "قائمة اللاعبين الثلاثة الأعلى قيمة سوقية تحت سن 23 عاماً في الدوري الإيطالي (Serie A): فرانشيسكو بيو إسبوزيتو، 120 مليون يورو نيكو باز، 82 مليون يورو كريم ألاجبيغوفيتش، 62 مليون يورو",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 7
+   "age_minutes": 10
+  },
+  {
+   "id": "4d042fb7d7ea",
+   "title_ar": "إنزو فيرنانديز عن مواجهة تشيلسي:",
+   "published_at": "2026-12-12T00:31:57Z",
+   "source": "x:Siiros2",
+   "url": "https://x.com/Siiros2/status/2131544754454466930",
+   "body_kind": "none",
+   "body_absent": "not_read",
+   "age_minutes": 12
   },
   {
    "id": "56c79b41fef9",
@@ -1489,7 +1318,18 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 10
+   "age_minutes": 14
+  },
+  {
+   "id": "6e30c3afc8f8",
+   "title_ar": "أستوديوهات اليوم السبت الدوري الانجليزي",
+   "published_at": "2026-12-12T00:29:30Z",
+   "source": "x:mi2040mim",
+   "url": "https://x.com/mi2040mim/status/2131546954815467573",
+   "body_ar": "ليفربول x ليدز يونايتد 18:00، عصام الشوالي تشلسي x مانشستر سيتي 20:30، أحمد البلوشي تقديم: طارق الحماد تحليل: عبدالعزيز السليطي، احمد المحمدي بداية الأستوديو: 17:30 توقيت مكه beIN Sports 1 الدوري الفرنسي باريس سان",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 14
   },
   {
    "id": "d9631480703d",
@@ -1501,7 +1341,20 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 17
+   "age_minutes": 21
+  },
+  {
+   "id": "a95147af5b2f",
+   "title_ar": "الناقد الرياضي منتصر الرفاعي: المنافسة على لقب الدوري مشتعلة بين بيراميدز والأهلي والزمالك",
+   "published_at": "2026-12-12T00:18:38Z",
+   "source": "elwatannews",
+   "url": "https://www.elwatannews.com/news/details/8415091",
+   "body_ar": "قال الناقد الرياضي منتصر الرفاعي، إن المنافسة على قمة الدوري الممتاز أصبحت مشتعلة بين أندية بيراميدز والأهلي والزمالك، مشيرًا إلى أن بيراميدز يتصدر الترتيب بالعلامة الكاملة برصيد 30 نقطة، يليه الأهلي والزمالك برصيد 23 نقطة لكل منهما، بينما يأتي سيراميكا في المركز الرابع برصيد 19 نقطة، والاتحاد في المركز التالي برصيد 16 نقطة. وأضاف خلال مداخلة هاتفية على قناة «إكسترا نيوز»، أن بيراميدز يسعى إلى مواصلة سلسلة انتصاراته المتتالية، مؤكدًا أن الفريق يمتلك مجموعة متميزة من اللاعبين في جميع الخطوط، إلى جانب قوة قائمته الفنية بقيادة المدرب الجنوب إفريقي رولاني موكوينا، وهو ما يعزز طموحاته في التتويج بلقب الدوري الممتاز للمرة الأولى في تاريخه. وأشار الناقد الرياضي إلى أن مواجهة نادي بيراميدز والبنك الأهلي ستكون قوية، في ظل رغبة الأخير في تحقيق نتيجة إيجابية، لافتًا إلى أن إيقاف سلسلة انتصارات بيراميدز أصبح تحديًا إضافيًا أمام منافسيه، بعدما حقق العلامة الكاملة في مبارياته السابقة. وأضاف أن البنك الأهلي يمتلك مجموعة متميزة من اللاعبين، من بينهم عناصر لديها خبرات كبيرة وسبق لها اللعب للأهلي والزمالك، موضحًا أن قوة قائمة بيراميدز، سواء اللاعبين الأساسيين أو البدلاء، تجعل المواجهة صعبة، ويصعب التكهن بنتيجتها. تراجع سعر جرام 21 اليوم الخميس 10-12-2026 خلال التعاملات المسائية رسميا.. نتنياهو يفقد منصبه وآيزنكوت ينال ثقة الكنيست رئيسا جديدا للوزراء في إسرائيل |عاجل جدول ترتيب الدوري بعد ثنائية الأهلي في غزل المحلة.. بيراميدز يتصدر «لا هدنة قبل الانسحاب».. بوتين يفجر مفاجآت في مؤتمر صحفي بشأن أوكرانيا «الأرصاد» تحذر من أجواء شديدة البرودة وأمطار غزيرة على المحافظات وسيناء اليوم إعلام فلسطيني: اشتباكات بين مقاومين وقوات الاحتلال بمخيم بلاطة شرق نابلس",
+   "body_from": "page",
+   "publisher_list": true,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 25
   },
   {
    "id": "7f1cc8eebcae",
@@ -1514,7 +1367,20 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 26
+   "age_minutes": 30
+  },
+  {
+   "id": "afcf71bd8ba5",
+   "title_ar": "عاجل.. أول طلب لإعادة مباراة الزمالك والمصري في الدوري",
+   "published_at": "2026-12-12T00:01:29Z",
+   "source": "elwatannews",
+   "url": "https://www.elwatannews.com/news/details/8415099",
+   "body_ar": "طالب أحمد سليمان، عضو مجلس إدارة نادي الزمالك، بضرورة إعادة مباراة الفريق الأول لكرة القدم بالنادي أمام المصري البورسعيدي في لقاء الجولة العاشرة من عمر مسابقة الدوري المصري بسبب ما يراه من تعطل تقنية الفيديو في المباراة. وقال 《سليمان》 في تصريحات تليفزيونية: 《لو لجنة المسابقات ستجتمع وتعتمد يجب أن تعاد مباراة المصري لأن تقنية الفيديو كانت بايظة هذا ما قيل》. وأضاف عضو مجلس الزمالك : 《الـvar من ضمن العناصر المؤثرة في المباراة، وفي حالة تعطله كان يجب أن يأتي بالفريقين للموافقة الأمور تسير بعشوائية، ٨٠% من الحكام اعترفوا بوجود أخطاء لم تحتسب لصالح الزمالك》. وكان عصام عبد الفتاح، رئيس لجنة الحكام الرئيسية بالاتحاد المصري لكرة القدم، قد نفى ما تردد عن تعطل تقنية الفيديو خلال مباراة الزمالك والمصري البورسعيدي. وتقدم الزمالك بشكوى ضد أمين عمر، حكم المباراة بسبب ما يراه من وجود أخطاء أثرت على مجريات اللعب والنتيجة التي انتهت بالتعادل بهدف لمثله. تراجع سعر جرام 21 اليوم الخميس 10-12-2026 خلال التعاملات المسائية رسميا.. نتنياهو يفقد منصبه وآيزنكوت ينال ثقة الكنيست رئيسا جديدا للوزراء في إسرائيل |عاجل جدول ترتيب الدوري بعد ثنائية الأهلي في غزل المحلة.. بيراميدز يتصدر «لا هدنة قبل الانسحاب».. بوتين يفجر مفاجآت في مؤتمر صحفي بشأن أوكرانيا «الأرصاد» تحذر من أجواء شديدة البرودة وأمطار غزيرة على المحافظات وسيناء اليوم إعلام فلسطيني: اشتباكات بين مقاومين وقوات الاحتلال بمخيم بلاطة شرق نابلس",
+   "body_from": "page",
+   "publisher_list": true,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 42
   },
   {
    "id": "3daf0b90d20b",
@@ -1526,7 +1392,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 40
+   "age_minutes": 44
   },
   {
    "id": "6754f9fcdb02",
@@ -1534,74 +1400,11 @@
    "published_at": "2026-12-11T23:22:12Z",
    "source": "masrawy",
    "url": "https://www.masrawy.com/sports/sports_news/details/2026/12/12/3092671/%D9%86%D8%AA%D8%A7%D8%A6%D8%AC-%D9%85%D8%A8%D8%A7%D8%B1%D9%8A%D8%A7%D8%AA-%D8%A3%D9%85%D8%B3-%D8%A7%D9%84%D8%AC%D9%85%D8%B9%D8%A9-11-%D8%AF%D9%8A%D8%B3%D9%85%D8%A8%D8%B1-2026",
-   "body_ar": "أقيمت أمس الجمعة 11 ديسمبر الجاري، العديد من المباريات المهمة والقوية في مختلف المسابقات والمنافسات حول العالم. الكوكب المراكشي 1-0 المغرب التطواني. وداد تمارة 3-3 الفتح الرباطي. للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا ارتفاع ضحايا حادث الغرق بالبحر اليوسفي في بني سويف إلى 5 أطفال \"لا نمتلك عصا موسى\".. عصام عبد الفتاح يكشف موقف شكوى الزمالك وحقيقة تعطل \"مش عارف أجوز بناتي\".. مواطن يشكو لمحافظ قنا غلاء الأجرة والأخير يدعوه مِن السعودية إلى إيران.. تحذيرات أمريكية عاجلة لـ\"رعايا واشنطن\" في 6 دول يرتدين قميص المنتخب مجاناً.. دراسة تكشف أزمة أجور كرة القدم النسائية",
+   "body_ar": "أقيمت أمس الجمعة 11 ديسمبر الجاري، العديد من المباريات المهمة والقوية في مختلف المسابقات والمنافسات حول العالم. الكوكب المراكشي 1-0 المغرب التطواني. وداد تمارة 3-3 الفتح الرباطي. للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا الناس مش عايزة تبريرات.. عمرو أديب: 2026 من أسوأ السنوات الاقتصادية ندبة لا تنسى وأزمة فيرجسون.. قصة كارلوس تيفيز من حي الأباتشي إلى قمة البريميرليج \"مش عارف أجوز بناتي\".. مواطن يشكو لمحافظ قنا غلاء الأجرة والأخير يدعوه بعد يومين تحت الأنقاض.. إنقاذ كلب حيًا من أسفل عقار الورديان بالإسكندرية أخفت أقراطا ذهبية داخل فمها.. سيدة تسرق مجوهرات في 26 ثانية بالهند (فيديو)",
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 78
-  },
-  {
-   "id": "9661bd0235d8",
-   "title_ar": "عبد الحكيم أبو علم: سامي قمصان عاوز يضيف مدرب أحمال، هما بيفاضلوا بين أكتر من اسم...",
-   "published_at": "2026-12-11T23:55:11Z",
-   "source": "Ahly_News72",
-   "url": "https://t.me/Ahly_News72/174935",
-   "has_image": true,
-   "body_ar": "عبد الحكيم أبو علم: سامي قمصان عاوز يضيف مدرب أحمال، هما بيفاضلوا بين أكتر من اسم، وممكن يروحوا لمدرب أجنبي لو الأسماء الموجودة مناسبتهمش. طه نوح عنده مهمة مع أحد المنتخبات، بيروح لها بشكل مؤقت خلال الأجندة الدولية، وهم عايزين حد متفرغ. فيه إسلام جمال، لكن عندهم تحفظ على بعض الأمور اللي تخصّه. اتطرح أكتر من اسم، والأفضلية لمدرب أحمال أجنبي. لو ملقوش، فغالبًا هيكون واحد من اتنين: محمد الشيحي أو عبد الرحمن عيسى. واتطرح برضه اسم حسين عبد الدايم، لكنهم ميّالين لفكرة مدرب أحمال أجنبي. - الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
-   "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
-   "body_kind": "post",
-   "body_have": "text",
-   "age_minutes": 45
-  },
-  {
-   "id": "1cfd018aa00a",
-   "title_ar": "القادسية يحتفل بافتتاح ملعب «أرامكو» بانتصار في «الوقت القاتل»",
-   "published_at": "2026-12-11T23:54:06Z",
-   "source": "aawsat_sport",
-   "url": "https://aawsat.com/node/5351750",
-   "body_ar": "احتفل القادسية بتدشين ملعب «أرامكو» الجديد بانتصار مثير على ضيفه الفتح بنتيجة 2 - 1، الجمعة، أمام 17 ألف متفرج، في أول مباراة رسمية تحتضنها المنشأة الرياضية الجديدة، ضمن منافسات الجولة الـ15 من الدوري السعودي للمحترفين، لكن الفريق احتاج إلى الدقيقة الأخيرة من الوقت الأصلي لترجمة تفوقه الميداني الكبير إلى انتصار. ودوّن الإيطالي ماتيو ريتيغي اسمه في تاريخ الملعب بتسجيله أول أهدافه الرسمية في الدقيقة الـ27، قبل أن يدرك المغربي مراد باتنا التعادل للفتح في الدقيقة الـ40، فيما سجل البديل محمد القحطاني هدف الانتصار في الدقيقة الـ90. ورفع القادسية رصيده إلى 34 نقطة في المركز الثاني مؤقتاً، بفارق نقطتين خلف الهلال المتصدر، ومتقدماً على النصر بفارق الأهداف، فيما تجمد رصيد الفتح عند 9 نقاط في المركز الـ16، بفارق نقطة أمام التعاون صاحب المركز قبل الأخير. وكشفت إحصاءات منصة «سوفا سكور» عن تفوق القادسية في معظم المؤشرات الفنية؛ بداية من الاستحواذ وصناعة الفرص والوصول إلى منطقة الجزاء، وصولاً إلى استرداد الكرة والمواجهات الثنائية، لكن التنظيم الدفاعي للفتح وضع أصحاب الأرض أمام اختبار صعب في كيفية تحويل السيطرة إلى أهداف. واعتمد القادسية على طريقة لعب «3 - 5 - 2»، بوجود 3 مدافعين، فيما شكّل جوليان فايغل ومصعب الجوير وتيجاني ريندرز محور القوة في وسط الملعب، مع وجود تركي العمار وسليمان على الطرفين، والثنائي ماتيو ريتيغي وخوليان كينونيس في المقدمة. في المقابل، اعتمد الفتح على طريقة «5 - 3 - 2»، التي أتاحت له تعزيز الكثافة الدفاعية وتضييق المساحات أمام مهاجمي القادسية، مع الإبقاء على مراد باتنا ولوكاس هاراسلين في المقدمة، للاستفادة من المساحات التي قد يتركها تقدم لاعبي أصحاب الأرض. ومنحت التركيبة الفنية للقادسية الفريق قدرة كبيرة على التحكم بإيقاع المباراة؛ إذ بلغت نسبة استحواذه 73 في المائة مقابل 27 في المائة للفتح، ونفذ لاعبوه 681 تمريرة، نجحت منها 630، بنسبة دقة تجاوزت 92 في المائة، مقابل 190 تمريرة ناجحة من أصل 260 للفتح. والأهم أن استحواذ القادسية لم يقتصر على تدوير الكرة في مناطقه الخلفية؛ إذ نجح في تنفيذ 232 تمريرة من أصل 261 في الثلث الهجومي الأخير، بنسبة نجاح بلغت 89 في المائة، مقابل 57 في المائة للفتح، وهو مؤشر على قدرة الفريق على نقل الكرة إلى مناطق المنافس والمحافظة عليها. لكن إحدى أبرز الإشكاليات الهجومية للقادسية تمثلت في محدودية فاعلية الكرات العرضية، رغم وجود لاعبين على الطرفين ومهاجمين في المقدمة؛ إذ أرسل الفريق 33 كرة عرضية، لم ينجح منها سوى 7، بنسبة بلغت 21 في المائة، ما يعكس صعوبة تجاوز الكثافة الدفاعية للفتح عبر هذا الخيار. واضطر دفاع الفتح إلى تشتيت الكرة في 31 مناسبة، مقابل 3 فقط للقادسية، في رقم يعكس حجم الضغط الذي تعرض له الضيوف، كما حصل أصحاب الأرض على 8 ركلات ركنية مقابل واحدة لمنافسهم. ورغم نجاح القادسية في الوصول إلى منطقة الجزاء، وتسجيل 40 لمسة داخلها مقابل 13 للفتح، فإن دقة التسديد لم تكن بالمستوى ذاته؛ إذ سدد الفريق 23 كرة، منها 14 من داخل منطقة الجزاء و9 من خارجها، لكن 7 تسديدات فقط اتجهت نحو المرمى، فيما ذهبت 11 تسديدة خارجه، واعترض دفاع الفتح 5 تسديدات أخرى. وبلغ مؤشر الأهداف المتوقعة للقادسية 1.92 هدف، مقابل 0.54 للفتح، فيما بلغ مؤشر الأهداف المتوقعة من التسديدات على المرمى 1.37 للقادسية مقابل 0.77 للفتح، وهي أرقام تعكس الفارق بين حجم الإنتاج الهجومي للفريقين وجودة توجيه التسديدات، خصوصاً أن القادسية أهدر 3 من أصل 4 فرص محققة للتسجيل. وعلى الصعيد الدفاعي، أظهر القادسية تفوقاً في استعادة الكرة؛ إذ استردها في 56 مناسبة مقابل 46 للفتح، وتفوق في المواجهات الهوائية بنسبة نجاح بلغت 73 في المائة، كما بلغت نسبة نجاح تدخلاته الدفاعية 83 في المائة مقابل 67 في المائة لمنافسه، وهي مؤشرات ساعدته في استدامة ضغطه الهجومي والحد من خطورة الفتح. محمد القحطاني يحتفل بهدفه القاتل في شباك الفتح (عيسى الدبيسي) وبرز الثلاثي ناتشو وفايغل والجوير، بحصول كل منهم على تقييم 8.3 من 10، في حين حصل كينونيس على 5.6، وهو أدنى تقييم بين لاعبي التشكيلة الأساسية للقادسية، في مؤشر على تفاوت المردود الفردي رغم التفوق الجماعي. وجاء التحول الحاسم من مقاعد البدلاء، عندما دفع القادسية بعبد الله آل سالم بدلاً من ريتيغي، ومحمد القحطاني بدلاً من الشهراني، في الدقيقة الـ74، في تدخل فني حمل نزعة هجومية واضحة، باستبدال أحد عناصر الخط الخلفي بلاعب ذي خصائص هجومية. وبعد 16 دقيقة من دخولهما، نجح البديلان في صناعة لحظة الحسم، عندما مرر آل سالم الكرة إلى القحطاني الذي سجل هدف الانتصار، ليمنح القادسية 3 نقاط ثمينة في سباق المنافسة على الصدارة. أما الفتح، فرغم نجاحه في إبقاء النتيجة متكافئة حتى الدقيقة الـ90، فإن محدودية إنتاجه الهجومي، واكتفاءه بـ5 تسديدات، فضلاً عن انخفاض دقة تمريراته، كل ذلك جعله عاجزاً عن تخفيف الضغط على مناطقه لفترات كافية. وفي المحصلة، استحق القادسية انتصاره قياساً بحجم تفوقه الفني، لكن المباراة كشفت حاجته إلى تنويع حلوله الهجومية أمام التكتلات الدفاعية، خصوصاً أن المنافسة على لقب الدوري تتطلب القدرة على حسم مثل هذه المواجهات دون انتظار الدقيقة الأخيرة، مهما بلغ حجم السيطرة على المنافس. يتطلع فريق النصر إلى مواصلة رحلة انتصاراته والتقدم خطوة أكبر نحو غريمه التقليدي الهلال متصدر ترتيب الدوري السعودي للمحترفين، وذلك عندما يصطدم بنظيره فريق الشباب شهدت نهاية مواجهة الاتحاد والأهلي في ديربي جدة حالة من التوتر بين الجماهير الاتحادية وبعض لاعبي الفريق، بعدما قابلت الجماهير بصافرات الاستهجان توجه قائد الفريق قاد تألق الإسبانية إستر غونزاليس فريق القادسية إلى تحقيق فوز ثمين على نظيره العلا بنتيجة 3 - 1. كشف البرتغالي دانيلو بيريرا، مدافع فريق الاتحاد، تفاصيل حديثه مع حكم مواجهة الديربي أمام الأهلي، بشأن مطالبة فريقه بركلة جزاء لمروان الصحفي. وصف أحمد شراحيلي، مدافع فريق الاتحاد، القرارات الأخيرة للاتحاد السعودي لكرة القدم، المتعلقة بمشروع تطوير اللاعبين السعوديين ابتداء من الموسم المقبل، بالصعبة",
-   "body_from": "page",
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 46
-  },
-  {
-   "id": "7d9c2e08e8a9",
-   "title_ar": "عبد الحكيم أبو علم: تأكد غياب توفيق محمد عن مواجهة بترول أسيوط يوم الاثنين المقبل.",
-   "published_at": "2026-12-11T23:52:01Z",
-   "source": "Ahly_News72",
-   "url": "https://t.me/Ahly_News72/174934",
-   "has_image": true,
-   "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
-   "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
-   "body_kind": "post",
-   "body_have": "text",
-   "age_minutes": 48
-  },
-  {
-   "id": "077bb3611b5d",
-   "title_ar": "موندو ديبورتيفو: نصيحة ميدو \"الأسطورة\" تبعد حمزة عبد الكريم عن برشلونة",
-   "published_at": "2026-12-11T23:43:55Z",
-   "source": "btolat",
-   "url": "https://www.btolat.com/news/417750",
-   "body_ar": "تلقى المحترف المصري الشاب، حمزة عبد الكريم، نصيحة من المهاجم السابق أحمد حسام ميدو فيما يخص مستقبله مع برشلونة وإمكانية رحيله عن النادي الكتالوني مطلع العام الجديد. وتنتشر الكثير من التكهنات حول مستقبل حمزة عبد الكريم في الفترة الأخيرة نظرًا لقلة فرص اللعب التي يحظى بها في صفوف برشلونة. وظهرت تقارير صحفية أمس تفيد أن نادي أياكس يتطلع إلى ضم حمزة عبد الكريم، مؤكدة أن صاحب الـ18 عامًا وإدارة برشلونة لن تمانع تلك الخطوة من أجل صالح اللاعب. وسلطت صحيفة \"موندو ديبورتيفو\" الإسبانية الضوء على التصريحات التي أدلى بها الأسطورة أحمد حسام ميدو، كما وصفته، لـ\"العربية.نت\" فيما يتعلق بمستقبل حمزة عبد الكريم. اقرأ أيضًا.. أسباب ونماذج ملهمة تجعل أياكس \"دجاجة تبيض ذهبًا\" لـ حمزة عبد الكريم وقال ميدو: \"أؤيد فكرة رحيل حمزة عبد الكريم على سبيل الإعارة في يناير بالنظر إلى قلة مشاركاته\"، كما نصحه بالانتقال إلى أياكس حيث أضاف: \"سيكون ذلك القرار الصحيح بالنسبة له حيث سيتعلم أمور مهمة داخل وخارج الملعب، كما أن أسلوب لعبة يتناسب تمامًا مع هذا الفريق\". ولعب ميدو مع أياكس في الفترة ما بين 2001 و2003، وخاض تجربة إعارة مع سيلتا فيجو خلال تلك السنوات، وعاد إلى النادي الهولندي من جديد في عام 2010 قبل عودته لاحقًا إلى مصر في مطلع 2011 للانضمام إلى الزمالك. وأوضحت \"موندو ديبورتيفو\" أن تصريحات ميدو تأتي في وقت لا يزال فيه مستقبل حمزة عبد الكريم غامضًا مع برشلونة حيث يجري في الوقت الحالي دراسة خيار إعارته. وأشارت إلى أنه على الرغم من الثقة التي يوليها نادي برشلونة والمدرب هانز فليك لـ حمزة، إلا أن الفريق الرديف لم يعد البيئة المثالية لمواصلة تطوره. تشكيل برشلونة المتوقع أمام ملقا اليوم في الدوري الإسباني موعد والقناة الناقلة لمباراة برشلونة وملقا اليوم في الدوري الإسباني.. والمعلق بايرن ميونخ في نفق لعنة الكرة الذهبية.. كيف أفلت ريال مدريد وبرشلونة من الفخ المألوف؟ أسباب ونماذج ملهمة تجعل أياكس \"دجاجة تبيض ذهبًا\" لـ حمزة عبد الكريم قائمة برشلونة لمباراة ملقا في الدوري الإسباني.. 6 غيابات وجهة أوروبية مميزة في محادثات متقدمة لضم حمزة عبد الكريم بيدري يفاجئ جمهور برشلونة باختيار نجمين مفضلين من ريال مدريد فليك: لا أحتاج لعقد طويل الأمد مع برشلونة وأحلم بالتتويج بـ دوري أبطال أوروبا تعرف على جدول ترتيب الدوري الاسباني اخبار برشلونة موسم الانتقالات ميركاتو الشتاء الدوري الاسباني برشلونة احمد حسام ميدو اياكس حمزة عبد الكريم اخبار حمزة عبد الكريم شارك الخبر أحدث الأخبار المزيد موندو ديبورتيفو: نصيحة ميدو \"الأسطورة\" تبعد حمزة عبد الكريم عن برشلونة موعد والقناة الناقلة لمباراة برشلونة وملقا اليوم في الدوري الإسباني.. والمعلق صحفي تركي: محمد صلاح يربك حسابات فنربخشة ويضع طرابزون سبور في تحدي ناري ليفربول يستعين بذكريات محمد صلاح قبل مباراة ليدز في الدوري الإنجليزي",
-   "body_from": "page",
-   "publisher_list": null,
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 56
-  },
-  {
-   "id": "fe3ae4c251f2",
-   "title_ar": "رونالدو يثير التساؤلات وعماد متعب يظهر على كوب عصير... ماذا نشر نجوم الكرة عبر إنستجرام؟",
-   "published_at": "2026-12-11T23:35:11Z",
-   "source": "masrawy",
-   "url": "https://www.masrawy.com/sports/sports_news/details/2026/12/12/3092675/%D8%B1%D9%88%D9%86%D8%A7%D9%84%D8%AF%D9%88-%D9%8A%D8%AB%D9%8A%D8%B1-%D8%A7%D9%84%D8%AA%D8%B3%D8%A7%D8%A4%D9%84%D8%A7%D8%AA-%D9%88%D8%B9%D9%85%D8%A7%D8%AF-%D9%85%D8%AA%D8%B9%D8%A8-%D9%8A%D8%B8%D9%87%D8%B1-%D8%B9%D9%84%D9%89-%D9%83%D9%88%D8%A8-%D8%B9%D8%B5%D9%8A%D8%B1-%D9%85%D8%A7%D8%B0%D8%A7-%D9%86%D8%B4%D8%B1-%D9%86%D8%AC%D9%88%D9%85-%D8%A7%D9%84%D9%83%D8%B1%D8%A9-%D8%B9%D8%A8%D8%B1-%D8%A5%D9%86%D8%B3%D8%AA%D8%AC%D8%B1%D8%A7%D9%85-",
-   "body_ar": "حرص عدد من نجوم كرة القدم الحاليين والسابقين على مشاركة متابعيهم عبر مواقع التواصل الاجتماعي مجموعة من الصور واللقطات الخاصة. ويعرض \"مصراوي\" في السطور التالية أبرز ستوريهات نجوم كرة القدم: نشر عماد متعب مهاجم الأهلي السابق، صورة له ظهرت على أحد أكواب العصير، خلال تواجده في أحد المطاعم. واحتفل طارق حامد نجم الزمالك السابق بعيد ميلاد ابنته سيلين، وحرص على توجيه رسالة مؤثرة لها، كتب فيها: \"كل سنة وأنتي طيبة يا أميرتي، بحبك أكتر من أي شيء في العالم\". ومن جانبه، شارك ناصر منسي مهاجم الزمالك الحالي صورة تجمعه بزوجته خلال إحدى المناسبات، على أنغام أغنية \"إحساسي معاكي\". كما احتفل عمر الساعي لاعب الأهلي، بحصوله على جائزة رجل مباراة فريقه أمام غزل المحلة في الدوري ونشر صورة له عبر حسابه معلقاً:\"الحمد لله\". وعلى الجانب الآخر، نشر كريستيانو رونالدو، نجم النصر السعودي صورة شخصية له عبر حسابه، وأرفقها بتعليق أثار التساؤلات، قائلاً:\"ما الذي تعتقده؟\". واختتم أحمد سيد زيزو نجم الأهلي، لقطات نجوم الكرة بنشر صورة لابنتيه أثناء اللعب معاً. للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا \"مش عارف أجوز بناتي\".. مواطن يشكو لمحافظ قنا غلاء الأجرة والأخير يدعوه أخفت أقراطا ذهبية داخل فمها.. سيدة تسرق مجوهرات في 26 ثانية بالهند (فيديو) بعد يومين تحت الأنقاض.. إنقاذ كلب حيًا من أسفل عقار الورديان بالإسكندرية",
-   "body_from": "page",
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 65
+   "age_minutes": 82
   },
   {
    "id": "8fa5eb7acd8c",
@@ -1613,7 +1416,7 @@
    "body_ar": "رسوم الانتقال: 112 مليون يورو + 10٪ من قيمة أي بيع لاحق للاعب. الراتب: 10 ملايين يورو + مكافآت.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 30
+   "age_minutes": 34
   },
   {
    "id": "87ef719bbb5f",
@@ -1626,7 +1429,68 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 38
+   "age_minutes": 42
+  },
+  {
+   "id": "15a6feff1c3d",
+   "title_ar": "إصابة 4 أشخاص من أسرة واحدة باختناق إثر تسرب غار بمنزلهم في البحيرة",
+   "published_at": "2026-12-12T00:00:10Z",
+   "source": "elwatannews",
+   "url": "https://www.elwatannews.com/news/details/8415100",
+   "body_ar": "أُصيبت سيدة وأبناؤها الثلاثة بهبوط نتيجة الاختناق، قبل قليل، جراء تعرضهم لتسرب غاز داخل منزلهم بمدينة إيتاي البارود بمحافظة البحيرة، وجرى نقلهم إلى المستشفى لتلقي الإسعافات اللازمة وحرر المحضر اللازم. تلقت الأجهزة الأمنية بمديرية أمن محافظة البحيرة ، إخطارًا من شرطة النجدة يفيد بوقوع حادث اختناق 4 من أفراد أسرة واحدة نتيجة تسرب غاز داخل شقة سكنية بشارع أبو عيشة بدائرة مركز شرطة إيتاي البارود، وحرر محضر بالواقعة. وأسفر الحادث عن إصابة كل من الأم سامية محمد الحداد، 43 عامًا، وأبنائها الثلاثة منه خالد عبد العظيم رماح، 10 أعوام، وكريم خالد عبد العظيم، 12 عامًا، وعمرو خالد عبد العظيم، 17 عامًا، جميعهم يعانون من هبوط عام نتيجة استنشاق الغاز، وتم عمل الإسعافات الطبية اللازمة للمصابين داخل قسم الاستقبال والطوارئ بمستشفى ايتاي البارود بالبحيرة وتحرير المحضر اللازم بالواقعة، وأُخطرت جهات التحقيق لمباشرة التحقيقات. بالأسماء.. مصرع سيدة وإصابة 9 أشخاص آخرين في حادث تصادم بالبحيرة رسميًا.. تعريفة الركوب الجديدة للنقل العام والسرفيس بالبحيرة عاجل| تعطيل الدراسة غدا في البحيرة لسوء الأحوال الجوية والأمطار تراجع سعر جرام 21 اليوم الخميس 10-12-2026 خلال التعاملات المسائية رسميا.. نتنياهو يفقد منصبه وآيزنكوت ينال ثقة الكنيست رئيسا جديدا للوزراء في إسرائيل |عاجل جدول ترتيب الدوري بعد ثنائية الأهلي في غزل المحلة.. بيراميدز يتصدر «لا هدنة قبل الانسحاب».. بوتين يفجر مفاجآت في مؤتمر صحفي بشأن أوكرانيا «الأرصاد» تحذر من أجواء شديدة البرودة وأمطار غزيرة على المحافظات وسيناء اليوم إعلام فلسطيني: اشتباكات بين مقاومين وقوات الاحتلال بمخيم بلاطة شرق نابلس",
+   "body_from": "page",
+   "publisher_list": true,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 44
+  },
+  {
+   "id": "9661bd0235d8",
+   "title_ar": "عبد الحكيم أبو علم: سامي قمصان عاوز يضيف مدرب أحمال، هما بيفاضلوا بين أكتر من اسم...",
+   "published_at": "2026-12-11T23:55:11Z",
+   "source": "Ahly_News72",
+   "url": "https://t.me/Ahly_News72/174935",
+   "has_image": true,
+   "body_ar": "عبد الحكيم أبو علم: سامي قمصان عاوز يضيف مدرب أحمال، هما بيفاضلوا بين أكتر من اسم، وممكن يروحوا لمدرب أجنبي لو الأسماء الموجودة مناسبتهمش. طه نوح عنده مهمة مع أحد المنتخبات، بيروح لها بشكل مؤقت خلال الأجندة الدولية، وهم عايزين حد متفرغ. فيه إسلام جمال، لكن عندهم تحفظ على بعض الأمور اللي تخصّه. اتطرح أكتر من اسم، والأفضلية لمدرب أحمال أجنبي. لو ملقوش، فغالبًا هيكون واحد من اتنين: محمد الشيحي أو عبد الرحمن عيسى. واتطرح برضه اسم حسين عبد الدايم، لكنهم ميّالين لفكرة مدرب أحمال أجنبي. - الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
+   "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 49
+  },
+  {
+   "id": "2c88935780a6",
+   "title_ar": "فرانشيسكو توتي عن تصريحه بأن ميسي لم يكن ليحقق العدد نفسه من الكرات الذهبية لو لعب في روما: ميسي لاعب استثنائي...",
+   "published_at": "2026-12-11T23:54:40Z",
+   "source": "x:Siiros2",
+   "url": "https://x.com/Siiros2/status/2131538186363187650",
+   "body_ar": "فرانشيسكو توتي عن تصريحه بأن ميسي لم يكن ليحقق العدد نفسه من الكرات الذهبية لو لعب في روما: ميسي لاعب استثنائي، ولو قيّمنا مستواه الفردي فقط، لاستحق الفوز بالكرة الذهبية كل عام، فهو الأفضل وسيظل كذلك! لكن هناك فرق كبير بين اللعب في برشلونة واللعب",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 49
+  },
+  {
+   "id": "1cfd018aa00a",
+   "title_ar": "القادسية يحتفل بافتتاح ملعب «أرامكو» بانتصار في «الوقت القاتل»",
+   "published_at": "2026-12-11T23:54:06Z",
+   "source": "aawsat_sport",
+   "url": "https://aawsat.com/node/5351750",
+   "body_ar": "احتفل القادسية بتدشين ملعب «أرامكو» الجديد بانتصار مثير على ضيفه الفتح بنتيجة 2 - 1، الجمعة، أمام 17 ألف متفرج، في أول مباراة رسمية تحتضنها المنشأة الرياضية الجديدة، ضمن منافسات الجولة الـ15 من الدوري السعودي للمحترفين، لكن الفريق احتاج إلى الدقيقة الأخيرة من الوقت الأصلي لترجمة تفوقه الميداني الكبير إلى انتصار. ودوّن الإيطالي ماتيو ريتيغي اسمه في تاريخ الملعب بتسجيله أول أهدافه الرسمية في الدقيقة الـ27، قبل أن يدرك المغربي مراد باتنا التعادل للفتح في الدقيقة الـ40، فيما سجل البديل محمد القحطاني هدف الانتصار في الدقيقة الـ90. ورفع القادسية رصيده إلى 34 نقطة في المركز الثاني مؤقتاً، بفارق نقطتين خلف الهلال المتصدر، ومتقدماً على النصر بفارق الأهداف، فيما تجمد رصيد الفتح عند 9 نقاط في المركز الـ16، بفارق نقطة أمام التعاون صاحب المركز قبل الأخير. وكشفت إحصاءات منصة «سوفا سكور» عن تفوق القادسية في معظم المؤشرات الفنية؛ بداية من الاستحواذ وصناعة الفرص والوصول إلى منطقة الجزاء، وصولاً إلى استرداد الكرة والمواجهات الثنائية، لكن التنظيم الدفاعي للفتح وضع أصحاب الأرض أمام اختبار صعب في كيفية تحويل السيطرة إلى أهداف. واعتمد القادسية على طريقة لعب «3 - 5 - 2»، بوجود 3 مدافعين، فيما شكّل جوليان فايغل ومصعب الجوير وتيجاني ريندرز محور القوة في وسط الملعب، مع وجود تركي العمار وسليمان على الطرفين، والثنائي ماتيو ريتيغي وخوليان كينونيس في المقدمة. في المقابل، اعتمد الفتح على طريقة «5 - 3 - 2»، التي أتاحت له تعزيز الكثافة الدفاعية وتضييق المساحات أمام مهاجمي القادسية، مع الإبقاء على مراد باتنا ولوكاس هاراسلين في المقدمة، للاستفادة من المساحات التي قد يتركها تقدم لاعبي أصحاب الأرض. ومنحت التركيبة الفنية للقادسية الفريق قدرة كبيرة على التحكم بإيقاع المباراة؛ إذ بلغت نسبة استحواذه 73 في المائة مقابل 27 في المائة للفتح، ونفذ لاعبوه 681 تمريرة، نجحت منها 630، بنسبة دقة تجاوزت 92 في المائة، مقابل 190 تمريرة ناجحة من أصل 260 للفتح. والأهم أن استحواذ القادسية لم يقتصر على تدوير الكرة في مناطقه الخلفية؛ إذ نجح في تنفيذ 232 تمريرة من أصل 261 في الثلث الهجومي الأخير، بنسبة نجاح بلغت 89 في المائة، مقابل 57 في المائة للفتح، وهو مؤشر على قدرة الفريق على نقل الكرة إلى مناطق المنافس والمحافظة عليها. لكن إحدى أبرز الإشكاليات الهجومية للقادسية تمثلت في محدودية فاعلية الكرات العرضية، رغم وجود لاعبين على الطرفين ومهاجمين في المقدمة؛ إذ أرسل الفريق 33 كرة عرضية، لم ينجح منها سوى 7، بنسبة بلغت 21 في المائة، ما يعكس صعوبة تجاوز الكثافة الدفاعية للفتح عبر هذا الخيار. واضطر دفاع الفتح إلى تشتيت الكرة في 31 مناسبة، مقابل 3 فقط للقادسية، في رقم يعكس حجم الضغط الذي تعرض له الضيوف، كما حصل أصحاب الأرض على 8 ركلات ركنية مقابل واحدة لمنافسهم. ورغم نجاح القادسية في الوصول إلى منطقة الجزاء، وتسجيل 40 لمسة داخلها مقابل 13 للفتح، فإن دقة التسديد لم تكن بالمستوى ذاته؛ إذ سدد الفريق 23 كرة، منها 14 من داخل منطقة الجزاء و9 من خارجها، لكن 7 تسديدات فقط اتجهت نحو المرمى، فيما ذهبت 11 تسديدة خارجه، واعترض دفاع الفتح 5 تسديدات أخرى. وبلغ مؤشر الأهداف المتوقعة للقادسية 1.92 هدف، مقابل 0.54 للفتح، فيما بلغ مؤشر الأهداف المتوقعة من التسديدات على المرمى 1.37 للقادسية مقابل 0.77 للفتح، وهي أرقام تعكس الفارق بين حجم الإنتاج الهجومي للفريقين وجودة توجيه التسديدات، خصوصاً أن القادسية أهدر 3 من أصل 4 فرص محققة للتسجيل. وعلى الصعيد الدفاعي، أظهر القادسية تفوقاً في استعادة الكرة؛ إذ استردها في 56 مناسبة مقابل 46 للفتح، وتفوق في المواجهات الهوائية بنسبة نجاح بلغت 73 في المائة، كما بلغت نسبة نجاح تدخلاته الدفاعية 83 في المائة مقابل 67 في المائة لمنافسه، وهي مؤشرات ساعدته في استدامة ضغطه الهجومي والحد من خطورة الفتح. محمد القحطاني يحتفل بهدفه القاتل في شباك الفتح (عيسى الدبيسي) وبرز الثلاثي ناتشو وفايغل والجوير، بحصول كل منهم على تقييم 8.3 من 10، في حين حصل كينونيس على 5.6، وهو أدنى تقييم بين لاعبي التشكيلة الأساسية للقادسية، في مؤشر على تفاوت المردود الفردي رغم التفوق الجماعي. وجاء التحول الحاسم من مقاعد البدلاء، عندما دفع القادسية بعبد الله آل سالم بدلاً من ريتيغي، ومحمد القحطاني بدلاً من الشهراني، في الدقيقة الـ74، في تدخل فني حمل نزعة هجومية واضحة، باستبدال أحد عناصر الخط الخلفي بلاعب ذي خصائص هجومية. وبعد 16 دقيقة من دخولهما، نجح البديلان في صناعة لحظة الحسم، عندما مرر آل سالم الكرة إلى القحطاني الذي سجل هدف الانتصار، ليمنح القادسية 3 نقاط ثمينة في سباق المنافسة على الصدارة. أما الفتح، فرغم نجاحه في إبقاء النتيجة متكافئة حتى الدقيقة الـ90، فإن محدودية إنتاجه الهجومي، واكتفاءه بـ5 تسديدات، فضلاً عن انخفاض دقة تمريراته، كل ذلك جعله عاجزاً عن تخفيف الضغط على مناطقه لفترات كافية. وفي المحصلة، استحق القادسية انتصاره قياساً بحجم تفوقه الفني، لكن المباراة كشفت حاجته إلى تنويع حلوله الهجومية أمام التكتلات الدفاعية، خصوصاً أن المنافسة على لقب الدوري تتطلب القدرة على حسم مثل هذه المواجهات دون انتظار الدقيقة الأخيرة، مهما بلغ حجم السيطرة على المنافس. يتطلع فريق النصر إلى مواصلة رحلة انتصاراته والتقدم خطوة أكبر نحو غريمه التقليدي الهلال متصدر ترتيب الدوري السعودي للمحترفين، وذلك عندما يصطدم بنظيره فريق الشباب شهدت نهاية مواجهة الاتحاد والأهلي في ديربي جدة حالة من التوتر بين الجماهير الاتحادية وبعض لاعبي الفريق، بعدما قابلت الجماهير بصافرات الاستهجان توجه قائد الفريق قاد تألق الإسبانية إستر غونزاليس فريق القادسية إلى تحقيق فوز ثمين على نظيره العلا بنتيجة 3 - 1. كشف البرتغالي دانيلو بيريرا، مدافع فريق الاتحاد، تفاصيل حديثه مع حكم مواجهة الديربي أمام الأهلي، بشأن مطالبة فريقه بركلة جزاء لمروان الصحفي. وصف أحمد شراحيلي، مدافع فريق الاتحاد، القرارات الأخيرة للاتحاد السعودي لكرة القدم، المتعلقة بمشروع تطوير اللاعبين السعوديين ابتداء من الموسم المقبل، بالصعبة",
+   "body_from": "page",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 50
+  },
+  {
+   "id": "5eef62c5cd7c",
+   "title_ar": "لامين يامال لا مثيل له.. نسخة واحدة لا تتكرر!",
+   "published_at": "2026-12-11T23:54:02Z",
+   "source": "mercato077",
+   "url": "https://t.me/mercato077/165987",
+   "has_image": true,
+   "body_ar": "لامين يامال هو اللاعب الوحيد في الدوريات الخمسة الكبرى الذي جمع بين تسجيل 10 أهداف فأكثر، وصناعة 10 تمريرات حاسمة فأكثر، والوصول إلى 80 تسديدة فأكثر. المصدر: statMuse FC",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 50
   },
   {
    "id": "7dfe18f2396d",
@@ -1638,7 +1502,20 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 48
+   "age_minutes": 51
+  },
+  {
+   "id": "7d9c2e08e8a9",
+   "title_ar": "عبد الحكيم أبو علم: تأكد غياب توفيق محمد عن مواجهة بترول أسيوط يوم الاثنين المقبل.",
+   "published_at": "2026-12-11T23:52:01Z",
+   "source": "Ahly_News72",
+   "url": "https://t.me/Ahly_News72/174934",
+   "has_image": true,
+   "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
+   "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 52
   },
   {
    "id": "02c09ed09e4f",
@@ -1650,7 +1527,30 @@
    "body_ar": "عبد الحكيم أبو علم: المستحقات كانت موقوفة الفترة اللي فاتت، الأهلي صرف رواتب اللاعيبة بعد الفوز في آخر 3 ماتشات، وفاضل مكافآت المباريات دي، لو كسبوا ماتش بترول أسيوط هيتم الإفراج عن المكافآت، وتبقى أزمة المستحقات خلصت.",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 50
+   "age_minutes": 54
+  },
+  {
+   "id": "fff414c788bb",
+   "title_ar": "نادي المرشح الاول لتحقيق دوري ابطال اوروبا هذا العام بنسبة وصلت 18.55%..",
+   "published_at": "2026-12-11T23:48:40Z",
+   "source": "x:eisa_news",
+   "url": "https://x.com/eisa_news/status/2131536679080993235",
+   "body_kind": "none",
+   "body_absent": "not_read",
+   "age_minutes": 55
+  },
+  {
+   "id": "65edf94848bb",
+   "title_ar": "يوم المُباراة.. يوم القمّة.. ليلة منتظرة في البريمرليغ!!!",
+   "published_at": "2026-12-11T23:48:02Z",
+   "source": "mercato077",
+   "url": "https://t.me/mercato077/165986",
+   "has_image": true,
+   "body_ar": "ليفربول x ليدز يونايتد الدوري الانجليزي ⏰ 6:00 مساءً ملعب الانفيلد 1 Bein Sport عصام الشوالي احسموها!!! من سينتصر بمباراة اليوم ؟؟؟ - الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
+   "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 56
   },
   {
    "id": "6cf5e8b2c348",
@@ -1663,7 +1563,79 @@
    "body_ar": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 53
+   "age_minutes": 57
+  },
+  {
+   "id": "e5de2bcf156b",
+   "title_ar": "كواليس جلسة سامي قمصان مع إمام عاشور وموقف التجديد مع ثنائي الأهلي",
+   "published_at": "2026-12-11T23:46:30Z",
+   "source": "elwatannews",
+   "url": "https://www.elwatannews.com/news/details/8415090",
+   "body_ar": "أشار الإعلامي أمير هشام، إلى أن سامي قمصان، المدير الفني للأهلي عقد جلسة مع إمام عاشور لاعب الفريق الأول خلال الفترة الماضية، موضحًا أن الجلسة جاءت ضمن الجلسات التي عقدها المدير الفني مع لاعبي الأهلي خلال الفترة الحالية. وأضاف هشام في تصريحات تلفزيونية أن سامي قمصان طالب إمام عاشور أن يظهر بشكل جيد ومميز في التدريبات للاعتماد عليه بشكل كبير، مشيرًا إلى أن الأهلي لديه قناعة كبيرة بإمكانيات إمام عاشور ويرغب في تجهيزه للمباريات المقبلة. وتطرق إلى موقف التجديد مع الثنائي محمد هاني وياسر إبراهيم في تجديد عقديهما مع الأهلي قائمة، موضحًا أن محمد هاني هو الأقرب للتجديد حتى الآن؛ ولا زالت فرصة ياسر إبراهيم للتجديد قائمة خاصة أنه لم يوقع لأي ناد حتى الآن رغم الكلام عن وجود عروض ليبية وغيرها. واختتم أمير هشام، أن الثنائي في حال جددا سيكون لسامي قمصان دورًا كبيرًا في ذلك. تراجع سعر جرام 21 اليوم الخميس 10-12-2026 خلال التعاملات المسائية رسميا.. نتنياهو يفقد منصبه وآيزنكوت ينال ثقة الكنيست رئيسا جديدا للوزراء في إسرائيل |عاجل جدول ترتيب الدوري بعد ثنائية الأهلي في غزل المحلة.. بيراميدز يتصدر «لا هدنة قبل الانسحاب».. بوتين يفجر مفاجآت في مؤتمر صحفي بشأن أوكرانيا «الأرصاد» تحذر من أجواء شديدة البرودة وأمطار غزيرة على المحافظات وسيناء اليوم إعلام فلسطيني: اشتباكات بين مقاومين وقوات الاحتلال بمخيم بلاطة شرق نابلس",
+   "body_from": "page",
+   "publisher_list": true,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 57
+  },
+  {
+   "id": "077bb3611b5d",
+   "title_ar": "موندو ديبورتيفو: نصيحة ميدو \"الأسطورة\" تبعد حمزة عبد الكريم عن برشلونة",
+   "published_at": "2026-12-11T23:43:55Z",
+   "source": "btolat",
+   "url": "https://www.btolat.com/news/417750",
+   "body_ar": "تلقى المحترف المصري الشاب، حمزة عبد الكريم، نصيحة من المهاجم السابق أحمد حسام ميدو فيما يخص مستقبله مع برشلونة وإمكانية رحيله عن النادي الكتالوني مطلع العام الجديد. وتنتشر الكثير من التكهنات حول مستقبل حمزة عبد الكريم في الفترة الأخيرة نظرًا لقلة فرص اللعب التي يحظى بها في صفوف برشلونة. وظهرت تقارير صحفية أمس تفيد أن نادي أياكس يتطلع إلى ضم حمزة عبد الكريم، مؤكدة أن صاحب الـ18 عامًا وإدارة برشلونة لن تمانع تلك الخطوة من أجل صالح اللاعب. وسلطت صحيفة \"موندو ديبورتيفو\" الإسبانية الضوء على التصريحات التي أدلى بها الأسطورة أحمد حسام ميدو، كما وصفته، لـ\"العربية.نت\" فيما يتعلق بمستقبل حمزة عبد الكريم. اقرأ أيضًا.. أسباب ونماذج ملهمة تجعل أياكس \"دجاجة تبيض ذهبًا\" لـ حمزة عبد الكريم وقال ميدو: \"أؤيد فكرة رحيل حمزة عبد الكريم على سبيل الإعارة في يناير بالنظر إلى قلة مشاركاته\"، كما نصحه بالانتقال إلى أياكس حيث أضاف: \"سيكون ذلك القرار الصحيح بالنسبة له حيث سيتعلم أمور مهمة داخل وخارج الملعب، كما أن أسلوب لعبة يتناسب تمامًا مع هذا الفريق\". ولعب ميدو مع أياكس في الفترة ما بين 2001 و2003، وخاض تجربة إعارة مع سيلتا فيجو خلال تلك السنوات، وعاد إلى النادي الهولندي من جديد في عام 2010 قبل عودته لاحقًا إلى مصر في مطلع 2011 للانضمام إلى الزمالك. وأوضحت \"موندو ديبورتيفو\" أن تصريحات ميدو تأتي في وقت لا يزال فيه مستقبل حمزة عبد الكريم غامضًا مع برشلونة حيث يجري في الوقت الحالي دراسة خيار إعارته. وأشارت إلى أنه على الرغم من الثقة التي يوليها نادي برشلونة والمدرب هانز فليك لـ حمزة، إلا أن الفريق الرديف لم يعد البيئة المثالية لمواصلة تطوره. تشكيل برشلونة المتوقع أمام ملقا اليوم في الدوري الإسباني موعد والقناة الناقلة لمباراة برشلونة وملقا اليوم في الدوري الإسباني.. والمعلق بايرن ميونخ في نفق لعنة الكرة الذهبية.. كيف أفلت ريال مدريد وبرشلونة من الفخ المألوف؟ أسباب ونماذج ملهمة تجعل أياكس \"دجاجة تبيض ذهبًا\" لـ حمزة عبد الكريم قائمة برشلونة لمباراة ملقا في الدوري الإسباني.. 6 غيابات وجهة أوروبية مميزة في محادثات متقدمة لضم حمزة عبد الكريم بيدري يفاجئ جمهور برشلونة باختيار نجمين مفضلين من ريال مدريد فليك: لا أحتاج لعقد طويل الأمد مع برشلونة وأحلم بالتتويج بـ دوري أبطال أوروبا تعرف على جدول ترتيب الدوري الاسباني اخبار برشلونة موسم الانتقالات ميركاتو الشتاء الدوري الاسباني برشلونة احمد حسام ميدو اياكس حمزة عبد الكريم اخبار حمزة عبد الكريم شارك الخبر أحدث الأخبار المزيد موندو ديبورتيفو: نصيحة ميدو \"الأسطورة\" تبعد حمزة عبد الكريم عن برشلونة موعد والقناة الناقلة لمباراة برشلونة وملقا اليوم في الدوري الإسباني.. والمعلق صحفي تركي: محمد صلاح يربك حسابات فنربخشة ويضع طرابزون سبور في تحدي ناري ليفربول يستعين بذكريات محمد صلاح قبل مباراة ليدز في الدوري الإنجليزي",
+   "body_from": "page",
+   "publisher_list": null,
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 60
+  },
+  {
+   "id": "5b12ebd66848",
+   "title_ar": "عبد الحكيم أبو علم: طاهر محمد طاهر شارك بالفعل في تمرين النهاردة بعد ما غاب عن مباراتي أسكو دي كارا وغزل المحلة...",
+   "published_at": "2026-12-11T23:42:01Z",
+   "source": "Ahly_News72",
+   "url": "https://t.me/Ahly_News72/174930",
+   "has_image": true,
+   "body_ar": "عبد الحكيم أبو علم: طاهر محمد طاهر شارك بالفعل في تمرين النهاردة بعد ما غاب عن مباراتي أسكو دي كارا وغزل المحلة، هيكون موجود في مباراة بترول أسيوط، بس بدنيًا لسة مش في أفضل حالاته بعد دور البرد.",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 62
+  },
+  {
+   "id": "280336b8ec27",
+   "title_ar": "فابريزو رومانو: باريس يستبعد التعاقد مع ماركوس راشفورد في يناير!",
+   "published_at": "2026-12-11T23:41:13Z",
+   "source": "x:Siiros2",
+   "url": "https://x.com/Siiros2/status/2131534801706664373",
+   "body_kind": "none",
+   "body_absent": "not_read",
+   "age_minutes": 63
+  },
+  {
+   "id": "b746465bc12e",
+   "title_ar": "عبد الحكيم أبو علم: سامي قمصان ميّال لفكرة تانية: لو هيدعم مركز قلب الدفاع، يبقى يصعّد من قطاع الناشئين.",
+   "published_at": "2026-12-11T23:40:01Z",
+   "source": "Ahly_News72",
+   "url": "https://t.me/Ahly_News72/174929",
+   "has_image": true,
+   "body_ar": "فيه إياد مدحت وحمزة الدجوي، قلبي دفاع فريق 2007، وممكن واحد منهم يتصعّد.",
+   "body_kind": "post",
+   "body_have": "text",
+   "age_minutes": 64
+  },
+  {
+   "id": "fe3ae4c251f2",
+   "title_ar": "رونالدو يثير التساؤلات وعماد متعب يظهر على كوب عصير... ماذا نشر نجوم الكرة عبر إنستجرام؟",
+   "published_at": "2026-12-11T23:35:11Z",
+   "source": "masrawy",
+   "url": "https://www.masrawy.com/sports/sports_news/details/2026/12/12/3092675/%D8%B1%D9%88%D9%86%D8%A7%D9%84%D8%AF%D9%88-%D9%8A%D8%AB%D9%8A%D8%B1-%D8%A7%D9%84%D8%AA%D8%B3%D8%A7%D8%A4%D9%84%D8%A7%D8%AA-%D9%88%D8%B9%D9%85%D8%A7%D8%AF-%D9%85%D8%AA%D8%B9%D8%A8-%D9%8A%D8%B8%D9%87%D8%B1-%D8%B9%D9%84%D9%89-%D9%83%D9%88%D8%A8-%D8%B9%D8%B5%D9%8A%D8%B1-%D9%85%D8%A7%D8%B0%D8%A7-%D9%86%D8%B4%D8%B1-%D9%86%D8%AC%D9%88%D9%85-%D8%A7%D9%84%D9%83%D8%B1%D8%A9-%D8%B9%D8%A8%D8%B1-%D8%A5%D9%86%D8%B3%D8%AA%D8%AC%D8%B1%D8%A7%D9%85-",
+   "body_ar": "حرص عدد من نجوم كرة القدم الحاليين والسابقين على مشاركة متابعيهم عبر مواقع التواصل الاجتماعي مجموعة من الصور واللقطات الخاصة. ويعرض \"مصراوي\" في السطور التالية أبرز ستوريهات نجوم كرة القدم: نشر عماد متعب مهاجم الأهلي السابق، صورة له ظهرت على أحد أكواب العصير، خلال تواجده في أحد المطاعم. واحتفل طارق حامد نجم الزمالك السابق بعيد ميلاد ابنته سيلين، وحرص على توجيه رسالة مؤثرة لها، كتب فيها: \"كل سنة وأنتي طيبة يا أميرتي، بحبك أكتر من أي شيء في العالم\". ومن جانبه، شارك ناصر منسي مهاجم الزمالك الحالي صورة تجمعه بزوجته خلال إحدى المناسبات، على أنغام أغنية \"إحساسي معاكي\". كما احتفل عمر الساعي لاعب الأهلي، بحصوله على جائزة رجل مباراة فريقه أمام غزل المحلة في الدوري ونشر صورة له عبر حسابه معلقاً:\"الحمد لله\". وعلى الجانب الآخر، نشر كريستيانو رونالدو، نجم النصر السعودي صورة شخصية له عبر حسابه، وأرفقها بتعليق أثار التساؤلات، قائلاً:\"ما الذي تعتقده؟\". واختتم أحمد سيد زيزو نجم الأهلي، لقطات نجوم الكرة بنشر صورة لابنتيه أثناء اللعب معاً. للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا يرتدين قميص المنتخب مجاناً.. دراسة تكشف أزمة أجور كرة القدم النسائية ليلة باردة انتهت بمأساة.. مدفأة فحم تقتل زوجين داخل شقتهما في حدائق أكتوبر \"لا نمتلك عصا موسى\".. عصام عبد الفتاح يكشف موقف شكوى الزمالك وحقيقة تعطل وزير الخارجية يتواصل مع نظيره الإسرائيلي لبحث تنفيذ خطة ترامب للسلام في غزة",
+   "body_from": "page",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 69
   },
   {
    "id": "865ed83c3f26",
@@ -1675,7 +1647,7 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 68
+   "age_minutes": 71
   },
   {
    "id": "1e5ca9aad494",
@@ -1688,7 +1660,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 69
+   "age_minutes": 73
   },
   {
    "id": "bc13d17d5ada",
@@ -1701,7 +1673,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 69
+   "age_minutes": 73
   },
   {
    "id": "8b3f87dd6faa",
@@ -1714,7 +1686,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 74
+   "age_minutes": 78
   },
   {
    "id": "3c2ddeeea2eb",
@@ -1722,11 +1694,11 @@
    "published_at": "2026-12-11T23:21:05Z",
    "source": "almountakhab",
    "url": "https://www.almountakhab.com/node/16233964",
-   "body_ar": "تلوح في الأفق معطيات جديدة قد تزيد من تعقيد وضع الدولي المغربي إبراهيم دياز داخل ريال مدريد، مع اقتراب عودة النجم البرازيلي رودريغو إلى أجواء المنافسة، بعد فترة غياب بسبب الإصابة. ومن شأن عودة رودريغو أن ترفع من حدة المنافسة داخل الخط الأمامي للفريق الملكي، خاصة أن اللاعب البرازيلي يشغل مراكز هجومية تتقاطع مع الأدوار التي يمكن أن يمنحها الطاقم التقني لإبراهيم دياز، الذي يجد نفسه مطالبا بمضاعفة جهوده لانتزاع مكانة أكثر استقرارا في تشكيلة ريال مدريد. وتزداد حساسية الوضع بالنسبة للدولي المغربي في ظل وفرة الخيارات الهجومية التي يتوفر عليها الفريق، وما تفرضه من منافسة قوية على دقائق اللعب، خصوصا في المباريات الكبرى التي لا تترك هامشا كبيرا للتجريب. وبين طموح إبراهيم دياز في فرض نفسه داخل النادي الملكي، ورغبة رودريغو في استعادة مكانته فور عودته، تبدو المرحلة المقبلة حاسمة في تحديد ملامح التراتبية الهجومية لريال مدريد، وقدرة الدولي المغربي على الحفاظ على حضوره وانتزاع مساحة أكبر من الثقة والاعتماد عليه. وتشير آخر المستجدات، إلى أن رودريغو شارك لأول مرة في جزء مهم من التداريب الجماعية لريال مدريد، أمس الجمعة، بعد غياب دام 283 يوما بسبب إصابة خطيرة على مستوى الركبة اليمنى، على أن تكون عودته الرسمية مرجحة مع بداية سنة 2027، دون استعجال من الطاقم التقني. أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة سفيان الفوزي يسطع بهامبورغ والواحدي يتألق في الشوط الثاني منذ 3 ساعات 3.0 سايس يشيد بالركراكي ويرحب بتجربته الجديدة منذ 4 ساعات 3.7 ملف مزراوي معروض على 3 أندية تركية منذ 4 ساعات 5.0 لوزا: فقدنا السيطرة في أول 10 إلى 15 دقيقة من الشوط الثاني منذ 7 ساعات 1.0 الوادني يخرج عن صمته ويدعو إلى نشر الفيديو دون مؤثرات صوتية منذ 8 ساعات 2.7 أيمن الهاني يسير بخطى ثابتة في أياكس أمستردام منذ 8 ساعات 2.3 المغربي يونس طه يكشف: «تين هاغ شبّهني بحكيم زياش» منذ 9 ساعات 3.0 هدف عالمي للمهدي مباريك في أوروبا ليغ منذ 9 ساعات 3.7 جينيزيو يوضح سبب استبدال نايف أكرد أمام سيلطا فيغو: \"الأمر يتعلق بتدبير مشاركته\" منذ 10 ساعات إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
+   "body_ar": "تلوح في الأفق معطيات جديدة قد تزيد من تعقيد وضع الدولي المغربي إبراهيم دياز داخل ريال مدريد، مع اقتراب عودة النجم البرازيلي رودريغو إلى أجواء المنافسة، بعد فترة غياب بسبب الإصابة. ومن شأن عودة رودريغو أن ترفع من حدة المنافسة داخل الخط الأمامي للفريق الملكي، خاصة أن اللاعب البرازيلي يشغل مراكز هجومية تتقاطع مع الأدوار التي يمكن أن يمنحها الطاقم التقني لإبراهيم دياز، الذي يجد نفسه مطالبا بمضاعفة جهوده لانتزاع مكانة أكثر استقرارا في تشكيلة ريال مدريد. وتزداد حساسية الوضع بالنسبة للدولي المغربي في ظل وفرة الخيارات الهجومية التي يتوفر عليها الفريق، وما تفرضه من منافسة قوية على دقائق اللعب، خصوصا في المباريات الكبرى التي لا تترك هامشا كبيرا للتجريب. وبين طموح إبراهيم دياز في فرض نفسه داخل النادي الملكي، ورغبة رودريغو في استعادة مكانته فور عودته، تبدو المرحلة المقبلة حاسمة في تحديد ملامح التراتبية الهجومية لريال مدريد، وقدرة الدولي المغربي على الحفاظ على حضوره وانتزاع مساحة أكبر من الثقة والاعتماد عليه. وتشير آخر المستجدات، إلى أن رودريغو شارك لأول مرة في جزء مهم من التداريب الجماعية لريال مدريد، أمس الجمعة، بعد غياب دام 283 يوما بسبب إصابة خطيرة على مستوى الركبة اليمنى، على أن تكون عودته الرسمية مرجحة مع بداية سنة 2027، دون استعجال من الطاقم التقني. أضف المنتخب كمصدر مفضل على Google مواضيع ذات صلة سفيان الفوزي يسطع بهامبورغ والواحدي يتألق في الشوط الثاني منذ 3 ساعات 3.0 سايس يشيد بالركراكي ويرحب بتجربته الجديدة منذ 4 ساعات 3.7 ملف مزراوي معروض على 3 أندية تركية منذ 4 ساعات 5.0 لوزا: فقدنا السيطرة في أول 10 إلى 15 دقيقة من الشوط الثاني منذ 7 ساعات 1.0 الوادني يخرج عن صمته ويدعو إلى نشر الفيديو دون مؤثرات صوتية منذ 8 ساعات 2.7 أيمن الهاني يسير بخطى ثابتة في أياكس أمستردام منذ 8 ساعات 2.3 المغربي يونس طه يكشف: «تين هاغ شبّهني بحكيم زياش» منذ 9 ساعات 3.0 هدف عالمي للمهدي مباريك في أوروبا ليغ منذ 10 ساعات 3.7 جينيزيو يوضح سبب استبدال نايف أكرد أمام سيلطا فيغو: \"الأمر يتعلق بتدبير مشاركته\" منذ 10 ساعات إضافة تعليق جديد ⌖ من شروط نشر التعاليق: عدم الإساءة للكاتب أو للأشخاص أو للمقدسات أو مهاجمة الأديان أو الذات الإلهية، والابتعاد عن التحريض العنصري والشتائم. اشترك الآن في النشرة البريدية لجريدة المنتخب لتتوصل بآخر الأخبار يومياً. بتسجيلك تكون قد وافقت على سياسة الخصوصية موقع رياضي يواكب آخر الأخبار الرياضية الوطنية والعالمية، وينقل لكم أبرز الأحداث والمستجدات أولًا بأول، إلى جانب حوارات حصرية، وفيديوهات، وتقارير وتحليلات رياضية.",
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 79
+   "age_minutes": 83
   },
   {
    "id": "8c3d8115150b",
@@ -1738,7 +1710,7 @@
    "body_ar": "دور ال32: هدفان دور ال16: هدفان + تمريرة حاسمة واحدة ربع النهائي: 4 أهداف + تمريرتان حاسمتان نصف النهائي: 4 أهداف + تمريرتان حاسمتان النهائي: هدف واحد + تمريرتان حاسمتان",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 79
+   "age_minutes": 83
   },
   {
    "id": "d9ae8bf8999f",
@@ -1751,7 +1723,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 82
+   "age_minutes": 86
   },
   {
    "id": "d1da3a1ac500",
@@ -1764,7 +1736,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 88
+   "age_minutes": 92
   },
   {
    "id": "0a03e506ef07",
@@ -1777,7 +1749,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 89
+   "age_minutes": 92
   },
   {
    "id": "8f4f8fcf35ee",
@@ -1790,7 +1762,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 89
+   "age_minutes": 92
   },
   {
    "id": "2ee4a01c250c",
@@ -1803,7 +1775,7 @@
    "publisher_list": null,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 90
+   "age_minutes": 94
   },
   {
    "id": "d7fe6a9b8dfd",
@@ -1815,7 +1787,17 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 93
+   "age_minutes": 96
+  },
+  {
+   "id": "d044f60c4d53",
+   "title_ar": "تنطلق اليوم الجولة 15 من البريمرليغ",
+   "published_at": "2026-12-11T23:04:23Z",
+   "source": "x:MOCODE11",
+   "url": "https://x.com/MOCODE11/status/2131525534664544305",
+   "body_kind": "none",
+   "body_absent": "not_read",
+   "age_minutes": 99
   },
   {
    "id": "5b4a9c8b70ed",
@@ -1828,20 +1810,7 @@
    "lineup_absent": "الصورة دخلت مسار الفريق ومفيش ولا اسم من الكشف اتقرأ عليها — مش منشورة",
    "body_kind": "post",
    "body_have": "text",
-   "age_minutes": 100
-  },
-  {
-   "id": "d3638ce9b94d",
-   "title_ar": "بالأسماء.. مصرع سيدة وإصابة 9 أشخاص آخرين في حادث تصادم بالبحيرة",
-   "published_at": "2026-12-11T22:59:27Z",
-   "source": "elwatannews",
-   "url": "https://www.elwatannews.com/news/details/8415084",
-   "body_ar": "لقيت سيدة مصرعها، وأصيب 9 أشخاص آخرين بكسور وجروح متفرقة بأنحاء، قبل قليل، جراء وقوع حادث تصادم بين سيارة ميكروباص وأخرى ملاكي على طريق الخدمات بطريق القاهرة - الإسكندرية الصحراوي، بعد مدخل مدينة السادات في اتجاه القاهرة بنطاق محافظة البحيرة، وحرر محضر بالواقعة. ورد إخطارا إلى الأجهزة الأمنية بمديرية أمن محافظة البحيرة ، يفيد وقوع حادث تصادم بين سيارتين، وعلى الفور انتقلت قوات الأمن وعدد من سيارات الإسعاف إلى موقع البلاغ، وتبين مصرع سيدة وإصابة 9 آخرين وحرر المحضر اللازم. وأسفر حادث التصادم عن مصرع سيدة تدعى فايزة محمود حجازي، 70 عاماً، مقيمة بالإسكندرية، متأثرة بإصابتها بنزيف بالمخ، وتم حفظ الجثة داخل ثلاجة حفظ الموتى بمستشفى وادي النطرون التخصصي تحت تصرف جهات التحقيق. كما أسفر الحادث عن إصابة كل من من إيهاب إبراهيم حافظ، 54 عامًا، مقيم بطنطا، مصاب باشتباه كسر بالفقرات العنقية وكسر بالفخذ والرسغ الأيمن واشتباه نزيف بالصدر، وعبد العزيز سليمان عبد الخالق، 49 عامًا، مقيم بالإسكندرية، مصاب باشتباه كسر بالضلوع وكسر بأصابع اليد اليمنى، وشيماء السعيد محمود، 38 عامًا، مقيمة ببنها، مصابة بكسر بالساق اليسرى. وأصيب أيضا عثمان فتحي عثمان، 43 عامًا، مقيم بميت غمر، مصاب بنزيف بالصدر وجروح متهتكة بالوجه واليد اليمنى، سميرة أحمد حمدي، 9 سنوات، مقيمة ببنها، بسحجات متفرقة بالجسم، ووزير السيد عبد العزيز، 56 عامًا، مقيم بالفيوم، مصاب بكدمة بالظهر وجرح بالجبهة. كما أصيبت سيدة مجهولة الإسم والعنوان، مصابة بنزيف بالمخ وجرح متهتك بالوجه، وأحمد حمدي محمد، 39 عامًا، مقيم بالقليوبية، مصاب بكسر بالساق اليسرى وكدمة بالصدر، ومحمد سعد رمضان، 60 عامًا، مقيم بالمنصورة، مصاب بكدمات وسحجات متفرقة بالجسم. وحرر المحضر اللازم وتم رفع آثار الحادث لتسيير الحركة المرورية، وأُخطرت جهات التحقيق لمباشرة التحقيقات في الحادث للوقوف على ملابساته. «لسه تعبان».. ماجد أباظة يكشف تطورات حالته الصحية بعد حادث السير رسميًا.. تعريفة الركوب الجديدة للنقل العام والسرفيس بالبحيرة عاجل| تعطيل الدراسة غدا في البحيرة لسوء الأحوال الجوية والأمطار تراجع سعر جرام 21 اليوم الخميس 10-12-2026 خلال التعاملات المسائية رسميا.. نتنياهو يفقد منصبه وآيزنكوت ينال ثقة الكنيست رئيسا جديدا للوزراء في إسرائيل |عاجل جدول ترتيب الدوري بعد ثنائية الأهلي في غزل المحلة.. بيراميدز يتصدر «لا هدنة قبل الانسحاب».. بوتين يفجر مفاجآت في مؤتمر صحفي بشأن أوكرانيا «الأرصاد» تحذر من أجواء شديدة البرودة وأمطار غزيرة على المحافظات وسيناء اليوم إعلام فلسطيني: اشتباكات بين مقاومين وقوات الاحتلال بمخيم بلاطة شرق نابلس",
-   "body_from": "page",
-   "publisher_list": true,
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 101
+   "age_minutes": 103
   },
   {
    "id": "5e9acf366269",
@@ -1854,7 +1823,7 @@
    "publisher_list": true,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 104
+   "age_minutes": 107
   },
   {
    "id": "d6e5237065d5",
@@ -1866,7 +1835,40 @@
    "body_from": "page",
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 104
+   "age_minutes": 107
+  },
+  {
+   "id": "c78580526123",
+   "title_ar": "يوم المباراة.. يوم القمة.. ديربي الرياض!",
+   "published_at": "2026-12-11T22:56:00Z",
+   "source": "x:Khzammm",
+   "url": "https://x.com/Khzammm/status/2131523422861586899",
+   "body_ar": "النصر × الشباب دوري روشن السعودي، الجولة 15 الأول بارك ⏰ 7:00 مساءً قنوات ثمانية راشد الدوسري بكلمة واحدة فقط.. من سينتصر في المباراة ؟؟؟",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 108
+  },
+  {
+   "id": "30e6ae2a014f",
+   "title_ar": "يوم المباراة.. يوم القمة.. صراع الشرقية والقصيم!",
+   "published_at": "2026-12-11T22:54:27Z",
+   "source": "x:Khzammm",
+   "url": "https://x.com/Khzammm/status/2131523033294942694",
+   "body_ar": "الاتفاق × الحزم دوري روشن السعودي، الجولة 15 استاد الأمير محمد بن فهد ⏰ 5:25 مساءً قنوات ثمانية خالد المديفر بكلمة واحدة فقط.. من سينتصر في المباراة ؟؟؟",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 109
+  },
+  {
+   "id": "9d7416bd716a",
+   "title_ar": "يوم المباراة.. يوم القمة.. الذئاب و صقور الشمال!",
+   "published_at": "2026-12-11T22:51:19Z",
+   "source": "x:Khzammm",
+   "url": "https://x.com/Khzammm/status/2131522246460281263",
+   "body_ar": "التعاون × نيوم دوري روشن السعودي، الجولة 15 استاد مدينة الملك خالد الرياضية (تبوك) ⏰ 3:40 مساءً قنوات ثمانية سعد يحيى بكلمة واحدة فقط.. من سينتصر في المباراة ؟؟؟",
+   "body_kind": "article",
+   "body_have": "text",
+   "age_minutes": 112
   },
   {
    "id": "06934e1f899f",
@@ -1879,43 +1881,16 @@
    "publisher_list": false,
    "body_kind": "article",
    "body_have": "text",
-   "age_minutes": 112
+   "age_minutes": 116
   },
   {
-   "id": "8097b3ffad5e",
-   "title_ar": "سقطة بوتاركي في الأذهان.. برشلونة ليس آمنًا أمام مالاجا",
-   "published_at": "2026-12-11T22:41:30Z",
-   "source": "kooora",
-   "url": "https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D9%82%D8%AF%D9%85/%D8%A3%D8%AE%D8%A8%D8%A7%D8%B1/%D8%B3%D9%82%D8%B7%D8%A9-%D8%A8%D9%88%D8%AA%D8%A7%D8%B1%D9%83%D9%8A-%D9%81%D9%8A-%D8%A7%D9%84%D8%A7%D9%94%D8%B0%D9%87%D8%A7%D9%86--%D8%A8%D8%B1%D8%B4%D9%84%D9%88%D9%86%D8%A9-%D9%84%D9%8A%D8%B3-%D8%A7%D9%93%D9%85%D9%86%D9%8B%D8%A7-%D8%A7%D9%94%D9%85%D8%A7%D9%85-%D9%85%D8%A7%D9%84%D8%A7%D8%AC%D8%A7/blt5687576cc7fd0bae",
-   "body_ar": "من حيث المبدأ، تبدو مباراة مالاجا سهلة للغاية بالنسبة لبرشلونة. لكن المدرب هانز فليك لا يثق في ذلك، وقد حرص على تنبيه لاعبيه إلى ضرورة توخي الحذر. يتصدر برشلونة جدول ترتيب الليجا، ويحل غدًا السبت ضيفًا على متذيل الترتيب، فريق مالاجا، الذي لم يحقق أي انتصار منذ عودته إلى دوري الأضواء، ولا يملك سوى 5 نقاط. كما سيخوض مالاجا المواجهة تحت قيادة مدرب مؤقت، بعد رحيل خوانفران فونيس، مهندس صعوده. وقد حقق الفريق الكتالوني 8 انتصارات متتالية في المواسم الأخيرة، أمام الفرق التي كانت تحتل المركز الأخير في جدول الترتيب وقت مواجهتها، بحسب صحيفة \"سبورت\" الكتالونية. ومع ذلك، لا تزال ذكرى كارثة ليجانيس حاضرة، إذ يحرص اللاعبون القدامى في الفريق على تذكير الوافدين الجدد بما حدث قبل أكثر من 8 سنوات، في ملعب بوتاركي. اقرأ أيضًا كانت المباراة ضمن الجولة السادسة من موسم 2018-2019، عندما استضاف ليجانيس برشلونة وهو لا يملك سوى نقطة واحدة في رصيده، بعدما تعادل 2-2 على أرضه أمام ريال سوسيداد. في المقابل، كان فريق إرنستو فالفيردي قد حقق الفوز في جميع مبارياته باستثناء الجولة السابقة، حين تعادل 2-2 أمام جيرونا في كامب نو، في مباراة شهدت طرد كليمنت لينجليت. وصفت التقارير ما حدث في ملعب بوتاركي بـ\"المضحك\"، ولم تكن هناك أعذار لما قدمه برشلونة. تقدم فيليب كوتينيو للفريق الكتالوني، قبل أن يقلب نبيل الزهر وأوسكار رودريجيز النتيجة لصالح ليجانيس. وظهر البلوجرانا عاجزاً هجومياً، ومأساوياً على المستوى الدفاعي. كانت الهزيمة ضربة قاسية للفريق، الذي فقد نقاطاً في المباراتين التاليتين أمام أتلتيك بيلباو وفالنسيا، قبل أن يستعيد توازنه تدريجياً، وينجح في النهاية في التتويج بلقب الدوري. ومنذ تلك الهزيمة، لم يخسر برشلونة مجدداً أمام الفريق الذي كان يحتل المركز الأخير في الترتيب وقت مواجهته، وإن كان قد تعادل لاحقاً أمام إسبانيول. وجاءت بعض هذه الانتصارات بصعوبة، مثل الفوز على هويسكا بهدف دون رد، وعلى ألميريا بنتيجة 3-2، وعلى بلد الوليد بنتيجة 2-1. ويتصدر البارسا جدول ترتيب الليجا حاليًا برصيد 45 نقطة، بفارق 8 نقاط عن ريال مدريد الوصيف، بعد خوض كل منهما 16 مباراة في المسابقة المحلية. ويخوض الفريق الكتالوني المباراة منتشيًا بانتصاره الأخير على مانشستر سيتي (2-1)، في دوري أبطال أوروبا. صحفي مصري متعدد التخصصات، أتطلع لتقديم رؤية صحفية شاملة ودقيقة للقراء.. أمتلك خبرة تزيد عن 12 عامًا في الإعلام المكتوب والمرئي، حيث عملت في عدد من أكبر الصحف والمواقع الإلكترونية والقنوات التلفزيونية في مصر والعالم العربي، وأخص بالذكر \"كووورة\" الموقع العربي الرياضي الأول، الذي أتشرف بالعمل فيه كمدير شيفت ومحرر ديسك، وسط فريق من أفضل الصحفيين وأكثرهم مهنية، منذ أبريل/نيسان 2017. تستهويني كتابة المقالات والتحليلات الرياضية المنطقية والمبسطة - دون تقعر يربك القارئ - مع التحلي بأكبر درجة ممكنة من الدقة والموضوعية، فلا يصح أن تطغى الأهواء على العمل الصحفي، بل المعلومة أمانة، والصدق هو أرفع وأسمى الأخلاق الإعلامية. بدأت قصتي مع كرة القدم عندما كنت طفلًا لم أتجاوز عامي الخامس، فحينها كانت أسرتي الشغوفة باللعبة تتابع باهتمام كأس العالم 1994. ومنذ ذلك الحين صارت الكرة جزءًا من حياتي، لعبًا ومشاهدة. ومن أبرز الذكريات الكروية في طفولتي: النهائي التاريخي الشهير لدوري أبطال أوروبا، بين بايرن ميونخ ومانشستر يونايتد على ملعب كامب نو، يوم 26 مايو/آيار 1999، عندما تقدم الفريق البافاري مبكرًا (1-0)، قبل أن يصعقه الشياطين الحمر بثنائية في الرمق الأخير من المباراة. كانت تلك الليلة الأولى التي أشجع فيها بايرن ميونخ، ولا زال كبير ألمانيا يحتل مكانًا بارزًا في قلبي حتى الآن. ومع خبرتي بأكثر من مجال في عالم الصحافة والإعلام، إلا أنني أجيد بالتخصص الأمور الآتية: الكتابة عن تاريخ كرة القدم لا سيما الأوروبية والألمانية - توقع سيناريوهات المباريات - القدرة على رصد المواهب الشابة وتحليل إمكاناتها. وتحفل ذاكرتي بالعديد من الأحداث الكروية السعيدة بالنسبة لي، لكن ربما كان أهمها على الصعيد الأوروبي والعالمي: تتويج بايرن ميونخ بدوري أبطال أوروبا 2001 على حساب فالنسيا، حيث حمل لي ذلك النهائي أول فرحة على المستوى القاري مع بايرن. ويضم فريقي التاريخي المفضل كلًا من: الحارس: مانويل نوير. الدفاع: أليساندرو نيستا - سيرجيو راموس - فيليب لام - باولو مالديني. الوسط: تشافي هيرنانديز - أندريس إنييستا - زين الدين زيدان. الهجوم: ليونيل ميسي - كريستيانو رونالدو - رونالدو نازاريو (الظاهرة). _________________________________________________ تشرفت بكتابة العشرات من المقالات والتحليلات عبر موقع \"كووورة\" العريق، على مدار أكثر من 8 سنوات، ومن أبرزها في رأيي: - أصعب تحدٍ للأهلي منذ 1907 - رغم العروض الفلكية.. الحظر الأوروبي يكبح طموحات الدوري السعودي - صعود إيبيري وتخلف ألماني إيطالي.. كيف انقلبت موازين القوى الأوروبية؟ ويمكنكم متابعتي على موقع \"فيسبوك\" عبر الرابط الآتي:",
-   "body_from": "page",
-   "publisher_list": true,
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 119
-  },
-  {
-   "id": "ed82d13e4579",
-   "title_ar": "جلسة معتمد جمال مع اللاعبين وموقف الدباغ من مباراة سموحة.. ماذا حدث بالزمالك أمس الجمعة؟",
-   "published_at": "2026-12-11T22:40:53Z",
-   "source": "masrawy",
-   "url": "https://www.masrawy.com/sports/sports_news/details/2026/12/12/3092661/%D8%AC%D9%84%D8%B3%D8%A9-%D9%85%D8%B9%D8%AA%D9%85%D8%AF-%D8%AC%D9%85%D8%A7%D9%84-%D9%85%D8%B9-%D8%A7%D9%84%D9%84%D8%A7%D8%B9%D8%A8%D9%8A%D9%86-%D9%88%D9%85%D9%88%D9%82%D9%81-%D8%A7%D9%84%D8%AF%D8%A8%D8%A7%D8%BA-%D9%85%D9%86-%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9-%D8%B3%D9%85%D9%88%D8%AD%D8%A9-%D9%85%D8%A7%D8%B0%D8%A7-%D8%AD%D8%AF%D8%AB-%D8%A8%D8%A7%D9%84%D8%B2%D9%85%D8%A7%D9%84%D9%83-%D8%A3%D9%85%D8%B3-%D8%A7%D9%84%D8%AC%D9%85%D8%B9%D8%A9-",
-   "body_ar": "شهد نادي الزمالك خلال الساعات الماضية العديد من الأحداث الهامة، وبالأخص في الأحداث المتعلقة بالفريق الأول لكرة القدم بالنادي. ويعرض \"مصراوي\" في السطور التالية، أبرز أخبار نادي الزمالك وتطوراته خلال الساعات الماضية: كشف أحمد مرغني مدير الكرة بالفريق الأول لكرة القدم للسيدات بنادي الزمالك حقيقة وجود مستحقات مالية متأخرة للاعبة الغانية كونستانس أشيا لدى النادي. (لمزيد من التفاصيل اضغط هنا ) حسم عصام عبد الفتاح رئيس لجنة الحكام الجدل بشأن إمكانية استبعاد الحكم أمين عمر من إدارة مباريات الزمالك خلال الموسم الحالي، على خلفية الاعتراضات التي شهدتها مواجهة الفريق أمام المصري. (لمزيد من التفاصيل اضغط هنا ) كشف البرتغالي جوزيه جوميز المدير الفني السابق لنادي الزمالك والخليج السعودي الحالي، حقيقة تلقيه عرضا من النادي الأهلي خلال الفترة الماضية لتولي القيادة الفنية للفريق. (لمزيد من التفاصيل اضغط هنا ) أكد عصام عبد الفتاح رئيس لجنة الحكام عدم تلقيه أي شكوى رسمية من نادي الزمالك حتى الآن، على خلفية الجدل التحكيمي الذي شهدته مباراة الفريق الأخيرة أمام المصري في الدوري. (لمزيد من التفاصيل اضغط هنا ) عقد معتمد جمال المدير الفني للفريق الأول لكرة القدم بنادي الزمالك، جلسة مع اللاعبين قبل انطلاق المران الجماعي اليوم الجمعة، الذي أقيم على الملعب الفرعي باستاد الدفاع الجوي، في إطار الاستعدادات لمواجهة سموحة بالدوري. (لمزيد من التفاصيل اضغط هنا ) يبذل الجهاز الطبي في نادي الزمالك، جهودا مكثفة من أجل لحاق المهاجم الفلسطيني عدي الدباغ بمباراة سموحة المقرر إقامتها يوم الاثنين المقبل علي ملعب برج العرب ضمن منافسات الجولة الحادية عشرة لبطولة الدوري. (لمزيد من التفاصيل اضغط هنا ) حقق فريق الناشئين لكرة القدم بالنادي الأهلي مواليد 2011 الفوز على الزمالك بهدفين دون رد في المباراة التي جمعتهما عصر اليوم على ملعب الأهلي بمدينة نصر، ضمن منافسات الجولة 15 من بطولة الجمهورية. (لمزيد من التفاصيل اضغط هنا ) للمشاركة فى استفتاء مصراوي والتصويت للأفضل في دراما رمضان .. اضغط هنا \"مش عارف أجوز بناتي\".. مواطن يشكو لمحافظ قنا غلاء الأجرة والأخير يدعوه بعد يومين تحت الأنقاض.. إنقاذ كلب حيًا من أسفل عقار الورديان بالإسكندرية ليلة باردة انتهت بمأساة.. مدفأة فحم تقتل زوجين داخل شقتهما في حدائق أكتوبر",
-   "body_from": "page",
-   "body_kind": "article",
-   "body_have": "text",
-   "age_minutes": 119
-  },
-  {
-   "id": "0e5cb2dded00",
-   "title_ar": "سامى قمصان يقترب من ضم 3 عناصر جديدة للجهاز الفنى للأهلى",
-   "published_at": "2026-12-11T22:40:00Z",
-   "source": "youm7_sport",
-   "url": "https://www.youm7.com/story/2026/12/12/سامى-قمصان-يقترب-من-ضم-3-عناصر-جديدة-للجهاز-الفنى/7652065",
-   "body_ar": "يقترب سامي قمصان ، المدير الفني للفريق الأول لكرة القدم بالنادي الأهلي ، من إجراء تعديلات على جهازه الفني المعاون، من خلال الاستعانة بثلاثة عناصر جديدة خلال الفترة المقبلة، وذلك بعد تجديد الثقة فيه والاستقرار على استمراره في قيادة الفريق حتى نهاية الموسم. وتأتي تحركات قمصان في إطار سعيه لتطوير منظومة العمل داخل الجهاز الفني، والاستعانة بعناصر تمتلك خبرات فنية متخصصة، بما يساعد الفريق على الظهور بصورة أفضل خلال المرحلة المقبلة، والمنافسة على البطولات المحلية والأفريقية. وتتضمن التغييرات المنتظرة الاستعانة بأحمد أسامة، للعمل محللًا للأداء، مع التركيز على الجوانب المتعلقة بالكرات الثابتة، من أجل تطوير أداء الفريق هجوميًا ودفاعيًا في هذه الجزئية المهمة. كما يدرس الجهاز الفني تدعيم المنظومة البدنية للفريق بمدرب أحمال جديد، حيث تتجه الرغبة لدى المشرفين على قطاع الكرة إلى الاستعانة بمدرب أحمال أجنبي، ويأتي إسلام جمال وطه نوح ضمن الأسماء المطروحة في هذا الملف. وفي سياق متصل، يبرز اسم أحمد رضوان، المدير الفني لفريق مصر للتأمين، ضمن المرشحين للانضمام إلى الجهاز الفني للأهلي في منصب المدرب المساعد، في إطار خطة إعادة تشكيل الجهاز المعاون لسامي قمصان خلال الفترة المقبلة. ومن المنتظر أن تشهد الأيام المقبلة حسم الأسماء النهائية للعناصر الجديدة، تمهيدًا لبدء مهامها ضمن الجهاز الفني للفريق.",
-   "body_from": "page",
-   "body_kind": "article",
-   "body_have": "text",
+   "id": "be1fff28681d",
+   "title_ar": "ميريح ديميرال عبر. بعد ديربي البحر",
+   "published_at": "2026-12-11T22:43:59Z",
+   "source": "x:ASK_JEDDAH2018",
+   "url": "https://x.com/ASK_JEDDAH2018/status/2131520397631701482",
+   "body_kind": "none",
+   "body_absent": "not_read",
    "age_minutes": 120
   }
  ]
